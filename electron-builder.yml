@@ -18,6 +18,13 @@ extraResources:
   - from: resources/motion
     to: motion
 npmRebuild: true
+# Installers are published to a separate, public repo so the source code repo can stay private.
+# The installed app also checks this repo for updates.
+publish:
+  provider: github
+  owner: ruelbadua
+  repo: cuedeck-releases
+  releaseType: release
 win:
   icon: build/icon.ico
   target:

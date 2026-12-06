@@ -835,3 +835,5 @@ Checked in the browser: the grip hit-test and drag, the start line and automatic
 9. **Prepare / Service modes** (`ui.serviceMode`, remembered): Service hides the Add row, slide edit/background/colour/send/move, song editing and Lines per slide, the presentation's inline editor and properties, the service order's drag, menu and Delete key, and Undo/Redo; going live, End Live, Black, screens, stream, timers, chat and stage layouts work as usual.
 
 Checked in the browser on every point (`r38` run: the counts and menus listed in the summary), 944 tests passing.
+#   c u e d e c k - r e l e a s e s  
+ 

@@ -1,8 +1,8 @@
 /**
- * Songs from other programs: CCLI SongSelect (.txt lyrics download and the older .usr file) and ProPresenter 6 (.pro6).
+ * Songs from other programs: CCLI SongSelect (.txt lyrics download and the older .usr file) and .pro6 song files.
  * Each reader turns the file into a SongInput the normal import review shows. Pure functions, so they can be tested.
  *
- * ProPresenter 7 (.pro) files are read by pro7.ts.
+ * .pro song files files are read by pro7.ts.
  */
 import { DEFAULT_FORMAT } from './format'
 import { buildSections, parseLyrics } from './lyrics'
@@ -23,11 +23,11 @@ export function songFromForeignText(title: string, lyrics: string, meta: Partial
     title: clip(title, MAX_TITLE) || 'Untitled', author: clip(meta.author ?? '', 500), copyright: clip(meta.copyright ?? '', 500),
     licenseInfo: clip(meta.licenseInfo ?? '', 500), ccliNumber: clip(meta.ccliNumber ?? '', 40), language: 'en', tags: clip(meta.tags ?? '', 300),
     ...(meta.key ? { key: meta.key } : {}),
-    background: '#14233f', backgroundMedia: null, format: { ...DEFAULT_FORMAT }, originalImport: original.length <= 200000 ? original : null, sections
+    background: 'transparent', backgroundMedia: null, format: { ...DEFAULT_FORMAT }, originalImport: original.length <= 200000 ? original : null, sections
   }
 }
 
-/** Section names SongSelect and ProPresenter use, including ones the lyric parser does not know by itself (Misc, Vamp, Turnaround…). */
+/** Section names SongSelect and .pro6 files use, including ones the lyric parser does not know by itself (Misc, Vamp, Turnaround…). */
 const SECTION_LINE = /^(verse|chorus|refrain|pre[\s-]?chorus|bridge|tag|intro|ending|outro|interlude|instrumental|misc|vamp|turnaround|coda|channel|breakdown|post[\s-]?chorus)(\s*\d+[a-z]?)?\s*:?$/i
 const KEY = /^[A-G](#|b)?m?$/
 
@@ -104,7 +104,7 @@ export function parseSongSelectUsr(raw: string, maxLines = 4): ForeignSong {
   }
 }
 
-// ---------- ProPresenter 6 (.pro6) ----------
+// ---------- .pro6 song files ----------
 
 const decodeBase64 = (b64: string): string => {
   const bin = atob(b64.replace(/\s+/g, ''))
@@ -112,7 +112,7 @@ const decodeBase64 = (b64: string): string => {
   return new TextDecoder('utf-8').decode(bytes)
 }
 
-/** Plain text out of RTF (the older ProPresenter text store): control words removed, \uN escapes and \'hh bytes decoded. */
+/** Plain text out of RTF (the older .pro6 text store): control words removed, \uN escapes and \'hh bytes decoded. */
 export function rtfToText(rtf: string): string {
   let out = ''
   let depth = 0
@@ -152,7 +152,7 @@ const byIvar = (n: XNode, ivar: string): XNode | undefined =>
   n.children.find((c): c is XNode => typeof c !== 'string' && c.attrs.rvXMLIvarName === ivar)
 const textContent = (n: XNode): string => n.children.map((c) => (typeof c === 'string' ? c : textContent(c))).join('')
 
-/** The words of one ProPresenter text box: PlainText (newer files), else the RTF. */
+/** The words of one .pro6 text box: PlainText (newer files), else the RTF. */
 function slideText(el: XNode): string {
   for (const ivar of ['PlainText', 'RTFData']) {
     const node = byIvar(el, ivar)
@@ -167,11 +167,11 @@ function slideText(el: XNode): string {
   return ''
 }
 
-/** ProPresenter 6: slide groups ("Verse 1", "Chorus") hold slides; each slide's text boxes hold the words. */
+/** .pro6: slide groups ("Verse 1", "Chorus") hold slides; each slide's text boxes hold the words. */
 export function parsePro6(xml: string, fileTitle: string, maxLines = 4): ForeignSong {
   const root = parseXml(stripBom(xml))
   const doc = root.name === 'RVPresentationDocument' ? root : deep(root, 'RVPresentationDocument')[0]
-  if (!doc) throw new Error('This is not a ProPresenter 6 file.')
+  if (!doc) throw new Error('This is not a .pro6 song file.')
   const warnings: string[] = []
   const a = doc.attrs
   const groups = deep(doc, 'RVSlideGrouping')
@@ -183,7 +183,7 @@ export function parsePro6(xml: string, fileTitle: string, maxLines = 4): Foreign
     skipped += slides.length - texts.length
     if (texts.length) parts.push(`[${(g.attrs.name || 'Verse').replace(/[[\]]/g, '').slice(0, 40)}]\n${texts.join('\n\n')}`)
   }
-  if (!parts.length) throw new Error('No words were found in this ProPresenter file.')
+  if (!parts.length) throw new Error('No words were found in this .pro6 file.')
   if (skipped) warnings.push(`${skipped} slide${skipped === 1 ? ' has' : 's have'} no words (pictures or blank slides) and ${skipped === 1 ? 'was' : 'were'} left out.`)
   const year = a.CCLICopyrightYear && a.CCLICopyrightYear !== '0' ? a.CCLICopyrightYear : ''
   const publisher = a.CCLIPublisher ?? ''

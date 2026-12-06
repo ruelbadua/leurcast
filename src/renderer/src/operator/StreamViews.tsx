@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Circle, Copy, FolderOpen, Info, Radio, RefreshCw, Smartphone, Square, XCircle } from 'lucide-react'
+import { RemoteUsersCard } from './RemoteUsers'
+import { AlertTriangle, CheckCircle2, QrCode, Circle, Copy, FolderOpen, Info, Radio, RefreshCw, Smartphone, Square, XCircle } from 'lucide-react'
 import { encodeQr, qrSvgPath } from '@shared/qr'
 import { overall, type CheckItem } from '@shared/selfCheck'
 import { isRecording, megabytesPerMinute, QUALITY_LABEL, type RecordQuality, type RecordSettings } from '@shared/record'
-import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, STREAM_PRESETS, type StreamDestination, type StreamPresetId, type StreamSettings, type VideoEncoder } from '@shared/stream'
+import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type VideoEncoder } from '@shared/stream'
 import { btn, field } from './controlUi'
 import { describeSchedule, isStreamSchedules, MAX_SCHEDULES, nextStart, type StreamSchedule } from '@shared/streamSchedule'
 import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } from '@shared/viewerChat'
 import { useControl } from './controlStore'
 import { useOperator } from './store'
+import type { NetworkInfo } from '@shared/remote'
 import { confirmAsk } from './confirm'
 
 /** A text box that saves when you leave it (so half-typed addresses are never rejected as you type). */
@@ -59,7 +61,7 @@ function SystemCheck() {
       </div>
       {result && (
         <>
-          <p className={`text-sm font-semibold ${overall(result.items) === 'fail' ? 'text-live' : overall(result.items) === 'warn' ? 'text-warn' : 'text-ok'}`} role="status">
+          <p className={`text-sm font-semibold ${overall(result.items) === 'fail' ? 'text-ok' : overall(result.items) === 'warn' ? 'text-warn' : 'text-ok'}`} role="status">
             {overall(result.items) === 'ok' ? 'Everything checked out.' : overall(result.items) === 'warn' ? 'It should work, but see the notes below.' : 'Something needs fixing before you go live.'}
           </p>
           <ul className="flex flex-col gap-1.5">
@@ -127,8 +129,85 @@ function RecordCard() {
           <select className={field} value={rec.encoder} onChange={(e) => update({ encoder: e.target.value as VideoEncoder })}>{ENCODERS.map(([v, l]) => <option key={v} value={v}>{l.split(' (')[0]}</option>)}</select>
         </label>
       </fieldset>
-      <p className="text-xs text-muted">About {perMin} MB per minute (roughly {Math.round((perMin * 90) / 1024 * 10) / 10} GB for a 90-minute service). Files are saved as .mkv, which keeps everything recorded so far if the computer loses power; most editors and players open it, or you can convert it to MP4 with ffmpeg or VLC. The sound comes from the same audio input as the stream. Recording while streaming uses more of this computer’s processor.</p>
+      <p className="text-xs text-muted">About {perMin} MB per minute (roughly {Math.round((perMin * 90) / 1024 * 10) / 10} GB for a 90-minute service), saved as .mkv.</p>
     </section>
+  )
+}
+
+/** One line of the "ready to stream?" list. */
+function Ready({ ok, warn, label, hint }: { ok: boolean; warn?: boolean; label: string; hint: string }) {
+  return (
+    <li className="flex items-start gap-2">
+      <span className="mt-0.5">{ok ? (warn ? CHECK_ICON.warn : CHECK_ICON.ok) : CHECK_ICON.fail}</span>
+      <span className="min-w-0"><b className="text-ink">{label}</b> <span className="text-xs text-muted">{hint}</span></span>
+    </li>
+  )
+}
+
+/** The stream at a glance: state, time, health, why it stopped or dropped, and the one big button. */
+function StreamStatusCard({ st }: { st: StreamSettings }) {
+  const stream = useControl((s) => s.stream)
+  const { streamStart, streamStop } = useControl.getState()
+  const active = isActive(stream)
+  const now = useSecondTick(active)
+  const [copied, setCopied] = useState(false)
+  const health = streamHealth(stream, st.fps, st.videoKbps)
+  const places = 1 + (st.extras ?? []).filter((d) => d.enabled && d.url).length
+  const tone = stream.state === 'live' ? (health?.level === 'bad' ? 'border-live' : health?.level === 'busy' ? 'border-warn' : 'border-ok') : stream.state === 'reconnecting' ? 'border-warn' : stream.state === 'error' ? 'border-live' : 'border-line'
+  const title = stream.state === 'reconnecting' ? `Reconnecting… (try ${stream.attempt})` : STATE_TEXT[stream.state]
+  return (
+    <section aria-label="Stream status" className={`flex flex-col gap-3 rounded-xl border-2 bg-raised/30 p-4 ${tone}`}>
+      <div className="flex flex-wrap items-center gap-3" role="status" aria-live="polite">
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${stream.state === 'live' ? 'bg-live/15 text-live' : stream.state === 'reconnecting' ? 'bg-warn/15 text-warn' : 'bg-base text-muted'}`}>
+          <Radio size={20} className={stream.state === 'live' ? 'animate-pulse' : ''} aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <b className="text-base text-ink" data-stream-state={stream.state}>{title}</b>
+          {stream.state === 'live' && stream.startedAt && (
+            <span className="text-xs text-muted">{clock(now - stream.startedAt)} · {Math.round(stream.fps)} fps · {Math.round(stream.bitrateKbps)} kbps{stream.dropped > 0 ? ` · ${stream.dropped} frames dropped` : ''} · {places > 1 ? `${places} places` : STREAM_PRESETS.find((p) => p.id === st.preset)?.label}</span>
+          )}
+          {stream.state === 'idle' && <span className="text-xs text-muted">{STREAM_PRESETS.find((p) => p.id === st.preset)?.label} · {st.height}p · {st.audioDevice ? 'with sound' : 'no sound chosen'}</span>}
+        </div>
+        {!active
+          ? <button className="flex items-center gap-2 rounded-xl bg-live px-5 py-2.5 text-sm font-bold text-white shadow-card hover:brightness-110" onClick={() => void streamStart()}><Radio size={16} aria-hidden /> {stream.state === 'error' ? 'Try again' : 'Start streaming'}</button>
+          : <button className={btn} disabled={stream.state === 'stopping'} onClick={async () => { if (await confirmAsk('Stop the live stream? Viewers will see it end.')) void streamStop() }}><Square size={14} /> Stop streaming</button>}
+      </div>
+      {health && health.level !== 'good' && <p className={`rounded-lg px-3 py-2 text-xs ${health.level === 'bad' ? 'bg-live/10 text-live' : 'bg-warn/10 text-warn'}`}><AlertTriangle size={13} className="mr-1 inline" aria-hidden />{health.text}</p>}
+      {health?.level === 'good' && <p className="text-xs text-ok"><CheckCircle2 size={13} className="mr-1 inline" aria-hidden />Healthy: the picture and sound are going out at full speed.</p>}
+      {stream.state === 'reconnecting' && (
+        <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">{stream.message} CueDeck keeps trying by itself for about ten minutes; you do not need to press anything. Viewers see the stream pause and then carry on.</p>
+      )}
+      {stream.state === 'live' && stream.recovered && (
+        <p className="text-xs text-muted">The connection dropped {stream.recovered.times === 1 ? 'once' : `${stream.recovered.times} times`} and came back by itself (last at {new Date(stream.recovered.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: {stream.recovered.message.replace(/\.$/, '').toLowerCase()}).</p>
+      )}
+      {stream.state === 'error' && stream.message && <p className="rounded-lg bg-live/10 px-3 py-2 text-sm text-live">{stream.message}</p>}
+      {stream.warning && <p className="text-xs text-warn">{stream.warning}</p>}
+      {stream.detail && (stream.state === 'error' || stream.state === 'reconnecting') && (
+        <details className="text-xs text-muted">
+          <summary className="cursor-pointer">What the encoder said</summary>
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-base p-2 text-[11px] text-ink">{stream.detail}</pre>
+          <button className={`${btn} mt-1`} onClick={() => { void navigator.clipboard.writeText(`${stream.message ?? ''}\n${stream.detail ?? ''}`).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }) }}><Copy size={14} /> {copied ? 'Copied' : 'Copy for a support request'}</button>
+        </details>
+      )}
+    </section>
+  )
+}
+
+/** Looks the streaming address up and opens a connection to it (for YouTube, both addresses), and says which works. */
+function ConnectionTest() {
+  const [busy, setBusy] = useState(false)
+  const [res, setRes] = useState<{ label: string; host: string; port: number; dnsMs: number | null; address: string | null; connectMs: number | null; error: string | null }[] | null>(null)
+  const run = () => { setBusy(true); void window.api.stream.testConnection().then(setRes).catch((e: Error) => setRes([{ label: 'Test', host: '', port: 0, dnsMs: null, address: null, connectMs: null, error: e.message }])).finally(() => setBusy(false)) }
+  return (
+    <div className="flex flex-col gap-1.5" aria-label="Connection test">
+      <button className={`${btn} self-start`} disabled={busy} onClick={run}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} /> {busy ? 'Testing…' : 'Test connection'}</button>
+      {res && res.map((r) => (
+        <p key={r.label} className={`flex items-start gap-1.5 text-xs ${r.error ? 'text-ok' : 'text-ok'}`} data-connection-result>
+          {r.error ? <XCircle size={14} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={14} className="mt-0.5 shrink-0" />}
+          <span><b>{r.label}</b>: {r.error ?? `reachable (${r.host} → ${r.address}, look-up ${r.dnsMs} ms, connect ${r.connectMs ?? '–'} ms)`}</span>
+        </p>
+      ))}
+    </div>
   )
 }
 
@@ -139,36 +218,37 @@ export function StreamTab() {
   const keyInfo = useControl((s) => s.keyInfo)
   const ffmpeg = useControl((s) => s.ffmpeg)
   const devices = useControl((s) => s.devices)
-  const { streamStart, streamStop, setStreamKey, refreshFfmpeg, refreshDevices } = useControl.getState()
+  const { setStreamKey, refreshFfmpeg, refreshDevices } = useControl.getState()
   const setNotice = useOperator((s) => s.setNotice)
   const [key, setKey] = useState('')
   const active = isActive(stream)
-  const now = useSecondTick(stream.state === 'live')
   const update = (p: Partial<StreamSettings>): void => { void save('stream', { ...st, ...p }) }
 
   useEffect(() => { void refreshFfmpeg(); void refreshDevices() }, [st.ffmpegPath]) // eslint-disable-line react-hooks/exhaustive-deps
   const preset = STREAM_PRESETS.find((p) => p.id === st.preset)
+  const quality = QUALITY_PRESETS.find((q) => q.width === st.width && q.height === st.height && q.fps === st.fps && q.videoKbps === st.videoKbps)
+  const hasAddress = !!st.url
+  const hasKey = keyInfo.hasKey || /^srt:/i.test(st.url) || /^rtmps?:\/\/[^/]+\/[^/]+\/[^/]+/.test(st.url)
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <SystemCheck />
-      <RecordCard />
-      <div className={`flex flex-wrap items-center gap-3 rounded border p-3 ${stream.state === 'live' ? 'border-live' : stream.state === 'error' ? 'border-warn' : 'border-line'}`} role="status" aria-live="polite">
-        <Radio size={18} className={stream.state === 'live' ? 'text-live' : 'text-muted'} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <b className="text-ink">{STATE_TEXT[stream.state]}{stream.state === 'reconnecting' ? ` (attempt ${stream.attempt} of 5)` : ''}</b>
-          {stream.state === 'live' && stream.startedAt && <span className="text-xs text-muted">{clock(now - stream.startedAt)} · {Math.round(stream.fps)} fps · {Math.round(stream.bitrateKbps)} kbps{stream.dropped > 0 ? ` · ${stream.dropped} dropped` : ''}{stream.speed > 0 && stream.speed < 0.95 ? ' · this computer is too slow for these settings' : ''}</span>}
-          {stream.message && <span className="text-xs text-warn">{stream.message}</span>}
-          {stream.warning && <span className="text-xs text-warn">{stream.warning}</span>}
-          {(st.extras ?? []).some((d) => d.enabled && d.url) && <span className="text-xs text-muted">Sending to {1 + (st.extras ?? []).filter((d) => d.enabled && d.url).length} places: {[STREAM_PRESETS.find((p) => p.id === st.preset)?.label ?? 'Main', ...(st.extras ?? []).filter((d) => d.enabled && d.url).map((d) => d.label || 'Extra')].join(', ')}</span>}
-        </div>
-        {!active
-          ? <button className={`${btn} border-live text-live`} onClick={() => void streamStart()}><Radio size={14} /> Start streaming</button>
-          : <button className={btn} disabled={stream.state === 'stopping'} onClick={async () => { if (await confirmAsk('Stop the live stream? Viewers will see it end.')) void streamStop() }}><Square size={14} /> Stop streaming</button>}
-      </div>
+      <StreamStatusCard st={st} />
+
+      {!active && (
+        <section aria-label="Ready to stream" className="flex flex-col gap-2 rounded border border-line p-3">
+          <b className="text-ink">Ready to stream?</b>
+          <ul className="flex flex-col gap-1.5">
+            <Ready ok={hasAddress} label="Where it goes" hint={hasAddress ? `${preset?.label ?? 'Service'} is set.` : 'Choose the service below.'} />
+            <Ready ok={hasKey} label="Stream key" hint={hasKey ? 'Saved.' : 'Paste the key from your streaming service below.'} />
+            <Ready ok warn={!st.audioDevice} label="Sound" hint={st.audioDevice ? `From “${st.audioDevice}”.` : 'No sound input is chosen, so viewers will hear nothing. Choose your mixer below.'} />
+            <Ready ok={ffmpeg?.found !== false} label="Encoder" hint={ffmpeg === null ? 'Looking…' : ffmpeg.found ? 'ffmpeg is installed.' : 'ffmpeg is missing: see Advanced at the bottom.'} />
+          </ul>
+          <p className="text-xs text-muted">First time? Run the System check at the bottom.</p>
+        </section>
+      )}
 
       <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3">
-        <legend className="px-1 text-xs text-muted">Where to stream {active ? '(stop streaming to change these)' : ''}</legend>
+        <legend className="px-1 text-xs text-muted">1. Where to stream {active ? '(stop streaming to change these)' : ''}</legend>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-xs text-muted">Service
             <select className={field} value={st.preset} onChange={(e) => { const p = STREAM_PRESETS.find((x) => x.id === e.target.value); if (p) update({ preset: p.id as StreamPresetId, url: p.url }) }}>
@@ -179,47 +259,29 @@ export function StreamTab() {
             <DraftInput label="Streaming address" value={st.url} placeholder="rtmp://…" onCommit={(v) => update({ url: v.trim() })} />
           </label>
         </div>
-        {preset && <p className="text-xs text-muted">{preset.hint}</p>}
+        {preset && <p className="text-xs text-muted">{preset.hint.split('. ')[0]}.</p>}
+        {st.preset === 'youtube' && (
+          <label className="flex flex-col gap-1 text-xs text-muted">Connection
+            <select aria-label="YouTube connection" className={field} value={st.url === YOUTUBE_CLASSIC ? 'classic' : 'secure'} onChange={(e) => update({ url: e.target.value === 'classic' ? YOUTUBE_CLASSIC : YOUTUBE_SECURE })}>
+              <option value="secure">Secure, port 443 (recommended: passes most firewalls, like OBS)</option>
+              <option value="classic">Classic, port 1935</option>
+            </select>
+          </label>
+        )}
+        <ConnectionTest />
         <div className="flex flex-col gap-1 text-xs text-muted">
           <label htmlFor="stream-key">Stream key</label>
           <div className="flex items-center gap-2">
             <input id="stream-key" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={keyInfo.hasKey ? '••••••••  (a key is saved)' : 'Paste your stream key'} className={`${field} min-w-0 flex-1`} onChange={(e) => setKey(e.target.value)} />
-            <button className={btn} disabled={key === ''} onClick={() => { if (!isValidStreamKey(key)) { setNotice('A stream key cannot contain spaces or quotes.'); return } void setStreamKey(key); setKey('') }}>Save key</button>
+            <button className={btn} disabled={key === ''} onClick={() => { const k = key.trim(); if (!isValidStreamKey(k)) { setNotice('A stream key cannot contain spaces or quotes.'); return } void setStreamKey(k); setKey('') }}>Save key</button>
             {keyInfo.hasKey && <button className={btn} onClick={() => void setStreamKey(null)}>Remove</button>}
           </div>
           <p>{keyInfo.hasKey ? (keyInfo.persistent ? 'The key is stored encrypted on this computer and is never shown again.' : 'This computer cannot protect the key, so it is kept only until you close CueDeck.') : 'Anyone with the key can stream to your channel, so keep it private.'}</p>
         </div>
       </fieldset>
 
-      <ExtraDestinations st={st} update={update} active={active} />
-      <StreamScheduleBox />
-      <ViewerChatSettingsBox />
-
-      <fieldset disabled={active} className="grid grid-cols-4 gap-3 rounded border border-line p-3">
-        <legend className="px-1 text-xs text-muted">Quality</legend>
-        <label className="flex flex-col gap-1 text-xs text-muted">Size
-          <select className={field} value={`${st.width}x${st.height}`} onChange={(e) => { const [w, h] = e.target.value.split('x').map(Number); update({ width: w, height: h }) }}>
-            {RESOLUTIONS.map(([w, h]) => <option key={w} value={`${w}x${h}`}>{h}p ({w}×{h})</option>)}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted">Frames per second
-          <select className={field} value={st.fps} onChange={(e) => update({ fps: Number(e.target.value) })}>{[24, 25, 30, 60].map((f) => <option key={f} value={f}>{f}</option>)}</select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted">Video (kbps)
-          <input type="number" min={300} max={20000} step={100} className={field} defaultValue={st.videoKbps} key={st.videoKbps}
-            onBlur={(e) => { const v = Math.round(Number(e.target.value)); if (v !== st.videoKbps && Number.isFinite(v)) update({ videoKbps: v }) }} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted">Audio (kbps)
-          <select className={field} value={st.audioKbps} onChange={(e) => update({ audioKbps: Number(e.target.value) })}>{[64, 96, 128, 192, 256].map((b) => <option key={b} value={b}>{b}</option>)}</select>
-        </label>
-        <label className="col-span-4 flex flex-col gap-1 text-xs text-muted">Video encoder
-          <select className={field} value={st.encoder} onChange={(e) => update({ encoder: e.target.value as VideoEncoder })}>{ENCODERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        </label>
-        <p className="col-span-4 text-xs text-muted">720p at 30 fps and 3000 kbps works well on most computers and home upload speeds. Your upload speed should be at least twice the video setting.</p>
-      </fieldset>
-
       <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3">
-        <legend className="px-1 text-xs text-muted">Sound for the stream</legend>
+        <legend className="px-1 text-xs text-muted">2. Sound for the stream</legend>
         <label className="flex flex-col gap-1 text-xs text-muted">Audio input (the mixer, or a virtual cable carrying the service sound)
           <div className="flex items-center gap-2">
             {devices.length > 0
@@ -233,17 +295,63 @@ export function StreamTab() {
           </div>
         </label>
         {st.audioDevice === '' && <p className="text-xs text-warn">No audio input is chosen, so people watching will hear nothing. Choose your mixer’s input to send the room sound.</p>}
-        <p className="text-xs text-muted">CueDeck sends the picture. The sound comes from this input, so the music from the audio bin is only heard online if it also reaches that input.</p>
+        {st.audioDevice && !devices.includes(st.audioDevice) && devices.length > 0 && <p className="text-xs text-warn">“{st.audioDevice}” is not plugged in right now. The stream will not start until it is, or until you choose another input.</p>}
+        <p className="text-xs text-muted">Music from the audio bin is heard online only if it reaches this input.</p>
       </fieldset>
 
-      <fieldset disabled={active} className="flex flex-col gap-2 rounded border border-line p-3">
-        <legend className="px-1 text-xs text-muted">Encoder program (ffmpeg)</legend>
-        <p className={`text-xs ${ffmpeg?.found === false ? 'text-warn' : 'text-muted'}`}>
-          {ffmpeg === null ? 'Looking for ffmpeg…' : ffmpeg.found ? `Found: ${ffmpeg.path}` : 'ffmpeg was not found. Streaming needs it: download a Windows build of ffmpeg, then put ffmpeg.exe next to CueDeck or enter its full path below.'}
-        </p>
-        <DraftInput label="ffmpeg location" value={st.ffmpegPath} placeholder="Leave empty to find it automatically" onCommit={(v) => update({ ffmpegPath: v.trim() })} />
+      <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3">
+        <legend className="px-1 text-xs text-muted">3. Quality</legend>
+        <div role="radiogroup" aria-label="Stream quality" className="grid grid-cols-3 gap-2">
+          {QUALITY_PRESETS.map((q) => (
+            <button key={q.id} role="radio" aria-checked={quality?.id === q.id} onClick={() => update({ width: q.width, height: q.height, fps: q.fps, videoKbps: q.videoKbps })}
+              className={`flex flex-col items-start rounded-lg border p-2.5 text-left ${quality?.id === q.id ? 'border-preview bg-preview/10' : 'border-line bg-raised hover:border-muted'}`}>
+              <b className="text-sm text-ink">{q.label}</b><span className="text-xs text-muted">{q.hint}</span>
+            </button>
+          ))}
+        </div>
+        {!quality && <p className="text-xs text-muted">Custom: {st.height}p · {st.fps} fps · {st.videoKbps} kbps (set under Advanced).</p>}
+        <label className="flex items-center gap-2 text-xs text-muted" title="When the internet is slow, frames are always skipped instead of the stream hanging up (the sound carries on). With this on, the quality also steps down to what gets through, reconnecting once, and steps back up after two steady minutes."><input type="checkbox" checked={st.dynamicBitrate === true} onChange={(e) => update({ dynamicBitrate: e.target.checked })} data-dynamic-bitrate /> Change the quality by itself to match the internet (off by default, as in OBS)</label>
+        <label className="flex items-center gap-2 text-xs text-muted" title="Classic RTMP (port 1935) connects to the service’s IPv4 address. Many home and church networks have IPv6 that half works, which resets the connection now and then."><input type="checkbox" checked={st.ipv4 !== false} onChange={(e) => update({ ipv4: e.target.checked })} data-ipv4 /> Connect over IPv4 (steadier on most networks)</label>
+        <label className="flex items-center gap-2 text-xs text-muted" title="The sound of videos CueDeck plays goes into the stream, mixed with the audio device above."><input type="checkbox" checked={st.appAudio !== false} onChange={(e) => update({ appAudio: e.target.checked })} data-app-audio /> Include the sound of videos played in CueDeck</label>
+        <p className="text-xs text-muted">Upload should be twice the setting. Less delay: Stream latency “Ultra-low” in YouTube Studio.</p>
+        <details className="text-xs text-muted">
+          <summary className="cursor-pointer">Advanced</summary>
+          <div className="mt-2 grid grid-cols-4 gap-3">
+            <label className="flex flex-col gap-1">Size
+              <select className={field} value={`${st.width}x${st.height}`} onChange={(e) => { const [w, h] = e.target.value.split('x').map(Number); update({ width: w, height: h }) }}>
+                {RESOLUTIONS.map(([w, h]) => <option key={w} value={`${w}x${h}`}>{h}p ({w}×{h})</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">Frames per second
+              <select className={field} value={st.fps} onChange={(e) => update({ fps: Number(e.target.value) })}>{[24, 25, 30, 60].map((f) => <option key={f} value={f}>{f}</option>)}</select>
+            </label>
+            <label className="flex flex-col gap-1">Video (kbps)
+              <input type="number" min={300} max={20000} step={100} className={field} defaultValue={st.videoKbps} key={st.videoKbps}
+                onBlur={(e) => { const v = Math.round(Number(e.target.value)); if (v !== st.videoKbps && Number.isFinite(v)) update({ videoKbps: v }) }} />
+            </label>
+            <label className="flex flex-col gap-1">Audio (kbps)
+              <select className={field} value={st.audioKbps} onChange={(e) => update({ audioKbps: Number(e.target.value) })}>{[64, 96, 128, 192, 256].map((b) => <option key={b} value={b}>{b}</option>)}</select>
+            </label>
+            <label className="col-span-4 flex flex-col gap-1">Video encoder
+              <select className={field} value={st.encoder} onChange={(e) => update({ encoder: e.target.value as VideoEncoder })}>{ENCODERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            </label>
+            <div className="col-span-4 flex flex-col gap-1">
+              <span>Encoder program (ffmpeg)</span>
+              <p className={ffmpeg?.found === false ? 'text-warn' : ''}>
+                {ffmpeg === null ? 'Looking for ffmpeg…' : ffmpeg.found ? `Found: ${ffmpeg.path}` : 'ffmpeg was not found. Streaming needs it: download a Windows build of ffmpeg (version 4.4 or newer), then put ffmpeg.exe next to CueDeck or enter its full path below.'}
+              </p>
+              <DraftInput label="ffmpeg location" value={st.ffmpegPath} placeholder="Leave empty to find it automatically" onCommit={(v) => update({ ffmpegPath: v.trim() })} />
+            </div>
+          </div>
+        </details>
       </fieldset>
-      <p className="text-xs text-muted">Try a private or unlisted stream first, and run a test service before relying on it. Streaming uses a lot of this computer’s processor, so close other programs while live.</p>
+
+      <ExtraDestinations st={st} update={update} active={active} />
+      <StreamScheduleBox />
+      <ViewerChatSettingsBox />
+      <RecordCard />
+      <SystemCheck />
+      <p className="text-xs text-muted">Test with a private stream first. CueDeck keeps the computer awake while live.</p>
     </div>
   )
 }
@@ -265,7 +373,7 @@ function StreamScheduleBox() {
   return (
     <fieldset className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Stream schedule">
       <legend className="px-1 text-xs text-muted">Start streaming by itself</legend>
-      <p className="text-xs text-muted">CueDeck must be open (it can be minimised). The stream starts at the time set, and stops after the length set; a stream you start yourself is never stopped by the schedule. {next ? <b className="text-ink">Next: “{next.schedule.name}” {new Date(next.at).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}{inMin < 120 ? ` (in ${inMin} min)` : ''}.</b> : 'Nothing is scheduled.'}</p>
+      <p className="text-xs text-muted">CueDeck must be open (it can be minimised). {next ? <b className="text-ink">Next: “{next.schedule.name}” {new Date(next.at).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}{inMin < 120 ? ` (in ${inMin} min)` : ''}.</b> : 'Nothing is scheduled.'}</p>
       {list.map((s) => (
         <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-raised/40 p-2 text-xs text-muted">
           <input type="checkbox" aria-label={`Use ${s.name}`} checked={s.enabled} onChange={(e) => patch(s.id, { enabled: e.target.checked })} />
@@ -307,8 +415,9 @@ function ViewerChatSettingsBox() {
       <legend className="px-1 text-xs text-muted">Viewer chat</legend>
       <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={vc.on} onChange={(e) => update({ on: e.target.checked })} /> Show the online chat to the operator <span className="text-xs text-muted">(read only, nothing is posted)</span></label>
       <div className="grid grid-cols-2 gap-3 text-xs text-muted">
-        <label className="flex flex-col gap-1">YouTube live stream address
-          <DraftInput label="YouTube live stream address" value={vc.youtube} placeholder="https://youtube.com/live/…" onCommit={(v) => update({ youtube: v.trim() })} /></label>
+        <label className="flex flex-col gap-1">YouTube channel or live address
+          <DraftInput label="YouTube channel or live address" value={vc.youtube} placeholder="@yourchurch" onCommit={(v) => update({ youtube: v.trim() })} />
+          <span className="text-[11px]">Your channel (@name) finds each new live stream by itself. A single stream’s address or a YouTube Studio link also works.</span></label>
         <label className="flex flex-col gap-1">Twitch channel
           <DraftInput label="Twitch channel" value={vc.twitch} placeholder="yourchurch" onCommit={(v) => update({ twitch: v.trim().replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '').replace(/\/.*$/, '') })} /></label>
       </div>
@@ -319,7 +428,7 @@ function ViewerChatSettingsBox() {
           <button className={btn} disabled={!key.trim()} onClick={() => void saveKey(key.trim())}>Save key</button>
           {info.hasKey && <button className={btn} onClick={() => void saveKey(null)}>Remove</button>}
         </div>
-        <span>A key allows about 4 hours of chat a day at YouTube’s pace; the chat bar shows when it runs out. The messages appear in the Viewer chat bar under the slides, each with To audience and To stage.</span>
+        <span>About 4 hours of chat a day per key; the chat appears once the stream is live.</span>
       </div>
     </fieldset>
   )
@@ -349,7 +458,7 @@ function ExtraDestinations({ st, update, active }: { st: StreamSettings; update:
   return (
     <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3" aria-label="More destinations">
       <legend className="px-1 text-xs text-muted">Also send to {active ? '(stop streaming to change these)' : ''}</legend>
-      <p className="text-xs text-muted">The same stream goes to every destination that is switched on; it is encoded once, so it costs upload speed (the video setting for each one), not more processor. If one of these fails, the others keep going.</p>
+      <p className="text-xs text-muted">Each destination needs its own upload bandwidth.</p>
       {extras.map((d) => (
         <div key={d.id} className="flex flex-col gap-2 rounded-lg border border-line bg-raised/40 p-2">
           <div className="flex items-center gap-2">
@@ -393,6 +502,52 @@ function CopyRow({ label, url }: { label: string; url: string }) {
       <code className="min-w-0 flex-1 truncate rounded bg-base px-2 py-1 text-xs text-ink" title={url}>{url}</code>
       <button className={btn} onClick={() => { void navigator.clipboard.writeText(url).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }) }}><Copy size={14} /> {done ? 'Copied' : 'Copy'}</button>
     </div>
+  )
+}
+
+/**
+ * Stage display on a tablet (round 41): one button shows a QR code; scanning it opens the stage display straight away.
+ * The status line says whether the page is reachable and how many tablets are connected right now. The QR carries the
+ * current output key, so after "New address key" old tablets are told their address expired and need the new code.
+ */
+function StageQrCard({ on, info, turnOn }: { on: boolean; info: NetworkInfo | null; turnOn: () => void }) {
+  const [show, setShow] = useState(true)
+  const url = info?.stageUrls[0] ?? null
+  const n = info?.stageClients ?? 0
+  const state: { tone: string; text: string } = !on ? { tone: 'text-muted', text: 'Off: turn on the web pages to give a tablet the stage display.' }
+    : info?.error ? { tone: 'text-warn', text: 'Not reachable: ' + info.error }
+    : !info?.running ? { tone: 'text-muted', text: 'Starting…' }
+    : !url ? { tone: 'text-warn', text: 'This computer is not on a network, so a tablet cannot reach it.' }
+    : n > 0 ? { tone: 'text-ok', text: `${n} tablet${n === 1 ? '' : 's'} connected` }
+    : { tone: 'text-muted', text: 'Ready. Waiting for a tablet to scan the code.' }
+  return (
+    <section className="flex flex-col gap-2 rounded border border-line p-3" data-stage-qr>
+      <div className="flex items-center gap-2">
+        <h3 className="text-xs font-semibold text-ink">Stage display on a tablet</h3>
+        <span role="status" data-stage-status className={`ml-auto flex items-center gap-1.5 text-xs ${state.tone}`}>
+          <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${n > 0 && on ? 'bg-ok' : url && on ? 'bg-preview' : 'bg-muted'}`} />{state.text}</span>
+      </div>
+      {!on ? (
+        <button className={`${btn} self-start`} onClick={turnOn} data-stage-on><QrCode size={14} aria-hidden /> Turn on and show the QR code</button>
+      ) : url && (
+        <>
+          <button className={`${btn} self-start`} aria-pressed={show} onClick={() => setShow(!show)}><QrCode size={14} aria-hidden /> {show ? 'Hide QR code' : 'Stage display QR code'}</button>
+          {show && (
+            <div className="flex items-start gap-4">
+              <QrImage text={url} />
+              <ol className="list-decimal pl-5 text-xs text-muted">
+                <li>Connect the tablet to the same Wi-Fi as this computer.</li>
+                <li>Point the tablet’s camera at the code and open the link. The stage display opens straight away; no PIN is needed.</li>
+                <li>Tap it once for full screen, and set the tablet’s screen not to turn off.</li>
+                <li>A small badge on the tablet shows <b className="text-ink">Connected</b>; the count above goes up.</li>
+              </ol>
+            </div>
+          )}
+          {info!.stageUrls.map((u) => <CopyRow key={u} label="Open on tablet" url={u} />)}
+          <p className="text-xs text-muted">It shows the same stage layout as the stage window: timers, the clock and stage messages. “New address key” under the OBS addresses also signs out every tablet; they then need this code again.</p>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -447,14 +602,9 @@ export function NetworkTab() {
           <p className="text-xs text-muted">The phone must be on the same Wi-Fi as this computer. If Windows asks whether to allow CueDeck on the network, choose private networks. Anyone on that network who learns the address and PIN can run the screen, so use a network you trust.</p>
         </section>
       )}
+      {net.remoteEnabled && <RemoteUsersCard remoteUrl={info?.remoteUrls[0] ?? null} />}
 
-      {net.outputEnabled && info && info.stageUrls.length > 0 && (
-        <section className="flex flex-col gap-2 rounded border border-line p-3">
-          <h3 className="text-xs font-semibold text-ink">Stage display on a tablet</h3>
-          {info.stageUrls.map((u) => <CopyRow key={u} label="Open on tablet" url={u} />)}
-          <p className="text-xs text-muted">Open this on a tablet or laptop for the band or speaker. It shows the same stage layout as the stage window, including timers, the clock and stage messages. Tap it once for full screen, and set the tablet’s screen not to turn off.</p>
-        </section>
-      )}
+      <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />
 
       {net.outputEnabled && info && info.outputUrls.length > 0 && (
         <section className="flex flex-col gap-2 rounded border border-line p-3">
@@ -469,7 +619,7 @@ export function NetworkTab() {
           </ol>
           <div className="flex items-center gap-2 text-xs text-muted">
             <span>{info.clients} connected</span>
-            <button className={`${btn} ml-auto`} onClick={async () => { if (await confirmAsk('Make a new key? Browser sources using the old address will stop working until you paste the new one.')) void regenerateKey() }}>New address key</button>
+            <button className={`${btn} ml-auto`} onClick={async () => { if (await confirmAsk('Make a new key? Browser sources and stage tablets using the old address stop working until they get the new one.')) void regenerateKey() }}>New address key</button>
           </div>
         </section>
       )}

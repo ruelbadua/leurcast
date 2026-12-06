@@ -11,7 +11,7 @@ export const ta: Dict = {
   'top.settings': 'அமைப்புகள்', 'top.help': 'உதவி மற்றும் குறுக்குவழிகள்',
   'top.windowWord': 'சாளரம்',
   'live.clear': 'வெளியீடு காலி', 'live.black': 'கருப்புத் திரை', 'live.test': 'சோதனை வடிவம்', 'live.frozen': 'உறைந்துள்ளது', 'live.live': 'நேரலை',
-  'ctl.previous': 'முந்தையது', 'ctl.next': 'அடுத்தது', 'ctl.item': 'உருப்படி', 'ctl.goLive': 'நேரலையில் காட்டு', 'ctl.cut': 'நேரடி மாற்றம்', 'ctl.clearText': 'உரையை மறை',
+  'ctl.previous': 'முந்தையது', 'ctl.next': 'அடுத்தது', 'ctl.item': 'உருப்படி', 'ctl.goLive': 'நேரலையில் காட்டு', 'ctl.endLive': 'நேரலை முடி', 'ctl.show': 'காட்டு', 'ctl.cut': 'நேரடி மாற்றம்', 'ctl.clearText': 'உரையை மறை',
   'ctl.clearBackground': 'பின்னணியை நீக்கு', 'ctl.clearAll': 'அனைத்தையும் அழி', 'ctl.freeze': 'உறைய வை', 'ctl.unfreeze': 'உறைவை நீக்கு', 'ctl.zoomIn': 'பெரிதாக்கு', 'ctl.zoomOut': 'சிறிதாக்கு',
   'ctl.resetZoom': 'மீட்டமை', 'ctl.transition': 'மாற்றம்', 'ctl.black': 'கருப்புத் திரை', 'ctl.blackOn': 'கருப்புத் திரை இயங்குகிறது',
   'ctl.onAir': 'நேரலை: {total} இல் ஸ்லைடு {n}', 'ctl.onAirOther': 'நேரலை: வேறொரு பட்டியலின் ஸ்லைடு', 'ctl.nothingOnAir': 'நேரலையில் எதுவும் இல்லை',
@@ -21,5 +21,5 @@ export const ta: Dict = {
   'settings.title': 'அமைப்புகள்', 'settings.general': 'பொது', 'settings.screens': 'திரைகள்', 'settings.playback': 'இயக்கம்', 'settings.appearance': 'தோற்றம்', 'settings.theme': 'தீம்', 'settings.themeDark': 'இருண்ட', 'settings.themeLight': 'ஒளி', 'settings.themeSystem': 'கணினியைப் பின்பற்று',
   'nav.groupLibrary': 'நூலகம்', 'nav.groupMedia': 'ஊடகம்', 'nav.groupTools': 'கருவிகள்',
   'settings.displays': 'காட்சிகள் & வெளியீடு', 'settings.logo': 'லோகோ & வாட்டர்மார்க்', 'settings.ccli': 'பாடல் உரிமை விவரம் மற்றும் CCLI', 'settings.midi': 'MIDI கட்டுப்பாடு', 'settings.playbackThemes': 'இயக்கம் & தீம்கள்',
-  'mod.overlays': 'டைமர்கள் & செய்திகள்', 'mod.countdown': 'கவுண்ட்டவுன்', 'mod.audience': 'பார்வையாளர் திரை', 'mod.stage': 'மேடைத் திரை', 'mod.motion': 'இயக்க லூப்கள்', 'mod.more': 'மேலும்', 'top.unsaved': 'சேமிக்கப்படாத மாற்றங்கள்', 'top.search': 'பாடல்கள், விளக்கக்காட்சிகள், பட்டியல்களைத் தேடுக…', 'top.playlist': 'பட்டியலைத் தேர்வு செய்க'
+  'mod.overlays': 'டைமர்கள் & செய்திகள்', 'mod.countdown': 'கவுண்ட்டவுன்', 'mod.audience': 'பார்வையாளர் திரை', 'mod.stage': 'மேடைத் திரை', 'mod.audienceLayout': 'பார்வையாளர் அமைப்பு', 'mod.stageLayout': 'மேடை அமைப்பு', 'mod.motion': 'இயக்க லூப்கள்', 'mod.more': 'மேலும்', 'top.unsaved': 'சேமிக்கப்படாத மாற்றங்கள்', 'top.search': 'பாடல்கள், விளக்கக்காட்சிகள், பட்டியல்களைத் தேடுக…', 'top.playlist': 'பட்டியலைத் தேர்வு செய்க'
 }

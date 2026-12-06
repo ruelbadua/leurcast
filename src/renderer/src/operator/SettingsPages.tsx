@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { FLOATING_STRIPS } from './FloatingTools'
 import { ArrowDown, ArrowUp, CheckCircle2, Cpu, Eye, EyeOff, Gauge, HardDrive, Lightbulb, MemoryStick, MonitorSmartphone, RotateCcw, TriangleAlert } from 'lucide-react'
 import { PROFILE_INFO, profileEffects, recommendations, suggestedProfile, type PerfProfile, type RecAction } from '@shared/performance'
 import { DEFAULT_UI, SCREEN_PARTS, type ScreenPart, type StripId } from '@shared/uiPrefs'
@@ -125,7 +126,10 @@ export function ScreenLayoutPage() {
   const ui = useUi()
   const groups = [...new Set(SCREEN_PARTS.map((p) => p.group))]
   const toggle = (id: ScreenPart) => updateUi((u) => ({ ...u, hidden: u.hidden.includes(id) ? u.hidden.filter((h) => h !== id) : [...u.hidden, id] }), 0)
-  const move = (i: number, d: -1 | 1) => updateUi((u) => { const s = [...u.strips]; const j = i + d; if (j < 0 || j >= s.length) return u; [s[i], s[j]] = [s[j], s[i]]; return { ...u, strips: s } }, 0)
+  // Only the strips under the slides have an order; Timers, chat, viewer chat and camera float beside Black screen.
+  const floats = (x: string) => (FLOATING_STRIPS as readonly string[]).includes(x)
+  const stacked = ui.strips.filter((x) => !floats(x))
+  const move = (i: number, d: -1 | 1) => updateUi((u) => { const s = u.strips.filter((x) => !floats(x)); const j = i + d; if (j < 0 || j >= s.length) return u; [s[i], s[j]] = [s[j], s[i]]; return { ...u, strips: [...s, ...u.strips.filter(floats)] } }, 0)
   const resetSizes = () => updateUi((u) => ({ ...u, sidebarWidth: {}, railWidth: null, pager: {}, sidebarCollapsed: false, railCollapsed: false }), 0)
   const resetAll = () => updateUi((u) => ({ ...DEFAULT_UI, notes: u.notes, icons: u.icons, media: u.media }), 0)
   return (
@@ -144,11 +148,11 @@ export function ScreenLayoutPage() {
       ))}
       <Card title="Order of the strips under the slides">
         <ol className="flex flex-col gap-1">
-          {ui.strips.map((s, i) => (
+          {stacked.map((s, i) => (
             <li key={s} className={`flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm ${ui.hidden.includes(s) ? 'opacity-50' : ''}`}>
               <span className="w-5 text-xs tabular-nums text-muted">{i + 1}</span><span className="flex-1 text-ink">{STRIP_LABEL[s]}{ui.hidden.includes(s) ? ' (hidden)' : ''}</span>
               <button aria-label={`Move ${STRIP_LABEL[s]} up`} disabled={i === 0} onClick={() => move(i, -1)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink disabled:opacity-30"><ArrowUp size={14} /></button>
-              <button aria-label={`Move ${STRIP_LABEL[s]} down`} disabled={i === ui.strips.length - 1} onClick={() => move(i, 1)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink disabled:opacity-30"><ArrowDown size={14} /></button>
+              <button aria-label={`Move ${STRIP_LABEL[s]} down`} disabled={i === stacked.length - 1} onClick={() => move(i, 1)} className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink disabled:opacity-30"><ArrowDown size={14} /></button>
             </li>
           ))}
         </ol>

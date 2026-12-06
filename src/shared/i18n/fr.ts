@@ -11,7 +11,7 @@ export const fr: Dict = {
   'top.settings': 'Réglages', 'top.help': 'Aide et raccourcis',
   'top.windowWord': 'fenêtre',
   'live.clear': 'Sortie vide', 'live.black': 'ÉCRAN NOIR', 'live.test': 'MIRE DE TEST', 'live.frozen': 'FIGÉ', 'live.live': 'EN DIRECT',
-  'ctl.previous': 'Précédent', 'ctl.next': 'Suivant', 'ctl.item': 'Élément', 'ctl.goLive': 'Diffuser', 'ctl.cut': 'Coupure', 'ctl.clearText': 'Masquer le texte',
+  'ctl.previous': 'Précédent', 'ctl.next': 'Suivant', 'ctl.item': 'Élément', 'ctl.goLive': 'Diffuser', 'ctl.endLive': 'Terminer', 'ctl.show': 'Afficher', 'ctl.cut': 'Coupure', 'ctl.clearText': 'Masquer le texte',
   'ctl.clearBackground': 'Masquer le fond', 'ctl.clearAll': 'Tout effacer', 'ctl.freeze': 'Figer', 'ctl.unfreeze': 'Libérer', 'ctl.zoomIn': 'Agrandir', 'ctl.zoomOut': 'Réduire',
   'ctl.resetZoom': 'Réinitialiser', 'ctl.transition': 'Transition', 'ctl.black': 'Écran noir', 'ctl.blackOn': 'Écran noir ACTIVÉ',
   'ctl.onAir': 'En direct : diapositive {n} sur {total}', 'ctl.onAirOther': 'En direct : une diapositive d’une autre liste', 'ctl.nothingOnAir': 'Rien en direct',
@@ -21,5 +21,5 @@ export const fr: Dict = {
   'settings.title': 'Paramètres', 'settings.general': 'Général', 'settings.screens': 'Écrans', 'settings.playback': 'Lecture', 'settings.appearance': 'Apparence', 'settings.theme': 'Thème', 'settings.themeDark': 'Sombre', 'settings.themeLight': 'Clair', 'settings.themeSystem': 'Selon le système',
   'nav.groupLibrary': 'Bibliothèque', 'nav.groupMedia': 'Médias', 'nav.groupTools': 'Outils',
   'settings.displays': 'Écrans et sortie', 'settings.logo': 'Logo et filigrane', 'settings.ccli': 'Crédits des chants et CCLI', 'settings.midi': 'Contrôle MIDI', 'settings.playbackThemes': 'Lecture et thèmes',
-  'mod.overlays': 'Minuteurs et messages', 'mod.countdown': 'Compte à rebours', 'mod.audience': 'Écran du public', 'mod.stage': 'Écran de scène', 'mod.motion': 'Boucles animées', 'mod.more': 'Plus', 'top.unsaved': 'Modifications non enregistrées', 'top.search': 'Rechercher chants, présentations, listes…', 'top.playlist': 'Choisir une liste'
+  'mod.overlays': 'Minuteurs et messages', 'mod.countdown': 'Compte à rebours', 'mod.audience': 'Écran du public', 'mod.stage': 'Écran de scène', 'mod.audienceLayout': 'Disposition public', 'mod.stageLayout': 'Disposition scène', 'mod.motion': 'Boucles animées', 'mod.more': 'Plus', 'top.unsaved': 'Modifications non enregistrées', 'top.search': 'Rechercher chants, présentations, listes…', 'top.playlist': 'Choisir une liste'
 }

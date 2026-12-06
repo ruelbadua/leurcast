@@ -4,7 +4,7 @@ import { basename, extname, join } from 'path'
 import type { SqlDb } from './migrate'
 import { exportPlaylistNative, exportSongsNative, parsePlaylistNative, parseSongsNative, safeFileName } from '@shared/nativeFormat'
 import { DEFAULT_FORMAT } from '@shared/format'
-import { buildSections, parseLyrics } from '@shared/lyrics'
+import { buildSections, parseLyrics, songToText } from '@shared/lyrics'
 import { parseOpenLyrics, toOpenLyrics } from '@shared/openlyrics'
 import { parsePro7 } from '@shared/pro7'
 import { isSongSelectText, parsePro6, parseSongSelectText, parseSongSelectUsr } from '@shared/foreignSongs'
@@ -27,7 +27,7 @@ function songFromText(name: string, text: string, maxLines: number): SongInput {
   if (!sections.some((s) => s.slides.some((x) => x.body.trim()))) throw new Error('The file has no lyrics.')
   return {
     title: name.slice(0, 200), author: '', copyright: '', licenseInfo: '', ccliNumber: '', language: 'en', tags: '',
-    background: '#14233f', backgroundMedia: null, format: { ...DEFAULT_FORMAT }, originalImport: text.length <= 200000 ? text : null, sections
+    background: 'transparent', backgroundMedia: null, format: { ...DEFAULT_FORMAT }, originalImport: text.length <= 200000 ? text : null, sections
   }
 }
 
@@ -36,7 +36,7 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
   const r = await dialog.showOpenDialog(win, {
     title: 'Import songs', properties: ['openFile', 'multiSelections'],
     filters: [
-      { name: 'Song files (OpenLyrics, CueDeck, plain text, SongSelect, ProPresenter 6 and 7)', extensions: ['xml', 'json', 'txt', 'usr', 'pro6', 'pro'] },
+      { name: 'Song files (OpenLyrics, CueDeck, plain text, SongSelect, .pro6 and .pro song files)', extensions: ['xml', 'json', 'txt', 'usr', 'pro6', 'pro'] },
       { name: 'All files', extensions: ['*'] }
     ]
   })
@@ -50,7 +50,7 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
       const ext = extname(path).toLowerCase()
       if (ext === '.pro') {
         const { song, warnings } = parsePro7(new Uint8Array(await readLimitedBytes(path)), basename(path, extname(path)), maxLines)
-        parsed.push({ name: file, song, warnings: ['From ProPresenter 7. Only the words come across, not the slide design.', ...warnings] })
+        parsed.push({ name: file, song, warnings: ['From a .pro song file. Only the words come across, not the slide design.', ...warnings] })
         continue
       }
       const text = await readLimited(path)
@@ -69,7 +69,7 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
         parsed.push({ name: file, song, warnings: ['From SongSelect (.usr).', ...warnings] })
       } else if (ext === '.pro6') {
         const { song, warnings } = parsePro6(text, basename(path, extname(path)), maxLines)
-        parsed.push({ name: file, song, warnings: ['From ProPresenter 6. Only the words come across, not the slide design.', ...warnings] })
+        parsed.push({ name: file, song, warnings: ['From a .pro6 song file. Only the words come across, not the slide design.', ...warnings] })
       } else errors.push(`${file}: unsupported file type (use .xml, .json, .txt, .usr, .pro6 or .pro).`)
     } catch (e) {
       errors.push(`${file}: ${(e as Error).message}`)
@@ -86,10 +86,22 @@ async function uniquePath(dir: string, base: string, ext: string): Promise<strin
 }
 
 export async function exportSongFiles(
-  db: SqlDb, win: BrowserWindow, ids: number[] | 'all', format: 'native' | 'openlyrics'
+  db: SqlDb, win: BrowserWindow, ids: number[] | 'all', format: 'native' | 'openlyrics' | 'text'
 ): Promise<TransferOutcome | null> {
   const songs = songsForExport(db, ids)
   if (songs.length === 0) throw new Error('There are no songs to export.')
+  if (format === 'text') { // round 43: plain text, one file per song, named after the song (which is how an import reads the title back)
+    if (songs.length === 1) {
+      const r = await dialog.showSaveDialog(win, { title: 'Export as text', defaultPath: `${safeFileName(songs[0].title)}.txt`, filters: [{ name: 'Text', extensions: ['txt'] }] })
+      if (r.canceled || !r.filePath) return null
+      await fs.writeFile(r.filePath, `${songToText(songs[0].sections)}\n`, 'utf8')
+      return { count: 1, location: r.filePath }
+    }
+    const d = await dialog.showOpenDialog(win, { title: 'Choose a folder for the song text files', properties: ['openDirectory', 'createDirectory'] })
+    if (d.canceled || d.filePaths.length === 0) return null
+    for (const s of songs) await fs.writeFile(await uniquePath(d.filePaths[0], safeFileName(s.title), '.txt'), `${songToText(s.sections)}\n`, 'utf8')
+    return { count: songs.length, location: d.filePaths[0] }
+  }
   if (format === 'native') {
     const r = await dialog.showSaveDialog(win, {
       title: 'Export songs', defaultPath: songs.length === 1 ? `${safeFileName(songs[0].title)}.songs.json` : 'CueDeck songs.json',

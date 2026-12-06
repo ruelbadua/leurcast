@@ -7,7 +7,7 @@ import { parseBackgroundMedia } from '@shared/media'
 import { builtInTemplates } from '@shared/presentationTemplates'
 import { elementsText } from '@shared/slideElements'
 import { isSlideTransition } from '@shared/animation'
-import { isAdvance, isElement } from '@shared/validate'
+import { isAdvance, isElement, isSlideMusic } from '@shared/validate'
 import { cleanGroup } from '@shared/organize'
 import type { PresCategory, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, PresSlide } from '@shared/types'
 import { isBgColor } from '@shared/format'
@@ -37,7 +37,8 @@ function slideOf(id: number, body: string, formatJson: string): PresSlide {
     transition: isSlideTransition(o.transition) ? o.transition : null,
     ...(isSlideColor(o.color) ? { color: o.color } : {}),
     ...(isTextMotion(o.motion) && hasMotion(o.motion) ? { motion: o.motion } : {}),
-    ...(typeof o.hotkey === 'string' && normalizeCombo(o.hotkey) === o.hotkey ? { hotkey: o.hotkey } : {})
+    ...(typeof o.hotkey === 'string' && normalizeCombo(o.hotkey) === o.hotkey ? { hotkey: o.hotkey } : {}),
+    ...(isSlideMusic(o.music) ? { music: o.music } : {})
   }
 }
 
@@ -76,7 +77,7 @@ function writeSlides(db: SqlDb, id: number, slides: PresSlide[]): void {
   const ins = db.prepare('INSERT INTO slides(presentation_id, position, body, format_json) VALUES (?, ?, ?, ?)')
   slides.forEach((s, i) => ins.run(id, i, elementsText(s.elements), JSON.stringify({
     name: s.name, background: s.background, media: s.media, elements: s.elements, playback: s.playback, notes: s.notes, group: cleanGroup(s.group), advanceSec: s.advanceSec ?? null, transition: s.transition ?? null, ...(isSlideColor(s.color) ? { color: s.color } : {}),
-    ...(isTextMotion(s.motion) && hasMotion(s.motion) ? { motion: s.motion } : {}), ...(s.hotkey ? { hotkey: s.hotkey } : {})
+    ...(isTextMotion(s.motion) && hasMotion(s.motion) ? { motion: s.motion } : {}), ...(s.hotkey ? { hotkey: s.hotkey } : {}), ...(s.music ? { music: s.music } : {})
   })))
 }
 

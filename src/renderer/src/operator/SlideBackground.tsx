@@ -45,7 +45,7 @@ export function SlideBackgroundControl({ value, inheritedColor, parentName, onCh
         <button aria-pressed={custom} className={`${btn} ${custom ? on : off}`} onClick={() => (custom ? undefined : choose())}>{custom ? 'Own background' : 'Choose image or video…'}</button>
         {!custom && <button className={`${btn} ${off}`} onClick={() => setMotion(true)} title="Built-in moving backgrounds">Motion loop…</button>}
       </div>
-      {motion && <MotionLoopDialog current={null} onClose={() => setMotion(false)} onPick={(id) => onChange({ media: { assetId: 0, kind: 'motion', motion: id, dim: 20, fit: 'cover' } })} />}
+      {motion && <MotionLoopDialog current={null} onClose={() => setMotion(false)} onPick={(id, dim) => onChange({ media: { assetId: 0, kind: 'motion', motion: id, dim, fit: 'cover' } })} />}
       {custom && <BackgroundPicker value={value.media as BackgroundMedia} onChange={(m) => onChange({ media: m ?? null })} />}
       {onApply && (
         <div className="flex flex-wrap gap-1.5">

@@ -27,8 +27,9 @@ function LayoutPreview({ scene }: { scene: CameraScene }) {
   const box = (rect: { x: number; y: number; w: number; h: number }) => ({ left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%` })
   return (
     <div className="relative h-[90px] w-[160px] shrink-0 overflow-hidden rounded border border-line bg-base" role="img" aria-label={`Preview of the layout: ${scene.layout}`}>
-      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
-      {r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={{ ...box(r.camera), borderRadius: r.rounded ? 4 : 0 }}><Camera size={12} /></div>}
+      {r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={box(r.camera)}><Camera size={12} /></div>}
+      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop ? 'rounded shadow-md ring-1 ring-white/30' : ''}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
+      {!r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={{ ...box(r.camera), borderRadius: r.rounded ? 4 : 0 }}><Camera size={12} /></div>}
       {r.lowerThird && <div className="absolute bottom-[6%] left-[15%] right-[15%] rounded bg-black/60 text-center text-[9px] text-white">Words</div>}
     </div>
   )
@@ -44,9 +45,9 @@ function SceneEditor({ title, hint, scene, onChange }: { title: string; hint: st
         <select aria-label={`${title}: layout`} className={field} value={scene.layout} onChange={(e) => onChange({ ...scene, layout: e.target.value as CameraLayout })}>
           {CAMERA_LAYOUTS.map((l) => <option key={l.layout} value={l.layout}>{l.label}</option>)}
         </select>
-        {scene.layout === 'pip' && (
+        {(scene.layout === 'pip' || scene.layout === 'slides') && (
           <>
-            <label className="flex items-center gap-2 text-xs text-muted">Corner
+            <label className="flex items-center gap-2 text-xs text-muted">{scene.layout === 'slides' ? 'Slides in the' : 'Corner'}
               <select className={field} value={scene.corner} onChange={(e) => onChange({ ...scene, corner: e.target.value as Corner })}>
                 {(Object.keys(CORNER_LABEL) as Corner[]).map((c) => <option key={c} value={c}>{CORNER_LABEL[c]}</option>)}
               </select>
@@ -133,10 +134,10 @@ export function CameraTab() {
       <PtzSettingsBox cam={cam} update={update} />
       <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={cam.preview !== false} onChange={(e) => update({ preview: e.target.checked })} /> Show the camera in the Live monitor, as the projector shows it</label>
 
-      <SceneEditor title="On the projector" hint="What the audience screen shows. Most churches keep this on slides only, and use a camera here only to magnify the speaker for the back rows." scene={cam.screen} onChange={(screen) => update({ screen })} />
-      <SceneEditor title="On the stream, recording and web pages" hint="What people watching online (and the recording) see. Switch between layouts during the service from the strip above the controls, a macro, or the phone remote." scene={cam.stream} onChange={(s) => update({ stream: s })} />
+      <SceneEditor title="On the projector" hint="What the audience screen shows (usually slides only)." scene={cam.screen} onChange={(screen) => update({ screen })} />
+      <SceneEditor title="On the stream, recording and web pages" hint="What viewers online and the recording see." scene={cam.stream} onChange={(s) => update({ stream: s })} />
 
-      <p className="text-xs text-muted">The camera is opened only while a layout needs it, and let go again when you return to slides only. Sound is never taken from the camera: the stream and recording use the audio input chosen in the Streaming tab (point it at your mixer, or at the capture card’s audio input). If the camera is unplugged during the service, the picture falls back to the slides by itself and comes back when the camera does. A camera can only be used by one program at a time on some computers, so close other programs that use it.</p>
+      <p className="text-xs text-muted">The camera turns on only while a layout uses it; sound comes from the stream’s audio input.</p>
     </div>
   )
 }
@@ -242,7 +243,7 @@ function PtzSettingsBox({ cam, update }: { cam: CameraSettings; update: (p: Part
           <label className="flex flex-col gap-1">Speed {p.speed}<input type="range" aria-label="PTZ speed" min={1} max={24} value={p.speed} onChange={(e) => set({ speed: Number(e.target.value) })} /></label>
         </div>
       )}
-      {p.mode === 'usb' && <p className="text-xs text-muted">For USB cameras that support pan, tilt and zoom (many conference and PTZ cameras over USB). The computer asks once for permission to move the camera. Speed: <input type="range" aria-label="PTZ speed" min={1} max={24} value={p.speed} onChange={(e) => set({ speed: Number(e.target.value) })} /></p>}
+      {p.mode === 'usb' && <p className="text-xs text-muted">USB cameras with pan, tilt and zoom. Speed: <input type="range" aria-label="PTZ speed" min={1} max={24} value={p.speed} onChange={(e) => set({ speed: Number(e.target.value) })} /></p>}
       {p.mode !== 'off' && (
         <>
           <PtzPad cam={cam} />
@@ -255,7 +256,7 @@ function PtzSettingsBox({ cam, update }: { cam: CameraSettings; update: (p: Part
               {p.presets.map((x) => <li key={x.id} className="flex items-center gap-1 rounded border border-line px-2 py-1">{x.name}<button aria-label={`Remove ${x.name}`} className="text-muted hover:text-ink" onClick={() => set({ presets: p.presets.filter((y) => y.id !== x.id) })}>×</button></li>)}
             </ul>
           )}
-          <p className="text-xs text-muted">Hold an arrow to move, let go to stop. Saved positions show here, in the camera strip, in macros (Camera position) and on the phone remote.</p>
+          <p className="text-xs text-muted">Hold an arrow to move; save positions to recall them anywhere.</p>
         </>
       )}
     </section>
@@ -277,7 +278,7 @@ function CameraSources({ cam, devices, update }: { cam: CameraSettings; devices:
   return (
     <section className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Named cameras">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Cameras to switch between</h3>
-      <p className="text-xs text-muted">Give each camera a name, then switch with one click in the camera strip, with a macro step (Switch camera), or here. The projector, the stream and the web pages all follow. Only one camera is shown at a time.</p>
+      <p className="text-xs text-muted">Name each camera, then switch with one click here, in the camera strip, a macro or the phone.</p>
       {sources.length > 0 && (
         <ul className="flex flex-col gap-1">
           {sources.map((s) => {

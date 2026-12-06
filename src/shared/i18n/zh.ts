@@ -11,7 +11,7 @@ export const zh: Dict = {
   'top.settings': '设置', 'top.help': '帮助和快捷键',
   'top.windowWord': '窗口',
   'live.clear': '输出已清空', 'live.black': '黑屏', 'live.test': '测试图案', 'live.frozen': '已冻结', 'live.live': '直播中',
-  'ctl.previous': '上一页', 'ctl.next': '下一页', 'ctl.item': '项目', 'ctl.goLive': '上屏', 'ctl.cut': '直接切换', 'ctl.clearText': '隐藏文字',
+  'ctl.previous': '上一页', 'ctl.next': '下一页', 'ctl.item': '项目', 'ctl.goLive': '上屏', 'ctl.endLive': '结束直播', 'ctl.show': '显示', 'ctl.cut': '直接切换', 'ctl.clearText': '隐藏文字',
   'ctl.clearBackground': '清除背景', 'ctl.clearAll': '全部清除', 'ctl.freeze': '冻结', 'ctl.unfreeze': '取消冻结', 'ctl.zoomIn': '放大', 'ctl.zoomOut': '缩小',
   'ctl.resetZoom': '重置', 'ctl.transition': '转场', 'ctl.black': '黑屏', 'ctl.blackOn': '黑屏已开启',
   'ctl.onAir': '正在上屏：第 {n} 张，共 {total} 张', 'ctl.onAirOther': '正在上屏：来自其他列表的幻灯片', 'ctl.nothingOnAir': '没有上屏内容',
@@ -21,5 +21,5 @@ export const zh: Dict = {
   'settings.title': '设置', 'settings.general': '常规', 'settings.screens': '屏幕', 'settings.playback': '播放', 'settings.appearance': '外观', 'settings.theme': '主题', 'settings.themeDark': '深色', 'settings.themeLight': '浅色', 'settings.themeSystem': '跟随系统',
   'nav.groupLibrary': '资料库', 'nav.groupMedia': '媒体', 'nav.groupTools': '工具',
   'settings.displays': '显示与输出', 'settings.logo': '标志与水印', 'settings.ccli': '歌曲版权与 CCLI', 'settings.midi': 'MIDI 控制', 'settings.playbackThemes': '播放与主题',
-  'mod.overlays': '计时器和消息', 'mod.countdown': '倒计时', 'mod.audience': '观众屏幕', 'mod.stage': '舞台屏幕', 'mod.motion': '动态循环', 'mod.more': '更多', 'top.unsaved': '有未保存的更改', 'top.search': '搜索歌曲、演示文稿、播放列表…', 'top.playlist': '选择播放列表'
+  'mod.overlays': '计时器和消息', 'mod.countdown': '倒计时', 'mod.audience': '观众屏幕', 'mod.stage': '舞台屏幕', 'mod.audienceLayout': '观众屏幕布局', 'mod.stageLayout': '舞台屏幕布局', 'mod.motion': '动态循环', 'mod.more': '更多', 'top.unsaved': '有未保存的更改', 'top.search': '搜索歌曲、演示文稿、播放列表…', 'top.playlist': '选择播放列表'
 }

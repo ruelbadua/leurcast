@@ -35,6 +35,8 @@ interface MediaStore {
   select: (id: number | null) => void
   importDialog: () => Promise<void>
   importPaths: (paths: string[]) => Promise<void>
+  /** Round 43b: motion loops (SVG, GIF), filed under Motion loops. */
+  importMotion: () => Promise<void>
   update: (id: number, patch: { name?: string; category?: MediaCategory }) => Promise<void>
   trashAsset: (id: number) => Promise<void>
   restoreAsset: (id: number) => Promise<void>
@@ -163,6 +165,11 @@ export const useMedia = create<MediaStore>((set, get) => {
     importDialog: async () => {
       set({ busy: 'Importing…' })
       try { await afterImport(await window.api.media.importDialog()) } catch (e) { fail(e) }
+      set({ busy: null })
+    },
+    importMotion: async () => {
+      set({ busy: 'Importing motion loops…' })
+      try { await afterImport(await window.api.media.importMotion()) } catch (e) { fail(e) }
       set({ busy: null })
     },
     importPaths: async (paths) => {

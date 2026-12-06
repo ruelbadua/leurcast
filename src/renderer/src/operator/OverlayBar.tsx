@@ -12,8 +12,9 @@ import { ScoreboardFields } from './ShowSetup'
 const chip = 'rounded border px-2.5 py-1 text-xs'
 
 /** Quick controls for timers, messages and props, in one strip above the playback controls. */
-export function OverlayBar() {
-  const { state, open, setOpen, cmd, quick } = useOverlays()
+export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
+  const { state, open: stripOpen, setOpen, cmd, quick } = useOverlays()
+  const open = floating || stripOpen
   const settings = useOperator((s) => s.settings)
   const saveSetting = useOperator((s) => s.saveSetting)
   const now = useNow(250)
@@ -26,11 +27,11 @@ export function OverlayBar() {
   const timers = allTimers(settings)
   const none = settings.timers.length + settings.messages.length + settings.props.length === 0
   return (
-    <section aria-label="Timers, messages and props" className="border-t border-line bg-panel">
+    <section aria-label="Timers, messages and props" className={floating ? '' : 'border-t border-line bg-panel'}>
       <div className="flex items-center gap-3 px-4 py-1 text-xs text-muted">
-        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
+        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />} Timers, messages and props
-        </button>
+        </button>}
         <span role="status">{showing ? `${msgs.length} message${msgs.length === 1 ? '' : 's'} and ${state.props.length} prop${state.props.length === 1 ? '' : 's'} showing` : 'Nothing showing over the slides'}</span>
         {showing > 0 && <button className={`${chip} border-warn text-warn`} onClick={() => void cmd({ type: 'hideAll' })}>Hide all overlays</button>}
         {!open && timers.filter((t) => t.id !== COUNTDOWN_TIMER || runtimeOf(state, t.id).status !== 'stopped').slice(0, 2).map((t) => <span key={t.id} className="tabular-nums text-ink">{t.name}: {timerText(t, state, now)}</span>)}

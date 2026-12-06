@@ -76,7 +76,7 @@ export function computeView(s: LiveState): OutputFrame {
 /** A slide that goes live never carries presenter notes, chord sheets or chord settings: they are for the stage display, and the audience side must not hold them at all. */
 const publicSlide = (s: Slide): Slide => {
   if (s.notes === undefined && s.chords === undefined && s.chordKey === undefined && s.chordMode === undefined && s.songId === undefined && s.color === undefined) return s
-  const { notes: _n, chords: _c, chordKey: _k, chordMode: _m, songId: _s, color: _col, ...rest } = s
+  const { notes: _n, chords: _c, chordKey: _k, chordMode: _m, songId: _s, color: _col, music: _mu, ...rest } = s
   return rest
 }
 

@@ -178,6 +178,7 @@ export function StageEditor() {
                 </>
               )}
             </div>
+            {(el.kind === 'current' || el.kind === 'chords') && <label className="flex items-center gap-2 text-xs text-muted" title="When the slide on screen is a picture, a video or a web page, this box shows it (in step with the audience screen) instead of words"><input type="checkbox" data-stage-media-toggle checked={el.media !== false} onChange={(e) => patchEl(el.id, { media: e.target.checked ? undefined : false })} /> Show pictures, videos and web pages</label>}
             {['next', 'nextItem', 'notes', 'videoTime'].includes(el.kind) && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={el.showLabel} onChange={(e) => patchEl(el.id, { showLabel: e.target.checked })} /> Show a small label</label>}
             {el.kind === 'timer' && (
               <label className={ed.label}>Which timer

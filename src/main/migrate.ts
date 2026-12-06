@@ -51,12 +51,22 @@ export function migrate(db: SqlDb, migrations: Migration[]): number[] {
   const ran: number[] = []
   for (const m of [...migrations].sort((a, b) => a.version - b.version)) {
     if (applied.has(m.version)) continue
-    tx(db, () => {
-      db.exec(m.sql)
-      db.prepare('INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)').run(
-        m.version, m.name, new Date().toISOString()
-      )
-    })
+    // A migration that rebuilds a table others point at asks for foreign keys off (SQLite's documented way: it can only be
+    // switched outside a transaction). The keys are checked before the commit and switched back on afterwards.
+    const fkOff = /^--\s*cuedeck:\s*foreign-keys-off/m.test(m.sql)
+    const fkWas = fkOff ? Number((db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number } | undefined)?.foreign_keys ?? 0) : 0
+    if (fkOff) db.exec('PRAGMA foreign_keys = OFF')
+    try {
+      tx(db, () => {
+        db.exec(m.sql)
+        if (fkOff && (db.prepare('PRAGMA foreign_key_check').all() as unknown[]).length) throw new Error(`Migration ${m.name} would break links between records.`)
+        db.prepare('INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)').run(
+          m.version, m.name, new Date().toISOString()
+        )
+      })
+    } finally {
+      if (fkOff && fkWas) db.exec('PRAGMA foreign_keys = ON')
+    }
     ran.push(m.version)
   }
   return ran

@@ -11,7 +11,7 @@ export const it: Dict = {
   'top.settings': 'Impostazioni', 'top.help': 'Guida e scorciatoie',
   'top.windowWord': 'finestra',
   'live.clear': 'Uscita vuota', 'live.black': 'SCHERMO NERO', 'live.test': 'MIRA DI PROVA', 'live.frozen': 'BLOCCATO', 'live.live': 'IN DIRETTA',
-  'ctl.previous': 'Precedente', 'ctl.next': 'Successivo', 'ctl.item': 'Elemento', 'ctl.goLive': 'Proietta', 'ctl.cut': 'Stacco', 'ctl.clearText': 'Nascondi testo',
+  'ctl.previous': 'Precedente', 'ctl.next': 'Successivo', 'ctl.item': 'Elemento', 'ctl.goLive': 'Proietta', 'ctl.endLive': 'Termina', 'ctl.show': 'Mostra', 'ctl.cut': 'Stacco', 'ctl.clearText': 'Nascondi testo',
   'ctl.clearBackground': 'Togli sfondo', 'ctl.clearAll': 'Cancella tutto', 'ctl.freeze': 'Blocca', 'ctl.unfreeze': 'Sblocca', 'ctl.zoomIn': 'Ingrandisci', 'ctl.zoomOut': 'Riduci',
   'ctl.resetZoom': 'Ripristina', 'ctl.transition': 'Transizione', 'ctl.black': 'Schermo nero', 'ctl.blackOn': 'Schermo nero ATTIVO',
   'ctl.onAir': 'In diretta: diapositiva {n} di {total}', 'ctl.onAirOther': 'In diretta: una diapositiva di un’altra lista', 'ctl.nothingOnAir': 'Niente in diretta',
@@ -21,5 +21,5 @@ export const it: Dict = {
   'settings.title': 'Impostazioni', 'settings.general': 'Generale', 'settings.screens': 'Schermi', 'settings.playback': 'Riproduzione', 'settings.appearance': 'Aspetto', 'settings.theme': 'Tema', 'settings.themeDark': 'Scuro', 'settings.themeLight': 'Chiaro', 'settings.themeSystem': 'Come il sistema',
   'nav.groupLibrary': 'Libreria', 'nav.groupMedia': 'Media', 'nav.groupTools': 'Strumenti',
   'settings.displays': 'Schermi e uscita', 'settings.logo': 'Logo e filigrana', 'settings.ccli': 'Crediti dei canti e CCLI', 'settings.midi': 'Controllo MIDI', 'settings.playbackThemes': 'Riproduzione e temi',
-  'mod.overlays': 'Timer e messaggi', 'mod.countdown': 'Conto alla rovescia', 'mod.audience': 'Schermo del pubblico', 'mod.stage': 'Schermo del palco', 'mod.motion': 'Sfondi in loop', 'mod.more': 'Altro', 'top.unsaved': 'Modifiche non salvate', 'top.search': 'Cerca canzoni, presentazioni, scalette…', 'top.playlist': 'Scegli una scaletta'
+  'mod.overlays': 'Timer e messaggi', 'mod.countdown': 'Conto alla rovescia', 'mod.audience': 'Schermo del pubblico', 'mod.stage': 'Schermo del palco', 'mod.audienceLayout': 'Layout pubblico', 'mod.stageLayout': 'Layout palco', 'mod.motion': 'Sfondi in loop', 'mod.more': 'Altro', 'top.unsaved': 'Modifiche non salvate', 'top.search': 'Cerca canzoni, presentazioni, scalette…', 'top.playlist': 'Scegli una scaletta'
 }

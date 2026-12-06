@@ -21,16 +21,24 @@ export const BACKUP_MAGIC = 'SHEPHERD-BACKUP 1'
 export const MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 
 import { cleanGroup } from './organize'
-export type BackupModule = 'songs' | 'presentations' | 'themes' | 'playlists' | 'usage' | 'media'
+export type BackupModule = 'songs' | 'presentations' | 'themes' | 'playlists' | 'usage' | 'settings' | 'bibles' | 'media'
 export const BACKUP_MODULES: { id: BackupModule; label: string; hint: string }[] = [
   { id: 'songs', label: 'Songs', hint: 'Lyrics, chords, keys and formatting' },
   { id: 'presentations', label: 'Presentations', hint: 'Your own decks and templates' },
   { id: 'themes', label: 'Themes', hint: 'Your saved looks' },
   { id: 'playlists', label: 'Service orders', hint: 'Playlists, with the songs and slides they use' },
   { id: 'usage', label: 'CCLI usage history', hint: 'Which songs were used on which days' },
+  { id: 'settings', label: 'Settings and layouts', hint: 'Look, stage and screen layouts, macros, timers, props, camera, stream and schedules (not stream keys)' },
+  { id: 'bibles', label: 'Installed Bibles', hint: 'Every translation you added' },
   { id: 'media', label: 'Media files', hint: 'Images, videos and audio (can be large)' }
 ]
 export const isBackupModule = (x: unknown): x is BackupModule => BACKUP_MODULES.some((m) => m.id === x)
+
+/** The parts a backup asks for (from the window): at least one, only known ones, each once. Every part together is allowed. */
+export function parseBackupModules(raw: unknown): BackupModule[] {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > BACKUP_MODULES.length * 2 || !raw.every(isBackupModule)) throw new Error('Choose what to include.')
+  return [...new Set(raw)]
+}
 
 export interface BackupMedia {
   id: number // the id it had on the computer that made the backup
@@ -64,7 +72,13 @@ export interface BackupManifest {
   presentationGroups?: string[]
   /** Song usage for CCLI reports. `song` is an index into `songs`, or null for a song that is no longer in the library. Missing in older backups. */
   usage?: BackupUsage[]
+  /** App settings by name (each one is checked again when it is restored). Missing in older backups. */
+  settings?: Record<string, unknown>
+  /** Installed Bible translations. Missing in older backups. */
+  bibles?: BackupBible[]
 }
+
+export interface BackupBible { abbreviation: string; name: string; language: string; copyright: string; license: string; verses: [number, number, number, string][] }
 
 export interface BackupUsage { song: number | null; day: string; at: string; title: string; author: string; copyright: string; ccliNumber: string }
 
@@ -75,7 +89,11 @@ export type MediaMapper = (oldId: number) => number | null
 
 const bg = (m: BackgroundMedia | null, f: MediaMapper): BackgroundMedia | null => {
   if (!m) return null
-  if (m.kind === 'motion') return m // built in: nothing to carry or map
+  if (m.kind === 'motion') { // built in, or (round 44) an imported loop a-<id>: that file is carried and its id mapped
+    if (!m.motion?.startsWith('a-')) return m
+    const id = f(Number(m.motion.slice(2)))
+    return id === null ? null : { ...m, motion: `a-${id}` }
+  }
   const id = f(m.assetId)
   return id === null ? null : { ...m, assetId: id }
 }
@@ -98,12 +116,47 @@ export function mapPresentationMedia(p: PresentationInput, f: MediaMapper): Pres
       ...s,
       media: slideBg(s.media, f),
       elements: s.elements.map((e) => (e.kind === 'image' && e.assetId !== null ? { ...e, assetId: f(e.assetId) } : e)),
-      playback: s.playback ? (f(s.playback.id) === null ? null : { ...s.playback, id: f(s.playback.id) as number }) : null
+      playback: s.playback ? (f(s.playback.id) === null ? null : { ...s.playback, id: f(s.playback.id) as number }) : null,
+      ...(s.music ? (f(s.music.assetId) === null ? { music: undefined } : { music: { ...s.music, assetId: f(s.music.assetId) as number } }) : {})
     }))
   }
 }
 
 export const mapThemeMedia = (d: ThemeData, f: MediaMapper): ThemeData => ({ ...d, media: bg(d.media, f) })
+
+/** Settings that only make sense on the computer they were made on: never backed up, never restored. */
+export const LOCAL_SETTINGS = ['audienceDisplayId', 'stageDisplayId', 'outputKey'] as const
+
+/** Media files settings point at (logo, countdown background, pictures in props, output mask pictures). A missing one is removed. */
+export function mapSettingsMedia(st: Record<string, unknown>, f: MediaMapper): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...st }
+  const obj = (k: string) => (typeof out[k] === 'object' && out[k] !== null ? (out[k] as Record<string, unknown>) : null)
+  const wm = obj('watermark')
+  if (wm && typeof wm.assetId === 'number') { const id = f(wm.assetId); out.watermark = { ...wm, assetId: id, ...(id === null ? { enabled: false } : {}) } }
+  const cd = obj('countdown')
+  if (cd && typeof cd.bgAssetId === 'number') out.countdown = { ...cd, bgAssetId: f(cd.bgAssetId) }
+  // Round 44: imported motion loops behind the countdown and under the operator's own motion designs.
+  const motionRef = (id: unknown): string | null | undefined => {
+    if (typeof id !== 'string' || !id.startsWith('a-')) return id as string | null | undefined
+    const n = f(Number(id.slice(2)))
+    return n === null ? null : `a-${n}`
+  }
+  const cd2 = obj('countdown')
+  if (cd2 && typeof cd2.bgMotion === 'string' && cd2.bgMotion.startsWith('a-')) out.countdown = { ...cd2, bgMotion: motionRef(cd2.bgMotion) }
+  if (Array.isArray(out.motionDesigns)) {
+    out.motionDesigns = (out.motionDesigns as Record<string, unknown>[]).flatMap((d) => {
+      const base = motionRef(d?.base)
+      return base === null ? [] : [{ ...d, base }]
+    })
+  }
+  if (Array.isArray(out.props)) out.props = (out.props as Record<string, unknown>[]).map((p) => (typeof p?.assetId === 'number' ? { ...p, assetId: f(p.assetId) } : p))
+  const om = obj('outputMapping')
+  if (om) {
+    const screen = (x: unknown) => { const m = x as Record<string, unknown> | null; return m && typeof m.maskAssetId === 'number' ? { ...m, maskAssetId: f(m.maskAssetId) } : x }
+    out.outputMapping = { ...om, audience: screen(om.audience), screen2: screen(om.screen2) }
+  }
+  return out
+}
 
 // ---------- Reading a manifest from an untrusted file ----------
 
@@ -191,7 +244,25 @@ export function parseBackupManifest(raw: unknown): Parsed {
       usage.push({ song: u.song as number | null, day: u.day, at: u.at, title: u.title, author: u.author, copyright: u.copyright, ccliNumber: u.ccliNumber })
     }
   }
-  return { ok: true, manifest: { format: 'shepherd/backup', version: 1, createdAt: raw.createdAt, modules: raw.modules as BackupModule[], media, songs, presentations, themes, playlists, usage, presentationGroups: presentations.map((_p, i) => cleanGroup(Array.isArray(raw.presentationGroups) ? raw.presentationGroups[i] : '')) } }
+  let settings: Record<string, unknown> | undefined
+  if (raw.settings !== undefined) {
+    if (!isObj(raw.settings) || Object.keys(raw.settings).length > 500) return bad('The backup is damaged (settings).')
+    settings = raw.settings // each one is validated again before it is used
+  }
+  let bibles: BackupBible[] | undefined
+  if (raw.bibles !== undefined) {
+    if (!Array.isArray(raw.bibles) || raw.bibles.length > 200) return bad('The backup is damaged (Bibles).')
+    bibles = []
+    for (const b of raw.bibles as unknown[]) {
+      if (!isObj(b) || typeof b.abbreviation !== 'string' || !/^[A-Za-z0-9._-]{1,12}$/.test(b.abbreviation) || !isStr(b.name, 200) || !isStr(b.language, 20) ||
+        !isStr(b.copyright, 2000) || !isStr(b.license, 2000) || !Array.isArray(b.verses) || b.verses.length > 40000) return bad('The backup is damaged (a Bible).')
+      for (const v of b.verses as unknown[]) {
+        if (!Array.isArray(v) || v.length !== 4 || !isInt(v[0], 1, 66) || !isInt(v[1], 1, 200) || !isInt(v[2], 0, 200) || !isStr(v[3], 5000)) return bad('The backup is damaged (a Bible verse).')
+      }
+      bibles.push({ abbreviation: b.abbreviation, name: b.name, language: b.language, copyright: b.copyright, license: b.license, verses: b.verses as BackupBible['verses'] })
+    }
+  }
+  return { ok: true, manifest: { format: 'shepherd/backup', version: 1, createdAt: raw.createdAt, modules: raw.modules as BackupModule[], media, songs, presentations, themes, playlists, usage, ...(settings ? { settings } : {}), ...(bibles ? { bibles } : {}), presentationGroups: presentations.map((_p, i) => cleanGroup(Array.isArray(raw.presentationGroups) ? raw.presentationGroups[i] : '')) } }
 }
 
 /** What a backup holds, for the preview before restoring. */
@@ -203,6 +274,8 @@ export interface BackupPreview {
   themes: number
   playlists: number
   usage: number
+  settings: number
+  bibles: number
   media: number
   mediaWithFiles: number
   mediaBytes: number
@@ -210,7 +283,7 @@ export interface BackupPreview {
 export interface BackupResult {
   location: string
   bytes: number
-  counts: { songs: number; presentations: number; themes: number; playlists: number; media: number }
+  counts: { songs: number; presentations: number; themes: number; playlists: number; media: number; settings?: number; bibles?: number }
 }
 export interface RestoreResult {
   songs: { added: number; existing: number }
@@ -218,12 +291,14 @@ export interface RestoreResult {
   themes: { added: number; existing: number }
   playlists: { added: number; existing: number }
   usage: { added: number; existing: number; skipped: number }
+  settings: { applied: number; values: Record<string, unknown> } // applied by the caller, who owns the settings
+  bibles: { added: number; existing: number }
   media: { added: number; existing: number; missing: number }
   warnings: string[]
 }
 
 export const previewOf = (m: BackupManifest): BackupPreview => ({
   createdAt: m.createdAt, modules: m.modules, songs: m.songs.length, presentations: m.presentations.length, themes: m.themes.length,
-  playlists: m.playlists.length, usage: m.usage?.length ?? 0, media: m.media.length, mediaWithFiles: m.media.filter((x) => x.hasFile).length,
+  playlists: m.playlists.length, usage: m.usage?.length ?? 0, settings: Object.keys(m.settings ?? {}).length, bibles: m.bibles?.length ?? 0, media: m.media.length, mediaWithFiles: m.media.filter((x) => x.hasFile).length,
   mediaBytes: m.media.filter((x) => x.hasFile).reduce((n, x) => n + x.sizeBytes, 0)
 })

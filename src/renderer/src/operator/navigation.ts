@@ -17,8 +17,8 @@ export const MEDIA_FILTERS: { id: string; key: 'nav.media' | 'nav.images' | 'nav
   { id: 'videos', key: 'nav.videos', filter: { type: 'video', category: null } },
   { id: 'audio', key: 'nav.audio', filter: { type: 'audio', category: null } },
   { id: 'backgrounds', key: 'nav.backgrounds', filter: { type: null, category: 'background' } },
-  // Motion loops are the background videos: backgrounds that move.
-  { id: 'motion', key: 'mod.motion', filter: { type: 'video', category: 'background' } }
+  // Motion loops: imported SVG/GIF loops plus the background videos (the library shows both under this filter).
+  { id: 'motion', key: 'mod.motion', filter: { type: null, category: 'motion' } }
 ]
 
 export async function openMode(mode: Mode, opts: { presCategory?: PresCategory | null } = {}): Promise<void> {

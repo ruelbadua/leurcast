@@ -9,8 +9,9 @@ const chip = 'rounded border px-2 py-0.5 text-xs border-line bg-raised hover:bor
 const time = (at: number): string => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
 /** Messages from phones on the network, and the operator's replies. A phone message can be put on a screen with one click. */
-export function ChatBar() {
-  const { messages, unread, open, setOpen, send, clear } = useChat()
+export function ChatBar({ floating = false }: { floating?: boolean } = {}) {
+  const { messages, unread, open: stripOpen, setOpen, send, clear } = useChat()
+  const open = floating || stripOpen
   const quick = useOverlays((s) => s.quick)
   const remoteOn = useOperator((s) => s.settings.network.remoteEnabled)
   const [text, setText] = useState('')
@@ -20,12 +21,12 @@ export function ChatBar() {
   const submit = (): void => { const t = text.trim(); if (!t) return; void send(t); setText('') }
 
   return (
-    <section aria-label="Chat with phones" className="border-t border-line bg-panel">
+    <section aria-label="Chat with phones" className={floating ? '' : 'border-t border-line bg-panel'}>
       <div className="flex items-center gap-3 px-4 py-1 text-xs text-muted">
-        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
+        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />} <MessageSquare size={13} aria-hidden /> Phone chat
           {unread > 0 && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] font-bold text-white" role="status" aria-label={`${unread} new message${unread === 1 ? '' : 's'}`}>{unread}</span>}
-        </button>
+        </button>}
         {!remoteOn && <span>Turn on the phone remote in Settings to chat with phones.</span>}
         {remoteOn && !open && last && <span className="truncate">{last.name}: {last.text}</span>}
         {remoteOn && !open && !last && <span>No messages yet.</span>}

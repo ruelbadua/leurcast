@@ -12,7 +12,7 @@ import { motionCss, outDurationMs, type TextMotion } from './textMotion'
  * It is a plain snapshot: no secrets, nothing the audience screen would not already show.
  */
 /** The full-screen video the operator is playing from the media bar. Pictures only: the sound is never part of a browser source. */
-export interface BrowserMedia { assetId: number; playing: boolean; loop: boolean; positionMs: number; seekToken: number }
+export interface BrowserMedia { assetId: number; playing: boolean; loop: boolean; positionMs: number; seekToken: number; at?: number } // at: when the position was read (ms), to follow it smoothly
 
 /** The live camera as the stream and the web pages should draw it. Absent when the stream's scene is "slides only". */
 export interface BrowserCamera { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean; rects: CameraRects; chroma?: ReturnType<typeof chromaUniforms> | null }
@@ -50,7 +50,7 @@ export interface BrowserOutputOptions { fonts?: FontFile[]; transitionType: Tran
 /** Only a video has a picture to show; background music is heard, not seen. */
 export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
   if (!m || !m.asset || m.asset.kind !== 'video') return null
-  return { assetId: m.asset.id, playing: m.playing && m.status !== 'ended' && m.status !== 'error', loop: m.loop, positionMs: Math.round(m.positionMs), seekToken: m.seek?.token ?? 0 }
+  return { assetId: m.asset.id, playing: m.playing && m.status !== 'ended' && m.status !== 'error', loop: m.loop, positionMs: Math.round(m.positionMs), seekToken: m.seek?.token ?? 0, at: Date.now() }
 }
 
 /**

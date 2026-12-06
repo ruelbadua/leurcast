@@ -1,6 +1,8 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { FloatingMenu, type MenuAnchor } from './FloatingMenu'
+import { FloatingToolButtons } from './FloatingTools'
 import { useFit } from './useFit'
-import { ChevronsLeft, ChevronsRight, Undo2, Eraser, EyeOff, ImageOff, Play, SkipBack, SkipForward, Snowflake, Type, Zap, ZoomIn, ZoomOut, Mic, MicOff } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, Undo2, EyeOff, ImageOff, Play, SkipBack, SkipForward, Snowflake, Type, Zap, ZoomIn, ZoomOut, Mic, MicOff, SlidersHorizontal } from 'lucide-react'
 import { maxBuildStep, TRANSITIONS } from '@shared/animation'
 import { MAX_ZOOM, zoomPercent, zoomStepFrom } from '@shared/liveReducer'
 import { clearAllLive } from './liveActions'
@@ -29,12 +31,13 @@ export function ControlBar() {
   const base = liveIndex >= 0 ? t('ctl.onAir', { n: liveIndex + 1, total: playable.length }) : live.current ? t('ctl.onAirOther') : t('ctl.nothingOnAir')
   const builds = maxBuildStep(live.current?.elements)
   const progress = builds > 0 ? `${base} · ${live.build}/${builds}` : base
-  const anyOn = !!live.current || live.black || !!live.frozen
   const btn = (extra = '') => `flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-raised ${fit >= 3 ? 'px-2.5' : 'px-3'} py-2 text-sm text-ink transition-colors hover:border-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line ${extra}`
   const on = 'border-warn bg-warn/15 text-warn'
   const named = (text: string, level: number): ReactNode => (fit < level ? <span>{text}</span> : <span className="sr-only">{text}</span>)
   const label = (text: string): ReactNode => named(text, 1)
   const nothingLive = !live.current
+  const [lookAt, setLookAt] = useState<MenuAnchor | null>(null)
+  const onAir = !!live.current || live.black
   return (
     <footer ref={bar} className={`col-span-full flex min-w-0 items-center gap-2 border-t ${fit >= 3 ? 'overflow-x-auto' : ''} border-line bg-panel px-4" `} aria-label="Playback controls" data-tour="controls">
       <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Navigation">
@@ -43,10 +46,28 @@ export function ControlBar() {
         {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(-1)} title="Previous service item (Page Up)" aria-label={`${t('ctl.item')} −`}><ChevronsLeft size={16} aria-hidden /></button>}
         {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(1)} title="Next service item (Page Down)" aria-label={`${t('ctl.item')} +`}><ChevronsRight size={16} aria-hidden /></button>}
       </div>
-      <button disabled={!selectedId} onClick={() => goLive()} title="Go Live: show the selected slide on the audience screen (Enter)"
-        className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl bg-preview ${fit >= 2 ? 'px-4' : 'px-7'} py-2.5 text-[15px] font-bold tracking-wide text-onaccent shadow-card ring-2 ring-preview/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:ring-0`}>
-        <Play size={18} aria-hidden fill="currentColor" /> {t('ctl.goLive')}
-      </button>
+      {/* Off air: Go Live shows the selected slide. On air: the main button turns into a red End Live that clears the
+          audience screen, and Show sends a different selected slide (Enter still does that too). */}
+      {onAir ? (
+        <>
+          {selectedId && selectedId !== live.current?.id && (
+            <button onClick={() => goLive()} title="Show: put the selected slide on the audience screen (Enter)" data-show
+              className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-preview ${fit >= 2 ? 'px-3' : 'px-5'} py-2.5 text-[15px] font-bold tracking-wide text-onaccent shadow-card ring-2 ring-preview/30 transition hover:brightness-110`}>
+              <Play size={17} aria-hidden fill="currentColor" /> {t('ctl.show')}
+            </button>
+          )}
+          <button onClick={() => void clearAllLive()} title="End Live: clear everything from the audience screen (asks first)" data-end-live
+            className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl bg-live ${fit >= 2 ? 'px-4' : 'px-6'} py-2.5 text-[15px] font-bold tracking-wide text-white shadow-card ring-2 ring-live/30 transition hover:brightness-110`}>
+            <span className="relative flex h-2.5 w-2.5" aria-hidden><span className="absolute inline-flex h-full w-full rounded-full bg-white opacity-60 motion-safe:animate-ping" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" /></span>
+            {t('ctl.endLive')}
+          </button>
+        </>
+      ) : (
+        <button disabled={!selectedId} onClick={() => goLive()} title="Go Live: show the selected slide on the audience screen (Enter)" data-go-live
+          className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-xl bg-preview ${fit >= 2 ? 'px-4' : 'px-7'} py-2.5 text-[15px] font-bold tracking-wide text-onaccent shadow-card ring-2 ring-preview/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:ring-0`}>
+          <Play size={18} aria-hidden fill="currentColor" /> {t('ctl.goLive')}
+        </button>
+      )}
       <button disabled={!selectedId} onClick={() => goLive(true)} title="Go Live instantly, with no transition (Shift+Enter)" className={btn()}><Zap size={15} aria-hidden /> {label(t('ctl.cut'))}</button>
       {detour && returnTo && (
         <button onClick={() => void returnToFlow()} data-return-to-flow
@@ -57,7 +78,6 @@ export function ControlBar() {
       )}
       <span className="mx-1 h-7 w-px shrink-0 bg-line" aria-hidden />
       <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="What is on the screen">
-        <button className={btn()} disabled={!anyOn} onClick={clearAllLive} title="Clear all: blank the text, background and overlays on the audience screen (asks first when something is on air)"><Eraser size={16} aria-hidden /> {label(t('ctl.clearAll'))}</button>
         <button className={btn()} disabled={nothingLive} onClick={() => cmd({ type: 'clearBackground' })} title="Clear background (keeps the text)"><ImageOff size={16} aria-hidden /> {label(t('ctl.clearBackground'))}</button>
         <button className={btn()} disabled={nothingLive} onClick={() => cmd({ type: 'clearText' })} title="Clear text (keeps the background) (C)"><Type size={16} aria-hidden /> {label(t('ctl.clearText'))}</button>
         <button className={btn(live.frozen ? on : '')} onClick={() => cmd({ type: 'freeze' })} aria-pressed={!!live.frozen} title="Freeze: hold what the audience sees while you prepare the next slide (F)"><Snowflake size={16} aria-hidden /> {label(live.frozen ? t('ctl.unfreeze') : t('ctl.freeze'))}</button>
@@ -68,13 +88,21 @@ export function ControlBar() {
           {settings.cameraAudioMuted ? <MicOff size={16} aria-hidden /> : <Mic size={16} aria-hidden />} {label('Camera sound')}
         </button>
       )}
-      <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Live zoom">
+      {/* Look: zoom and transition in one small menu (the button shows the current ones), so the bar keeps to what is used most. */}
+      <button className={btn(live.zoom.scale > 1 ? on : '')} aria-haspopup="dialog" aria-expanded={!!lookAt} data-look-menu
+        title="Zoom into the live slide, and how the next slide arrives" onClick={(e) => setLookAt(lookAt ? null : { rect: e.currentTarget.getBoundingClientRect() })}>
+        <SlidersHorizontal size={16} aria-hidden /> {label(`${TRANSITIONS.find((x) => x.type === settings.transitionType)?.short ?? 'Cut'}${live.zoom.scale > 1 ? ` · ${zoomPercent(live.zoom.scale)}` : ''}`)}
+      </button>
+      {lookAt && (
+        <FloatingMenu anchor={lookAt} onClose={() => setLookAt(null)} label="Zoom and transition" width={340}>
+          <div className="flex flex-col gap-3 p-2.5 text-xs text-muted">
+            <div className="flex items-center gap-1" role="group" aria-label="Live zoom"><span className="w-20">Live zoom</span>
         <button className={btn()} disabled={nothingLive || live.zoom.scale <= 1} onClick={() => { const s = zoomStepFrom(live.zoom.scale, -1); cmd(s === 1 ? { type: 'zoom', scale: 1, x: 50, y: 50 } : { type: 'zoom', scale: s, x: live.zoom.x, y: live.zoom.y }) }} title={`${t('ctl.zoomOut')} (5% steps)`} aria-label={t('ctl.zoomOut')}><ZoomOut size={16} aria-hidden /></button>
         <span className={`w-12 shrink-0 text-center text-xs tabular-nums ${live.zoom.scale > 1 ? 'font-semibold text-warn' : 'text-muted'}`} aria-live="polite" data-zoom title="Live zoom (100% to 200%)">{zoomPercent(live.zoom.scale)}</span>
         <button className={btn(live.zoom.scale > 1 ? on : '')} disabled={nothingLive || live.zoom.scale >= MAX_ZOOM} onClick={() => cmd({ type: 'zoom', scale: zoomStepFrom(live.zoom.scale, 1), x: live.zoom.x, y: live.zoom.y })} title="Zoom into the live slide, 5% at a time up to 200%. Drag the live preview to choose the part that shows." aria-label={t('ctl.zoomIn')}><ZoomIn size={16} aria-hidden /></button>
         {live.zoom.scale > 1 && <button className={btn()} onClick={() => cmd({ type: 'zoom', scale: 1, x: 50, y: 50 })} title={t('ctl.resetZoom')}>{t('ctl.resetZoom')}</button>}
       </div>
-      <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">{label(t('ctl.transition'))}
+            <label className="flex items-center gap-1.5"><span className="w-20">{t('ctl.transition')}</span>
         <select aria-label={t('ctl.transition')} title="How the next slide arrives. A slide with its own transition keeps it." value={settings.transitionType} onChange={(e) => void saveSetting('transitionType', e.target.value)} className="rounded-lg border border-line bg-base px-2 py-2 text-sm text-ink">
           {TRANSITIONS.map((tr) => <option key={tr.type} value={tr.type}>{tr.short}</option>)}
         </select>
@@ -85,7 +113,11 @@ export function ControlBar() {
           </select>
         )}
       </label>
+          </div>
+        </FloatingMenu>
+      )}
       <span className={`ml-2 flex-1 truncate text-xs text-muted ${fit >= 2 ? 'min-w-0' : 'min-w-[60px]'}`} aria-live="polite" title={progress}>{progress}</span>
+      <FloatingToolButtons compact={fit >= 2} />
       <button onClick={() => cmd({ type: 'black' })} aria-pressed={live.black} title="Black screen: cover the audience screen at once. Press again to bring it back (B)"
         aria-label={live.black ? t('ctl.blackOn') : t('ctl.black')}
         className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border-2 ${fit >= 3 ? 'px-3' : 'px-5'} py-2 text-sm font-bold transition-colors ${live.black ? 'border-live bg-live text-white' : 'border-live text-live hover:bg-live/15'}`}>

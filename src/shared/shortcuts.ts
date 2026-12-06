@@ -13,19 +13,19 @@ export interface ActionDef {
 }
 
 export const ACTIONS: ActionDef[] = [
-  { id: 'next', label: 'Next slide', group: 'Navigation', defaults: ['Space', 'ArrowRight'] },
-  { id: 'previous', label: 'Previous slide', group: 'Navigation', defaults: ['ArrowLeft'] },
-  { id: 'nextItem', label: 'Next service item', group: 'Navigation', defaults: ['PageDown'] },
-  { id: 'prevItem', label: 'Previous service item', group: 'Navigation', defaults: ['PageUp'] },
+  { id: 'next', label: 'Next slide', group: 'Navigation', defaults: ['Space', 'ArrowRight', 'PageDown'] },
+  { id: 'previous', label: 'Previous slide', group: 'Navigation', defaults: ['ArrowLeft', 'PageUp'] },
+  { id: 'nextItem', label: 'Next service item', group: 'Navigation', defaults: ['Ctrl+PageDown'] },
+  { id: 'prevItem', label: 'Previous service item', group: 'Navigation', defaults: ['Ctrl+PageUp'] },
   { id: 'returnToFlow', label: 'Back to the service (after a Bible verse or other detour)', group: 'Navigation', defaults: ['R'] },
   { id: 'first', label: 'First slide', group: 'Navigation', defaults: ['Home'] },
   { id: 'last', label: 'Last slide', group: 'Navigation', defaults: ['End'] },
   { id: 'goLive', label: 'Go Live with the selected slide', group: 'Live', defaults: ['Enter'] },
   { id: 'goLiveCut', label: 'Go Live instantly (no transition)', group: 'Live', defaults: ['Shift+Enter'] },
-  { id: 'black', label: 'Black screen on / off', group: 'Live', defaults: ['B'] },
+  { id: 'black', label: 'Black screen on / off', group: 'Live', defaults: ['B', 'Period'] },
   { id: 'clearText', label: 'Clear text', group: 'Live', defaults: ['C'] },
   { id: 'clearBackground', label: 'Clear background', group: 'Live', defaults: [] },
-  { id: 'clearAll', label: 'Clear everything', group: 'Live', defaults: [], dangerous: true },
+  { id: 'clearAll', label: 'End Live: clear everything (asks first)', group: 'Live', defaults: ['Shift+C'], dangerous: true },
   { id: 'hideOverlays', label: 'Hide all messages and props', group: 'Live', defaults: [] },
   { id: 'freeze', label: 'Freeze / unfreeze output', group: 'Live', defaults: ['F'] },
   { id: 'testPattern', label: 'Test pattern on / off', group: 'Live', defaults: [], dangerous: true },
@@ -40,7 +40,7 @@ export const ACTION_BY_ID = Object.fromEntries(ACTIONS.map((a) => [a.id, a])) as
 /** Keys the app keeps for itself (dialogs and full-screen exit, focus movement, developer tools, reload). */
 export const RESERVED_KEYS = new Set(['Escape', 'Tab', 'F5', 'F11', 'F12'])
 
-const NAMED = new Set(['Space', 'Enter', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'Tab'])
+const NAMED = new Set(['Period', 'Space', 'Enter', 'Backspace', 'Delete', 'Insert', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape', 'Tab'])
 const isFn = (k: string) => /^F([1-9]|1[0-2])$/.test(k)
 const isBaseKey = (k: string) => NAMED.has(k) || isFn(k) || /^[A-Z0-9]$/.test(k)
 
@@ -70,7 +70,7 @@ export interface KeyEventLike { key: string; ctrlKey: boolean; metaKey?: boolean
 /** Turns a keyboard event into a canonical combination, or null for modifier-only and unsupported keys. */
 export function eventToCombo(e: KeyEventLike): string | null {
   if (['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(e.key)) return null
-  const key = e.key === ' ' ? 'Space' : e.key.length === 1 ? e.key.toUpperCase() : e.key
+  const key = e.key === ' ' ? 'Space' : e.key === '.' ? 'Period' : e.key.length === 1 ? e.key.toUpperCase() : e.key
   if (!isBaseKey(key)) return null
   return comboToString({ ctrl: e.ctrlKey || !!e.metaKey, alt: e.altKey, shift: e.shiftKey, key })
 }

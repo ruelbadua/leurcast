@@ -1,4 +1,6 @@
 import { SermonNotesDialog } from './SermonNotes'
+import { useServiceMode } from './serviceMode'
+import { openWebLink } from './WebLinkDialog'
 import { PptIcon } from '../components/PptIcon'
 import { useUi } from './uiPrefs'
 import { trashNote } from '@shared/organize'
@@ -8,7 +10,7 @@ import { moveId } from '@shared/organize'
 import { usePresentations } from './presentationStore'
 import { AddContentBar } from './AddContentBar'
 import { SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
-import { ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIcon, Infinity as InfinityIcon, Guitar, Headphones, Layers, LayoutTemplate, ListPlus, Minus, Music, Pause, Pencil, Music4, BookOpenText, Play, Plus, Printer, Repeat, RotateCcw, Square, Trash2, Type, Video, Volume2, VolumeX, CalendarDays, Tag, Hourglass } from 'lucide-react'
+import { AlarmClock, ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIcon, Infinity as InfinityIcon, Guitar, Headphones, Layers, LayoutTemplate, Globe, Link2, ListPlus, Minus, Music, Pause, Pencil, Music4, BookOpenText, Play, Plus, Printer, Repeat, RotateCcw, Square, Trash2, Type, Video, Volume2, VolumeX, CalendarDays, Tag, Hourglass } from 'lucide-react'
 import { mediaUrl } from '../components/OutputView'
 import { usePreviewSound, VideoPreview } from './Monitors'
 import { useMedia } from './mediaStore'
@@ -62,6 +64,7 @@ export function PlaylistBody() {
               <input type="date" value={p.serviceDate ?? ''} disabled={playlistTrash} className={detailField} onChange={(e) => void updatePlaylistMeta({ serviceDate: e.target.value || null })} />
             </label>
           )}
+          {!p.isTemplate && <ServiceStartField playlistId={p.id} disabled={playlistTrash} />}
           <label className="flex min-w-[220px] flex-1 items-center gap-1.5"><Tag size={14} aria-hidden /><span className="sr-only">Event</span>
             <input key={`${p.id}:${p.eventName}`} defaultValue={p.eventName} maxLength={120} disabled={playlistTrash} placeholder="Event (for example Easter Sunday, Youth night)" className={`${detailField} min-w-0 flex-1`}
               onBlur={(e) => { if (e.target.value !== p.eventName) void updatePlaylistMeta({ eventName: e.target.value }) }} />
@@ -85,7 +88,9 @@ export function PlaylistBody() {
         ]} />
       {chart && <ChordChartDialog kind="playlist" onClose={() => setChart(false)} />}
       {notes && <SermonNotesDialog playlistId={p.id} onClose={() => setNotes(false)} />}
-      {!playlistTrash && !hiddenParts.includes('addContent') && <AddContentBar target="service" compact />}
+      {!playlistTrash && (hiddenParts.includes('addContent')
+        ? <div className="flex flex-wrap items-center justify-end gap-2"><ItemViewTools /></div>
+        : <AddContentBar target="service" compact trailing={<ItemViewTools />} />)}
       <ItemSlides />
     </section>
   )
@@ -96,6 +101,8 @@ const TYPE_ICON = { song: Music, slide: Type, presentation: Layers, bible: BookO
 export function ItemIcon({ item, size = 16 }: { item: PlaylistItem; size?: number }) {
   const s = item.slides[0]
   if (item.source === 'camera') return <Video size={size} aria-hidden className="shrink-0" style={{ color: 'var(--ic-red)' }} />
+  // Web content (a YouTube, Canva or any web page slide) has its own globe icon, like in the Add menu.
+  if (item.type === 'presentation' && item.slides.some((x) => x.elements?.some((e) => e.kind === 'web'))) return <Globe size={size} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} data-web-icon />
   if (s?.countdown) return <Hourglass size={size} aria-hidden className="shrink-0" style={{ color: 'var(--ic-orange)' }} />
   if (item.source === 'powerpoint') return <PptIcon size={size} className="shrink-0" style={{ color: 'var(--ic-orange)' }} />
   const Icon = item.type === 'media' ? (s?.action ? (s.action.asset.kind === 'audio' ? Volume2 : Film) : ImageIcon) : item.type === 'slide' && s?.media?.kind === 'motion' ? InfinityIcon : TYPE_ICON[item.type]
@@ -109,6 +116,7 @@ export function ItemIcon({ item, size = 16 }: { item: PlaylistItem; size?: numbe
  */
 export function ServiceOrderList() {
   const { playlist: p, playlistTrash, selectedId, selectedItemId, live, selectItem, goLive, moveItem, removeItem, groupItems, arrangeItems } = useOperator()
+  const service = useServiceMode()
   if (!p) return <p className="p-4 text-sm text-muted">Choose a service at the top, or switch to Services to plan one.</p>
   const items = p.items
   const sel = selectedItemOf(p, selectedId, selectedItemId)
@@ -123,14 +131,14 @@ export function ServiceOrderList() {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const d = e.key === 'ArrowDown' ? 1 : -1
-      if (e.altKey) { if (sel) { void moveItem(sel.id, idx + d); focusRow(sel.id) } }
+      if (e.altKey) { if (sel && !service) { void moveItem(sel.id, idx + d); focusRow(sel.id) } }
       else { const next = items[Math.min(items.length - 1, Math.max(0, idx < 0 ? 0 : idx + d))]; if (next) { selectItem(next.id); focusRow(next.id) } }
-    } else if (e.key === 'Delete' && sel) {
+    } else if (e.key === 'Delete' && sel && !service) {
       e.preventDefault()
       if (await confirmAsk(`Remove “${sel.title}” from this service? ${removeNote(sel)}`)) void removeItem(sel.id)
     }
   }
-  const edit = !playlistTrash
+  const edit = !playlistTrash && !service // Service mode: nothing in the order can be moved, grouped or removed
   return (
     <GroupedList label="Service order" heading="Service order" count storageKey={`order-${p.id}`} entries={entries} mode="runs" numbered compact
       activeId={sel?.id ?? null} onOpen={(id) => selectItem(id)} onActivate={(id) => { selectItem(id); goLive() }}
@@ -156,10 +164,13 @@ export function ServiceOrderList() {
         return it.hotkey || it.plannedSec ? <span className="flex shrink-0 items-center gap-1.5">{chips}</span> : null
       }}
       menuExtra={(e, close) => {
+        if (service) return null
         const it = byId.get(e.id)
-        return it && it.slides.length > 0 ? (
-          <button role="menuitem" className={menuItem} onClick={() => { close(); selectItem(it.id); openEditor({ itemId: it.id, slideId: it.slides[0].id }) }}><MenuIcon><Pencil size={14} aria-hidden /></MenuIcon> Edit content…</button>
-        ) : null
+        if (!it || it.slides.length === 0) return null
+        // A web page: its content is its address, so the menu goes straight to the link popup.
+        const web = it.slides.find((x) => x.elements?.some((el) => el.kind === 'web'))
+        if (web) return <button role="menuitem" className={menuItem} data-menu-edit-link onClick={() => { close(); selectItem(it.id); openWebLink(web) }}><MenuIcon><Link2 size={14} aria-hidden /></MenuIcon> Edit link…</button>
+        return <button role="menuitem" className={menuItem} onClick={() => { close(); selectItem(it.id); openEditor({ itemId: it.id, slideId: it.slides[0].id }) }}><MenuIcon><Pencil size={14} aria-hidden /></MenuIcon> Edit content…</button>
       }}
       empty="This service is empty. Use the buttons above the slides to add songs, Scripture, media and more." />
   )
@@ -283,11 +294,20 @@ function MediaItemPanel({ item }: { item: PlaylistItem }) {
   )
 }
 
+/** Key, cards per row, view and lock for the selected item's slides: on the same row as Add, Song, Text slide, Bible, Image. */
+function ItemViewTools() {
+  const { playlist: p, selectedId, selectedItemId } = useOperator()
+  const item = selectedItemOf(p, selectedId, selectedItemId)
+  // The key belongs to songs only: it shows while a song is selected and is hidden for every other kind of item.
+  const song = item && item.type === 'song' && item.slides.length > 0 ? item : null
+  return <>{song && <><KeyControl item={song} /><span className="h-6 w-px shrink-0 bg-line" aria-hidden /></>}<ViewSwitch /></>
+}
+
 function ItemSlides() {
   const { playlist: p, selectedId, selectedItemId, select, goLive, live, settings, updateItemNow } = useOperator()
   const reorderMode = usePresentations((s) => s.reorderMode)
   const item = selectedItemOf(p, selectedId, selectedItemId)
-  if (!item || item.slides.length === 0) return <div className="flex items-center justify-end gap-2"><KeyControl item={null} /><ViewSwitch /></div>
+  if (!item || item.slides.length === 0) return null
   const { outputWidth: w, outputHeight: h } = settings
   // Songs take their section's colour, other items their type's, unless a slide has its own label.
   const fallback = itemColor(item)
@@ -305,7 +325,6 @@ function ItemSlides() {
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ItemIcon item={item} /> <span className="truncate">{item.title}</span> <span className="hidden text-xs font-normal text-muted 2xl:inline">double-click to go live · right-click or the pencil to edit</span></h3>
-        <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"><KeyControl item={item} /><ViewSwitch /></span>
       </div>
       <SlideCollection slides={cards} w={w} h={h} previewId={selectedId} liveId={live.current?.id ?? null} picked={NO_PICKS}
         onPreview={(id) => select(id)} onGoLive={(id) => { select(id); goLive() }} emptyText="This item has no slides."
@@ -401,5 +420,26 @@ export function PlaylistItemProperties() {
         }}><Trash2 size={14} /> Remove from service</button>
       </div>
     </aside>
+  )
+}
+
+/**
+ * Round 40: when the service starts. With a time set, the countdown starts by itself before it (reaching zero at the start) and the
+ * service clock starts at it, on the service's date (or every day, for a service without a date).
+ */
+function ServiceStartField({ playlistId, disabled }: { playlistId: number; disabled: boolean }) {
+  const starts = useOperator((s) => s.settings.serviceStarts)
+  const saveSetting = useOperator((s) => s.saveSetting)
+  const value = starts?.[playlistId] ?? ''
+  const set = (v: string) => {
+    const next = { ...(starts ?? {}) }
+    if (v) next[playlistId] = v; else delete next[playlistId]
+    void saveSetting('serviceStarts', next)
+  }
+  return (
+    <label className="flex items-center gap-1.5" title="When the service starts: the countdown starts by itself before it and reaches zero at this time, and the service clock starts">
+      <AlarmClock size={14} aria-hidden /><span className="sr-only">Service starts at</span>
+      <input type="time" value={value} disabled={disabled} aria-label="Service starts at" data-service-start className={detailField} onChange={(e) => set(/^\d{2}:\d{2}$/.test(e.target.value) ? e.target.value : '')} />
+    </label>
   )
 }

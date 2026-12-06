@@ -1,4 +1,4 @@
-import type { TextFormat } from './types'
+import type { TextEffect, TextFormat, TextOrient } from './types'
 
 export const LATIN_FONTS = [
   'Segoe UI', 'Arial', 'Calibri', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Palatino Linotype', 'Impact'
@@ -43,6 +43,7 @@ export function parseFormatPatch(x: unknown): Partial<TextFormat> | null {
   const o = x as Record<string, unknown>
   const out: Partial<TextFormat> = {}
   for (const [k, v] of Object.entries(o)) {
+    if (v === undefined) continue // a setting turned off in an editor (it is not stored)
     switch (k) {
       case 'fontFamily': if (isFontName(v)) out.fontFamily = v; else return null; break
       case 'fontScale': if (num(v, 15, MAX_FONT_SCALE)) out.fontScale = v; else return null; break
@@ -63,6 +64,13 @@ export function parseFormatPatch(x: unknown): Partial<TextFormat> | null {
       case 'boxStyle': if (v === 'block' || v === 'lines') out.boxStyle = v; else return null; break
       case 'weight': if (num(v, 100, 900) && Number.isInteger(v)) out.weight = v; else return null; break
       case 'noWrap': if (typeof v === 'boolean') out.noWrap = v; else return null; break
+      case 'opacity': if (num(v, 10, 100)) out.opacity = v; else return null; break
+      case 'dir': if (v === 'ltr' || v === 'rtl') out.dir = v; else return null; break
+      case 'vertical': case 'justify': if (typeof v === 'boolean') out[k] = v; else return null; break
+      case 'effect': if (typeof v === 'string' && (TEXT_EFFECTS as readonly string[]).includes(v)) out.effect = v as TextEffect; else return null; break
+      case 'effectColor': if (typeof v === 'string' && HEX.test(v)) out.effectColor = v; else return null; break
+      case 'orient': if (typeof v === 'string' && (TEXT_ORIENTS as readonly string[]).includes(v)) out.orient = v as TextOrient; else return null; break
+      case 'list': if (v === 'none' || v === 'bullet' || v === 'number') out.list = v; else return null; break
       default: return null
     }
   }
@@ -101,20 +109,90 @@ export function rgba(hex: string, opacity: number): string {
 }
 const CAPS = { none: 'none', upper: 'uppercase', lower: 'lowercase', title: 'capitalize' } as const
 
+/** Round 44: the text effects, as offered in the editors (Canva-style). */
+export const TEXT_EFFECTS = ['none', 'lift', 'hollow', 'splice', 'outline', 'echo', 'glitch', 'neon', 'background'] as const
+export const TEXT_EFFECT_NAMES: Record<TextEffect, string> = {
+  none: 'None', lift: 'Lift', hollow: 'Hollow', splice: 'Splice', outline: 'Outline', echo: 'Echo', glitch: 'Glitch', neon: 'Neon', background: 'Background'
+}
+/** The effects that use the second colour. */
+export const EFFECT_USES_COLOR: Record<TextEffect, boolean> = { none: false, lift: false, hollow: false, splice: true, outline: true, echo: false, glitch: false, neon: true, background: true }
+
+/** CSS for a text effect, given the text colour (f.color) and the effect colour. Shared by every window; pages.ts has the same in plain JS. */
+export function effectCss(f: TextFormat): Record<string, string> {
+  const c = f.color, e = f.effectColor ?? '#ff3cac'
+  switch (f.effect) {
+    case 'lift': return { textShadow: '0 0.08em 0.4em rgba(0,0,0,0.55)' }
+    case 'hollow': return { color: 'transparent', WebkitTextStroke: `0.035em ${c}`, textShadow: 'none' }
+    case 'splice': return { color: 'transparent', WebkitTextStroke: `0.035em ${c}`, textShadow: `0.07em 0.07em 0 ${e}` }
+    case 'outline': return { WebkitTextStroke: `0.08em ${e}`, paintOrder: 'stroke fill', textShadow: 'none' }
+    case 'echo': return { textShadow: `0.06em 0.06em 0 ${rgba(c, 50)}, 0.12em 0.12em 0 ${rgba(c, 30)}, 0.18em 0.18em 0 ${rgba(c, 15)}` }
+    case 'glitch': return { textShadow: '-0.05em 0 0 rgba(0,255,255,0.85), 0.05em 0 0 rgba(255,0,200,0.85)' }
+    case 'neon': return { textShadow: `0 0 0.05em #fff, 0 0 0.15em ${e}, 0 0 0.35em ${e}, 0 0 0.7em ${e}` }
+    case 'background': return { background: e, padding: '0.05em 0.3em', borderRadius: '0.15em', boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone', textShadow: 'none' }
+    default: return {}
+  }
+}
+
 /** The extra text styling as CSS property values (shared by every window and the browser-source page). */
-export function extraTextCss(f: TextFormat): { fontStyle?: string; textDecoration?: string; letterSpacing?: string; textTransform?: string; fontWeight?: number } {
+export function extraTextCss(f: TextFormat): Record<string, string | number> {
   const deco = [f.underline ? 'underline' : '', f.strike ? 'line-through' : ''].filter(Boolean).join(' ')
   return {
     ...(f.italic ? { fontStyle: 'italic' } : {}),
     ...(deco ? { textDecoration: deco } : {}),
     ...(f.letterSpacing ? { letterSpacing: `${f.letterSpacing / 100}em` } : {}),
     ...(f.caps && f.caps !== 'none' ? { textTransform: CAPS[f.caps] } : {}),
-    ...(f.weight ? { fontWeight: f.weight } : {})
+    ...(f.weight ? { fontWeight: f.weight } : {}),
+    ...(f.opacity !== undefined && f.opacity < 100 ? { opacity: f.opacity / 100 } : {}),
+    ...(f.orient || f.dir || f.vertical ? orientCss(textOrient(f)) : {}), // nothing chosen: the browser's own order for every script
+    ...(f.justify ? { textAlign: 'justify', textAlignLast: f.align } : {}),
+    ...(f.effect && f.effect !== 'none' && f.effect !== 'background' ? effectCss(f) : {})
   }
+}
+
+/** Round 45: the text directions, in the order the editors offer them. */
+export const TEXT_ORIENTS = ['ltr', 'rtl', 'ttb', 'btt', 'stacked', 'vertical', 'angleCcw', 'angleCw', 'up', 'down'] as const
+export const TEXT_ORIENT_NAMES: Record<TextOrient, string> = {
+  ltr: 'Left to right', rtl: 'Right to left', ttb: 'Top to bottom', btt: 'Bottom to top', stacked: 'Stacked', vertical: 'Vertical text',
+  angleCcw: 'Angle counterclockwise', angleCw: 'Angle clockwise', up: 'Rotate text up', down: 'Rotate text down'
+}
+
+/** The direction in force: `orient`, or what Round 44's `dir`/`vertical` meant. */
+export const textOrient = (f: TextFormat): TextOrient => f.orient ?? (f.vertical ? 'ttb' : f.dir === 'rtl' ? 'rtl' : 'ltr')
+
+/** How far the whole text is turned (degrees, clockwise), for the angle and rotate directions and bottom to top. */
+export function orientRotation(o: TextOrient): number {
+  return o === 'angleCcw' ? -45 : o === 'angleCw' ? 45 : o === 'btt' || o === 'up' ? 180 : 0
+}
+
+/** The directions whose lines run up or down the box (they wrap at the box's height and sit in its middle). */
+export const isVerticalOrient = (o: TextOrient): boolean => o === 'ttb' || o === 'btt' || o === 'stacked' || o === 'vertical' || o === 'up' || o === 'down'
+/** The 45° directions: the text is drawn narrower so that, turned, it stays inside its box. */
+export const isAngledOrient = (o: TextOrient): boolean => o === 'angleCcw' || o === 'angleCw'
+
+/** The writing mode and reading order for a direction (the turn is drawn separately: see orientRotation). */
+export function orientCss(o: TextOrient): Record<string, string> {
+  switch (o) {
+    // "Override" makes the order visible in any script: English typed right to left reads backwards, Arabic forced left to right too.
+    case 'ltr': return { direction: 'ltr', unicodeBidi: 'bidi-override' }
+    case 'rtl': return { direction: 'rtl', unicodeBidi: 'bidi-override' }
+    // Rotate text up / down are the spreadsheet names for bottom to top / top to bottom: the letters turned, lines along the box's height.
+    case 'ttb': case 'btt': case 'up': case 'down': return { writingMode: 'vertical-rl', textOrientation: 'mixed' }
+    case 'stacked': return { writingMode: 'vertical-lr', textOrientation: 'upright' }
+    case 'vertical': return { writingMode: 'vertical-rl', textOrientation: 'upright' }
+    default: return {}
+  }
+}
+
+/** Round 44: a bullet or a number at the start of each line that has words (works on plain and rich text alike). */
+export function listText(text: string, list: TextFormat['list']): string {
+  if (!list || list === 'none') return text
+  let n = 0
+  return text.split('\n').map((line) => (line.replace(/<[^>]*>/g, '').trim() ? `${list === 'bullet' ? '•' : `${++n}.`}\u00a0${line}` : line)).join('\n')
 }
 
 /** The background behind the text, when there is one: a panel behind the whole text, or a highlight behind each line. */
 export function textBox(f: TextFormat): { style: 'block' | 'lines'; background: string; radius: string; pad: string } | null {
+  if (!f.boxColor && f.effect === 'background') return { style: 'lines', background: f.effectColor ?? '#ff3cac', radius: '0.15em', pad: '0.3em' }
   if (!f.boxColor) return null
   const op = f.boxOpacity ?? 70
   if (op <= 0) return null

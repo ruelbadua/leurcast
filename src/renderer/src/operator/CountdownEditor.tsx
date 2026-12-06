@@ -3,7 +3,7 @@ import { describeCue, type CountdownCue } from '@shared/countdownItem'
 import { Hourglass, Target, Clock, Eye, EyeOff, Sparkles, Palette, Blend, Image as ImageIcon, Video, ListPlus } from 'lucide-react'
 import { COUNTDOWN_FX, countdownBackground, GRADIENT_PRESETS } from '@shared/countdownFx'
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
-import { motionLoop } from '@shared/motionLoops'
+import { useMotionCatalog } from './motionCatalog'
 import { MotionLoopDialog, MotionThumb } from './BackgroundPicker'
 import { countdownTimer, COUNTDOWN_PROP, COUNTDOWN_TIMER, runtimeOf } from '@shared/overlays'
 import { FontPicker } from './FontPicker'
@@ -17,10 +17,11 @@ import { useMedia } from './mediaStore'
 import { useOverlays } from './overlayStore'
 import { useOperator } from './store'
 import { TimerButtons } from './TimerButtons'
+import { CountdownTemplateTab } from './CountdownTemplates'
 
-type Tab = 'timer' | 'text' | 'design' | 'background'
+type Tab = 'template' | 'timer' | 'text' | 'design' | 'background'
 type Tab2 = Tab | 'animation'
-const TABS: { id: Tab2; label: string }[] = [{ id: 'timer', label: 'Timer' }, { id: 'text', label: 'Text' }, { id: 'animation', label: 'Animation' }, { id: 'design', label: 'Design' }, { id: 'background', label: 'Background' }]
+const TABS: { id: Tab2; label: string }[] = [{ id: 'template', label: 'Template' }, { id: 'timer', label: 'Timer' }, { id: 'text', label: 'Text' }, { id: 'animation', label: 'Animation' }, { id: 'design', label: 'Design' }, { id: 'background', label: 'Background' }]
 const PRESETS = [60, 180, 300, 600, 900, 1800]
 
 /** Puts this countdown (its length or target time, and its caption) into a service as an item, the open one or any other. */
@@ -52,7 +53,7 @@ export function CountdownEditor() {
   const library = useMedia((s) => s.library)
   const openPicker = useMedia((s) => s.openPicker)
   const now = useNow(250)
-  const [tab, setTab] = useState<Tab2>('timer')
+  const [tab, setTab] = useState<Tab2>('template')
   const [motionOpen, setMotionOpen] = useState(false)
   const cd = settings.countdown
   const set = (p: Partial<CountdownScreen>) => void saveSetting('countdown', { ...cd, ...p })
@@ -60,7 +61,8 @@ export function CountdownEditor() {
   const live = state.props.includes(COUNTDOWN_PROP)
   const min = Math.floor(cd.durationSec / 60), sec = cd.durationSec % 60
   const bg = cd.bgAssetId !== null ? library.find((a) => a.id === cd.bgAssetId) : undefined
-  const loop = cd.bgMotion ? motionLoop(cd.bgMotion) : undefined
+  const { find } = useMotionCatalog()
+  const loop = cd.bgMotion ? find(cd.bgMotion) ?? { name: 'Motion loop' } : undefined
   const anim = cd.animation ?? 'none'
   const { outputWidth: w, outputHeight: h } = settings
   const goLive = async () => {
@@ -77,6 +79,7 @@ export function CountdownEditor() {
           {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`flex-1 px-3 py-3 text-sm ${tab === t.id ? 'border-b-2 border-preview font-semibold text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>)}
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-5">
+          {tab === 'template' && <CountdownTemplateTab cd={cd} set={set} />}
           {tab === 'timer' && (
             <>
               <div className="flex flex-col gap-2"><h3 className={ed.section}>Timer mode</h3>
@@ -146,7 +149,7 @@ export function CountdownEditor() {
           )}
           {tab === 'background' && <CountdownBackgroundTab cd={cd} set={set} aspect={w / h} picked={bg ? bg.name : null} loopName={loop?.name ?? null} openMotion={() => setMotionOpen(true)}
             pickMedia={() => openPicker({ title: 'Choose a countdown background', types: ['image', 'video'], onPick: (a) => set({ bgAssetId: a.id, bgKind: a.type === 'video' ? 'video' : 'image', bgMotion: null, bgCamera: null }) })} />}
-          {motionOpen && <MotionLoopDialog current={cd.bgMotion ?? null} onClose={() => setMotionOpen(false)} onPick={(id) => set({ bgMotion: id, bgAssetId: null, bgCamera: null, bgDim: cd.bgAssetId === null && !cd.bgMotion ? 20 : cd.bgDim })} />}
+          {motionOpen && <MotionLoopDialog current={cd.bgMotion ?? null} onClose={() => setMotionOpen(false)} dim={cd.bgAssetId === null && !cd.bgMotion ? 20 : cd.bgDim} onPick={(id, dim) => set({ bgMotion: id, bgAssetId: null, bgCamera: null, bgDim: dim })} />}
         </div>
       </section>
       <section aria-label="Countdown preview" className="flex min-w-0 flex-1 flex-col gap-3 p-5">

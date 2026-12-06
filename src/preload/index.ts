@@ -1,11 +1,12 @@
 import type { MediaMarker } from '@shared/markers'
 import type { Hardware, PerfSample } from '@shared/performance'
 import type { UpdateState } from '@shared/updates'
+import type { AppInfo, StorageUse } from '@shared/appInfo'
 import type { LocalListing } from '@shared/localFiles'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AudienceStatus, DisplayEvent, DisplayInfo, DuplicateMatch, DuplicateQuery, LiveCommand, LiveState, Settings,
-  OverlayCommand, OverlayState, StageFeed, BibleHit, BibleImportMeta, BibleImportPreview, BiblePassage, BibleTranslation, ImportPreview, ImportResult, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, MediaAsset, MediaCommand, MediaImportResult, MediaListQuery, MediaMeta, MediaReport, MediaState, MediaUsage, Theme, ThemeData, ItemPatch, NewItem, PlaylistFull, PlaylistImportPreview, PlaylistImportResult, RecentItem, SampleResult, TransferOutcome, PlaylistMeta, PlaylistSummary, SongFull, SongInput, SongListQuery, SongSummary
+  OverlayCommand, OverlayState, StageFeed, BibleHit, BibleImportMeta, BibleImportPreview, BiblePassage, BibleTranslation, ImportPreview, ImportResult, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, MediaAsset, MediaCommand, MediaType, MediaImportResult, MediaListQuery, MediaMeta, MediaReport, MediaState, MediaUsage, Theme, ThemeData, ItemPatch, NewItem, PlaylistFull, PlaylistImportPreview, PlaylistImportResult, RecentItem, SampleResult, TransferOutcome, PlaylistMeta, PlaylistSummary, SongFull, SongInput, SongListQuery, SongSummary
 } from '@shared/types'
 import type { AudioBinState, AudioPlayerReport, AudioRequest } from '@shared/audioBin'
 import type { RunResult } from '@shared/macros'
@@ -72,6 +73,20 @@ const api = {
     restore: (id: number): Promise<void> => ipcRenderer.invoke('songs:restore', id),
     duplicates: (q: DuplicateQuery): Promise<DuplicateMatch[]> => ipcRenderer.invoke('songs:duplicates', q)
   },
+  about: {
+    info: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),
+    storage: (): Promise<StorageUse> => ipcRenderer.invoke('app:storage'),
+    openLog: (): Promise<void> => ipcRenderer.invoke('app:openLog'),
+    openDataFolder: (): Promise<void> => ipcRenderer.invoke('app:openDataFolder'),
+    openProject: (repo: string, page: 'home' | 'issues' | 'releases'): Promise<void> => ipcRenderer.invoke('app:openProject', repo, page)
+  },
+  /** A presentation clicker's key, pressed while a screen window (audience, second or stage) has the focus. */
+  clicker: (action: 'next' | 'previous' | 'black'): void => ipcRenderer.send('screen:clicker', action),
+  quit: {
+    onAsk: (cb: (detail: string) => void) => on<string>('app:confirmQuit', cb),
+    shown: (): void => ipcRenderer.send('app:quitShown'),
+    answer: (yes: boolean): void => ipcRenderer.send('app:quitAnswer', yes === true)
+  },
   updates: {
     state: (): Promise<UpdateState> => ipcRenderer.invoke('updates:state'),
     check: (): Promise<UpdateState> => ipcRenderer.invoke('updates:check'),
@@ -108,7 +123,12 @@ const api = {
   },
   transfer: {
     previewSongs: (): Promise<ImportPreview | null> => ipcRenderer.invoke('transfer:previewSongs'),
-    exportSongs: (ids: number[] | 'all', format: 'native' | 'openlyrics'): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportSongs', ids, format),
+    exportSongs: (ids: number[] | 'all', format: 'native' | 'openlyrics' | 'text'): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportSongs', ids, format),
+    exportPresentations: (): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportPresentations'),
+    importPresentations: (): Promise<{ added: number; existing: number; media: number; warnings: string[] } | null> => ipcRenderer.invoke('transfer:importPresentations'),
+    printPdf: (title: string): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:printPdf', title),
+    exportMedia: (types: MediaType[]): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportMedia', types),
+    exportMotion: (ids: string[] | 'all'): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportMotion', ids),
     previewPlaylist: (): Promise<PlaylistImportPreview | null> => ipcRenderer.invoke('transfer:previewPlaylist'),
     commitPlaylist: (p: PlaylistImportPreview['playlist']): Promise<PlaylistImportResult> => ipcRenderer.invoke('transfer:commitPlaylist', p),
     exportPlaylist: (id: number): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportPlaylist', id),
@@ -140,7 +160,9 @@ const api = {
   },
   remote: {
     /** The slide list a phone can pick from (the operator window publishes it). */
-    setOutline: (slides: OutlineSlide[]): Promise<void> => ipcRenderer.invoke('remote:setOutline', slides)
+    setOutline: (slides: OutlineSlide[]): Promise<void> => ipcRenderer.invoke('remote:setOutline', slides),
+    /** The open service's clock and start time, for the phones and the stage display (round 40). */
+    setService: (s: { name: string; startsAt: number | null; startedAt: number | null; endedAt: number | null }): Promise<void> => ipcRenderer.invoke('remote:setService', s)
   },
   audio: {
     state: (): Promise<AudioBinState> => ipcRenderer.invoke('audio:state'),
@@ -149,6 +171,7 @@ const api = {
     onState: (cb: (s: AudioBinState) => void) => on<AudioBinState>('audio:state', cb)
   },
   stream: {
+    testConnection: (): Promise<import('../main/streamCheck').ConnectionCheck[]> => ipcRenderer.invoke('stream:testConnection'),
     status: (): Promise<StreamStatus> => ipcRenderer.invoke('stream:status'),
     start: (): Promise<void> => ipcRenderer.invoke('stream:start'),
     stop: (): Promise<void> => ipcRenderer.invoke('stream:stop'),
@@ -217,6 +240,7 @@ const api = {
     list: (q: MediaListQuery): Promise<MediaAsset[]> => ipcRenderer.invoke('media:list', q),
     importDialog: (): Promise<MediaImportResult | null> => ipcRenderer.invoke('media:importDialog'),
     importPaths: (paths: string[]): Promise<MediaImportResult> => ipcRenderer.invoke('media:importPaths', paths),
+    importMotion: (): Promise<MediaImportResult | null> => ipcRenderer.invoke('media:importMotion'),
     convert: (id: number): Promise<MediaAsset> => ipcRenderer.invoke('media:convert', id),
     setMarkers: (id: number, markers: MediaMarker[]): Promise<MediaAsset> => ipcRenderer.invoke('media:setMarkers', id, markers),
     onConvertProgress: (cb: (p: { name: string; pct: number } | null) => void) => on<{ name: string; pct: number } | null>('media:convertProgress', cb),
@@ -325,10 +349,12 @@ const api = {
     setFullscreen: (on: boolean): Promise<AudienceStatus> => ipcRenderer.invoke('audience:setFullscreen', on),
     requestWindowed: (): Promise<AudienceStatus> => ipcRenderer.invoke('audience:requestWindowed'),
     status: (): Promise<AudienceStatus> => ipcRenderer.invoke('audience:status'),
+    /** What the audience screen shows now, as a small JPEG data URL (null when it is closed). */
+    snapshot: (): Promise<string | null> => ipcRenderer.invoke('audience:snapshot'),
     onStatus: (cb: (s: AudienceStatus) => void) => on<AudienceStatus>('audience:status', cb)
   }
 }
 
 contextBridge.exposeInMainWorld('api', api)
-type RemoteNav = { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
+type RemoteNav = { type: 'next' | 'previous' | 'black' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
 export type Api = typeof api

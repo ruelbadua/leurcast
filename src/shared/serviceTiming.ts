@@ -9,15 +9,40 @@ export interface ServiceClockState {
   currentId: number | null // the item on screen now
   currentSince: number | null
   spentMs: Record<string, number> // time each item has been on screen (all its turns)
+  endedAt?: number | null // End Live: the service is over and its time stands still (missing in clocks saved before round 40)
 }
-export const EMPTY_CLOCK: ServiceClockState = { startedAt: null, itemStarts: {}, currentId: null, currentSince: null, spentMs: {} }
+export const EMPTY_CLOCK: ServiceClockState = { startedAt: null, itemStarts: {}, currentId: null, currentSince: null, spentMs: {}, endedAt: null }
+
+/** A Go Live this soon after End Live carries on the same service (End Live by mistake, or a short break); later is a new service. */
+export const RESUME_MS = 3 * 60_000
+
+/** The clock as it is today: one left from another day, or from a service that ended more than RESUME_MS ago, does not carry over. */
+export function currentClock(s: ServiceClockState | undefined, now: number): ServiceClockState {
+  if (!s || s.startedAt === null) return s ?? EMPTY_CLOCK
+  if (new Date(s.startedAt).toDateString() !== new Date(now).toDateString() && !(s.endedAt == null && now - s.startedAt < 12 * 3600_000)) return EMPTY_CLOCK
+  return s
+}
+
+/** End Live: the item on screen stops counting and the service time stands still. */
+export function endService(s: ServiceClockState, now: number): ServiceClockState {
+  if (s.startedAt === null || s.endedAt) return s
+  const spent = { ...s.spentMs }
+  if (s.currentId !== null && s.currentSince !== null) spent[s.currentId] = (spent[s.currentId] ?? 0) + (now - s.currentSince)
+  return { ...s, spentMs: spent, currentId: null, currentSince: null, endedAt: now }
+}
+
+/** How long the service has run (it stands still once ended); null before it starts. */
+export const serviceElapsedMs = (s: ServiceClockState, now: number): number | null =>
+  s.startedAt === null ? null : Math.max(0, (s.endedAt ?? now) - s.startedAt)
 
 /** An item went live (or the same one again): the clock starts on the first one and keeps time per item. */
 export function itemLive(s: ServiceClockState, id: number, now: number): ServiceClockState {
+  // After End Live: within RESUME_MS the same service carries on; after that, this Go Live begins a new service from zero.
+  if (s.endedAt) s = now - s.endedAt <= RESUME_MS ? { ...s, endedAt: null, currentId: null, currentSince: null } : EMPTY_CLOCK
   if (s.currentId === id) return s.startedAt !== null ? s : { ...s, startedAt: now }
   const spent = { ...s.spentMs }
   if (s.currentId !== null && s.currentSince !== null) spent[s.currentId] = (spent[s.currentId] ?? 0) + (now - s.currentSince)
-  return { startedAt: s.startedAt ?? now, itemStarts: s.itemStarts[id] ? s.itemStarts : { ...s.itemStarts, [id]: now }, currentId: id, currentSince: now, spentMs: spent }
+  return { startedAt: s.startedAt ?? now, itemStarts: s.itemStarts[id] ? s.itemStarts : { ...s.itemStarts, [id]: now }, currentId: id, currentSince: now, spentMs: spent, endedAt: null }
 }
 
 export const spentOn = (s: ServiceClockState, id: number, now: number): number =>

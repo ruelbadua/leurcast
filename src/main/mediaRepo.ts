@@ -24,10 +24,10 @@ export function listAssets(db: SqlDb, q: MediaListQuery): MediaAsset[] {
   const rows = db.prepare(`SELECT * FROM media_assets WHERE (deleted_at IS NOT NULL) = ?
       AND (? = '' OR display_name LIKE ? ESCAPE '\\')
       AND (? IS NULL OR mime LIKE ? ESCAPE '\\')
-      AND (? IS NULL OR kind = ?)
+      AND (? IS NULL OR kind = ? OR (? = 'motion' AND kind = 'background' AND mime LIKE 'video/%'))
       AND owner IS NULL
     ORDER BY created_at DESC, id DESC`)
-    .all(q.trashed ? 1 : 0, q.query.trim(), like, q.type, q.type ? `${q.type}/%` : null, q.category, q.category) as Row[]
+    .all(q.trashed ? 1 : 0, q.query.trim(), like, q.type, q.type ? `${q.type}/%` : null, q.category, q.category, q.category) as Row[]
   return rows.map(toAsset)
 }
 

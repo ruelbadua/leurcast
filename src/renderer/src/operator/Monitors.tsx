@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { StageQuickSwitch } from './StageQuickSwitch'
 import type { PagerPlace, PagerPos } from '@shared/uiPrefs'
 import { updateUi, useUi } from './uiPrefs'
 import { create } from 'zustand'
-import { Captions, CaptionsOff, ChevronLeft, ChevronRight, EyeOff, GripHorizontal, Keyboard, PanelRightClose, PanelRightOpen, Radio, X } from 'lucide-react'
+import { Captions, CaptionsOff, ChevronLeft, ChevronRight, EyeOff, GripHorizontal, PanelRightClose, PanelRightOpen, Radio } from 'lucide-react'
 import { useRail } from './layoutStore'
 import { computeView } from '@shared/liveReducer'
 import type { MediaState, Slide } from '@shared/types'
 import { mediaUrl, OutputView, SlideFrame, Stage } from '../components/OutputView'
 import { OverlayLayer, useNow } from '../components/OverlayLayer'
-import { clearAllLive } from './liveActions'
 import { useMedia } from './mediaStore'
 import { useOverlays } from './overlayStore'
 import { computePlayable, useOperator } from './store'
@@ -78,15 +78,33 @@ export function PreviewMonitor() {
         {video && play
           ? <div style={{ width: w, height: h }}><VideoPreview assetId={video.id} follow={playback} sound={previewSound} /></div>
           : <SlideFrame text={selected?.text ?? ''} background={selected?.background ?? '#000000'} format={selected?.format} media={selected?.media ?? null} elements={selected?.elements} w={w} h={h}
-              alt={settings.secondLanguage.show ? selected?.alt : undefined} altStyle={settings.secondLanguage} play={play} />}
+              alt={settings.secondLanguage.show ? selected?.alt : undefined} altStyle={settings.secondLanguage} play={play} motion still={!play} />}
       </Stage>
     </div>
   )
 }
 
+/** The audience screen as it is now, refreshed about four times a second (a web page that plays, scrolls or is clicked through). */
+function AudienceMirror() {
+  const [src, setSrc] = useState<string | null>(null)
+  useEffect(() => {
+    let stop = false, busy = false
+    const tick = async () => {
+      if (busy || stop) return
+      busy = true
+      try { const s = await window.api.audience.snapshot?.(); if (!stop && s) setSrc(s) } catch { /* the window closed */ } finally { busy = false }
+    }
+    void tick()
+    const t = setInterval(() => void tick(), 250)
+    return () => { stop = true; clearInterval(t) }
+  }, [])
+  return src ? <img src={src} alt="" data-audience-mirror style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} /> : null
+}
+
 /** What the audience sees now. While zoomed in, drag it to choose the part of the slide that shows (the audience, stage and phone follow). */
 export function LiveMonitor() {
   const { live, settings } = useOperator()
+  const audienceOpen = useOperator((s) => s.audience.open)
   const overlay = useOverlays((s) => s.state)
   const playback = useMedia((s) => s.playback)
   const now = useNow(250)
@@ -122,13 +140,15 @@ export function LiveMonitor() {
   }
   const panEnd = () => { drag.current = null }
   const onAir = !!live.current || live.black || !!live.frozen
+  // A web page on air is shown as the audience screen really shows it (a second copy here would play out of step).
+  const webOnAir = !!live.current?.elements?.some((e) => e.kind === 'web') && !live.black && audienceOpen
   return (
     <div className={`overflow-hidden rounded border-2 ${live.rehearsal ? 'border-warn' : onAir ? 'border-live' : 'border-dashed border-line'} ${live.zoom.scale > 1 ? 'cursor-grab' : ''}`}
       onPointerDown={panStart} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd} title={live.zoom.scale > 1 ? 'Drag to choose the part of the slide that shows' : undefined}>
       <Stage w={w} h={h}>
         <OutputView frame={computeView(live)} camera={camera} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={live.cut} zoom={live.zoom} watermark={settings.watermark}
-          creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still playMedia={play}
-          foreground={<>{monitorVideo}<OverlayLayer overlay={overlay} settings={settings} w={w} h={h} now={now} /></>} />
+          creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={!play || webOnAir} playMedia={play}
+          foreground={<>{monitorVideo}{webOnAir && <AudienceMirror />}<OverlayLayer overlay={overlay} settings={settings} w={w} h={h} now={now} /></>} />
       </Stage>
     </div>
   )
@@ -136,16 +156,14 @@ export function LiveMonitor() {
 
 const ctl = (on = false) => `grid h-9 flex-1 place-items-center rounded-lg border ${on ? 'border-preview bg-preview text-onaccent' : 'border-line bg-raised text-ink hover:border-muted'} disabled:opacity-35`
 
-/** Previous, Black, Hide the words, Next: the four things an operator reaches for under the live picture. */
+/** Black and Hide the words under the live picture (Previous and Next are under the slides and in the control bar). */
 export function LiveControls() {
-  const { live, step, goLive, goLiveSlide, cmd } = useOperator()
+  const { live, goLiveSlide, cmd } = useOperator()
   return (
     <div className="flex gap-2">
-      <button aria-label="Previous slide" title="Previous slide (Left arrow)" className={ctl()} disabled={!live.current} onClick={() => step(-1)}><ChevronLeft size={20} /></button>
       <button aria-label="Black screen" aria-pressed={live.black} title="Hide everything: black screen (toggle)" className={ctl(live.black)} onClick={() => cmd({ type: 'black' })}><EyeOff size={18} /></button>
       <button aria-label={live.textCleared ? 'Show the words again' : 'Hide the words'} aria-pressed={live.textCleared} title={live.textCleared ? 'Show the words again' : 'Hide the words, keep the background'} className={ctl(live.textCleared)} disabled={!live.current}
         onClick={() => (live.textCleared && live.current ? goLiveSlide(live.current) : cmd({ type: 'clearText' }))}>{live.textCleared ? <CaptionsOff size={18} /> : <Captions size={18} />}</button>
-      <button aria-label="Next slide" title="Next slide (Right arrow)" className={ctl()} onClick={() => (live.current ? step(1) : goLive())}><ChevronRight size={20} /></button>
     </div>
   )
 }
@@ -186,10 +204,10 @@ export function MonitorDock() {
         <span className={`flex items-center gap-1.5 text-xs font-bold tracking-wide ${live.rehearsal ? 'text-warn' : onAir ? 'text-live' : 'text-muted'}`}>
           <Radio size={13} aria-hidden /> {live.rehearsal ? t('pane.rehearsal') : onAir ? t('pane.live') : t('pane.nothing')}
         </span>
-        <button disabled={!onAir} onClick={clearAllLive} title="Clear everything from the audience screen" className="ml-auto flex items-center gap-1 rounded-lg bg-live px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-30"><X size={14} aria-hidden /> End Live</button>
       </div>
       <LiveMonitor />
       <LiveControls />
+      {!hiddenParts.includes('stageQuick') && <StageQuickSwitch />}
       {!hiddenParts.includes('monitorTools') && <WebControls />}
     </section>
   )
@@ -201,7 +219,7 @@ export function MonitorDock() {
  * they move the audience screen too.
  */
 export function SlidePager({ area, place }: { area: RefObject<HTMLDivElement>; place: PagerPlace }) {
-  const { mode, slides, song, playlist, extraSlides, selectedId, step, setDialog, live } = useOperator()
+  const { mode, slides, song, playlist, extraSlides, selectedId, step, live } = useOperator()
   const list = useMemo(() => computePlayable(mode, slides, song, playlist, extraSlides), [mode, slides, song, playlist, extraSlides])
   const saved = useUi().pager[place] ?? null
   const [drag, setDrag] = useState<PagerPos | null>(null)
@@ -240,7 +258,6 @@ export function SlidePager({ area, place }: { area: RefObject<HTMLDivElement>; p
         <span onPointerDown={startDrag} onDoubleClick={reset} onKeyDown={nudge} tabIndex={0} role="button" aria-label="Move the pager (drag, or arrow keys; double-click to put it back)"
           title="Drag to move the pager anywhere over the slides. Double-click to put it back at the bottom." className="-mb-0.5 cursor-grab touch-none rounded px-2 text-white/60 hover:text-white active:cursor-grabbing"><GripHorizontal size={16} aria-hidden /></span>
         <span aria-live="polite" className="text-lg font-bold tabular-nums text-white" style={{ textShadow: '0 1px 3px rgb(0 0 0 / .7)' }}>{at < 0 ? '–' : at + 1} / {list.length}</span>
-        <button aria-label="Keyboard shortcuts" title="Keyboard shortcuts" onClick={() => setDialog('shortcuts')} className="mt-0.5 rounded p-0.5 text-white/75 hover:text-white"><Keyboard size={18} /></button>
       </div>
       <button aria-label="Next slide" title={onAir ? 'Next slide (also on the audience screen)' : 'Next slide'} disabled={at >= list.length - 1} onClick={() => step(1)} className={big}><ChevronRight size={26} strokeWidth={2.5} /></button>
     </div>

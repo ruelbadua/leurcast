@@ -1,23 +1,25 @@
+import { computeView } from '@shared/liveReducer'
 import type { FontFile } from '@shared/fonts'
 import type { PtzCommand } from '@shared/ptz'
 import { randomBytes, randomInt } from 'node:crypto'
 import { allTimers, hiddenFromAudience } from '@shared/overlays'
 import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
+import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
 import { buildRemoteState, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteOutline, type RemoteState } from '@shared/remote'
-import { buildStagePayload, type StagePayload } from '@shared/stagePayload'
-import { layoutById } from '@shared/stage'
+import { buildStagePayload, stageMediaOf, type StagePayload } from '@shared/stagePayload'
+import { allLayouts, layoutById, quickLayouts, stageShortName } from '@shared/stage'
 import type { MacroAction } from '@shared/macros'
 import type { AudioBinState, AudioRequest } from '@shared/audioBin'
-import type { CameraLayout, CameraTarget } from '@shared/camera'
+import type { CameraLayout, CameraSettings, CameraTarget } from '@shared/camera'
 import type { RecordStatus } from '@shared/record'
 import type { StreamStatus } from '@shared/stream'
 import { stepZoom } from '@shared/liveReducer'
-import type { LiveCommand, LiveState, MediaState, OverlayCommand, OverlayState, Settings, StageFeed } from '@shared/types'
+import type { LiveCommand, LiveState, MediaState, OutputFrame, OverlayCommand, OverlayState, Settings, StageFeed } from '@shared/types'
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
 import type { ChatService } from './chatService'
 import { RemoteAuth } from './remoteAuth'
-import { WebServer, type MediaFile, type WebServerStatus } from './webServer'
+import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
 
 /** IPv4 addresses that other devices on the same network can reach. */
 export function lanAddresses(ifaces: Record<string, { address: string; family: string | number; internal: boolean }[] | undefined>): string[] {
@@ -44,16 +46,35 @@ export interface NetworkDeps {
   record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void }
   macros: MacroRunner
   feed(): StageFeed
-  mediaFile(id: number): MediaFile | null
+  mediaFile(id: number, thumb?: boolean): MediaFile | null
   fonts?(): FontFile[]
   fontPath?(file: string): string | null
+  builtinMotionPath?(file: string): string | null
   /** Asks the operator window to move to the next or previous slide (it owns the playlist position). */
-  relay(cmd: { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }): void
+  relay(cmd: RelayCommand): void
+  /** The Bible for phones: translations, books, chapters, passages and search (read only). */
+  bible?: PhoneBible
+  /** A small JPEG of what the audience screen shows now, or null when it is not open. */
+  snapshot?(): Promise<Buffer | null>
   interfaces(): Parameters<typeof lanAddresses>[0]
   log?: (level: 'info' | 'warn' | 'error', message: string, e?: unknown) => void
 }
 
+export type RelayCommand =
+  | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
+  | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
+
 /** Owns the built-in web server: starts it when a feature needs it, builds what it serves, and runs what phones ask for. */
+/**
+ * True when the phone's live screen should be pictures of the real screen rather than the output page: a web page or a camera is
+ * on air (the output page shows a placeholder for those), or the test pattern.
+ */
+export function needsSnapshot(frame: OutputFrame, camera: CameraSettings | null | undefined): boolean {
+  if (frame.test) return true
+  if (camera && camera.screen && camera.screen.layout !== 'off') return true
+  return (frame.elements ?? []).some((e) => e.kind === 'web' || e.kind === 'camera' || e.fill?.type === 'camera')
+}
+
 export class NetworkManager {
   readonly auth = new RemoteAuth()
   private server: WebServer
@@ -75,9 +96,12 @@ export class NetworkManager {
       execute: (c) => this.execute(c),
       chatList: (since) => d.chat.list(since),
       chatPost: (client, name, text) => d.chat.fromPhone(client, name, text),
-      quick: (q) => this.quick(q),
-      media: (id) => d.mediaFile(id),
+      quick: (q, byPerson) => this.quick(q, byPerson),
+      media: (id, thumb) => d.mediaFile(id, thumb),
       fontPath: (f) => d.fontPath?.(f) ?? null,
+      builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
+      bible: d.bible,
+      snapshot: d.snapshot ? () => d.snapshot!() : undefined,
       auth: this.auth
     })
   }
@@ -96,12 +120,38 @@ export class NetworkManager {
 
   remoteState(): RemoteState {
     const s = this.d.settings
+    // The stage layouts a phone can switch to: the same quick buttons the operator has under Live, plus the one showing now.
+    const quick = quickLayouts(s.get('stageLayouts'), s.get('stageQuick'))
+    const active = layoutById(s.get('stageLayouts'), s.get('stageLayoutId'))
+    const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
+    return { ...this.baseState(), stage, service: this.serviceClock(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
+  }
+
+  /** Signs out the phones of people whose code changed, who were removed, or who were turned off. */
+  private userCodes = new Map<string, string>()
+  private syncUsers(users: NonNullable<Settings['network']['users']>): void {
+    const now = new Map(users.filter((u) => u.enabled).map((u) => [u.id, u.code]))
+    const gone = new Set([...this.userCodes].filter(([id, code]) => now.get(id) !== code).map(([id]) => id))
+    if (gone.size > 0) this.auth.revokeWho(gone)
+    this.userCodes = now
+  }
+
+  private baseState(): RemoteState {
+    const s = this.d.settings
     return buildRemoteState({
       feed: this.d.feed(), macros: s.get('macros'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), messages: s.get('messages'), props: s.get('props'),
       overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, zoom: this.d.live.get().zoom,
       liveSlideId: this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
     })
   }
+
+  private service: Omit<RemoteService, 'serverNow'> = NO_SERVICE
+  /** The operator window publishes the open service's clock; phones and the stage get it with this computer's time. */
+  setService(v: Omit<RemoteService, 'serverNow'>): void {
+    if (JSON.stringify(v) === JSON.stringify(this.service)) return
+    this.service = v // phones get it with their next state (the server checks for changes four times a second)
+  }
+  serviceClock(): RemoteService { return { ...this.service, serverNow: Date.now() } }
 
   private outlineSlides: OutlineSlide[] = []
   private outlineRev = 0
@@ -115,7 +165,8 @@ export class NetworkManager {
 
   stage(): StagePayload {
     const s = this.d.settings
-    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), s.get('stageLayoutId')), this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now())
+    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), s.get('stageLayoutId')), this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now(),
+      stageMediaOf(computeView(this.d.live.get()), this.d.media.get()))
   }
 
   pushOutput(): void { this.server.pushOutput(); this.server.pushStage() }
@@ -133,12 +184,19 @@ export class NetworkManager {
   ensureSecrets(): void {
     if (this.d.settings.get('outputKey') === '') this.d.settings.set('outputKey', randomBytes(16).toString('hex'))
     const n = this.d.settings.get('network')
-    if (n.pin === '') this.d.settings.set('network', { ...n, pin: String(randomInt(100000, 1000000)) })
+    if (n.pin === '') this.d.settings.set('network', { ...n, pin: this.freshPin(n) })
   }
 
   /** A new key makes every old browser-source address stop working. */
-  regenerateOutputKey(): void { this.d.settings.set('outputKey', randomBytes(16).toString('hex')); this.pushOutput() }
-  regeneratePin(): void { const n = this.d.settings.get('network'); this.d.settings.set('network', { ...n, pin: String(randomInt(100000, 1000000)) }); this.auth.revokeAll() }
+  regenerateOutputKey(): void { this.d.settings.set('outputKey', randomBytes(16).toString('hex')); this.server.dropKeyed(); this.pushOutput() }
+  regeneratePin(): void { const n = this.d.settings.get('network'); this.d.settings.set('network', { ...n, pin: this.freshPin(n) }); this.auth.revokeAll() }
+  /** A new 6-digit PIN that is not one of the people's access codes. */
+  private freshPin(n: Settings['network']): string {
+    const taken = new Set((n.users ?? []).map((u) => u.code))
+    let pin = String(randomInt(100000, 1000000))
+    while (taken.has(pin)) pin = String(randomInt(100000, 1000000))
+    return pin
+  }
 
   /** The stream and the recorder draw the output page, even when browser sources are off. */
   needOutput(reason: 'stream' | 'record', on: boolean): Promise<void> {
@@ -159,6 +217,7 @@ export class NetworkManager {
     const needed = lan || this.needs.size > 0
     if (needed) this.ensureSecrets() // the stream renderer needs the output key too, even when nothing is exposed to the network
     if (!n.remoteEnabled) this.auth.revokeAll()
+    this.syncUsers(n.users ?? [])
     if (!needed) { await this.server.stop(); this.last = { ...this.server.status }; return }
     const host = lan ? '0.0.0.0' : '127.0.0.1'
     const cur = this.server.status
@@ -186,13 +245,14 @@ export class NetworkManager {
       outputUrls: n.outputEnabled && key ? urls(`/output?key=${key}`) : [],
       lyricsUrls: n.outputEnabled && key ? urls(`/output?mode=lyrics&plate=1&key=${key}`) : [],
       stageUrls: n.outputEnabled && key ? urls(`/stage?key=${key}`) : [],
-      clients: this.server.clients, sessions: this.auth.activeSessions
+      clients: this.server.clients, sessions: this.auth.activeSessions, stageClients: this.server.stageClients
     }
   }
 
   /** A short announcement from a phone. While the operator rehearses, the audience screen ignores it like any other message. */
-  quick(q: QuickRequest): void {
-    if (this.d.settings.get('network').allowOverlay !== true) throw new Error('Announcements from a phone are turned off.')
+  quick(q: QuickRequest, byPerson = false): void {
+    // The main PIN follows the "announcements" switch; a person with the Announce permission was allowed by the operator.
+    if (!byPerson && this.d.settings.get('network').allowOverlay !== true) throw new Error('Announcements from a phone are turned off.')
     this.d.overlay.dispatch({ type: 'showMessage', message: quickMessage(q, Date.now()) })
   }
 
@@ -208,6 +268,11 @@ export class NetworkManager {
       case 'ptz': return this.d.ptz?.(cmd.cmd)
       case 'goto': return this.d.relay({ type: 'goto', slideId: cmd.slideId })
       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })
+      case 'item': return this.d.relay({ type: 'item', op: cmd.op })
+      case 'scripture': {
+        if (this.d.bible && !this.d.bible.versions().some((v) => v.abbr === cmd.version)) throw new Error('That Bible translation is not in CueDeck.')
+        return this.d.relay({ type: 'scripture', version: cmd.version, reference: cmd.reference })
+      }
       case 'zoom': {
         const live = this.d.live.get()
         if (!live.current && !live.frozen) throw new Error('Nothing is live to zoom into.')
@@ -225,6 +290,12 @@ export class NetworkManager {
       case 'audio': this.d.audio.request(cmd.request); return
       case 'stream': if (cmd.op === 'start') await this.d.stream.start(); else this.d.stream.stop(); return
       case 'record': if (cmd.op === 'start') await this.d.record.start(); else this.d.record.stop(); return
+      case 'stageLayout': {
+        const s = this.d.settings
+        if (!allLayouts(s.get('stageLayouts')).some((l) => l.id === cmd.id)) throw new Error('That stage layout no longer exists.')
+        s.set('stageLayoutId', cmd.id)
+        return
+      }
     }
   }
 

@@ -38,7 +38,23 @@ export interface TextFormat {
   boxStyle?: 'block' | 'lines' // one panel behind the whole text, or a highlight behind each line
   weight?: number // 100..900; overrides bold when set
   noWrap?: boolean // lines never wrap (PowerPoint's "Wrap text in shape" turned off); long lines run past the box
+  // Round 44 (Canva-style text options):
+  opacity?: number // 10..100, how solid the words are (100 = fully)
+  dir?: 'ltr' | 'rtl' // Round 44 only: read as `orient` when that is missing
+  vertical?: boolean // Round 44 only: read as orient 'ttb' when `orient` is missing
+  orient?: TextOrient // Round 45: text direction and angle
+  justify?: boolean // lines stretched to both edges
+  effect?: TextEffect
+  effectColor?: string // #rrggbb for the effects that use a second colour
+  list?: 'none' | 'bullet' | 'number' // each line starts with a bullet or its number
 }
+
+/** Round 45: which way the words run. ltr/rtl force the reading order (any script); ttb/btt run the lines down or up the box; stacked and
+ * vertical put upright letters one under another (columns left to right, or right to left); the angles and rotations turn the whole text. */
+export type TextOrient = 'ltr' | 'rtl' | 'ttb' | 'btt' | 'stacked' | 'vertical' | 'angleCcw' | 'angleCw' | 'up' | 'down'
+
+export type TextEffect = 'none' | 'lift' | 'hollow' | 'splice' | 'outline' | 'echo' | 'glitch' | 'neon' | 'background'
+
 
 /** An image or video behind the text. Videos are muted and loop. */
 export interface BackgroundMedia {
@@ -75,6 +91,12 @@ export interface CameraInput { deviceId: string; deviceLabel: string; label: str
 /** A slide that starts playback (video on the audience screen, or audio) instead of changing the picture. */
 export interface MediaAction { type: 'playMedia'; asset: MediaRef }
 
+/**
+ * Round 44: background music a slide starts (or stops) when it goes live. It plays in the background music player, so it keeps
+ * going under the next slides until another slide changes it, and the operator can pause or fade it there as always.
+ */
+export interface SlideMusic { assetId: number; title: string; action: 'play' | 'stop'; volume?: number /* 0..100, the player's volume when it starts */ }
+
 export interface Slide {
   id: string
   text: string
@@ -98,6 +120,7 @@ export interface Slide {
   songId?: number // the library song this slide comes from, for the CCLI usage count. Operator side only: removed when the slide goes live
   hotkey?: string // a key that puts this slide on screen (from a presentation slide)
   countdown?: import('./countdownItem').CountdownCue // a countdown service item: going live starts the countdown screen instead of changing the slide
+  music?: SlideMusic // background music this slide starts or stops (operator side: removed when the slide goes live)
 }
 
 /** What the audience screen shows. `black` is an independent override. */
@@ -163,6 +186,7 @@ export interface Settings {
   songMaxLines: number // lines per slide when auto-splitting lyrics
   stageDisplayId: number | null // null = automatic (a display that is not the main or audience one)
   stageLayoutId: string
+  stageQuick: string[] // the stage layouts offered as quick buttons under the Live monitor (ids, at most six)
   stageLayouts: StageLayout[] // your own stage layouts (the built-in ones are always available)
   timers: TimerDef[]
   countdown: CountdownScreen // the full-screen countdown (edited in the Countdown window)
@@ -197,12 +221,17 @@ export interface Settings {
   ui: import('./uiPrefs').UiPrefs // the operator's own arrangement of the app (sidebars, pager, icon colours, notes…)
   outputMapping: import('./outputMap').OutputMapping
   updates: import('./updates').UpdateSettings
-  splashScreen: boolean // the CueDeck splash screen while the app starts // automatic updates from GitHub Releases // where the picture goes on each screen, its shape, and edge blending
+  splashScreen: boolean // the CueDeck splash screen while the app starts
+  setupChecklistDone: boolean // the first-run checklist was dismissed (it stays in Help)
+  confirmQuit: boolean // ask before CueDeck closes // automatic updates from GitHub Releases // where the picture goes on each screen, its shape, and edge blending
   schedule: import('./schedule').ScheduledAction[] // actions that run by themselves at set times (countdown, macros, go live…)
   ducking: import('./ducking').DuckingSettings // background music gets quieter under videos and camera sound
   cameraAudioMuted: boolean // a camera object's own sound is off until the operator turns it on
   livePreviews: boolean // play videos and motion loops in the operator's previews and slide cards (off = still pictures, lighter)
   monitorDock: 'rail' | 'top' // where the Preview and Live monitors sit: the right column, or above the slides
+  serviceStarts: import('./serviceStart').ServiceStarts // each service's start time (service id → "HH:MM"), for the automatic countdown
+  autoCountdown: boolean // start the countdown by itself before a service's start time, and the service clock at it
+  motionDesigns: import('./motionDesigns').MotionDesign[] // round 44: the operator's own motion loops (the motion loop editor)
 }
 
 /** How second-language lyrics look on the audience screen. */
@@ -310,6 +339,7 @@ export interface PlaylistSlide {
   hotkey?: string // a key that puts this slide on screen
   action?: MediaAction
   countdown?: import('./countdownItem').CountdownCue // a countdown item
+  music?: SlideMusic // round 44: background music the slide starts or stops
   advanceSec?: number | null
   transition?: { type: TransitionType; durationMs: number } | null // the slide's own transition
   notes?: string // the slide's presenter notes (presentation slides)
@@ -336,7 +366,7 @@ export interface PlaylistItem {
   slides: PlaylistSlide[] // ids are `${itemId}:${slideId}` so the same song can appear twice
   slideOrder?: number[] // the item's own slide order for this service (positions in the original), when it has one
   credit?: string // song items: the song's credit (title, author, copyright, CCLI song number); '' when it has none
-  custom: { title: string; text: string; background: string; media: BackgroundMedia | null; color?: string; countdown?: import('./countdownItem').CountdownCue } | null
+  custom: { title: string; text: string; background: string; media: BackgroundMedia | null; color?: string; countdown?: import('./countdownItem').CountdownCue; music?: SlideMusic } | null
   serviceBackground?: BackgroundMedia // songs and presentations: the background set for this service only (every slide shows it)
   source?: 'powerpoint' | 'camera' // presentations brought in from a PowerPoint file, or a live camera item
   plannedSec?: number | null // service timing: how long it is planned to take
@@ -358,14 +388,14 @@ export interface PlaylistSummary extends PlaylistMeta { id: number; itemCount: n
 
 export type NewItem =
   | { type: 'song'; songId: number }
-  | { type: 'slide'; title: string; text: string; background: string; media?: BackgroundMedia | null; countdown?: import('./countdownItem').CountdownCue }
+  | { type: 'slide'; title: string; text: string; background: string; media?: BackgroundMedia | null; countdown?: import('./countdownItem').CountdownCue; music?: SlideMusic }
   | { type: 'media'; assetId: number }
   | { type: 'presentation'; presentationId: number; slides?: number[] } // slides: only these (positions), e.g. one slide sent from a presentation
   | { type: 'bible'; translation: string; reference: string; options: BibleOptions }
 
 export interface ItemPatch {
   notes?: string; transpose?: number
-  slide?: { title: string; text: string; background: string; media?: BackgroundMedia | null; color?: string; countdown?: import('./countdownItem').CountdownCue }
+  slide?: { title: string; text: string; background: string; media?: BackgroundMedia | null; color?: string; countdown?: import('./countdownItem').CountdownCue; music?: SlideMusic }
   bible?: { translation: string; reference: string } // a Bible item: a different passage or translation, same look
   slideOrder?: number[] | null // song, presentation and Scripture items: the slides' order for this service only (positions); null = the original order
   assetId?: number // a media item: a different file from the library
@@ -406,7 +436,7 @@ export interface TransferOutcome { count: number; location: string; skipped?: nu
 
 // ---------- Media library, playback, themes (Phase 5) ----------
 export type MediaType = 'image' | 'video' | 'audio'
-export type MediaCategory = 'image' | 'video' | 'audio' | 'background' | 'logo' | 'other'
+export type MediaCategory = 'image' | 'video' | 'audio' | 'background' | 'motion' | 'logo' | 'other' // motion: imported motion loops (round 43b)
 
 export interface MediaAsset {
   id: number
@@ -523,6 +553,7 @@ export interface PresSlide {
   transition?: { type: TransitionType; durationMs: number } | null // this slide's own transition; null = the default
   color?: string // colour label (shared/slideColors)
   motion?: TextMotion // how this slide's words arrive and leave
+  music?: SlideMusic // round 44: background music it starts or stops when it goes live
   hotkey?: string // a key that puts this slide on screen
 }
 export interface PresentationInput {
@@ -595,7 +626,7 @@ export interface OverlayState {
   revision: number
 }
 export type OverlayCommand =
-  | { type: 'timerStart'; id: string } | { type: 'timerPause'; id: string } | { type: 'timerReset'; id: string }
+  | { type: 'timerStart'; id: string; startedAt?: number } | { type: 'timerPause'; id: string } | { type: 'timerReset'; id: string }
   | { type: 'showMessage'; message: MessageDef }
   | { type: 'hideMessage'; id: string } | { type: 'hideAllMessages' }
   | { type: 'showProp'; id: string } | { type: 'hideProp'; id: string } | { type: 'toggleProp'; id: string }
@@ -631,6 +662,10 @@ export interface CountdownScreen {
   bgGradient?: CountdownGradient
   /** A live camera behind the countdown (instead of a picture, video or motion loop). */
   bgCamera?: CameraInput | null
+  /** Round 44: a built-in countdown design (shared/countdownDesigns) drawn instead of the caption, time and background above. */
+  design?: string | null
+  /** This countdown's own colours and words for the design. */
+  designLook?: import('./countdownDesigns').DesignLook
 }
 export interface CountdownGradient { type: 'linear' | 'radial'; angle: number; color3: string | null; animate: boolean }
 
@@ -654,6 +689,8 @@ export interface StageElement {
   frame?: boolean
   frameColor?: string // #rrggbb; the caption takes the same colour
   caption?: string // the caption on the frame ('' or missing = the box's usual name)
+  /** Current / Chords boxes: show the live picture, video or web page when the slide on screen is one (missing = yes; false = words only). */
+  media?: boolean
 }
 export interface StageLayout { id: string; name: string; background: string; highContrast: boolean; autoFill?: boolean; elements: StageElement[] } // autoFill: text grows as well as shrinks to fill its box
 

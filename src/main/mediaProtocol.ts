@@ -8,6 +8,7 @@ import { getAsset, thumbnailPath } from './mediaRepo'
 import { assetPath, type MediaDirs } from './mediaFiles'
 import { MEDIA_EXTENSIONS, parseRange } from '@shared/media'
 import { localFileFor } from './localFiles'
+import { builtinDir, isBuiltinFileName } from './builtinFiles'
 
 /** Must run before the app is ready. */
 export function registerMediaScheme(): void {
@@ -34,6 +35,14 @@ export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: ()
         if (!isFontFileName(file)) return new Response('Bad request', { status: 400 })
         const bytes = await fs.readFile(join(dirs.root, 'fonts', file))
         return new Response(bytes, { status: 200, headers: { 'Content-Type': 'font/woff2', 'Cache-Control': 'max-age=31536000', 'Access-Control-Allow-Origin': '*' } })
+      }
+      // Round 44: built-in countdown and motion designs: media://countdown/<name>.svg, media://motion/<name>.svg (or .jpg thumbnails)
+      if (url.host === 'countdown' || url.host === 'builtin-motion') {
+        const file = url.pathname.replace(/^\/(thumbs\/)?/, '')
+        const thumb = url.pathname.startsWith('/thumbs/')
+        if (!isBuiltinFileName(file)) return new Response('Bad request', { status: 400 })
+        const dir = builtinDir(url.host === 'countdown' ? 'countdowns' : 'motion')
+        return serveFile(request, thumb ? join(dir, 'thumbs', file) : join(dir, file), file.endsWith('.jpg') ? 'image/jpeg' : 'image/svg+xml')
       }
       let path: string
       let mime: string
@@ -67,7 +76,10 @@ async function serveFile(request: Request, path: string, mime: string): Promise<
   const st = await fs.stat(path)
   const range = parseRange(request.headers.get('range'), st.size)
   // The CORS header lets the operator window read pixels back to make thumbnails (the page is a different origin).
-  const base = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }
+  const base: Record<string, string> = { 'Content-Type': mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }
+  // An SVG is shown as a picture; should it ever be opened as a page, nothing in it may run or load from elsewhere.
+  if (mime === 'image/svg+xml') base['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
+
   if (range === 'invalid') return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${st.size}` } })
   if (range) {
     const body = Readable.toWeb(createReadStream(path, { start: range.start, end: range.end })) as unknown as ReadableStream

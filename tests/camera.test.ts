@@ -18,8 +18,8 @@ describe('camera settings', () => {
     expect(isCameraScene(scene({ corner: 'middle' as never }))).toBe(false)
   })
   it('every layout has a label, and only "off" does not use the camera', () => {
-    expect(CAMERA_LAYOUTS.map((l) => l.layout)).toEqual(['off', 'full', 'pip', 'split', 'lower'])
-    expect(CAMERA_LAYOUTS.filter((l) => sceneUsesCamera(scene({ layout: l.layout }))).map((l) => l.layout)).toEqual(['full', 'pip', 'split', 'lower'])
+    expect(CAMERA_LAYOUTS.map((l) => l.layout)).toEqual(['off', 'full', 'pip', 'slides', 'split', 'lower'])
+    expect(CAMERA_LAYOUTS.filter((l) => sceneUsesCamera(scene({ layout: l.layout }))).map((l) => l.layout)).toEqual(['full', 'pip', 'slides', 'split', 'lower'])
   })
   it('changing the layout keeps the rest of the scene, and only for the chosen target', () => {
     const c = { ...DEFAULT_CAMERA, stream: scene({ corner: 'tl', size: 35 }), screen: scene({ ratio: 60 }) }

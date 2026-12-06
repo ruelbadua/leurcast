@@ -1,5 +1,5 @@
 /** How the phone and tablet remote looks: colours, sizes, its title, and which sections show in which order. */
-export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'zoom' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream'
+export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream'
 export type RemoteTheme = 'dark' | 'midnight' | 'light'
 
 export interface RemoteDesign {
@@ -16,6 +16,7 @@ export const REMOTE_SECTIONS: { id: RemoteSectionId; label: string; hint: string
   { id: 'controls', label: 'Back and Next', hint: 'The two big buttons' },
   { id: 'screen', label: 'Screen', hint: 'Black, Clear text, Clear all' },
   { id: 'zoom', label: 'Zoom', hint: 'Zoom into the live slide' },
+  { id: 'stage', label: 'Stage display', hint: 'Switch the stage screen layout (lyrics, chords, sermon…)' },
   { id: 'camera', label: 'Camera on the stream', hint: 'Only when a camera is set up' },
   { id: 'slides', label: 'Slides', hint: 'Every slide of the open list, tap to go there' },
   { id: 'macros', label: 'Macros', hint: 'One-tap sequences' },
@@ -66,7 +67,8 @@ export function remoteDesignCss(design: RemoteDesign): string {
   const h = d.buttonSize === 'compact' ? 42 : d.buttonSize === 'large' ? 66 : 52
   const big = d.buttonSize === 'compact' ? 60 : d.buttonSize === 'large' ? 96 : 76
   const fs = (d.textSize / 100).toFixed(2)
-  return `html,body{background:${t.bg};color:${t.text};font-size:${Math.round(16 * Number(fs))}px}
+  return `:root{--bg:${t.bg};--card:${t.card};--btn:${t.btn};--text:${t.text};--muted:${t.muted};--head:${t.head};--border:${t.border};--accent:${d.accent}}
+html,body{background:${t.bg};color:${t.text};font-size:${Math.round(16 * Number(fs))}px}
 h1{color:${t.head}}
 button{background:${t.btn};min-height:${h}px}button.big{min-height:${big}px}button.go{background:${d.accent};color:#fff}
 .card{background:${t.card}}.muted,.cm b{color:${t.muted}}.next{color:${t.head};border-top-color:${t.border}}

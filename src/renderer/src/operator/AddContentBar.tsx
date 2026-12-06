@@ -1,12 +1,16 @@
-import { useState } from 'react'
-import { ChevronDown, Plus, Video, BookOpen, Film, Globe, Images, Music, Presentation, Type, Volume2, FileUp, Hourglass, Image as ImageIcon } from 'lucide-react'
+import { createContext, useRef, useState, type ReactNode } from 'react'
+import { useServiceMode } from './serviceMode'
+import { useFit } from './useFit'
+import { ChevronDown, Plus, Video, BookOpen, Film, Globe, Images, Music, Presentation, Type, Volume2, FileUp, Hourglass, Image as ImageIcon, Sparkles } from 'lucide-react'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { normalizeWebUrl, webLabel } from '@shared/web'
 import type { MediaType } from '@shared/types'
 import { Modal } from './Panels'
 import { FloatingMenu, MenuIcon, MenuLabel, menuItem, type MenuAnchor } from './FloatingMenu'
 import { useAddTarget, type AddTarget } from './addTarget'
-import { addBlocked, appendToPresentation, imageSlide, playbackSlide, webSlide } from './contentSlides'
+import { addBlocked, appendToPresentation, imageSlide, motionSlide, playbackSlide, webSlide } from './contentSlides'
+import { MotionLoopDialog } from './BackgroundPicker'
+import { useMotionCatalog } from './motionCatalog'
 import { useMedia } from './mediaStore'
 import { usePresentations } from './presentationStore'
 import { useOperator, type Dialog } from './store'
@@ -15,7 +19,7 @@ const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
 
 interface Action { id: string; label: string; icon: typeof Music; hint: string }
 /** Always in view: the four things added most. Everything is in the Add menu. */
-const QUICK = ['song', 'bible', 'slide', 'image']
+const QUICK = ['song', 'bible', 'slide', 'image', 'motion'] // Round 45: Motion loop has its own button, beside Image
 const GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Words', ids: ['song', 'bible', 'slide', 'presentation'] },
   { name: 'Service', ids: ['countdown'] },
@@ -30,6 +34,7 @@ const ACTIONS: Action[] = [
   { id: 'image', label: 'Image', icon: ImageIcon, hint: 'Add a picture from the media library' },
   { id: 'video', label: 'Video', icon: Film, hint: 'Add a video from the media library' },
   { id: 'audio', label: 'Audio', icon: Volume2, hint: 'Add an audio file from the media library' },
+  { id: 'motion', label: 'Motion loop', icon: Sparkles, hint: 'A full-screen moving background: built-in, a motion design, imported or your own' },
   { id: 'import', label: 'PowerPoint or PDF', icon: FileUp, hint: 'Bring in a PowerPoint or PDF file as a new presentation' },
   { id: 'countdown', label: 'Countdown', icon: Hourglass, hint: 'Start the countdown screen when this item goes live' },
   { id: 'camera', label: 'Camera', icon: Video, hint: 'Show a live camera or capture card' },
@@ -41,7 +46,11 @@ const ACTIONS: Action[] = [
  * One Add content toolbar for both workspaces. In Playlist it adds items to the open service; in Presentation it adds slides
  * to the open presentation. Every choice uses the same pickers and dialogs, so nothing is built twice.
  */
-export function AddContentBar({ target, compact = false }: { target: AddTarget; compact?: boolean }) {
+/** How compact the Add row is (0 all labels, 1 Add buttons as icons, 2 the view switch as icons too, 3 slides per row as a list, 4 only the Add menu (every quick button is in it); 5 wraps). */
+export const AddRowFit = createContext(0)
+
+/** `trailing`: tools shown at the right end of the same row (the slide view: key, cards per row, Tile/Grid/Group/List, lock). */
+export function AddContentBar({ target, compact = false, trailing }: { target: AddTarget; compact?: boolean; trailing?: ReactNode }) {
   const { setDialog, addMediaItem } = useOperator()
   const openPicker = useMedia((s) => s.openPicker)
   // These are read so the buttons enable and disable when a playlist or presentation is opened.
@@ -52,6 +61,15 @@ export function AddContentBar({ target, compact = false }: { target: AddTarget; 
     title: `Add ${type === 'image' ? 'a picture' : type === 'video' ? 'a video' : 'an audio file'} to ${place}`, types: [type],
     onPick: (a) => { if (target === 'service') void addMediaItem(a.id); else appendToPresentation([type === 'image' ? imageSlide(a) : playbackSlide(a)]) }
   })
+  const [motionOpen, setMotionOpen] = useState(false)
+  const { find } = useMotionCatalog()
+  // Round 44: a motion loop as its own item (a service) or slide (a presentation), with its name as the title.
+  const addMotion = (motion: string, dim: number) => {
+    const name = find(motion)?.name ?? 'Motion loop'
+    const media = { assetId: 0, kind: 'motion' as const, motion, dim, fit: 'cover' as const }
+    if (target === 'service') void useOperator.getState().addSlideItem({ title: name, text: '', background: '#000000', media })
+    else appendToPresentation([motionSlide(motion, name, dim)])
+  }
   const run = (id: string) => {
     useAddTarget.getState().set(target)
     const open = (d: Dialog) => setDialog(d)
@@ -63,6 +81,7 @@ export function AddContentBar({ target, compact = false }: { target: AddTarget; 
       case 'image': return pickMedia('image')
       case 'video': return pickMedia('video')
       case 'audio': return pickMedia('audio')
+      case 'motion': return setMotionOpen(true)
       case 'web': return open('addWeb')
       case 'camera': return open('addCamera')
       case 'countdown': return open('addCountdown')
@@ -70,20 +89,30 @@ export function AddContentBar({ target, compact = false }: { target: AddTarget; 
       case 'import': case 'photos': return open('importSlides')
     }
   }
+  const service = useServiceMode()
   const off = (a: Action) => (a.id === 'countdown' && target !== 'service') || (!(a.id === 'import' || a.id === 'photos') && !!blocked) // importing makes a presentation of its own
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
   const quick = ACTIONS.filter((a) => QUICK.includes(a.id))
+  // One row with the slide view tools: names give way to icons (measured) before anything wraps.
+  const rowRef = useRef<HTMLDivElement>(null)
+  const fit = useFit(rowRef, trailing ? 5 : 1)
+  const labels = trailing ? fit < 1 : !compact
+  // Service mode: nothing is added during worship; the slide view tools stay.
+  if (service) return trailing ? <div className="flex items-center justify-end gap-2" data-view-tools>{trailing}</div> : null
   return (
-    <div role="toolbar" aria-label={target === 'service' ? 'Add content to the service' : 'Add content to the presentation'} className="flex flex-wrap items-center gap-1.5">
+    <AddRowFit.Provider value={fit}>
+      {motionOpen && <MotionLoopDialog current={null} dim={0} onClose={() => setMotionOpen(false)} onPick={addMotion} />}
+    <div ref={rowRef} className={`flex items-center gap-x-3 gap-y-2 ${fit >= 5 ? 'flex-wrap' : 'flex-nowrap'}`} data-add-row data-fit={fit}>
+    <div role="toolbar" aria-label={target === 'service' ? 'Add content to the service' : 'Add content to the presentation'} className="flex shrink-0 items-center gap-1.5">
       <button aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}
         className="flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent shadow-sm transition hover:brightness-110">
         <Plus size={15} aria-hidden /> Add <ChevronDown size={14} aria-hidden className={`transition-transform ${anchor ? 'rotate-180' : ''}`} />
       </button>
-      <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />
-      {quick.map((a) => (
+      {fit < 4 && <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />}
+      {fit < 4 && quick.map((a) => (
         <button key={a.id} disabled={off(a)} onClick={() => run(a.id)} title={off(a) ? (blocked ?? '') : a.hint} aria-label={a.label}
           className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs text-ink transition-colors hover:bg-raised disabled:opacity-40 disabled:hover:bg-transparent">
-          <a.icon size={15} aria-hidden /> <span className={compact ? 'hidden xl:inline' : ''}>{a.label}</span>
+          <a.icon size={15} aria-hidden /> {labels && <span>{a.label}</span>}
         </button>
       ))}
       {anchor && (
@@ -104,6 +133,9 @@ export function AddContentBar({ target, compact = false }: { target: AddTarget; 
         </FloatingMenu>
       )}
     </div>
+    {trailing && <div className="ml-auto flex shrink-0 items-center justify-end gap-2" data-view-tools>{trailing}</div>}
+    </div>
+    </AddRowFit.Provider>
   )
 }
 

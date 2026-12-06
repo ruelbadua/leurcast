@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Cast, Globe, MousePointer2, RotateCw, Volume2, VolumeX } from 'lucide-react'
+import { Cast, Globe, Link2, MousePointer2, RotateCw, Volume2, VolumeX } from 'lucide-react'
+import { openWebLink } from './WebLinkDialog'
 import type { WebControlCommand } from '@shared/webControl'
 import { useOperator } from './store'
 import { WebControlPad } from './WebControls'
@@ -45,6 +46,7 @@ export function WebSlidePreview({ slide, w, h }: { slide: Slide; w: number; h: n
       {msg && steer && <p role="status" className="text-xs text-warn">{msg}</p>}
       <div className="flex items-center gap-2" role="toolbar" aria-label="Web page preview controls">
         <span className="mr-1 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} aria-hidden className="text-preview" />{webLabel(web.text)}</span>
+        {!steer && <button className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 text-sm text-ink shadow-card hover:border-muted" title="Change the address of this web page" data-edit-link onClick={() => openWebLink(slide)}><Link2 size={15} aria-hidden /> Edit link</button>}
         {!steer && <button className={`${tool} ${sound ? 'border-preview bg-preview text-onaccent' : 'border-line bg-raised text-ink'}`} aria-pressed={sound} aria-label={sound ? 'Turn the preview sound off' : 'Turn the preview sound on'}
           title={sound ? 'Preview sound on (this computer’s speakers)' : 'Preview sound off'} onClick={() => setSound(!sound)}>{sound ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>}
         {!steer && <button className={`${tool} border-line bg-raised text-ink`} aria-label="Reload the preview" title="Reload the page in the preview" onClick={() => setRev((r) => r + 1)}><RotateCw size={16} /></button>}

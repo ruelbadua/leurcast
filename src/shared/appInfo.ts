@@ -1,0 +1,155 @@
+/**
+ * What Settings > Application shows about CueDeck itself: what is new, who makes it, the terms and the privacy policy.
+ * Kept in one place so the wording is easy to review and change.
+ */
+
+export const APP_DEVELOPER = 'Ruel Badua' // package.json "author"
+export const COPYRIGHT_YEAR = 2026
+
+export interface AppInfo {
+  version: string
+  build: { commit: string; date: string }
+  electron: string
+  chrome: string
+  node: string
+  platform: string
+  arch: string
+  dataFolder: string
+}
+
+export interface StorageUse { library: number; media: number; logs: number; other: number; total: number }
+
+/** The newest changes first; each line says what it means for the operator. */
+export const WHATS_NEW: { title: string; items: string[] }[] = [
+  {
+    title: 'Text directions, right-click to add loops, new splash',
+    items: [
+      'Ten text directions: left to right, right to left, top to bottom, bottom to top, stacked, vertical text, both 45° angles, rotate up and rotate down.',
+      'Right-click a motion loop (or any media file) to add it to the open playlist or presentation, or to any other one. Motion loop now has its own button in the Add row.',
+      'A new splash screen.'
+    ]
+  },
+  {
+    title: 'Motion designs, countdown templates, slide music and text effects',
+    items: [
+      '22 built-in motion designs, and a motion loop editor: colours, name, speed, mirror, zoom and an extra moving layer. Save them as your own designs.',
+      'Every motion loop, including imported ones, works on slides, songs, presentations, playlists, themes and the countdown; Add content › Motion loop adds one as a slide.',
+      '12 animated countdown templates for 1, 3, 5, 10 or 15 minutes (or any length), with their colours and words editable.',
+      'Background music on a slide: it starts when the slide goes on screen and keeps playing until a slide stops it.',
+      'Text transparency, direction (right to left, vertical), justify, lists, and effects such as Neon, Hollow, Splice, Echo and Glitch.'
+    ]
+  },
+  {
+    title: 'Import your own motion loops',
+    items: [
+      'New Import motion loop… button in the Media library (Import files… is unchanged): moving SVG designs and animated GIFs go straight to Motion loops.',
+      'Motion loops shows the built-in loops plus Your motion loops, and Motion… in every background chooser lists them too, with a large preview.'
+    ]
+  },
+  {
+    title: 'Motion loops, full-screen remote, streaming, export and import, Audio and Bible settings',
+    items: [
+      'Motion loops move on the audience screen, in Preview and Live and on the active slide, even with the light performance profile.',
+      'Phone remote: double-tap any empty spot to make the whole remote full screen (iPhone: Add to Home Screen). The phone stays awake more reliably.',
+      'Streaming: a stream whose picture or audio device stops no longer reconnects forever. CueDeck finds the stage that stopped, fixes it and says so.',
+      'Settings › Backup & import: export and import presentations, save a presentation as PDF, songs as text or JSON, media files, and motion designs as SVG.',
+      'Settings › Audio: choose the audio output and the audience output, with a test sound (left, right or both).',
+      'Settings › Bible: import Zefania and any XML Bible file, download Bibles, and manage installed translations.'
+    ]
+  },
+  {
+    title: 'Streaming fix, full-screen phone remote and bigger screens',
+    items: [
+      'Streaming no longer reconnects with "stopped moving" while data is going out: CueDeck reads ffmpeg\'s progress report and counts the bytes itself.',
+      'Double-tap the screen picture on the phone remote to fill the phone or tablet; double-tap again to return.',
+      'Phones and tablets stay awake while the remote or the stage display is open.',
+      'The top bar shows the full logo and the button labels whenever there is room, and shrinks one step at a time.',
+      'Screen sizes from 480p to 4K, 5K and 8K, plus 16:10, ultrawide, super wide and portrait shapes.',
+      'Motion loops play again on the Motion loops page.',
+      'Right-click a media file to rename it (in a small box or right on the card); double-click the name works too.',
+      'Songs: Lines per slide is one neat group, and Delete shows with a single song selected.'
+    ]
+  },
+  {
+    title: 'Phone remote, stage tablets and smoother screens',
+    items: [
+      'The phone remote keeps the screen and the time at the top of every tab; videos and motion loops play there in step.',
+      'Slides on the phone show real thumbnails, and tapping a service item opens its slides.',
+      'Bible on the phone: pick verses in the chapter, see what is live, send in one tap.',
+      'Remote in the top bar opens Phone and OBS at once.',
+      'Stage display QR code for tablets, with how many are connected.',
+      'Motion loops play large as a preview before you use them.',
+      'Resizing the sidebars is smooth: slides follow the edge without lag.'
+    ]
+  },
+  {
+    title: 'Service start, smoother stream, media on stage',
+    items: [
+      'Set a start time next to the service date: the countdown starts by itself and the service clock starts on time.',
+      'End Live ends the service clock (Resume if it was a mistake); the next service starts from 0:00.',
+      'Phones show the service time next to the computer\'s clock, always in step with CueDeck.',
+      'The stage display shows pictures, videos and web pages from the live slide in every layout.',
+      'Smoother stream at 60 fps, and less delay inside CueDeck (about 0.3 s). See Help: Why the stream is 10+ seconds behind.',
+      'The column resize grips are fully visible and easier to grab.'
+    ]
+  },
+  {
+    title: 'A new phone remote',
+    items: [
+      'Tabs for Actions, Stage, Flow, Slides, Bible and Chat, a picture of the screen, a LIVE badge, and changes pushed to the phone at once.',
+      'Presenter QR: the pastor or guest speaker gets the stage display and a clicker on their phone.'
+    ]
+  },
+  {
+    title: 'Screens, stream and clickers',
+    items: [
+      'Previews play videos, motion loops and web pages; the Live monitor shows web pages as they really are on screen.',
+      'Clickers: Page Down / Page Up move slides (also live), period or B blanks.',
+      'Steadier stream on scaled Windows displays and over classic RTMP (IPv4).',
+      'New slides are transparent; Key shows only for songs; web content has its own icon; column edges have a grip.'
+    ]
+  },
+  {
+    title: 'Service mode',
+    items: ['Prepare and Service at the top: Service locks editing during worship, while going live, screens, stream, timers and chat work as usual.']
+  },
+  {
+    title: 'Simpler and tidier',
+    items: [
+      'One End Live (Shift+C), Previous/Next under the slides and in the control bar.',
+      'Start stream / Stop stream for the stream; Go Live / End Live for the screen.',
+      'One ? menu for help, one gear for Settings (7 pages), Backup and Application; Look holds zoom and transition.',
+      'Countdown inside Timers & messages; one Chat with Phones and Viewers; Edit song holds every song tool.'
+    ]
+  },
+  {
+    title: 'From the last updates',
+    items: ['Steadier streaming (stream time, sized buffers, 10054 explained).', 'Lines per slide; Edit link for web pages.']
+  }
+]
+
+/** The privacy policy: what CueDeck stores and every connection it can make, in plain words. */
+export const PRIVACY: { title: string; text: string }[] = [
+  { title: 'Everything stays on this computer', text: 'Songs, services, presentations, media, Bibles, settings and logs are kept in CueDeck’s data folder on this computer. CueDeck has no account, sends no usage statistics and shows no advertising.' },
+  { title: 'Keys and passwords', text: 'Stream keys and API keys are stored encrypted with this computer’s own protection (Windows: DPAPI) and are never shown again or written to the logs.' },
+  { title: 'Connections CueDeck makes', text: 'Only for features you turn on: your streaming service (YouTube, Facebook, Twitch or the address you enter), GitHub to check for updates, YouTube and Twitch to read the viewer chat, Pexels for stock pictures, and the Bible download library. The phone remote and browser sources listen on your local network only, behind a PIN or key.' },
+  { title: 'Logs', text: 'The diagnostic log records what CueDeck did and any errors, to help solve problems. It never contains keys, and it stays on this computer unless you send it to someone.' }
+]
+
+/** Terms of use and copyright. */
+export const TERMS: string[] = [
+  `CueDeck © ${COPYRIGHT_YEAR} ${APP_DEVELOPER}. All rights reserved.`,
+  'CueDeck is provided “as is”, without any warranty. Test your service, stream and screens before you rely on them.',
+  'You are responsible for having the rights to the songs, Bible translations, pictures, videos and other material you show or stream (for example a CCLI licence for song lyrics and a streaming licence for live streams).',
+  'CueDeck is built with open-source software, including Electron, Chromium, React and SQLite, each under its own licence. ffmpeg, used for streaming and recording, is a separate program under its own licence.'
+]
+
+/** "1.2 GB", "340 MB", "12 KB" */
+export function formatBytes(n: number): string {
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`
+  if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`
+  return `${Math.max(0, Math.round(n / 1024))} KB`
+}
+
+/** The version as shown under the logo: "v0.1.0". */
+export const versionLabel = (v: string): string => (v ? `v${v.replace(/^v/i, '')}` : '')

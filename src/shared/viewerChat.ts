@@ -4,7 +4,7 @@
  */
 export interface ViewerChatSettings {
   on: boolean
-  youtube: string // the live stream's address (or video id); needs a YouTube API key
+  youtube: string // the channel (@name, its address or UC… id) or one live stream's address; needs a YouTube API key
   twitch: string // the channel name; read anonymously, no key needed
 }
 export const DEFAULT_VIEWER_CHAT: ViewerChatSettings = { on: false, youtube: '', twitch: '' }
@@ -24,16 +24,46 @@ export const MAX_VIEWER_MESSAGES = 200
 
 const clip = (s: string, n: number) => s.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n)
 
-/** The video id from a YouTube address (watch?v=, youtu.be/, /live/, /shorts/) or a bare id; null if there is none. */
+/** The video id from a YouTube address (watch?v=, youtu.be/, /live/ID, /shorts/, /embed/, YouTube Studio /video/ID/…) or a bare id. */
 export function youtubeVideoId(input: string): string | null {
   const t = input.trim()
   if (/^[A-Za-z0-9_-]{11}$/.test(t)) return t
   try {
-    const u = new URL(t)
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`)
     if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$/.test(u.hostname)) return null
-    const v = u.searchParams.get('v') ?? (u.hostname.endsWith('youtu.be') ? u.pathname.slice(1) : /\/(live|shorts|embed)\/([^/?#]+)/.exec(u.pathname)?.[2] ?? '')
+    const v = u.searchParams.get('v') ?? (u.hostname.endsWith('youtu.be') ? u.pathname.slice(1) : /\/(live|shorts|embed|video|v)\/([^/?#]+)/.exec(u.pathname)?.[2] ?? '')
     return /^[A-Za-z0-9_-]{11}$/.test(v) ? v : null
   } catch { return null }
+}
+
+/**
+ * What to read the chat of: one video, or a channel (its handle @name, or its UC… id), whose current live stream is found by
+ * itself, so the same setting works every Sunday, including after a broadcast ends and a new one starts.
+ */
+export type YouTubeTarget = { kind: 'video'; id: string } | { kind: 'channel'; handle: string | null; channelId: string | null }
+export function youtubeTarget(input: string): YouTubeTarget | null {
+  const t = input.trim()
+  if (!t) return null
+  if (/^@[A-Za-z0-9._-]{3,30}$/.test(t)) return { kind: 'channel', handle: t, channelId: null }
+  if (/^UC[A-Za-z0-9_-]{22}$/.test(t)) return { kind: 'channel', handle: null, channelId: t }
+  const id = youtubeVideoId(t)
+  if (id) return { kind: 'video', id }
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`)
+    if (!/(^|\.)youtube\.com$/.test(u.hostname)) return null
+    const handle = /^\/(@[A-Za-z0-9._-]{3,30})(\/|$)/.exec(u.pathname)?.[1]
+    if (handle) return { kind: 'channel', handle, channelId: null }
+    const cid = /^\/channel\/(UC[A-Za-z0-9_-]{22})(\/|$)/.exec(u.pathname)?.[1]
+    if (cid) return { kind: 'channel', handle: null, channelId: cid }
+  } catch { /* not an address */ }
+  return null
+}
+
+/** The live video on a channel's /live page: its canonical address is the watch page while the channel is live. */
+export function liveVideoFromPage(html: string): string | null {
+  const canon = /<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([A-Za-z0-9_-]{11})"/.exec(html)?.[1]
+  if (canon && /"isLive(?:Now|Content)?":true/.test(html)) return canon
+  return canon && !/"isUpcoming":true/.test(html) && /"liveBroadcastDetails"/.test(html) ? canon : null
 }
 
 /** IRCv3 tag values escape spaces, semicolons and backslashes. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parsePro7, readMessage } from '../src/shared/pro7'
 
-// A tiny protobuf writer, enough to build ProPresenter 7 files in the published layout.
+// A tiny protobuf writer, enough to build .pro song files in the published layout.
 const enc = new TextEncoder()
 const varint = (n: number): number[] => { const o: number[] = []; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; o.push(b) } while (n); return o }
 const bytes = (no: number, b: Uint8Array | number[]): number[] => [...varint(no * 8 + 2), ...varint(b.length), ...b]
@@ -15,14 +15,14 @@ const cue = (id: string, text: string) => msg(13, uuid(1, id), s(2, ''), msg(10,
 const group = (id: string, name: string, cues: string[]) => msg(12, msg(1, uuid(1, id), s(2, name)), ...cues.map((c) => uuid(2, c)))
 
 const file = (extra: number[][] = []) => new Uint8Array([
-  ...msg(1, s(1, 'ProPresenter')), ...uuid(2, 'P1'), ...s(3, 'Rock of Ages (file)'),
+  ...msg(1, s(1, 'Presenter')), ...uuid(2, 'P1'), ...s(3, 'Rock of Ages (file)'),
   ...group('g1', 'Verse 1', ['c1', 'c2']), ...group('g2', 'Chorus', ['c3']),
   ...cue('c1', 'Rock of Ages, cleft for me,\nLet me hide myself in Thee'), ...cue('c2', 'Let the water and the blood'), ...cue('c3', 'Be of sin the double cure'),
   ...msg(14, s(1, 'Augustus Toplady'), s(2, 'Augustus Toplady | Thomas Hastings'), s(3, 'Rock of Ages'), s(4, 'Public Domain'), int(5, 1763), int(6, 22156)),
   ...extra.flat()
 ])
 
-describe('ProPresenter 7 import', () => {
+describe('.pro song import', () => {
   it('reads groups, slides and CCLI details', () => {
     const { song, warnings } = parsePro7(file(), 'fallback')
     expect(song.title).toBe('Rock of Ages')
@@ -46,7 +46,7 @@ describe('ProPresenter 7 import', () => {
     expect(song.sections[0].slides[0].body).toBe('Only words here')
     expect(warnings[0]).toContain('file order')
   })
-  it('refuses files that are not ProPresenter 7', () => {
+  it('refuses files that are not .pro song files', () => {
     expect(() => parsePro7(enc.encode('<RVPresentationDocument/>'), 'x')).toThrow()
     expect(() => parsePro7(new Uint8Array([]), 'x')).toThrow()
     expect(readMessage(new Uint8Array([0x0a, 0x05, 0x61]))).toBeNull() // length past the end

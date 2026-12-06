@@ -4,8 +4,10 @@ import { countdownTimer, formatTimer, runtimeOf, timerValue } from '@shared/over
 import { fillBackground } from '@shared/design'
 import type { CountdownScreen, OverlayState } from '@shared/types'
 import { COUNTDOWN_CSS, inFinalSeconds, PER_SECOND, ringFraction, countdownBackground } from '@shared/countdownFx'
-import { motionLoop } from '@shared/motionLoops'
+import { isMotionId } from '@shared/motionLoops'
 import { mediaUrl, MotionLoopView } from './OutputView'
+import { CountdownDesignView } from './CountdownDesign'
+import { useRef } from 'react'
 
 const ALERT = '#ff4d4f'
 const fill = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const
@@ -28,6 +30,7 @@ export function CountdownView({ cd, overlay, now, w, h, still = true, frozenMs }
   /** Show this value instead of the running timer (the editor's preview of a stopped countdown). */
   frozenMs?: number
 }) {
+  if (cd.design) return <DesignedCountdown cd={cd} overlay={overlay} now={now} frozenMs={frozenMs} />
   const def = countdownTimer(cd)
   const v = timerValue(def, runtimeOf(overlay, def.id), now)
   const ms = frozenMs ?? v.ms
@@ -40,7 +43,7 @@ export function CountdownView({ cd, overlay, now, w, h, still = true, frozenMs }
   const shadow = cd.shadow ? '0 4px 18px rgba(0,0,0,0.65)' : 'none'
   const unit = h / 13
   const bg = cd.bgColor2 ? countdownBackground(cd) : fillBackground({ type: 'solid', color: cd.bgColor })
-  const motion = cd.bgMotion && motionLoop(cd.bgMotion) ? cd.bgMotion : null
+  const motion = cd.bgMotion && isMotionId(cd.bgMotion) ? cd.bgMotion : null
   const camera = cd.bgCamera ?? null
   const hasPicture = camera !== null || motion !== null || cd.bgAssetId !== null
   // Per-second effects replay on each new second: the key changes, so the element is drawn again and its animation restarts.
@@ -79,4 +82,31 @@ export function CountdownView({ cd, overlay, now, w, h, still = true, frozenMs }
       </div>
     </div>
   )
+}
+
+/**
+ * Round 44: the countdown drawn by a built-in design. The length is the countdown's own (any number of minutes); "to a time"
+ * countdowns use the time that was left when the screen first showed it, and the clock shows hours and minutes.
+ */
+function DesignedCountdown({ cd, overlay, now, frozenMs }: { cd: CountdownScreen; overlay: OverlayState; now: number; frozenMs?: number }) {
+  const def = countdownTimer(cd)
+  const rt = runtimeOf(overlay, def.id)
+  const v = timerValue(def, rt, now)
+  const toTimeLen = useRef(0)
+  let length = cd.durationSec, left = (frozenMs ?? v.ms) / 1000, running = frozenMs === undefined && rt.status === 'running'
+  if (cd.mode === 'toTime') {
+    toTimeLen.current = Math.max(toTimeLen.current, Math.ceil(left), 60)
+    length = toTimeLen.current
+    running = frozenMs === undefined
+  } else if (cd.mode === 'clock') {
+    const d = new Date(now)
+    length = 3600
+    left = d.getHours() * 60 + d.getMinutes() // shown as HH:MM on the four digits
+    running = true
+    return <CountdownDesignView id={cd.design as string} lengthSec={length} look={cd.designLook} secLeft={left} elapsedSec={(now / 1000) % 3600} running={running} />
+  }
+  // The design's own clock follows the real time run, past the end too, so its closing effects keep playing at zero.
+  const elapsed = frozenMs !== undefined || cd.mode === 'toTime' ? length - left
+    : (rt.elapsedMs + (rt.status === 'running' && rt.startedAt !== null ? now - rt.startedAt : 0)) / 1000
+  return <CountdownDesignView id={cd.design as string} lengthSec={length} look={cd.designLook} secLeft={Math.max(0, left)} elapsedSec={elapsed} running={running} />
 }

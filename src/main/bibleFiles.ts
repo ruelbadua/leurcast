@@ -15,7 +15,7 @@ let pending: { token: string; parsed: ParsedBible } | null = null
 export async function previewBibleFile(win: BrowserWindow): Promise<BibleImportPreview | null> {
   const r = await dialog.showOpenDialog(win, {
     title: 'Import a Bible translation', properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Bible files (.json, .xml, .osis, .usfx, .usfm, .txt)', extensions: ['json', 'xml', 'osis', 'usfx', 'xmm', 'usfm', 'sfm', 'ptx', 'txt', 'tsv'] }, { name: 'All files', extensions: ['*'] }]
+    filters: [{ name: 'Bible files (Zefania and any XML Bible, .json, .osis, .usfx, .usfm, .txt)', extensions: ['json', 'xml', 'zef', 'osis', 'usfx', 'xmm', 'bible', 'usfm', 'sfm', 'ptx', 'txt', 'tsv'] }, { name: 'All files', extensions: ['*'] }]
   })
   if (r.canceled || r.filePaths.length === 0) return null
   // USFM comes one book per file, so several can be chosen together; every other format is one file.

@@ -1,10 +1,11 @@
 import { embedUrl, webLabel } from '@shared/web'
-import { MOTION_CSS, motionHtml } from '@shared/motionLoops'
+import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
+import { AnyMotionLoop } from './MotionDesignView'
 import { fillBackground, fxCss, shapeCss, textFxCss } from '@shared/design'
 import { LiveInput } from './LiveInput'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLayout'
-import { DEFAULT_FORMAT, extraTextCss, resolveFormat, textBox } from '@shared/format'
+import { DEFAULT_FORMAT, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
 import { parseRich } from '@shared/richText'
 import { motionCss, TEXT_MOTION_CSS, unitOf, type MotionFx, type TextMotion, hasMotion, outDurationMs } from '@shared/textMotion'
 import { buildState, elementAnimationCss, transitionAnimations } from '@shared/animation'
@@ -23,21 +24,39 @@ export const AudienceLayoutContext = createContext<AudienceLayout>(DEFAULT_AUDIE
 export const ShowTransparencyContext = createContext(false)
 const CHECKERBOARD = 'repeating-conic-gradient(#2b2d31 0% 25%, #1b1c1f 0% 50%) 0 0 / 48px 48px'
 
-/** Renders children on a fixed logical canvas (w×h) and scales it to fit the container width. */
+/**
+ * One ResizeObserver for every scaled slide in the window. Its callback runs after layout and before paint, so a size change is
+ * answered in the same frame. (Round 41: one observer per card, each calling setState, drew the slides one frame late while a
+ * column was dragged, and re-rendered every slide's whole tree on every frame.)
+ */
+const sizeSubs = new WeakMap<Element, () => void>()
+let sizeObserver: ResizeObserver | null = null
+export function observeSize(el: Element, onSize: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {}
+  sizeObserver ??= new ResizeObserver((entries) => { for (const e of entries) sizeSubs.get(e.target)?.() })
+  sizeSubs.set(el, onSize)
+  sizeObserver.observe(el)
+  return () => { sizeObserver?.unobserve(el); sizeSubs.delete(el) }
+}
+
+/**
+ * Renders children on a fixed logical canvas (w×h) and scales it to fit the container width. The scale is written straight onto
+ * the canvas element when the box changes size, so dragging a column never re-renders the slide and the picture never lags behind.
+ */
 export function Stage({ w, h, children, className = '' }: { w: number; h: number; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0.3)
+  const inner = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setScale(el.clientWidth / w))
-    ro.observe(el)
-    setScale(el.clientWidth / w)
-    return () => ro.disconnect()
+    const el = ref.current, canvas = inner.current
+    if (!el || !canvas) return
+    let last = -1
+    const apply = () => { const s = el.clientWidth / w; if (s !== last) { last = s; canvas.style.transform = `scale(${s})` } }
+    apply()
+    return observeSize(el, apply)
   }, [w])
   return (
-    <div ref={ref} className={`relative w-full overflow-hidden bg-black ${className}`} style={{ aspectRatio: `${w} / ${h}` }}>
-      <div style={{ width: w, height: h, transform: `scale(${scale})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
+    <div ref={ref} className={`relative w-full overflow-hidden bg-black ${className}`} style={{ aspectRatio: `${w} / ${h}`, contain: 'layout paint' }}>
+      <div ref={inner} data-stage-canvas style={{ width: w, height: h, transform: 'scale(0.3)', transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
         {children}
       </div>
     </div>
@@ -48,21 +67,38 @@ export const mediaUrl = (kind: 'asset' | 'thumb', id: number): string => `media:
 
 const cover = (m: BackgroundMedia): CSSProperties => ({ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: m.fit })
 
+/**
+ * The loops' keyframes go into each window's document ONCE (round 41). Before, every MotionLoopView carried its own
+ * <style> copy, so a page of 18 loops added 18 style sheets and each one made the whole window recompute its styles.
+ */
+function useMotionCss(ref: { current: HTMLElement | null }): void {
+  useLayoutEffect(() => {
+    const doc = ref.current?.ownerDocument
+    if (!doc || doc.getElementById('cd-motion-css')) return
+    const st = doc.createElement('style')
+    st.id = 'cd-motion-css'
+    st.textContent = MOTION_CSS
+    doc.head.appendChild(st)
+  }, [ref])
+}
+
 /** A built-in motion loop (shared/motionLoops). Its HTML comes only from the app's own presets. `still` freezes it. */
 export function MotionLoopView({ id, still = false }: { id: string; still?: boolean }) {
-  return (
-    <>
-      <style>{MOTION_CSS}</style>
-      <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: motionHtml(id, still) }} />
-    </>
-  )
+  const ref = useRef<HTMLDivElement>(null)
+  useMotionCss(ref)
+  // Round 44: built-in motion designs (svg-…), imported loops (a-…) and the operator's own designs (u-…) are drawn by AnyMotionLoop.
+  if (!isLayerLoopId(id)) return <div ref={ref} style={{ position: 'absolute', inset: 0 }}><AnyMotionLoop id={id} still={still} /></div>
+  return <div ref={ref} style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: motionHtml(id, still) }} />
 }
 
 /**
  * Color, then an optional image or video, then dimming. `still` draws a video's thumbnail instead of playing it:
  * the operator window never decodes video, so a second copy cannot slow the audience screen down.
  */
-/** `motion` lets a motion loop move even while videos stay still (they cost almost nothing, a playing video does). */
+/**
+ * `motion` lets a motion loop move even while videos stay still (they cost almost nothing, a playing video does). Round 43: the Preview
+ * and Live monitors always pass it, so loops move there even with still previews (the Light profile), as on the audience screen.
+ */
 export function Backdrop({ color, media, w, h, still = true, motion = false }: { color: string; media: BackgroundMedia | null; w: number; h: number; still?: boolean; motion?: boolean }) {
   const checker = useContext(ShowTransparencyContext) && color === 'transparent'
   return (
@@ -85,7 +121,7 @@ export const textStyle = (f: TextFormat, h: number): CSSProperties => ({
   color: f.color, fontFamily: `"${f.fontFamily}", "Segoe UI", "Nirmala UI", "Malgun Gothic", "Microsoft YaHei", "Leelawadee UI", system-ui, sans-serif`, fontSize: Math.round((h / 13) * (f.fontScale / 100)),
   lineHeight: f.lineHeight, fontWeight: f.bold ? 700 : 400, textAlign: f.align, whiteSpace: f.noWrap ? 'pre' : 'pre-wrap', overflowWrap: f.noWrap ? 'normal' : 'break-word',
   textShadow: f.shadow ? '0 3px 10px rgba(0,0,0,0.7)' : 'none',
-  ...extraTextCss(f)
+  ...(extraTextCss(f) as CSSProperties)
 })
 
 /**
@@ -144,7 +180,24 @@ function MotionWords({ runs, play }: { runs: Run[]; play: MotionPlay }) {
  * underline, strike, colour and highlight on parts of the text (shared/richText). The words are always drawn as text, never as HTML.
  * `motion` moves them in or out (shared/textMotion): the whole block, or line by line, word by word or letter by letter.
  */
-export function FormattedText({ text, f, style, rich = false, motion }: { text: string; f: TextFormat; style: CSSProperties; rich?: boolean; motion?: MotionPlay }) {
+export function FormattedText(props: { text: string; f: TextFormat; style: CSSProperties; rich?: boolean; motion?: MotionPlay }) {
+  // Round 45: text directions. Vertical ones run their lines along the box's height and sit in its middle; the 45° ones are drawn
+  // narrower so that, turned, they stay inside the box; bottom to top and the angles turn the whole text about its centre.
+  const f = props.f
+  const o = f.orient || f.dir || f.vertical ? textOrient(f) : 'ltr'
+  const vert = isVerticalOrient(o), angled = isAngledOrient(o)
+  const turn = orientRotation(o)
+  const size: CSSProperties = vert ? { width: 'auto', maxWidth: '100%', height: '100%', marginLeft: 'auto', marginRight: 'auto' } : angled ? { width: '72%', marginLeft: 'auto', marginRight: 'auto' } : {}
+  if (!turn) return <TextBody {...props} style={{ ...props.style, ...size }} />
+  return (
+    <div data-text-turn={turn} style={{ ...size, transform: `rotate(${turn}deg)`, transformOrigin: 'center' }}>
+      <TextBody {...props} style={{ ...props.style, ...(vert ? { width: 'auto', height: '100%' } : { width: '100%' }) }} />
+    </div>
+  )
+}
+
+function TextBody({ text: raw, f, style, rich = false, motion }: { text: string; f: TextFormat; style: CSSProperties; rich?: boolean; motion?: MotionPlay }) {
+  const text = listText(raw, f.list)
   const box = textBox(f)
   const runs: Run[] | null = rich && text.includes('<') ? parseRich(text) : null
   const play = motion && motion.fx.type !== 'none' ? motion : undefined
@@ -236,7 +289,7 @@ export function SlideElementsView({ elements, format, w, h, animate = false, bui
                 // Cropped as in PowerPoint: the part kept is stretched over the box, the rest is cut away.
                 ? <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}><img src={mediaUrl('asset', e.assetId)} alt="" draggable={false} style={cropCss(e.crop)} /></div>
                 : <img src={mediaUrl('asset', e.assetId)} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: e.fit }} />) : null)
-              : <FormattedText rich motion={textMotion} text={e.text} f={f} style={{ width: '100%', ...textStyle(f, h), ...textFxCss(e.fx, f.shadow) }} />}
+              : <FormattedText rich motion={textMotion} text={e.text} f={f} style={{ width: '100%', ...textStyle(f, h), ...textFxCss(e.fx, f.shadow, f) }} />}
           </div>
         )
       })}
@@ -386,7 +439,7 @@ function TestPattern({ w, h }: { w: number; h: number }) {
  * video keeps playing when only the lyrics change. The transition styles are listed in shared/animation.ts. `foreground` (full-screen video) sits above the slide; black and the test pattern sit above that.
  */
 /** A live camera shown with the slides: where the slides go, the camera itself, and (for "words over the camera") a caption. */
-export interface CameraPlacement { slides: { x: number; y: number; w: number; h: number }; slidesVisible: boolean; node: ReactNode; caption?: ReactNode }
+export interface CameraPlacement { slides: { x: number; y: number; w: number; h: number }; slidesVisible: boolean; slidesOnTop?: boolean; node: ReactNode; caption?: ReactNode }
 
 export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = false, foreground, camera, zoom, watermark, creditScale = 100, altStyle, playMedia = false }: {
   frame: OutputFrame; w: number; h: number; fadeMs: number; mode: TransitionType; cut?: boolean; still?: boolean; foreground?: ReactNode; camera?: CameraPlacement
@@ -417,12 +470,15 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
   }
   return (
     <div style={{ position: 'relative', width: w, height: h, overflow: 'hidden' }}>
+      {/* "Slides in a corner over the camera": the camera first, the small slides drawn over it. */}
+      {camera?.slidesOnTop && camera.node}
       <div style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: camera && !camera.slidesVisible ? 'hidden' : 'visible',
+        ...(camera?.slidesOnTop ? { borderRadius: Math.round(w * 0.008), boxShadow: '0 8px 30px rgba(0,0,0,.55)' } : {}),
         // Live zoom: only the slide is magnified. Messages, the logo and the camera stay where they are.
         ...(zoom && zoom.scale > 1 ? { transform: `scale(${zoom.scale})`, transformOrigin: `${zoom.x}% ${zoom.y}%` } : {}) }}>
         {back.layers.map((l, i) => (
           <div key={l.id} style={{ position: 'absolute', inset: 0, ...back.styleFor(i) }}>
-            <Backdrop color={l.value.color} media={l.value.media} w={sw} h={sh} still={still && !playMedia} motion={playMedia} />
+            <Backdrop color={l.value.color} media={l.value.media} w={sw} h={sh} still={still && !playMedia} motion />
           </div>
         ))}
         {moving && <style>{TEXT_MOTION_CSS}</style>}
@@ -436,7 +492,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
           )
         })}
       </div>
-      {camera?.node}
+      {!camera?.slidesOnTop && camera?.node}
       {camera?.caption}
       {foreground}
       {watermark && <Watermark cfg={watermark} />}

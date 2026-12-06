@@ -6,6 +6,17 @@ directories:
   output: dist
 files:
   - out/**
+# The window and taskbar icon, read at run time (src/main/appIcon.ts).
+extraResources:
+  - from: build/icon.ico
+    to: icon.ico
+  - from: build/icon.png
+    to: icon.png
+  # Round 44: built-in countdown and motion designs (served as media://countdown/… and media://builtin-motion/…)
+  - from: resources/countdowns
+    to: countdowns
+  - from: resources/motion
+    to: motion
 npmRebuild: true
 win:
   icon: build/icon.ico

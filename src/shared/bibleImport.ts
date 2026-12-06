@@ -219,8 +219,58 @@ export function parseBibleXml(text: string): ParsedBible {
   let hasBook = false
   const look = (n: XNode, d: number) => { if (hasBook || d > 3) return; for (const k of n.children.filter(isNode)) { if (lower(k) === 'book') { hasBook = true; return } look(k, d + 1) } }
   look(root, 0)
-  if (hasBook) return parseBookChapterVerse(root)
-  throw new Error('This XML file is not a Bible format CueDeck can read. Supported: Zefania, OSIS, USFX, OpenSong and Holy Bible XML (Beblia).')
+  if (hasBook) {
+    try { return parseBookChapterVerse(root) } catch { /* the book/chapter/verse names were there but not the layout: try the general reader */ }
+  }
+  try { return parseAnyXml(root) } catch {
+    throw new Error('No Bible verses could be found in this XML file. CueDeck reads Zefania, OSIS, USFX, OpenSong, Holy Bible XML (Beblia) and other XML that marks books, chapters and verses with numbers or names.')
+  }
+}
+
+const BOOK_TAGS = new Set(['book', 'b', 'biblebook', 'bk', 'libro', 'livre', 'buch'])
+const CHAPTER_TAGS = new Set(['chapter', 'c', 'chap', 'ch', 'capitulo', 'chapitre', 'kapitel'])
+const VERSE_TAGS = new Set(['verse', 'vers', 'v', 'vs', 'versiculo', 'verset'])
+/** "Gen.1.1", "GEN 1:1", "John 3:16": a book, chapter and verse in one attribute. */
+const REF_RE = /^\s*([1-3]?\s?[A-Za-z][A-Za-z.]*?)[\s.]+(\d{1,3})[.:](\d{1,3})\s*$/
+const numAttr = (n: XNode, ...keys: string[]): number => { const v = attr(n, ...keys); const m = v?.match(/(\d+)\D*$/); return m ? Number(m[1]) : NaN }
+
+/**
+ * Round 43: any other XML Bible. The file is read in order; an element named like a book, chapter or verse (in English or a few
+ * other languages) sets where we are, from its number, name, code or a reference such as "Gen.1.1". Verse elements give their text.
+ * Files that write the whole reference on each verse (<verse book="Gen" chapter="1" verse="1">) work too.
+ */
+export function parseAnyXml(root: XNode): ParsedBible {
+  const c = new Collector()
+  let book: number | null = null, chapter = 0, bookOrdinal = 0
+  const visit = (n: XNode) => {
+    const name = lower(n)
+    if (BOOK_TAGS.has(name)) {
+      bookOrdinal++
+      const id = attr(n, 'number', 'bnumber', 'num', 'id', 'code', 'osisid', 'abbr', 'abbreviation', 'n')
+      book = anyBook(id, attr(n, 'name', 'bname', 'title', 'n')) ?? anyBook(undefined, attr(n, 'name', 'bname', 'title') ?? '') ?? (id === undefined && !attr(n, 'name', 'bname', 'title') ? bookOrdinal : null)
+      chapter = 0
+    } else if (CHAPTER_TAGS.has(name)) {
+      const r = (attr(n, 'osisid', 'id', 'ref') ?? '').match(/^(.+)\.(\d+)$/)
+      if (r) { const b = codeBook(r[1]); if (b) book = b; chapter = Number(r[2]) }
+      else chapter = numAttr(n, 'number', 'cnumber', 'num', 'n', 'id', 'chapter')
+    } else if (VERSE_TAGS.has(name)) {
+      let b = book, ch = chapter, v = NaN
+      const ref = attr(n, 'osisid', 'ref', 'reference', 'id', 'sid')
+      const m = ref?.match(REF_RE)
+      if (m) { b = codeBook(m[1].replace(/\s+/g, '')) ?? findBook(m[1]); ch = Number(m[2]); v = Number(m[3]) }
+      if (attr(n, 'book', 'b')) b = anyBook(attr(n, 'book', 'b'))
+      if (attr(n, 'chapter', 'c')) ch = numAttr(n, 'chapter', 'c')
+      if (!Number.isInteger(v)) v = parseInt((attr(n, 'number', 'vnumber', 'num', 'n', 'verse', 'id') ?? '').replace(/^.*[.:]/, ''), 10)
+      c.add(b, ch, v, plain(n))
+      return
+    }
+    for (const k of n.children) if (typeof k !== 'string') visit(k)
+  }
+  visit(root)
+  c.finish()
+  const name = clean(attr(root, 'translation', 'name', 'biblename', 'title') ?? '')
+  const abbr = (attr(root, 'abbreviation', 'abbr', 'code', 'id') ?? '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 12)
+  return { meta: { ...EMPTY_META, name, abbreviation: abbr, language: (attr(root, 'language', 'lang', 'xml:lang') ?? 'en').slice(0, 20) }, verses: c.verses, warnings: c.warnings, needsMeta: true }
 }
 
 /** Paragraph markers whose text is not Bible text: titles, headings, introductions, references, comments. */
@@ -290,6 +340,7 @@ export function parseBibleFile(fileName: string, text: string): ParsedBible {
   if (ext === 'xml' || ext === 'osis' || ext === 'usfx' || ext === 'xmm') return parseBibleXml(text)
   if (ext === 'txt' || ext === 'tsv') return parseVerseLines(text)
   if (ext === 'usfm' || ext === 'sfm' || ext === 'ptx') return parseUsfm(text)
+  if (/^\s*(<\?xml|<!--|<[A-Za-z])/.test(text.replace(/^\uFEFF/, ''))) return parseBibleXml(text) // any other extension holding XML (.zef, .bible…)
   throw new Error('Use a .json (CueDeck), .xml (Zefania, OSIS, USFX, OpenSong or Holy Bible XML), .usfm (one or more books) or .txt (one verse per line) file.')
 }
 

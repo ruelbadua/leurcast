@@ -60,7 +60,7 @@ const vid = (o: Partial<MediaState> = {}): MediaState => ({ asset: { id: 9, kind
 
 describe('full-screen video in browser sources', () => {
   it('a playing video is described by asset, play state, loop and position', () => {
-    expect(browserMediaOf(vid())).toEqual({ assetId: 9, playing: true, loop: false, positionMs: 1235, seekToken: 0 })
+    expect(browserMediaOf(vid())).toEqual({ assetId: 9, playing: true, loop: false, positionMs: 1235, seekToken: 0, at: expect.any(Number) })
   })
   it('music has no picture, and nothing loaded means nothing to show', () => {
     expect(browserMediaOf(vid({ asset: { id: 3, kind: 'audio', title: 'Song' } }))).toBeNull()

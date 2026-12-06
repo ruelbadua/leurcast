@@ -109,3 +109,37 @@ export function songToText(sections: SongSection[]): string {
     .map((s) => `[${s.label.replace(/[\[\]]/g, '')}]\n${s.slides.map((x) => (x.alt?.trim() ? `${x.body}\n---\n${x.alt}` : x.body)).join('\n\n')}`)
     .join('\n\n')
 }
+
+/** Choices for "Lines per slide" in Songs (0 = the whole stanza on one slide). */
+export const LINES_PER_SLIDE = [1, 2, 3, 4, 0] as const
+
+/**
+ * Re-flows a song's slides to `n` lines each (0 = each section's stanza on one slide). Each section keeps its id, kind and label
+ * (so arrangements still work); its lines are taken in order and cut every `n` lines. The new slides keep the section's first slide's
+ * look (background, media, format, colour, motion) and its notes. A section with a translation (`alt`) is left as it is, because
+ * re-cutting would separate the two languages. Empty lines are dropped; a section with no words keeps one empty slide.
+ */
+export function relineSections(sections: SongSection[], n: number, newId: () => string): SongSection[] {
+  return sections.map((sec) => {
+    if (sec.slides.some((s) => s.alt && s.alt.trim())) return sec
+    const lines = sec.slides.flatMap((s) => s.body.split('\n')).map((l) => l.trimEnd()).filter((l) => l.trim() !== '')
+    const per = n > 0 ? n : Math.max(1, lines.length)
+    const chunks: string[][] = []
+    for (let i = 0; i < lines.length; i += per) chunks.push(lines.slice(i, i + per))
+    if (chunks.length === 0) chunks.push([])
+    const same = chunks.length === sec.slides.length && chunks.every((c, i) => c.join('\n') === sec.slides[i].body)
+    if (same) return sec
+    const first = sec.slides[0]
+    const notes = sec.slides.map((s) => s.notes ?? '').filter(Boolean).join('\n')
+    const look = first ? { background: first.background, media: first.media, format: first.format, ...(first.color ? { color: first.color } : {}), ...(first.motion ? { motion: first.motion } : {}) } : { background: null, media: null, format: null }
+    return { ...sec, slides: chunks.map((c, i) => ({ id: newId(), body: c.join('\n'), ...look, ...(i === 0 && notes ? { notes } : {}) })) }
+  })
+}
+
+/** The lines per slide a song already has, when every slide fits one choice (the most lines on any slide); null when mixed or empty. */
+export function currentLinesPerSlide(sections: SongSection[]): number | null {
+  const counts = sections.flatMap((s) => s.slides.map((x) => x.body.split('\n').filter((l) => l.trim() !== '').length)).filter((c) => c > 0)
+  if (!counts.length) return null
+  const max = Math.max(...counts)
+  return max <= 4 ? max : null
+}

@@ -10,7 +10,11 @@ export function reduceOverlay(s: OverlayState, c: OverlayCommand, now: number): 
   switch (c.type) {
     case 'timerStart': {
       const r = runtimeOf(s, c.id)
-      return r.status === 'running' ? s : next({ timers: { ...s.timers, [c.id]: { status: 'running', startedAt: now, elapsedMs: r.elapsedMs } } })
+      if (r.status === 'running') return s
+      // startedAt: "as if started then" (the automatic countdown, so it reaches zero at the service start however late it began);
+      // never in the future, never more than a day back.
+      const at = typeof c.startedAt === 'number' ? Math.min(now, Math.max(now - 86_400_000, c.startedAt)) : now
+      return next({ timers: { ...s.timers, [c.id]: { status: 'running', startedAt: at, elapsedMs: r.elapsedMs } } })
     }
     case 'timerPause': {
       const r = runtimeOf(s, c.id)

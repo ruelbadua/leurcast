@@ -11,11 +11,12 @@ const BADGE = { youtube: { label: 'YouTube', cls: 'bg-[#ff0033] text-white' }, t
 const STATE = { off: 'off', connecting: 'connecting…', live: 'reading', error: 'problem' } as const
 
 /** Messages from people watching online (YouTube, Twitch). Read only; one click puts a question or prayer request on a screen. */
-export function ViewerChatBar() {
+export function ViewerChatBar({ floating = false }: { floating?: boolean } = {}) {
   const on = useOperator((s) => s.settings.viewerChat?.on)
   const quick = useOverlays((s) => s.quick)
   const [chat, setChat] = useState<ViewerChatState>({ messages: [], sources: [] })
-  const [open, setOpen] = useState(false)
+  const [stripOpen, setOpen] = useState(false)
+  const open = floating || stripOpen
   const [seen, setSeen] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -29,13 +30,13 @@ export function ViewerChatBar() {
   const last = chat.messages[chat.messages.length - 1]
   const active = chat.sources.filter((s) => s.state !== 'off')
   return (
-    <section aria-label="Viewer chat" className="border-t border-line bg-panel">
+    <section aria-label="Viewer chat" className={floating ? '' : 'border-t border-line bg-panel'}>
       <div className="flex items-center gap-3 px-4 py-1 text-xs text-muted">
-        <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
+        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />} <Radio size={13} aria-hidden /> Viewer chat
           {unread > 0 && !open && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] font-bold text-white" role="status" aria-label={`${unread} new`}>{unread}</span>}
-        </button>
-        {active.map((s) => <span key={s.platform} className={s.state === 'error' ? 'text-warn' : ''} title={s.message ?? undefined}>{BADGE[s.platform].label}: {STATE[s.state]}{s.state === 'error' && s.message ? ` — ${s.message}` : ''}</span>)}
+        </button>}
+        {active.map((s) => <span key={s.platform} className={s.state === 'error' ? 'text-warn' : ''} title={s.message ?? undefined}>{BADGE[s.platform].label}: {STATE[s.state]}{(s.state === 'error' || s.state === 'connecting') && s.message ? ` — ${s.message}` : ''}</span>)}
         {!open && last && <span className="min-w-0 truncate">{last.author}: {last.text}</span>}
       </div>
       {open && (

@@ -1,4 +1,5 @@
 import { OutputSoundContext } from '../components/LiveInput'
+import { clickerAction } from '@shared/clicker'
 import { useAudioOutput } from '../lib/audioOutput'
 import { DEFAULT_CAMERA } from '@shared/camera'
 import { lyricsOf } from '@shared/browserOutput'
@@ -18,7 +19,7 @@ import { MappedOutput, needsMapping } from '../components/MappedOutput'
 
 /** Full-screen video, or background audio. The operator drives it; this component plays it and reports back. */
 /** `follower`: the second screen plays the same video in step, always muted (the sound comes from the main audience screen), and never reports back. */
-function Foreground({ state, black, follower = false, sink = '' }: { state: MediaState; black: boolean; follower?: boolean; sink?: string }) {
+export function Foreground({ state, black, follower = false, sink = '', fit = 'contain' }: { state: MediaState; black: boolean; follower?: boolean; sink?: string; fit?: 'contain' | 'cover' }) {
   const ref = useRef<HTMLVideoElement>(null)
   // The room's videos and sounds go to the chosen output (a new element for each file, so it is set again for each).
   useAudioOutput(ref, follower ? '' : sink, undefined, [state.asset?.id])
@@ -62,6 +63,14 @@ function Foreground({ state, black, follower = false, sink = '' }: { state: Medi
     el.currentTime = state.seek.ms / 1000
   }, [state.seek])
 
+  // Round 40: a follower (second screen, stage display) stays in step with the main screen: when it has drifted more than half a
+  // second from where the main screen reported it was, it jumps there. The main screen reports four times a second.
+  useEffect(() => {
+    const el = ref.current
+    if (!follower || !el || !state.playing || state.status !== 'playing' || !(state.positionMs > 0)) return
+    if (Math.abs(el.currentTime * 1000 - state.positionMs) > 500) el.currentTime = state.positionMs / 1000
+  }, [follower, state.positionMs, state.playing, state.status])
+
   if (!asset) return null
   const shared = {
     ref,
@@ -82,7 +91,7 @@ function Foreground({ state, black, follower = false, sink = '' }: { state: Medi
     }
   }
   return asset.kind === 'video'
-    ? <video key={asset.id} {...shared} playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} />
+    ? <video key={asset.id} {...shared} playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: fit, background: '#000' }} />
     : <audio key={asset.id} {...(shared as object)} />
 }
 
@@ -155,7 +164,12 @@ export function Audience({ second = false }: { second?: boolean }) {
     if (second) void window.api.media.state().then(setMedia)
     else void window.api.media.audienceReady().then(setMedia)
     // Esc leaves full screen only. It never closes the screen or changes what is shown.
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') void (second ? window.api.output2.requestWindowed() : window.api.audience.requestWindowed()) }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { void (second ? window.api.output2.requestWindowed() : window.api.audience.requestWindowed()); return }
+      // A clicker's keys are handed to the operator, which owns the slide position.
+      const a = clickerAction(e)
+      if (a) { e.preventDefault(); window.api.clicker?.(a) }
+    }
     window.addEventListener('keydown', onKey)
     return () => { off1(); off2(); off3(); off4(); window.removeEventListener('keydown', onKey) }
   }, [second])

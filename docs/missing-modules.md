@@ -17,7 +17,7 @@ Songs and lyrics, playlists/services (with service dates and templates), the liv
 **Content features**
 6. ~~Copyright and CCLI display and reporting.~~ Done (song credits on screen, usage report with CSV export).
 7. ~~Search across everything.~~ Done (songs, presentations, playlists, Bible references and media in the top bar).
-8. ~~Importing from other programs.~~ PowerPoint, SongSelect (.txt, .usr), ProPresenter 6 and ProPresenter 7 (.pro, words only; not yet tried with files saved by ProPresenter 7 itself) are done.
+8. ~~Importing from other programs.~~ PowerPoint, SongSelect (.txt, .usr), .pro6 and .pro song files (.pro words only; not yet tried with files saved by the original software) are done.
 9. ~~Printing or exporting a service sheet.~~ Done (Run sheet PDF).
 10. ~~Chord charts and sermon notes.~~ Done (chord charts and lyric sheets; sermon notes per service on the stage display, phone and PDF).
 

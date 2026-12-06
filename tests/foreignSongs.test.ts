@@ -80,7 +80,7 @@ Words=Amazing grace how sweet the sound/nThat saved a wretch like me/tMy chains 
   })
 })
 
-describe('ProPresenter 6 (.pro6)', () => {
+describe('.pro6 song files', () => {
   const slide = (text: string, store: 'PlainText' | 'RTFData' = 'PlainText') =>
     `<RVDisplaySlide enabled="true"><array rvXMLIvarName="displayElements"><RVTextElement><NSString rvXMLIvarName="${store}">${b64(text)}</NSString></RVTextElement></array></RVDisplaySlide>`
   const doc = (groups: string, attrs = '') => `<?xml version="1.0" encoding="utf-8"?><RVPresentationDocument versionNumber="600" ${attrs}><array rvXMLIvarName="groups">${groups}</array></RVPresentationDocument>`
@@ -103,7 +103,7 @@ describe('ProPresenter 6 (.pro6)', () => {
     expect(song.sections[0].slides[0].body).toBe('Holy, holy, holy\nLord God Almighty ’s')
   })
   it('refuses other XML and files with no words', () => {
-    expect(() => parsePro6('<song/>', 'x')).toThrow(/not a ProPresenter 6/)
+    expect(() => parsePro6('<song/>', 'x')).toThrow(/not a \.pro6 song file/)
     expect(() => parsePro6(doc('<RVSlideGrouping name="V"><RVDisplaySlide/></RVSlideGrouping>'), 'x')).toThrow(/No words/)
   })
   it('turns RTF escapes into text', () => {

@@ -1,6 +1,6 @@
 import { connect as tlsConnect } from 'node:tls'
 import type { Duplex } from 'node:stream'
-import { mergeMessages, parseTwitchLine, readYouTubeMessages, youtubeVideoId, type ChatPlatform, type ChatSourceStatus, type ViewerChatSettings, type ViewerChatState, type ViewerMessage } from '@shared/viewerChat'
+import { liveVideoFromPage, mergeMessages, parseTwitchLine, readYouTubeMessages, youtubeTarget, type YouTubeTarget, type ChatPlatform, type ChatSourceStatus, type ViewerChatSettings, type ViewerChatState, type ViewerMessage } from '@shared/viewerChat'
 
 export interface ViewerChatDeps {
   settings(): ViewerChatSettings
@@ -8,8 +8,10 @@ export interface ViewerChatDeps {
   emit(s: ViewerChatState): void
   /** Opens Twitch's chat server (TLS). Tests give a local socket. */
   connectTwitch?(): Duplex
+  /** Electron's net.fetch in the app: the system's network stack, proxy and certificates (Node's own fetch fails behind some antivirus HTTPS scanning). */
   fetch?: typeof fetch
   youtubeBase?: string
+  youtubePages?: string // https://www.youtube.com, for a channel's /live page
   log?(level: 'info' | 'warn', message: string): void
 }
 
@@ -25,7 +27,7 @@ export class ViewerChat {
   private twitch: { sock: Duplex; channel: string } | null = null
   private twitchRetry: ReturnType<typeof setTimeout> | null = null
   private twitchTries = 0
-  private yt: { video: string; timer: ReturnType<typeof setTimeout> | null; stopped: boolean } | null = null
+  private yt: { target: string; timer: ReturnType<typeof setTimeout> | null; stopped: boolean } | null = null
   private key = ''
 
   constructor(private d: ViewerChatDeps) {}
@@ -43,14 +45,16 @@ export class ViewerChat {
       this.stopTwitch()
       if (channel) { this.twitchTries = 0; this.startTwitch(channel) }
     }
-    const video = s.on ? youtubeVideoId(s.youtube) ?? '' : ''
+    const input = s.on ? s.youtube.trim() : ''
+    const target = input ? youtubeTarget(input) : null
+    const id = target ? JSON.stringify(target) : ''
     const key = this.d.youtubeKey()
-    if (this.yt?.video !== video || this.key !== key || (!video && this.status.youtube.state !== 'off')) {
+    if (this.yt?.target !== id || this.key !== key || (!id && this.status.youtube.state !== 'off')) {
       this.stopYouTube()
       this.key = key
-      if (s.on && s.youtube.trim() && !video) this.set('youtube', 'error', 'That is not a YouTube address. Paste the address of the live stream.')
-      else if (video && !key) this.set('youtube', 'error', 'Add a YouTube API key to read the YouTube chat.')
-      else if (video) this.startYouTube(video)
+      if (input && !target) this.set('youtube', 'error', 'Paste your channel (@name), its address, or the address of the live stream.')
+      else if (target && !key) this.set('youtube', 'error', 'Add a YouTube API key to read the YouTube chat.')
+      else if (target) this.startYouTube(target, id)
     }
   }
 
@@ -96,46 +100,85 @@ export class ViewerChat {
   }
 
   // ---------- YouTube: the Data API, polled as often as YouTube asks ----------
-  private startYouTube(video: string): void {
-    const run = { video, timer: null as ReturnType<typeof setTimeout> | null, stopped: false }
+  private startYouTube(target: YouTubeTarget, id: string): void {
+    const run = { target: id, timer: null as ReturnType<typeof setTimeout> | null, stopped: false }
     this.yt = run
-    this.set('youtube', 'connecting')
+    this.set('youtube', 'connecting', target.kind === 'channel' ? 'Looking for the live stream…' : null)
     const f = this.d.fetch ?? fetch
     const base = this.d.youtubeBase ?? YT
+    const pages = this.d.youtubePages ?? 'https://www.youtube.com'
     const key = encodeURIComponent(this.key)
+    let lastSearch = 0
     const later = (ms: number, fn: () => void) => { if (!run.stopped) { run.timer = setTimeout(fn, ms); run.timer.unref?.() } }
     const fail = (why: string, retryMs = 60_000) => { if (run.stopped) return; this.set('youtube', 'error', why); later(retryMs, () => void find()) }
-    const errorOf = async (r: Response): Promise<string> => {
+    const waiting = (why: string) => { if (run.stopped) return; this.set('youtube', 'connecting', why); later(20_000, () => void find()) }
+    const errorOf = async (r: Response): Promise<{ text: string; reason: string }> => {
       let reason = ''
       try { reason = ((await r.json()) as { error?: { errors?: { reason?: string }[] } }).error?.errors?.[0]?.reason ?? '' } catch { /* not JSON */ }
-      if (/keyInvalid|API key not valid/i.test(reason) || r.status === 400) return 'YouTube did not accept the API key.'
-      if (/quotaExceeded|rateLimitExceeded/i.test(reason)) return 'The YouTube API key has used up today’s allowance. The chat comes back tomorrow, or use another key.'
-      if (r.status === 403) return 'YouTube refused: the key may not have the YouTube Data API turned on.'
-      return `YouTube answered ${r.status}.`
+      if (/keyInvalid|API key not valid/i.test(reason) || (r.status === 400 && !reason)) return { reason, text: 'YouTube did not accept the API key.' }
+      if (/quotaExceeded|rateLimitExceeded/i.test(reason)) return { reason, text: 'The YouTube API key has used up today’s allowance. The chat comes back tomorrow, or use another key.' }
+      if (/liveChatEnded/i.test(reason)) return { reason, text: 'The YouTube chat has ended.' }
+      if (/liveChatDisabled/i.test(reason)) return { reason, text: 'The chat is turned off for this stream in YouTube Studio.' }
+      if (/forbidden|accessNotConfigured/i.test(reason) || r.status === 403) return { reason, text: 'YouTube refused: turn on the YouTube Data API v3 for this key in Google Cloud Console.' }
+      return { reason, text: `YouTube answered ${r.status}${reason ? ` (${reason})` : ''}.` }
+    }
+    const reach = (e: unknown) => `Could not reach YouTube (${(e as Error).message}). Check the internet connection.`
+    /** A channel's live video: its /live page first (no API allowance used), then, at most every 5 minutes, a search (100 units). */
+    const liveVideoOf = async (t: Extract<YouTubeTarget, { kind: 'channel' }>): Promise<string | null> => {
+      try {
+        const page = await f(`${pages}/${t.handle ? encodeURIComponent(t.handle).replace('%40', '@') : `channel/${t.channelId}`}/live`, { headers: { 'accept-language': 'en' } })
+        if (page.ok) { const v = liveVideoFromPage(await page.text()); if (v) return v }
+      } catch { /* fall back to the API */ }
+      if (Date.now() - lastSearch < 5 * 60_000) return null
+      lastSearch = Date.now()
+      let channel = t.channelId
+      if (!channel && t.handle) {
+        const r = await f(`${base}/channels?part=id&forHandle=${encodeURIComponent(t.handle)}&key=${key}`)
+        if (!r.ok) throw new Error((await errorOf(r)).text)
+        channel = ((await r.json()) as { items?: { id?: string }[] }).items?.[0]?.id ?? null
+        if (!channel) throw new Error(`YouTube has no channel called ${t.handle}.`)
+      }
+      const r = await f(`${base}/search?part=id&channelId=${channel}&eventType=live&type=video&maxResults=1&key=${key}`)
+      if (!r.ok) throw new Error((await errorOf(r)).text)
+      return ((await r.json()) as { items?: { id?: { videoId?: string } }[] }).items?.[0]?.id?.videoId ?? null
     }
     const find = async (): Promise<void> => {
       try {
+        let video = target.kind === 'video' ? target.id : null
+        if (target.kind === 'channel') {
+          try { video = await liveVideoOf(target) } catch (e) { if (!run.stopped) fail((e as Error).message); return }
+          if (run.stopped) return
+          if (!video) { waiting('The channel is not live yet. CueDeck checks every 20 seconds and starts reading as soon as it is.'); return }
+        }
         const r = await f(`${base}/videos?part=liveStreamingDetails&id=${video}&key=${key}`)
         if (run.stopped) return
-        if (!r.ok) { fail(await errorOf(r)); return }
-        const j = (await r.json()) as { items?: { liveStreamingDetails?: { activeLiveChatId?: string } }[] }
-        const chatId = j.items?.[0]?.liveStreamingDetails?.activeLiveChatId
-        if (!j.items?.length) { fail('That YouTube video was not found.'); return }
-        if (!chatId) { fail('That stream is not live yet (or its chat is off). Checking again every minute.'); return }
+        if (!r.ok) { fail((await errorOf(r)).text); return }
+        const j = (await r.json()) as { items?: { liveStreamingDetails?: { activeLiveChatId?: string; actualEndTime?: string } }[] }
+        if (!j.items?.length) { fail('That YouTube video was not found. Check the address, or paste your channel (@name) instead.'); return }
+        const chatId = j.items[0].liveStreamingDetails?.activeLiveChatId
+        if (!chatId) {
+          if (j.items[0].liveStreamingDetails?.actualEndTime) { fail(target.kind === 'channel' ? 'The last stream has ended. Waiting for the next one.' : 'That stream has ended. Paste your channel (@name) to follow every new stream by itself.', target.kind === 'channel' ? 20_000 : 60_000); return }
+          waiting('The stream is not live yet (or its chat is off). Checking every 20 seconds.'); return
+        }
         void poll(chatId, null)
-      } catch (e) { fail(`Could not reach YouTube: ${(e as Error).message}`) }
+      } catch (e) { fail(reach(e), 15_000) }
     }
     const poll = async (chatId: string, page: string | null): Promise<void> => {
       try {
         const r = await f(`${base}/liveChat/messages?liveChatId=${encodeURIComponent(chatId)}&part=snippet,authorDetails&maxResults=200${page ? `&pageToken=${encodeURIComponent(page)}` : ''}&key=${key}`)
         if (run.stopped) return
-        if (!r.ok) { fail(await errorOf(r)); return }
+        if (!r.ok) {
+          const e = await errorOf(r)
+          // The chat ended or moved (a new broadcast): look for the live stream again.
+          if (/liveChatEnded|liveChatNotFound/i.test(e.reason)) { fail(target.kind === 'channel' ? 'The stream ended. Waiting for the next one.' : e.text, 20_000); return }
+          fail(e.text); return
+        }
         const out = readYouTubeMessages(await r.json())
         if (this.status.youtube.state !== 'live') this.set('youtube', 'live')
         this.add(out.messages)
-        if (out.ended) { this.set('youtube', 'error', 'The YouTube stream has ended.'); return }
+        if (out.ended) { fail(target.kind === 'channel' ? 'The stream ended. Waiting for the next one.' : 'The YouTube stream has ended.', target.kind === 'channel' ? 20_000 : 60_000); return }
         later(out.waitMs, () => void poll(chatId, out.nextPageToken))
-      } catch (e) { fail(`Could not reach YouTube: ${(e as Error).message}`, 15_000) }
+      } catch (e) { fail(reach(e), 15_000) }
     }
     void find()
   }

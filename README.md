@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-# cuedeck
-Main focus on church presentation and stream.
-=======
 # CueDeck
 
 Offline church presentation app for Windows (Electron + React + TypeScript + SQLite).
@@ -311,10 +307,10 @@ Not tested against real decks from PowerPoint itself, only against hand-built fi
 - **Search everything:** the top-bar search also finds Bible references (type `John 3:16` or `ps 23`, Enter opens it in Scripture) and media files.
 - **Fix:** *Next item / Previous item* (Page Down / Page Up) while live sent only the first slide's words and background colour, dropping its text format, background picture or video, text boxes and chords. It now sends the full slide.
 
-## Round 2: usage history in backups, SongSelect and ProPresenter import, two-language lyrics, MIDI control (added)
+## Round 2: usage history in backups, SongSelect and .pro6 song import, two-language lyrics, MIDI control (added)
 
 - **CCLI usage history in backups:** a new *CCLI usage history* choice in Backup and restore. Songs still in the library travel with their history; a use of a deleted song is matched by title (and CCLI number) on the other computer, or left out with a note. Restoring twice never doubles a use.
-- **Import from SongSelect and ProPresenter 6:** *Import songs…* now reads SongSelect lyrics downloads (`.txt` with the CCLI footer) and `.usr` files, and ProPresenter 6 `.pro6` files (words from the PlainText store, or from RTF in older files). Title, sections, authors, copyright and the CCLI song number come across; the SongSelect footer never becomes a slide; slides with no words are counted in the notes. ProPresenter 7 `.pro` files are binary and are refused with instructions to export as text.
+- **Import from SongSelect and .pro6 files:** *Import songs…* now reads SongSelect lyrics downloads (`.txt` with the CCLI footer) and `.usr` files, and `.pro6` song files (words from the PlainText store, or from RTF in older files). Title, sections, authors, copyright and the CCLI song number come across; the SongSelect footer never becomes a slide; slides with no words are counted in the notes. `.pro` song files are binary and are refused with instructions to export as text.
 - **Lyrics in two languages:** each song slide has a *Second language* box; on the Lyrics tab, a `---` line in a slide puts the translation under it (round-trips both ways). The translation is drawn under the main words on the audience screen, the previews, thumbnails, Up Next and OBS/vMix, with its own size, colour and italics (Settings → Playback & Themes → *Second language*), and can be turned off for everyone at once. Stored inside the slide's existing JSON, so no database change; included in backups and Worship Presenter exports. OpenLyrics export writes it as a second `<verse lang>` and reads it back (round 15).
 - **MIDI control:** Settings → *MIDI control*. *Learn a new trigger*, press a key, pad or button, then choose Next/Previous slide, Go Live, Next/Previous item, Black, Clear text, Clear everything or any macro; limit it to a device or channel and *Test* it. Controllers fire once when pushed past half way. Uses Web MIDI in the operator window (no extra install); system-exclusive messages are always refused.
 - **Help** has new topics for all of the above and the round-1 features.
@@ -437,10 +433,10 @@ Built to the supplied reference: the service order on the left with numbers, col
 - **Saved and reopened**: `motion` (and song-slide `notes`) are validated and stored in each slide's JSON by `songRepo` and `presentationRepo`, carried through playlists, `liveSlideOf`, `computeView` and `buildBrowserOutput`. Tests: `tests/round14.test.ts`.
 - **Song tags**: `src/shared/songTags.ts` + `SongTags.tsx` (chips, suggestions, remove), tag filter with counts in the song list. **Icons**: music note beside each song title, playlist icon beside each service (template icon for templates).
 
-## Round 15: chord charts and lyric sheets, ProPresenter 7 import, OpenLyrics chords and languages, several stream destinations and SRT (added)
+## Round 15: chord charts and lyric sheets, .pro song import, OpenLyrics chords and languages, several stream destinations and SRT (added)
 
 - **Chord charts and lyric sheets** (`src/shared/chordChart.ts`, `ChordChartDialog.tsx`): *Print* in the song details and the song editor, *Chord charts* in a service. Chords sit above the words in a monospace layout, moved to the stage key and the service's transpose, optionally written as capo shapes (capo 1–9) or Nashville numbers; one or two columns, three text sizes, credits on or off, each service song on a new page. The preview is the same self-contained HTML the main process turns into the PDF (sandboxed iframe, no scripts; the PDF window has JavaScript off). The PDF is always made from the saved song.
-- **ProPresenter 7 (.pro)** (`src/shared/pro7.ts`): a bounded, schema-light protocol-buffers reader using the published field numbers (cue groups, cues, arrangements, CCLI). Words come from the RTF in each text box; the selected arrangement sets the order and repeats. If a file is laid out differently, every RTF text is read in file order with a warning. Tested with files built to that layout, **not yet with files saved by ProPresenter 7 itself**.
+- **.pro song files** (`src/shared/pro7.ts`): a bounded, schema-light protocol-buffers reader using the published field numbers (cue groups, cues, arrangements, CCLI). Words come from the RTF in each text box; the selected arrangement sets the order and repeats. If a file is laid out differently, every RTF text is read in file order with a warning. Tested with files built to that layout, **not yet with files saved by the original presentation software itself**.
 - **OpenLyrics**: inline chords are written as `<chord name="G"/>` and read back (0.9 `<chord root structure bass>` too); the second language is written as a second `<verse name lang="und">` and read back slide by slide, matched by `<lines>` position so a slide without a translation does not shift the rest. Only two languages are kept on import (a warning names the others).
 - **Several stream destinations and SRT** (`src/shared/stream.ts`, `streamController.ts`, Streaming tab → *Also send to*): up to three more destinations besides the main one, each RTMP, RTMPS or `srt://host:port` (an SRT key becomes the `streamid`). The picture is encoded once and sent with ffmpeg's `tee` muxer: the main destination stops the stream when it fails (and the reconnect logic takes over), an extra one that fails is dropped with a warning in the status while the others continue. Extra keys are encrypted like the main key (`SecretMap`, `stream-extra.keys`), go in through IPC and never come back out; logs and messages hide every key, SRT stream id and passphrase. The main address may also be SRT (preset *SRT receiver*). Verified with the real ffmpeg here: one run fed an RTMP listener and an SRT listener at once (both received H.264 + AAC) while a third, unreachable destination was dropped and the stream stayed live.
 - Test fix: the two older real-ffmpeg tests had no time limit of their own and always hit vitest's 5-second default; they now have 60 seconds, like the new one. The whole ffmpeg file passes here (6 tests).
@@ -582,4 +578,260 @@ Built to the supplied reference: the service order on the left with numbers, col
   - Checked in Electron 33 under a virtual display with the real `Splash` class and a stand-in main window ready at 2 s: the splash filled the 1600 × 900 screen and played (tile and rings, the C drawing in, "Cue" and "Deck" sliding in, dot and glow); the main window appeared at 3.7 s and the splash was gone 0.15 s later.
 - Checked in the browser build: the favicon links resolve; the default look is App Night with Cue Blue; zoom + went 100 → 105 → 110 → 115 → 120% and − back to 115%, sending exactly those scales; Appearance lists CueDeck Night and CueDeck Blue first; the splash toggle is on by default.
 - Tests: zoom expectations updated (`liveReducer`, `network`, `rehearsal`), appearance tests for the brand look, and `tests/round30.test.ts`.
->>>>>>> aadff87 (Initial commit)
+
+### Round 30 follow-up: window icon and full-screen splash
+
+- **CueDeck icon on every window, the title bar and the taskbar** (`src/main/appIcon.ts`): each window (operator, audience, stage, second screen, splash) gets the kit icon (`icon.ico` on Windows, `icon.png` elsewhere): from `build/` when running from source, from the installed app's resources folder otherwise (`electron-builder.yml` > `extraResources`). `app.setAppUserModelId` uses the installer's appId, so Windows gives CueDeck its own taskbar button and icon, also with `npm run dev` (where the Electron icon used to show). Checked in Electron: the icon loads (1024 × 1024) from `build/`.
+- **Splash without bands**: the animation now covers the whole window on any screen shape (`preserveAspectRatio="xMidYMid slice"`), keeping the logo centred; only the far edges of the outer ring are trimmed on screens that are not 16:9. Checked in Electron on a 1440 × 1000 screen: no bands top or bottom.
+
+## Round 32: streaming that keeps going, and an easier Streaming tab
+
+Why streams stopped, and what changed:
+- **A still slide never came back after a dropped connection** (`FramePacer.pause`, `StreamController.onExit`, `CaptureHandle.refresh`). On a reconnect the frame pacer was stopped, which threw away the last picture; the hidden output page only paints when something changes, so on a still slide ffmpeg got no frames, never connected again, and the stream sat in "Reconnecting…" for good. Now the last picture is kept and the page is asked to repaint on every (re)connect. Reproduced and checked with real ffmpeg and a real RTMP receiver (`tests/ffmpeg.integration.test.ts` "a still slide streams again…": it times out with the old code and passes with the new).
+- **A hung connection looked Live forever**: a stall watchdog (`STALL_MS` 25 s without ffmpeg progress) kills ffmpeg so the normal reconnect takes over ("stopped moving … CueDeck reconnected").
+- **Gave up after about a minute**: reconnects now back off 2, 4, 8 s, then every 15 s, for about ten minutes (`MAX_RECONNECTS` 40); a stream that comes back starts counting again.
+- **Sleep**: `powerSaveBlocker` ('prevent-app-suspension') while a stream is active, even with no audience screen open.
+- **Audio**: silence is generated at real-time pace (`-re` before `anullsrc`), and a sound card gets a 64 MB capture buffer (`-rtbufsize`) against "real-time buffer too full" drops.
+- **The hidden output page crashing** is reloaded (`render-process-gone`), instead of freezing the stream on its last picture.
+- **Clear reasons**: an ffmpeg older than 4.4 is named as such; the last lines ffmpeg wrote (stream keys removed) are kept in the status (`detail`) and shown under "What the encoder said" with Copy; a stream that dropped and came back says so (`recovered`).
+
+Easier to use (`StreamViews.tsx`):
+- A status card at the top: state, running time, fps and bitrate, a plain health line (`streamHealth`: healthy, computer too slow, upload too slow), what is happening while reconnecting, and one big Start / Try again or Stop button.
+- "Ready to stream?" checklist (where, key, sound, encoder) before starting.
+- Numbered sections: 1 Where to stream, 2 Sound, 3 Quality with three choices (Light 480p 1.5 Mbps, Standard 720p 3 Mbps, High 1080p 5 Mbps; `QUALITY_PRESETS`); the detailed numbers, encoder and ffmpeg location are under Advanced. Extra destinations, schedule, viewer chat, recording and the system check follow. A pasted key is trimmed of spaces.
+- Tests: `tests/round31.test.ts`, updated `stream`, `streamController` and integration tests. Not checked here: YouTube or Facebook themselves, and Windows sound devices.
+
+## Round 33: streaming that YouTube keeps, working chat, slides over the camera, Application and Backup pages
+
+**Streaming (why YouTube ended streams while CueDeck stayed Live).** Measured with CueDeck's own ffmpeg command into a file and over real RTMP:
+- *Cause*: no constant bitrate. A still slide encoded to about 13 kbit/s against a 1,500 kbit/s setting (4 kbit/s against 800 over RTMP). YouTube reports "not receiving enough video" and can end the broadcast while the encoder keeps sending. OBS sends constant bitrate, which is why OBS stayed up.
+- *Fix* (`constantBitrateArgs`): `-b:v = -minrate = -maxrate`, `-bufsize 2×`, and for x264 `nal-hrd=cbr` (filler data), AMF `-filler_data`. Measured after: exactly the set rate every second (3,001 kbit/s at 3,000), 30 fps, keyframes exactly every 2 s (`-sc_threshold 0`), no B-frames.
+- *Delay* (`lowDelayArgs`): x264 `-tune zerolatency`, NVENC `-zerolatency 1 -bf 0`, AMF `-usage lowlatency`. CueDeck adds under a second; YouTube's own latency (Normal ≈ 15–20 s) is set in YouTube Studio: the YouTube hint and Help say to choose Ultra-low and to turn Auto-stop off.
+- Audio 48 kHz (YouTube's recommendation); `-flvflags no_duration_filesize`.
+- *Lighter*: an unchanged picture is re-sent every 100 ms instead of 30 times a second (ffmpeg repeats it to the full frame rate): 263 instead of 902 frames for 30 s of a still slide, identical output.
+- When the viewer chat (following the channel) sees that YouTube ended the broadcast while CueDeck is live, the Streaming tab says so and what to change.
+- Tests: `tests/ffmpeg.integration.test.ts` "a still slide keeps the full bitrate over RTMP" (fails with the old settings, passes now), `tests/round33.test.ts`.
+
+**Viewer chat** (`src/main/viewerChat.ts`, `src/shared/viewerChat.ts`): YouTube Studio links, `m.` links and addresses without https are understood; a channel (`@name`, its address or `UC…` id) is followed: its `/live` page gives the live video (no API allowance), with a fallback API search at most every 5 minutes; a new broadcast is picked up after one ends. Waiting checks every 20 s (was 60). Requests go through Electron's `net.fetch` (Chromium's network stack: system proxy and certificates; Node's fetch fails behind some antivirus HTTPS scanning). Clear messages for a key without the YouTube Data API, a chat turned off, a chat that ended. The chat bar shows the waiting message. Tests: `tests/round33chat.test.ts`.
+
+**Slides in a corner over the camera** (`CameraLayout` `'slides'`): camera full, slide small (same shape as the output) in top left/right or bottom left/right, size adjustable, rounded with a shadow; on the stream page, the projector, the previews, the layout drawing, macros and the phone remote. Checked on the real stream page with a browser test camera.
+
+**Application** (Settings > Application; `src/shared/appInfo.ts`, `src/main/appInfo.ts`): version, build date and commit (stamped at build), Electron/Chromium, What's new, Updates (moved here), storage used (media, library, logs, other) with Open folder, Open log / log folder / system report, Developer, Support this project (the GitHub repository set for updates: Report a problem, Project page), Terms and copyright, Privacy policy (what is stored and every connection CueDeck can make). The version also shows under the logo.
+
+**Backup & import** (Settings > Backup & import): Back up everything (one file), Backup and restore, Import songs, Import slides, data folder. Backups now include **Settings and layouts** (everything except stream keys, display assignments and the output key; the second screen's display resets to automatic; logo, countdown, prop and mask pictures are re-linked) and **Installed Bibles**; restored settings go through the settings store. Tests: `tests/round33backup.test.ts`.
+
+**Go Live / End Live**: a stream button in the top bar: Go Live → a pulsing red End Live with the running time (asks before ending) → Reconnecting… in amber; a problem opens the Streaming tab.
+
+**Navigation**: the selected tab is in the accent colour (words and icon) with an underline that slides in; tabs light up softly under the pointer and press down slightly; Settings sections likewise; reduced-motion respected. Right-click a workspace button to hide it (Settings > Screen layout > Navigation brings it back; hidden ones are in More, with Choose buttons…).
+
+**Quit confirmation**: closing CueDeck asks first and says what would stop (the stream, a recording, the audience screen); installing an update or a requested restart does not ask; Settings > General > Starting and closing can turn it off.
+
+**UI/UX review: done in this round** — one wording for an empty output (**Off air**: top bar, Live monitor, control bar), the Live monitor heading shortened to LIVE, the rehearsal banner shortened, the duplicate "Import, export and backup" button now opens Backup & import, a stream status that is visible from every workspace, consistent selected states. **Recommended next** — fold the two "Go Live" meanings into the wording people use (e.g. "Show" for slides) only after asking the team; merge the many small cards in Displays & Output into tabs (Screens / Second screen / Mapping); a first-run checklist (screens, stream, chat) instead of the tour; trim long help texts in Streaming and Camera to one line each with "More" links to Help.
+
+Not checked here: YouTube itself (no access from this machine), hardware encoders (NVENC/QSV/AMF), the quit dialog in a running Windows app.
+
+## Round 34: streaming over a weak internet, people on the phone remote, quick stage layouts
+
+**Streaming (the log showed: "Failed to resolve hostname a.rtmp.youtube.com", 13 fps at 499 of 3,000 kbps, "dropped 8 times").** Two separate problems, both on the network side: the computer intermittently could not look up YouTube's address (DNS), and the upload carried a sixth of the set bitrate (the "cannot encode fast enough" message blamed the computer; it now names the upload).
+- YouTube defaults to the secure address `rtmps://a.rtmps.youtube.com:443/live2` (port 443 passes filters that block 1935). Streaming > Connection chooses Secure or Classic. Saved settings keep their address.
+- Before each start and reconnect CueDeck looks the address up itself (`StreamController` `lookup`); on failure it says "could not look up the streaming address (DNS)" and retries on the normal backoff instead of letting ffmpeg fail. ffmpeg's own Windows message is recognised too.
+- `adaptBitrate`: three progress reports in a row below 0.85× speed and under 75% of the set bitrate lower the bitrate to 80% of what gets through (in 100 kbps steps, never under 500), restarting the encoder in place without counting a drop. Off with "Lower the quality by itself".
+- **Test connection** (`stream:testConnection`, `src/main/streamCheck.ts`): DNS look-up plus a TCP connect to the address (both YouTube addresses), with times.
+- `-sc_threshold` is now passed only to x264 (the log's "Codec AVOption sc_threshold … has not been used" came from a hardware encoder).
+- Tests: `tests/round34stream.test.ts` (upload message, adapt steps and restart, DNS wait-and-retry, a real TCP server, a closed port and an unresolvable name).
+
+**Bottom bar**: Go Live while off air; a red **End Live** (clears, asks first) while something is on screen, plus **Show** when a different slide is selected. **Version** right-aligned under "Deck". **Displays & Output** in tabs (Screens / Second screen / Shape & mapping / Edge blending). **Setup checklist** (screens, stream, sound, chat, backup; reads the real state; after the tour until dismissed; Help and Settings > General). Streaming and Camera hints shortened to one line.
+
+**Edit link** for web slides: card menu and the web preview; works in a presentation (one undo step) and in a service (saves the presentation behind the item); automatic "Web: site" names follow; a live slide is re-sent. `relinkWebSlide` + `tests/webLink.test.ts`.
+
+**Quick stage layouts**: Stage buttons under the Live monitor (default Lyrics / Chords / Sermon, choose up to six; setting `stageQuick`; hideable in Screen layout). Phones get the same buttons (`stageLayout` remote command).
+
+**People on the phone remote** (`src/shared/remoteUsers.ts`): up to 8 people, each with a name, role (Technical Head, Off-Stage Media Technician, Stage Manager, Band / Technical Area, Custom), permissions (slides, screen, overlays, macros, audio, camera, stream, announce, stage, chat), a 6-digit access code and a QR code that signs in by itself (`/#code=…`; the code is removed from the address bar). The server checks every command, announcement and chat against the person's permissions (`commandPermission`); turning someone off, a new code or removal signs their phone out; codes are unique and never equal the PIN. The main PIN keeps full access. Chat messages carry the person's name. Verified on the real web server with an iPhone 13 browser profile (`tests/remoteUsers.test.ts` plus a Playwright run).
+
+**NDI: not done in this round.** A real NDI sender needs the NDI SDK/runtime (libndi): its download site is blocked from this build machine, and the FFI route (koffi 3.4) ships no prebuilt binaries, so nothing could be run or tested here. Rather than ship an untested sender, the existing outputs cover the need today: the **Lyrics only** (transparent), **Full output** and **Stage** pages under Phone and OBS can be added to OBS and published as NDI with the DistroAV (obs-ndi) plugin. A native sender can be added once the SDK can be downloaded for testing.
+
+Not checked here: YouTube itself (no access from this machine), the bitrate lowering against a real slow upload, hardware encoders, iOS Safari on a real device (checked with Chromium's iPhone profile).
+
+## Round 35: OBS-style streaming, floating tools, update link, fixes
+
+**Streaming (the log: "Error number -10053", "Error writing trailer", the DNS message, "dropped 4 times").** -10053 is Windows' WSAECONNABORTED: the connection was cut on the computer's side (Wi-Fi, VPN, firewall or antivirus). Until now one ffmpeg did everything, so every drop restarted the encoder, the audio clock and the connection together. Now it works like OBS:
+- **One encoder** (`buildEncoderArgs`) runs for the whole stream: capture and sound in, constant-bitrate H.264 + AAC out as MPEG-TS on stdout, with SPS/PPS on every keyframe (`-flags +global_header -bsf:v dump_extra`). It never waits for the network.
+- **One sender per destination** (`buildSenderArgs`): `-c copy` to FLV (RTMP/RTMPS) or MPEG-TS (SRT). Only the sender restarts after a drop: 1, 2, 3, then every 4 s, for about ten minutes.
+- **`TsRelay`** (`src/shared/tsRelay.ts`) hands the encoder's packets to each sender. A sender that (re)joins first gets the latest PAT/PMT and then starts exactly at the next video keyframe (read from the random-access flag), so the service gets a decodable picture at once.
+- **No growing delay**: a sender more than 4 s behind (the upload cannot keep up) is restarted at the live point; the bitrate lowering from round 34 now uses what really went out (the sender's size between reports).
+- Watchdogs: a sender with no data moving for 15 s reconnects; an encoder with no progress for 25 s restarts while the senders stay connected. Extra destinations fail and retry on their own and never stop the main one.
+- Measured here with real ffmpeg over RTMP: the stream was back on air 3.8 s after the server accepted connections again, the encoder ran on (one encoder process for the whole test), constant bitrate, keyframes every 2 s and no B-frames still hold through the copy. `tests/tsRelay.test.ts` checks a mid-stream join starts on a keyframe and decodes without errors.
+
+**Top bar**: the logo back at its full size with the version beside it; the save status is the check icon alone (words only for Unsaved, Saving or a failed save); **Update available** (Updating N% / Update ready) opens Settings > Application, where **Update now** downloads with the percentage and restarts to install (asking first if something is on screen).
+
+**Quit**: the question is asked in CueDeck's own dialog (`app:confirmQuit` → `confirmAsk` → `app:quitAnswer`); if the window cannot answer within 1.5 s, the system dialog asks instead so CueDeck can always be closed.
+
+**Backup**: "Back up everything" failed with "Choose what to include." because the check allowed at most 6 parts and there are now 8 (settings and Bibles were added in round 33). `parseBackupModules` (shared, tested) allows every part.
+
+**Developer**: Ruel Badua (About and package.json).
+
+**Floating tools**: Timers, Chat, Viewers and Camera are buttons beside Black screen (badges for new chat messages and overlays showing); each opens its panel floating above the control bar (Esc or × folds it). Macros and sermon notes stay as strips. **Add row**: key, slides per row, Tile/Grid/Group/List and the lock sit on the same row as Add, Song, Text slide, Bible and Image; when space is short, names give way to icons, slides per row becomes a list, then the quick add buttons fold into the Add menu (checked at 1280, 1366 and 1920 wide: one row each).
+
+Not checked here: YouTube itself, a real Wi-Fi drop on Windows, the built Windows app's close button and installer update (the in-app question, the fallback and the update flow were checked in a browser with the app's own code).
+
+## Round 36: congestion handled like OBS, video sound in the stream, smoother stream video
+
+**What the log showed** ("The stream stopped unexpectedly", `CUEDECK_BEHIND` five times): round 35 restarted a connection whenever it fell 4 s behind. On an upload slower than the chosen quality (round 34's log measured about 500 of 3,000 kbps) that happens over and over, and while a sender is still connecting too, so the stream kept dropping until it gave up. OBS never disconnects for being slow; now neither does CueDeck:
+- **Frame dropping, not hanging up** (`TsRelay`): a congested sender gets no video until it has caught up and the next keyframe comes, while sound, PAT and PMT keep flowing. Tested on real encoder output: sound has no gap at all, the picture resumes exactly on a keyframe, the result decodes without errors.
+- **Seeing congestion early**: a sender is "behind" when its own queue holds more than 1.5 s (back under 0.5 s to resume), or when the stream time it has sent trails the clock by 1.5 s (`time=` from progress every second). RTMP senders use a 64 KB network send buffer (`-send_buffer_size`) so seconds of video cannot hide in the system's buffer (before this, a test link held about 20 s). A sender is only restarted when its queue reaches 64 MB (a connection that takes nothing) or nothing moves for 15 s.
+- **Dynamic bitrate** (`congestionBitrate`): when 10% or more of frames were skipped over 10 s, the bitrate goes straight to 80% of what the connection really carried, less the sound (at least 30% lower, never under 400 kbps); after two minutes without skips it steps back up by 25% towards the chosen quality. The encoder restarts with `-output_ts_offset`, so its timestamps continue and the connections stay up (they carry on at its first keyframe).
+- Measured with real ffmpeg through a 1 Mbit/s throttle at a 3 Mbit/s setting (`tests/streamCongestion.integration.test.ts`): live throughout, never reconnecting, one sender process, frames skipped, the bitrate lowered to 700–1,100 kbps in one or two steps, the sound continuous (only ~0.2 s at each encoder restart), and everything that was on air arrived. Before the change, the same link received 9.5 s of 28 s.
+
+**Video sound in the stream**: the stream window has its own small preload (`src/preload/capture.ts`, only `cuedeckCapture.audio`). In that window only, the stream page taps the playing video with Web Audio (to the stream, never the speakers) and sends 48 kHz stereo to CueDeck; `PcmPump` (`src/shared/appAudio.ts`) gives it to the encoder at wall-clock pace through a local port (silence when nothing plays, at most 300 ms buffered), mixed with the audio device (`amix`). OBS and vMix browser sources stay muted as before. Setting: Streaming › "Include the sound of videos played in CueDeck" (on). Checked in real Electron with the app's capture code and a 440 Hz test video: the tone arrived at its exact level (RMS 0.088), 7.85 s of sound in 8 s; and end to end with real ffmpeg (−9 dB tone in what the service received).
+
+**Smoother stream video**: the stream page used to jump its video back whenever it was 1.5 s away from the room's, checked every second, so a slower renderer could keep seeking. Now it plays 4% faster or slower to close small gaps and only jumps for more than 4 s, at most every 10 s (positions carry the time they were read). The hidden window was measured painting about 50 times a second for a 30 fps stream; frames are now taken at most 30 times a second, always keeping the newest picture.
+
+Not checked here: YouTube itself, a real slow home connection (the router buffer was imitated with a userspace proxy), Windows, and background music in the stream (not included yet).
+
+## Round 37: streaming fixes from the 10054 log, web link popup, lines per slide, review
+
+**Streaming** (the log: Windows error -10054 on port 1935, "slow, hanging, reconnecting" on a good line). Three changes, two of them undoing round 36 mistakes:
+- **"Behind" is measured in stream time, not wall time.** Round 36 compared what a connection had sent with the clock, so an encoder running slightly slower than real time (a busy computer) looked like a slow internet and frames were skipped for nothing. Now `TsRelay.fedSeconds` reads the PTS of what each sender was given, and the lag is that minus the time the sender reports as sent.
+- **Network send buffer sized from the bitrate** (`sendBufferBytes`: about 0.75 s, 128 KB to 1 MB). Round 36 fixed it at 64 KB; on Windows that switches the automatic tuning off and caps the upload at 64 KB per round trip (under 3 Mbit/s to a far server). Removing it entirely let Linux hide over 10 s of backlog in a test, so it is sized instead: 290 KB at 3 Mbit/s still allows over 11 Mbit/s at a 200 ms round trip.
+- **Dynamic bitrate is opt-in** (`dynamicBitrate`, off as in OBS). When on, a new bitrate also starts fresh connections, so the service never sees the picture settings (SPS) change in the middle of one; that is not reported as a drop.
+- **10054 is told apart from 10053**: 10054 is the service closing the connection (most often another encoder using the same key, or the YouTube event ended); 10053 is this computer cutting it.
+- Tested with real ffmpeg through `tests/tools/throttle.py` (a 1 Mbit/s link with small buffers, like a real upload rather than a router with a big buffer): by default one connection throughout, frames skipped, the sound without a single gap, and 20–22 s of 21 s on air received (no backlog); with dynamic bitrate the quality steps down below the link's speed with a fresh connection per change.
+
+**Web content**: the service order's … menu offers **Edit link…** for a web page item (the link popup); **Edit content** on a web slide opens the same popup; web and video slides no longer offer **Change background**.
+
+**Songs: Lines per slide** (1, 2, 3, 4, All) next to the Slides / Lyrics text tabs: `relineSections` re-flows each section's stanza at once (one Undo step), keeps section ids (arrangements), names, the first slide's look and the notes, leaves sections with a translation alone, and sets the default for new songs.
+
+**Review**: `docs/REVIEW-ROUND-37.md` lists the duplicated controls, colliding names and crowded areas, with a suggested order of improvements.
+
+Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+
+## Round 45: text directions, right-click Add to, new splash
+
+1. **Text direction** (`TextFormat.orient`; `format.ts` `TEXT_ORIENTS`, `orientCss`, `orientRotation`, `isVerticalOrient`; `OutputView.tsx` `FormattedText`; `InlineTextEditor.tsx`; `pages.ts` `xStyle`/`orientBox`): Automatic, Left to right, Right to left, Top to bottom, Bottom to top, Stacked, Vertical text, Angle counterclockwise/clockwise (±45°), Rotate text up/down. Left/right to left now force the order with `unicode-bidi: bidi-override`, so they visibly work for any script (Round 44's `plaintext` did nothing to English text, which is why Left to right seemed broken). Vertical directions run along the box height and sit in its middle; 45° text is drawn at 72 % width so it stays in its box. Round 44's `dir`/`vertical` are still read. `parseFormatPatch` skips cleared (undefined) fields.
+2. **Right-click Add to** (`AddToMenu.tsx`, `contentSlides.ts` `motionTarget`/`assetTarget`, `MediaViews.tsx`): every motion loop tile and every library file has *To this playlist / To this presentation* (the open ones) and *Add to a playlist › / Add to a presentation ›* (any, open or not; closed presentations are saved through the normal validated save). Loop tiles also have Preview… and Customise…/Edit design…. The Add row shows **Motion loop** as a quick button beside Image.
+3. **Splash** (`src/main/splash.html`, `brand/splash/*`): the supplied design, without its script (the splash window runs none) and with the no-network CSP. Its background gradient is extended past the 16:9 frame so 16:10, 4:3 and ultrawide screens show no bands. The app appears after 3.6 s, when the footer has faded in.
+
+## Round 44: motion designs and editor, countdown templates, slide music, text effects
+
+1. **Motion loop editor** (`MotionDesignEditor.tsx`, `MotionDesignView.tsx`, `shared/motionDesigns.ts`): any loop becomes *your design*: name, label, each colour, colour shift, saturation, brightness, speed (25–400 %), mirror, slow zoom and an extra moving layer in your colours. Designs are `Settings.motionDesigns` (ids `u-…`, validated, at most 300), so backups and settings exports carry them; backup import remaps imported-loop ids.
+2. **Motion loops everywhere** (`motionCatalog.ts`, `BackgroundPicker.tsx`, `CountdownEditor.tsx`, `AddContentBar.tsx`): one catalogue (your designs, motion designs, built-in loops, imported loops) in every Motion… chooser, the Media library and the countdown. Imported loops are `a-<assetId>` (SVG/GIF as pictures, video loops as muted videos). *Add content › Motion loop* adds a loop as a service item or a presentation slide.
+3. **Countdown templates** (Round 44a, `resources/countdowns`, `CountdownTemplates.tsx`, `CountdownDesign.tsx`): 12 animated designs grouped Modern/Scenes, one template per design for any length (quick 1/3/5/10/15 min), SMIL clock synced to the real timer, editable colours and words. `scripts/build-countdown-designs.mjs` turns the per-length SVGs into templates (seven-segment digits completed by shape).
+4. **Built-in motion designs** (`resources/motion`, 22 SVGs + thumbnails; `scripts/build-motion-designs.mjs` refuses scripts, event handlers, foreignObject, outside links and entities). Served on `media://builtin-motion/` and `/builtin-motion/` (web/OBS page). SVGs are recoloured and retimed as text and shown through a blob URL in an `<img>`, so nothing in them can run. Renderer CSP gains `connect-src media:`.
+5. **Slide background music** (`SlideMusic` on presentation slides, playlist text slides and custom items; `SlideMusicControl.tsx`; `store.ts` `slideMusic`): going live plays the track in the background music player (looping, optional volume) unless it is already playing; *Stop the music* fades it out. Stripped from what goes to the screens.
+6. **Text options** (`TextFormat`: `opacity`, `dir`, `vertical`, `justify`, `effect`, `effectColor`, `list`; `format.ts` `extraTextCss`/`effectCss`/`listText`; `FormatControls.tsx`; `pages.ts` `xStyle`/`fx`/`listText`): transparency, right-to-left and vertical text, justify, bulleted/numbered lists, and the effects Lift, Hollow, Splice, Outline, Echo, Glitch, Neon and Background, on every screen and the web/OBS page.
+7. Tests: `countdownDesigns`, `motionDesigns`, `slideMusic`, `textOptions`.
+
+Known limits: your edited designs (`u-…`) and the countdown templates are drawn in the app's windows; the web/OBS page shows built-in and imported loops and the plain countdown.
+
+## Round 43b: separate motion loop import (SVG, GIF)
+
+- **Import motion loop…** is a new, separate button in the Media library toolbar (the **Import files…** button is unchanged). It accepts moving SVG designs and animated GIFs only and files them under the new **Motion loops** category.
+- **Motion loops** (chip and the Media library menu entry) shows the built-in loops, then *Your motion loops*: every imported SVG/GIF loop plus the existing video backgrounds, so nothing that was there before disappears. Re-importing a file already in the library moves it to Motion loops instead of storing it twice.
+- **Motion…** in every background chooser lists your imported loops under the built-in ones, with its own import button; the large preview stays in view while you scroll the list.
+- **Settings › Backup & import** has an *Import motion loops (SVG, GIF)* row next to the unchanged *Import media* row.
+- Database: migration 012 rebuilds the `media_assets` table to allow the `motion` category (foreign keys are switched off just for the rebuild and checked afterwards, so slides, songs and themes keep their pictures).
+
+## Round 43: motion loops, whole-app full screen on the phone, streaming root cause, export/import, Audio and Bible settings
+
+1. **Motion loops play on screen and in previews**: the operator's Preview and Live monitors and the active slide card always animate their loop (`Monitors.tsx`, `SlideCollection.tsx`); the audience Backdrop always moves (`OutputView.tsx`); the Light/reduce-motion rule no longer freezes `.ml-root` layers (`index.css`).
+2. **Phone remote full screen** (`src/main/web/pages.ts`, `webServer.ts`): double-tap any non-button area toggles the Fullscreen API on the whole document (not just the picture); a Full screen button sits in the ☰ sheet. A web app manifest (`/app.webmanifest`, `display: fullscreen`) and `/app-icon.png` let iPhone (no Fullscreen API) open it full screen from Add to Home Screen. Keep-awake: the silent video now covers the viewport at 1% opacity, which Chromium requires before it holds a wake lock for a muted video.
+3. **Streaming root cause** (`streamController.ts`, `streamCapture.ts`, `tsRelay.ts`, `index.ts`): reproduced the exact message by stopping the hidden stream page from painting — no frames reach the encoder, no bytes leave, and the sender watchdog reconnected forever. Fixes: Chromium's native occlusion and renderer backgrounding are switched off (Windows pauses covered windows); a black frame and a repaint request when the page has not painted in 1.5 s; the encoder watchdog tells "no picture" from "pictures in, nothing out" (a silent dshow device: restart without it); a sender that is simply not being fed is no longer killed; the relay starts a joining sender after 3 s even without a recognised keyframe; a `diag()` log line (page pictures, to encoder, skipped, encoded KB, keyframes) says which stage stopped; ffmpeg output is split on `\r` too.
+4. **Settings › Backup & import** (`SettingsExtra.tsx`, `src/main/exchange.ts`, `PrintSlides.tsx`): presentations export/import (`.shepbackup` with only the files they use), presentation → PDF (slides drawn by `SlideFrame` in a print-only layer, `printToPDF` with the CSS page size), songs as `.txt` or JSON, media export by kind, built-in motion designs as animated SVG (`motionSvg`, foreignObject, no script), SVG accepted as an image on import (content-sniffed; served with a no-script CSP).
+5. **Settings › Audio**: audio output and audience output pickers with a Web Audio test chime (left/right/both) through `setSinkId`, a level meter, and Show output names.
+6. **Settings › Bible**: import (Zefania and any XML: new `parseAnyXml` fallback reading book/chapter/verse elements in several languages or references like `Gen.1.1`; XML with any extension), download, installed list with remove.
+7. Tests: `tests/round43.test.ts` (line splitting, stall markers, relay time limit, black first frame, device fallback, generic XML Bibles, SVG sniffing, motion SVG, song text round trip, manifest).
+
+## Round 42: streaming stall fix, full-screen phone remote, keep awake, top bar, screen sizes, media rename
+
+1. **Streaming "stopped moving" fix** (`src/shared/stream.ts`, `src/main/streamController.ts`)
+   - Root cause: the encoder and sender stall watchdogs were re-armed only when ffmpeg's human stats line (`frame= … size= …`) was parsed. When that line is missing or written differently (reproduced with real ffmpeg 6.1 using `-nostats`), a healthy stream reconnected every 15 s with exactly the message in the report.
+   - Now both processes run with `-stats_period 1 -progress pipe:2`; `ProgressBlocks` reads ffmpeg's machine-readable `key=value` blocks (`encoderBlock`, `senderBlock`), and the stats line stays as a fallback. The encoder watchdog is also re-armed by bytes on its stdout, and a sender's by bytes the sender actually accepts (stdin not backed up). The log line "ffmpeg stats and -progress period set to 1." is ffmpeg's normal notice.
+   - Verified with real ffmpeg: a still-slide stream to a local RTMP/TCP sink went live and stayed live with and without the stats line.
+2. **Phone remote: double-tap to fill the screen** (`src/main/web/pages.ts`): double-tap (or double-click) the screen picture; it fills the phone or tablet (fullscreen where the browser allows), with time and timers along the bottom. Double-tap again, the corner button, Back or Escape returns.
+3. **Keep the phone/tablet awake** (`src/main/web/keepAwake.ts`, `/nosleep.mp4` in `webServer.ts`): the Screen Wake Lock API needs https, which the LAN pages are not, so the fallback is a 3 KB silent looping video kept playing out of sight (served with Range support). It starts on the first tap and again when the page comes back, on both the remote and the stage display.
+4. **Top bar** (`TopBar.tsx`): root cause was one compaction step that removed the logo and five labels at once, so a wide window jumped from cramped to a big gap. It now shrinks in seven small steps (screen labels, then Notes/Remote, Music, Rehearsal, Stream/mode/save, then the logo, then search).
+5. **Screen sizes** (`src/shared/screenSizes.ts`, `SettingsDialog.tsx`): 16:9 from 480p to 4K, 5K and 8K; 16:10, 4:3, 21:9, 32:9 and 9:16 shapes, each with its own sizes.
+6. **Motion loops page**: since round 41 the cards only moved on hover; they now play while on screen (`IntersectionObserver`, paused off screen).
+7. **Rename media** (`MediaViews.tsx`): right-click → Rename… (small dialog) or Rename here (inline); double-click the name; Delete/Restore in the same menu.
+8. **Songs** (`SongEditor.tsx`, `SongList.tsx`): Lines per slide is one segmented group without borders per number. Delete was hidden with one song because the bar needed more than one Ctrl+click pick; the open song now counts as the selection, so Delete shows for one song (and likewise for one picked media file).
+
+Tests: `tests/round42.test.ts` (progress blocks, args, live on blocks alone, screen sizes, remote/stage pages, keep-awake video).
+
+Not verified here: the Electron app itself, real phones and tablets (checked in Chromium with iPhone 13 and iPad profiles), iOS keep-awake behaviour, and the user's Windows ffmpeg build (tested with ffmpeg 6.1 on Linux).
+
+## Round 41: phone remote, stage tablets, Remote button, motion loop preview, smooth resizing
+
+1. **Phone remote** (`src/main/web/pages.ts`, `src/shared/slideLook.ts`, `src/main/webServer.ts`)
+   - The header, the audience screen and one compact line of time (clock, service time, running timers) are pinned at the top of every tab. The screen is the real output page in a frame (`/output?t=TOKEN`), so videos and motion loops play smoothly and in step; web pages, cameras and the test pattern fall back to still pictures (`needsSnapshot`). A button shrinks it; hidden or shrunk, the frame is removed so the phone does no work.
+   - One icon set (SVG, `ICONS`) for every button; tighter spacing and sizes, no touch target under 40 px.
+   - Flow → tapping an item opens its slides on the Slides tab; an item with one slide goes on screen straight away.
+   - Slides shows real thumbnails, drawn by the same code as the browser output (`SLIDE_JS`) from each slide's look (`lookOf`, checked with `isSlideLook`): words in their format, pictures, designed slides, shapes, Bible, video posters (`/media/ID?thumb=1`), placeholders for web and camera.
+   - Bible: compact search row; Preview shows the chapter with the picked verses, a tap extends the range; verses on the screen get a Bible mark and a LIVE line says what is showing.
+   - Chat: an icon header; the quick phrases on one swipeable line.
+2. **Stage display QR code for tablets** (`StreamViews.tsx` `StageQrCard`): a button shows the QR code; scanning it opens the stage display with no PIN. The card shows the state (off / not reachable / waiting / *N tablets connected*, from the new `stageClients`). On the tablet a badge says Connected, Reconnecting or that the address expired (it checks the address with a HEAD request after a dropped connection). *New address key* now hangs up every tablet and OBS page that used the old key (`WebServer.dropKeyed`); phones keep their own token.
+3. **Remote button** in the top bar (`TopBar.tsx` `RemoteButton`): opens Macros, audio, streaming on the Phone and OBS tab; a green dot when a phone or tablet is connected; it compacts with the rest of the bar and can be hidden (Customise the screen > Top bar).
+4. **No third-party product names** in code, comments and docs: the song importer now speaks of `.pro6` / `.pro` song files from other presentation software. File formats, parsers, tests and the import itself are unchanged.
+5. **Motion loops: preview before applying** (`BackgroundPicker.tsx` `MotionLoopDialog`): click a loop and it plays large with sample words and Darken; *Use this loop* / double-click / Enter applies it, Cancel keeps what you had; arrow keys move, Pause stops the preview. Only the selected loop and the one under the pointer move, the rest are paused frames. In the Media library a click on a built-in loop opens the same preview. Root cause of the jank: every loop added its own copy of the keyframes as a `<style>`, and each one made the whole window recompute its styles; they now go into each document once.
+6. **Smooth sidebar resizing**
+   - Root cause 1: each slide card measured itself with its own ResizeObserver and re-rendered through React state, which lands after the frame is painted, so cards were drawn one frame behind (25 of 30 and 28 of 28 frames stale during a drag). Now one shared observer writes the scale straight onto the canvas before paint: 0 stale frames.
+   - Root cause 2: the sidebar width was an inherited CSS variable on the app root, so every drag step restyled the whole tree. It is registered with `@property … inherits: false` and the sidebar follows it with its own min-width. Style time during a drag went from about 340 ms to 40 ms; frames from about 51 ms to 35 ms apart (software rendering in a headless browser; a real GPU is faster).
+
+Tests: `tests/round41.test.ts` (looks, outline, snapshot rule, phone token for output/media/posters, stage tablet count, new key hang-up, HEAD check).
+
+Not verified here: the Electron app itself and real phones/tablets on Wi-Fi (checked in Chromium with an iPhone 13 profile and a 1180×820 tablet viewport, with a real local web server).
+
+## Round 40: streaming delay, grips, service start and clock, stage media
+
+1. **Streaming**
+   - Root cause of the 13–14 s delay: measured with real ffmpeg against a local RTMP server, CueDeck's own screen-to-server delay is 0.3–0.4 s (480p/720p/1080p at 30 fps), so most of the delay is the platform's latency mode and the viewer's player buffer. Help explains how to set YouTube to Ultra-low latency.
+   - Root causes of the uneven frames:
+     - The frame pacer sent frames on its own timer instead of when the page painted, which doubled and dropped frames at 60 fps.
+     - The audience, stage and Screen 2 windows were throttled when hidden.
+   - The fix:
+     - The pacer now sends each painted frame at once (and repeats a still picture every 100 ms).
+     - The encoder uses constant frame rate (`-vsync cfr`), a short input queue and packet flushing, and the sender flushes packets.
+     - The rate buffer equals the bitrate, as OBS uses it.
+     - Background throttling is off on output windows.
+   - Smooth-frame ratio at 720p60 went from 0.68 to 0.96–0.98, and at 30 fps it is 1.0.
+2. **Resize grips**: the grips sat under the sidebar's clipping box. They are now wider and above it, and the sidebar clips only while folding.
+3. **Service start time** (`settings.serviceStarts`, `settings.autoCountdown`): set a time next to the service date.
+   - The countdown starts by itself: its own length before a fixed-length countdown, otherwise 5 minutes before a countdown to the start time. `timerStart` takes `startedAt`, so it shows the true remaining time.
+   - The service clock starts at the start time.
+   - Phones show the computer's time, "Starts in" and the elapsed service time. They correct for the phone's own clock by using the server time sent with each push.
+4. **Service clock**:
+   - End Live ends it ("Ended · time", Resume).
+   - Going live within 3 minutes resumes it. After that, or on another day, a new service starts from 0:00.
+5. **Stage media**: the current-slide box (and the chords box when there are no chords) of every stage layout shows the live slide's picture, video or web page.
+   - Videos play muted and follow the audience screen, correcting drift over 0.5 s.
+   - The tablet stage page does the same.
+   - The per-box option "Show pictures, videos and web pages" turns it off.
+
+Checked in the browser: the grip hit-test and drag, the start line and automatic countdown, End Live and Resume, 9 stage layouts × picture/web/video, the tablet stage page, and the phone clock with a phone clock 7 minutes off. Tests: `tests/round40.test.ts`.
+
+## Round 39: previews, clickers, streaming, and a new phone remote
+
+1. **Web content icon**: a service item or presentation whose slides hold a web page shows a globe icon.
+2. **Streaming**: on scaled Windows displays (125%, 150%, 200%) the offscreen stream page painted at the display scale, so every frame was resized on the CPU in the main process, which also feeds ffmpeg. That made the stream laggy and late. The window is now sized so it paints at the output size, and any small excess is cropped instead of resized. Measured main-process CPU at 720p with 150% scaling: 97% before, 33% after. Classic RTMP now connects to the server's IPv4 address and still names the server (tcUrl); this can be switched off with **Connect over IPv4**.
+3. **Video, web content and motion loops on Preview and Live**: the Preview monitor plays videos and motion loops (it showed still frames before). While a web page is live, the Live monitor shows a picture of the audience screen (about four times a second) instead of the "Web page · host" placeholder.
+4. **Resize grips**: three dots in the middle of each column edge.
+5. **Presentation clickers**: Page Down / Page Up (and the arrows) move slides, also while live. Period or B toggle black. Service items move with Ctrl+Page Down / Ctrl+Page Up. Clicker keys also work while the audience or stage window has focus.
+6. **Key** shows only when a song is selected in the playlist.
+7. **Slide toolbar groups**: cards-per-row and view-mode pills separated by vertical dividers, as in the reference.
+8. **Preview motion**: see 3.
+9. **Transparent by default**: new song, text and Bible slides and imported songs start transparent. The old default Bible background is moved to transparent once.
+10. **Phone remote redesign**: a header with name, LIVE badge and settings; a picture of the audience screen; tabs **Actions** (Previous/Next slide, Back to / Next item, Blank output, Hide lyrics, Zoom), **Stage**, **Flow**, **Slides** (numbered cards, floating Previous/Next), **Bible** (translation, reference or word search, book/chapter/verse, Preview, Send to Output) and **Chat** (bubbles, quick phrases, unread count). The state is pushed over server-sent events, so a change reaches the phone in about 0.25 s; polling takes over if the push connection drops. Permissions, the QR sign-in and the remote designer still work.
+11. **Presenter QR**: a new **Presenter (pastor, presider, guest speaker)** role (slides + chat) with a one-tap **Presenter QR** button. The phone opens on **Stage**: clock, timers, a picture of the screen, now / next, notes, sermon notes, and big Previous / Next buttons. A Bluetooth clicker paired with the phone works too.
+
+## Round 38: the nine review points applied
+
+1. **One way to clear the screen**: the control bar's Clear all and the Live column's End Live are gone; the red **End Live** in the control bar remains, and its shortcut is now Shift+C (asks first).
+2. **Previous / Next twice, not three times**: under the slides (pager) and in the control bar; the Live monitor keeps Black and Hide the words.
+3. **One word, one meaning**: the top bar stream button says **Start stream / Stop stream**; Go Live / End Live are the audience screen's.
+4. **One route each**: a **?** menu (Help topics, Keyboard shortcuts, tour, setup checklist, what's new) replaces the help buttons in Settings, the Help panel, the pager and a presentation menu; Phone remote design is only in Phone and OBS; the backup page has one transfer button; logs and the data folder are only under Application.
+5. **One Timers area, one Chat**: Countdown is the first tab of Timers & messages (old links open it there; it is no longer in the navigation); the floating **Chat** has Phones and Viewers tabs.
+6. **One song editor**: the song page shows the title line, actions, arrangements, Lines per slide and the slides; **Edit song** (Song Studio) now also holds a **Song** tab (colour, copyright, licence, language, key and chords, background and theme, text format) and a **Lyrics text** view.
+7. **Names**: the navigation editors are **Audience layout** and **Stage layout** (14 languages); the top bar keeps Audience display / Stage display for the screens.
+8. **Less crowded**: zoom and transition sit behind one **Look** button; the gear is a menu (Settings, Backup & import, Application); Settings has 7 pages (General, Screens, Look, Live, CCLI, Backup & import, Application), each grouping the old pages; links to any old page open its new one.
+9. **Prepare / Service modes** (`ui.serviceMode`, remembered): Service hides the Add row, slide edit/background/colour/send/move, song editing and Lines per slide, the presentation's inline editor and properties, the service order's drag, menu and Delete key, and Undo/Redo; going live, End Live, Black, screens, stream, timers, chat and stage layouts work as usual.
+
+Checked in the browser on every point (`r38` run: the counts and menus listed in the summary), 944 tests passing.

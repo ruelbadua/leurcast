@@ -27,7 +27,7 @@ export function TransferDialog() {
   const createBackup = () => run(async () => {
     await saveNow()
     const r = await window.api.backup.create([...bkMods])
-    if (r) setMsg({ ok: true, text: `Backup saved to ${r.location} (${size(r.bytes)}): ${plural(r.counts.songs, 'song')}, ${plural(r.counts.presentations, 'presentation')}, ${plural(r.counts.themes, 'theme')}, ${plural(r.counts.playlists, 'service order')}, ${plural(r.counts.media, 'media file')}.` })
+    if (r) setMsg({ ok: true, text: `Backup saved to ${r.location} (${size(r.bytes)}): ${plural(r.counts.songs, 'song')}, ${plural(r.counts.presentations, 'presentation')}, ${plural(r.counts.themes, 'theme')}, ${plural(r.counts.playlists, 'service order')}, ${plural(r.counts.media, 'media file')}${r.counts.settings ? `, ${plural(r.counts.settings, 'setting')}` : ''}${r.counts.bibles ? `, ${plural(r.counts.bibles, 'Bible')}` : ''}.` })
   })
   const pickBackup = () => run(async () => {
     const p = await window.api.backup.preview()
@@ -42,7 +42,7 @@ export function TransferDialog() {
     const line = (label: string, x: { added: number; existing: number }): string => `${label}: ${x.added} added, ${x.existing} already here`
     setMsg({
       ok: r.warnings.length === 0,
-      text: [line('Songs', r.songs), line('Presentations', r.presentations), line('Themes', r.themes), line('Service orders', r.playlists), `CCLI usage: ${r.usage.added} added, ${r.usage.existing} already here`, `Media: ${r.media.added} added, ${r.media.existing} already here`].join(' · ') + (r.warnings.length ? ` — ${r.warnings.join(' ')}` : '')
+      text: [line('Songs', r.songs), line('Presentations', r.presentations), line('Themes', r.themes), line('Service orders', r.playlists), `CCLI usage: ${r.usage.added} added, ${r.usage.existing} already here`, ...(r.settings.applied ? [`Settings: ${r.settings.applied} restored`] : []), ...(r.bibles.added + r.bibles.existing ? [line('Bibles', r.bibles)] : []), `Media: ${r.media.added} added, ${r.media.existing} already here`].join(' · ') + (r.warnings.length ? ` — ${r.warnings.join(' ')}` : '')
     })
     showInfo('Backup restored')
   })
@@ -108,7 +108,7 @@ export function TransferDialog() {
   })
 
   if (bk) {
-    const count: Record<BackupModule, number> = { songs: bk.songs, presentations: bk.presentations, themes: bk.themes, playlists: bk.playlists, usage: bk.usage, media: bk.mediaWithFiles }
+    const count: Record<BackupModule, number> = { songs: bk.songs, presentations: bk.presentations, themes: bk.themes, playlists: bk.playlists, usage: bk.usage, settings: bk.settings, bibles: bk.bibles, media: bk.mediaWithFiles }
     return (
       <Modal title="Restore from backup" width={560}>
         <div className="flex flex-col gap-3 text-xs text-muted">
@@ -208,7 +208,7 @@ export function TransferDialog() {
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'native')}>Export whole library (one file)</button>
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'openlyrics')}>Export whole library (OpenLyrics folder)</button>
           </div>
-          <p>Imports read OpenLyrics (.xml), CueDeck (.json), plain text (.txt), SongSelect (.txt downloads and .usr) and ProPresenter 6 (.pro6) and 7 (.pro) files. OpenLyrics keeps chords and a second language. OpenLyrics and ProPresenter 7 reading have been tested with this app’s own files and sample documents, not yet with files from other programs.</p>
+          <p>Imports read OpenLyrics (.xml), CueDeck (.json), plain text (.txt), SongSelect (.txt downloads and .usr) and .pro6 and .pro song files from other presentation software. OpenLyrics keeps chords and a second language. OpenLyrics and .pro reading have been tested with this app’s own files and sample documents, not yet with files from other programs.</p>
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-ink">Playlists</h3>

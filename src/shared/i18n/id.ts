@@ -11,7 +11,7 @@ export const id: Dict = {
   'top.settings': 'Pengaturan', 'top.help': 'Bantuan dan pintasan',
   'top.windowWord': 'jendela',
   'live.clear': 'Keluaran kosong', 'live.black': 'LAYAR HITAM', 'live.test': 'POLA UJI', 'live.frozen': 'DIBEKUKAN', 'live.live': 'TAYANG',
-  'ctl.previous': 'Sebelumnya', 'ctl.next': 'Berikutnya', 'ctl.item': 'Item', 'ctl.goLive': 'Tayangkan', 'ctl.cut': 'Potong', 'ctl.clearText': 'Sembunyikan teks',
+  'ctl.previous': 'Sebelumnya', 'ctl.next': 'Berikutnya', 'ctl.item': 'Item', 'ctl.goLive': 'Tayangkan', 'ctl.endLive': 'Akhiri', 'ctl.show': 'Tampilkan', 'ctl.cut': 'Potong', 'ctl.clearText': 'Sembunyikan teks',
   'ctl.clearBackground': 'Hapus latar', 'ctl.clearAll': 'Kosongkan semua', 'ctl.freeze': 'Bekukan', 'ctl.unfreeze': 'Lepas bekuan', 'ctl.zoomIn': 'Perbesar', 'ctl.zoomOut': 'Perkecil',
   'ctl.resetZoom': 'Atur ulang', 'ctl.transition': 'Transisi', 'ctl.black': 'Layar hitam', 'ctl.blackOn': 'Layar hitam AKTIF',
   'ctl.onAir': 'Tayang: slide {n} dari {total}', 'ctl.onAirOther': 'Tayang: slide dari daftar lain', 'ctl.nothingOnAir': 'Tidak ada yang tayang',
@@ -21,5 +21,5 @@ export const id: Dict = {
   'settings.title': 'Pengaturan', 'settings.general': 'Umum', 'settings.screens': 'Layar', 'settings.playback': 'Pemutaran', 'settings.appearance': 'Tampilan', 'settings.theme': 'Tema', 'settings.themeDark': 'Gelap', 'settings.themeLight': 'Terang', 'settings.themeSystem': 'Ikuti sistem',
   'nav.groupLibrary': 'Pustaka', 'nav.groupMedia': 'Media', 'nav.groupTools': 'Alat',
   'settings.displays': 'Layar & Keluaran', 'settings.logo': 'Logo & Watermark', 'settings.ccli': 'Kredit lagu dan CCLI', 'settings.midi': 'Kontrol MIDI', 'settings.playbackThemes': 'Pemutaran & Tema',
-  'mod.overlays': 'Pengatur waktu & pesan', 'mod.countdown': 'Hitung mundur', 'mod.audience': 'Layar jemaat', 'mod.stage': 'Layar panggung', 'mod.motion': 'Loop gerak', 'mod.more': 'Lainnya', 'top.unsaved': 'Perubahan belum disimpan', 'top.search': 'Cari lagu, presentasi, daftar putar…', 'top.playlist': 'Pilih daftar putar'
+  'mod.overlays': 'Pengatur waktu & pesan', 'mod.countdown': 'Hitung mundur', 'mod.audience': 'Layar jemaat', 'mod.stage': 'Layar panggung', 'mod.audienceLayout': 'Tata letak layar', 'mod.stageLayout': 'Tata letak panggung', 'mod.motion': 'Loop gerak', 'mod.more': 'Lainnya', 'top.unsaved': 'Perubahan belum disimpan', 'top.search': 'Cari lagu, presentasi, daftar putar…', 'top.playlist': 'Pilih daftar putar'
 }

@@ -1,3 +1,4 @@
+import { isRemoteServiceInput } from '@shared/serviceStart'
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { promises as fs } from 'fs'
 import { existsSync } from 'node:fs'
@@ -8,6 +9,7 @@ import type { SqlDb } from './migrate'
 import * as songs from './songRepo'
 import * as lists from './playlistRepo'
 import * as transfer from './transfer'
+import * as exchange from './exchange'
 import { chooseFolder, listFolder } from './localFiles'
 import { installCatalogBible } from './bibleCatalog'
 import { isMarkers } from '@shared/markers'
@@ -21,7 +23,7 @@ import { PexelsError, type PexelsService } from './pexels'
 import { PEXELS_API_PAGE, isPexelsUrl, isPlausibleKey, parseSearchRequest, type PexelsReply } from '@shared/pexels'
 import { importFile } from './mediaFiles'
 import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './backup'
-import { isBackupModule, type BackupModule } from '@shared/backup'
+import { parseBackupModules, type BackupModule } from '@shared/backup'
 import { importPlaylist, importSongsYielding } from './transferRepo'
 import { addSampleContent } from './sampleRepo'
 import { identifyDisplays } from './identify'
@@ -43,9 +45,10 @@ import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
 import { parseAudioPlayerReport, parseAudioRequest } from '@shared/audioBin'
 import { isDestinationId, isValidStreamKey } from '@shared/stream'
 import { parseOutline } from '@shared/remote'
+import { isSlideLook } from '@shared/slideLook'
 import { EMPTY_FEED } from '@shared/stage'
 import type { StageFeed } from '@shared/types'
-import { assetPath, findMissing, importFiles, previewUnused, purgeAssets, replaceFile, saveMeta, type Converter, type MediaDirs } from './mediaFiles'
+import { assetPath, findMissing, importFiles, importMotionFiles, previewUnused, purgeAssets, replaceFile, saveMeta, type Converter, type MediaDirs } from './mediaFiles'
 import * as mediaRepo from './mediaRepo'
 import * as themeRepo from './themeRepo'
 import * as bible from './bibleRepo'
@@ -54,11 +57,11 @@ import { addSampleBible, cancelBibleImport, commitBibleImport, previewBibleFile 
 import { parseReference } from '@shared/bibleRef'
 import { parseOverlayCommand, parsePresentationInput, parseStageFeed } from '@shared/validate'
 import type { BibleImportMeta, PresentationListQuery } from '@shared/types'
-import { CATEGORIES, CONVERTIBLE, MEDIA_EXTENSIONS } from '@shared/media'
+import { CATEGORIES, CONVERTIBLE, MEDIA_EXTENSIONS, MOTION_EXTENSIONS } from '@shared/media'
 import { convertForLibrary } from './mediaConvert'
 import { parseMediaCommand, parseMediaReport } from '@shared/mediaReducer'
 import { parseThemeData } from '@shared/themes'
-import type { MediaCategory, MediaListQuery, MediaMeta } from '@shared/types'
+import type { MediaCategory, MediaListQuery, MediaMeta, MediaType } from '@shared/types'
 import { listRecent, recordActivity } from './activityRepo'
 import { validatePlaylistExport } from '@shared/nativeFormat'
 import type { LiveEngine } from './liveEngine'
@@ -88,6 +91,11 @@ export function registerIpc(
   ipcMain.handle('displays:list', () => windows.listDisplays())
   ipcMain.handle('system:fonts', () => systemFonts())
   ipcMain.handle('audience:status', () => windows.status())
+  ipcMain.handle('audience:snapshot', async (e) => {
+    operatorOnly(e)
+    const jpg = await windows.snapshot(640, 72)
+    return jpg ? `data:image/jpeg;base64,${jpg.toString('base64')}` : null
+  })
 
   // Mutating channels: only the operator window may call these, and all input is validated.
   const operatorOnly = (e: Electron.IpcMainInvokeEvent): void => {
@@ -226,14 +234,11 @@ export function registerIpc(
   ipcMain.handle('transfer:exportSongs', (e, ids: unknown, format: unknown) => {
     operatorOnly(e)
     const list = ids === 'all' ? 'all' : Array.isArray(ids) && ids.length <= 5000 && ids.every((n) => Number.isInteger(n) && n > 0) ? (ids as number[]) : null
-    if (list === null || (format !== 'native' && format !== 'openlyrics')) throw new Error('Invalid export request')
+    if (list === null || (format !== 'native' && format !== 'openlyrics' && format !== 'text')) throw new Error('Invalid export request')
     return transfer.exportSongFiles(db, win(), list, format)
   })
   // Backups: one file with songs, presentations, themes, service orders and media. A restore only ever reads the file the person just chose.
-  const backupModules = (raw: unknown): BackupModule[] => {
-    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 6 || !raw.every(isBackupModule)) throw new Error('Choose what to include.')
-    return [...new Set(raw)]
-  }
+  const backupModules = (raw: unknown): BackupModule[] => parseBackupModules(raw)
   let pendingBackup: string | null = null
   ipcMain.handle('backup:create', async (e, raw: unknown) => {
     operatorOnly(e)
@@ -243,10 +248,10 @@ export function registerIpc(
       filters: [{ name: 'CueDeck backup', extensions: ['shepbackup'] }]
     })
     if (r.canceled || !r.filePath) return null
-    const c = await collectBackup(db, dirs, modules)
+    const c = await collectBackup(db, dirs, modules, new Date(), settings.all() as unknown as Record<string, unknown>)
     const bytes = await writeBackupFile(r.filePath, c, dirs)
     const m = c.manifest
-    return { location: r.filePath, bytes, counts: { songs: m.songs.length, presentations: m.presentations.length, themes: m.themes.length, playlists: m.playlists.length, media: c.files.length } }
+    return { location: r.filePath, bytes, counts: { songs: m.songs.length, presentations: m.presentations.length, themes: m.themes.length, playlists: m.playlists.length, media: c.files.length, settings: Object.keys(m.settings ?? {}).length, bibles: m.bibles?.length ?? 0 } }
   })
   ipcMain.handle('backup:preview', async (e) => {
     operatorOnly(e)
@@ -260,7 +265,26 @@ export function registerIpc(
     operatorOnly(e)
     if (!pendingBackup) throw new Error('Choose a backup file first.')
     const modules = backupModules(raw)
-    return restoreBackup(db, dirs, pendingBackup, modules)
+    const res = await restoreBackup(db, dirs, pendingBackup, modules)
+    // Restored settings go through the settings store, so every window and output follows them at once.
+    for (const [k, v] of Object.entries(res.settings.values)) { try { settings.set(k, v) } catch { res.settings.applied-- } }
+    return { ...res, settings: { applied: res.settings.applied, values: {} } }
+  })
+  // Round 43: Settings > Backup & import, export and import by kind.
+  ipcMain.handle('transfer:exportPresentations', (e) => { operatorOnly(e); return exchange.exportPresentations(db, dirs, win()) })
+  ipcMain.handle('transfer:importPresentations', (e) => { operatorOnly(e); return exchange.importPresentations(db, dirs, win()) })
+  ipcMain.handle('transfer:printPdf', (e, title: unknown) => { operatorOnly(e); return exchange.printSlidesPdf(win(), typeof title === 'string' ? title.slice(0, 200) : '') })
+  ipcMain.handle('transfer:exportMedia', (e, types: unknown) => {
+    operatorOnly(e)
+    if (!Array.isArray(types) || !types.length || !types.every((t) => t === 'image' || t === 'video' || t === 'audio')) throw new Error('Choose what kind of media to export.')
+    return exchange.exportMediaFiles(db, dirs, win(), types as MediaType[])
+  })
+  ipcMain.handle('transfer:exportMotion', (e, ids: unknown) => {
+    operatorOnly(e)
+    const list = ids === 'all' ? 'all' : Array.isArray(ids) && ids.length <= 200 && ids.every((x) => typeof x === 'string') ? (ids as string[]) : null
+    if (list === null) throw new Error('Invalid export request')
+    const w = settings.get('outputWidth'), h = settings.get('outputHeight')
+    return exchange.exportMotionSvgs(win(), list, Number.isInteger(w) && w > 0 ? w : 1920, Number.isInteger(h) && h > 0 ? h : 1080)
   })
   ipcMain.handle('transfer:previewPlaylist', (e) => { operatorOnly(e); return transfer.previewPlaylistFile(db, win()) })
   ipcMain.handle('transfer:commitPlaylist', (e, raw: unknown) => { operatorOnly(e); return importPlaylist(db, validatePlaylistExport(raw)) })
@@ -299,6 +323,15 @@ export function registerIpc(
     })
     return r.canceled || r.filePaths.length === 0 ? null : importFiles(db, dirs, r.filePaths, converter())
   })
+  // Round 43b: a separate import for motion loops (SVG, GIF), filed under Motion loops. Import media above is unchanged.
+  ipcMain.handle('media:importMotion', async (e) => {
+    operatorOnly(e)
+    const r = await dialog.showOpenDialog(win(), {
+      title: 'Import motion loops', properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Motion loops (SVG, GIF)', extensions: [...MOTION_EXTENSIONS] }]
+    })
+    return r.canceled || r.filePaths.length === 0 ? null : importMotionFiles(db, dirs, r.filePaths, MOTION_EXTENSIONS)
+  })
   // MOV, MKV, AVI, WMA… are converted to MP4 / M4A on import with ffmpeg (the same one streaming uses), with progress for the operator.
   const convertTmp = join(app.getPath('temp'), 'shepherd-convert')
   const converter = (): Converter | undefined => {
@@ -328,7 +361,7 @@ export function registerIpc(
   ipcMain.handle('perf:hardware', () => hardware())
   ipcMain.handle('perf:sample', () => sample())
   ipcMain.handle('perf:setGpu', (e, on: unknown) => { operatorOnly(e); if (typeof on !== 'boolean') throw new Error('Invalid request'); setGpuEnabled(on); return gpuEnabled() })
-  ipcMain.handle('perf:restart', (e) => { operatorOnly(e); app.relaunch(); app.quit() })
+  ipcMain.handle('perf:restart', (e) => { operatorOnly(e); windows.allowQuit(); app.relaunch(); app.quit() }) // the restart was asked for: no 'Quit CueDeck?'
   ipcMain.handle('local:addFolder', (e) => { operatorOnly(e); return chooseFolder(win()) })
   ipcMain.handle('local:list', (e, path: unknown) => {
     operatorOnly(e)
@@ -761,9 +794,14 @@ export function registerIpc(
   // ---- Slide list for the phone remote (published by the operator window) ----
   ipcMain.handle('remote:setOutline', (e, raw: unknown) => {
     operatorOnly(e)
-    const slides = parseOutline(raw)
+    const slides = parseOutline(raw, isSlideLook)
     if (!slides) throw new Error('Invalid slide list')
     network.setOutline(slides)
+  })
+  ipcMain.handle('remote:setService', (e, raw: unknown) => {
+    operatorOnly(e)
+    if (!isRemoteServiceInput(raw)) throw new Error('Invalid service clock')
+    network.setService({ name: raw.name, startsAt: raw.startsAt, startedAt: raw.startedAt, endedAt: raw.endedAt })
   })
 
   // ---- System check (takes about 15 seconds: it encodes a few seconds of test picture) ----

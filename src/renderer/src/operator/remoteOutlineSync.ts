@@ -1,6 +1,7 @@
 import type { OutlineSlide } from '@shared/remote'
 import type { Slide } from '@shared/types'
 import { computePlayable, useOperator } from './store'
+import { lookOf } from '@shared/slideLook'
 
 let lastList: Slide[] = []
 let lastSent = ''
@@ -9,7 +10,7 @@ let lastSent = ''
 export const outlineSlide = (id: string): Slide | undefined => lastList.find((s) => s.id === id)
 
 const outlineOf = (list: Slide[]): OutlineSlide[] =>
-  list.map((s) => ({ id: s.id, label: s.label ?? '', group: s.group ?? '', text: s.text }))
+  list.map((s) => ({ id: s.id, label: s.label ?? '', group: s.group ?? '', text: s.text, look: lookOf(s) }))
 
 /**
  * Publishes the slide list to the phone remote. Like the stage display it follows the list the live slide came from,

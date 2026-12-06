@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
-import { Globe, Monitor, Palette, ImageIcon, Settings2, SlidersHorizontal, RefreshCw, Check, Music, Settings, Copyright, Piano, Trash2, Gauge, LayoutDashboard } from 'lucide-react'
+import { Archive, Info, Globe, Monitor, Palette, Settings2, SlidersHorizontal, RefreshCw, Check, Music, Settings, Copyright, Trash2, Volume2, BookOpen } from 'lucide-react'
 import { TRANSITIONS, durationFor } from '@shared/animation'
 import { ACCENT_THEMES, APPEARANCES, ICON_HUES, ICON_MEANING, iconModeOf, iconPalette, isHexColor, resolveAccent, styleVars, type AccentThemeId, type AppearanceId, type IconHue, type Look, type RGB } from '@shared/appearance'
 import { updateUi, useUi } from './uiPrefs'
@@ -11,7 +11,8 @@ import { creditLine, songCredit, type CcliSettings, type CreditMode } from '@sha
 import { MIDI_COMMANDS, describeTrigger, type MidiAction, type MidiTrigger } from '@shared/midi'
 import { runMidiAction, startMidi, stopMidi, useMidi } from './midiStore'
 import { OUTPUT2_LOOKS, isKeyLook, type Output2Look } from '@shared/output2'
-import { UpdatesCard } from './UpdatesCard'
+import { ApplicationPage, DataPage } from './ApplicationPages'
+import { AudioPage, BiblePage } from './SettingsExtra'
 import { CustomSize, EdgeBlendCard, KeyStyleRows, MappingCard } from './OutputMappingCards'
 import type { Key } from '@shared/i18n'
 import { Modal } from './Panels'
@@ -22,25 +23,25 @@ import { useThemes } from './themeStore'
 import { useT } from './useT'
 import { RangeInput } from './RangeInput'
 import { confirmAsk } from './confirm'
+import { SCREEN_SHAPES, shapeOf, sizeInShape } from '@shared/screenSizes'
 
-const RESOLUTIONS_16_9 = [[1280, 720], [1920, 1080], [3840, 2160]]
-const RESOLUTIONS_4_3 = [[1024, 768], [1400, 1050], [1600, 1200]]
-const isFourThree = (w: number, h: number) => Math.abs(w / h - 4 / 3) < 0.02
 const CORNERS = [['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']] as const
 
-export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'playback'
-const SECTIONS: ({ id: Section; icon: typeof Globe; hue: string } & ({ key: Key; label?: undefined } | { key?: undefined; label: string }))[] = [
-  { id: 'general', key: 'settings.general', icon: Settings2, hue: 'yellow' },
-  { id: 'language', key: 'settings.language', icon: Globe, hue: 'indigo' },
-  { id: 'displays', key: 'settings.displays', icon: Monitor, hue: 'blue' },
-  { id: 'appearance', key: 'settings.appearance', icon: Palette, hue: 'violet' },
-  { id: 'screen', label: 'Screen layout', icon: LayoutDashboard, hue: 'blue' },
-  { id: 'performance', label: 'Performance', icon: Gauge, hue: 'orange' },
-  { id: 'logo', key: 'settings.logo', icon: ImageIcon, hue: 'red' },
-  { id: 'ccli', key: 'settings.ccli', icon: Copyright, hue: 'green' },
-  { id: 'midi', key: 'settings.midi', icon: Piano, hue: 'orange' },
-  { id: 'playback', key: 'settings.playbackThemes', icon: SlidersHorizontal, hue: 'green' }
+export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'playback' | 'audio' | 'bible' | 'data' | 'application'
+/** The pages of Settings (round 43 adds Audio and Bible); each groups related parts (a link to any part opens the page it belongs to). */
+const SECTIONS: ({ id: Section; icon: typeof Globe; hue: string; members: Section[] } & ({ key: Key; label?: undefined } | { key?: undefined; label: string }))[] = [
+  { id: 'general', key: 'settings.general', icon: Settings2, hue: 'yellow', members: ['general', 'language'] },
+  { id: 'displays', label: 'Screens', icon: Monitor, hue: 'blue', members: ['displays', 'logo'] },
+  { id: 'appearance', label: 'Look', icon: Palette, hue: 'violet', members: ['appearance', 'screen'] },
+  { id: 'playback', label: 'Live', icon: SlidersHorizontal, hue: 'green', members: ['playback', 'midi'] },
+  { id: 'audio', label: 'Audio', icon: Volume2, hue: 'yellow', members: ['audio'] },
+  { id: 'bible', label: 'Bible', icon: BookOpen, hue: 'blue', members: ['bible'] },
+  { id: 'ccli', key: 'settings.ccli', icon: Copyright, hue: 'green', members: ['ccli'] },
+  { id: 'data', label: 'Backup & import', icon: Archive, hue: 'violet', members: ['data'] },
+  { id: 'application', label: 'Application', icon: Info, hue: 'blue', members: ['application', 'performance'] }
 ]
+/** The page a part of Settings is on. */
+export const pageOf = (part: Section): Section => SECTIONS.find((g) => g.members.includes(part))?.id ?? 'general'
 
 const field = 'rounded-lg border border-line bg-base p-2 text-sm text-ink'
 const secondary = 'rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink hover:border-muted'
@@ -342,21 +343,39 @@ function MidiPage({ title }: { title: string }) {
   )
 }
 
+type DisplayTab = 'screens' | 'second' | 'shape' | 'blend'
+const DISPLAY_TABS: { id: DisplayTab; label: string }[] = [
+  { id: 'screens', label: 'Screens' }, { id: 'second', label: 'Second screen' }, { id: 'shape', label: 'Shape & mapping' }, { id: 'blend', label: 'Edge blending' }
+]
+/** Displays & Output is long, so it is split into four tabs (one card group each). */
+function DisplayTabs({ tab, onTab }: { tab: DisplayTab; onTab: (t: DisplayTab) => void }) {
+  return (
+    <div role="tablist" aria-label="Displays and output" className="flex flex-wrap gap-1 rounded-xl border border-line bg-base/50 p-1" data-display-tabs>
+      {DISPLAY_TABS.map((d) => (
+        <button key={d.id} role="tab" aria-selected={tab === d.id} onClick={() => onTab(d.id)}
+          className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${tab === d.id ? 'bg-preview font-semibold text-onaccent shadow-card' : 'text-muted hover:bg-raised hover:text-ink'}`}>{d.label}</button>
+      ))}
+    </div>
+  )
+}
+
 let firstSection: Section = 'general'
 /** Opens Settings on one page (the performance meter opens Performance). */
-export function openSettingsAt(s: Section): void { firstSection = s; useOperator.getState().setDialog('settings') }
+export function openSettingsAt(s: Section): void { firstSection = pageOf(s); useOperator.getState().setDialog('settings') }
 
 export function SettingsDialog() {
-  const { settings, displays, saveSetting, refreshDisplays, audience, live, cmd, setDialog } = useOperator()
+  const { settings, displays, saveSetting, refreshDisplays, audience, live, cmd } = useOperator()
   const themes = useThemes((s) => s.themes)
   const t = useT()
   const [section, setSection] = useState<Section>(() => { const s = firstSection; firstSection = 'general'; return s })
+  const [displayTab, setDisplayTab] = useState<DisplayTab>('screens')
+  const show = (part: Section): boolean => (SECTIONS.find((g) => g.id === section)?.members ?? [section]).includes(part)
   const openPicker = useMedia((s) => s.openPicker)
   const logo = useMedia((s) => s.assets.find((a) => a.id === settings.watermark.assetId))
   const wm = settings.watermark
   const setWm = (patch: Partial<typeof wm>) => void saveSetting('watermark', { ...wm, ...patch })
-  const four3 = isFourThree(settings.outputWidth, settings.outputHeight)
-  const sizes = four3 ? RESOLUTIONS_4_3 : RESOLUTIONS_16_9
+  const shape = shapeOf(settings.outputWidth, settings.outputHeight)
+  const sizes = shape?.sizes ?? []
   const setSize = (w: number, h: number) => void saveSetting('outputWidth', w).then(() => saveSetting('outputHeight', h))
   return (
     <Modal title={t('settings.title')} width={900}>
@@ -364,13 +383,13 @@ export function SettingsDialog() {
         <nav role="tablist" aria-orientation="vertical" aria-label={t('settings.title')} className="flex flex-col gap-0.5 overflow-auto border-r border-line bg-base/40 p-2.5">
           {SECTIONS.map((s) => (
             <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => setSection(s.id)}
-              className={`flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm ${section === s.id ? 'bg-preview/15 font-semibold text-ink ring-1 ring-preview/40' : 'text-muted hover:bg-raised hover:text-ink'}`}>
+              className={`flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm ${section === s.id ? 'bg-preview/15 font-semibold text-preview ring-1 ring-preview/40' : 'text-muted hover:translate-x-0.5 hover:bg-raised hover:text-ink'}`}>
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, var(--ic-${s.hue}) 16%, transparent)`, color: `var(--ic-${s.hue})` }}><s.icon size={16} aria-hidden /></span> {s.key ? t(s.key) : s.label}
             </button>
           ))}
         </nav>
         <div className="min-h-0 overflow-y-auto p-5">
-          {section === 'general' && (
+          {show('general') && (
             <Page title={t('settings.general')} blurb="The basics: what this church is called and where to find the main tools.">
               <Card>
                 <label className="flex flex-col gap-1">Church name
@@ -379,31 +398,17 @@ export function SettingsDialog() {
                   <span>Shown in the top bar.</span>
                 </label>
               </Card>
-              <Card title="Starting CueDeck">
+              <Card title="Starting and closing">
                 <Row label="Splash screen" hint="The CueDeck logo animation, full screen, while the app opens (about 3 seconds). Takes effect the next time CueDeck starts.">
                   <Toggle on={settings.splashScreen !== false} label="Show the splash screen" onChange={(v) => void saveSetting('splashScreen', v)} />
                 </Row>
-              </Card>
-              <Card title="Tools">
-                <div className="flex flex-wrap gap-2">
-                  <button className={secondary} onClick={() => setDialog('shortcuts')}>Keyboard shortcuts…</button>
-                  <button className={secondary} onClick={() => setDialog('transfer')}>Import, export and backup…</button>
-                  <button className={secondary} onClick={() => setDialog('tour')}>Getting started tour</button>
-                  <button className={secondary} onClick={() => setDialog('help')}>Help</button>
-                </div>
-              </Card>
-              <UpdatesCard />
-              <Card title="Troubleshooting">
-                <Row label="Diagnostics" hint="Versions, screens and recent errors to copy into a support request. The log is kept to 5 MB.">
-                  <div className="flex gap-2">
-                    <button className={secondary} onClick={() => void window.api.diagnostics.openLogs()}>Open log folder</button>
-                    <button className={secondary} onClick={() => setDialog('diagnostics')}>View diagnostics…</button>
-                  </div>
+                <Row label="Ask before closing" hint="A question when you close CueDeck, saying what would stop (the stream, a recording, the audience screen).">
+                  <Toggle on={settings.confirmQuit !== false} label="Ask before closing" onChange={(v) => void saveSetting('confirmQuit', v)} />
                 </Row>
               </Card>
             </Page>
           )}
-          {section === 'language' && (
+          {show('language') && (
             <Page title={t('settings.language')} blurb={t('settings.languageHint')}>
               <Card>
                 <Row label={t('settings.language')} hint="Menus, the top bar, controls and Settings.">
@@ -414,8 +419,10 @@ export function SettingsDialog() {
               </Card>
             </Page>
           )}
-          {section === 'displays' && (
+          {show('displays') && (
             <Page title={t('settings.displays')} blurb="Where the audience and stage screens appear, and how they are drawn.">
+              <DisplayTabs tab={displayTab} onTab={setDisplayTab} />
+              {displayTab === 'screens' && <>
               <Card title="Screens">
                 <div className="flex flex-col gap-1">
                   <label htmlFor="aud" className="text-sm font-medium text-ink">Audience display</label>
@@ -436,6 +443,19 @@ export function SettingsDialog() {
                   <span>For the worship leader and musicians. Choose what appears on it in Stage Display.</span>
                 </label>
               </Card>
+              <Card title="Set up the projector">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button className={secondary} onClick={async () => {
+                    if (audience.open && audience.mode === 'fullscreen' && !await confirmAsk('This briefly shows a number on every screen, including the audience screen. Continue?')) return
+                    void window.api.displays.identify()
+                  }}>Identify displays</button>
+                  <button aria-pressed={live.testPattern} className={`rounded-lg border px-3 py-2 text-sm ${live.testPattern ? 'border-warn text-warn' : 'border-line bg-raised text-ink hover:border-muted'}`}
+                    onClick={() => cmd({ type: 'testPattern' })}>{live.testPattern ? 'Hide test pattern' : 'Show test pattern on the audience screen'}</button>
+                </div>
+                <span>The test pattern shows the safe margins. Go Live or Clear all removes it.</span>
+              </Card>
+              </>}
+              {displayTab === 'second' && (
               <Card title="Second audience screen">
                 <p>Another projector or TV that shows the service too: a second wall, the lobby, an overflow room, or a big-text screen at the back. Open it with <b>Screen 2</b> in the top bar. It never takes the audience or stage display.</p>
                 <Row label="Display">
@@ -458,43 +478,31 @@ export function SettingsDialog() {
                 {isKeyLook(settings.output2.look) && <KeyStyleRows settings={settings} saveSetting={saveSetting} />}
                 <span>Video plays on both screens in step; sound comes only from the main audience screen. Rehearsal holds both screens.</span>
               </Card>
+              )}
+              {displayTab === 'shape' && <>
               <Card title="Shape and size">
                 <Row label="Screen shape" hint="Applies everywhere: previews, the audience screen, the phone remote and browser sources.">
-                  <select className={field} value={four3 ? '4:3' : '16:9'} aria-label="Aspect ratio"
-                    onChange={(e) => {
-                      const to = e.target.value === '4:3' ? RESOLUTIONS_4_3 : RESOLUTIONS_16_9
-                      const tier = Math.max(0, sizes.findIndex(([w, h]) => w === settings.outputWidth && h === settings.outputHeight))
-                      setSize(to[tier][0], to[tier][1])
-                    }}>
-                    <option value="16:9">16:9 (widescreen)</option>
-                    <option value="4:3">4:3 (older projectors)</option>
+                  <select className={field} value={shape?.id ?? 'custom'} aria-label="Aspect ratio"
+                    onChange={(e) => { const to = SCREEN_SHAPES.find((x) => x.id === e.target.value); if (to) { const z = sizeInShape(to, settings.outputHeight); setSize(z.w, z.h) } }}>
+                    {SCREEN_SHAPES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                    {!shape && <option value="custom">Custom ({settings.outputWidth} × {settings.outputHeight})</option>}
                   </select>
                 </Row>
-                <Row label="Output resolution">
-                  <select className={field} value={`${settings.outputWidth}x${settings.outputHeight}`} onChange={(e) => { const [w, h] = e.target.value.split('x').map(Number); setSize(w, h) }}>
-                    {sizes.map(([w, h]) => <option key={w} value={`${w}x${h}`}>{w} × {h}</option>)}
-                    {!sizes.some(([w, h]) => w === settings.outputWidth && h === settings.outputHeight) && <option value={`${settings.outputWidth}x${settings.outputHeight}`}>{settings.outputWidth} × {settings.outputHeight}</option>}
+                <Row label="Output resolution" hint="Small sizes are light for older computers; 4K and up suit 4K TVs, projectors and LED walls (the computer works harder).">
+                  <select className={field} aria-label="Output resolution" value={`${settings.outputWidth}x${settings.outputHeight}`} onChange={(e) => { const [w, h] = e.target.value.split('x').map(Number); setSize(w, h) }}>
+                    {sizes.map((z) => <option key={z.w} value={`${z.w}x${z.h}`}>{z.w} × {z.h} · {z.label}</option>)}
+                    {!sizes.some((z) => z.w === settings.outputWidth && z.h === settings.outputHeight) && <option value={`${settings.outputWidth}x${settings.outputHeight}`}>{settings.outputWidth} × {settings.outputHeight} (custom)</option>}
                   </select>
                 </Row>
                 <CustomSize settings={settings} saveSetting={saveSetting} />
               </Card>
               <MappingCard settings={settings} saveSetting={saveSetting} />
-              <EdgeBlendCard settings={settings} saveSetting={saveSetting} />
-              <Card title="Set up the projector">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button className={secondary} onClick={async () => {
-                    if (audience.open && audience.mode === 'fullscreen' && !await confirmAsk('This briefly shows a number on every screen, including the audience screen. Continue?')) return
-                    void window.api.displays.identify()
-                  }}>Identify displays</button>
-                  <button aria-pressed={live.testPattern} className={`rounded-lg border px-3 py-2 text-sm ${live.testPattern ? 'border-warn text-warn' : 'border-line bg-raised text-ink hover:border-muted'}`}
-                    onClick={() => cmd({ type: 'testPattern' })}>{live.testPattern ? 'Hide test pattern' : 'Show test pattern on the audience screen'}</button>
-                </div>
-                <span>The test pattern shows the safe margins. Go Live or Clear all removes it.</span>
-              </Card>
+              </>}
+              {displayTab === 'blend' && <EdgeBlendCard settings={settings} saveSetting={saveSetting} />}
             </Page>
           )}
-          {section === 'appearance' && <AppearancePage />}
-          {section === 'logo' && (
+          {show('appearance') && <AppearancePage />}
+          {show('logo') && (
             <Page title={t('settings.logo')} blurb="A logo that stays in one corner of the audience screen across every slide. Black screen hides it.">
               <Card>
                 <Row label="Show the logo on the audience screen"><Toggle on={wm.enabled} label="Show the logo" onChange={(v) => { if (wm.assetId) setWm({ enabled: v }) }} /></Row>
@@ -512,11 +520,15 @@ export function SettingsDialog() {
               </Card>
             </Page>
           )}
-          {section === 'ccli' && <CcliPage title={t('settings.ccli')} />}
-          {section === 'midi' && <MidiPage title={t('settings.midi')} />}
-          {section === 'performance' && <PerformancePage />}
-          {section === 'screen' && <ScreenLayoutPage />}
-          {section === 'playback' && (
+          {show('ccli') && <CcliPage title={t('settings.ccli')} />}
+          {show('midi') && <MidiPage title={t('settings.midi')} />}
+          {show('performance') && <PerformancePage />}
+          {show('screen') && <ScreenLayoutPage />}
+          {show('application') && <ApplicationPage />}
+          {show('data') && <DataPage />}
+          {show('audio') && <AudioPage />}
+          {show('bible') && <BiblePage />}
+          {show('playback') && (
             <Page title={t('settings.playbackThemes')} blurb="How slides change, what happens with video and audio, and the look new songs start with.">
               <Card title="Transitions">
                 <Row label="Transition" hint="A slide with its own transition (from PowerPoint, or set in the editor) uses that one.">

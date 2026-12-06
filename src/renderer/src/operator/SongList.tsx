@@ -26,6 +26,7 @@ export function SongList() {
   const [tag, setTag] = useState('')
   const tags = allTags(songs)
   const shown = tag ? songs.filter((s) => hasTag(s.tags, tag)) : songs
+  const sel = picked.length ? picked : song && songs.some((x) => x.id === song.id) ? [song.id] : []
   const click = (e: MouseEvent, id: number) => {
     if (e.shiftKey && anchor !== null) {
       const i = shown.findIndex((s) => s.id === anchor), j = shown.findIndex((s) => s.id === id)
@@ -102,12 +103,13 @@ export function SongList() {
           </li>
         )}
       </ul>
-      {picked.length > 0 && !trash && (
-        <div role="toolbar" aria-label="Picked songs" className="mx-2 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel p-2 text-xs shadow-pop">
-          <span className="text-muted">{picked.length} picked</span>
-          <button className="ml-auto flex items-center gap-1 rounded-md bg-preview px-2.5 py-1 font-semibold text-onaccent" onClick={() => void setSongsBackground(picked).then(() => setPicked([]))}><ImageIcon size={12} aria-hidden /> Background…</button>
-          <button className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-live hover:border-live" onClick={() => void remove(picked)}><Trash2 size={12} aria-hidden /> Delete</button>
-          <button aria-label="Clear picks" className="rounded-md px-1.5 py-1 text-muted hover:text-ink" onClick={() => setPicked([])}><X size={13} /></button>
+      {/* Round 42: the bar also shows for ONE song (the open one), so Delete and Background… are there without Ctrl+Click. */}
+      {sel.length > 0 && !trash && (
+        <div role="toolbar" aria-label="Selected songs" data-song-actions className="mx-2 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel p-2 text-xs shadow-pop">
+          <span className="min-w-0 truncate text-muted">{sel.length === 1 ? `1 selected${picked.length ? '' : `: ${song?.title ?? ''}`}` : `${sel.length} selected`}</span>
+          <button className="ml-auto flex items-center gap-1 rounded-md bg-preview px-2.5 py-1 font-semibold text-onaccent" onClick={() => void setSongsBackground(sel).then(() => setPicked([]))}><ImageIcon size={12} aria-hidden /> Background…</button>
+          <button className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-live hover:border-live" data-song-delete onClick={() => void remove(sel)}><Trash2 size={12} aria-hidden /> Delete</button>
+          {picked.length > 0 && <button aria-label="Clear picks" className="rounded-md px-1.5 py-1 text-muted hover:text-ink" onClick={() => setPicked([])}><X size={13} /></button>}
         </div>
       )}
     </section>

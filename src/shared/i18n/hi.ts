@@ -11,7 +11,7 @@ export const hi: Dict = {
   'top.settings': 'सेटिंग्स', 'top.help': 'सहायता और शॉर्टकट',
   'top.windowWord': 'विंडो',
   'live.clear': 'आउटपुट खाली', 'live.black': 'काली स्क्रीन', 'live.test': 'टेस्ट पैटर्न', 'live.frozen': 'फ़्रीज़', 'live.live': 'लाइव',
-  'ctl.previous': 'पिछला', 'ctl.next': 'अगला', 'ctl.item': 'आइटम', 'ctl.goLive': 'लाइव करें', 'ctl.cut': 'सीधा बदलाव', 'ctl.clearText': 'पाठ छिपाएँ',
+  'ctl.previous': 'पिछला', 'ctl.next': 'अगला', 'ctl.item': 'आइटम', 'ctl.goLive': 'लाइव करें', 'ctl.endLive': 'लाइव बंद करें', 'ctl.show': 'दिखाएँ', 'ctl.cut': 'सीधा बदलाव', 'ctl.clearText': 'पाठ छिपाएँ',
   'ctl.clearBackground': 'पृष्ठभूमि हटाएँ', 'ctl.clearAll': 'सब साफ़ करें', 'ctl.freeze': 'फ़्रीज़ करें', 'ctl.unfreeze': 'फ़्रीज़ हटाएँ', 'ctl.zoomIn': 'ज़ूम इन', 'ctl.zoomOut': 'ज़ूम आउट',
   'ctl.resetZoom': 'रीसेट', 'ctl.transition': 'ट्रांज़िशन', 'ctl.black': 'काली स्क्रीन', 'ctl.blackOn': 'काली स्क्रीन चालू',
   'ctl.onAir': 'लाइव: {total} में से स्लाइड {n}', 'ctl.onAirOther': 'लाइव: किसी दूसरी सूची की स्लाइड', 'ctl.nothingOnAir': 'कुछ भी लाइव नहीं',
@@ -21,5 +21,5 @@ export const hi: Dict = {
   'settings.title': 'सेटिंग्स', 'settings.general': 'सामान्य', 'settings.screens': 'स्क्रीन', 'settings.playback': 'प्लेबैक', 'settings.appearance': 'दिखावट', 'settings.theme': 'थीम', 'settings.themeDark': 'गहरा', 'settings.themeLight': 'हल्का', 'settings.themeSystem': 'सिस्टम के अनुसार',
   'nav.groupLibrary': 'लाइब्रेरी', 'nav.groupMedia': 'मीडिया', 'nav.groupTools': 'उपकरण',
   'settings.displays': 'डिस्प्ले और आउटपुट', 'settings.logo': 'लोगो और वॉटरमार्क', 'settings.ccli': 'गीत श्रेय और CCLI', 'settings.midi': 'MIDI नियंत्रण', 'settings.playbackThemes': 'प्लेबैक और थीम',
-  'mod.overlays': 'टाइमर और संदेश', 'mod.countdown': 'काउंटडाउन', 'mod.audience': 'दर्शक डिस्प्ले', 'mod.stage': 'स्टेज डिस्प्ले', 'mod.motion': 'मोशन लूप', 'mod.more': 'और', 'top.unsaved': 'बिना सहेजे बदलाव', 'top.search': 'गीत, प्रस्तुति, प्लेलिस्ट खोजें…', 'top.playlist': 'प्लेलिस्ट चुनें'
+  'mod.overlays': 'टाइमर और संदेश', 'mod.countdown': 'काउंटडाउन', 'mod.audience': 'दर्शक डिस्प्ले', 'mod.stage': 'स्टेज डिस्प्ले', 'mod.audienceLayout': 'दर्शक लेआउट', 'mod.stageLayout': 'मंच लेआउट', 'mod.motion': 'मोशन लूप', 'mod.more': 'और', 'top.unsaved': 'बिना सहेजे बदलाव', 'top.search': 'गीत, प्रस्तुति, प्लेलिस्ट खोजें…', 'top.playlist': 'प्लेलिस्ट चुनें'
 }

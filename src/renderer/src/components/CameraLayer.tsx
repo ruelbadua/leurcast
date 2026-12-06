@@ -92,7 +92,7 @@ export function useCameraPlacement(cam: CameraSettings, enabled: boolean, w: num
   if (!on || !stream) return undefined
   const keyed = !!cam.chroma?.on
   const rects = cameraRects(cam.screen, w / h, keyed)
-  return { slides: rects.slides, slidesVisible: rects.slidesVisible, node: <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null }
+  return { slides: rects.slides, slidesVisible: rects.slidesVisible, slidesOnTop: !!rects.slidesOnTop, node: <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null }
 }
 
 /** The slide's words as a caption over the camera ("words over the camera"). */

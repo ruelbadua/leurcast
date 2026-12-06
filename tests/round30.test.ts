@@ -38,10 +38,17 @@ describe('brand kit', () => {
     expect(html).toContain('href="./favicon.svg"')
     expect(html).toContain('href="./favicon.ico"')
     for (const f of ['build/icon.png', 'build/icon.ico']) expect(existsSync(join(root, f))).toBe(true)
+    // The window and taskbar icon ship with the installed app, where src/main/appIcon.ts looks for them.
+    const builder = readFileSync(join(root, 'electron-builder.yml'), 'utf8')
+    expect(builder).toMatch(/extraResources:[\s\S]*from: build\/icon\.ico[\s\S]*from: build\/icon\.png/)
     const splash = readFileSync(join(root, 'src/main/splash.html'), 'utf8')
     expect(splash).not.toContain('<script')
     expect(splash).toContain('prefers-reduced-motion')
     expect(splash).toContain("default-src 'none'")
+    // Round 45: the whole logo and footer always show; the edges are the page colour, so other screen shapes show no bands.
+    expect(splash).toContain('preserveAspectRatio="xMidYMid meet"')
+    expect(splash).toContain('background:#0f141c')
+    expect(splash).toContain('stop-color="#0f141c"')
   })
   it('has a splash setting, on by default', () => {
     expect(DEFAULT_SETTINGS.splashScreen).toBe(true)

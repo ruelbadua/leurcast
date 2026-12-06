@@ -7,7 +7,7 @@ import { History } from '@shared/history'
 import { resolveMedia } from '@shared/media'
 import { applyTheme } from '@shared/themes'
 import { initialLive } from '@shared/liveReducer'
-import { buildSections, parseLyrics } from '@shared/lyrics'
+import { buildSections, parseLyrics, relineSections } from '@shared/lyrics'
 import * as ops from '@shared/songOps'
 import type {
   BackgroundMedia, BibleOptions, AudienceStatus, DisplayInfo, ItemPatch, LiveCommand, LiveState, NewItem, PlaylistFull, PlaylistItem, PlaylistMeta,
@@ -20,13 +20,13 @@ import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
 /** unsaved: an edit is waiting for its save; saving: it is being written now. */
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error'
-export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | null
+export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | null
 export type Mode = 'scratch' | 'songs' | 'playlists' | 'recent' | 'media' | 'themes' | 'bible' | 'presentations' | 'show' | 'control'
 export type WorkTab = 'slides' | 'lyrics'
 type SongMeta = Pick<SongInput, 'title' | 'author' | 'copyright' | 'licenseInfo' | 'ccliNumber' | 'language' | 'tags' | 'key' | 'stageKey' | 'chordMode' | 'background' | 'backgroundMedia' | 'format' | 'arrangements'>
 
 const uid = () => crypto.randomUUID()
-const DEFAULT_BG = '#14233f'
+const DEFAULT_BG = 'transparent' // new songs are transparent: black on a projector, see-through in OBS (a colour or theme can be chosen)
 
 /** The item the operator has selected in the service order (a selected slide wins over a selected row). */
 export function selectedItemOf(p: PlaylistFull | null, selectedId: string | null, selectedItemId: number | null): PlaylistItem | null {
@@ -47,7 +47,7 @@ export function computePlayable(mode: Mode, scratch: Slide[], song: SongFull | n
   if (mode === 'bible' || mode === 'presentations') return extra // supplied by the Bible and presentation views
   if (mode === 'recent' || mode === 'media' || mode === 'themes' || mode === 'show' || mode === 'control') return []
   if (mode === 'playlists') {
-    return playlist ? playlist.items.flatMap((i) => i.slides.map((s) => ({ id: s.id, ...(s.motion ? { motion: s.motion } : {}), text: s.text, background: s.background, format: s.format, media: s.media, elements: s.elements, action: s.action, ...(s.countdown ? { countdown: s.countdown } : {}), label: s.label, group: i.title, ...(s.advanceSec ? { advanceSec: s.advanceSec } : {}), ...(s.transition ? { transition: s.transition } : {}), ...(s.notes ? { notes: s.notes } : {}), ...(s.hotkey ? { hotkey: s.hotkey } : {}), ...(s.alt ? { alt: s.alt } : {}), ...(s.chords ? { chords: s.chords, ...(s.chordKey ? { chordKey: s.chordKey } : {}), ...(s.chordMode ? { chordMode: s.chordMode } : {}) } : {}) }))) : []
+    return playlist ? playlist.items.flatMap((i) => i.slides.map((s) => ({ id: s.id, ...(s.motion ? { motion: s.motion } : {}), text: s.text, background: s.background, format: s.format, media: s.media, elements: s.elements, action: s.action, ...(s.countdown ? { countdown: s.countdown } : {}), ...(s.music ? { music: s.music } : {}), label: s.label, group: i.title, ...(s.advanceSec ? { advanceSec: s.advanceSec } : {}), ...(s.transition ? { transition: s.transition } : {}), ...(s.notes ? { notes: s.notes } : {}), ...(s.hotkey ? { hotkey: s.hotkey } : {}), ...(s.alt ? { alt: s.alt } : {}), ...(s.chords ? { chords: s.chords, ...(s.chordKey ? { chordKey: s.chordKey } : {}), ...(s.chordMode ? { chordMode: s.chordMode } : {}) } : {}) }))) : []
   }
   if (!song) return []
   return ops.flatten(song.sections).map((f) => ({
@@ -135,6 +135,8 @@ interface OperatorState {
   /** Rewrites the text of every slide in the open song (and optionally its details) as one undoable step: used by the chord settings to transpose or convert. */
   transformSongBodies: (fn: (body: string) => string, patch?: Partial<SongMeta>) => void
   applyLyrics: (text: string) => void
+  /** Re-flows the open song to `n` lines per slide (0 = each stanza on one slide); one step to undo. */
+  relineSong: (n: number) => void
   editSlideText: (id: string, patch: Partial<Omit<SongSlide, 'id'>>) => void
   /** The same change on every slide of the open song, as one undoable step (Apply to all slides). */
   patchAllSongSlides: (patch: Partial<Omit<SongSlide, 'id' | 'body' | 'alt'>>) => void
@@ -217,6 +219,22 @@ let itemTimer: ReturnType<typeof setTimeout> | null = null
 let infoTimer: ReturnType<typeof setTimeout> | null = null
 const pendingItems = new Map<number, ItemPatch>()
 const history = new History<SongFull>()
+
+/**
+ * Round 44: a slide's background music, when the slide goes live. "play" starts that file in the background music player (unless it
+ * is already the one playing, so going back and forth between slides never restarts it) and loops it; "stop" fades the music out.
+ */
+async function slideMusic(m: import('@shared/types').SlideMusic): Promise<void> {
+  try {
+    const a = await window.api.audio.state()
+    if (m.action === 'stop') { if (a.status === 'playing') await window.api.audio.request({ type: 'fadeOut' }); return }
+    const now = a.index >= 0 ? a.queue[a.index] : undefined
+    if (now && now.id === m.assetId && (a.status === 'playing' || a.status === 'fading')) return
+    if (m.volume !== undefined) await window.api.audio.request({ type: 'volume', value: m.volume / 100 })
+    await window.api.audio.request({ type: 'playTrack', assetId: m.assetId })
+    if (a.loop !== 'one') await window.api.audio.request({ type: 'setLoop', loop: 'one' })
+  } catch (e) { useOperator.getState().setNotice(`Could not start the slide's music: ${(e as Error).message}`) }
+}
 
 export const useOperator = create<OperatorState>((set, get) => {
   const playable = () => computePlayable(get().mode, get().slides, get().song, get().playlist, get().extraSlides)
@@ -319,6 +337,7 @@ export const useOperator = create<OperatorState>((set, get) => {
   const sendSlide = (slide: Slide, cut = false) => {
     ensureAudience()
     trackFlow(slide)
+    if (slide.music) void slideMusic(slide.music)
     if (slide.countdown) {
       // A countdown item: the countdown screen gets this timing, starts and shows. The slide underneath does not change.
       void startCountdownCue(slide.countdown)
@@ -671,6 +690,10 @@ export const useOperator = create<OperatorState>((set, get) => {
       const maxLines = get().settings.songMaxLines
       const parsed = text.trim() ? parseLyrics(text, maxLines) : [{ kind: 'verse', label: 'Verse 1', slides: [''] }]
       mutateSong((s) => ({ ...s, sections: buildSections(parsed, uid) }))
+    },
+    relineSong: (n) => {
+      mutateSong((s) => ({ ...s, sections: relineSections(s.sections, n, uid) }), null)
+      if (n > 0 && get().settings.songMaxLines !== n) void get().saveSetting('songMaxLines', n) // and new songs start the same way
     },
     editSlideText: (id, patch) => mutateSong((s) => ({ ...s, sections: ops.updateSlide(s.sections, id, patch) }), `slide:${id}:${Object.keys(patch).join(',')}`),
     applySlideFormatToSong: (slideId) => mutateSong((s) => {

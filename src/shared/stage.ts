@@ -1,4 +1,4 @@
-import type { LiveState, Slide, StageElement, StageFeed, StageLayout } from './types'
+import type { LiveState, MediaState, OutputFrame, Slide, StageElement, StageFeed, StageLayout } from './types'
 
 export const EMPTY_FEED: StageFeed = {
   hasLive: false, title: '', section: '', current: '', next: '', nextSection: '', nextItem: '', position: '', notes: '', chords: '', key: '', black: false, frozen: false, textCleared: false
@@ -169,4 +169,36 @@ export const frameCaption = (e: StageElement): string => (e.caption?.trim() || F
 
 export function statusText(f: StageFeed): string {
   return f.black ? 'BLACK SCREEN' : f.frozen ? 'FROZEN' : f.textCleared ? 'TEXT CLEARED' : ''
+}
+
+/** The stage layouts offered as quick buttons under the Live monitor until the operator picks their own. */
+export const DEFAULT_STAGE_QUICK = ['builtin:lyrics-next', 'builtin:chords', 'builtin:sermon']
+export const MAX_STAGE_QUICK = 6
+const SHORT: Record<string, string> = {
+  'builtin:lyrics-next': 'Lyrics', 'builtin:current-large': 'Large', 'builtin:band': 'Band', 'builtin:notes': 'Notes', 'builtin:chords': 'Chords',
+  'builtin:presenter': 'Presenter', 'builtin:sermon': 'Sermon', 'builtin:framed': 'Framed', 'builtin:framed-preview': 'Framed + live'
+}
+/** A short name for a quick button: "Lyrics", "Sermon", or the custom layout's own name cut to fit. */
+export const stageShortName = (l: StageLayout): string => SHORT[l.id] ?? (l.name.length > 16 ? `${l.name.slice(0, 15)}…` : l.name)
+/** The quick buttons to show: the chosen ids that still exist, in order, at most six. */
+export const quickLayouts = (custom: StageLayout[], ids: string[] | undefined): StageLayout[] => {
+  const all = allLayouts(custom)
+  return (ids ?? DEFAULT_STAGE_QUICK).map((id) => all.find((l) => l.id === id)).filter((l): l is StageLayout => !!l).slice(0, MAX_STAGE_QUICK)
+}
+
+/**
+ * Round 40: what a Current (or Chords) box on the stage shows besides words. 'video': a video item is playing on the audience screen,
+ * so the stage plays the same video in step (muted). 'slide': the live slide is a picture, a video background without words, a
+ * web page or a presentation slide with pictures, so the stage draws that slide. 'text': words, as before (a lyrics slide over a
+ * picture or motion background stays words, which is what musicians and speakers read).
+ */
+export type StageVisual = 'text' | 'slide' | 'video'
+export function stageVisual(frame: Pick<OutputFrame, 'text' | 'media' | 'elements' | 'black'> | null, media: Pick<MediaState, 'asset' | 'status'> | null | undefined): StageVisual {
+  if (!frame || frame.black) return 'text'
+  if (media?.asset?.kind === 'video' && media.status !== 'idle' && media.status !== 'ended' && media.status !== 'error') return 'video'
+  const els = frame.elements ?? []
+  if (els.some((e) => e.kind === 'web' || e.kind === 'image' || e.kind === 'camera' || (e.kind === 'shape' && (e.fill?.type === 'image' || e.fill?.type === 'video' || e.fill?.type === 'camera')))) return 'slide'
+  const words = (frame.text ?? '').trim() !== '' || els.some((e) => e.kind === 'text' && e.text.trim() !== '')
+  if (!words && frame.media && frame.media.kind !== 'motion') return 'slide'
+  return 'text'
 }

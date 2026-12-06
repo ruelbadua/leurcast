@@ -1,4 +1,5 @@
-import { BrowserWindow, app, powerSaveBlocker, screen, type Display, type WebContents } from 'electron'
+import { appIcon } from './appIcon'
+import { BrowserWindow, app, dialog, powerSaveBlocker, screen, type Display, type WebContents } from 'electron'
 import { join } from 'path'
 import type { AudienceStatus, DisplayInfo } from '@shared/types'
 import type { LiveEngine } from './liveEngine'
@@ -53,6 +54,20 @@ export class WindowManager {
   }
 
   getOperator(): BrowserWindow | null { return this.operator }
+  /**
+   * A small picture of what the audience screen shows now (JPEG), for the Live monitor while a web page or video plays there and
+   * for the phone remote. null when the audience screen is not open.
+   */
+  async snapshot(width = 640, quality = 70): Promise<Buffer | null> {
+    const w = this.audience
+    if (!w || w.isDestroyed()) return null
+    try {
+      const img = await w.webContents.capturePage()
+      if (img.isEmpty()) return null
+      const s = img.getSize()
+      return (s.width > width ? img.resize({ width, quality: 'good' }) : img).toJPEG(quality)
+    } catch { return null }
+  }
   /** The windows the audience sees (main audience screen, then the second screen), when open. */
   outputWindows(): BrowserWindow[] { return [this.audience, this.output2].filter((w): w is BrowserWindow => !!w && !w.isDestroyed()) }
 
@@ -63,6 +78,26 @@ export class WindowManager {
     this.forceWindowed = !on
     if (this.audience) this.place()
     return this.status()
+  }
+
+  /** Asked before CueDeck closes: null = close without asking, otherwise the text to show (what would stop). */
+  confirmQuit: (() => string | null) | null = null
+  private quitAgreed = false
+  /** Closing without asking (installing an update, or the quit was already agreed elsewhere). */
+  allowQuit(): void { this.quitAgreed = true }
+  private quitAsking = false
+  private quitSeen = false
+  private quitToken = 0
+  private quitFallback: ReturnType<typeof setTimeout> | null = null
+  /** The operator window showed the quit question (so the system dialog is not needed). */
+  quitShown(): void { this.quitSeen = true }
+  /** The operator answered the quit question in CueDeck's own dialog. */
+  quitAnswer(yes: boolean): void {
+    this.quitAsking = false
+    if (this.quitFallback) { clearTimeout(this.quitFallback); this.quitFallback = null }
+    if (!yes) return
+    this.quitAgreed = true
+    this.operator?.close()
   }
 
   isOperator(wc: WebContents): boolean { return !!this.operator && this.operator.webContents === wc }
@@ -90,6 +125,7 @@ export class WindowManager {
   /** `reveal`: who decides when the window appears (the splash screen hands over once its animation has settled). */
   createOperator(reveal?: (show: () => void) => void): void {
     const win = new BrowserWindow({
+      icon: appIcon(),
       width: 1440, height: 860, minWidth: 1100, minHeight: 680,
       show: false, backgroundColor: '#0f141c', title: 'CueDeck',
       webPreferences: this.webPrefs()
@@ -105,6 +141,26 @@ export class WindowManager {
     win.webContents.on('render-process-gone', (_e, d) => {
       log('error', `Operator renderer gone: ${d.reason}`)
       win.reload() // live state is in the main process, so output is unaffected
+    })
+    // Closing the operator window closes CueDeck: ask first (and say what would stop), unless the quit was already agreed.
+    win.on('close', (e) => {
+      if (this.quitAgreed || !this.confirmQuit) return
+      const detail = this.confirmQuit()
+      if (detail === null) return
+      e.preventDefault()
+      // Asked in CueDeck's own dialog, like every other question in the app. If the window cannot answer (it is hung or still
+      // loading), the system's dialog asks instead after a moment, so CueDeck can always be closed.
+      if (this.quitAsking) return
+      this.quitAsking = true
+      const token = ++this.quitToken
+      this.quitFallback = setTimeout(() => {
+        if (token !== this.quitToken || !this.quitAsking || this.quitSeen) return
+        this.quitAsking = false
+        const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Quit CueDeck', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true, title: 'Quit CueDeck', message: 'Quit CueDeck?', detail })
+        if (r === 0) { this.quitAgreed = true; win.close() }
+      }, 1500)
+      this.quitSeen = false
+      win.webContents.send('app:confirmQuit', detail)
     })
     win.on('closed', () => {
       this.operator = null
@@ -181,10 +237,12 @@ export class WindowManager {
       return this.status()
     }
     const win = new BrowserWindow({
+      icon: appIcon(),
       width: 960, height: 540, show: false, backgroundColor: '#000000',
       title: 'Audience Output', autoHideMenuBar: true,
       // The audience screen plays video and audio when the operator asks, with no click needed on this window.
-      webPreferences: { ...this.webPrefs(), autoplayPolicy: 'no-user-gesture-required' as const }
+      // Never slowed down as a background window: the projector is never the focused window, and a throttled one drops video frames.
+      webPreferences: { ...this.webPrefs(), autoplayPolicy: 'no-user-gesture-required' as const, backgroundThrottling: false }
     })
     win.setMenuBarVisibility(false)
     this.harden(win)
@@ -286,7 +344,9 @@ export class WindowManager {
       return this.stageStatus()
     }
     const win = new BrowserWindow({
-      width: 640, height: 360, show: false, backgroundColor: '#000000', title: 'Stage Display', autoHideMenuBar: true, webPreferences: this.webPrefs()
+      icon: appIcon(),
+      width: 640, height: 360, show: false, backgroundColor: '#000000', title: 'Stage Display', autoHideMenuBar: true,
+      webPreferences: { ...this.webPrefs(), autoplayPolicy: 'no-user-gesture-required' as const, backgroundThrottling: false }
     })
     win.setMenuBarVisibility(false)
     this.harden(win)
@@ -360,8 +420,9 @@ export class WindowManager {
       return this.output2Status()
     }
     const win = new BrowserWindow({
+      icon: appIcon(),
       width: 800, height: 450, show: false, backgroundColor: '#000000', title: 'Second Screen', autoHideMenuBar: true,
-      webPreferences: { ...this.webPrefs(), autoplayPolicy: 'no-user-gesture-required' as const }
+      webPreferences: { ...this.webPrefs(), autoplayPolicy: 'no-user-gesture-required' as const, backgroundThrottling: false }
     })
     win.setMenuBarVisibility(false)
     this.harden(win)

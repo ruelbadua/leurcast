@@ -11,7 +11,7 @@ export const pt: Dict = {
   'top.settings': 'Configurações', 'top.help': 'Ajuda e atalhos',
   'top.windowWord': 'janela',
   'live.clear': 'Saída limpa', 'live.black': 'TELA PRETA', 'live.test': 'PADRÃO DE TESTE', 'live.frozen': 'CONGELADO', 'live.live': 'AO VIVO',
-  'ctl.previous': 'Anterior', 'ctl.next': 'Próximo', 'ctl.item': 'Item', 'ctl.goLive': 'Projetar', 'ctl.cut': 'Corte', 'ctl.clearText': 'Ocultar texto',
+  'ctl.previous': 'Anterior', 'ctl.next': 'Próximo', 'ctl.item': 'Item', 'ctl.goLive': 'Projetar', 'ctl.endLive': 'Encerrar', 'ctl.show': 'Mostrar', 'ctl.cut': 'Corte', 'ctl.clearText': 'Ocultar texto',
   'ctl.clearBackground': 'Remover fundo', 'ctl.clearAll': 'Limpar tudo', 'ctl.freeze': 'Congelar', 'ctl.unfreeze': 'Descongelar', 'ctl.zoomIn': 'Ampliar', 'ctl.zoomOut': 'Reduzir',
   'ctl.resetZoom': 'Redefinir', 'ctl.transition': 'Transição', 'ctl.black': 'Tela preta', 'ctl.blackOn': 'Tela preta ATIVA',
   'ctl.onAir': 'Ao vivo: slide {n} de {total}', 'ctl.onAirOther': 'Ao vivo: um slide de outra lista', 'ctl.nothingOnAir': 'Nada ao vivo',
@@ -21,5 +21,5 @@ export const pt: Dict = {
   'settings.title': 'Definições', 'settings.general': 'Geral', 'settings.screens': 'Ecrãs', 'settings.playback': 'Reprodução', 'settings.appearance': 'Aparência', 'settings.theme': 'Tema', 'settings.themeDark': 'Escuro', 'settings.themeLight': 'Claro', 'settings.themeSystem': 'Igual ao sistema',
   'nav.groupLibrary': 'Biblioteca', 'nav.groupMedia': 'Multimédia', 'nav.groupTools': 'Ferramentas',
   'settings.displays': 'Ecrãs e saída', 'settings.logo': 'Logótipo e marca de água', 'settings.ccli': 'Créditos das músicas e CCLI', 'settings.midi': 'Controle MIDI', 'settings.playbackThemes': 'Reprodução e temas',
-  'mod.overlays': 'Temporizadores e mensagens', 'mod.countdown': 'Contagem decrescente', 'mod.audience': 'Ecrã do público', 'mod.stage': 'Ecrã do palco', 'mod.motion': 'Fundos em ciclo', 'mod.more': 'Mais', 'top.unsaved': 'Alterações por guardar', 'top.search': 'Pesquisar músicas, apresentações, listas…', 'top.playlist': 'Escolher uma lista'
+  'mod.overlays': 'Temporizadores e mensagens', 'mod.countdown': 'Contagem decrescente', 'mod.audience': 'Ecrã do público', 'mod.stage': 'Ecrã do palco', 'mod.audienceLayout': 'Layout do público', 'mod.stageLayout': 'Layout do palco', 'mod.motion': 'Fundos em ciclo', 'mod.more': 'Mais', 'top.unsaved': 'Alterações por guardar', 'top.search': 'Pesquisar músicas, apresentações, listas…', 'top.playlist': 'Escolher uma lista'
 }

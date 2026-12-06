@@ -48,3 +48,25 @@ export function embedUrl(url: string): string {
   if (host === 'express.adobe.com' && /^\/page\//.test(u.pathname)) return url.includes('embed') ? url : `${url.replace(/\/$/, '')}/?embed=true`
   return url
 }
+
+/**
+ * A web slide pointed at a new address ("Edit link"). The page box takes the new address; the slide's name and the
+ * presentation's title follow when they were still the automatic "Web: host" ones, so lists show the new site.
+ * Returns the same object when nothing changes (the slide has no web box, or the address is the same).
+ */
+export function relinkWebSlide<P extends { title: string; slides: { id: string; name: string; elements: { id: string; kind: string; text: string }[] }[] }>(pres: P, slideId: string, url: string): P {
+  const slide = pres.slides.find((s) => s.id === slideId)
+  const box = slide?.elements.find((e) => e.kind === 'web')
+  if (!slide || !box || box.text === url) return pres
+  const oldName = `Web: ${webLabel(box.text)}`
+  const newName = `Web: ${webLabel(url)}`
+  return {
+    ...pres,
+    title: pres.title === oldName ? newName : pres.title,
+    slides: pres.slides.map((s) => (s.id !== slideId ? s : {
+      ...s,
+      name: s.name === oldName ? newName : s.name,
+      elements: s.elements.map((e) => (e.id === box.id ? { ...e, text: url } : e))
+    }))
+  }
+}

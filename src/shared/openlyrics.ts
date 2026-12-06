@@ -5,7 +5,7 @@ import type { SongInput, SongSection } from './types'
 import { escapeXml, kids, parseXml, textOf, type XNode } from './xml'
 
 const NS = 'http://openlyrics.info/namespace/2009/song'
-const DEFAULT_BG = '#14233f'
+const DEFAULT_BG = 'transparent' // imported songs start transparent, like new ones
 
 const LABELS: Record<string, [string, string]> = {
   v: ['Verse', 'verse'], c: ['Chorus', 'chorus'], b: ['Bridge', 'bridge'], p: ['Pre-Chorus', 'pre-chorus'],

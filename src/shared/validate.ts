@@ -1,3 +1,4 @@
+import { isServiceStarts } from './serviceStart'
 import { DEFAULT_UPDATES, isUpdateSettings } from './updates'
 import { isCountdownCue } from './countdownItem'
 import { DEFAULT_OUTPUT_MAPPING, isOutputMapping } from './outputMap'
@@ -11,7 +12,7 @@ import { isBgColor, isFontName, parseFormat, parseFormatPatch } from './format'
 import { isLangCode } from './i18n'
 import { parseKey } from './chords'
 import { DEFAULT_BIBLE_SETTINGS } from './bibleDefaults'
-import { DEFAULT_STAGE_LAYOUT_ID } from './stage'
+import { DEFAULT_STAGE_LAYOUT_ID, DEFAULT_STAGE_QUICK, MAX_STAGE_QUICK } from './stage'
 import { parseReference } from './bibleRef'
 import { parseBackgroundMedia } from './media'
 import { validateShortcutOverrides } from './shortcuts'
@@ -20,7 +21,9 @@ import { isWebUrl } from './web'
 import { isFill, isFx, isShapeKind } from './design'
 import { isElementAnimation, isSlideTransition, isTransitionDurations, isTransitionType } from './animation'
 import { validAudioGenres, validAudioPlaylists } from './audioBin'
-import { motionLoop } from './motionLoops'
+import { isMotionId } from './motionLoops'
+import { countdownDesign, isDesignLook } from './countdownDesigns'
+import { isMotionDesign } from './motionDesigns'
 import { isTextMotion } from './textMotion'
 import { DEFAULT_REMOTE_DESIGN, isRemoteDesign } from './remoteDesign'
 import { validCues, validLooks, validMacros } from './macros'
@@ -132,10 +135,11 @@ export function isCountdown(x: unknown): x is CountdownScreen {
     (c.overrun === 'stop' || c.overrun === 'continue') && rng(c.captionScale, 30, 250) && rng(c.timeScale, 30, 400) && hex(c.color) && isFontName(c.fontFamily) &&
     typeof c.bold === 'boolean' && typeof c.shadow === 'boolean' && ['both', 'audience', 'stage'].includes(c.showOn as string) && hex(c.bgColor) && (c.bgColor2 === null || hex(c.bgColor2)) &&
     (c.bgAssetId === null || (typeof c.bgAssetId === 'number' && Number.isInteger(c.bgAssetId) && c.bgAssetId > 0)) && rng(c.bgDim, 0, 80) &&
-    (c.bgMotion === undefined || c.bgMotion === null || (typeof c.bgMotion === 'string' && motionLoop(c.bgMotion) !== undefined)) &&
+    (c.bgMotion === undefined || c.bgMotion === null || isMotionId(c.bgMotion)) &&
     (c.animation === undefined || COUNTDOWN_ANIMATIONS.includes(c.animation as CountdownAnimation)) &&
     (c.finalAlert === undefined || typeof c.finalAlert === 'boolean') && (c.bgKind === undefined || c.bgKind === 'image' || c.bgKind === 'video') &&
-    (c.bgGradient === undefined || isCountdownGradient(c.bgGradient)) && (c.bgCamera === undefined || c.bgCamera === null || isCameraInput(c.bgCamera))
+    (c.bgGradient === undefined || isCountdownGradient(c.bgGradient)) && (c.bgCamera === undefined || c.bgCamera === null || isCameraInput(c.bgCamera)) &&
+    (c.design === undefined || c.design === null || countdownDesign(c.design) !== undefined) && (c.designLook === undefined || isDesignLook(c.designLook))
 }
 function isCountdownGradient(x: unknown): boolean {
   if (typeof x !== 'object' || x === null) return false
@@ -179,6 +183,7 @@ export const DEFAULT_SETTINGS: Settings = {
   songMaxLines: 4,
   stageDisplayId: null,
   stageLayoutId: DEFAULT_STAGE_LAYOUT_ID,
+  stageQuick: DEFAULT_STAGE_QUICK,
   stageLayouts: [],
   timers: [],
   countdown: DEFAULT_COUNTDOWN,
@@ -210,12 +215,15 @@ export const DEFAULT_SETTINGS: Settings = {
   monitorDock: 'rail',
   audienceLayout: DEFAULT_AUDIENCE_LAYOUT,
   livePreviews: true,
+  serviceStarts: {},
+  autoCountdown: true,
+  motionDesigns: [],
   cameraAudioMuted: true,
   ui: DEFAULT_UI,
   performance: DEFAULT_PERFORMANCE,
   ducking: DEFAULT_DUCKING,
   schedule: [],
-  outputMapping: DEFAULT_OUTPUT_MAPPING, updates: DEFAULT_UPDATES, splashScreen: true
+  outputMapping: DEFAULT_OUTPUT_MAPPING, updates: DEFAULT_UPDATES, splashScreen: true, confirmQuit: true, setupChecklistDone: false
 }
 
 
@@ -265,6 +273,8 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'network': return isNetworkSettings(value) ? { ok: true } : bad('Invalid network settings (port 1024–65535, PIN of 4–8 digits).')
     case 'outputKey': return isOutputKey(value) ? { ok: true } : bad('Invalid output key.')
     case 'outputMapping': return isOutputMapping(value) ? { ok: true } : bad('Invalid output mapping.')
+    case 'setupChecklistDone': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
+    case 'confirmQuit': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
     case 'splashScreen': return typeof value === 'boolean' ? { ok: true } : bad('Invalid splash screen setting.')
     case 'updates': return isUpdateSettings(value) ? { ok: true } : bad('Invalid update settings. The repository is written owner/name.')
     case 'schedule': return isSchedule(value) ? { ok: true } : bad('Invalid schedule.')
@@ -273,6 +283,9 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'ui': return isUiPrefs(value) ? { ok: true } : bad('Invalid layout preferences.')
     case 'livePreviews': case 'cameraAudioMuted': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
     case 'audienceLayout': return isAudienceLayout(value) ? { ok: true } : bad('Invalid audience layout.')
+    case 'serviceStarts': return isServiceStarts(value) ? { ok: true } : bad('Start times must be like 10:00.')
+    case 'autoCountdown': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
+    case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')
     case 'output2': return isOutput2Settings(value) ? { ok: true } : bad('Invalid second screen settings.')
     case 'midi': return isMidiSettings(value) ? { ok: true } : bad('Invalid MIDI settings.')
@@ -299,6 +312,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     }
     case 'stageDisplayId':
       return value === null || int(value, 0, Number.MAX_SAFE_INTEGER) ? { ok: true } : bad('Invalid display selection.')
+    case 'stageQuick': return Array.isArray(value) && value.length <= MAX_STAGE_QUICK && value.every((v) => typeof v === 'string' && v.length > 0 && v.length <= 80) && new Set(value).size === value.length ? { ok: true } : bad('Choose up to six stage layouts.')
     case 'stageLayoutId':
       return typeof value === 'string' && value.length > 0 && value.length <= 80 ? { ok: true } : bad('Invalid stage layout.')
     case 'stageLayouts':
@@ -381,12 +395,12 @@ export function parsePlaylistMeta(x: unknown): Res<PlaylistMeta> {
   return { ok: true, value: { name: p.name.trim(), eventName: p.eventName, serviceDate: p.serviceDate as string | null, isTemplate: p.isTemplate } }
 }
 
-const customSlide = (o: unknown): o is { title: string; text: string; background: string; media?: import('./types').BackgroundMedia | null; countdown?: import('./countdownItem').CountdownCue } => {
+const customSlide = (o: unknown): o is { title: string; text: string; background: string; media?: import('./types').BackgroundMedia | null; countdown?: import('./countdownItem').CountdownCue; music?: import('./types').SlideMusic } => {
   if (typeof o !== 'object' || o === null) return false
   const s = o as Record<string, unknown>
   return str(s.title, 120) && str(s.text, MAX_TEXT) && isBgColor(s.background) &&
     (s.media === undefined || s.media === null || parseBackgroundMedia(s.media) !== null) && (s.color === undefined || isSlideColor(s.color)) &&
-    (s.countdown === undefined || isCountdownCue(s.countdown))
+    (s.countdown === undefined || isCountdownCue(s.countdown)) && (s.music === undefined || isSlideMusic(s.music))
 }
 
 export function parseNewItem(x: unknown): Res<NewItem> {
@@ -411,7 +425,7 @@ export function parseNewItem(x: unknown): Res<NewItem> {
       return { ok: true, value: { type: 'media', assetId: o.assetId } }
     if (o.type === 'slide' && customSlide(o)) {
       if (o.title.trim() === '') return { ok: false, error: 'Give the slide a title.' }
-      return { ok: true, value: { type: 'slide', title: o.title.trim(), text: o.text, background: o.background, media: parseBackgroundMedia(o.media), ...(isCountdownCue(o.countdown) ? { countdown: o.countdown } : {}) } }
+      return { ok: true, value: { type: 'slide', title: o.title.trim(), text: o.text, background: o.background, media: parseBackgroundMedia(o.media), ...(isCountdownCue(o.countdown) ? { countdown: o.countdown } : {}), ...(isSlideMusic(o.music) ? { music: o.music } : {}) } }
     }
   }
   return { ok: false, error: 'Invalid playlist item.' }
@@ -475,7 +489,7 @@ export function parseBibleOptions(x: unknown): BibleOptions | null {
   const format = parseFormat(o.format)
   if (!int(o.versesPerSlide, 1, 6) || !int(o.maxChars, 60, 1200) || typeof o.showVerseNumbers !== 'boolean' || typeof o.showReference !== 'boolean' ||
       (o.referenceStyle !== 'full' && o.referenceStyle !== 'short') || typeof o.showTranslation !== 'boolean' || typeof o.background !== 'string' ||
-      !HEX.test(o.background) || !format || (o.combinePicked !== undefined && typeof o.combinePicked !== 'boolean') ||
+      !isBgColor(o.background) || !format || (o.combinePicked !== undefined && typeof o.combinePicked !== 'boolean') ||
       (o.parallel !== undefined && (typeof o.parallel !== 'string' || !/^[A-Za-z0-9._-]{1,12}$/.test(o.parallel))) ||
       (o.parallelLayout !== undefined && o.parallelLayout !== 'side' && o.parallelLayout !== 'stacked')) return null
   const media = o.media === null ? null : parseBackgroundMedia(o.media)
@@ -499,6 +513,14 @@ export function parseBibleSettings(x: unknown): BibleSettings | null {
 
 const CATEGORIES = ['sermon', 'announcements', 'scripture', 'welcome', 'worship', 'powerpoint', 'other']
 
+/** Round 44: a slide's background music. */
+export const isSlideMusic = (x: unknown): x is import('./types').SlideMusic => {
+  if (typeof x !== 'object' || x === null) return false
+  const m = x as Record<string, unknown>
+  return typeof m.assetId === 'number' && Number.isInteger(m.assetId) && (m.action === 'stop' ? m.assetId >= 0 : m.assetId > 0) && str(m.title, 200) && (m.action === 'play' || m.action === 'stop') &&
+    (m.volume === undefined || (typeof m.volume === 'number' && Number.isInteger(m.volume) && m.volume >= 0 && m.volume <= 100))
+}
+
 function isPresSlide(x: unknown): x is PresSlide {
   if (typeof x !== 'object' || x === null) return false
   const s = x as Record<string, unknown>
@@ -506,7 +528,7 @@ function isPresSlide(x: unknown): x is PresSlide {
   return str(s.id, 64) && s.id.length > 0 && str(s.name, 80) && str(s.notes, 2000) && (s.color === undefined || isSlideColor(s.color)) && (s.group === undefined || str(s.group, 60)) && (s.advanceSec === undefined || s.advanceSec === null || isAdvance(s.advanceSec)) &&
     (s.transition === undefined || s.transition === null || isSlideTransition(s.transition)) &&
     (s.background === null || isBgColor(s.background)) && (s.motion === undefined || isTextMotion(s.motion)) && (s.hotkey === undefined || (typeof s.hotkey === 'string' && normalizeCombo(s.hotkey) === s.hotkey && !RESERVED_KEYS.has(s.hotkey))) &&
-    (s.media === null || s.media === 'none' || parseBackgroundMedia(s.media) !== null) &&
+    (s.media === null || s.media === 'none' || parseBackgroundMedia(s.media) !== null) && (s.music === undefined || isSlideMusic(s.music)) &&
     Array.isArray(s.elements) && s.elements.length <= MAX_SLIDE_ELEMENTS && s.elements.every(isElement) &&
     (pb === null || (typeof pb === 'object' && typeof pb.id === 'number' && Number.isInteger(pb.id) && pb.id > 0 && (pb.kind === 'video' || pb.kind === 'audio') && str(pb.title, 200)))
 }
@@ -562,7 +584,8 @@ export function isStageElement(x: unknown): x is StageElement {
   return idOk(e.id) && KINDS.includes(e.kind as string) && rng(e.x, 0, 100) && rng(e.y, 0, 100) && rng(e.w, 1, 100) && rng(e.h, 1, 100) &&
     rng(e.fontScale, 30, 400) && hex(e.color) && ['left', 'center', 'right'].includes(e.align as string) && typeof e.bold === 'boolean' &&
     (e.timerId === null || idOk(e.timerId)) && typeof e.showLabel === 'boolean' &&
-    (e.frame === undefined || typeof e.frame === 'boolean') && (e.frameColor === undefined || hex(e.frameColor)) && (e.caption === undefined || (str(e.caption, 40) && !/[<>]/.test(e.caption)))
+    (e.frame === undefined || typeof e.frame === 'boolean') && (e.frameColor === undefined || hex(e.frameColor)) && (e.caption === undefined || (str(e.caption, 40) && !/[<>]/.test(e.caption))) &&
+    (e.media === undefined || typeof e.media === 'boolean')
 }
 export function isStageLayout(x: unknown): x is StageLayout {
   if (typeof x !== 'object' || x === null) return false
@@ -575,7 +598,10 @@ export function parseOverlayCommand(x: unknown): OverlayCommand | null {
   if (typeof x !== 'object' || x === null) return null
   const c = x as Record<string, unknown>
   switch (c.type) {
-    case 'timerStart': case 'timerPause': case 'timerReset': case 'hideMessage': case 'showProp': case 'hideProp': case 'toggleProp':
+    case 'timerStart':
+      if (!idOk(c.id)) return null
+      return typeof c.startedAt === 'number' && Number.isFinite(c.startedAt) ? { type: 'timerStart', id: c.id, startedAt: c.startedAt } : { type: 'timerStart', id: c.id }
+    case 'timerPause': case 'timerReset': case 'hideMessage': case 'showProp': case 'hideProp': case 'toggleProp':
       return idOk(c.id) ? ({ type: c.type, id: c.id } as OverlayCommand) : null
     case 'showMessage': return isMessageDef(c.message) ? { type: 'showMessage', message: c.message } : null
     case 'hideAllMessages': case 'hideAll': return { type: c.type }

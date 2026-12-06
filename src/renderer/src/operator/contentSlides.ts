@@ -22,6 +22,12 @@ export function imageSlide(a: Pick<MediaAsset, 'id' | 'name'>): PresSlide {
   return { ...s, elements: s.elements.map((e) => (e.kind === 'image' ? { ...e, assetId: a.id } : e)) }
 }
 
+/** Round 44: a slide that is only a motion loop (any kind: built-in, design, imported or your own), full screen, for words to be added later or none. */
+export function motionSlide(motion: string, name: string, dim: number): PresSlide {
+  const s = newPresSlide('title', id, name)
+  return { ...s, elements: [], background: '#000000', media: { assetId: 0, kind: 'motion', motion, dim, fit: 'cover' } }
+}
+
 /** A slide that plays a video or audio file when it goes live. */
 export function playbackSlide(a: Pick<MediaAsset, 'id' | 'name'> & { type: string }): PresSlide {
   const s = newPresSlide('title', id, a.name)
@@ -77,3 +83,14 @@ export function addBlocked(target: AddTarget): string | null {
 }
 
 export type { BackgroundMedia }
+
+/** Round 45: a motion loop (any id), as a playlist item and as a presentation slide, for the right-click Add to menus. */
+export function motionTarget(motion: string, name: string): import('./AddToMenu').AddToTarget {
+  return { name, item: { type: 'slide', title: name, text: '', background: '#000000', media: { assetId: 0, kind: 'motion', motion, dim: 0, fit: 'cover' } }, slide: () => motionSlide(motion, name, 0) }
+}
+
+/** Round 45: a library file as a playlist item and a presentation slide: imported loops as loops, pictures as pictures, videos and audio as playback. */
+export function assetTarget(a: MediaAsset): import('./AddToMenu').AddToTarget {
+  if (a.category === 'motion') return motionTarget(`a-${a.id}`, a.name)
+  return { name: a.name, item: { type: 'media', assetId: a.id }, slide: () => (a.type === 'image' ? imageSlide(a) : playbackSlide(a)) }
+}

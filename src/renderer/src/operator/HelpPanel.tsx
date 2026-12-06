@@ -3,13 +3,10 @@ import { Search } from 'lucide-react'
 import { HELP_TOPICS, searchHelp } from '@shared/help'
 import { Modal, ShortcutList } from './Panels'
 import { BrandLockup } from '../components/Brand'
-import { useOperator } from './store'
 
-const btn = 'rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted'
 
 /** Help: search every feature in plain words, read how it works, take the tour, or see the keyboard shortcuts. Opens with ?. */
 export function HelpPanel() {
-  const setDialog = useOperator((s) => s.setDialog)
   const [tab, setTab] = useState<'topics' | 'keys'>('topics')
   const [query, setQuery] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
@@ -25,8 +22,7 @@ export function HelpPanel() {
         <div role="tablist" className="flex items-center gap-1 border-b border-line">
           <button role="tab" aria-selected={tab === 'topics'} className={tabCls(tab === 'topics')} onClick={() => setTab('topics')}>Help topics</button>
           <button role="tab" aria-selected={tab === 'keys'} className={tabCls(tab === 'keys')} onClick={() => setTab('keys')}>Keyboard shortcuts</button>
-          <button className={`${btn} ml-auto mb-1`} onClick={() => setDialog('tour')}>Take the Getting Started tour</button>
-          <span className="mb-1 ml-2 hidden sm:inline-flex" title="CueDeck"><BrandLockup height={22} /></span>
+          <span className="mb-1 ml-auto hidden sm:inline-flex" title="CueDeck"><BrandLockup height={22} /></span>
         </div>
         {tab === 'keys' ? <div className="overflow-auto pr-1"><ShortcutList /></div> : (
           <div className="flex min-h-0 flex-1 flex-col gap-3">

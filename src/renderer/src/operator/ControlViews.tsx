@@ -1,3 +1,4 @@
+import { create } from 'zustand'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Camera, Play, Plus, Square, Trash2 } from 'lucide-react'
 import { TRANSITIONS } from '@shared/animation'
@@ -21,8 +22,12 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'macros', label: 'Macros' }, { id: 'looks', label: 'Looks' }, { id: 'audio', label: 'Audio' }, { id: 'camera', label: 'Camera' }, { id: 'stream', label: 'Streaming' }, { id: 'network', label: 'Phone and OBS' }
 ]
 
+/** Which tab is open (the top bar's stream button opens Streaming). */
+export const useControlTab = create<{ tab: Tab; set: (t: Tab) => void }>((set) => ({ tab: 'macros', set: (tab) => set({ tab }) }))
+
 export function ControlBody() {
-  const [tab, setTab] = useState<Tab>('macros')
+  const tab = useControlTab((s) => s.tab)
+  const setTab = useControlTab((s) => s.set)
   return (
     <section aria-label="Show control" className="flex flex-col gap-3">
       <div role="tablist" className="flex gap-1 border-b border-line">

@@ -39,15 +39,25 @@ export const SCREEN_PARTS = [
   { id: 'serviceClock', label: 'Service clock and timing', group: 'Right column' },
   { id: 'upNext', label: 'Up next', group: 'Right column' },
   { id: 'monitorTools', label: 'Web page controls under the Live monitor', group: 'Right column' },
+  { id: 'stageQuick', label: 'Stage layout buttons under the Live monitor', group: 'Right column' },
   { id: 'properties', label: 'Details of the selected item', group: 'Right column' },
   { id: 'macros', label: 'Macros strip', group: 'Strips under the slides' },
   { id: 'sermon', label: 'Sermon notes strip', group: 'Strips under the slides' },
-  { id: 'camera', label: 'Camera strip', group: 'Strips under the slides' },
-  { id: 'overlays', label: 'Timers, messages and props', group: 'Strips under the slides' },
-  { id: 'chat', label: 'Phone chat', group: 'Strips under the slides' },
-  { id: 'viewerChat', label: 'Viewer chat', group: 'Strips under the slides' },
+  { id: 'camera', label: 'Camera button', group: 'Buttons beside Black screen' },
+  { id: 'overlays', label: 'Timers, messages and props button', group: 'Buttons beside Black screen' },
+  { id: 'chat', label: 'Phone chat button', group: 'Buttons beside Black screen' },
+  { id: 'viewerChat', label: 'Viewer chat button', group: 'Buttons beside Black screen' },
+  { id: 'nav:presentation', label: 'Presentations', group: 'Navigation' },
+  { id: 'nav:songs', label: 'Songs', group: 'Navigation' },
+  { id: 'nav:scripture', label: 'Bible', group: 'Navigation' },
+  { id: 'nav:media', label: 'Media library', group: 'Navigation' },
+  { id: 'nav:countdown', label: 'Countdown', group: 'Navigation' },
+  { id: 'nav:overlays', label: 'Timers & messages', group: 'Navigation' },
+  { id: 'nav:audience', label: 'Audience display', group: 'Navigation' },
+  { id: 'nav:stage', label: 'Stage display', group: 'Navigation' },
   { id: 'music', label: 'Music button in the top bar', group: 'Top bar' },
-  { id: 'notesButton', label: 'Sticky notes button in the top bar', group: 'Top bar' }
+  { id: 'notesButton', label: 'Sticky notes button in the top bar', group: 'Top bar' },
+  { id: 'remoteButton', label: 'Remote button (phone remote and OBS) in the top bar', group: 'Top bar' }
 ] as const
 export type ScreenPart = (typeof SCREEN_PARTS)[number]['id']
 export const STRIP_IDS = ['macros', 'sermon', 'camera', 'overlays', 'chat', 'viewerChat'] as const
@@ -66,12 +76,13 @@ export interface UiPrefs {
   notesShown: boolean
   media: MediaView
   compactHeader: boolean // the service / presentation header folded to one slim line
+  serviceMode: boolean // Service mode: editing is locked during worship (Prepare mode when false)
 }
 
 export const DEFAULT_UI: UiPrefs = {
   sidebarWidth: {}, sidebarCollapsed: false, railWidth: null, railCollapsed: false, pager: {},
   icons: { mode: 'theme', custom: false, colors: {} }, hidden: [], strips: [...STRIP_IDS], notes: [], notesShown: true,
-  media: { view: 'grid', sort: 'newest', folders: [] }, compactHeader: false
+  media: { view: 'grid', sort: 'newest', folders: [] }, compactHeader: false, serviceMode: false
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -115,7 +126,8 @@ export function normalizeUiPrefs(x: unknown): UiPrefs {
       sort: md.sort === 'oldest' || md.sort === 'type' || md.sort === 'name' ? md.sort : 'newest',
       folders: Array.isArray(md.folders) ? [...new Set(md.folders.filter((f): f is string => typeof f === 'string' && f.length > 0 && f.length <= 1000))].slice(0, 20) : []
     },
-    compactHeader: o.compactHeader === true
+    compactHeader: o.compactHeader === true,
+    serviceMode: o.serviceMode === true
   }
 }
 

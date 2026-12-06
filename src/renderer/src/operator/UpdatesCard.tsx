@@ -21,6 +21,20 @@ export function useUpdates(): UpdateState {
   return s
 }
 
+/** "Update now": download, then restart to install as soon as the download is done (asking first if something is on screen). */
+let installWhenReady = false
+export async function installNow(): Promise<void> {
+  const op = useOperator.getState()
+  const onAir = !!op.live.current && !op.live.black && !op.live.rehearsal
+  if (onAir && !await confirmAsk('Something is on the audience screen. Restarting closes every screen for a moment while the update installs. Restart now?')) { installWhenReady = false; return }
+  await window.api.updates.install()
+}
+export function updateNow(st: UpdateState): void {
+  if (st.status === 'ready') { void installNow(); return }
+  installWhenReady = true
+  if (st.status === 'available') void window.api.updates.download()
+}
+
 /** Settings > General > Updates: check, download, restart to install, and where releases come from. */
 export function UpdatesCard() {
   const { settings, saveSetting, live } = useOperator()
@@ -49,7 +63,8 @@ export function UpdatesCard() {
         </div>
         <div className="flex shrink-0 flex-col gap-1.5">
           {st.status === 'ready' ? <button className={`${secondary} border-ok text-ok`} onClick={() => void restart()}><RotateCw size={14} aria-hidden /> Restart and update</button>
-            : st.status === 'available' ? <button className={`${secondary} border-preview text-preview`} onClick={() => void window.api.updates.download()}><Download size={14} aria-hidden /> Download</button>
+            : st.status === 'available' ? <button className="flex items-center gap-1.5 rounded-lg bg-preview px-3 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-update-now onClick={() => updateNow(st)}><Download size={14} aria-hidden /> Update now</button>
+            : st.status === 'downloading' ? <button className={`${secondary} border-preview text-preview tabular-nums`} disabled data-update-now><Download size={14} aria-hidden /> Updating… {Math.round(st.percent)}%</button>
             : <button className={secondary} disabled={busy || st.status === 'unsupported'} onClick={() => void window.api.updates.check()}><RefreshCw size={14} aria-hidden className={st.status === 'checking' ? 'animate-spin' : ''} /> Check now</button>}
         </div>
       </div>
@@ -76,6 +91,7 @@ export function UpdateNotice() {
   const st = useUpdates()
   const [told, setTold] = useState<string | null>(null)
   useEffect(() => {
+    if (st.status === 'ready' && installWhenReady) { installWhenReady = false; void installNow(); return }
     if (st.status === 'ready' && st.version && told !== st.version) {
       setTold(st.version)
       useOperator.getState().showInfo(`CueDeck ${st.version} is ready. It installs when you close the app (or Settings › General › Restart and update).`)

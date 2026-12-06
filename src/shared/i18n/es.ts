@@ -11,7 +11,7 @@ export const es: Dict = {
   'top.settings': 'Ajustes', 'top.help': 'Ayuda y atajos',
   'top.windowWord': 'ventana',
   'live.clear': 'Salida limpia', 'live.black': 'PANTALLA NEGRA', 'live.test': 'PATRÓN DE PRUEBA', 'live.frozen': 'CONGELADO', 'live.live': 'EN VIVO',
-  'ctl.previous': 'Anterior', 'ctl.next': 'Siguiente', 'ctl.item': 'Elemento', 'ctl.goLive': 'Proyectar', 'ctl.cut': 'Corte', 'ctl.clearText': 'Ocultar texto',
+  'ctl.previous': 'Anterior', 'ctl.next': 'Siguiente', 'ctl.item': 'Elemento', 'ctl.goLive': 'Proyectar', 'ctl.endLive': 'Terminar', 'ctl.show': 'Mostrar', 'ctl.cut': 'Corte', 'ctl.clearText': 'Ocultar texto',
   'ctl.clearBackground': 'Quitar fondo', 'ctl.clearAll': 'Limpiar todo', 'ctl.freeze': 'Congelar', 'ctl.unfreeze': 'Descongelar', 'ctl.zoomIn': 'Acercar', 'ctl.zoomOut': 'Alejar',
   'ctl.resetZoom': 'Restablecer', 'ctl.transition': 'Transición', 'ctl.black': 'Pantalla negra', 'ctl.blackOn': 'Pantalla negra ACTIVA',
   'ctl.onAir': 'En vivo: diapositiva {n} de {total}', 'ctl.onAirOther': 'En vivo: una diapositiva de otra lista', 'ctl.nothingOnAir': 'Nada en vivo',
@@ -21,5 +21,5 @@ export const es: Dict = {
   'settings.title': 'Ajustes', 'settings.general': 'General', 'settings.screens': 'Pantallas', 'settings.playback': 'Reproducción', 'settings.appearance': 'Apariencia', 'settings.theme': 'Tema', 'settings.themeDark': 'Oscuro', 'settings.themeLight': 'Claro', 'settings.themeSystem': 'Según el sistema',
   'nav.groupLibrary': 'Biblioteca', 'nav.groupMedia': 'Multimedia', 'nav.groupTools': 'Herramientas',
   'settings.displays': 'Pantallas y salida', 'settings.logo': 'Logotipo y marca de agua', 'settings.ccli': 'Créditos de canciones y CCLI', 'settings.midi': 'Control MIDI', 'settings.playbackThemes': 'Reproducción y temas',
-  'mod.overlays': 'Temporizadores y mensajes', 'mod.countdown': 'Cuenta atrás', 'mod.audience': 'Pantalla del público', 'mod.stage': 'Pantalla del escenario', 'mod.motion': 'Fondos en bucle', 'mod.more': 'Más', 'top.unsaved': 'Cambios sin guardar', 'top.search': 'Buscar canciones, presentaciones, listas…', 'top.playlist': 'Elegir una lista'
+  'mod.overlays': 'Temporizadores y mensajes', 'mod.countdown': 'Cuenta atrás', 'mod.audience': 'Pantalla del público', 'mod.stage': 'Pantalla del escenario', 'mod.audienceLayout': 'Diseño de pantalla', 'mod.stageLayout': 'Diseño de escenario', 'mod.motion': 'Fondos en bucle', 'mod.more': 'Más', 'top.unsaved': 'Cambios sin guardar', 'top.search': 'Buscar canciones, presentaciones, listas…', 'top.playlist': 'Elegir una lista'
 }

@@ -1,14 +1,15 @@
 import { BrowserWindow, screen } from 'electron'
 import splashHtml from './splash.html?raw'
 import { log } from './log'
+import { appIcon } from './appIcon'
 
 /**
  * The CueDeck splash screen (brand kit: brand/splash/splash.html): a frameless window, maximized on the main display, playing the
  * logo animation while the operator window gets ready behind it. The operator window appears once it is ready and the animation has
- * had time to settle (about 3 seconds); then the splash fades away. It never waits longer than 15 seconds, so a slow start can
+ * had time to settle (about 3.6 seconds, when the footer has faded in); then the splash fades away. It never waits longer than 15 seconds, so a slow start can
  * never hide the app. No script runs in it: the animation is CSS only.
  */
-export const SPLASH_MIN_MS = 3200
+export const SPLASH_MIN_MS = 3600
 export const SPLASH_MAX_MS = 15000
 
 export class Splash {
@@ -21,7 +22,7 @@ export class Splash {
     const area = screen.getPrimaryDisplay().workArea
     const win = new BrowserWindow({
       x: area.x, y: area.y, width: area.width, height: area.height,
-      frame: false, show: false, resizable: false, movable: false, minimizable: false, maximizable: true, fullscreenable: false,
+      icon: appIcon(), frame: false, show: false, resizable: false, movable: false, minimizable: false, maximizable: true, fullscreenable: false,
       backgroundColor: '#0f141c', title: 'CueDeck', skipTaskbar: false, hasShadow: false,
       webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }
     })

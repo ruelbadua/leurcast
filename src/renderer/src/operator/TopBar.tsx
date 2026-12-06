@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, TriangleAlert, Undo2, Tv } from 'lucide-react'
+import { ServiceModeSwitch, useServiceMode } from './serviceMode'
+import { FloatingMenu, MenuIcon, menuItem, type MenuAnchor } from './FloatingMenu'
+import { useUpdates } from './UpdatesCard'
+import { openSettingsAt } from './SettingsDialog'
+import { BookOpen, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone } from 'lucide-react'
 import { sectionsOf } from '@shared/organize'
 import type { MediaAsset, PresentationSummary, SongSummary } from '@shared/types'
 import { formatReference, parseReference } from '@shared/bibleRef'
@@ -14,6 +18,12 @@ import { openMode, openPlaylistView } from './navigation'
 import { rowOverflows, useFit } from './useFit'
 import { usePresentations } from './presentationStore'
 import { BrandIcon, BrandLockup } from '../components/Brand'
+import { useAppInfo } from './ApplicationPages'
+import { versionLabel } from '@shared/appInfo'
+import { useControl } from './controlStore'
+import { isActive } from '@shared/stream'
+import { confirmAsk } from './confirm'
+import { useControlTab } from './ControlViews'
 import { useOperator } from './store'
 
 /** Saved, Saving or Unsaved changes, so the operator always knows whether leaving now would lose work. */
@@ -26,7 +36,67 @@ function SaveStatus({ compact = false }: { compact?: boolean }) {
     saving: { text: t('top.saving'), cls: 'text-muted', icon: <Loader2 size={13} className="animate-spin" aria-hidden /> },
     error: { text: t('top.saveFailed'), cls: 'text-live', icon: <TriangleAlert size={13} aria-hidden /> }
   }[status]
-  return <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs ${map.cls}`} role="status" aria-live="polite" title={map.text} aria-label={map.text}>{map.icon}{!compact && map.text}</span>
+  // Saved: just the check (its words are in the tooltip). Unsaved, saving or a failed save still say so in words.
+  return <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs ${map.cls}`} role="status" aria-live="polite" title={map.text} aria-label={map.text} data-save-status={status}>{map.icon}{!compact && status !== 'saved' && map.text}</span>
+}
+
+/** "Update available" next to the version while a newer release is out (or downloading, or ready): opens Settings > Application. */
+function UpdateLink() {
+  const st = useUpdates()
+  if (st.status !== 'available' && st.status !== 'downloading' && st.status !== 'ready') return null
+  const text = st.status === 'downloading' ? `Updating ${Math.round(st.percent)}%` : st.status === 'ready' ? 'Update ready' : 'Update available'
+  return (
+    <button onClick={() => openSettingsAt('application')} data-update-link title={`CueDeck ${st.version} is out. Open Settings › Application to update.`}
+      className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-ok underline-offset-2 hover:underline">
+      <Sparkles size={13} aria-hidden /> {text}
+    </button>
+  )
+}
+
+/** The gear: Settings, Backup & import, and Application (version and updates), in one menu. */
+function AppMenu({ className, label }: { className: string; label: string }) {
+  const setDialog = useOperator((s) => s.setDialog)
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
+  const item = (text: string, Icon: typeof HelpCircle, run: () => void, hint: string) => (
+    <button role="menuitem" className={menuItem} title={hint} onClick={() => { setAnchor(null); run() }}><MenuIcon><Icon size={14} aria-hidden /></MenuIcon> {text}</button>
+  )
+  return (
+    <>
+      <button data-app-menu aria-label={label} title={label} aria-haspopup="menu" aria-expanded={!!anchor} className={className}
+        onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><SettingsIcon size={16} /></button>
+      {anchor && (
+        <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Settings" width={260}>
+          {item('Settings…', SettingsIcon, () => setDialog('settings'), 'Screens, look, live, MIDI and more')}
+          {item('Backup & import…', FolderInput, () => openSettingsAt('data'), 'Back up everything, restore, or bring in songs and slides')}
+          {item('Application and updates…', Info, () => openSettingsAt('application'), 'Version, updates, storage and diagnostics')}
+        </FloatingMenu>
+      )}
+    </>
+  )
+}
+
+/** The one place for help: Help topics, Keyboard shortcuts, the tour, the setup checklist and what is new. */
+function HelpMenu({ className, label }: { className: string; label: string }) {
+  const setDialog = useOperator((s) => s.setDialog)
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
+  const item = (text: string, Icon: typeof HelpCircle, run: () => void, hint: string) => (
+    <button role="menuitem" className={menuItem} title={hint} onClick={() => { setAnchor(null); run() }}><MenuIcon><Icon size={14} aria-hidden /></MenuIcon> {text}</button>
+  )
+  return (
+    <>
+      <button data-tour="help" data-help-menu aria-label={label} title={`${label} (?)`} aria-haspopup="menu" aria-expanded={!!anchor} className={className}
+        onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><HelpCircle size={16} /></button>
+      {anchor && (
+        <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Help" width={260}>
+          {item('Help topics', BookOpen, () => setDialog('help'), 'Search every topic (?)')}
+          {item('Keyboard shortcuts', Keyboard, () => setDialog('shortcuts'), 'See and change the keys')}
+          {item('Getting started tour', Sparkles, () => setDialog('tour'), 'A one-minute tour of a service')}
+          {item('Setup checklist', ListChecks, () => setDialog('checklist'), 'Screens, stream, sound, chat and backup')}
+          {item('What’s new and updates', Info, () => openSettingsAt('application'), 'Settings › Application')}
+        </FloatingMenu>
+      )}
+    </>
+  )
 }
 
 interface Hit { kind: 'song' | 'presentation' | 'playlist' | 'bible' | 'media'; id: number; title: string; detail: string; ref?: string }
@@ -169,6 +239,66 @@ function LiveBadge({ compact = false }: { compact?: boolean }) {
   )
 }
 
+/**
+ * Remote (round 41): one click opens Macros, audio, streaming on its Phone and OBS tab: the phone remote's QR code and
+ * PIN, remote users, the stage display QR code for tablets and the OBS / vMix addresses. A dot shows phones or tablets
+ * connected right now.
+ */
+function RemoteButton({ compact = false }: { compact?: boolean }) {
+  const info = useControl((s) => s.network)
+  const tab = useControlTab((s) => s.tab)
+  const mode = useOperator((s) => s.mode)
+  const open = mode === 'control' && tab === 'network'
+  const n = info ? info.sessions + (info.stageClients ?? 0) : 0
+  useEffect(() => { void useControl.getState().refreshNetwork(); const t = setInterval(() => void useControl.getState().refreshNetwork(), 15000); return () => clearInterval(t) }, [])
+  return (
+    <button data-remote-button aria-pressed={open} aria-label="Remote: phone remote and OBS"
+      title={`Phone remote, stage tablets and OBS / vMix addresses${n ? ` (${n} connected)` : ''}`}
+      onClick={() => { useControlTab.getState().set('network'); void openMode('control') }}
+      className={`${compact ? `${chip} px-2.5` : chip} ${open ? 'border-preview bg-preview/15 text-ink' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
+      <span className="relative" aria-hidden><Smartphone size={14} />{n > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-ok ring-2 ring-panel" />}</span>
+      {!compact && <span>Remote</span>}
+    </button>
+  )
+}
+
+/**
+ * The stream at a glance, and its one button: Start stream; while streaming it turns into a pulsing Stop stream with the
+ * running time. (Go Live and End Live belong to the audience screen, in the control bar: one word, one meaning.) Reconnecting shows in amber; a problem opens the Streaming tab, where the reason is.
+ */
+function StreamButton({ compact = false }: { compact?: boolean }) {
+  const stream = useControl((s) => s.stream)
+  const { streamStart, streamStop } = useControl.getState()
+  const [now, setNow] = useState(Date.now())
+  const live = stream.state === 'live', active = isActive(stream)
+  useEffect(() => { if (!live) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [live])
+  const time = live && stream.startedAt ? clockOf(now - stream.startedAt) : ''
+  const openStreaming = () => { void openMode('control'); useControlTab.getState().set('stream') }
+  const click = async () => {
+    if (stream.state === 'error') { openStreaming(); return }
+    if (!active) { await streamStart(); if (useControl.getState().stream.state === 'error') openStreaming(); return }
+    if (await confirmAsk('Stop the live stream? Viewers will see it end.', { title: 'Stop stream', ok: 'Stop stream', danger: true })) await streamStop()
+  }
+  const cls = live ? 'border-live bg-live text-white shadow-[0_0_0_3px_rgb(var(--c-live)/0.25)] hover:brightness-110'
+    : stream.state === 'reconnecting' || stream.state === 'starting' ? 'border-warn bg-warn/15 text-warn'
+      : stream.state === 'error' ? 'border-live text-live hover:bg-live/10' : 'border-line text-ink hover:border-live hover:text-live'
+  const label = live ? 'Stop stream' : stream.state === 'starting' ? 'Starting…' : stream.state === 'reconnecting' ? 'Reconnecting…' : stream.state === 'stopping' ? 'Stopping…' : stream.state === 'error' ? 'Stream problem' : 'Start stream'
+  const title = live ? `Streaming for ${time}. Click to stop the stream.` : stream.state === 'error' ? `${stream.message ?? 'The stream stopped.'} Click to see why.` : stream.state === 'reconnecting' ? 'The connection dropped; CueDeck is reconnecting by itself.' : 'Start streaming (set up under Macros, audio, streaming > Streaming)'
+  return (
+    <button data-stream-button={stream.state} aria-label={label} title={title} disabled={stream.state === 'stopping'} onClick={() => void click()}
+      className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border py-1.5 text-xs font-bold tracking-wide transition-all duration-200 ${compact ? 'px-2.5' : 'px-3'} ${cls}`}>
+      <span className="relative flex h-2.5 w-2.5" aria-hidden>
+        {live && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-70" />}
+        <Radio size={12} className={live ? 'hidden' : ''} />
+        {live && <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />}
+      </span>
+      {!compact && <span>{label}</span>}
+      {live && <span className="tabular-nums font-semibold opacity-90">{time}</span>}
+    </button>
+  )
+}
+const clockOf = (ms: number): string => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600); return `${h ? `${h}:` : ''}${String(Math.floor((s % 3600) / 60)).padStart(h ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}` }
+
 /** The header overflows when it, or its shrinking left part (search and picker at their narrowest), no longer fits. */
 const headerOverflows = (el: HTMLElement): boolean => {
   if (rowOverflows(el)) return true
@@ -177,51 +307,56 @@ const headerOverflows = (el: HTMLElement): boolean => {
 }
 
 /**
- * The top bar. When there is not room for every label, it steps down in order: church name and the Import / Export label go first,
- * then the screen buttons become icons, then Rehearsal, the music title and the save text, then the Live badge and the narrowest
- * search and picker. Every icon-only button keeps its tooltip and accessible name.
+ * The top bar. When there is not room for every label, it steps down one small step at a time (round 42; the old steps dropped the
+ * logo and five labels at once, leaving a wide empty gap): the screen buttons become icons, then Notes and Remote, then Music,
+ * then Rehearsal, then the stream label with the mode and save text, then the logo becomes the icon, and last the Live badge and
+ * the narrowest search and picker. Every icon-only button keeps its tooltip and accessible name.
  */
 export function TopBar() {
   const t = useT()
-  const { settings, audience, toggleAudience, setDialog, mode, song, canUndo, canRedo, undoSong, redoSong, displays, setAudienceFullscreen, stage, toggleStage, setStageFullscreen, output2, toggleOutput2, setOutput2Fullscreen, live, setRehearsal } = useOperator()
+  const serviceMode = useServiceMode()
+  const { settings, audience, toggleAudience, mode, song, canUndo, canRedo, undoSong, redoSong, displays, setAudienceFullscreen, stage, toggleStage, setStageFullscreen, output2, toggleOutput2, setOutput2Fullscreen, live, setRehearsal } = useOperator()
   const hidden = useUi().hidden
   const perfMeter = useOperator((s) => s.settings.performance?.meter)
   const presUndo = usePresentations((s) => s.canUndo)
   const presRedo = usePresentations((s) => s.canRedo)
   const bar = useRef<HTMLElement>(null)
-  const fit = useFit(bar, 4, headerOverflows, `${settings.churchName}|${settings.uiScale}|${settings.language}`)
+  const fit = useFit(bar, 7, headerOverflows, `${settings.churchName}|${settings.uiScale}|${settings.language}`)
   const editing = (mode === 'songs' && !!song) || mode === 'presentations'
   const undoOn = mode === 'presentations' ? presUndo : canUndo
   const redoOn = mode === 'presentations' ? presRedo : canRedo
   const icon = 'shrink-0 rounded-lg p-2 text-muted hover:bg-raised hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent'
   const audienceText = !audience.open ? t('top.audienceOff') : audience.mode === 'fullscreen' ? t('top.audienceOn', { name: audience.displayLabel ?? '' }) : t('top.audienceWindow')
   const stageText = stage.open ? t('top.stageOn', { name: stage.mode === 'fullscreen' ? stage.displayLabel ?? '' : t('top.windowWord') }) : t('top.stageOff')
-  const screenChip = fit >= 2 ? `${chip} px-2.5` : chip
+  const screenChip = fit >= 1 ? `${chip} px-2.5` : chip
+  const appInfo = useAppInfo()
   return (
     <header ref={bar} className="col-span-full flex min-w-0 items-center gap-3 border-b border-line bg-panel px-4">
       <div data-fit="left" className="flex min-w-0 flex-1 items-center gap-3">
         <div className="flex shrink-0 items-center gap-2.5">
-          {/* The CueDeck logo (its words follow the light or dark theme); the church's name sits under it while there is room. */}
-          <span className="flex flex-col justify-center gap-0.5 leading-tight" title={settings.churchName ? `CueDeck · ${settings.churchName}` : 'CueDeck'} data-brand>
-            {fit >= 3 ? <BrandIcon size={26} /> : <BrandLockup height={fit === 0 && settings.churchName ? 20 : 26} />}
-            {fit === 0 && settings.churchName && <span className="max-w-[160px] truncate pl-[1px] text-[11px] text-muted">{settings.churchName}</span>}
+          {/* The CueDeck logo at its full size, with the version beside it on the same line (the church's name is in the tooltip). */}
+          <span className="flex items-center gap-2 leading-none" title={`CueDeck ${versionLabel(appInfo?.version ?? '')}${settings.churchName ? ` · ${settings.churchName}` : ''}`} data-brand>
+            {fit >= 6 ? <BrandIcon size={26} /> : <BrandLockup height={26} />}
+            <span className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-muted" data-version>{versionLabel(appInfo?.version ?? '')}</span>
           </span>
+          <UpdateLink />
         </div>
-        <SaveStatus compact={fit >= 3} />
-        <GlobalSearch compact={fit >= 4} />
-        <PlaylistPicker compact={fit >= 4} />
+        <ServiceModeSwitch compact={fit >= 5} />
+        <SaveStatus compact={fit >= 5} />
+        <GlobalSearch compact={fit >= 7} />
+        <PlaylistPicker compact={fit >= 7} />
       </div>
       <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Screens">
         <button data-tour="audience" aria-pressed={audience.open} aria-label={t('mod.audience')} onClick={() => void toggleAudience()} title={`${audienceText}. Click to ${audience.open ? 'close' : 'open'} the audience screen.`}
           className={`${screenChip} ${audience.open ? 'border-ok bg-ok/15 text-ok' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
-          <Monitor size={14} aria-hidden />{fit < 2 && <span>{t('mod.audience')}</span>}
+          <Monitor size={14} aria-hidden />{fit < 1 && <span>{t('mod.audience')}</span>}
         </button>
         {audience.open && displays.length > 1 && (
           <button onClick={() => void setAudienceFullscreen(audience.mode !== 'fullscreen')} title={audience.mode === 'fullscreen' ? t('top.exitFullscreen') : t('top.returnFullscreen')} className={icon} aria-label={audience.mode === 'fullscreen' ? t('top.exitFullscreen') : t('top.returnFullscreen')}><Tv size={15} /></button>
         )}
         <button aria-pressed={stage.open} aria-label={t('mod.stage')} onClick={() => void toggleStage()} title={`${stageText}. Click to ${stage.open ? 'close' : 'open'} the stage screen.`}
           className={`${screenChip} ${stage.open ? 'border-ok bg-ok/15 text-ok' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
-          <Tv size={14} aria-hidden />{fit < 2 && <span>{t('mod.stage')}</span>}
+          <Tv size={14} aria-hidden />{fit < 1 && <span>{t('mod.stage')}</span>}
         </button>
         {stage.open && displays.length > 1 && (
           <button onClick={() => void setStageFullscreen(stage.mode !== 'fullscreen')} title={stage.mode === 'fullscreen' ? t('top.stageExitFull') : t('top.stageFull')} className={icon} aria-label={stage.mode === 'fullscreen' ? t('top.stageExitFull') : t('top.stageFull')}><Monitor size={15} /></button>
@@ -229,7 +364,7 @@ export function TopBar() {
         <button aria-pressed={output2.open} aria-label="Screen 2" onClick={() => void toggleOutput2()}
           title={output2.open ? `Second screen: ${output2.mode === 'fullscreen' ? output2.displayLabel ?? '' : 'in a window'}${output2.warning ? ` — ${output2.warning}` : ''}. Click to close it.` : 'Second screen (another projector, lobby or overflow room). Click to open it. Choose its display and look in Settings → Displays & Output.'}
           className={`${screenChip} ${output2.open ? (output2.warning ? 'border-warn bg-warn/15 text-warn' : 'border-ok bg-ok/15 text-ok') : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
-          <MonitorSmartphone size={14} aria-hidden />{fit < 2 && <span>Screen 2</span>}
+          <MonitorSmartphone size={14} aria-hidden />{fit < 1 && <span>Screen 2</span>}
         </button>
         {output2.open && displays.length > 1 && (
           <button onClick={() => void setOutput2Fullscreen(output2.mode !== 'fullscreen')} title={output2.mode === 'fullscreen' ? 'Take the second screen out of full screen' : 'Put the second screen back in full screen'} className={icon} aria-label={output2.mode === 'fullscreen' ? 'Second screen: leave full screen' : 'Second screen: full screen'}><Tv size={15} /></button>
@@ -237,20 +372,22 @@ export function TopBar() {
         {perfMeter && <PerfMeter />}
         {!hidden.includes('notesButton') && <NotesButton compact={fit >= 2} />}
         {!hidden.includes('music') && <AudioWidget compact={fit >= 3} />}
+        {!hidden.includes('remoteButton') && <RemoteButton compact={fit >= 2} />}
         <button data-tour="rehearsal" aria-pressed={live.rehearsal} aria-label={live.rehearsal ? t('top.rehearsalOn') : t('top.rehearsal')} onClick={() => setRehearsal(!live.rehearsal)}
           title="Rehearsal: practise with slides, black and clear while the audience, stage and browser screens stay as they are"
-          className={`${fit >= 3 ? `${chip} px-2.5` : chip} ${live.rehearsal ? 'border-warn bg-warn/20 text-warn' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
-          <Eye size={14} aria-hidden />{fit < 3 && <span>{live.rehearsal ? t('top.rehearsalOn') : t('top.rehearsal')}</span>}
+          className={`${fit >= 4 ? `${chip} px-2.5` : chip} ${live.rehearsal ? 'border-warn bg-warn/20 text-warn' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
+          <Eye size={14} aria-hidden />{fit < 4 && <span>{live.rehearsal ? t('top.rehearsalOn') : t('top.rehearsal')}</span>}
         </button>
       </div>
       <div className="flex shrink-0 items-center justify-end gap-1">
-        <LiveBadge compact={fit >= 4} />
+        <StreamButton compact={fit >= 5} />
+        <LiveBadge compact={fit >= 7} />
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <button aria-label={t('top.undo')} title={`${t('top.undo')} (Ctrl+Z)`} disabled={!editing || !undoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().undo() : undoSong())} className={icon}><Undo2 size={16} /></button>
-        <button aria-label={t('top.redo')} title={`${t('top.redo')} (Ctrl+Shift+Z)`} disabled={!editing || !redoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().redo() : redoSong())} className={icon}><Redo2 size={16} /></button>
-        <button aria-label={t('top.transfer')} title={t('top.transfer')} onClick={() => setDialog('transfer')} className={`${icon} flex items-center gap-1.5`}><FolderInput size={16} />{fit === 0 && <span className="whitespace-nowrap text-xs">Import / Export</span>}</button>
-        <button aria-label={t('top.settings')} title={t('top.settings')} onClick={() => setDialog('settings')} className={icon}><SettingsIcon size={16} /></button>
-        <button data-tour="help" aria-label={t('top.help')} title={t('top.help')} onClick={() => setDialog('help')} className={icon}><HelpCircle size={16} /></button>
+        {!serviceMode && <button aria-label={t('top.undo')} title={`${t('top.undo')} (Ctrl+Z)`} disabled={!editing || !undoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().undo() : undoSong())} className={icon}><Undo2 size={16} /></button>}
+        {!serviceMode && <button aria-label={t('top.redo')} title={`${t('top.redo')} (Ctrl+Shift+Z)`} disabled={!editing || !redoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().redo() : redoSong())} className={icon}><Redo2 size={16} /></button>}
+        <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />
+        <AppMenu className={icon} label={t('top.settings')} />
+        <HelpMenu className={icon} label={t('top.help')} />
       </div>
     </header>
   )

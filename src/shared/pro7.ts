@@ -1,6 +1,6 @@
 /**
- * ProPresenter 7 songs (.pro). The file is a protocol-buffers message (rv.data.Presentation); the words of each text box are RTF.
- * This reads only what a song needs, by the field numbers of the published ProPresenter 7 schema:
+ * Songs in the .pro format. The file is a protocol-buffers message (rv.data.Presentation); the words of each text box are RTF.
+ * This reads only what a song needs, by the field numbers of the published .pro song schema:
  *   Presentation: 3 name, 10 selected arrangement, 11 arrangements, 12 cue groups, 13 cues, 14 CCLI
  *   CueGroup: 1 group { 1 uuid, 2 name }, 2 cue uuids      Cue: 1 uuid, then the slide somewhere inside (text boxes hold RTF)
  *   Arrangement: 1 uuid, 2 name, 3 group uuids             UUID: 1 string
@@ -71,10 +71,10 @@ function rtfTexts(b: Uint8Array, depth = 0, out: string[] = []): string[] {
   return out
 }
 
-/** A ProPresenter 7 song as the same text the other importers make: `[Verse 1]` headings, blank lines between slides. */
+/** A song from a .pro file as the same text the other importers make: `[Verse 1]` headings, blank lines between slides. */
 export function parsePro7(bytes: Uint8Array, fileTitle: string, maxLines = 4): ForeignSong {
   const top = readMessage(bytes)
-  if (!top || !top.length) throw new Error('This is not a ProPresenter 7 file.')
+  if (!top || !top.length) throw new Error('This is not a .pro song file.')
   const warnings: string[] = []
   // Cues (slides) by id, with their words.
   const cueText = new Map<string, string>()
@@ -111,7 +111,7 @@ export function parsePro7(bytes: Uint8Array, fileTitle: string, maxLines = 4): F
   let lyrics = parts.join('\n\n')
   if (!lyrics.trim()) {
     const loose = rtfTexts(bytes)
-    if (!loose.length) throw new Error('No words were found in this ProPresenter 7 file.')
+    if (!loose.length) throw new Error('No words were found in this .pro song file.')
     lyrics = loose.join('\n\n')
     warnings.push('The slide groups could not be read, so the words come in file order without section names. Check them before importing.')
   } else if (blank) warnings.push(`${blank} slide${blank === 1 ? ' has' : 's have'} no words (pictures or blank slides) and ${blank === 1 ? 'was' : 'were'} left out.`)

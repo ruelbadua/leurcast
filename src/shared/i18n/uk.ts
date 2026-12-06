@@ -11,7 +11,7 @@ export const uk: Dict = {
   'top.settings': 'Налаштування', 'top.help': 'Довідка та гарячі клавіші',
   'top.windowWord': 'вікно',
   'live.clear': 'Вивід порожній', 'live.black': 'ЧОРНИЙ ЕКРАН', 'live.test': 'ТЕСТОВА ТАБЛИЦЯ', 'live.frozen': 'ЗАМОРОЖЕНО', 'live.live': 'В ЕФІРІ',
-  'ctl.previous': 'Назад', 'ctl.next': 'Далі', 'ctl.item': 'Пункт', 'ctl.goLive': 'В ефір', 'ctl.cut': 'Без переходу', 'ctl.clearText': 'Сховати текст',
+  'ctl.previous': 'Назад', 'ctl.next': 'Далі', 'ctl.item': 'Пункт', 'ctl.goLive': 'В ефір', 'ctl.endLive': 'Завершити', 'ctl.show': 'Показати', 'ctl.cut': 'Без переходу', 'ctl.clearText': 'Сховати текст',
   'ctl.clearBackground': 'Прибрати фон', 'ctl.clearAll': 'Очистити все', 'ctl.freeze': 'Заморозити', 'ctl.unfreeze': 'Розморозити', 'ctl.zoomIn': 'Збільшити', 'ctl.zoomOut': 'Зменшити',
   'ctl.resetZoom': 'Скинути', 'ctl.transition': 'Перехід', 'ctl.black': 'Чорний екран', 'ctl.blackOn': 'Чорний екран УВІМК.',
   'ctl.onAir': 'В ефірі: слайд {n} з {total}', 'ctl.onAirOther': 'В ефірі: слайд з іншого списку', 'ctl.nothingOnAir': 'В ефірі нічого немає',
@@ -21,5 +21,5 @@ export const uk: Dict = {
   'settings.title': 'Налаштування', 'settings.general': 'Загальні', 'settings.screens': 'Екрани', 'settings.playback': 'Відтворення', 'settings.appearance': 'Вигляд', 'settings.theme': 'Тема', 'settings.themeDark': 'Темна', 'settings.themeLight': 'Світла', 'settings.themeSystem': 'Як у системі',
   'nav.groupLibrary': 'Бібліотека', 'nav.groupMedia': 'Медіа', 'nav.groupTools': 'Інструменти',
   'settings.displays': 'Екрани та вивід', 'settings.logo': 'Логотип і водяний знак', 'settings.ccli': 'Авторство пісень і CCLI', 'settings.midi': 'Керування MIDI', 'settings.playbackThemes': 'Відтворення й теми',
-  'mod.overlays': 'Таймери й повідомлення', 'mod.countdown': 'Зворотний відлік', 'mod.audience': 'Екран для залу', 'mod.stage': 'Екран для сцени', 'mod.motion': 'Анімовані фони', 'mod.more': 'Ще', 'top.unsaved': 'Незбережені зміни', 'top.search': 'Пошук пісень, презентацій, списків…', 'top.playlist': 'Оберіть список'
+  'mod.overlays': 'Таймери й повідомлення', 'mod.countdown': 'Зворотний відлік', 'mod.audience': 'Екран для залу', 'mod.stage': 'Екран для сцени', 'mod.audienceLayout': 'Макет екрана', 'mod.stageLayout': 'Макет сцени', 'mod.motion': 'Анімовані фони', 'mod.more': 'Ще', 'top.unsaved': 'Незбережені зміни', 'top.search': 'Пошук пісень, презентацій, списків…', 'top.playlist': 'Оберіть список'
 }

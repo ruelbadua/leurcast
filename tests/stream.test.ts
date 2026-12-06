@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { outputArgs, isTeeSafe,
-  DEFAULT_STREAM, FramePacer, STREAM_PRESETS, backoffMs, buildFfmpegArgs, classifyFailure, destinationUrl, initialStream, isActive, isStreamSettings,
+  DEFAULT_STREAM, FramePacer, MAX_RECONNECTS, STREAM_PRESETS, backoffMs, buildFfmpegArgs, classifyFailure, destinationUrl, initialStream, isActive, isStreamSettings,
   isValidIngestUrl, isValidStreamKey, parseDshowAudioDevices, parseProgress, redactKey, reduceStream, type StreamStatus
 } from '../src/shared/stream'
 
@@ -54,8 +54,8 @@ describe('ffmpeg command', () => {
     expect(args).toContain('-g'); expect(args[args.indexOf('-g') + 1]).toBe('60')
     expect(args[args.indexOf('-b:v') + 1]).toBe('3000k')
     expect(args[args.indexOf('-maxrate') + 1]).toBe('3000k')
-    expect(args[args.indexOf('-bufsize') + 1]).toBe('6000k')
-    expect(args.slice(-3)).toEqual(['-f', 'flv', 'rtmp://a.rtmp.youtube.com/live2/SECRET'])
+    expect(args[args.indexOf('-bufsize') + 1]).toBe('3000k')  // one second of buffer, as OBS uses: less delay, the same quality at a constant rate
+    expect(args.slice(-3)).toEqual(['-f', 'flv', 'rtmps://a.rtmps.youtube.com:443/live2/SECRET'])
     expect(args.filter((a) => a.includes('SECRET'))).toHaveLength(1)
   })
   it('hardware encoders swap the video codec', () => {
@@ -106,8 +106,8 @@ describe('progress and failures', () => {
     expect(redactKey('Opening rtmp://a/live2/SECRET-KEY failed', 'SECRET-KEY')).not.toContain('SECRET-KEY')
     expect(redactKey('Opening rtmps://live-api-s.facebook.com:443/rtmp/FB-1234?s=1 failed', '')).not.toContain('FB-1234')
   })
-  it('backoff doubles to a ceiling', () => {
-    expect([1, 2, 3, 4, 5, 9].map(backoffMs)).toEqual([2000, 4000, 8000, 16000, 30000, 30000])
+  it('reconnects quickly: 1, 2, 3, then every 4 seconds', () => {
+    expect([1, 2, 3, 4, 5, 9].map(backoffMs)).toEqual([1000, 2000, 3000, 4000, 4000, 4000])
   })
 })
 
@@ -125,13 +125,16 @@ describe('stream status', () => {
   })
   it('a dropped connection retries with backoff and keeps the original start time', () => {
     const s = run([{ type: 'start' }, frame, { type: 'exit', stderr: 'Connection reset by peer', stopping: false }])
-    expect(s).toMatchObject({ state: 'reconnecting', attempt: 1, retryInMs: 2000, startedAt: 1000 })
+    expect(s).toMatchObject({ state: 'reconnecting', attempt: 1, retryInMs: 1000, startedAt: 1000 })
     const back = reduceStream(s, { ...frame, now: 9000 })
     expect(back).toMatchObject({ state: 'live', attempt: 0, startedAt: 1000 })
   })
-  it('gives up after five reconnects', () => {
+  it('keeps trying for about ten minutes before giving up', () => {
     let s = run([{ type: 'start' }])
-    for (let i = 0; i < 5; i++) s = reduceStream(s, { type: 'exit', stderr: 'Connection reset', stopping: false })
+    let waited = 0
+    for (let i = 0; i < MAX_RECONNECTS; i++) { s = reduceStream(s, { type: 'exit', stderr: 'Connection reset', stopping: false }); waited += s.retryInMs ?? 0 }
+    expect(waited).toBeGreaterThan(9 * 60_000)
+    expect(waited).toBeLessThan(11 * 60_000)
     expect(s.state).toBe('reconnecting')
     s = reduceStream(s, { type: 'exit', stderr: 'Connection reset', stopping: false })
     expect(s.state).toBe('error')
@@ -157,16 +160,26 @@ describe('stream status', () => {
 })
 
 describe('frame pacer', () => {
-  it('sends the latest frame at a fixed rate, repeating it when the page is static, and skips when the encoder is busy', () => {
+  it('sends each new frame as it is painted (no second clock), repeats a still picture every 100 ms, and skips when the encoder is busy', () => {
     let tick: () => void = () => {}
+    const later: { fn: () => void; ms: number }[] = []
     const written: number[] = []
     let ready = true
-    const p = new FramePacer(30, (f) => { if (!ready) return false; written.push(f[0]); return true }, (fn) => { tick = fn; return 1 as never }, () => {})
+    let now = 0
+    const p = new FramePacer(30, (f) => { if (!ready) return false; written.push(f[0]); return true }, (fn) => { tick = fn; return 1 as never }, () => {}, 100, () => now,
+      (fn, ms) => { later.push({ fn, ms }); return later.length as never }, () => {})
     p.start()
     tick(); expect(written).toEqual([]) // nothing painted yet
-    p.push(new Uint8Array([1])); tick(); tick(); expect(written).toEqual([1, 1])
-    p.push(new Uint8Array([2])); ready = false; tick(); expect(p.skipped).toBe(1)
-    ready = true; tick(); expect(written).toEqual([1, 1, 2])
+    p.push(new Uint8Array([1])); expect(written).toEqual([1]) // a new frame goes out at once, not on the next tick
+    tick(); tick(); expect(written).toEqual([1]) // unchanged: not sent again so soon
+    now = 100; tick(); expect(written).toEqual([1, 1]) // …but repeated every 100 ms, which ffmpeg fills to the full rate
+    // A frame that arrives too soon after the last one waits for the rest of the 0.6-frame gap (never two in one frame slot).
+    now = 105; p.push(new Uint8Array([2])); expect(written).toEqual([1, 1]); expect(later.at(-1)!.ms).toBe(15)
+    p.push(new Uint8Array([3])) // a newer frame replaces the waiting one; still one timer
+    expect(later).toHaveLength(1)
+    now = 120; later[0].fn(); expect(written).toEqual([1, 1, 3])
+    now = 200; ready = false; p.push(new Uint8Array([4])); expect(p.skipped).toBe(1)
+    ready = true; tick(); expect(written).toEqual([1, 1, 3, 4]) // the busy frame is retried
     p.stop(); expect(p.running).toBe(false)
   })
 })
@@ -187,7 +200,7 @@ describe('several destinations and SRT', () => {
   })
   it('uses tee for several, the main one aborting and extras ignored on failure', () => {
     const a = buildFfmpegArgs(DEFAULT_STREAM, 'K1', 'linux', [{ url: 'rtmps://b/app', key: 'K2' }, { url: 'srt://c:9000', key: '' }])
-    expect(a.slice(-5)).toEqual(['-flags', '+global_header', '-f', 'tee', '[f=flv:onfail=abort]rtmp://a.rtmp.youtube.com/live2/K1|[f=flv:onfail=ignore]rtmps://b/app/K2|[f=mpegts:onfail=ignore]srt://c:9000'])
+    expect(a.slice(-5)).toEqual(['-flags', '+global_header', '-f', 'tee', '[f=flv:onfail=abort]rtmps://a.rtmps.youtube.com:443/live2/K1|[f=flv:onfail=ignore]rtmps://b/app/K2|[f=mpegts:onfail=ignore]srt://c:9000'])
     expect(isTeeSafe('abc')).toBe(true)
     expect(isTeeSafe('a|b')).toBe(false)
   })

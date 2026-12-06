@@ -1,3 +1,4 @@
+import { ASSET_ID, SVG_MOTIONS, USER_ID } from './motionDesigns'
 /**
  * Built-in motion loops: moving backgrounds drawn by the app itself (no video files), so they cost nothing to ship,
  * look sharp at any resolution, never stutter on a slow computer, and loop forever without a visible seam.
@@ -54,7 +55,13 @@ export const MOTION_LOOPS: MotionLoop[] = [
   { id: 'easter-sunrise', name: 'Easter Sunrise', mood: 'Resurrection', base: ['#1e1b4b', '#f59e0b', 175], effect: 'rays', effectColor: '#fff7d6', blobs: [b('#fde68a', 60, 50, 95, 'pulse', 10, 0, 0.75), b('#fb7185', 60, 15, 70, 'drift2', 34, 0, 0.5), b('#a78bfa', 55, 85, 25, 'drift1', 40, 0, 0.45)] }
 ]
 
-export const isMotionId = (x: unknown): x is string => typeof x === 'string' && MOTION_LOOPS.some((m) => m.id === x)
+/** A loop drawn from layers (the list above). */
+export const isLayerLoopId = (x: unknown): x is string => typeof x === 'string' && MOTION_LOOPS.some((m) => m.id === x)
+/**
+ * Round 44: any motion loop id: a layered loop, a built-in motion design (svg-…), an imported loop (a-<asset>) or one of the
+ * operator's own designs (u-…). Whether an imported file or own design still exists is checked where it is drawn (it falls back).
+ */
+export const isMotionId = (x: unknown): x is string => typeof x === 'string' && (isLayerLoopId(x) || SVG_MOTIONS.some((m) => m.id === x) || ASSET_ID.test(x) || USER_ID.test(x))
 export const motionLoop = (id: string): MotionLoop | undefined => MOTION_LOOPS.find((m) => m.id === id)
 
 /** Keyframes shared by every loop. Each one returns to where it started, so the loop never jumps. */
@@ -74,6 +81,7 @@ export const MOTION_CSS = `
 @keyframes ml-grid{from{background-position:0 0}to{background-position:0 64px}}
 @keyframes ml-sweep{0%,100%{transform:translateX(-70%) rotate(-20deg);opacity:0}45%{opacity:.85}55%{opacity:.85}90%{transform:translateX(70%) rotate(-20deg);opacity:0}}
 .ml-still *{animation-play-state:paused!important}
+@keyframes ml-zoom{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 `
 
 /** A soft round light. Its size is a share of the screen width; margins in % are also of the width, so it stays round and centred. */
@@ -91,6 +99,11 @@ function dots(color: string, n: number, seed: number, maxPx: number): string {
   const parts: string[] = []
   for (let i = 0; i < n; i++) parts.push(`radial-gradient(circle at ${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%,${color} 0,${color} ${(0.6 + rnd() * maxPx).toFixed(1)}px,transparent ${(1.6 + rnd() * maxPx).toFixed(1)}px)`)
   return parts.join(',')
+}
+
+/** Round 44: one effect's moving layers on their own, for a design's extra layer over any loop. */
+export function effectLayers(effect: MotionEffect, color?: string, color2?: string): string[] {
+  return effect === 'none' ? [] : effectCss({ id: 'x', name: '', mood: '', base: ['#000000', '#000000', 0], blobs: [], effect, effectColor: color, effectColor2: color2 })
 }
 
 function effectCss(m: MotionLoop): string[] {
@@ -213,4 +226,28 @@ export function motionHtml(id: string, still = false): string {
   const l = motionLayers(id)
   if (!l) return ''
   return `<div class="ml-root${still ? ' ml-still' : ''}" style="${l.root}">${l.layers.map((x) => `<div style="${x}"></div>`).join('')}</div>`
+}
+
+const xmlAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+
+/**
+ * A motion loop as a moving SVG picture (round 43 export: "Motion Design (SVG)"). The same layers and keyframes as on the screen,
+ * inside a foreignObject, so it moves when opened in a browser or brought back into CueDeck's media library. No scripts.
+ */
+export function motionSvg(id: string, w = 1920, h = 1080): string {
+  const l = motionLayers(id)
+  const m = motionLoop(id)
+  if (!l || !m) return ''
+  const layers = l.layers.map((x) => `<div style="${xmlAttr(x)}"></div>`).join('')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<title>${xmlAttr(m.name)} (CueDeck motion design)</title>
+<foreignObject x="0" y="0" width="${w}" height="${h}">
+<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${w}px;height:${h}px;overflow:hidden">
+<style><![CDATA[${MOTION_CSS}]]></style>
+<div class="ml-root" style="${xmlAttr(l.root)}">${layers}</div>
+</div>
+</foreignObject>
+</svg>
+`
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { clickerAction } from '@shared/clicker'
 import { initialOverlay } from '@shared/overlays'
 import { EMPTY_FEED, layoutById } from '@shared/stage'
 import type { LiveState, MediaState, OverlayState, Settings, StageFeed } from '@shared/types'
@@ -24,7 +25,12 @@ export function StageWindow() {
     void window.api.media.state().then(setMedia)
     void window.api.overlay.state().then((s) => setOverlay((p) => (s.revision >= p.revision ? s : p)))
     // Esc leaves full screen only.
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') void window.api.stage.requestWindowed() }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { void window.api.stage.requestWindowed(); return }
+      // A clicker's keys are handed to the operator, which owns the slide position.
+      const a = clickerAction(e)
+      if (a) { e.preventDefault(); window.api.clicker?.(a) }
+    }
     window.addEventListener('keydown', onKey)
     return () => { offs.forEach((f) => f()); window.removeEventListener('keydown', onKey) }
   }, [])

@@ -1,4 +1,5 @@
 import { cleanGroup, moveId } from '@shared/organize'
+import { relinkWebSlide } from '@shared/web'
 import type { ShapeKind } from '@shared/design'
 import { create } from 'zustand'
 import { DEFAULT_FORMAT } from '@shared/format'
@@ -73,6 +74,8 @@ interface PresStore {
   setSlideElements: (slideId: string, elements: SlideElement[]) => void // replaces all boxes at once (build-in-order)
   addElement: (slideId: string, kind: 'text' | 'image' | 'shape' | 'camera', shape?: ShapeKind) => void
   patchElement: (slideId: string, elId: string, patch: Partial<Omit<SlideElement, 'id' | 'kind'>>) => void
+  /** Point a web slide at a new address (and rename it when it had the automatic name). One step to undo. */
+  relinkWeb: (slideId: string, url: string) => void
   deleteElement: (slideId: string, elId: string) => void
   duplicateElement: (slideId: string, elId: string) => void
   addPicture: (slideId: string, assetId: number) => void
@@ -335,6 +338,7 @@ export const usePresentations = create<PresStore>((set, get) => {
       set({ selectedElementId: el.id })
     },
     setSlideElements: (slideId, elements) => mutate((p) => mapSlide(p, slideId, (s) => ({ ...s, elements })), `slide:${slideId}:animations`),
+    relinkWeb: (slideId, url) => mutate((p) => relinkWebSlide(p, slideId, url)),
     patchElement: (slideId, elId, patch) => mutate((p) => mapSlide(p, slideId, (s) => ({
       ...s, elements: s.elements.map((e) => (e.id === elId ? { ...e, ...patch, ...('x' in patch || 'y' in patch || 'w' in patch || 'h' in patch ? fitBox({ x: patch.x ?? e.x, y: patch.y ?? e.y, w: patch.w ?? e.w, h: patch.h ?? e.h }) : {}) } : e))
     })), `el:${elId}:${Object.keys(patch).join(',')}`),

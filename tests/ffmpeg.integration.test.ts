@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { RecordController } from '../src/main/recordController'
 import { StreamController, type ChildLike } from '../src/main/streamController'
 import { DEFAULT_RECORD } from '../src/shared/record'
-import { DEFAULT_STREAM, buildFfmpegArgs, classifyFailure, type StreamSettings } from '../src/shared/stream'
+import { DEFAULT_STREAM, STALL_MS, buildFfmpegArgs, classifyFailure, type StreamSettings } from '../src/shared/stream'
 
 const HAS = spawnSync('ffmpeg', ['-version']).status === 0
 const dir = mkdtempSync(join(tmpdir(), 'shepherd-ff-'))
@@ -37,7 +37,7 @@ describe.skipIf(!HAS)('real ffmpeg', () => {
     const rec = new RecordController({
       settings: () => ({ ...DEFAULT_RECORD, width: W, height: H, fps: FPS, quality: 'small' }), audioDevice: () => '', ffmpegPath: () => '', platform: 'linux',
       findFfmpeg: () => 'ffmpeg', folder: () => dir, ensureFolder: () => {}, freeBytes: () => 10 ** 12, exists: (p) => existsSync(p), joinPath: (f, n) => join(f, n),
-      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'ignore', 'pipe'] }) as unknown as ChildLike,
+      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as ChildLike,
       startCapture: (_w, _h, _f, onFrame) => feeder(onFrame), emit: (s) => statuses.push(s.state)
     })
     rec.start()
@@ -63,7 +63,7 @@ describe.skipIf(!HAS)('real ffmpeg', () => {
     const seen: string[] = []; let live: { bitrateKbps: number; fps: number } | null = null
     const sc = new StreamController({
       settings: () => cfg({ url: `rtmp://127.0.0.1:${port}/live` }), key: () => 'KEY123', platform: 'linux', findFfmpeg: () => 'ffmpeg',
-      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'ignore', 'pipe'] }) as unknown as ChildLike,
+      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as ChildLike,
       startCapture: (_w, _h, _f, onFrame) => feeder(onFrame),
       emit: (s) => { seen.push(s.state); if (s.state === 'live') live = { bitrateKbps: s.bitrateKbps, fps: s.fps } }
     })
@@ -84,6 +84,67 @@ describe.skipIf(!HAS)('real ffmpeg', () => {
     expect(readFileSync(out).length).toBeGreaterThan(1000)
   }, 60000)
 
+  it('a still slide streams again after the connection drops (the encoder gets the last picture on reconnect)', async () => {
+    const port = 18000 + Math.floor(Math.random() * 500)
+    const listen = (): ChildProcess => spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-listen', '1', '-i', `rtmp://127.0.0.1:${port}/live/K1`, '-c', 'copy', '-f', 'null', '-'], { stdio: 'ignore' })
+    let first = listen()
+    await sleep(1200)
+    const states: string[] = []; const spawned: string[] = []; let recoveryMs = 0
+    const sc = new StreamController({
+      settings: () => cfg({ url: `rtmp://127.0.0.1:${port}/live` }), key: () => 'K1', platform: 'linux', findFfmpeg: () => 'ffmpeg',
+      spawn: (c, a) => { spawned.push(a.includes('pipe:1') ? 'encoder' : 'sender'); return spawn(c, a, { stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as ChildLike },
+      // A still slide: the page paints once and never again.
+      startCapture: (_w, _h, _f, onFrame) => { onFrame(frameAt(0)); return { stop: () => {}, refresh: () => {} } },
+      emit: (s) => { if (states.at(-1) !== s.state) states.push(s.state) }
+    })
+    sc.start()
+    await waitFor(() => sc.get().state === 'live', 20000, 'the stream to go live')
+    first.kill('SIGKILL') // the service drops the connection
+    await waitFor(() => sc.get().state === 'reconnecting', 20000, 'the drop to be noticed')
+    first = listen() // the service is back
+    const back = Date.now()
+    await waitFor(() => sc.get().state === 'live', 30000, 'the stream to come back on a still slide')
+    recoveryMs = Date.now() - back
+    expect(sc.get().recovered?.times).toBe(1)
+    sc.stop()
+    await waitFor(() => sc.get().state === 'idle', 20000, 'stop')
+    first.kill('SIGKILL')
+    expect(states).toEqual(['starting', 'live', 'reconnecting', 'live', 'stopping', 'idle'])
+    // Like OBS: the drop restarted only the sender; the encoder ran on throughout.
+    expect(spawned.filter((x) => x === 'encoder')).toHaveLength(1)
+    expect(spawned.filter((x) => x === 'sender').length).toBeGreaterThanOrEqual(2)
+    console.log(`Back on air ${recoveryMs} ms after the service accepted connections again`)
+    expect(recoveryMs).toBeLessThan(8000) // retry within 1–4 s, then the next keyframe (2 s)
+  }, 90000)
+
+  it('a still slide keeps the full bitrate over RTMP (constant bitrate, as YouTube needs), with steady keyframes and no B-frames', async () => {
+    const port = 18600 + Math.floor(Math.random() * 300)
+    const out = join(dir, 'cbr.flv')
+    const listener: ChildProcess = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-listen', '1', '-i', `rtmp://127.0.0.1:${port}/live/K`, '-c', 'copy', '-f', 'flv', out], { stdio: 'ignore' })
+    await sleep(1200)
+    const sc = new StreamController({
+      settings: () => cfg({ url: `rtmp://127.0.0.1:${port}/live`, videoKbps: 800 }), key: () => 'K', platform: 'linux', findFfmpeg: () => 'ffmpeg',
+      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as ChildLike,
+      startCapture: (_w, _h, _f, onFrame) => { onFrame(frameAt(3)); return { stop: () => {}, refresh: () => {} } }, // painted once
+      emit: () => {}
+    })
+    sc.start()
+    await waitFor(() => sc.get().state === 'live', 20000, 'live')
+    await sleep(8000)
+    sc.stop()
+    await waitFor(() => sc.get().state === 'idle', 20000, 'stop')
+    await new Promise<void>((r) => { listener.on('exit', () => r()); setTimeout(() => { listener.kill(); r() }, 6000) })
+    const pk = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=pts_time,dts_time,size,flags', '-of', 'csv=p=0', out], { encoding: 'utf8' }).stdout.trim().split('\n').map((l) => l.split(','))
+    const perSec: number[] = []
+    for (const [, dts, size] of pk) { const sec = Math.floor(Number(dts)); perSec[sec] = (perSec[sec] ?? 0) + Number(size) * 8 / 1000 }
+    const middle = perSec.slice(1, -2)
+    expect(Math.min(...middle)).toBeGreaterThan(700) // was about 1% of the setting before: YouTube then reports no video
+    expect(Math.max(...middle)).toBeLessThan(900)
+    const keys = pk.filter((x) => x[3].includes('K')).map((x) => Number(x[0]))
+    expect(new Set(keys.slice(1).map((k, i) => Math.round((k - keys[i]) * 10) / 10))).toEqual(new Set([2]))
+    expect(pk.filter((x) => x[0] !== x[1]).length).toBe(0) // presentation order = decode order: no B-frames, less delay
+  }, 60000)
+
   it('several destinations: one encode goes to RTMP and SRT at once, and a dead extra destination is dropped with a warning', async () => {
     const port = 19600 + Math.floor(Math.random() * 300), sport = port + 400
     const rtmpOut = join(dir, 'multi.flv'), srtOut = join(dir, 'multi.ts')
@@ -97,7 +158,7 @@ describe.skipIf(!HAS)('real ffmpeg', () => {
         { id: 'a1', label: 'SRT box', url: `srt://127.0.0.1:${sport}`, key: 'SRTSECRET' },
         { id: 'a2', label: 'Dead one', url: 'rtmp://127.0.0.1:1/live', key: 'DEADKEY' }
       ],
-      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'ignore', 'pipe'] }) as unknown as ChildLike,
+      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as ChildLike,
       startCapture: (_w, _h, _f, onFrame) => feeder(onFrame),
       emit: (s) => { if (s.warning && !warnings.includes(s.warning)) warnings.push(s.warning) },
       log: (_l, m) => logs.push(m)
@@ -119,12 +180,36 @@ describe.skipIf(!HAS)('real ffmpeg', () => {
     for (const k of ['MAINKEY', 'SRTSECRET', 'DEADKEY']) expect(kept).not.toContain(k)
   }, 60000)
 
+  it('classic RTMP connects to the looked-up IPv4 address and still names the server (tcUrl), and the stream arrives', async () => {
+    const port = 20300 + Math.floor(Math.random() * 300)
+    const out = join(dir, 'ipv4.flv')
+    const listener: ChildProcess = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-listen', '1', '-i', `rtmp://127.0.0.1:${port}/live/K4`, '-c', 'copy', '-f', 'flv', out], { stdio: 'ignore' })
+    await sleep(1200)
+    const args: string[][] = []
+    const sc = new StreamController({
+      settings: () => cfg({ url: `rtmp://localhost:${port}/live` }), key: () => 'K4', platform: 'linux', findFfmpeg: () => 'ffmpeg',
+      lookup: async () => '127.0.0.1',
+      spawn: (c, a) => { args.push(a); return spawn(c, a, { stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as ChildLike },
+      startCapture: (_w, _h, _f, onFrame) => feeder(onFrame), emit: () => {}
+    })
+    sc.start()
+    await waitFor(() => sc.get().state === 'live', 20000, 'live over IPv4')
+    await sleep(2500)
+    sc.stop()
+    await waitFor(() => sc.get().state === 'idle', 20000, 'stop')
+    await new Promise<void>((r) => { listener.on('exit', () => r()); setTimeout(() => { listener.kill(); r() }, 6000) })
+    const sender = args.find((a) => !a.includes('pipe:1'))!
+    expect(sender.at(-1)).toBe(`rtmp://127.0.0.1:${port}/live/K4`)
+    expect(sender[sender.indexOf('-rtmp_tcurl') + 1]).toBe(`rtmp://localhost:${port}/live`)
+    expect(probe(out).streams.find((x) => x.codec_type === 'video')?.codec_name).toBe('h264')
+  }, 60000)
+
   it('a closed port is reported as a connection problem, with retries, and the key is not shown', async () => {
     let status = ''; let message = ''
     const timers: { fn: () => void; ms: number }[] = []
     const sc = new StreamController({
       settings: () => cfg({ url: 'rtmp://127.0.0.1:1/live' }), key: () => 'SECRETKEY', platform: 'linux', findFfmpeg: () => 'ffmpeg',
-      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'ignore', 'pipe'] }) as unknown as ChildLike,
+      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'pipe', 'pipe'] }) as unknown as ChildLike,
       startCapture: (_w, _h, _f, onFrame) => feeder(onFrame),
       schedule: (fn, ms) => { timers.push({ fn, ms }); return timers.length }, cancel: () => {},
       emit: (s) => { status = s.state; message = s.message ?? '' }
@@ -132,7 +217,7 @@ describe.skipIf(!HAS)('real ffmpeg', () => {
     sc.start()
     await waitFor(() => status === 'reconnecting', 20000, 'a failed connection')
     expect(message).toMatch(/Could not reach/)
-    expect(timers[0].ms).toBe(2000)
+    expect(timers.filter((t) => ![STALL_MS, 15000, 10000, 1500, 2000].includes(t.ms))[0].ms).toBe(1000) // the first reconnect (the others are the stall watchdogs and, from round 43, the start and first-picture watches)
     expect(message).not.toContain('SECRETKEY')
     sc.stop()
     await waitFor(() => sc.get().state === 'idle', 10000, 'stop')

@@ -16,11 +16,12 @@ import { MotionPanel } from './MotionPanel'
 import { SlideBackgroundControl } from './SlideBackground'
 import { ColorSwatches } from './SlideEditor'
 import { SongTags } from './SongTags'
+import { LyricsEditor, SongDetailsPanel } from './SongEditor'
 import { confirmAsk } from './confirm'
 import { useOperator } from './store'
 import { useThemes } from './themeStore'
 
-type Tab = 'style' | 'motion' | 'notes'
+type Tab = 'style' | 'motion' | 'notes' | 'song'
 
 /**
  * The song editor: one slide at a time, large, with everything about it around it. Style, Motion (IN and OUT effects) and Notes on
@@ -35,6 +36,7 @@ export function SongStudio() {
   const flat = useMemo(() => (song ? flatten(song.sections) : []), [song])
   const [current, setCurrent] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('style')
+  const [view, setView] = useState<'slide' | 'lyrics'>('slide')
   const [scope, setScope] = useState<'slide' | 'song'>('slide')
   const [preview, setPreview] = useState<MotionPlay | undefined>(undefined)
   const [bgOpen, setBgOpen] = useState(false)
@@ -90,11 +92,11 @@ export function SongStudio() {
         <div className="flex min-h-0 flex-1">
           {/* Left: Style, Motion, Notes */}
           <aside aria-label="Slide settings" className="flex w-[320px] shrink-0 flex-col border-r border-line bg-panel">
-            <div role="tablist" className="m-3 grid grid-cols-3 gap-1 rounded-xl border border-line bg-base p-1">
-              {(['style', 'motion', 'notes'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-lg py-1.5 text-sm font-semibold capitalize ${tab === t ? 'bg-ink text-base' : 'text-muted hover:text-ink'}`}>{t}</button>)}
+            <div role="tablist" className="m-3 grid grid-cols-4 gap-1 rounded-xl border border-line bg-base p-1">
+              {(['style', 'motion', 'notes', 'song'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-lg py-1.5 text-sm font-semibold capitalize ${tab === t ? 'bg-ink text-base' : 'text-muted hover:text-ink'}`}>{t}</button>)}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-              {!slide ? <p className="text-xs text-muted">Add a slide on the right.</p> : tab === 'style' ? (
+              {tab === 'song' ? <SongDetailsPanel /> : !slide ? <p className="text-xs text-muted">Add a slide on the right.</p> : tab === 'style' ? (
                 <div className="flex flex-col gap-3">
                   <div className="flex justify-between">
                     <span className="flex gap-1" role="group" aria-label="Alignment">{aligns.map(([a, I]) => <button key={a} aria-pressed={format.align === a} aria-label={`Align ${a}`} onClick={() => setFormat({ align: a })} className={`grid h-8 w-8 place-items-center rounded-lg ${format.align === a ? 'bg-preview text-onaccent' : 'text-muted hover:bg-raised'}`}><I size={15} /></button>)}</span>
@@ -115,7 +117,7 @@ export function SongStudio() {
                 </div>
               )}
             </div>
-            {slide && tab !== 'notes' && (
+            {slide && tab !== 'notes' && tab !== 'song' && (
               <div className="flex flex-col gap-2 border-t border-line p-3">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Apply to all slides</span>
                 {tab === 'style' ? (
@@ -130,6 +132,11 @@ export function SongStudio() {
 
           {/* Middle: the slide */}
           <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+            <div role="tablist" aria-label="Edit" className="flex gap-1 self-start rounded-xl border border-line bg-base p-1">
+              {(['slide', 'lyrics'] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-studio-view={v}
+                className={`rounded-lg px-3 py-1 text-sm font-semibold ${view === v ? 'bg-ink text-base' : 'text-muted hover:text-ink'}`}>{v === 'slide' ? 'Slide by slide' : 'Lyrics text'}</button>)}
+            </div>
+            {view === 'lyrics' ? <LyricsEditor key={song.id} onApplied={() => setView('slide')} /> : <>
             <div className="flex flex-wrap items-center gap-2">
               {slide && <button aria-label="Colour label" title="Colour label" onClick={() => setColorFor(colorFor ? null : slide.id)} className="h-5 w-5 rounded" style={{ background: colorOf(idx) ? colorVar(colorOf(idx)!) : 'transparent', border: '1px solid rgb(var(--c-line))' }} />}
               <select aria-label="Slide" value={current ?? ''} onChange={(e) => go(flat.findIndex((f) => f.slide.id === e.target.value))} className={`${ed.field} w-56 font-semibold`}>
@@ -187,6 +194,7 @@ export function SongStudio() {
                 )}
               </>
             )}
+            </>}
           </main>
 
           {/* Right: the slides */}

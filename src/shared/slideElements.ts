@@ -55,7 +55,8 @@ export function liveSlideOf(p: Pick<PresentationInput, 'background' | 'backgroun
     ...(s.notes.trim() ? { notes: s.notes } : {}),
     ...(s.color ? { color: s.color } : {}),
     ...(s.motion ? { motion: s.motion } : {}),
-    ...(s.hotkey ? { hotkey: s.hotkey } : {})
+    ...(s.hotkey ? { hotkey: s.hotkey } : {}),
+    ...(s.music ? { music: s.music } : {})
   }
 }
 

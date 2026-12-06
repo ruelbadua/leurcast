@@ -1,8 +1,11 @@
 import { FloatingMenu, MenuDivider, MenuIcon, MenuLabel, menuItem } from './FloatingMenu'
+import { useServiceMode } from './serviceMode'
+import { AddRowFit } from './AddContentBar'
+import { openWebLink } from './WebLinkDialog'
 import { useOperator } from './store'
 import { WebSlidePreview } from './WebSlidePreview'
-import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
-import { Check, ChevronDown, ChevronRight, ListPlus, GripVertical, ImageIcon, LayoutGrid, List, Lock, LockOpen, Move, Pencil, Play, RotateCcw, Rows3, Square } from 'lucide-react'
+import { useContext, useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { Check, ChevronDown, ChevronRight, Link2, ListPlus, GripVertical, ImageIcon, LayoutGrid, List, Lock, LockOpen, Move, Pencil, Play, RotateCcw, Rows3, Square } from 'lucide-react'
 import { planDrop, sectionsOf, type Arranged, type Dragged, type DropTarget } from '@shared/organize'
 import { colorVar, isSlideColor, type SlideColor } from '@shared/slideColors'
 import type { Slide } from '@shared/types'
@@ -69,29 +72,37 @@ export function ReorderLock() {
 }
 
 export function ViewSwitch() {
+  const service = useServiceMode()
+  const fit = useContext(AddRowFit) // on the Add row: names go before anything wraps
   const mode = usePresentations((s) => s.viewMode)
   const set = usePresentations((s) => s.setViewMode)
   const cols = usePresentations((s) => s.cardsPerRow)
   const setCols = usePresentations((s) => s.setCardsPerRow)
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-      {(mode === 'grid' || mode === 'group') && (
-        <div role="radiogroup" aria-label="Slides per row" className="flex overflow-hidden rounded-lg border border-line">
+    <div className="flex min-w-0 items-center justify-end gap-2">
+      {(mode === 'grid' || mode === 'group') && fit >= 3 && (
+        <select aria-label="Slides per row" title="Slides per row" value={cols} onChange={(e) => setCols(Number(e.target.value))} className="rounded-lg border border-line bg-raised px-2 py-1.5 text-xs text-ink">
+          {[0, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n ? `${n} per row` : 'Auto'}</option>)}
+        </select>
+      )}
+      {(mode === 'grid' || mode === 'group') && fit < 3 && (
+        <div role="radiogroup" aria-label="Slides per row" className="flex overflow-hidden rounded-lg border border-line bg-raised p-0.5">
           {[0, 3, 4, 5, 6].map((n) => (
             <button key={n} role="radio" aria-checked={cols === n} title={n ? `${n} slides per row` : 'As many as fit'} onClick={() => setCols(n)}
-              className={`min-w-8 px-2 py-1.5 text-xs ${cols === n ? 'bg-preview font-semibold text-onaccent' : 'bg-raised text-muted hover:text-ink'}`}>{n || 'Auto'}</button>
+              className={`min-w-8 rounded-md px-2 py-1 text-xs ${cols === n ? 'bg-preview font-semibold text-onaccent' : 'text-muted hover:text-ink'}`}>{n || 'Auto'}</button>
           ))}
         </div>
       )}
-      <div role="radiogroup" aria-label="View" className="flex overflow-hidden rounded-lg border border-line">
+      {(mode === 'grid' || mode === 'group') && <span className="h-6 w-px shrink-0 bg-line" aria-hidden />}
+      <div role="radiogroup" aria-label="View" className="flex overflow-hidden rounded-lg border border-line bg-raised p-0.5" data-view-modes>
         {VIEW_MODES.map((v) => (
           <button key={v.id} role="radio" aria-checked={mode === v.id} title={`${v.label}: ${v.hint}`} onClick={() => set(v.id)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs ${mode === v.id ? 'bg-preview font-semibold text-onaccent' : 'bg-raised text-muted hover:text-ink'}`}>
-            <v.icon size={14} aria-hidden /> <span className="hidden xl:inline">{v.label}</span>
+            aria-label={v.label} className={`grid h-7 w-8 place-items-center rounded-md ${mode === v.id ? 'bg-preview text-onaccent' : 'text-muted hover:text-ink'}`}>
+            <v.icon size={15} aria-hidden />
           </button>
         ))}
       </div>
-      <ReorderLock />
+      {!service && <><span className="h-6 w-px shrink-0 bg-line" aria-hidden /><ReorderLock /></>}
     </div>
   )
 }
@@ -124,14 +135,23 @@ function SendToPlaylist({ onPick, count }: { onPick: (playlistId: number) => voi
   )
 }
 
+/** A web page or a video fills the whole screen, so a background would never be seen: those slides do not offer one. */
+export const hasNoBackground = (s: Slide): boolean => !!s.elements?.some((e) => e.kind === 'web') || !!s.action
+/** "Edit content" on a web slide is its address: the link popup opens straight away. */
+function editContent(s: Slide, p: Props): void {
+  if (s.elements?.some((e) => e.kind === 'web')) openWebLink(s)
+  else p.onEdit?.(s.id, 'content')
+}
+
 /** Right-click menu on a slide card. */
 function CardMenu({ at, slide, p, onClose }: { at: { x: number; y: number }; slide: CollectionSlide; p: Props; onClose: () => void }) {
   const colorable = !!p.onColor && (p.canColor?.(slide.id) ?? true)
   return (
     <FloatingMenu anchor={at} onClose={onClose} label={`Slide ${slide.name}`} width={290}>
       <MenuLabel>{slide.name || 'Slide'}</MenuLabel>
-      {p.onEdit && <button role="menuitem" className={menuItem} onClick={() => { onClose(); p.onEdit!(slide.id, 'content') }}><MenuIcon><Pencil size={14} aria-hidden /></MenuIcon> Edit content…</button>}
-      {p.onEdit && <button role="menuitem" className={menuItem} onClick={() => { onClose(); p.onEdit!(slide.id, 'background') }}><MenuIcon><ImageIcon size={14} aria-hidden /></MenuIcon> Change background…</button>}
+      {p.onEdit && !slide.elements?.some((e) => e.kind === 'web') && <button role="menuitem" className={menuItem} onClick={() => { onClose(); editContent(slide, p) }}><MenuIcon><Pencil size={14} aria-hidden /></MenuIcon> Edit content…</button>}
+      {p.onEdit && !hasNoBackground(slide) && <button role="menuitem" className={menuItem} onClick={() => { onClose(); p.onEdit!(slide.id, 'background') }}><MenuIcon><ImageIcon size={14} aria-hidden /></MenuIcon> Change background…</button>}
+      {p.onEdit && slide.elements?.some((e) => e.kind === 'web') && <button role="menuitem" className={menuItem} data-menu-edit-link onClick={() => { onClose(); openWebLink(slide) }}><MenuIcon><Link2 size={14} aria-hidden /></MenuIcon> Edit link…</button>}
       <button role="menuitem" className={menuItem} onClick={() => { onClose(); p.onGoLive(slide.id) }}><MenuIcon><Play size={14} aria-hidden /></MenuIcon> Go Live</button>
       {p.onSendToPlaylist && <SendToPlaylist onPick={(pid) => { onClose(); p.onSendToPlaylist!(slide.id, pid) }} count={p.picked.has(slide.id) && p.picked.size > 1 ? p.picked.size : 1} />}
       {colorable && (
@@ -147,10 +167,13 @@ function CardMenu({ at, slide, p, onClose }: { at: { x: number; y: number }; sli
   )
 }
 
-export function SlideCollection(p: Props) {
+export function SlideCollection(props: Props) {
+  // Service mode: the slides go live as usual, but nothing can be edited, recoloured, sent elsewhere or moved.
+  const service = useServiceMode()
+  const p: Props = service ? { ...props, onEdit: undefined, onColor: undefined, onSendToPlaylist: undefined, onMove: undefined } : props
   const lang = useOperator((st) => st.settings.secondLanguage)
   const mode = usePresentations((s) => s.viewMode)
-  const reorderMode = usePresentations((s) => s.reorderMode)
+  const reorderMode = usePresentations((s) => s.reorderMode) && !service
   const livePreviews = useOperator((st) => st.settings.livePreviews !== false)
   const playback = useMedia((st) => st.playback)
   const [hovered, setHovered] = useState<string | null>(null)
@@ -169,7 +192,7 @@ export function SlideCollection(p: Props) {
         </Stage>
       )
     }
-    return <Stage w={p.w} h={p.h}><SlideFrame text={s.text} background={s.background} format={s.format} media={s.media ?? null} elements={s.elements} w={p.w} h={p.h} alt={lang.show ? s.alt : undefined} altStyle={lang} play={play} motion={livePreviews} /></Stage>
+    return <Stage w={p.w} h={p.h}><SlideFrame text={s.text} background={s.background} format={s.format} media={s.media ?? null} elements={s.elements} w={p.w} h={p.h} alt={lang.show ? s.alt : undefined} altStyle={lang} play={play} motion={livePreviews || active} /></Stage>
   }
   const setReorderMode = usePresentations((s) => s.setReorderMode)
   const cols = usePresentations((s) => s.cardsPerRow)
@@ -228,7 +251,7 @@ export function SlideCollection(p: Props) {
             </span>
             {s.group && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">{s.group}</span>}
             <span className="flex shrink-0 items-center gap-1">{badges}</span>
-            {p.onEdit && <span role="button" tabIndex={0} aria-label={`Edit content of ${s.name}`} title="Edit content" onClick={(e) => { e.stopPropagation(); p.onEdit!(s.id, 'content') }} className="shrink-0 rounded p-1.5 text-muted hover:bg-raised hover:text-ink"><Pencil size={14} /></span>}
+            {p.onEdit && <span role="button" tabIndex={0} aria-label={`Edit content of ${s.name}`} title="Edit content" onClick={(e) => { e.stopPropagation(); editContent(s, p) }} className="shrink-0 rounded p-1.5 text-muted hover:bg-raised hover:text-ink"><Pencil size={14} /></span>}
           </button>
         </li>
       )
@@ -248,8 +271,8 @@ export function SlideCollection(p: Props) {
           </button>
           {p.onEdit && (
             <span className="absolute bottom-3 right-1.5 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/card:opacity-100">
-              <button aria-label={`Edit content of ${s.name || `slide ${i + 1}`}`} title="Edit content" onClick={() => p.onEdit!(s.id, 'content')} className="grid h-7 w-7 place-items-center rounded-md bg-black/70 text-white hover:bg-black/90"><Pencil size={14} /></button>
-              <button aria-label={`Change the background of ${s.name || `slide ${i + 1}`}`} title="Change background" onClick={() => p.onEdit!(s.id, 'background')} className="grid h-7 w-7 place-items-center rounded-md bg-black/70 text-white hover:bg-black/90"><ImageIcon size={14} /></button>
+              <button aria-label={`Edit content of ${s.name || `slide ${i + 1}`}`} title="Edit content" onClick={() => editContent(s, p)} className="grid h-7 w-7 place-items-center rounded-md bg-black/70 text-white hover:bg-black/90"><Pencil size={14} /></button>
+              {!hasNoBackground(s) && <button aria-label={`Change the background of ${s.name || `slide ${i + 1}`}`} title="Change background" onClick={() => p.onEdit!(s.id, 'background')} className="grid h-7 w-7 place-items-center rounded-md bg-black/70 text-white hover:bg-black/90"><ImageIcon size={14} /></button>}
             </span>
           )}
         </div>

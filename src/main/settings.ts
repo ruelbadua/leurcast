@@ -1,4 +1,5 @@
 import type { SqlDb as Db } from './migrate'
+import { OLD_BIBLE_BACKGROUND } from '../shared/bibleDefaults'
 import type { Settings } from '@shared/types'
 import { DEFAULT_SETTINGS, validateSetting } from '@shared/validate'
 import { transitionFollowUps } from '@shared/animation'
@@ -30,6 +31,14 @@ export class SettingsStore {
     if (!has('accentTheme') && has('accentColor')) this.cache.accentTheme = 'custom'
     // Saved before each transition had its own length: the one length the operator chose belongs to the transition they chose.
     if (!has('transitionDurations') && has('transitionMs')) this.cache.transitionDurations = { [this.cache.transitionType]: this.cache.transitionMs }
+    // New slides are transparent (round 39): a Bible setting still on the old default colour moves over once. A colour the
+    // operator chose is kept, and so is anything chosen after this (the move happens only once).
+    if (this.getInternal('migrated.bibleTransparent') !== true) {
+      const b = this.cache.bible
+      if (b?.options?.background === OLD_BIBLE_BACKGROUND) this.cache.bible = { ...b, options: { ...b.options, background: 'transparent' } }
+      if (has('bible')) this.write('bible', this.cache.bible)
+      this.setInternal('migrated.bibleTransparent', true)
+    }
   }
 
   all(): Settings { return this.cache }

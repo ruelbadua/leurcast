@@ -3,6 +3,8 @@
  * read from disk is safe to draw. Used by the slide designer, the audience screen and the operator's thumbnails.
  */
 import type { CSSProperties } from 'react'
+import { effectCss } from './format'
+import type { TextFormat } from './types'
 
 export type ShapeKind = 'rect' | 'rounded' | 'ellipse' | 'triangle' | 'diamond'
 export const SHAPES: { id: ShapeKind; label: string }[] = [
@@ -102,7 +104,8 @@ export function fxCss(fx: ElementFx | undefined, clipped = false): CSSProperties
 }
 
 /** Text effects: outline, shadow and glow drawn on the letters themselves. */
-export function textFxCss(fx: ElementFx | undefined, baseShadow: boolean): CSSProperties {
+/** `f` (Round 44): a text effect (neon, hollow…) from the text format wins over the box's own shadow and outline. */
+export function textFxCss(fx: ElementFx | undefined, baseShadow: boolean, f?: TextFormat): CSSProperties {
   const shadows: string[] = []
   if (baseShadow) shadows.push('0 3px 10px rgba(0,0,0,0.7)')
   if (fx?.shadow) shadows.push(`0 ${Math.round(fx.shadow / 4)}px ${fx.shadow}px rgba(0,0,0,0.8)`)
@@ -112,7 +115,7 @@ export function textFxCss(fx: ElementFx | undefined, baseShadow: boolean): CSSPr
     ;(css as Record<string, unknown>)['WebkitTextStroke'] = `${fx.outlineW}px ${fx.outlineColor ?? '#000000'}`
     ;(css as Record<string, unknown>)['paintOrder'] = 'stroke fill'
   }
-  return css
+  return f?.effect && f.effect !== 'none' && f.effect !== 'background' ? { ...css, ...(effectCss(f) as CSSProperties) } : css
 }
 
 // ---------- Pictures made inside the app ----------

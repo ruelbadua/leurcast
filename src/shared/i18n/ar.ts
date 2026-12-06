@@ -11,7 +11,7 @@ export const ar: Dict = {
   'top.settings': 'الإعدادات', 'top.help': 'المساعدة والاختصارات',
   'top.windowWord': 'نافذة',
   'live.clear': 'الإخراج فارغ', 'live.black': 'شاشة سوداء', 'live.test': 'نمط الاختبار', 'live.frozen': 'مجمّد', 'live.live': 'مباشر',
-  'ctl.previous': 'السابق', 'ctl.next': 'التالي', 'ctl.item': 'البند', 'ctl.goLive': 'عرض مباشر', 'ctl.cut': 'قطع', 'ctl.clearText': 'إخفاء النص',
+  'ctl.previous': 'السابق', 'ctl.next': 'التالي', 'ctl.item': 'البند', 'ctl.goLive': 'عرض مباشر', 'ctl.endLive': 'إنهاء البث', 'ctl.show': 'عرض', 'ctl.cut': 'قطع', 'ctl.clearText': 'إخفاء النص',
   'ctl.clearBackground': 'إزالة الخلفية', 'ctl.clearAll': 'مسح الكل', 'ctl.freeze': 'تجميد', 'ctl.unfreeze': 'إلغاء التجميد', 'ctl.zoomIn': 'تكبير', 'ctl.zoomOut': 'تصغير',
   'ctl.resetZoom': 'إعادة ضبط', 'ctl.transition': 'الانتقال', 'ctl.black': 'شاشة سوداء', 'ctl.blackOn': 'الشاشة السوداء قيد التشغيل',
   'ctl.onAir': 'مباشر: الشريحة {n} من {total}', 'ctl.onAirOther': 'مباشر: شريحة من قائمة أخرى', 'ctl.nothingOnAir': 'لا شيء مباشر',
@@ -21,5 +21,5 @@ export const ar: Dict = {
   'settings.title': 'الإعدادات', 'settings.general': 'عام', 'settings.screens': 'الشاشات', 'settings.playback': 'التشغيل', 'settings.appearance': 'المظهر', 'settings.theme': 'السمة', 'settings.themeDark': 'داكن', 'settings.themeLight': 'فاتح', 'settings.themeSystem': 'حسب النظام',
   'nav.groupLibrary': 'المكتبة', 'nav.groupMedia': 'الوسائط', 'nav.groupTools': 'الأدوات',
   'settings.displays': 'الشاشات والإخراج', 'settings.logo': 'الشعار والعلامة المائية', 'settings.ccli': 'حقوق الترانيم و CCLI', 'settings.midi': 'التحكم عبر MIDI', 'settings.playbackThemes': 'التشغيل والسمات',
-  'mod.overlays': 'المؤقتات والرسائل', 'mod.countdown': 'العد التنازلي', 'mod.audience': 'شاشة الحضور', 'mod.stage': 'شاشة المسرح', 'mod.motion': 'خلفيات متحركة', 'mod.more': 'المزيد', 'top.unsaved': 'تغييرات غير محفوظة', 'top.search': 'ابحث عن ترانيم وعروض وقوائم…', 'top.playlist': 'اختر قائمة'
+  'mod.overlays': 'المؤقتات والرسائل', 'mod.countdown': 'العد التنازلي', 'mod.audience': 'شاشة الحضور', 'mod.stage': 'شاشة المسرح', 'mod.audienceLayout': 'تخطيط شاشة الجمهور', 'mod.stageLayout': 'تخطيط المسرح', 'mod.motion': 'خلفيات متحركة', 'mod.more': 'المزيد', 'top.unsaved': 'تغييرات غير محفوظة', 'top.search': 'ابحث عن ترانيم وعروض وقوائم…', 'top.playlist': 'اختر قائمة'
 }

@@ -16,7 +16,7 @@ import { liveSlideOf } from '@shared/slideElements'
 import { songCredit } from '@shared/ccli'
 import { autoSlideColor, isSlideColor, sectionColor } from '@shared/slideColors'
 import { parseBackgroundMedia } from '@shared/media'
-import { parseBibleOptions } from '@shared/validate'
+import { isSlideMusic, parseBibleOptions } from '@shared/validate'
 import type { BackgroundMedia, ItemPatch, NewItem, PlaylistFull, PlaylistItem, PlaylistMeta, PlaylistSummary } from '@shared/types'
 import { isBgColor } from '@shared/format'
 
@@ -41,7 +41,7 @@ export function listPlaylists(db: SqlDb, trashed: boolean): PlaylistSummary[] {
   }))
 }
 
-function parseCustom(json: string | null): { title: string; text: string; background: string; media: import('@shared/types').BackgroundMedia | null; color?: string; countdown?: CountdownCue } {
+function parseCustom(json: string | null): { title: string; text: string; background: string; media: import('@shared/types').BackgroundMedia | null; color?: string; countdown?: CountdownCue; music?: import('@shared/types').SlideMusic } {
   try {
     const o = JSON.parse(json ?? '{}') as Record<string, unknown>
     return {
@@ -50,7 +50,8 @@ function parseCustom(json: string | null): { title: string; text: string; backgr
       background: isBgColor(o.background) ? o.background : '#14233f',
       media: parseBackgroundMedia(o.media),
       ...(isSlideColor(o.color) ? { color: o.color } : {}),
-      ...(isCountdownCue(o.countdown) ? { countdown: o.countdown } : {})
+      ...(isCountdownCue(o.countdown) ? { countdown: o.countdown } : {}),
+      ...(isSlideMusic(o.music) ? { music: o.music } : {})
     }
   } catch { return { title: 'Slide', text: '', background: '#14233f', media: null } }
 }
@@ -181,7 +182,7 @@ function buildItemRaw(db: SqlDb, r: ItemRow): PlaylistItem {
   const c = parseCustom(r.ref_text)
   return {
     ...base, type: 'slide', title: c.title, subtitle: c.countdown ? describeCue(c.countdown) : 'Text slide', missing: false, inTrash: false,
-    slides: [{ id: `${id}:s`, text: c.text, background: c.background, label: c.title, format: DEFAULT_FORMAT, media: c.media, ...(c.color ? { color: c.color } : {}), ...(c.countdown ? { countdown: c.countdown } : {}) }], custom: c
+    slides: [{ id: `${id}:s`, text: c.text, background: c.background, label: c.title, format: DEFAULT_FORMAT, media: c.media, ...(c.color ? { color: c.color } : {}), ...(c.countdown ? { countdown: c.countdown } : {}), ...(c.music ? { music: c.music } : {}) }], custom: c
   }
 }
 

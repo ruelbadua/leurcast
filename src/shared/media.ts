@@ -5,11 +5,14 @@ export const MAX_MEDIA_BYTES = 4 * 1024 * 1024 * 1024
 export const MEDIA_EXTENSIONS: Record<string, { type: MediaType; mime: string }> = {
   jpg: { type: 'image', mime: 'image/jpeg' }, jpeg: { type: 'image', mime: 'image/jpeg' }, png: { type: 'image', mime: 'image/png' },
   webp: { type: 'image', mime: 'image/webp' }, gif: { type: 'image', mime: 'image/gif' },
+  svg: { type: 'image', mime: 'image/svg+xml' }, // round 43: vector pictures and motion designs (shown as a picture: scripts never run)
   mp4: { type: 'video', mime: 'video/mp4' }, m4v: { type: 'video', mime: 'video/mp4' }, webm: { type: 'video', mime: 'video/webm' },
   mp3: { type: 'audio', mime: 'audio/mpeg' }, wav: { type: 'audio', mime: 'audio/wav' }, ogg: { type: 'audio', mime: 'audio/ogg' },
   m4a: { type: 'audio', mime: 'audio/mp4' }, flac: { type: 'audio', mime: 'audio/flac' }
 }
-export const CATEGORIES = ['image', 'video', 'audio', 'background', 'logo', 'other'] as const
+export const CATEGORIES = ['image', 'video', 'audio', 'background', 'motion', 'logo', 'other'] as const
+/** Motion loop files that can be imported (round 43b): moving SVG designs and animated GIFs. */
+export const MOTION_EXTENSIONS = ['svg', 'gif'] as const
 
 export const extOf = (name: string): string => {
   const i = name.lastIndexOf('.')
@@ -37,8 +40,16 @@ export function sniff(b: Uint8Array, ext: string): { type: MediaType; mime: stri
     case 'wav': ok = at(b, 0, 'RIFF') && at(b, 8, 'WAVE'); break
     case 'ogg': ok = at(b, 0, 'OggS'); break
     case 'flac': ok = at(b, 0, 'fLaC'); break
+    case 'svg': ok = isSvgHead(b); break
   }
   return ok ? info : null
+}
+
+/** The start of an SVG file: an <svg> element, or an XML declaration, comment or doctype before one (the head is 1 KB). */
+export function isSvgHead(b: Uint8Array): boolean {
+  const t = new TextDecoder('utf-8', { fatal: false }).decode(b).replace(/^\uFEFF/, '').trimStart()
+  if (/^<svg[\s>]/i.test(t)) return true
+  return /^<(\?xml|!--|!DOCTYPE)/i.test(t) && /<svg[\s>]/i.test(t)
 }
 
 /** Parses an HTTP Range header for one range. `null` = serve the whole file, 'invalid' = 416. */

@@ -12,7 +12,7 @@ import { useOperator } from './store'
 import { usePresentations } from './presentationStore'
 import { ScheduleTab } from './Scheduler'
 import { ScreenPanel } from './ScreenPanel'
-import { useShowView } from './showView'
+import { useShowView, type TimersTab } from './showView'
 import { RangeInput } from './RangeInput'
 import { confirmAsk } from './confirm'
 import { TimerButtons } from './TimerButtons'
@@ -21,8 +21,9 @@ const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
 
-type Tab = 'timers' | 'messages' | 'props' | 'schedule'
+type Tab = TimersTab
 const TABS: { id: Tab; label: string; blurb: string }[] = [
+  { id: 'countdown', label: 'Countdown', blurb: 'A full-screen countdown for before the service, and the countdown items in a service.' },
   { id: 'timers', label: 'Timers', blurb: 'Count down or up for a sermon, a song or a break, and show them on the stage display or as props.' },
   { id: 'messages', label: 'Messages', blurb: 'Lines of text shown over the slides on the audience screen, like “Parents of child 12, please come to the nursery”.' },
   { id: 'props', label: 'Props', blurb: 'Things that sit over everything: a logo, a lower third, a clock or a timer.' },
@@ -42,16 +43,11 @@ function EditorCard({ title, blurb, action, onOpen }: { title: string; blurb: st
 export function ShowSetupBody() {
   const view = useShowView((s) => s.view)
   const setDialog = useOperator((s) => s.setDialog)
-  const [tab, setTab] = useState<Tab>('timers')
+  const tab = useShowView((s) => s.tab)
+  const setTab = useShowView((s) => s.setTab)
   return (
-    <section aria-label={view === 'countdown' ? 'Countdown' : view === 'overlays' ? 'Timers, messages and props' : view === 'audience' ? 'Audience display' : 'Stage display'} className="flex flex-col gap-3">
-      {view === 'countdown' && (
-        <>
-          <EditorCard title="Countdown screen" blurb="A full-screen countdown for before the service: choose how it counts, what it says, its look and where it shows, then send it live." action="Open the countdown editor" onOpen={() => setDialog('editCountdown')} />
-          <TimersTab />
-        </>
-      )}
-      {view === 'overlays' && (
+    <section aria-label={view === 'overlays' || view === 'countdown' ? 'Timers, messages and props' : view === 'audience' ? 'Audience layout' : 'Stage layout'} className="flex flex-col gap-3">
+      {(view === 'overlays' || view === 'countdown') && (
         <>
           <div role="tablist" aria-label="Timers, messages and props" className="flex gap-1 border-b border-line">
             {TABS.map((t) => (
@@ -59,7 +55,8 @@ export function ShowSetupBody() {
                 className={`px-4 py-2 text-sm ${tab === t.id ? 'border-b-2 border-preview font-semibold text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>
             ))}
           </div>
-          <p className="text-xs text-muted">{TABS.find((t) => t.id === tab)?.blurb} Show and hide them here or from the bar above the control buttons.</p>
+          <p className="text-xs text-muted">{TABS.find((t) => t.id === tab)?.blurb} Show and hide them here or with the Timers button beside Black screen.</p>
+          {tab === 'countdown' && <EditorCard title="Countdown screen" blurb="Choose how it counts, what it says, its look and where it shows, then send it live. A countdown can also be a service item (Add › Countdown)." action="Open the countdown editor" onOpen={() => setDialog('editCountdown')} />}
           {tab === 'timers' && <TimersTab />}
           {tab === 'messages' && <MessagesTab />}
           {tab === 'props' && <PropsTab />}
@@ -69,12 +66,12 @@ export function ShowSetupBody() {
       {view === 'audience' && (
         <>
           <ScreenPanel kind="audience" />
-          <EditorCard title="Audience display editor" blurb="Arrange the audience screen: where the lyrics go, where the song credit goes, and where the logo and props sit. Drag on a preview, like the stage editor." action="Open the audience editor" onOpen={() => setDialog('editAudience')} />
+          <EditorCard title="Audience layout editor" blurb="Arrange the audience screen: where the lyrics go, where the song credit goes, and where the logo and props sit. Drag on a preview, like the stage editor." action="Edit the audience layout" onOpen={() => setDialog('editAudience')} />
           <EditorCard title="Slide designer" blurb="Build slides from text, shapes, pictures and the live camera. Fill and style each object, make backgrounds here, and apply a theme to every slide in one click." action="Open the slide designer" onOpen={() => setDialog('designSlide')} />
-          <EditorCard title="Timers, messages and props" blurb="Messages over the slides, props such as a logo or lower third, and timers." action="Open timers and messages" onOpen={() => { useShowView.getState().setView('overlays'); setTab('messages') }} />
+          <EditorCard title="Timers, messages and props" blurb="Messages over the slides, props such as a logo or lower third, and timers." action="Open timers and messages" onOpen={() => { useShowView.getState().setView('overlays'); useShowView.getState().setTab('messages') }} />
         </>
       )}
-      {view === 'stage' && (<><ScreenPanel kind="stage" /><EditorCard title="Stage display editor" blurb="Arrange what your band or speaker sees, send them a message only the stage can read, and keep quick messages ready." action="Open the stage editor" onOpen={() => setDialog('editStage')} /><StageTab /></>)}
+      {view === 'stage' && (<><ScreenPanel kind="stage" /><EditorCard title="Stage layout editor" blurb="Arrange what your band or speaker sees, send them a message only the stage can read, and keep quick messages ready." action="Edit the stage layout" onOpen={() => setDialog('editStage')} /><StageTab /></>)}
     </section>
   )
 }

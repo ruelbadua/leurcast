@@ -10,7 +10,9 @@ import type { PhoneChatResult } from './chatService'
 import { parseRemoteCommand, type NetworkSettings, type RemoteCommand, type RemoteOutline, type RemoteState } from '../shared/remote'
 import type { StagePayload } from '../shared/stagePayload'
 import { RemoteAuth, safeEqual } from './remoteAuth'
-import { outputPage, remotePage, stagePage } from './web/pages'
+import { ALL_PERMISSIONS, commandPermission, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
+import { appManifest, outputPage, remotePage, stagePage } from './web/pages'
+import { APP_ICON_PNG, NOSLEEP_MP4 } from './web/keepAwake'
 
 export interface MediaFile { path: string; mime: string }
 
@@ -29,11 +31,24 @@ export interface WebServerDeps {
   chatList(since: number): { messages: ChatMessage[]; lastId: number; epoch: number }
   chatPost(client: string, name: unknown, text: unknown): PhoneChatResult
   /** Shows a short announcement over the screens. May throw with a message the phone can show. */
-  quick(req: QuickRequest): void
-  media(id: number): MediaFile | null
+  quick(req: QuickRequest, byPerson?: boolean): void
+  media(id: number, thumb?: boolean): MediaFile | null // thumb: a video's poster picture (phone thumbnails)
   /** Where an added font's file is (the stream and OBS pages load the fonts imported presentations use). */
   fontPath?(file: string): string | null
+  /** Round 44: a built-in motion design file (svg-<name>.svg), for slides with one behind them. */
+  builtinMotionPath?(file: string): string | null
   auth: RemoteAuth
+  bible?: PhoneBible
+  snapshot?(): Promise<Buffer | null>
+}
+
+/** What a phone may read of the Bible: everything is read only, and a passage is limited to what one request can show. */
+export interface PhoneBible {
+  versions(): { abbr: string; name: string }[]
+  books(version: string): { n: number; name: string }[]
+  chapters(version: string, book: number): { chapter: number; verses: number }[]
+  passage(version: string, reference: string): { ok: true; reference: string; verses: { chapter: number; verse: number; text: string }[] } | { ok: false; error: string }
+  search(version: string, query: string): { reference: string; text: string }[]
 }
 
 export interface WebServerStatus { running: boolean; host: string; port: number; error: string | null }
@@ -55,7 +70,12 @@ export function parseRange(header: string | undefined, size: number): { start: n
 export class WebServer {
   private server: http.Server | null = null
   private sse = new Set<http.ServerResponse>()
+  private phoneOut = new Map<http.ServerResponse, string>() // phone live screens on the output stream, with the token that opened each
   private stageSse = new Set<http.ServerResponse>()
+  /** Phones that get the remote's state pushed to them (with the token they signed in with, and what they were last sent). */
+  private phones = new Map<http.ServerResponse, { token: string; last: string }>()
+  private phoneTicker: ReturnType<typeof setInterval> | null = null
+  private shot: { at: number; p: Promise<Buffer | null> } | null = null
   private lastStage = ''
   private stageTicker: ReturnType<typeof setInterval> | null = null
   private keepAlive: ReturnType<typeof setInterval> | null = null
@@ -77,7 +97,9 @@ export class WebServer {
       server.listen(port, host, () => {
         this.server = server
         this.status = { running: true, host, port: (server.address() as AddressInfo).port, error: null }
-        this.keepAlive = setInterval(() => { for (const c of [...this.sse, ...this.stageSse]) c.write(': keep-alive\n\n') }, 15_000)
+        this.keepAlive = setInterval(() => { for (const c of [...this.sse, ...this.stageSse, ...this.phones.keys()]) c.write(': keep-alive\n\n') }, 15_000)
+        // Phones hear about a change within a quarter of a second (Next pressed on the computer, a timer ticking, Black…).
+        this.phoneTicker = setInterval(() => this.pushPhones(), 250)
         // Clocks and timers on the stage display change every second even when nothing else does.
         this.stageTicker = setInterval(() => { this.pushStage(); this.tickOutput() }, 1000)
         resolve(this.status)
@@ -90,8 +112,11 @@ export class WebServer {
     this.keepAlive = null
     if (this.stageTicker) clearInterval(this.stageTicker)
     this.stageTicker = null
-    for (const c of [...this.sse, ...this.stageSse]) c.end()
-    this.sse.clear(); this.stageSse.clear(); this.lastStage = ''
+    if (this.phoneTicker) clearInterval(this.phoneTicker)
+    this.phoneTicker = null
+    for (const c of [...this.sse, ...this.stageSse, ...this.phones.keys()]) c.end()
+    this.phones.clear()
+    this.sse.clear(); this.stageSse.clear(); this.phoneOut.clear(); this.lastStage = ''
     const s = this.server
     this.server = null
     this.status = { ...this.status, running: false }
@@ -111,6 +136,8 @@ export class WebServer {
 
   /** Timers and clocks in props tick every second: browser sources get the new text, but only when it changed. */
   private tickOutput(): void {
+    // A phone's live screen ends with the phone's sign-in (signed out, code changed, remote turned off).
+    for (const [res, t] of this.phoneOut) if (!this.deps.network().remoteEnabled || !this.accessFor(t)) { res.end(); this.sse.delete(res); this.phoneOut.delete(res) }
     if (this.sse.size === 0) return
     const json = this.outputJson()
     if (json === this.lastOutput) return
@@ -131,6 +158,44 @@ export class WebServer {
   }
 
   get clients(): number { return this.sse.size + this.stageSse.size }
+  /** After a new output key: hang up every page that came in with the old one (phones keep their own token). */
+  dropKeyed(): void {
+    for (const c of this.stageSse) c.end()
+    this.stageSse.clear()
+    for (const c of [...this.sse]) if (!this.phoneOut.has(c)) { c.end(); this.sse.delete(c) }
+  }
+  /** Stage display pages (tablets) connected right now. */
+  get stageClients(): number { return this.stageSse.size }
+
+  /** The remote's state as one phone may see it. */
+  private phoneState(st: RemoteState, a: RemoteAccess): RemoteState {
+    // The page shows only what this person may use; the server checks every command again anyway.
+    return { ...st, access: a, quick: { allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') } }
+  }
+
+  /** Sends each connected phone its state, only when it changed. A phone whose sign-in was taken away is told and let go. */
+  private pushPhones(): void {
+    if (this.phones.size === 0) return
+    if (!this.deps.network().remoteEnabled) { for (const c of this.phones.keys()) c.end(); this.phones.clear(); return }
+    const st = this.deps.state()
+    for (const [res, p] of this.phones) {
+      const a = this.accessFor(p.token)
+      if (!a) { res.write('event: auth\ndata: {}\n\n'); res.end(); this.phones.delete(res); continue }
+      const view = this.phoneState(st, a)
+      // The computer's clock (service.serverNow) is in every state; it alone is no reason to send again.
+      const key = JSON.stringify(view.service ? { ...view, service: { ...view.service, serverNow: 0 } } : view)
+      if (key === p.last) continue
+      p.last = key
+      res.write(`data: ${JSON.stringify(view)}\n\n`)
+    }
+  }
+
+  /** One picture of the audience screen serves every phone that asks within a fifth of a second. */
+  private snapshot(): Promise<Buffer | null> {
+    const now = Date.now()
+    if (!this.shot || now - this.shot.at > 200) this.shot = { at: now, p: this.deps.snapshot ? this.deps.snapshot().catch(() => null) : Promise.resolve(null) }
+    return this.shot.p
+  }
 
   private outputJson(): string {
     const o = this.deps.output()
@@ -151,10 +216,14 @@ export class WebServer {
     this.json(res, status, { error })
   }
 
-  private html(res: http.ServerResponse, nonce: string, body: string): void {
+  /**
+   * `frames`: 'https' lets the stage page show a web page that is on air (https only, in a sandboxed frame); 'self' lets the phone
+   * remote show its own live screen (this server's output page). `framed`: this page may be shown inside this server's own pages.
+   */
+  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' = false, framed = false): void {
     res.writeHead(200, this.baseHeaders({
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
     }))
     res.end(body)
   }
@@ -163,6 +232,32 @@ export class WebServer {
     const h = req.headers.authorization
     return h && h.startsWith('Bearer ') ? h.slice(7).trim() : null
   }
+
+  /**
+   * What the phone behind this request may do, or null when it must sign in (again). The main PIN may do everything, with the
+   * stream and announcements still behind their own switches; a person may do what their permissions say, while they are on.
+   */
+  private access(req: http.IncomingMessage): RemoteAccess | null { return this.accessFor(this.bearer(req)) }
+  private accessFor(token: string | null): RemoteAccess | null {
+    const who = this.deps.auth.who(token)
+    if (who === undefined) return null
+    const net = this.deps.network()
+    if (who === null) {
+      const permissions = ALL_PERMISSIONS.filter((p) => (p !== 'stream' || net.allowStream) && (p !== 'announce' || net.allowOverlay === true))
+      return { who: null, name: '', role: 'Full access', permissions, roleId: 'full' }
+    }
+    const u = (net.users ?? []).find((x) => x.id === who)
+    if (!u || !u.enabled) return null
+    return { who: u.id, name: u.name, role: roleOf(u.role).label, permissions: u.permissions, roleId: u.role }
+  }
+  private static can(a: RemoteAccess, p: RemotePermission): boolean { return a.permissions.includes(p) }
+
+  /** A signed-in phone (its token in t=) may see the live output too: the same picture /api/live.jpg already gives it. */
+  private phoneOk(url: URL): boolean {
+    const t = (url.searchParams.get('t') ?? '').slice(0, 200)
+    return t !== '' && this.deps.network().remoteEnabled && this.accessFor(t) !== null
+  }
+  private keyOrPhone(url: URL): boolean { return this.keyOk(url) || this.phoneOk(url) }
 
   private keyOk(url: URL): boolean {
     const key = this.deps.outputKey()
@@ -190,79 +285,163 @@ export class WebServer {
     const path = url.pathname
     const client = req.socket.remoteAddress ?? 'unknown'
 
+    // ----- Keeping the phone or tablet awake (round 42): a tiny silent looping video. Nothing secret, but only served while the
+    // remote or the web pages are on. Ranges are honoured because Safari asks for the first bytes of a video before playing it.
+    // ----- Home Screen icon and manifest for the phone remote (round 43): opened from the icon, it fills the whole screen.
+    if ((path === '/app.webmanifest' || path === '/app-icon.png') && method !== 'POST') {
+      if (!net.remoteEnabled && !this.deps.outputAllowed()) return this.fail(res, 404, 'Not found.')
+      const body = path === '/app-icon.png' ? APP_ICON_PNG : Buffer.from(appManifest())
+      res.writeHead(200, { 'Content-Type': path === '/app-icon.png' ? 'image/png' : 'application/manifest+json', 'Content-Length': body.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
+      return void res.end(method === 'HEAD' ? undefined : body)
+    }
+    if (path === '/nosleep.mp4' && method !== 'POST') {
+      if (!net.remoteEnabled && !this.deps.outputAllowed()) return this.fail(res, 404, 'Not found.')
+      const size = NOSLEEP_MP4.length
+      const range = parseRange(req.headers.range, size)
+      const common = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }
+      if (range === null) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return void res.end() }
+      const r = range === 'none' ? { start: 0, end: size - 1 } : range
+      res.writeHead(range === 'none' ? 200 : 206, { ...common, 'Content-Length': r.end - r.start + 1, ...(range === 'none' ? {} : { 'Content-Range': `bytes ${r.start}-${r.end}/${size}` }) })
+      return void res.end(method === 'HEAD' ? undefined : NOSLEEP_MP4.subarray(r.start, r.end + 1))
+    }
+
     // ----- Phone remote
     if (path === '/' && method !== 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
-      return this.html(res, nonce, remotePage(nonce, this.deps.churchName(), this.deps.remoteDesign?.()))
+      return this.html(res, nonce, remotePage(nonce, this.deps.churchName(), this.deps.remoteDesign?.()), 'self')
     }
     if (path === '/api/login' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const pin = typeof (body as { pin?: unknown })?.pin === 'string' ? (body as { pin: string }).pin.slice(0, 20) : ''
-      const r = this.deps.auth.login(client, pin, net.pin)
+      const r = this.deps.auth.login(client, pin, net.pin, (net.users ?? []).filter((u) => u.enabled))
       if (r.ok) return this.json(res, 200, { token: r.token })
       if (r.reason === 'locked') return this.json(res, 429, { error: `Too many wrong PINs. Try again in ${Math.max(1, Math.ceil(r.retryAfterMs / 1000))} seconds.` }, { 'Retry-After': String(Math.ceil(r.retryAfterMs / 1000)) })
-      return this.json(res, 401, { error: 'That PIN is not right.' })
+      return this.json(res, 401, { error: 'That PIN or access code is not right.' })
     }
     if (path === '/api/state' && method === 'GET') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
-      if (!this.deps.auth.check(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
-      return this.json(res, 200, this.deps.state())
+      const a = this.access(req)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      return this.json(res, 200, this.phoneState(this.deps.state(), a))
+    }
+    if (path === '/api/events' && method === 'GET') {
+      // EventSource cannot send a header, so the phone's sign-in token comes in the address (only to this server, never logged).
+      if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
+      const token = (url.searchParams.get('t') ?? '').slice(0, 200)
+      const a = this.accessFor(token)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      if (this.phones.size >= MAX_SSE_CLIENTS) return this.fail(res, 503, 'Too many phones.')
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
+      const json = JSON.stringify(this.phoneState(this.deps.state(), a))
+      res.write(`retry: 1500\ndata: ${json}\n\n`)
+      this.phones.set(res, { token, last: json })
+      req.on('close', () => this.phones.delete(res))
+      return
+    }
+    if (path === '/api/live.jpg' && method === 'GET') {
+      // A picture element cannot send a header either, so the token may come in the address here too.
+      if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
+      if (!this.access(req) && !this.accessFor((url.searchParams.get('t') ?? '').slice(0, 200))) return this.fail(res, 401, 'Sign in again.')
+      const jpg = await this.snapshot()
+      if (!jpg) { res.writeHead(204, this.baseHeaders()); return void res.end() }
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length }))
+      return void res.end(jpg)
+    }
+    if (path.startsWith('/api/bible') && method === 'GET') {
+      if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
+      if (!this.access(req)) return this.fail(res, 401, 'Sign in again.')
+      const b = this.deps.bible
+      if (!b) return this.json(res, 200, { versions: [] })
+      const versions = b.versions()
+      const v = url.searchParams.get('v') ?? ''
+      const known = versions.some((x) => x.abbr === v)
+      try {
+        if (path === '/api/bible') return this.json(res, 200, { versions })
+        if (!known) return this.fail(res, 404, 'That Bible translation is not in CueDeck.')
+        if (path === '/api/bible/books') return this.json(res, 200, { books: b.books(v) })
+        if (path === '/api/bible/chapters') {
+          const book = Number(url.searchParams.get('b'))
+          if (!Number.isInteger(book) || book < 1 || book > 66) return this.fail(res, 400, 'Pick a book.')
+          return this.json(res, 200, { chapters: b.chapters(v, book) })
+        }
+        if (path === '/api/bible/passage') {
+          const ref = (url.searchParams.get('ref') ?? '').slice(0, 100)
+          return this.json(res, 200, b.passage(v, ref))
+        }
+        if (path === '/api/bible/search') {
+          const q = (url.searchParams.get('q') ?? '').slice(0, 100)
+          return this.json(res, 200, { hits: q.trim().length < 2 ? [] : b.search(v, q) })
+        }
+      } catch (e) { return this.fail(res, 400, e instanceof Error ? e.message : 'Could not read the Bible.') }
+      return this.fail(res, 404, 'Not found.')
     }
     if (path === '/api/outline' && method === 'GET') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
-      if (!this.deps.auth.check(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      if (!this.access(req)) return this.fail(res, 401, 'Sign in again.')
       return this.json(res, 200, this.deps.outline())
     }
     if (path === '/api/command' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
-      if (!this.deps.auth.check(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      const a = this.access(req)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const cmd = parseRemoteCommand(body)
       if (!cmd) return this.fail(res, 400, 'That command is not allowed.')
-      if ((cmd.type === 'stream' || cmd.type === 'record') && !net.allowStream) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in CueDeck → Phone and OBS.')
+      if (!WebServer.can(a, commandPermission(cmd))) {
+        if (a.who === null && (cmd.type === 'stream' || cmd.type === 'record')) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in CueDeck → Phone and OBS.')
+        return this.fail(res, 403, 'Your access does not include that. Ask the operator.')
+      }
       try { await this.deps.execute(cmd); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
     }
 
     if (path === '/api/chat' && method === 'GET') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
-      if (!this.deps.auth.check(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      const a = this.access(req)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'chat')) return this.json(res, 200, { messages: [], lastId: 0, epoch: 0 })
       const since = Number(url.searchParams.get('since') ?? 0)
       return this.json(res, 200, this.deps.chatList(Number.isInteger(since) && since >= 0 ? since : 0))
     }
     if (path === '/api/chat' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
-      if (!this.deps.auth.check(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      const a = this.access(req)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'chat')) return this.fail(res, 403, 'Your access does not include chat.')
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const b = (body ?? {}) as { name?: unknown; text?: unknown }
-      const r = this.deps.chatPost(client, b.name, b.text)
+      // A person's messages carry the name the operator gave them, so the operator knows who is asking.
+      const r = this.deps.chatPost(client, a.who === null ? b.name : a.name, b.text)
       return r.ok ? this.json(res, 200, { ok: true, message: r.message }) : this.fail(res, r.error.startsWith('You are') ? 429 : 400, r.error)
     }
     if (path === '/api/quick' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
-      if (!this.deps.auth.check(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
-      if (!net.allowOverlay) return this.fail(res, 403, 'Showing announcements from a phone is turned off in CueDeck → Phone and OBS.')
+      const a = this.access(req)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'announce')) return this.fail(res, 403, a.who === null ? 'Showing announcements from a phone is turned off in CueDeck → Phone and OBS.' : 'Your access does not include announcements.')
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const q = parseQuickRequest(body)
       if (!q) return this.fail(res, 400, 'Type the announcement first.')
-      try { this.deps.quick(q); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
+      try { this.deps.quick(q, a.who !== null); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
     }
 
     // ----- Output for OBS / vMix (and the app's own stream renderer)
     if (path === '/output' && method !== 'POST') {
-      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
+      // With a phone's token it is the phone remote's live screen, shown inside the remote page.
+      const phone = !this.keyOk(url) && this.phoneOk(url)
+      if (!phone && !this.keyOk(url)) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
-      return this.html(res, nonce, outputPage(nonce))
+      return this.html(res, nonce, outputPage(nonce), false, phone)
     }
     if (path === '/stage' && method !== 'POST') {
       if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
-      return this.html(res, nonce, stagePage(nonce))
+      return this.html(res, nonce, stagePage(nonce), 'https')
     }
     if (path === '/api/stage/events' && method === 'GET') {
       if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
@@ -274,17 +453,27 @@ export class WebServer {
       return
     }
     if (path === '/api/output/events' && method === 'GET') {
-      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
+      const phoneToken = this.keyOk(url) ? null : (url.searchParams.get('t') ?? '').slice(0, 200)
+      if (phoneToken !== null && !this.phoneOk(url)) return this.fail(res, 404, 'Not found.')
       if (this.sse.size + this.stageSse.size >= MAX_SSE_CLIENTS) return this.fail(res, 503, 'Too many viewers.')
       res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
       res.write(`retry: 2000\ndata: ${this.outputJson()}\n\n`)
       this.sse.add(res)
-      req.on('close', () => this.sse.delete(res))
+      if (phoneToken !== null) this.phoneOut.set(res, phoneToken)
+      req.on('close', () => { this.sse.delete(res); this.phoneOut.delete(res) })
       return
+    }
+    const bm = /^\/builtin-motion\/(svg-[a-z0-9-]{1,60}\.svg)$/.exec(path)
+    if (bm && method === 'GET') {
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+      const p = this.deps.builtinMotionPath?.(bm[1])
+      if (!p) return this.fail(res, 404, 'Not found.')
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
+      return void createReadStream(p).on('error', () => res.destroy()).pipe(res)
     }
     const fm = /^\/fonts\/([a-z0-9-]{1,80}\.woff2)$/.exec(path)
     if (fm && method === 'GET') {
-      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
       const p = this.deps.fontPath?.(fm[1])
       if (!p) return this.fail(res, 404, 'Not found.')
       res.writeHead(200, { 'Content-Type': 'font/woff2', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
@@ -292,8 +481,8 @@ export class WebServer {
     }
     const mm = /^\/media\/(\d{1,12})$/.exec(path)
     if (mm && method !== 'POST') {
-      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
-      const file = this.deps.media(Number(mm[1]))
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+      const file = this.deps.media(Number(mm[1]), url.searchParams.get('thumb') === '1')
       if (!file) return this.fail(res, 404, 'Not found.')
       let size: number
       try { size = statSync(file.path).size } catch { return this.fail(res, 404, 'Not found.') }

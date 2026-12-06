@@ -1,9 +1,9 @@
 import { createHash } from 'crypto'
 import { createReadStream, createWriteStream, promises as fs } from 'fs'
-import { basename, join } from 'path'
+import { basename, extname, join } from 'path'
 import type { SqlDb } from './migrate'
 import { extOf, MAX_MEDIA_BYTES, needsConversion, sniff } from '@shared/media'
-import { findBySha, getAsset, insertAsset, purgeRows, replaceFileRow, ownerOf, restoreAsset, setMeta, setOwner, thumbnailPath, unusedAssets } from './mediaRepo'
+import { findBySha, getAsset, insertAsset, purgeRows, replaceFileRow, ownerOf, restoreAsset, setCategory, setMeta, setOwner, thumbnailPath, unusedAssets } from './mediaRepo'
 import type { MediaAsset, MediaImportResult, MediaMeta } from '@shared/types'
 
 export interface MediaDirs { root: string; thumbs: string }
@@ -45,8 +45,8 @@ async function copyWithHash(src: string, dest: string): Promise<string> {
 async function readHead(path: string): Promise<Uint8Array> {
   const fh = await fs.open(path, 'r')
   try {
-    const buf = Buffer.alloc(64)
-    const { bytesRead } = await fh.read(buf, 0, 64, 0)
+    const buf = Buffer.alloc(1024) // 64 bytes tell every binary format; an SVG may start with a long XML declaration or comment
+    const { bytesRead } = await fh.read(buf, 0, 1024, 0)
     return buf.subarray(0, bytesRead)
   } finally { await fh.close() }
 }
@@ -113,6 +113,26 @@ export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], c
       if (r.duplicateOf) out.duplicates.push({ name: basename(p), existing: r.duplicateOf.name })
       else out.added.push(r.asset)
     } catch (e) { out.errors.push(`${basename(p)}: ${(e as Error).message}`) } finally { if (converted) await fs.rm(converted, { force: true }) }
+  }
+  return out
+}
+
+/**
+ * Round 43b: motion loop files (moving SVG designs, animated GIFs). Each goes into the library under Motion loops, also when the
+ * same file was already there (it is moved to Motion loops rather than doubled). Other kinds of file are refused with a reason.
+ */
+export async function importMotionFiles(db: SqlDb, dirs: MediaDirs, paths: string[], allowed: readonly string[]): Promise<MediaImportResult> {
+  const out: MediaImportResult = { added: [], duplicates: [], errors: [] }
+  for (const p of paths.slice(0, 500)) {
+    const ext = extname(p).slice(1).toLowerCase()
+    if (!allowed.includes(ext)) { out.errors.push(`${basename(p)}: a motion loop must be an SVG or GIF file.`); continue }
+    try {
+      const r = await importFile(db, dirs, p)
+      const id = r.duplicateOf ? r.duplicateOf.id : r.asset.id
+      setCategory(db, id, 'motion')
+      if (r.duplicateOf) out.duplicates.push({ name: basename(p), existing: r.duplicateOf.name })
+      else out.added.push(getAsset(db, id) ?? r.asset)
+    } catch (e) { out.errors.push(`${basename(p)}: ${(e as Error).message}`) }
   }
   return out
 }

@@ -9,6 +9,7 @@ import { colorVar, SLIDE_COLORS, sectionColor, type SlideColor } from '@shared/s
 import { stripChords } from '@shared/chords'
 import type { PlaylistItem, PresentationFull, SongFull, SongSlide } from '@shared/types'
 import { SlideFrame, Stage } from '../components/OutputView'
+import { SlideMusicControl } from './SlideMusicControl'
 import { BackgroundPicker } from './BackgroundPicker'
 import { FormatControls } from './FormatControls'
 import { SlideBackgroundControl } from './SlideBackground'
@@ -154,11 +155,12 @@ function TextSlideEditor({ item, focus, onDone }: { item: PlaylistItem; focus: '
           <label className="flex items-center justify-between text-xs text-muted">Background colour<BgColorInput value={c.background} onChange={(v) => setC({ ...c, background: v })} /></label>
           <BackgroundPicker value={c.media} onChange={(m) => setC({ ...c, media: m })} />
         </div>
+        <div className="rounded-lg border border-line p-3 text-xs text-muted"><SlideMusicControl music={c.music} field={field} btn={secondary} onChange={(m) => setC({ ...c, music: m })} /></div>
       </div>
       <div className="flex flex-col gap-3">
         <div className="overflow-hidden rounded-lg border border-line"><Stage w={w} h={h}><SlideFrame text={c.text} background={c.background} media={c.media} w={w} h={h} /></Stage></div>
         <div className="mt-auto flex justify-end gap-2"><button className={secondary} onClick={onDone}>Cancel</button>
-          <button className={primary} onClick={() => void updateItemNow(item.id, { slide: { title: c.title, text: c.text, background: c.background, media: c.media, ...(c.color ? { color: c.color } : {}) } }).then(onDone)}><Check size={15} /> Save</button></div>
+          <button className={primary} onClick={() => void updateItemNow(item.id, { slide: { title: c.title, text: c.text, background: c.background, media: c.media, ...(c.color ? { color: c.color } : {}), ...(c.music ? { music: c.music } : {}) } }).then(onDone)}><Check size={15} /> Save</button></div>
       </div>
     </div>
   )

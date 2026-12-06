@@ -1,4 +1,6 @@
 import { SermonStrip } from './SermonNotes'
+import { FLOATING_STRIPS, FloatingToolPanel } from './FloatingTools'
+import { confirmAsk } from './confirm'
 import { useSermon } from './sermonStore'
 import { useAppMessages, ViewerChatBar } from './ViewerChatBar'
 import { usePtzUsb } from '../lib/ptzUsb'
@@ -13,14 +15,14 @@ import { BulkBackgroundHost } from './bulkBackground'
 import { Toasts } from './Toasts'
 import { StageEditor } from './StageEditor'
 import { useAppearancePreview } from './appearancePreview'
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PanelLeftOpen } from 'lucide-react'
 import { PromptHost } from './prompt'
 import { SidebarFoldContext, ResizeHandle } from './SidebarFold'
 import { updateUi, useUi } from './uiPrefs'
 import { SIDEBAR_MAX, SIDEBAR_MIN, sidebarWidthOf, type StripId } from '@shared/uiPrefs'
 import { StickyNotes } from './StickyNotes'
-import { useServiceClockTracking } from './ServiceTiming'
+import { useServiceClockPublish, useServiceClockTracking, useServiceStart } from './ServiceTiming'
 import { useScheduler } from './Scheduler'
 import { usePerformanceEngine } from './PerfMeter'
 import { migrateLegacyLayout, usePlaylistTab, useLayout, useRail } from './layoutStore'
@@ -37,10 +39,14 @@ import { HelpPanel } from './HelpPanel'
 import { useT } from './useT'
 import { isRtl, pickLanguage } from '@shared/i18n'
 import { Tour, tourSeen } from './Tour'
+import { SetupChecklist } from './SetupChecklist'
+import { WebLinkDialog } from './WebLinkDialog'
 import { MediaPickerDialog, MediaTransport } from './MediaViews'
 import { BibleImportDialog, BibleSidebar } from './BibleViews'
+import { PrintRoot } from './PrintSlides'
 import { NewPresentationDialog, PresentationSidebar } from './PresentationViews'
 import { useBible } from './bibleStore'
+import { toast } from './Toasts'
 import { OverlayBar } from './OverlayBar'
 import { ChatBar } from './ChatBar'
 import { useChat } from './chatStore'
@@ -128,8 +134,8 @@ function runAction(id: ActionId, s: ReturnType<typeof useOperator.getState>): vo
     case 'testPattern': return s.cmd({ type: 'testPattern' })
     case 'search': { const el = document.getElementById('global-search'); el?.focus(); (el as HTMLInputElement | null)?.select(); return }
     case 'save': void s.saveNow(); void usePresentations.getState().saveNow(); return
-    case 'undo': if (s.mode === 'songs') s.undoSong(); else if (s.mode === 'presentations') usePresentations.getState().undo(); return
-    case 'redo': if (s.mode === 'songs') s.redoSong(); else if (s.mode === 'presentations') usePresentations.getState().redo(); return
+    case 'undo': if (s.settings.ui?.serviceMode) return; if (s.mode === 'songs') s.undoSong(); else if (s.mode === 'presentations') usePresentations.getState().undo(); return
+    case 'redo': if (s.settings.ui?.serviceMode) return; if (s.mode === 'songs') s.redoSong(); else if (s.mode === 'presentations') usePresentations.getState().redo(); return
   }
 }
 
@@ -201,11 +207,12 @@ function Sidebar() {
   if (collapsed && !leaving) return <FoldedSidebar onOpen={toggle} />
   return (
     <SidebarFoldContext.Provider value={fold}>
-    <div className={`${leaving ? 'sidebar-out pointer-events-none' : 'sidebar-in'} relative flex min-h-0 flex-col overflow-hidden border-r border-line bg-panel`}>
+    {/* Round 40: the column clips its content (inner div) but not its edge, so the resize grip that straddles the border is whole. */}
+    <div className={`${leaving ? 'sidebar-out pointer-events-none overflow-hidden' : 'sidebar-in'} relative flex min-h-0 flex-col border-r border-line bg-panel`}>
       <ResizeHandle side="right" cssVar="--sidebar-w" width={width} min={SIDEBAR_MIN} max={SIDEBAR_MAX} label="Width of the list"
         onDone={(w) => updateUi((u) => ({ ...u, sidebarWidth: { ...u.sidebarWidth, [mode]: w } }), 0)}
         onReset={() => updateUi((u) => { const sw = { ...u.sidebarWidth }; delete sw[mode as keyof typeof sw]; return { ...u, sidebarWidth: sw } }, 0)} />
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ minWidth: `var(--sidebar-w, ${width}px)` }}>
+      <div data-follow-width="--sidebar-w" className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ minWidth: `${width}px` }}>
       {mode === 'songs' && <SongList />}
       {mode === 'playlists' && <PlaylistSidebar />}
       {mode === 'recent' && <RecentList />}
@@ -279,11 +286,30 @@ function useAppearance(): void {
   }, [key])
 }
 
+/** A phone asked for a Bible passage on the audience screen: load it in its translation, as the Scripture view would, and put the first slide live. */
+async function sendScriptureFromPhone(version: string, reference: string): Promise<void> {
+  const b = useBible.getState()
+  try {
+    if (b.current() !== version && b.translations.some((t) => t.abbreviation === version)) await b.selectTranslation(version)
+    await useBible.getState().show(reference)
+    const first = useBible.getState().slides[0]
+    if (!first) { toast(`The phone asked for ${reference}, but it could not be found.`, 'warn'); return }
+    useOperator.getState().goLiveSlide(first)
+  } catch (e) { toast((e as Error).message, 'warn') }
+}
+
 export function Operator() {
   useAppearance()
   usePtzUsb()
   useAppMessages()
   useAutoAdvance()
+  useEffect(() => {
+    // Closing CueDeck asks in the app's own dialog (main falls back to the system one only if this window cannot answer).
+    return window.api.quit?.onAsk((detail) => {
+      window.api.quit.shown()
+      void confirmAsk(detail, { title: 'Quit CueDeck?', ok: 'Quit CueDeck', cancel: 'Cancel' }).then((yes) => window.api.quit.answer(yes))
+    })
+  }, [])
   useEffect(() => {
     // A new operator gets the tour once. It is always available from Help.
     if (tourSeen()) return
@@ -291,6 +317,14 @@ export function Operator() {
     return () => clearTimeout(t)
   }, [])
   const { init, ready, dialog, audience, mode } = useOperator()
+  // The first-run checklist follows the tour (or opens at start once the tour was seen) until "Don't show again".
+  const checklistDone = useOperator((s) => s.settings.setupChecklistDone)
+  const checklistShown = useRef(false)
+  useEffect(() => {
+    if (!ready || checklistDone || checklistShown.current || dialog || !tourSeen()) return
+    const t = setTimeout(() => { if (!useOperator.getState().dialog) { checklistShown.current = true; useOperator.getState().setDialog('checklist') } }, 1200)
+    return () => clearTimeout(t)
+  }, [ready, checklistDone, dialog])
   const t = useT()
   const rehearsing = useOperator((s) => s.live.rehearsal)
   const setRehearsal = useOperator((s) => s.setRehearsal)
@@ -307,6 +341,9 @@ export function Operator() {
       const s = useOperator.getState()
       if (c.type === 'goto') { const slide = outlineSlide(c.slideId); if (slide) s.goLiveSlide(slide); return }
       if (c.type === 'sermon') { useSermon.getState().step(c.op === 'next' ? 1 : -1); return }
+      if (c.type === 'black') { s.cmd({ type: 'black' }); return }
+      if (c.type === 'item') { s.stepItem(c.op === 'next' ? 1 : -1); return }
+      if (c.type === 'scripture') { void sendScriptureFromPhone(c.version, c.reference); return }
       if (c.type === 'next' && !s.live.current) s.goLive()
       else s.step(c.type === 'next' ? 1 : -1)
     })
@@ -320,6 +357,8 @@ export function Operator() {
   useEffect(() => { if (ready) migrateLegacyLayout() }, [ready])
   usePerformanceEngine()
   useServiceClockTracking()
+  useServiceStart()
+  useServiceClockPublish()
   useScheduler()
   useShortcuts()
   useMidiControl()
@@ -359,12 +398,15 @@ export function Operator() {
       {hasSidebar && <Sidebar />}
       <Workspace />
       <RightRail />
-      <div className="col-span-full">{ui.strips.filter((s) => !ui.hidden.includes(s)).map((s) => <Fragment key={s}>{STRIPS[s]}</Fragment>)}<MediaTransport /></div>
+      <div className="col-span-full">{ui.strips.filter((s) => !ui.hidden.includes(s) && !(FLOATING_STRIPS as readonly string[]).includes(s)).map((s) => <Fragment key={s}>{STRIPS[s]}</Fragment>)}<MediaTransport /></div>
+      <FloatingToolPanel />
       <AudioPlayer />
       <ControlBar />
       {dialog === 'settings' && <SettingsDialog />}
       {dialog === 'help' && <HelpPanel />}
       {dialog === 'tour' && <Tour />}
+      {dialog === 'checklist' && <SetupChecklist />}
+      {dialog === 'editWebLink' && <WebLinkDialog />}
       {dialog === 'importSlides' && <ImportSlidesDialog />}
       {dialog === 'chordEditor' && <ChordEditor />}
       {dialog === 'chords' && <ChordSettings />}
@@ -387,6 +429,7 @@ export function Operator() {
       {dialog === 'remoteDesign' && <RemoteDesigner />}
       {dialog === 'songStudio' && <SongStudio />}
       <BibleImportDialog />
+      <PrintRoot />
       {dialog === 'transfer' && <TransferDialog />}
       <SlideEditorDialog />
       {dialog === 'ccliReport' && <CcliReportDialog />}

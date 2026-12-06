@@ -33,7 +33,7 @@ describe('Bible XML formats', () => {
   })
   it('still reads Zefania and explains unknown XML', () => {
     expect(parseBibleXml('<XMLBIBLE biblename="KJV"><BIBLEBOOK bnumber="1"><CHAPTER cnumber="1"><VERS vnumber="1">In the beginning</VERS></CHAPTER></BIBLEBOOK></XMLBIBLE>').verses).toHaveLength(1)
-    expect(() => parseBibleXml('<songs><song/></songs>')).toThrow(/not a Bible format/)
+    expect(() => parseBibleXml('<songs><song/></songs>')).toThrow(/No Bible verses could be found/) // round 43: any XML is tried before giving up
   })
 })
 

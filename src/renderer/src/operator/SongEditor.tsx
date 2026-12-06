@@ -1,8 +1,9 @@
 import { ArrangementBar } from './ArrangementBar'
+import { useServiceMode } from './serviceMode'
 import { ChordChartDialog } from './ChordChartDialog'
 import { useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Copy, Film, GitMerge, ListPlus, Music2, Printer, RotateCcw, Scissors, Trash2, Maximize2, Pencil } from 'lucide-react'
-import { parseLyrics, SECTION_KINDS, songToText } from '@shared/lyrics'
+import { LINES_PER_SLIDE, currentLinesPerSlide, parseLyrics, SECTION_KINDS, songToText } from '@shared/lyrics'
 import { resolveFormat } from '@shared/format'
 import { hasAnyChords, stripChords } from '@shared/chords'
 import { resolveMedia } from '@shared/media'
@@ -18,31 +19,25 @@ import { Modal } from './Panels'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 import { BgColorInput } from './BgColorInput'
-import { SongTags } from './SongTags'
 
 const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
 
 export function SongBody() {
-  const { song, trash, workTab, setWorkTab, editSong, duplicateSong, deleteSong, restoreSong, playlist, addSongItem, applyThemeToSong, transposeSong, convertSongChords, setDialog } = useOperator()
+  const { song, trash: inTrash, duplicateSong, deleteSong, restoreSong, playlist, addSongItem, setDialog } = useOperator()
+  const service = useServiceMode()
+  const trash = inTrash
   const [chart, setChart] = useState(false)
-  const themes = useThemes((s) => s.themes)
-  const [themeId, setThemeId] = useState('')
   if (!song) {
     return <p className="text-sm text-muted">Select a song from the list, or choose New song to paste lyrics.</p>
   }
   return (
     <section aria-label="Song editor" className="flex min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs text-muted">Title
-          <input value={song.title} maxLength={200} onChange={(e) => editSong({ title: e.target.value })} className={field} />
-        </label>
-        <label className="flex min-w-[160px] flex-1 flex-col gap-1 text-xs text-muted">Author or songwriter
-          <input value={song.author} maxLength={200} onChange={(e) => editSong({ author: e.target.value })} className={field} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-muted">Song color
-          <BgColorInput value={song.background} onChange={(v) => editSong({ background: v })} />
-        </label>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-[200px] flex-1">
+          <h2 className="truncate text-lg font-semibold text-ink" title={song.title}>{song.title || 'Untitled song'}</h2>
+          <p className="truncate text-xs text-muted">{[song.author, song.key ? `Key ${song.key}` : '', song.ccliNumber ? `CCLI ${song.ccliNumber}` : ''].filter(Boolean).join(' · ') || 'No author yet'}</p>
+        </div>
         {trash ? (
           <button className={btn} onClick={() => void restoreSong()}><RotateCcw size={14} /> Restore song</button>
         ) : (
@@ -52,94 +47,60 @@ export function SongBody() {
                 <ListPlus size={14} /> Add to service
               </button>
             )}
-            <button className={`${btn} border-preview text-preview`} onClick={() => setDialog('songStudio')} title="The full song editor: one slide at a time with Style, Motion (IN and OUT effects) and Notes"><Maximize2 size={14} /> Song editor</button>
+            {!service && <button className="flex items-center gap-1.5 rounded-lg bg-preview px-3.5 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-edit-song onClick={() => setDialog('songStudio')} title="The song editor: the words, sections, style, motion, notes, the song’s details and the lyrics text, all in one place"><Maximize2 size={14} /> Edit song</button>}
             <button className={btn} onClick={() => setChart(true)} title="Print a chord chart or lyric sheet"><Printer size={14} /> Print</button>
             {chart && <ChordChartDialog kind="song" onClose={() => setChart(false)} />}
+            {!service && <>
             <button className={btn} onClick={() => setDialog('chords')} title="Write chords, set the key and the key the band plays in, and choose what the stage shows"><Music2 size={14} /> Chords{song.key ? ` · ${song.key}` : song.sections.some((s) => s.slides.some((x) => hasAnyChords(x.body))) ? ' ♪' : ''}…</button>
             <button className={btn} onClick={() => void duplicateSong()}><Copy size={14} /> Duplicate</button>
             <button className={`${btn} hover:border-live`} onClick={async () => {
               if (await confirmAsk(`Move “${song.title}” to Deleted songs? You can restore it later. Anything already on the audience screen stays.`)) void deleteSong()
             }}><Trash2 size={14} /> Delete</button>
+            </>}
           </>
         )}
       </div>
-      <details className="text-xs text-muted">
-        <summary className="cursor-pointer">Copyright, license, language and tags</summary>
-        <div className="mt-2 grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1">Copyright<input value={song.copyright} maxLength={500} onChange={(e) => editSong({ copyright: e.target.value })} className={field} /></label>
-          <label className="flex flex-col gap-1">License information<input value={song.licenseInfo} maxLength={500} onChange={(e) => editSong({ licenseInfo: e.target.value })} className={field} /></label>
-          <label className="flex flex-col gap-1">CCLI song number<input value={song.ccliNumber} maxLength={40} onChange={(e) => editSong({ ccliNumber: e.target.value })} className={field} /></label>
-          <label className="flex flex-col gap-1">Language<input value={song.language} maxLength={40} onChange={(e) => editSong({ language: e.target.value })} className={field} /></label>
-          <div className="col-span-2"><SongTags value={song.tags} onChange={(tags) => editSong({ tags })} /></div>
-          <SongCreditPreview />
-        </div>
-      </details>
       {!trash && <ArrangementBar song={song} />}
-      <details className="text-xs text-muted">
-        <summary className="cursor-pointer">Key and chords{song.key ? ` (${song.key})` : ''}</summary>
-        <div className="mt-2 flex max-w-[640px] flex-col gap-3">
-          <p>Type chords inside the lyrics in square brackets, like <code>[G]Amazing [C]grace</code>. The audience never sees them. The stage display shows them above the words, as letters or as Nashville numbers.</p>
-          <div><button className={`${btn} border-preview text-preview`} onClick={() => setDialog('chordEditor')}>Open the Chord Editor</button></div>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="flex flex-col gap-1">Song key
-              <select aria-label="Song key" value={song.key ?? ''} onChange={(e) => editSong({ key: e.target.value })} className={field}>
-                <option value="">Not set</option>
-                {['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'].flatMap((k) => [k, `${k}m`]).map((k) => <option key={k} value={k}>{k}</option>)}
-              </select>
-            </label>
-            <div className="flex items-center gap-1" role="group" aria-label="Transpose this song">
-              <button className={btn} onClick={() => transposeSong(-1)} title="Down one half step">Transpose −1</button>
-              <button className={btn} onClick={() => transposeSong(1)} title="Up one half step">Transpose +1</button>
-            </div>
-            <div className="flex items-center gap-1" role="group" aria-label="Write chords as">
-              <button className={btn} disabled={!song.key} onClick={() => convertSongChords('numbers')} title={song.key ? 'Rewrite the chords as Nashville numbers' : 'Choose the song key first'}>Chords → numbers</button>
-              <button className={btn} disabled={!song.key} onClick={() => convertSongChords('letters')} title={song.key ? 'Rewrite Nashville numbers as chord letters' : 'Choose the song key first'}>Numbers → letters</button>
-            </div>
-          </div>
-          <p>Transposing changes this song itself (Undo brings it back). In a minor key, numbers count from the relative major: in Em, G is 1 and Em is 6m.</p>
-        </div>
-      </details>
-      <details className="text-xs text-muted">
-        <summary className="cursor-pointer">Background image or video, and theme</summary>
-        <div className="mt-2 grid max-w-[640px] grid-cols-2 gap-6">
-          <BackgroundPicker value={song.backgroundMedia} onChange={(m) => editSong({ backgroundMedia: m })} />
-          <div className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1">Apply a theme to this song
-              <select value={themeId} onChange={(e) => setThemeId(e.target.value)} className={field}>
-                <option value="">Choose a theme…</option>
-                {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-            </label>
-            <button className={btn} disabled={!themeId} onClick={async () => {
-              const t = themes.find((x) => String(x.id) === themeId)
-              if (!t) return
-              const overrides = song.sections.some((s) => s.slides.some((x) => x.background || x.media || x.format))
-              if (overrides && !await confirmAsk('Some slides have their own background or text format. Applying the theme resets them. Continue?')) return
-              applyThemeToSong(t.data)
-            }}>Apply theme</button>
-            <p>Copies the theme's color, background and text format onto every slide. You can still adjust slides afterwards, and the lyrics are never changed.</p>
-          </div>
-        </div>
-      </details>
-      <details className="text-xs text-muted">
-        <summary className="cursor-pointer">Text format for every slide in this song</summary>
-        <div className="mt-2 max-w-[460px]"><FormatControls value={song.format} onChange={(p) => editSong({ format: { ...song.format, ...p } })} /></div>
-      </details>
-      <div role="tablist" className="flex gap-1 border-b border-line">
-        {(['slides', 'lyrics'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={workTab === t} onClick={() => setWorkTab(t)}
-            className={`px-4 py-2 text-sm ${workTab === t ? 'border-b-2 border-preview text-ink' : 'text-muted hover:text-ink'}`}>
-            {t === 'slides' ? 'Slides' : 'Lyrics text'}
-          </button>
-        ))}
+      <div className="flex items-center gap-3 border-b border-line pb-2">
+        <h3 className="text-sm font-semibold text-ink">Slides</h3>
+        <span className="text-xs text-muted">Double-click to go live · the pencil opens the slide in the song editor</span>
+        {!trash && !service && <LinesPerSlide />}
       </div>
-      {workTab === 'slides' ? <SlideSections /> : <LyricsEditor key={song.id} />}
+      <SlideSections />
     </section>
   )
 }
 
+/** "Lines per slide": 1, 2, 3, 4 or the whole stanza. Re-flows this song's slides at once (Undo brings the old ones back) and becomes the default for new songs. */
+function LinesPerSlide() {
+  const song = useOperator((s) => s.song)
+  const relineSong = useOperator((s) => s.relineSong)
+  if (!song) return null
+  const now = currentLinesPerSlide(song.sections)
+  const allOne = song.sections.every((sec) => sec.slides.length <= 1)
+  // The choice that matches the slides now: a number when every slide fits it, All when each stanza is one longer slide.
+  const active = now !== null ? now : allOne ? 0 : -1
+  return (
+    <div role="radiogroup" aria-label="Lines per slide" className="mb-1 ml-auto flex items-center gap-2 self-center text-xs text-muted" data-lines-per-slide>
+      <span title="How many lines of each stanza go on one slide">Lines per slide</span>
+      {/* One segmented control (round 42): a single rounded track, no border around each number; the chosen one is a raised pill. */}
+      <div className="inline-flex items-center gap-0.5 rounded-lg bg-base p-0.5 ring-1 ring-inset ring-line" data-lines-group>
+        {LINES_PER_SLIDE.map((n) => {
+          const on = n === active
+          return (
+            <button key={n} role="radio" aria-checked={on} title={n ? `${n} line${n === 1 ? '' : 's'} on each slide` : 'Each stanza on one slide'}
+              onClick={() => relineSong(n)} className={`min-w-8 rounded-md border-0 px-2.5 py-1 tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-preview ${on ? 'bg-preview font-semibold text-onaccent shadow-sm' : 'bg-transparent text-muted hover:bg-raised hover:text-ink'}`}>{n || 'All'}</button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function SlideSections() {
-  const { song, selectedId, select, goLive, live, settings, delSlide, setDialog, trash } = useOperator()
+  const { song, selectedId, select, goLive, live, settings, delSlide, setDialog, trash: inTrash } = useOperator()
+  const service = useServiceMode()
+  const trash = inTrash || service // Service mode: no edit or delete buttons on the slides
   if (!song) return null
   const { outputWidth: w, outputHeight: h } = settings
   return (
@@ -183,8 +144,86 @@ function SlideSections() {
   )
 }
 
-function LyricsEditor() {
-  const { song, settings, applyLyrics, saveSetting, setWorkTab } = useOperator()
+
+/**
+ * The song's own details, in the song editor's Song tab: colour, copyright, licence and language, key and chords, background and
+ * theme, and the text format of every slide. (Before, these sat on the song page as well: now there is one editor.)
+ */
+export function SongDetailsPanel() {
+  const { song, editSong, applyThemeToSong, transposeSong, convertSongChords, setDialog } = useOperator()
+  const themes = useThemes((s) => s.themes)
+  const [themeId, setThemeId] = useState('')
+  if (!song) return null
+  return (
+    <div className="flex flex-col gap-3 text-xs" data-song-details>
+      <label className="flex items-center justify-between gap-2 text-xs text-muted">Song colour
+        <BgColorInput value={song.background} onChange={(v) => editSong({ background: v })} />
+      </label>
+      <details className="text-xs text-muted">
+        <summary className="cursor-pointer">Copyright, license and language</summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <label className="flex flex-col gap-1">Copyright<input value={song.copyright} maxLength={500} onChange={(e) => editSong({ copyright: e.target.value })} className={field} /></label>
+          <label className="flex flex-col gap-1">License information<input value={song.licenseInfo} maxLength={500} onChange={(e) => editSong({ licenseInfo: e.target.value })} className={field} /></label>
+          <label className="flex flex-col gap-1">Language<input value={song.language} maxLength={40} onChange={(e) => editSong({ language: e.target.value })} className={field} /></label>
+          <SongCreditPreview />
+        </div>
+      </details>
+      <details className="text-xs text-muted">
+        <summary className="cursor-pointer">Key and chords{song.key ? ` (${song.key})` : ''}</summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <p>Type chords inside the lyrics in square brackets, like <code>[G]Amazing [C]grace</code>. The audience never sees them. The stage display shows them above the words, as letters or as Nashville numbers.</p>
+          <div><button className={`${btn} border-preview text-preview`} onClick={() => setDialog('chordEditor')}>Open the Chord Editor</button></div>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1">Song key
+              <select aria-label="Song key" value={song.key ?? ''} onChange={(e) => editSong({ key: e.target.value })} className={field}>
+                <option value="">Not set</option>
+                {['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'].flatMap((k) => [k, `${k}m`]).map((k) => <option key={k} value={k}>{k}</option>)}
+              </select>
+            </label>
+            <div className="flex items-center gap-1" role="group" aria-label="Transpose this song">
+              <button className={btn} onClick={() => transposeSong(-1)} title="Down one half step">Transpose −1</button>
+              <button className={btn} onClick={() => transposeSong(1)} title="Up one half step">Transpose +1</button>
+            </div>
+            <div className="flex items-center gap-1" role="group" aria-label="Write chords as">
+              <button className={btn} disabled={!song.key} onClick={() => convertSongChords('numbers')} title={song.key ? 'Rewrite the chords as Nashville numbers' : 'Choose the song key first'}>Chords → numbers</button>
+              <button className={btn} disabled={!song.key} onClick={() => convertSongChords('letters')} title={song.key ? 'Rewrite Nashville numbers as chord letters' : 'Choose the song key first'}>Numbers → letters</button>
+            </div>
+          </div>
+          <p>Transposing changes this song itself (Undo brings it back). In a minor key, numbers count from the relative major: in Em, G is 1 and Em is 6m.</p>
+        </div>
+      </details>
+      <details className="text-xs text-muted">
+        <summary className="cursor-pointer">Background image or video, and theme</summary>
+        <div className="mt-2 flex flex-col gap-4">
+          <BackgroundPicker value={song.backgroundMedia} onChange={(m) => editSong({ backgroundMedia: m })} />
+          <div className="flex flex-col gap-2">
+            <label className="flex flex-col gap-1">Apply a theme to this song
+              <select value={themeId} onChange={(e) => setThemeId(e.target.value)} className={field}>
+                <option value="">Choose a theme…</option>
+                {themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </label>
+            <button className={btn} disabled={!themeId} onClick={async () => {
+              const t = themes.find((x) => String(x.id) === themeId)
+              if (!t) return
+              const overrides = song.sections.some((s) => s.slides.some((x) => x.background || x.media || x.format))
+              if (overrides && !await confirmAsk('Some slides have their own background or text format. Applying the theme resets them. Continue?')) return
+              applyThemeToSong(t.data)
+            }}>Apply theme</button>
+            <p>Copies the theme's color, background and text format onto every slide. You can still adjust slides afterwards, and the lyrics are never changed.</p>
+          </div>
+        </div>
+      </details>
+      <details className="text-xs text-muted">
+        <summary className="cursor-pointer">Text format for every slide in this song</summary>
+        <div className="mt-2 "><FormatControls value={song.format} onChange={(p) => editSong({ format: { ...song.format, ...p } })} /></div>
+      </details>
+    </div>
+  )
+}
+
+export function LyricsEditor({ onApplied }: { onApplied?: () => void } = {}) {
+  const { song, settings, applyLyrics, saveSetting } = useOperator()
   const current = useMemo(() => (song ? songToText(song.sections) : ''), [song])
   const [text, setText] = useState(current)
   const parsed = useMemo(() => parseLyrics(text, settings.songMaxLines), [text, settings.songMaxLines])
@@ -194,7 +233,7 @@ function LyricsEditor() {
   const apply = async () => {
     if (hasOverrides && !await confirmAsk('Applying lyrics rebuilds the slides and resets any slide-specific background colors. Continue?')) return
     applyLyrics(text)
-    setWorkTab('slides')
+    onApplied?.()
   }
   return (
     <div className="flex flex-col gap-3">

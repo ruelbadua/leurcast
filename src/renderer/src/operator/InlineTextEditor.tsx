@@ -1,3 +1,4 @@
+import { orientRotation, textOrient } from '@shared/format'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Bold, Check, Highlighter, Italic, RemoveFormatting, Strikethrough, Underline } from 'lucide-react'
 import { textFxCss } from '@shared/design'
@@ -138,7 +139,7 @@ export function InlineTextEditor({ el, f, w, h, scale, onChange, onDone }: {
               if (e.key === 'Escape') { e.preventDefault(); sync(); onDone() }
             }}
             onPaste={(e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); sync() }}
-            style={{ width: '100%', minHeight: '1em', outline: 'none', cursor: 'text', caretColor: f.color, ...textStyle(f, h), ...textFxCss(el.fx, f.shadow) }} />
+            style={{ width: '100%', minHeight: '1em', outline: 'none', cursor: 'text', caretColor: f.color, ...textStyle(f, h), ...textFxCss(el.fx, f.shadow, f), ...(orientRotation(textOrient(f)) ? { transform: `rotate(${orientRotation(textOrient(f))}deg)` } : {}) }} />
         </div>
       </div>
     </>

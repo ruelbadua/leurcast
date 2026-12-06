@@ -1,7 +1,7 @@
 import './appIdentity' // first: the app's name and where its data lives
-import { app, safeStorage, session, BrowserWindow, ipcMain } from 'electron'
+import { app, safeStorage, session, BrowserWindow, ipcMain, net, powerSaveBlocker } from 'electron'
 import { networkInterfaces } from 'node:os'
-import { join } from 'path'
+import { basename, join } from 'path'
 import { spawn } from 'node:child_process'
 import { openDb } from './db'
 import { SettingsStore } from './settings'
@@ -20,6 +20,7 @@ import { normalizeUiPrefs } from '@shared/uiPrefs'
 import { handleRemotePreview } from './remotePreview'
 import { ensurePresets } from './themeRepo'
 import { cleanIncomplete } from './bibleRepo'
+import { phoneBible } from './phoneBible'
 import { ensureBuiltInTemplates } from './presentationRepo'
 import { log } from './log'
 import { relaxFraming } from './frameHeaders'
@@ -38,6 +39,7 @@ import { PexelsService } from './pexels'
 import { StreamController } from './streamController'
 import { CaptureHub } from './captureHub'
 import { RecordController } from './recordController'
+import { builtinDir, isBuiltinFileName } from './builtinFiles'
 import { accessSync, constants, existsSync, mkdirSync, statfsSync } from 'node:fs'
 import { release, type as osType } from 'node:os'
 import { canResolve, portIsFree, runProcess } from './runProcess'
@@ -56,6 +58,9 @@ import { isRecording } from '@shared/record'
 import type { StageFeed } from '@shared/types'
 import { Updater } from './updater'
 import { Splash } from './splash'
+import { promises as dnsPromises } from 'dns'
+import { checkStreamConnection } from './streamCheck'
+import { registerAppInfo } from './appInfo'
 import { DEFAULT_UPDATES } from '@shared/updates'
 
 registerMediaScheme() // must happen before the app is ready
@@ -65,6 +70,11 @@ if (!app.requestSingleInstanceLock()) app.quit()
 process.on('uncaughtException', (e) => log('error', 'uncaughtException', e))
 process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', e))
 
+// Round 43: Windows stops drawing a window it believes is covered by another one ("native window occlusion"), which froze motion
+// loops and videos on an audience screen behind the operator window, or on a projector the system counted as covered. The audience,
+// stage and stream windows must keep drawing whatever is in front of them.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.whenReady().then(async () => {
   const db = openDb(join(app.getPath('userData'), 'library.db'))
   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
@@ -125,7 +135,14 @@ app.whenReady().then(async () => {
     encrypt: (s) => safeStorage.encryptString(s),
     decrypt: (b) => safeStorage.decryptString(b)
   })
-  const viewerChat = new ViewerChat({ settings: () => settings.get('viewerChat'), youtubeKey: () => youtubeKey.get(), emit: (s) => windows.sendOperator('viewerChat:update', s), log })
+  let youtubeEnded: (() => void) | null = null
+  // net.fetch: Chromium's network stack, so the system proxy and certificates apply (Node's fetch fails behind some antivirus HTTPS scanning).
+  const viewerChat = new ViewerChat({ settings: () => settings.get('viewerChat'), youtubeKey: () => youtubeKey.get(), emit: (s) => {
+    windows.sendOperator('viewerChat:update', s)
+    // YouTube ended the broadcast while CueDeck is still sending: say so where the stream is controlled.
+    const yt = s.sources.find((x) => x.platform === 'youtube')
+    if (yt && /ended/i.test(yt.message ?? '')) youtubeEnded?.()
+  }, log, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch })
   viewerChat.apply()
   app.on('will-quit', () => viewerChat.dispose())
   const pexelsKey = new SecretStore(join(app.getPath('userData'), 'pexels.key'), {
@@ -135,21 +152,31 @@ app.whenReady().then(async () => {
   })
   const pexels = new PexelsService(pexelsKey, join(app.getPath('temp'), 'shepherd-pexels'))
   // One hidden window draws the output for the stream and the recorder when they want the same size.
-  const captureHub = new CaptureHub((w, h, fps, onFrame) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame))
+  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio))
+  let streamAwake: number | null = null
   const streamController = new StreamController({
     settings: () => settings.get('stream'),
     key: () => secrets.get(),
     extras: () => (settings.get('stream').extras ?? []).filter((d) => d.enabled && d.url).map((d) => ({ id: d.id, label: d.label, url: d.url, key: extraKeys.get(d.id) })),
     platform: process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux',
     findFfmpeg,
-    spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
-    startCapture: (w, h, fps, onFrame) => ({ stop: captureHub.subscribe(w, h, fps, onFrame) }),
+    spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }) as never,
+    startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
+    appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)
+      // While streaming, the computer must not go to sleep (that would end the stream), even with no audience screen open.
+      if (isActive(s) && streamAwake === null) streamAwake = powerSaveBlocker.start('prevent-app-suspension')
+      if (!isActive(s) && streamAwake !== null) { if (powerSaveBlocker.isStarted(streamAwake)) powerSaveBlocker.stop(streamAwake); streamAwake = null }
       if (!isActive(s)) void network.setStreaming(false) // the output page is no longer needed
     },
-    log: (level, message) => log(level, message)
+    log: (level, message) => log(level, message),
+    // The IPv4 address when the name has one (classic RTMP connects to it: half-working IPv6 resets connections on many home
+    // networks); otherwise whatever the system finds. Fails when the name cannot be looked up at all.
+    lookup: (host) => dnsPromises.lookup(host, { family: 4 }).then((r) => r.address, () => dnsPromises.lookup(host).then(() => undefined))
   })
+  ipcMain.handle('stream:testConnection', (e) => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted'); const st = settings.get('stream'); return checkStreamConnection(st.url, st.preset) })
+  youtubeEnded = () => { if (streamController.get().state === 'live' && settings.get('stream').preset === 'youtube') streamController.notice('YouTube says the broadcast has ended, although CueDeck is still sending. In YouTube Studio turn Auto-stop off, then go live again there.') }
   const startStream = async (): Promise<void> => {
     await network.setStreaming(true) // the stream renderer loads the output page from the built-in server
     try { streamController.start() } catch (e) { await network.setStreaming(false); throw e }
@@ -259,10 +286,17 @@ app.whenReady().then(async () => {
     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
     media,
     fonts: () => fonts.cached(),
+    builtinMotionPath: (f) => { const p = join(builtinDir('motion'), f); return isBuiltinFileName(f) && existsSync(p) ? p : null },
     fontPath: (f) => (isFontFileName(f) && fonts.cached().some((x) => x.file === f) ? join(fonts.dir, f) : null),
-    mediaFile: (id) => {
+    mediaFile: (id, thumb) => {
       const a = mediaRepo.getAsset(db, id)
-      return a && !a.deleted && ['image', 'video'].includes(a.type) ? { path: assetPath(dirs, a.fileName), mime: a.mime || 'application/octet-stream' } : null
+      if (!a || a.deleted || !['image', 'video'].includes(a.type)) return null
+      if (thumb && a.type === 'video') {
+        // A video's poster picture (made when it was imported), for the phone's slide thumbnails.
+        const t = mediaRepo.thumbnailPath(db, id)
+        return t ? { path: join(dirs.root, basename(t) === t ? t : join('thumbs', basename(t))), mime: 'image/jpeg' } : null
+      }
+      return { path: assetPath(dirs, a.fileName), mime: a.mime || 'application/octet-stream' }
     },
     relay: (cmd) => {
       const op = windows.getOperator()
@@ -270,6 +304,8 @@ app.whenReady().then(async () => {
       op.webContents.send('remote:command', cmd)
     },
     interfaces: () => networkInterfaces() as never,
+    bible: phoneBible(db),
+    snapshot: () => windows.snapshot(640, 70),
     log: (level, message, e) => log(level, message, e)
   })
   settings.onChange((key) => {
@@ -289,8 +325,9 @@ app.whenReady().then(async () => {
   })
   registerServiceTools(db, settings, windows, engine, recovery)
   // Automatic updates from GitHub Releases: downloaded in the background, installed when CueDeck closes (or on Restart now).
-  const updater = new Updater(() => settings.get('updates') ?? DEFAULT_UPDATES, (st) => windows.sendOperator('updates:state', st))
+  const updater = new Updater(() => settings.get('updates') ?? DEFAULT_UPDATES, (st) => windows.sendOperator('updates:state', st), () => windows.allowQuit())
   const fromOperator = (e: Electron.IpcMainInvokeEvent): void => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted') }
+  registerAppInfo((e) => windows.isOperator(e.sender))
   ipcMain.handle('updates:state', () => updater.get())
   ipcMain.handle('updates:check', (e) => { fromOperator(e); return updater.check() })
   ipcMain.handle('updates:download', (e) => { fromOperator(e); return updater.download() })
@@ -298,6 +335,24 @@ app.whenReady().then(async () => {
   settings.onChange((key) => { if (key === 'updates') updater.apply() })
   app.on('before-quit', () => updater.dispose())
   updater.apply()
+  windows.confirmQuit = () => {
+    if (settings.get('confirmQuit') === false) return null
+    const stops: string[] = []
+    if (isActive(streamController.get())) stops.push('The live stream will end.')
+    if (isRecording(recorder.get())) stops.push('The recording will be finished and saved.')
+    const lv = engine.get()
+    if (lv.current && !lv.black && !lv.rehearsal) stops.push('The audience screen will close.')
+    return stops.length ? stops.join(' ') : 'Everything is saved. You can turn this question off in Settings > General.'
+  }
+  // A clicker key from a screen window goes to the operator window, like a phone's Next / Previous.
+  ipcMain.on('screen:clicker', (e, action) => {
+    if (action !== 'next' && action !== 'previous' && action !== 'black') return
+    const op = windows.getOperator()
+    if (!op || op.isDestroyed() || e.sender === op.webContents) return
+    op.webContents.send('remote:command', { type: action })
+  })
+  ipcMain.on('app:quitShown', (e) => { if (e.sender === windows.getOperator()?.webContents) windows.quitShown() })
+  ipcMain.on('app:quitAnswer', (e, yes) => { if (e.sender === windows.getOperator()?.webContents) windows.quitAnswer(yes === true) })
   windows.createOperator(splash ? (show) => splash.handOver(show) : undefined)
   log('info', `Started v${app.getVersion()}`)
 })

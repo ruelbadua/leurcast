@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
-import { AlarmClock, Clock3, Keyboard, ListOrdered, Play, RotateCcw, Timer } from 'lucide-react'
-import { driftSec, driftText, EMPTY_CLOCK, expectedEnd, fmtClockDuration, fmtMinutes, itemLive, spentOn, totalPlannedSec, type ServiceClockState } from '@shared/serviceTiming'
+import { AlarmClock, Clock3, Flag, Keyboard, ListOrdered, Play, RotateCcw, Timer } from 'lucide-react'
+import { currentClock, driftSec, driftText, EMPTY_CLOCK, endService, expectedEnd, fmtClockDuration, fmtMinutes, itemLive, serviceElapsedMs, spentOn, totalPlannedSec, type ServiceClockState } from '@shared/serviceTiming'
+import { countdownLeadMs, countdownStartedAt, serviceStartsAt, startStep } from '@shared/serviceStart'
+import { COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
+import { useOverlays } from './overlayStore'
 import { normalizeCombo, RESERVED_KEYS, resolveBindings } from '@shared/shortcuts'
 import type { PlaylistItem } from '@shared/types'
 import { useOperator } from './store'
@@ -11,24 +14,118 @@ import { NextScheduled } from './Scheduler'
  * The service clock, kept per service and remembered on this computer (so a restart in the middle of the service does not lose it).
  * It starts with the first item sent live, or with Start; every item's time on screen is added up as it goes.
  */
-interface Clock { byPlaylist: Record<string, ServiceClockState>; live: (playlistId: number, itemId: number) => void; start: (playlistId: number) => void; reset: (playlistId: number) => void }
+interface Clock {
+  byPlaylist: Record<string, ServiceClockState>
+  live: (playlistId: number, itemId: number) => void
+  start: (playlistId: number, at?: number) => void
+  end: (playlistId: number) => void
+  resume: (playlistId: number) => void
+  reset: (playlistId: number) => void
+}
 const KEY = 'shepherd.serviceClock'
 const load = (): Record<string, ServiceClockState> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, ServiceClockState> } catch { return {} } }
 const save = (v: Record<string, ServiceClockState>) => { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { /* the clock still runs */ } }
-export const useServiceClock = create<Clock>((set, get) => ({
-  byPlaylist: load(),
-  live: (pid, itemId) => {
-    const cur = get().byPlaylist[pid] ?? EMPTY_CLOCK
-    // A clock left from another day starts again.
-    const fresh = cur.startedAt && new Date(cur.startedAt).toDateString() !== new Date().toDateString() ? EMPTY_CLOCK : cur
-    const next = itemLive(fresh, itemId, Date.now())
-    if (next === cur) return
-    const all = { ...get().byPlaylist, [pid]: next }
+export const useServiceClock = create<Clock>((set, get) => {
+  const put = (pid: number, c: ServiceClockState | null) => {
+    const all = { ...get().byPlaylist }
+    if (c) all[pid] = c; else delete all[pid]
     save(all); set({ byPlaylist: all })
-  },
-  start: (pid) => { const all = { ...get().byPlaylist, [pid]: { ...EMPTY_CLOCK, startedAt: Date.now() } }; save(all); set({ byPlaylist: all }) },
-  reset: (pid) => { const all = { ...get().byPlaylist }; delete all[pid]; save(all); set({ byPlaylist: all }) }
-}))
+  }
+  return {
+    byPlaylist: load(),
+    // A clock from another day, or from a service that ended more than three minutes ago, does not carry over (round 40).
+    live: (pid, itemId) => {
+      const cur = get().byPlaylist[pid]
+      const next = itemLive(currentClock(cur, Date.now()), itemId, Date.now())
+      if (next !== cur) put(pid, next)
+    },
+    start: (pid, at) => put(pid, { ...EMPTY_CLOCK, startedAt: at ?? Date.now() }),
+    end: (pid) => { const cur = get().byPlaylist[pid]; if (cur) { const next = endService(cur, Date.now()); if (next !== cur) put(pid, next) } },
+    resume: (pid) => { const cur = get().byPlaylist[pid]; if (cur?.endedAt) put(pid, { ...cur, endedAt: null }) },
+    reset: (pid) => put(pid, null)
+  }
+})
+
+/** The service clock of the open service, as it is now (nothing carried over from an earlier service). */
+export function openServiceClock(now = Date.now()): ServiceClockState {
+  const p = useOperator.getState().playlist
+  return p ? currentClock(useServiceClock.getState().byPlaylist[p.id], now) : EMPTY_CLOCK
+}
+
+/** End Live ends the service: its time stands still, and the next service starts from zero. */
+export function endServiceClock(): void {
+  const p = useOperator.getState().playlist
+  if (p && !useOperator.getState().live.rehearsal) useServiceClock.getState().end(p.id)
+}
+
+const DONE_KEY = 'shepherd.serviceStartDone'
+const loadDone = (): Record<string, { countdown: boolean; clock: boolean }> => { try { return JSON.parse(localStorage.getItem(DONE_KEY) ?? '{}') } catch { return {} } }
+const saveDone = (v: Record<string, { countdown: boolean; clock: boolean }>) => { try { localStorage.setItem(DONE_KEY, JSON.stringify(v)) } catch { /* runs again at most */ } }
+
+/**
+ * Round 40: the open service's start time drives the countdown and the clock. In the countdown's lead time (its own length, or five
+ * minutes for a countdown to a time or a clock) the countdown starts by itself and shows, timed to reach zero at the start; at the
+ * start the service clock starts (if a Go Live has not started it already). Each happens once per service and start time.
+ */
+export function useServiceStart(): void {
+  const ready = useOperator((s) => s.ready)
+  useEffect(() => {
+    if (!ready) return
+    const tick = () => {
+      const op = useOperator.getState()
+      const p = op.playlist
+      if (!p || op.settings.autoCountdown === false) return
+      const now = Date.now()
+      const startsAt = serviceStartsAt(p.serviceDate, op.settings.serviceStarts?.[p.id], now)
+      if (startsAt === null) return
+      const key = `${p.id}@${startsAt}`
+      const doneAll = loadDone()
+      const done = doneAll[key] ?? { countdown: false, clock: false }
+      const clock = openServiceClock(now)
+      const step = startStep(startsAt, countdownLeadMs(op.settings.countdown), now, done, clock.startedAt !== null && !clock.endedAt)
+      if (!step) return
+      // Remember first, so a slow command is never run twice; only the last few starts are kept.
+      const keep = Object.fromEntries(Object.entries({ ...doneAll, [key]: { ...done, [step]: true } }).slice(-20))
+      saveDone(keep)
+      if (step === 'countdown') {
+        const c = op.settings.countdown
+        const run = async () => {
+          if (c.mode === 'toTime' && c.toTime !== op.settings.serviceStarts[p.id]) await op.saveSetting('countdown', { ...c, toTime: op.settings.serviceStarts[p.id] })
+          const cmd = useOverlays.getState().cmd
+          await cmd({ type: 'timerReset', id: COUNTDOWN_TIMER })
+          const at = countdownStartedAt(startsAt, c)
+          await cmd(at === undefined ? { type: 'timerStart', id: COUNTDOWN_TIMER } : { type: 'timerStart', id: COUNTDOWN_TIMER, startedAt: at })
+          await cmd({ type: 'showProp', id: COUNTDOWN_PROP }) // shown on the audience screen, the stage or both, as set in the Countdown window
+          if (c.showOn !== 'stage') useOperator.getState().ensureAudience()
+        }
+        run().then(() => useOperator.getState().showInfo(`The countdown started by itself: “${p.name}” starts at ${op.settings.serviceStarts[p.id]}.`))
+          .catch((e: Error) => useOperator.getState().setNotice(`The countdown could not start by itself: ${e.message}`))
+      } else {
+        useServiceClock.getState().start(p.id, startsAt)
+      }
+    }
+    tick()
+    const t = setInterval(tick, 5_000)
+    return () => clearInterval(t)
+  }, [ready])
+}
+
+/** Sends the open service's clock to the phones (and stage), whenever it changes. */
+export function useServiceClockPublish(): void {
+  const p = useOperator((s) => s.playlist)
+  const starts = useOperator((s) => s.settings.serviceStarts)
+  const clocks = useServiceClock((s) => s.byPlaylist)
+  useEffect(() => {
+    const send = () => {
+      const now = Date.now()
+      const c = p ? currentClock(clocks[p.id], now) : EMPTY_CLOCK
+      void window.api.remote?.setService?.({ name: p?.name ?? '', startsAt: p ? serviceStartsAt(p.serviceDate, starts?.[p.id], now) : null, startedAt: c.startedAt, endedAt: c.endedAt ?? null })?.catch(() => {})
+    }
+    send()
+    const t = setInterval(send, 60_000) // the day can change under an idle clock
+    return () => clearInterval(t)
+  }, [p, starts, clocks])
+}
 
 /** Follows what goes live: the service item it belongs to is timed. */
 export function useServiceClockTracking(): void {
@@ -56,10 +153,11 @@ const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeri
 export function ServiceClockPanel() {
   const p = useOperator((s) => s.playlist)
   const clocks = useServiceClock((s) => s.byPlaylist)
-  const { start, reset } = useServiceClock()
+  const { start, reset, resume } = useServiceClock()
   const now = useNow()
   if (!p) return null
-  const c = clocks[p.id] ?? EMPTY_CLOCK
+  const c = currentClock(clocks[p.id], now)
+  const ended = !!c.endedAt
   const items = p.items.map((i) => ({ id: i.id, plannedSec: i.plannedSec ?? null }))
   const planned = totalPlannedSec(items)
   const drift = driftSec(items, c, now)
@@ -77,8 +175,9 @@ export function ServiceClockPanel() {
         <div className="flex items-baseline gap-1.5"><Clock3 size={14} aria-hidden className="self-center text-muted" /><span className="text-lg font-bold tabular-nums text-ink">{time(now)}</span></div>
         <div className="ml-auto flex items-center gap-1.5">
           {c.startedAt
-            ? <span className="flex items-center gap-1 text-sm font-semibold tabular-nums text-ink" title="Time since the service started"><Timer size={14} aria-hidden className="text-muted" />{fmtClockDuration(now - c.startedAt)}</span>
+            ? <span data-service-elapsed className={`flex items-center gap-1 text-sm font-semibold tabular-nums ${ended ? 'text-muted' : 'text-ink'}`} title={ended ? 'The service ended (End Live). The next Go Live starts a new service clock.' : 'Time since the service started'}>{ended ? <Flag size={13} aria-hidden /> : <Timer size={14} aria-hidden className="text-muted" />}{ended ? 'Ended · ' : ''}{fmtClockDuration(serviceElapsedMs(c, now) ?? 0)}</span>
             : <button onClick={() => start(p.id)} className="flex items-center gap-1 rounded-lg border border-line px-2 py-1 text-xs text-ink hover:border-muted" title="Start the service clock now (it also starts by itself with the first Go Live)"><Play size={12} aria-hidden /> Start</button>}
+          {ended && <button onClick={() => resume(p.id)} className="rounded-md px-1.5 py-0.5 text-[11px] text-muted underline hover:text-ink" title="Carry on with the same service clock (End Live was a mistake)">Resume</button>}
           {c.startedAt && <button onClick={() => reset(p.id)} aria-label="Reset the service clock" title="Reset the service clock" className="grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><RotateCcw size={13} /></button>}
         </div>
       </div>
@@ -93,12 +192,34 @@ export function ServiceClockPanel() {
           {target > 0 && ratio >= 1 && <span role="status" className="text-[11px] font-semibold text-live">{fmtMinutes(Math.max(60, (spent - target) / 1000))} over</span>}
         </div>
       )}
+      <StartLine playlistId={p.id} serviceDate={p.serviceDate} now={now} />
       <NextScheduled />
       <div className="flex items-center gap-2 text-[11px] text-muted">
         <ListOrdered size={12} aria-hidden />
         {planned ? <span>Planned {fmtMinutes(planned)}{end ? ` · ends about ${time(end)}` : ''}</span> : <span>Set planned minutes per item (details on the right) to see ahead / behind.</span>}
       </div>
     </section>
+  )
+}
+
+/** "Starts 10:00 · countdown by itself at 9:55", with the switch for the automatic countdown (round 40). */
+function StartLine({ playlistId, serviceDate, now }: { playlistId: number; serviceDate: string | null; now: number }) {
+  const time = useOperator((s) => s.settings.serviceStarts?.[playlistId])
+  const auto = useOperator((s) => s.settings.autoCountdown !== false)
+  const countdown = useOperator((s) => s.settings.countdown)
+  const saveSetting = useOperator((s) => s.saveSetting)
+  if (!time) return null
+  const at = serviceStartsAt(serviceDate, time, now)
+  const lead = at !== null ? new Date(at - countdownLeadMs(countdown)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null
+  return (
+    <div data-service-start-line className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+      <AlarmClock size={12} aria-hidden />
+      <span>Starts {time}{at === null ? ' (on its date)' : at > now ? ` · in ${fmtClockDuration(at - now)}` : ''}</span>
+      <label className="ml-auto flex items-center gap-1" title="Start the countdown by itself so it reaches zero at the start time, and start the service clock at it">
+        <input type="checkbox" checked={auto} onChange={(e) => void saveSetting('autoCountdown', e.target.checked)} />
+        Countdown{auto && lead && at !== null && at > now ? ` at ${lead}` : ' by itself'}
+      </label>
+    </div>
   )
 }
 

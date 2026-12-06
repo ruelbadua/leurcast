@@ -11,7 +11,7 @@ export const ko: Dict = {
   'top.settings': '설정', 'top.help': '도움말 및 단축키',
   'top.windowWord': '창',
   'live.clear': '출력 비움', 'live.black': '검은 화면', 'live.test': '테스트 패턴', 'live.frozen': '정지됨', 'live.live': '송출 중',
-  'ctl.previous': '이전', 'ctl.next': '다음', 'ctl.item': '항목', 'ctl.goLive': '송출', 'ctl.cut': '즉시 전환', 'ctl.clearText': '텍스트 숨기기',
+  'ctl.previous': '이전', 'ctl.next': '다음', 'ctl.item': '항목', 'ctl.goLive': '송출', 'ctl.endLive': '송출 종료', 'ctl.show': '표시', 'ctl.cut': '즉시 전환', 'ctl.clearText': '텍스트 숨기기',
   'ctl.clearBackground': '배경 지우기', 'ctl.clearAll': '모두 지우기', 'ctl.freeze': '정지', 'ctl.unfreeze': '정지 해제', 'ctl.zoomIn': '확대', 'ctl.zoomOut': '축소',
   'ctl.resetZoom': '초기화', 'ctl.transition': '전환 효과', 'ctl.black': '검은 화면', 'ctl.blackOn': '검은 화면 켜짐',
   'ctl.onAir': '송출 중: {total}장 중 {n}번째 슬라이드', 'ctl.onAirOther': '송출 중: 다른 목록의 슬라이드', 'ctl.nothingOnAir': '송출 중인 것 없음',
@@ -21,5 +21,5 @@ export const ko: Dict = {
   'settings.title': '설정', 'settings.general': '일반', 'settings.screens': '화면', 'settings.playback': '재생', 'settings.appearance': '화면 모양', 'settings.theme': '테마', 'settings.themeDark': '어둡게', 'settings.themeLight': '밝게', 'settings.themeSystem': '시스템에 맞춤',
   'nav.groupLibrary': '라이브러리', 'nav.groupMedia': '미디어', 'nav.groupTools': '도구',
   'settings.displays': '디스플레이 및 출력', 'settings.logo': '로고 및 워터마크', 'settings.ccli': '곡 저작권 표시 및 CCLI', 'settings.midi': 'MIDI 제어', 'settings.playbackThemes': '재생 및 테마',
-  'mod.overlays': '타이머 및 메시지', 'mod.countdown': '카운트다운', 'mod.audience': '관객 화면', 'mod.stage': '무대 화면', 'mod.motion': '모션 루프', 'mod.more': '더 보기', 'top.unsaved': '저장되지 않은 변경 사항', 'top.search': '곡, 프레젠테이션, 재생목록 검색…', 'top.playlist': '재생목록 선택'
+  'mod.overlays': '타이머 및 메시지', 'mod.countdown': '카운트다운', 'mod.audience': '관객 화면', 'mod.stage': '무대 화면', 'mod.audienceLayout': '청중 화면 배치', 'mod.stageLayout': '무대 화면 배치', 'mod.motion': '모션 루프', 'mod.more': '더 보기', 'top.unsaved': '저장되지 않은 변경 사항', 'top.search': '곡, 프레젠테이션, 재생목록 검색…', 'top.playlist': '재생목록 선택'
 }

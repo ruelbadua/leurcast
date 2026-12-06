@@ -11,7 +11,7 @@ export const ru: Dict = {
   'top.settings': 'Настройки', 'top.help': 'Справка и горячие клавиши',
   'top.windowWord': 'окно',
   'live.clear': 'Вывод пуст', 'live.black': 'ЧЁРНЫЙ ЭКРАН', 'live.test': 'ТЕСТОВАЯ ТАБЛИЦА', 'live.frozen': 'ЗАМОРОЖЕНО', 'live.live': 'В ЭФИРЕ',
-  'ctl.previous': 'Назад', 'ctl.next': 'Далее', 'ctl.item': 'Пункт', 'ctl.goLive': 'В эфир', 'ctl.cut': 'Без перехода', 'ctl.clearText': 'Скрыть текст',
+  'ctl.previous': 'Назад', 'ctl.next': 'Далее', 'ctl.item': 'Пункт', 'ctl.goLive': 'В эфир', 'ctl.endLive': 'Завершить', 'ctl.show': 'Показать', 'ctl.cut': 'Без перехода', 'ctl.clearText': 'Скрыть текст',
   'ctl.clearBackground': 'Убрать фон', 'ctl.clearAll': 'Очистить всё', 'ctl.freeze': 'Заморозить', 'ctl.unfreeze': 'Разморозить', 'ctl.zoomIn': 'Увеличить', 'ctl.zoomOut': 'Уменьшить',
   'ctl.resetZoom': 'Сбросить', 'ctl.transition': 'Переход', 'ctl.black': 'Чёрный экран', 'ctl.blackOn': 'Чёрный экран ВКЛ',
   'ctl.onAir': 'В эфире: слайд {n} из {total}', 'ctl.onAirOther': 'В эфире: слайд из другого списка', 'ctl.nothingOnAir': 'В эфире ничего нет',
@@ -21,5 +21,5 @@ export const ru: Dict = {
   'settings.title': 'Настройки', 'settings.general': 'Общие', 'settings.screens': 'Экраны', 'settings.playback': 'Воспроизведение', 'settings.appearance': 'Внешний вид', 'settings.theme': 'Тема', 'settings.themeDark': 'Тёмная', 'settings.themeLight': 'Светлая', 'settings.themeSystem': 'Как в системе',
   'nav.groupLibrary': 'Библиотека', 'nav.groupMedia': 'Медиа', 'nav.groupTools': 'Инструменты',
   'settings.displays': 'Экраны и вывод', 'settings.logo': 'Логотип и водяной знак', 'settings.ccli': 'Авторство песен и CCLI', 'settings.midi': 'Управление MIDI', 'settings.playbackThemes': 'Воспроизведение и темы',
-  'mod.overlays': 'Таймеры и сообщения', 'mod.countdown': 'Обратный отсчёт', 'mod.audience': 'Экран для зала', 'mod.stage': 'Экран для сцены', 'mod.motion': 'Анимированные фоны', 'mod.more': 'Ещё', 'top.unsaved': 'Несохранённые изменения', 'top.search': 'Поиск песен, презентаций, списков…', 'top.playlist': 'Выберите список'
+  'mod.overlays': 'Таймеры и сообщения', 'mod.countdown': 'Обратный отсчёт', 'mod.audience': 'Экран для зала', 'mod.stage': 'Экран для сцены', 'mod.audienceLayout': 'Макет экрана', 'mod.stageLayout': 'Макет сцены', 'mod.motion': 'Анимированные фоны', 'mod.more': 'Ещё', 'top.unsaved': 'Несохранённые изменения', 'top.search': 'Поиск песен, презентаций, списков…', 'top.playlist': 'Выберите список'
 }

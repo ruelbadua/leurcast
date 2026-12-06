@@ -1,6 +1,8 @@
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Strikethrough, Underline } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Italic, List, ListOrdered, Strikethrough, Underline } from 'lucide-react'
+import { EFFECT_USES_COLOR, TEXT_EFFECT_NAMES, TEXT_EFFECTS, TEXT_ORIENT_NAMES, TEXT_ORIENTS, textOrient } from '@shared/format'
 import { FontPicker } from './FontPicker'
-import type { TextFormat } from '@shared/types'
+import type { TextFormat, TextOrient } from '@shared/types'
 import { RangeInput } from './RangeInput'
 
 const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
@@ -33,6 +35,14 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
             className={`rounded border p-2 ${value.align === a ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
         ))}
       </div>
+      <div className="flex items-center gap-1" role="group" aria-label="Lists and justify">
+        <button aria-pressed={!!value.justify} aria-label="Justify" title="Stretch each line to both edges" onClick={() => onChange({ justify: !value.justify })}
+          className={`rounded border p-2 ${value.justify ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><AlignJustify size={14} /></button>
+        {([['bullet', List, 'Bulleted list'], ['number', ListOrdered, 'Numbered list']] as const).map(([l, Icon, label]) => (
+          <button key={l} aria-pressed={value.list === l} aria-label={label} title={`${label}: each line starts with ${l === 'bullet' ? 'a bullet' : 'its number'}`} onClick={() => onChange({ list: value.list === l ? 'none' : l })}
+            className={`rounded border p-2 ${value.list === l ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
+        ))}
+      </div>
       <label className="flex items-center justify-between">Text color
         <input type="color" value={value.color} onChange={(e) => onChange({ color: e.target.value })} className="h-8 w-14 cursor-pointer rounded border border-line bg-base" />
       </label>
@@ -55,6 +65,36 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
           <option value="none">As typed</option><option value="upper">ALL CAPITALS</option><option value="lower">all small letters</option><option value="title">Each Word Capital</option>
         </select>
       </label>
+      <label className="flex flex-col gap-1">Transparency {100 - (value.opacity ?? 100)}%
+        <RangeInput min={0} max={90} step={5} value={100 - (value.opacity ?? 100)} aria-label="Text transparency" onChange={(e) => onChange({ opacity: 100 - Number(e.target.value) })} />
+      </label>
+      <label className="flex flex-col gap-1">Text direction
+        <select aria-label="Text direction" value={value.orient || value.dir || value.vertical ? textOrient(value) : 'auto'} data-text-orient
+          onChange={(e) => onChange({ orient: e.target.value === 'auto' ? undefined : (e.target.value as TextOrient), dir: undefined, vertical: undefined })} className={field}>
+          <option value="auto">Automatic (as typed)</option>
+          {TEXT_ORIENTS.map((o) => <option key={o} value={o}>{TEXT_ORIENT_NAMES[o]}</option>)}
+        </select>
+      </label>
+      <fieldset className="col-span-2 flex flex-col gap-2 rounded-lg border border-line p-2.5" data-text-effects>
+        <legend className="px-1">Effects</legend>
+        <div role="radiogroup" aria-label="Text effect" className="grid grid-cols-3 gap-1.5">
+          {TEXT_EFFECTS.map((fx) => {
+            const on = (value.effect ?? 'none') === fx
+            return (
+              <button key={fx} role="radio" aria-checked={on} onClick={() => onChange({ effect: fx })} data-effect={fx}
+                className={`flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 ${on ? 'border-preview bg-preview/10 text-ink' : 'border-line text-muted hover:text-ink'}`}>
+                <span className="text-base font-bold leading-none text-ink" style={effectSample(fx)}>Ag</span>
+                <span className="text-[11px]">{TEXT_EFFECT_NAMES[fx]}</span>
+              </button>
+            )
+          })}
+        </div>
+        {value.effect && EFFECT_USES_COLOR[value.effect] && (
+          <label className="flex items-center justify-between">Effect colour
+            <input type="color" aria-label="Effect colour" value={value.effectColor ?? '#ff3cac'} onChange={(e) => onChange({ effectColor: e.target.value })} className="h-8 w-14 cursor-pointer rounded border border-line bg-base" />
+          </label>
+        )}
+      </fieldset>
       <fieldset className="col-span-2 flex flex-col gap-2 rounded-lg border border-line p-2.5">
         <legend className="px-1">Text background</legend>
         <div className="flex flex-wrap items-center gap-2">
@@ -82,4 +122,19 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
       </fieldset>
     </div>
   )
+}
+
+/** A small sample of each effect on its button. */
+function effectSample(fx: (typeof TEXT_EFFECTS)[number]): CSSProperties {
+  switch (fx) {
+    case 'lift': return { textShadow: '0 2px 5px rgba(0,0,0,.6)' }
+    case 'hollow': return { WebkitTextFillColor: 'transparent', WebkitTextStroke: '1px currentColor' }
+    case 'splice': return { WebkitTextFillColor: 'transparent', WebkitTextStroke: '1px currentColor', textShadow: '2px 2px 0 #ff3cac' }
+    case 'outline': return { WebkitTextStroke: '3px #ff3cac', paintOrder: 'stroke fill' }
+    case 'echo': return { textShadow: '2px 2px 0 rgba(128,128,128,.6), 4px 4px 0 rgba(128,128,128,.3)' }
+    case 'glitch': return { textShadow: '-2px 0 0 rgba(0,255,255,.85), 2px 0 0 rgba(255,0,200,.85)' }
+    case 'neon': return { color: '#fff', textShadow: '0 0 3px #ff3cac, 0 0 8px #ff3cac' }
+    case 'background': return { background: '#ff3cac', color: '#fff', padding: '0 4px', borderRadius: 3 }
+    default: return {}
+  }
 }

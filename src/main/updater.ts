@@ -16,7 +16,7 @@ export class Updater {
   private first: ReturnType<typeof setTimeout> | null = null
   private busy = false
 
-  constructor(private readonly settings: () => UpdateSettings, private readonly push: (s: UpdateState) => void) {
+  constructor(private readonly settings: () => UpdateSettings, private readonly push: (s: UpdateState) => void, private readonly beforeInstall: () => void = () => {}) {
     this.state = initialUpdateState(app.getVersion())
     autoUpdater.logger = { info: (m: unknown) => log('info', `update: ${String(m)}`), warn: (m: unknown) => log('warn', `update: ${String(m)}`), error: (m: unknown) => log('error', `update: ${String(m)}`), debug: () => undefined }
     autoUpdater.autoInstallOnAppQuit = true
@@ -82,6 +82,7 @@ export class Updater {
   install(): void {
     if (this.state.status !== 'ready') throw new Error('No update has been downloaded yet.')
     log('info', `Installing update ${this.state.version}`)
+    this.beforeInstall() // the restart was already agreed: no 'Quit CueDeck?' question
     setImmediate(() => autoUpdater.quitAndInstall(false, true))
   }
 

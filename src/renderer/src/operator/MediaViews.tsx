@@ -1,8 +1,11 @@
-import { MOTION_LOOPS } from '@shared/motionLoops'
-import { MotionThumb } from './BackgroundPicker'
+import { SVG_MOTIONS } from '@shared/motionDesigns'
+import { useMotionCatalog } from './motionCatalog'
+import { MotionDesignEditor } from './MotionDesignEditor'
+import { useMotionDesigns } from '../components/MotionDesignView'
+import { MotionLoopDialog, MotionThumb } from './BackgroundPicker'
 import { useEffect, useMemo, useState } from 'react'
 import { NO_PICKS, keepShown, pickAll, pickClick } from '@shared/multiSelect'
-import { AlertTriangle, ArrowUpDown, Check, CheckSquare, Flag, Plus, SkipBack, SkipForward, ChevronRight, Download, Film, Folder, FolderPlus, HardDrive, Image as ImageIcon, LayoutGrid, Library, List, Music, Pause, Play, RotateCcw, Square, Trash2, Upload, UploadCloud, Volume2, VolumeX, Wrench, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpDown, Check, CheckSquare, Flag, Plus, SkipBack, SkipForward, ChevronRight, Download, Film, Folder, FolderPlus, HardDrive, Image as ImageIcon, LayoutGrid, Library, List, Music, Paintbrush, Pause, Pencil, TextCursorInput, Play, RotateCcw, Sparkles, Square, Trash2, Upload, UploadCloud, Volume2, VolumeX, Wrench, X } from 'lucide-react'
 import { sortAssets, sortEntries, type LocalListing } from '@shared/localFiles'
 import { around, parseMarkers, type MediaMarker } from '@shared/markers'
 import { askName } from './prompt'
@@ -17,30 +20,71 @@ import { useMedia } from './mediaStore'
 import { StockDialog } from './StockView'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
+import { FloatingMenu, MenuIcon, menuDanger, menuItem } from './FloatingMenu'
+import { AddToMenu } from './AddToMenu'
+import { assetTarget, motionTarget } from './contentSlides'
 
 const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
 
 const CHIPS: { label: string; type: MediaType | null; category: MediaCategory | null }[] = [
   { label: 'All', type: null, category: null }, { label: 'Images', type: 'image', category: null }, { label: 'Videos', type: 'video', category: null },
-  { label: 'Audio', type: 'audio', category: null }, { label: 'Backgrounds', type: null, category: 'background' }, { label: 'Motion loops', type: 'video', category: 'background' }, { label: 'Logos', type: null, category: 'logo' }
+  { label: 'Audio', type: 'audio', category: null }, { label: 'Backgrounds', type: null, category: 'background' }, { label: 'Motion loops', type: null, category: 'motion' }, { label: 'Logos', type: null, category: 'logo' }
 ]
 
-/** The built-in motion loops, shown with your own motion backgrounds. Pick one as a background from any background chooser (Motion…). */
+/**
+ * The motion loops (round 44): your own designs, the built-in motion designs and the built-in loops, above your imported loops.
+ * A click opens the large preview (with Customise… for the editor); New design opens the motion loop editor.
+ */
 function BuiltInLoops() {
+  const [open, setOpen] = useState<string | null>(null)
+  const [editor, setEditor] = useState(false)
+  const importMotion = useMedia((s) => s.importMotion)
+  const busy = useMedia((s) => s.busy)
+  const { sections } = useMotionCatalog()
+  const designs = useMotionDesigns((st) => st.list)
+  // Round 45: right-click a loop to add it to a playlist or a presentation (or preview, customise or edit it).
+  const [menu, setMenu] = useState<{ id: string; name: string; own: boolean; x: number; y: number } | null>(null)
+  const [edit, setEdit] = useState<string | null>(null)
   return (
     <section aria-label="Built-in motion loops" className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">Built-in motion loops <span className="font-normal text-muted">· {MOTION_LOOPS.length} · use them from any background chooser with Motion…</span></h3>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
-        {MOTION_LOOPS.map((l) => (
-          <li key={l.id} className="overflow-hidden rounded-lg border border-line">
-            <MotionThumb id={l.id} animate className="aspect-video w-full" />
-            <div className="bg-raised px-2 py-1 text-xs"><span className="font-semibold text-ink">{l.name}</span> <span className="text-muted">{l.mood}</span></div>
-          </li>
-        ))}
-      </ul>
-      <h3 className="mt-2 text-sm font-semibold">Your motion backgrounds</h3>
+      {menu && <AddToMenu anchor={{ x: menu.x, y: menu.y }} target={motionTarget(menu.id, menu.name)} onClose={() => setMenu(null)}
+        extra={<>
+          <button role="menuitem" className={menuItem} onClick={() => { setOpen(menu.id); setMenu(null) }}><MenuIcon><Play size={15} aria-hidden /></MenuIcon> Preview…</button>
+          <button role="menuitem" className={menuItem} data-loop-customise onClick={() => { setEdit(menu.id); setMenu(null) }}><MenuIcon><Paintbrush size={15} aria-hidden /></MenuIcon> {menu.own ? 'Edit design…' : 'Customise…'}</button>
+        </>} />}
+      {edit && <MotionDesignEditor base={designs.find((d) => d.id === edit)?.base ?? edit} design={designs.find((d) => d.id === edit)} onClose={() => setEdit(null)} onSaved={() => setEdit(null)} />}
+      {open && <MotionLoopDialog current={open} onClose={() => setOpen(null)} />}
+      {editor && <MotionDesignEditor base={SVG_MOTIONS[0].id} onClose={() => setEditor(false)} onSaved={() => setEditor(false)} />}
+      {sections.filter((sec) => sec.key !== 'imported').map((sec) => (
+        <div key={sec.key} className="flex flex-col gap-2" data-library-section={sec.key}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold">{sec.title} <span className="font-normal text-muted">· {sec.entries.length} · {sec.hint}</span></h3>
+            {sec.key === 'own' && <button className={`${btn} ml-auto`} onClick={() => setEditor(true)} data-open-motion-editor><Paintbrush size={14} aria-hidden /> New design…</button>}
+          </div>
+          {sec.entries.length === 0 && sec.key === 'own' && <p className="text-xs text-muted">Open any loop below and press <b className="text-ink">Customise…</b>, or start with New design: change its colours, speed and effects and give it a name.</p>}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
+            {sec.entries.map((l) => <li key={l.id}><LoopCard id={l.id} name={l.name} mood={l.sub} onOpen={() => setOpen(l.id)} onMenu={(x, y) => setMenu({ id: l.id, name: l.name, own: sec.key === 'own', x, y })} /></li>)}
+          </ul>
+        </div>
+      ))}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold">Your motion loops <span className="font-normal text-muted">· imported SVG and GIF loops, and your video backgrounds</span></h3>
+        <button className={`${btn} ml-auto`} disabled={busy !== null} onClick={() => void importMotion()} data-import-motion><Sparkles size={14} aria-hidden /> Import motion loop…</button>
+      </div>
     </section>
+  )
+}
+
+/** One built-in loop in the library: it plays while on screen; a click opens the large preview. */
+function LoopCard({ id, name, mood, onOpen, onMenu }: { id: string; name: string; mood: string; onOpen: () => void; onMenu: (x: number, y: number) => void }) {
+  return (
+    <button data-library-loop={id} onClick={onOpen} title={`${name}: click to preview, right-click to add to a playlist or presentation`}
+      onContextMenu={(e) => { e.preventDefault(); onMenu(e.clientX, e.clientY) }}
+      className="block w-full overflow-hidden rounded-lg border border-line text-left hover:border-muted">
+      <MotionThumb id={id} animate className="aspect-video w-full" />
+      <span className="block bg-raised px-2 py-1 text-xs"><span className="font-semibold text-ink">{name}</span> <span className="text-muted">{mood}</span></span>
+    </button>
   )
 }
 
@@ -83,6 +127,20 @@ export function MediaBody() {
   useEffect(() => { const k = keepShown(useMedia.getState().picks, order); if (k !== useMedia.getState().picks) m.setPicks(k) }, [order]) // eslint-disable-line react-hooks/exhaustive-deps
   const picked = m.picks.ids
   const many = picked.length > 1
+  // Round 42: right-click a file for Rename… (a small dialog) and Delete; double-click its name to rename it in place.
+  const [menu, setMenu] = useState<{ a: MediaAsset; x: number; y: number } | null>(null)
+  const [editing, setEditing] = useState<number | null>(null)
+  const renameAsk = async (a: MediaAsset) => {
+    const v = await askName({ title: 'Rename', label: 'Name', initial: a.name, confirm: 'Rename' })
+    if (v && v.trim() && v.trim() !== a.name) void m.update(a.id, { name: v.trim().slice(0, 120) })
+  }
+  const onMenu = (e: React.MouseEvent, a: MediaAsset) => { e.preventDefault(); setMenu({ a, x: e.clientX, y: e.clientY }) }
+  const nameEl = (a: MediaAsset, cls: string) => editing === a.id ? (
+    <input autoFocus defaultValue={a.name} maxLength={120} aria-label={`Rename ${a.name}`} data-inline-rename className="w-full min-w-0 rounded border border-preview bg-base px-1 py-0.5 text-sm text-ink outline-none"
+      onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onFocus={(e) => e.currentTarget.select()}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = a.name; setEditing(null) } }}
+      onBlur={(e) => { const v = e.currentTarget.value.trim(); setEditing(null); if (v && v !== a.name) void m.update(a.id, { name: v }) }} />
+  ) : <span className={cls} title={`${a.name} (double-click to rename)`} onDoubleClick={(e) => { e.stopPropagation(); if (!m.trash) setEditing(a.id) }}>{a.name}</span>
   const click = (e: React.MouseEvent, id: number) => {
     m.select(id)
     m.setPicks(pickClick(m.picks, id, order, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }))
@@ -129,6 +187,7 @@ export function MediaBody() {
         {place === 'library' && <>
           <input type="search" value={m.query} onChange={(e) => m.setQuery(e.target.value)} placeholder="Search media" aria-label="Search media" className={`${field} w-56`} />
           <button className={`${btn} border-preview text-preview`} disabled={m.busy !== null} onClick={() => void m.importDialog()}><Upload size={14} aria-hidden /> Import files…</button>
+          <button className={btn} disabled={m.busy !== null} onClick={() => void m.importMotion()} title="Import motion loops (moving SVG designs and animated GIFs). They appear under Motion loops." data-import-motion-toolbar><Sparkles size={14} aria-hidden /> Import motion loop…</button>
           <button className={btn} onClick={() => setStock(true)} title="Search free photos and videos from Pexels">Stock backgrounds…</button>
           <MoreTools />
           <button className={btn} disabled={order.length === 0} onClick={() => m.setPicks(pickAll(m.picks, order))} title="Pick every file shown (Ctrl+A). Ctrl+click picks one more, Shift+click picks a range.">
@@ -146,10 +205,11 @@ export function MediaBody() {
             className={`rounded-full border px-3 py-1 text-xs ${on ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}>{c.label}</button>
         })}
       </div>
-      {!m.trash && m.type === 'video' && m.category === 'background' && <BuiltInLoops />}
+      {!m.trash && m.category === 'motion' && <BuiltInLoops />}
       {m.busy && <p role="status" className="text-sm text-preview">{m.busy}</p>}
       {m.message && <p role={m.message.ok ? 'status' : 'alert'} className={`text-sm ${m.message.ok ? 'text-ok' : 'text-live'}`}>{m.message.text}</p>}
-      {many && (
+      {/* Round 42: from ONE file up (before it needed two), so a single selected file has Delete here too. */}
+      {picked.length > 0 && (
         <div role="toolbar" aria-label="Picked files" className="pop-in sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-preview/50 bg-preview/10 px-3 py-2 shadow-card">
           <span className="text-sm font-semibold text-ink">{picked.length} selected</span>
           <span className="text-xs text-muted">of {order.length}</span>
@@ -172,16 +232,16 @@ export function MediaBody() {
             const Icon = TYPE_ICON[a.type]
             return (
               <li key={a.id} className="group relative">
-                <button onClick={(e) => click(e, a.id)} aria-pressed={m.selectedId === a.id || picked.includes(a.id)} data-asset={a.id}
-                  className={`block w-full overflow-hidden rounded-lg border-2 bg-panel text-left transition-colors ${many ? (picked.includes(a.id) ? 'border-preview ring-2 ring-preview/30' : 'border-line hover:border-muted') : m.selectedId === a.id ? 'border-preview' : 'border-line hover:border-muted'}`}>
+                <div role="button" tabIndex={0} onClick={(e) => click(e, a.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); click(e as unknown as React.MouseEvent, a.id) } }} onContextMenu={(e) => onMenu(e, a)} aria-pressed={m.selectedId === a.id || picked.includes(a.id)} data-asset={a.id}
+                  className={`block w-full cursor-pointer overflow-hidden rounded-lg border-2 bg-panel text-left transition-colors ${many ? (picked.includes(a.id) ? 'border-preview ring-2 ring-preview/30' : 'border-line hover:border-muted') : m.selectedId === a.id ? 'border-preview' : 'border-line hover:border-muted'}`}>
                   <MediaThumb asset={a} className="aspect-video w-full" />
                   <div className="p-2">
-                    <div className="flex items-center gap-1.5 truncate text-sm"><Icon size={13} aria-hidden className="shrink-0" />{a.name}</div>
+                    <div className="flex min-w-0 items-center gap-1.5 text-sm"><Icon size={13} aria-hidden className="shrink-0" />{nameEl(a, 'truncate')}</div>
                     <div className="truncate text-xs text-muted">{a.durationMs ? `${formatDuration(a.durationMs)} · ` : ''}{formatBytes(a.sizeBytes)}</div>
                     {gone && <div className="flex items-center gap-1 text-xs font-semibold text-live"><AlertTriangle size={12} /> FILE MISSING</div>}
                     {a.probeError && !gone && <div className="flex items-center gap-1 text-xs font-semibold text-warn"><AlertTriangle size={12} /> CAN’T PLAY</div>}
                   </div>
-                </button>
+                </div>
                 <div className="absolute left-2 top-2">{tickBox(a.id)}</div>
               </li>
             )
@@ -196,22 +256,38 @@ export function MediaBody() {
             const gone = m.missing.includes(a.id)
             const Icon = TYPE_ICON[a.type]
             return (
-              <button key={a.id} role="row" onClick={(e) => click(e, a.id)} aria-pressed={m.selectedId === a.id || picked.includes(a.id)} data-asset={a.id}
-                className={`group grid w-full grid-cols-[20px_56px_minmax(0,1fr)_80px_80px_90px_110px] items-center gap-3 border-b border-line px-3 py-1.5 text-left text-sm last:border-b-0 ${(many ? picked.includes(a.id) : m.selectedId === a.id) ? 'bg-preview/15' : 'hover:bg-raised'}`}>
+              <div key={a.id} role="row" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); click(e as unknown as React.MouseEvent, a.id) } }} onContextMenu={(e) => onMenu(e, a)} onClick={(e) => click(e, a.id)} aria-pressed={m.selectedId === a.id || picked.includes(a.id)} data-asset={a.id}
+                className={`group grid w-full cursor-pointer grid-cols-[20px_56px_minmax(0,1fr)_80px_80px_90px_110px] items-center gap-3 border-b border-line px-3 py-1.5 text-left text-sm last:border-b-0 ${(many ? picked.includes(a.id) : m.selectedId === a.id) ? 'bg-preview/15' : 'hover:bg-raised'}`}>
                 {tickBox(a.id)}
                 <MediaThumb asset={a} className="aspect-video w-14 rounded" />
-                <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{a.name}</span>{gone && <AlertTriangle size={13} className="shrink-0 text-live" aria-label="File missing" />}{a.probeError && !gone && <AlertTriangle size={13} className="shrink-0 text-warn" aria-label="Can’t play" />}</span>
+                <span className="flex min-w-0 items-center gap-1.5">{nameEl(a, 'truncate')}{gone && <AlertTriangle size={13} className="shrink-0 text-live" aria-label="File missing" />}{a.probeError && !gone && <AlertTriangle size={13} className="shrink-0 text-warn" aria-label="Can’t play" />}</span>
                 <span className="flex items-center gap-1.5 text-xs capitalize text-muted"><Icon size={13} aria-hidden />{a.type}</span>
                 <span className="text-xs tabular-nums text-muted">{a.durationMs ? formatDuration(a.durationMs) : '—'}</span>
                 <span className="text-xs tabular-nums text-muted">{formatBytes(a.sizeBytes)}</span>
                 <span className="text-xs text-muted">{a.createdAt ? fmtDate(Date.parse(a.createdAt.replace(' ', 'T') + (a.createdAt.includes('Z') ? '' : 'Z'))) : ''}</span>
-              </button>
+              </div>
             )
           })}
         </div>
       )}
       </>}
       {stock && <StockDialog onClose={() => setStock(false)} />}
+      {menu && !menu.a.deleted && (
+        <AddToMenu anchor={{ x: menu.x, y: menu.y }} target={assetTarget(menu.a)} onClose={() => setMenu(null)} extra={<>
+          <button role="menuitem" className={menuItem} onClick={() => { const a = menu.a; setMenu(null); void renameAsk(a) }}><MenuIcon><Pencil size={15} aria-hidden /></MenuIcon> Rename…</button>
+          <button role="menuitem" className={menuItem} onClick={() => { const a = menu.a; setMenu(null); setEditing(a.id) }}><MenuIcon><TextCursorInput size={15} aria-hidden /></MenuIcon> Rename here</button>
+          <button role="menuitem" className={`${menuItem} ${menuDanger}`} onClick={async () => { const a = menu.a; setMenu(null); if (await confirmAsk(`Move “${a.name}” to Deleted?`)) void m.trashAsset(a.id) }}><MenuIcon tone="danger"><Trash2 size={15} aria-hidden /></MenuIcon> Delete</button>
+        </>} />
+      )}
+      {menu && menu.a.deleted && (
+        <FloatingMenu anchor={{ x: menu.x, y: menu.y }} onClose={() => setMenu(null)} label={`${menu.a.name}`} width={220}>
+          <button role="menuitem" className={menuItem} disabled={!!menu.a.deleted} onClick={() => { const a = menu.a; setMenu(null); void renameAsk(a) }}><Pencil size={15} aria-hidden /> Rename…</button>
+          <button role="menuitem" className={menuItem} disabled={!!menu.a.deleted} onClick={() => { const a = menu.a; setMenu(null); setEditing(a.id) }}><TextCursorInput size={15} aria-hidden /> Rename here</button>
+          {menu.a.deleted
+            ? <button role="menuitem" className={menuItem} onClick={() => { const a = menu.a; setMenu(null); void m.restoreAsset(a.id) }}><RotateCcw size={15} aria-hidden /> Restore</button>
+            : <button role="menuitem" className={`${menuItem} ${menuDanger}`} onClick={async () => { const a = menu.a; setMenu(null); if (await confirmAsk(`Move “${a.name}” to Deleted?`)) void m.trashAsset(a.id) }}><Trash2 size={15} aria-hidden /> Delete</button>}
+        </FloatingMenu>
+      )}
     </section>
   )
 }
@@ -395,7 +471,7 @@ export function MediaProperties() {
       </label>
       <label className="flex flex-col gap-1 text-xs">Category
         <select value={a.category} className={field} onChange={(e) => void m.update(a.id, { category: e.target.value as MediaCategory })}>
-          {(['image', 'video', 'audio', 'background', 'logo', 'other'] as const).map((c) => <option key={c} value={c}>{c}</option>)}
+          {(['image', 'video', 'audio', 'background', 'motion', 'logo', 'other'] as const).map((c) => <option key={c} value={c}>{c === 'motion' ? 'motion loop' : c}</option>)}
         </select>
       </label>
       <dl className="grid grid-cols-[90px_1fr] gap-x-2 gap-y-1 text-xs">

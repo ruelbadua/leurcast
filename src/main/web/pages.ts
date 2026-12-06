@@ -4,7 +4,9 @@ import { MOTION_CSS, MOTION_LOOPS, motionLayers } from '../../shared/motionLoops
 import { parseRich } from '../../shared/richText'
 import { startChromaKey } from '../../shared/chromaKey'
 import { TEXT_MOTION_CSS } from '../../shared/textMotion'
+import { DEFAULT_FORMAT } from '../../shared/format'
 import { fullDesign, remoteDesignCss, type RemoteDesign } from '../../shared/remoteDesign'
+import { KEEP_AWAKE_JS } from './keepAwake'
 
 /** Built-in motion loops as style strings, applied through the CSSOM (inline style attributes are blocked by the page's policy). */
 const MOTION_JSON = JSON.stringify(Object.fromEntries(MOTION_LOOPS.map((m) => [m.id, motionLayers(m.id)])))
@@ -12,13 +14,27 @@ const MOTION_JSON = JSON.stringify(Object.fromEntries(MOTION_LOOPS.map((m) => [m
 // Two small pages served by the built-in web server. They use no libraries and make no outside requests.
 // All text from songs, messages or names is inserted with textContent, never as HTML.
 
-const HEAD = (title: string, nonce: string, css: string): string => `<!doctype html>
+const HEAD = (title: string, nonce: string, css: string, app = false): string => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex">${app ? APP_META : ''}
 <title>${title}</title>
 <link rel="icon" type="image/svg+xml" href="${CUEDECK_ICON_URI}">
 <style nonce="${nonce}">${css}</style></head>`
+
+/**
+ * The phone remote and the stage display can be added to the Home Screen: opened from that icon they fill the whole screen (the
+ * only way an iPhone allows it; Android and iPad also go full screen from the page itself, by a double-tap).
+ */
+const APP_META = `
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="CueDeck">
+<meta name="theme-color" content="#0b1220"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">`
+
+/** The web app manifest for the Home Screen icon: full screen, dark, starting at the page it was added from. */
+export function appManifest(): string {
+  return JSON.stringify({ name: 'CueDeck', short_name: 'CueDeck', start_url: '.', scope: '/', display: 'fullscreen', orientation: 'any', background_color: '#0b1220', theme_color: '#0b1220', icons: [{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }] })
+}
 
 // ---------------------------------------------------------------- Output (OBS / vMix browser source, and the streaming renderer)
 
@@ -58,28 +74,44 @@ ${ANIMATION_KEYFRAMES_CSS}
 ${TEXT_MOTION_CSS}
 ${MOTION_CSS}`
 
-const OUTPUT_JS = `
-(function(){
-var MOTION=${MOTION_JSON};
-var parseRich=${parseRich.toString()};
-var startChromaKey=${startChromaKey.toString()};
-var q=new URLSearchParams(location.search), key=q.get('key')||'';
-var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
-var transparent=q.get('bg')==='transparent'||mode==='lyrics';
-var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
-if(transparent)document.body.className='transparent';
-var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0;
-var slidesEl=document.getElementById('slides'), camEl=document.getElementById('cam'), camVid=null, camStream=null, camKey='', camState='off', camTimer=null, lastO=null, areaSig='', camCanvas=null, camKeyStop=null, camChroma=null;
-var stage=document.getElementById('stage'), blackEl=document.getElementById('black'), msgs=document.getElementById('msgs'), propsEl=document.getElementById('props'), cap=document.getElementById('cap'), capLine=cap.querySelector('.line');
-var prevTextAnim=null, creditScale=100, altStyle=null, layoutA=null, lastSig='', layer=null, H=function(){return slidesEl.clientHeight||window.innerHeight}, W=function(){return slidesEl.clientWidth||window.innerWidth}, SH=function(){return window.innerHeight};
-function mediaUrl(id){return '/media/'+id+'?key='+encodeURIComponent(key)}
+/**
+ * Draws one slide as a layer of plain elements: background colour, picture, video or motion loop, then the words or the designed
+ * objects. Shared by the browser output (OBS / vMix, the phone's live screen) and the phone's slide thumbnails. It expects the page
+ * to define H(), W(), mediaUrl(id), thumbUrl(id), MOTION, parseRich, transparent, layoutA, altStyle, creditScale and THUMB (true
+ * for a still thumbnail: video shows its poster picture and nothing animates).
+ */
+const SLIDE_JS = `var ICON_GLOBE='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';
+var ICON_CAM='<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>';
+// A web page or a camera cannot be drawn here: a calm card says what is there (the page's site, or "Camera").
+function placeholder(b,e){
+  b.style.background='linear-gradient(160deg,#16233a,#0b1220)';b.style.flexDirection='column';b.style.alignItems='center';b.style.justifyContent='center';b.style.color='#cbd5e1';b.style.overflow='hidden';b.style.fontSize=Math.max(9,Math.round(H()/22))+'px';b.style.borderRadius=Math.round(H()/90)+'px';
+  var i=el('div','font-size:2.2em;line-height:1;opacity:.9',b);i.innerHTML=e.kind==='web'?ICON_GLOBE:ICON_CAM;
+  var host='';if(e.kind==='web'){try{host=new URL(e.text).host.replace(/^www\\./,'')}catch(x){}}
+  var t=el('div','margin-top:.35em;font-weight:600;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',b);t.textContent=e.kind==='web'?(host||'Web page'):((e.input&&e.input.label)||'Camera');
+}
+// A shape: its colour, gradient, picture or video fill, in its outline (ellipse, rounded, triangle, diamond).
+function shapeFill(b,e){
+  var f=e.fill||{type:'solid',color:'#3b82f6'},fx=e.fx||{};b.style.overflow='hidden';
+  if(e.shape==='ellipse')b.style.borderRadius='50%';else if(e.shape==='rounded')b.style.borderRadius=(fx.radius==null?18:fx.radius)+'%';else if(fx.radius)b.style.borderRadius=fx.radius+'%';
+  if(e.shape==='triangle')b.style.clipPath='polygon(50% 0, 100% 100%, 0 100%)';else if(e.shape==='diamond')b.style.clipPath='polygon(50% 0, 100% 50%, 50% 100%, 0 50%)';
+  if(fx.borderW&&e.shape!=='triangle'&&e.shape!=='diamond')b.style.border=Math.max(1,Math.round(fx.borderW*H()/1080))+'px solid '+(fx.borderColor||'#fff');
+  if(f.type==='solid')b.style.background=f.color;
+  else if(f.type==='gradient')b.style.background='linear-gradient('+Math.round(f.angle)+'deg,'+f.from+','+f.to+')';
+  else if(f.type==='image'&&f.assetId){var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:'+(f.fit==='contain'?'contain':'cover'),b);im.src=mediaUrl(f.assetId)}
+  else if(f.type==='video'&&f.assetId){var v;if(THUMB){v=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',b);v.src=thumbUrl(f.assetId)}else{v=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',b);v.src=mediaUrl(f.assetId);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','')}}
+  else b.style.background='#111827';
+}
 function el(tag,css,parent){var e=document.createElement(tag);if(css)e.style.cssText=css;if(parent)parent.appendChild(e);return e}
 function fmtStyle(f){var h=H();return 'color:'+f.color+';font-family:"'+String(f.fontFamily).replace(/"/g,'')+'","Segoe UI",system-ui,sans-serif;font-size:'+Math.round(h/13*f.fontScale/100)+'px;line-height:'+f.lineHeight+';font-weight:'+(f.bold?700:400)+';text-align:'+f.align+';text-shadow:'+(f.shadow?'0 3px 10px rgba(0,0,0,.7)':'none')+xStyle(f)}
-function xStyle(f){var s='';if(f.italic)s+=';font-style:italic';var d=(f.underline?'underline ':'')+(f.strike?'line-through':'');if(d)s+=';text-decoration:'+d;if(f.letterSpacing)s+=';letter-spacing:'+(f.letterSpacing/100)+'em';var c={upper:'uppercase',lower:'lowercase',title:'capitalize'}[f.caps];if(c)s+=';text-transform:'+c;if(f.weight)s+=';font-weight:'+f.weight;if(f.noWrap)s+=';white-space:pre;overflow-wrap:normal';return s}
-function boxBg(f){if(!f.boxColor)return null;var op=f.boxOpacity==null?70:f.boxOpacity;if(op<=0)return null;return 'rgba('+hex(f.boxColor)+','+(op/100)+')'}
+function xStyle(f){var s='';if(f.italic)s+=';font-style:italic';var d=(f.underline?'underline ':'')+(f.strike?'line-through':'');if(d)s+=';text-decoration:'+d;if(f.letterSpacing)s+=';letter-spacing:'+(f.letterSpacing/100)+'em';var c={upper:'uppercase',lower:'lowercase',title:'capitalize'}[f.caps];if(c)s+=';text-transform:'+c;if(f.weight)s+=';font-weight:'+f.weight;if(f.noWrap)s+=';white-space:pre;overflow-wrap:normal';if(f.opacity!=null&&f.opacity<100)s+=';opacity:'+(f.opacity/100);var o=f.orient||(f.vertical?'ttb':f.dir==='rtl'?'rtl':f.dir==='ltr'?'ltr':'');if(o==='ltr'||o==='rtl')s+=';direction:'+o+';unicode-bidi:bidi-override';if(o==='ttb'||o==='btt'||o==='up'||o==='down')s+=';writing-mode:vertical-rl;text-orientation:mixed';if(o==='stacked')s+=';writing-mode:vertical-lr;text-orientation:upright';if(o==='vertical')s+=';writing-mode:vertical-rl;text-orientation:upright';var r={angleCcw:-45,angleCw:45,up:180,btt:180}[o];if(r)s+=';transform:rotate('+r+'deg);transform-origin:center';if(f.justify)s+=';text-align:justify;text-align-last:'+f.align;s+=fx(f);return s}
+// Round 45: vertical directions run along the box's height in its middle; the 45° ones are drawn narrower to stay inside the box.
+function orientBox(f){var o=f.orient||(f.vertical?'ttb':'');if(/^(ttb|btt|stacked|vertical|up|down)$/.test(o))return ';width:auto;max-width:100%;height:100%;margin:0 auto';if(o==='angleCcw'||o==='angleCw')return ';width:72%;margin:0 auto';return ''}
+function fx(f){var c=f.color,e=f.effectColor||'#ff3cac';switch(f.effect){case 'lift':return ';text-shadow:0 .08em .4em rgba(0,0,0,.55)';case 'hollow':return ';color:transparent;-webkit-text-stroke:.035em '+c+';text-shadow:none';case 'splice':return ';color:transparent;-webkit-text-stroke:.035em '+c+';text-shadow:.07em .07em 0 '+e;case 'outline':return ';-webkit-text-stroke:.08em '+e+';paint-order:stroke fill;text-shadow:none';case 'echo':var r='rgba('+hex(c)+',';return ';text-shadow:.06em .06em 0 '+r+'.5),.12em .12em 0 '+r+'.3),.18em .18em 0 '+r+'.15)';case 'glitch':return ';text-shadow:-.05em 0 0 rgba(0,255,255,.85),.05em 0 0 rgba(255,0,200,.85)';case 'neon':return ';text-shadow:0 0 .05em #fff,0 0 .15em '+e+',0 0 .35em '+e+',0 0 .7em '+e;default:return ''}}
+function listText(t,l){if(!l||l==='none')return t;var n=0;return String(t).split('\\n').map(function(x){return x.replace(/<[^>]*>/g,'').trim()?(l==='bullet'?'\u2022':(++n)+'.')+'\u00a0'+x:x}).join('\\n')}
+function boxBg(f){if(!f.boxColor&&f.effect==='background')return f.effectColor||'#ff3cac';if(!f.boxColor)return null;var op=f.boxOpacity==null?70:f.boxOpacity;if(op<=0)return null;return 'rgba('+hex(f.boxColor)+','+(op/100)+')'}
 function words(t,text,f,rich){
-  var bg=boxBg(f),target=t;
-  if(bg&&f.boxStyle==='lines'){target=el('span','background:'+bg+';padding:.05em '+((f.boxPad==null?30:f.boxPad)/100)+'em;border-radius:'+((f.boxRadius==null?20:f.boxRadius)/100)+'em;box-decoration-break:clone;-webkit-box-decoration-break:clone',t)}
+  text=listText(text,f.list);var bg=boxBg(f),target=t;
+  if(bg&&(f.boxStyle==='lines'||(!f.boxColor&&f.effect==='background'))){target=el('span','background:'+bg+';padding:.05em '+((f.boxPad==null?30:f.boxPad)/100)+'em;border-radius:'+((f.boxRadius==null?20:f.boxRadius)/100)+'em;box-decoration-break:clone;-webkit-box-decoration-break:clone',t)}
   else if(bg){t.style.display='inline-block';t.style.maxWidth='100%';t.style.boxSizing='border-box';t.style.background=bg;t.style.padding=((f.boxPad==null?30:f.boxPad)/100)+'em';t.style.borderRadius=((f.boxRadius==null?20:f.boxRadius)/100)+'em'}
   if(rich&&text.indexOf('<')>=0){parseRich(text).forEach(function(r){var c='';if(r.b)c+='font-weight:700;';if(r.i)c+='font-style:italic;';if(r.u||r.s)c+='text-decoration:'+(r.u?'underline ':'')+(r.s?'line-through':'')+';';if(r.color)c+='color:'+r.color+';';if(r.mark)c+='background:'+r.mark+';padding:0 .12em;border-radius:.15em;box-decoration-break:clone;-webkit-box-decoration-break:clone;';var sp=el('span',c,target);sp.textContent=r.text})}
   else target.textContent=text;
@@ -93,10 +125,15 @@ function build(frame){
     if(frame.media&&frame.media.kind==='motion'){
       var ml=MOTION[frame.media.motion];
       if(ml){var mr=el('div',ml.root,L);ml.layers.forEach(function(c){el('div',c,mr)})}
+      else{var mid=String(frame.media.motion||''),ma=/^a-(\d+)$/.exec(mid),mi;
+        // Round 44: built-in motion designs and imported loops are files; a GIF or SVG plays in a picture, a video in a video.
+        if(/^svg-[a-z0-9-]+$/.test(mid)){mi=el('img','object-fit:cover',L);mi.src='/builtin-motion/'+mid+'.svg?'+cred;mi.className='media'}
+        else if(ma){mi=el('img','object-fit:cover',L);mi.className='media';mi.onerror=function(){var v=el('video','object-fit:cover',null);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.className='media';v.src=mediaUrl(ma[1]);if(mi.parentNode)mi.parentNode.replaceChild(v,mi)};mi.src=mediaUrl(ma[1])}}
       if(frame.media.dim>0)el('div','background:rgba(0,0,0,'+(frame.media.dim/100)+')',L).className='dim';
     } else if(frame.media){
       var m=frame.media, fit=m.fit==='contain'?'contain':'cover', node;
-      if(m.kind==='video'){node=el('video','object-fit:'+fit,L);node.src=mediaUrl(m.assetId);node.muted=true;node.loop=true;node.autoplay=true;node.playsInline=true;node.setAttribute('muted','')}
+      if(m.kind==='video'&&THUMB){node=el('img','object-fit:'+fit,L);node.src=thumbUrl(m.assetId)}
+      else if(m.kind==='video'){node=el('video','object-fit:'+fit,L);node.src=mediaUrl(m.assetId);node.muted=true;node.loop=true;node.autoplay=true;node.playsInline=true;node.setAttribute('muted','')}
       else{node=el('img','object-fit:'+fit,L);node.src=mediaUrl(m.assetId)}
       node.className='media';
       if(m.dim>0)el('div','background:rgba(0,0,0,'+(m.dim/100)+')',L).className='dim';
@@ -107,14 +144,17 @@ function build(frame){
     frame.elements.forEach(function(e){
       var ef=Object.assign({},f,e.format||{});
       var b=el('div','left:'+e.x+'%;top:'+e.y+'%;width:'+e.w+'%;height:'+e.h+'%;align-items:'+va(ef),L);b.className='box';
-      var an=animCss(e.animation);if(an)b.style.animation=an;
+      var an=THUMB?'':animCss(e.animation);if(an)b.style.animation=an;
+      if(e.fx){if(e.fx.opacity!=null&&e.fx.opacity<100)b.style.opacity=e.fx.opacity/100;if(e.fx.rotate)b.style.transform='rotate('+e.fx.rotate+'deg)'}
+      if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);return}
+      if(e.kind==='shape')shapeFill(b,e);
       if(e.kind==='image'){if(e.assetId){
         var cr=e.crop,im;
         if(cr&&typeof cr.l==='number'){var kw=Math.max(.02,1-cr.l-cr.r),kh=Math.max(.02,1-cr.t-cr.b);b.style.overflow='hidden';
           im=el('img','position:absolute;max-width:none;object-fit:fill;left:'+(-cr.l/kw*100)+'%;top:'+(-cr.t/kh*100)+'%;width:'+(100/kw)+'%;height:'+(100/kh)+'%',b)}
         else im=el('img','width:100%;height:100%;object-fit:'+(e.fit==='contain'?'contain':'cover'),b);
         im.src=mediaUrl(e.assetId)}}
-      else{var tw=el('div','width:100%;text-align:'+ef.align,b);var t=el('div',fmtStyle(ef)+(boxBg(ef)&&ef.boxStyle!=='lines'?'':';width:100%'),tw);t.className='t';words(t,e.text,ef,true)}
+      else if(e.kind==='text'||e.text){var tw=el('div','width:100%;text-align:'+ef.align+(orientBox(ef)?';height:100%':''),b);var t=el('div',fmtStyle(ef)+(boxBg(ef)&&ef.boxStyle!=='lines'?'':';width:100%')+orientBox(ef),tw);t.className='t';words(t,e.text,ef,true)}
     });
   } else if(frame.text){
     var ta=layoutA&&layoutA.textArea, px=Math.round(W()*f.margin/100), py=Math.round(H()*f.margin/100);
@@ -131,6 +171,28 @@ function build(frame){
   }
   return L;
 }
+function hex(c){var m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c||'');return m?parseInt(m[1],16)+','+parseInt(m[2],16)+','+parseInt(m[3],16):'0,0,0'}
+`
+
+const OUTPUT_JS = `
+(function(){
+var MOTION=${MOTION_JSON};
+var parseRich=${parseRich.toString()};
+var startChromaKey=${startChromaKey.toString()};
+var q=new URLSearchParams(location.search), key=q.get('key')||'', tok=q.get('t')||'';
+// A phone's live screen signs in with the phone's own token (t=) instead of the browser-source key, and never opens a camera.
+var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=!!tok, THUMB=false;
+var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
+var transparent=q.get('bg')==='transparent'||mode==='lyrics';
+var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
+if(transparent)document.body.className='transparent';
+var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
+var slidesEl=document.getElementById('slides'), camEl=document.getElementById('cam'), camVid=null, camStream=null, camKey='', camState='off', camTimer=null, lastO=null, areaSig='', camCanvas=null, camKeyStop=null, camChroma=null;
+var stage=document.getElementById('stage'), blackEl=document.getElementById('black'), msgs=document.getElementById('msgs'), propsEl=document.getElementById('props'), cap=document.getElementById('cap'), capLine=cap.querySelector('.line');
+var prevTextAnim=null, creditScale=100, altStyle=null, layoutA=null, lastSig='', layer=null, H=function(){return slidesEl.clientHeight||window.innerHeight}, W=function(){return slidesEl.clientWidth||window.innerWidth}, SH=function(){return window.innerHeight};
+function mediaUrl(id){return '/media/'+id+'?'+cred}
+function thumbUrl(id){return '/media/'+id+'?'+cred+'&thumb=1'}
+${SLIDE_JS}
 function syncMedia(m){
   // The full-screen video the operator plays from the media bar. Muted: browser sources carry no sound.
   if(transparent||!m){
@@ -141,15 +203,41 @@ function syncMedia(m){
     fgEl.textContent='';
     fgVid=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);
     fgVid.muted=true;fgVid.playsInline=true;fgId=m.assetId;fgSeek=m.seekToken;
-    fgVid.src=mediaUrl(m.assetId);
+    fgVid.src=mediaUrl(m.assetId);tapSound(fgVid);
     var v=fgVid,start=m.positionMs/1000;
     v.addEventListener('loadedmetadata',function(){try{v.currentTime=start}catch(e){}},{once:true});
   } else if(m.seekToken!==fgSeek){fgSeek=m.seekToken;fgVid.currentTime=m.positionMs/1000}
   fgVid.loop=m.loop;
   if(m.playing){
-    if(fgVid.readyState>0&&Math.abs(fgVid.currentTime-m.positionMs/1000)>1.5)fgVid.currentTime=m.positionMs/1000;
+    // Follow the room's video gently, as a video mixer does: a small difference is evened out by playing a touch faster or
+    // slower; only a big one (over 4 s) jumps, and at most every 10 s, so a slower computer never gets stuck seeking.
+    if(fgVid.readyState>0){
+      var age=m.at?Date.now()-m.at:0, want=m.positionMs/1000+(age>0&&age<5000&&!fgVid.paused?age/1000:0), d=fgVid.currentTime-want, t=Date.now();
+      if(Math.abs(d)>4&&t-fgSeekAt>10000){fgSeekAt=t;fgVid.currentTime=want;fgVid.playbackRate=1}
+      else fgVid.playbackRate=Math.abs(d)>0.25?(d>0?0.96:1.04):1;
+    }
     var p=fgVid.play();if(p&&p.catch)p.catch(function(){});
   } else fgVid.pause();
+}
+// Inside CueDeck's own stream window only (it has the cuedeckCapture bridge): the video's sound goes to the stream. Browser
+// sources in OBS or vMix do not have the bridge, so their video stays muted as before.
+var actx=null,amix=null,aproc=null;
+function tapSound(v){
+  var cap=window.cuedeckCapture;if(!cap||!cap.audio)return;
+  try{
+    if(!actx){
+      actx=new AudioContext({sampleRate:48000});amix=actx.createGain();aproc=actx.createScriptProcessor(2048,2,2);
+      amix.connect(aproc);aproc.connect(actx.destination);
+      aproc.onaudioprocess=function(e){
+        var L=e.inputBuffer.getChannelData(0),R=e.inputBuffer.getChannelData(1),n=L.length,out=new Float32Array(n*2);
+        for(var i=0;i<n;i++){out[2*i]=L[i];out[2*i+1]=R[i]}
+        cap.audio(out);
+        e.outputBuffer.getChannelData(0).fill(0);e.outputBuffer.getChannelData(1).fill(0); // nothing to this computer's speakers
+      };
+    }
+    if(actx.state==='suspended')actx.resume();
+    v.muted=false;v.removeAttribute('muted');actx.createMediaElementSource(v).connect(amix);
+  }catch(e){}
 }
 function setCaption(words,withPlate,where,scale){
   cap.style.fontSize=Math.round(SH()/16*scale/100)+'px';
@@ -206,12 +294,17 @@ function setKeying(on){
 }
 function applyCamera(o){
   // If the camera is missing or has failed, the slides simply fill the screen again: the stream never shows a black hole.
-  var c=(mode==='frame'&&!transparent)?o.camera:null;
+  var c=(mode==='frame'&&!transparent&&!phone)?o.camera:null;
   if(c)openCam(c);else if(camStream||camState!=='off')stopCam();
   var r=(c&&camState==='ok')?c.rects:null;
   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
   var z=(mode==='frame'&&o.zoom&&o.zoom.scale>1)?o.zoom:null; // live zoom magnifies only the slides, not the messages or the camera
   slidesEl.style.cssText='position:absolute;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)?'visible':'hidden')+(z?';transform:scale('+z.scale+');transform-origin:'+z.x+'% '+z.y+'%':'')+';transition:transform 150ms ease-out';
+  // Slides in a corner over the camera: the camera goes behind them, and the small slides get rounded corners and a shadow.
+  var onTop=!!(r&&r.slidesOnTop);
+  if(onTop&&camEl.nextSibling===null&&slidesEl.nextSibling===camEl)slidesEl.parentNode.insertBefore(camEl,slidesEl);
+  if(!onTop&&slidesEl.nextSibling!==camEl&&camEl.nextSibling===slidesEl)slidesEl.parentNode.insertBefore(slidesEl,camEl);
+  if(onTop)slidesEl.style.cssText+=';border-radius:'+Math.round(window.innerWidth*0.008)+'px;box-shadow:0 8px 30px rgba(0,0,0,.55)';
   if(r&&r.camera){
     var cr=r.camera;
     camChroma=c.chroma||null;
@@ -231,7 +324,7 @@ function loadFonts(list){
   var sig=JSON.stringify(list||[]);if(sig===fontSig||!window.FontFace||!document.fonts)return;fontSig=sig;
   (list||[]).forEach(function(f){
     if(!/^[a-z0-9-]{1,80}\.woff2$/.test(f.file))return;
-    try{var ff=new FontFace(f.family,'url(/fonts/'+f.file+'?key='+encodeURIComponent(key)+')',{weight:String(f.weight),style:f.style,unicodeRange:f.range||'U+0-10FFFF'});document.fonts.add(ff);ff.load().then(function(){lastSig='';if(lastO)render(lastO)}).catch(function(){})}catch(e){}
+    try{var ff=new FontFace(f.family,'url(/fonts/'+f.file+'?'+cred+')',{weight:String(f.weight),style:f.style,unicodeRange:f.range||'U+0-10FFFF'});document.fonts.add(ff);ff.load().then(function(){lastSig='';if(lastO)render(lastO)}).catch(function(){})}catch(e){}
   });
 }
 function render(o){
@@ -296,12 +389,13 @@ function drawProps(list){
     var t=el('div',null,b);t.className='pt';t.textContent=p.text;
   });
 }
-function hex(c){var m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c||'');return m?parseInt(m[1],16)+','+parseInt(m[2],16)+','+parseInt(m[3],16):'0,0,0'}
 function connect(){
-  var es=new EventSource('/api/output/events?key='+encodeURIComponent(key));
+  var es=new EventSource('/api/output/events?'+cred);
   es.onmessage=function(ev){try{render(JSON.parse(ev.data))}catch(e){}};
   es.onerror=function(){es.close();setTimeout(connect,2000)};
 }
+// Words are sized from the window's height: a new size (a phone turned sideways) draws the slide again.
+var rsT=null;window.addEventListener('resize',function(){clearTimeout(rsT);rsT=setTimeout(function(){lastSig='';if(lastO){var t=lastO.transition;lastO.transition={type:t.type,ms:t.ms,cut:true};render(lastO);lastO.transition=t}},120)});
 connect();
 })();`
 
@@ -327,6 +421,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 .ticker{display:inline-block;white-space:nowrap;font-weight:700;animation:ticker 14s linear infinite}
 @keyframes ticker{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
 #idle{position:absolute;left:0;right:0;bottom:2%;text-align:center;color:#5c6680;display:none}
+#st{position:absolute;left:10px;top:10px;z-index:9;display:flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:rgba(10,14,20,.82);color:#cfd8e3;font-size:13px;transition:opacity .6s}
+#st i{width:8px;height:8px;border-radius:50%;background:#e5a50a}#st.ok i{background:#30a46c}#st.bad{color:#ffb4b4}#st.bad i{background:#e5484d}#st.ok.quiet{opacity:0}
+#mroot{position:absolute;inset:0;pointer-events:none;z-index:2}#mroot iframe{pointer-events:auto}
 #hint{position:absolute;right:8px;top:6px;font-size:12px;color:#5c6680;opacity:.7}
 .framed{border:2px solid;border-radius:10px;padding:1.2% 2% 2.2%}
 .fcap{position:absolute;left:50%;bottom:0;transform:translate(-50%,55%);padding:0 .7em;font-weight:800;letter-spacing:.12em;white-space:nowrap;line-height:1}
@@ -335,7 +432,35 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 const STAGE_JS = `
 (function(){
 var key=new URLSearchParams(location.search).get('key')||'';
+${KEEP_AWAKE_JS}
+keepAwake();
 var root=document.getElementById('root'), idle=document.getElementById('idle'), last='', current=null;
+// Round 40: pictures, videos and web pages on air sit in their own layer, kept between redraws (the words redraw every second for
+// the clock; a video or web page must not restart each time). A video item follows the audience screen's position.
+var mroot=document.getElementById('mroot'), mnodes={};
+function msig(m){return m.kind+':'+(m.kind==='web'?m.url:m.assetId)}
+function mediaSrc(id){return '/media/'+id+'?key='+encodeURIComponent(key)}
+function drawMedia(p){
+  var keep={};
+  p.items.forEach(function(it){
+    if(!it.media)return;var m=it.media,id=it.id+'|'+msig(m),n=mnodes[id];keep[id]=1;
+    if(!n){
+      n=mk('div','position:absolute',mroot);
+      var hold=mk('div','position:absolute;overflow:hidden;display:grid;place-items:center;inset:'+(it.frame?'2% 3% 4% 3%':'0'),n),inner;
+      if(m.kind==='image'){inner=mk('img','width:100%;height:100%;object-fit:'+(m.fit||'contain'),hold);inner.src=mediaSrc(m.assetId);inner.alt=''}
+      else if(m.kind==='video'){inner=mk('video','width:100%;height:100%;object-fit:contain;background:#000',hold);inner.muted=true;inner.playsInline=true;inner.setAttribute('playsinline','');inner.autoplay=true;inner.loop=!!m.loop;inner.src=mediaSrc(m.assetId)}
+      else{inner=mk('iframe','width:100%;height:100%;border:0;background:#fff',hold);inner.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');inner.setAttribute('referrerpolicy','strict-origin-when-cross-origin');inner.setAttribute('allow','autoplay; fullscreen; encrypted-media');inner.title=m.label;inner.src=m.url}
+      n._inner=inner;mnodes[id]=n;
+    }
+    n.style.left=it.x+'%';n.style.top=it.y+'%';n.style.width=it.w+'%';n.style.height=it.h+'%';
+    if(m.kind==='video'){var v=n._inner;
+      if(m.positionSec!==null&&isFinite(v.duration)&&Math.abs(v.currentTime-m.positionSec)>1.5)try{v.currentTime=m.positionSec+0.5}catch(e){}
+      if(m.playing&&v.paused)v.play().catch(function(){});if(!m.playing&&!v.paused)v.pause();
+      v.onloadedmetadata=function(){if(m.positionSec)try{v.currentTime=m.positionSec+0.5}catch(e){}};
+    }
+  });
+  Object.keys(mnodes).forEach(function(id){if(!keep[id]){var n=mnodes[id];if(n._inner&&n._inner.pause)try{n._inner.pause();n._inner.removeAttribute('src');n._inner.load()}catch(e){};n.remove();delete mnodes[id]}});
+}
 function mk(tag,css,parent){var e=document.createElement(tag);if(css)e.style.cssText=css;if(parent)parent.appendChild(e);return e}
 function justify(a){return a==='left'?'flex-start':a==='right'?'flex-end':'center'}
 function fit(box,px){
@@ -347,7 +472,7 @@ function draw(p){
   document.body.style.background=p.background;
   root.textContent='';
   p.items.forEach(function(it){
-    if(!it.text&&!it.caption&&!it.frame)return;
+    if(!it.text&&!it.caption&&!it.frame&&!it.media)return;
     var box=mk('div','left:'+it.x+'%;top:'+it.y+'%;width:'+it.w+'%;height:'+it.h+'%'+(it.fill?';background:'+it.fill+';padding:0 2%':''),root);box.className='box';
     var size=base*it.sizePct/100, host=box;
     if(it.frame){
@@ -371,6 +496,7 @@ function draw(p){
     if(it.zoom&&it.zoom.scale>1){f.style.transform='scale('+it.zoom.scale+')';f.style.transformOrigin=it.zoom.x+'% '+it.zoom.y+'%'}
   });
   fits.forEach(function(x){fit(x[0],x[1])});
+  drawMedia(p);
   syncCm(p);
   idle.style.display=p.hasLive?'none':'block';idle.style.fontSize=(base*0.5)+'px';
 }
@@ -385,90 +511,264 @@ function syncCm(p){var f=firstChords(p);cmBtn.hidden=!f;cmBtn.textContent='Chord
 function render(p){var j=JSON.stringify(p);if(j===last)return;last=j;current=p;draw(p)}
 window.addEventListener('resize',function(){if(current)draw(current)});
 document.addEventListener('click',function(){var d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(function(){});document.getElementById('hint').style.display='none'});
+// Connection status (round 41): green when connected (it fades after a few seconds), amber while it reconnects, red
+// when the address is no longer valid (the operator made a new key), so the tablet knows to scan the new QR code.
+var st=document.getElementById('st'), stTx=st.querySelector('span'), quietT=0;
+function status(k,t){st.className=k;stTx.textContent=t;clearTimeout(quietT);if(k==='ok')quietT=setTimeout(function(){st.classList.add('quiet')},4000)}
 function connect(){
   var es=new EventSource('/api/stage/events?key='+encodeURIComponent(key));
-  es.onmessage=function(ev){try{render(JSON.parse(ev.data))}catch(e){}};
-  es.onerror=function(){es.close();setTimeout(connect,2000)};
+  es.onopen=function(){status('ok','Connected to CueDeck')};
+  es.onmessage=function(ev){if(st.className.indexOf('ok')<0)status('ok','Connected to CueDeck');try{render(JSON.parse(ev.data))}catch(e){}};
+  es.onerror=function(){es.close();
+    fetch(location.pathname+location.search,{method:'HEAD',cache:'no-store'}).then(function(r){
+      if(r.status===404){status('bad','This address has expired. Scan the new QR code on the CueDeck computer.');setTimeout(connect,10000)}
+      else{status('','Reconnecting to CueDeck…');setTimeout(connect,2000)}
+    },function(){status('','Reconnecting to CueDeck… (is this tablet on the same Wi-Fi?)');setTimeout(connect,2000)})};
 }
+status('','Connecting to CueDeck…');
 connect();
 })();`
 
 export function stagePage(nonce: string): string {
   return `${HEAD('CueDeck stage display', nonce, STAGE_CSS)}<body>
-<div id="root"></div><div id="idle">Nothing is live yet</div><div id="hint">Tap for full screen</div><button id="cm" hidden>Chords: Letters</button>
+<div id="root"></div><div id="mroot"></div><div id="idle">Nothing is live yet</div><div id="hint">Tap for full screen</div><div id="st" role="status" aria-live="polite"><i></i><span></span></div><button id="cm" hidden>Chords: Letters</button>
 <script nonce="${nonce}">${STAGE_JS}</script></body></html>`
 }
 
 // ---------------------------------------------------------------- Remote (phone / tablet)
 
+// The phone remote works like a small app: a header with who is signed in and whether CueDeck is live, a picture of the
+// audience screen, and tabs along the bottom (Actions, Stage, Flow, Slides, Bible, Chat). Its colours come from the
+// remote design (CSS variables written by remoteDesignCss).
+
 const REMOTE_CSS = `
-*{box-sizing:border-box}html,body{margin:0;background:#0f1419;color:#e8edf2;font-family:system-ui,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
-body{padding:env(safe-area-inset-top) 12px calc(24px + env(safe-area-inset-bottom))}
-h1{font-size:15px;margin:14px 0 8px;color:#9fb0c0;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
-button{font:inherit;color:inherit;border:0;border-radius:12px;background:#243040;padding:14px 10px;min-height:52px;touch-action:manipulation}
-button:active{filter:brightness(1.4)}button.on{background:#2f6f4f}button.warn{background:#7a2b2b}button.go{background:#2a5db0;font-size:20px;font-weight:700}
-.gap{margin-top:8px}#sermonpage{opacity:.7;margin:-4px 0 6px}#sermontext{white-space:pre-wrap;font-size:20px;line-height:1.45;padding:12px;border-radius:12px;background:rgba(127,127,127,.12);max-height:55vh;overflow:auto}.hold{touch-action:none;user-select:none;-webkit-user-select:none}
-.row{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}.row.two{grid-template-columns:1fr 1fr}.row.three{grid-template-columns:1fr 1fr 1fr}.row.four{grid-template-columns:1fr 1fr 1fr 1fr}
-.card{background:#171e27;border-radius:14px;padding:12px}.now{white-space:pre-wrap;font-size:19px;line-height:1.3;min-height:3.9em}
-.muted{color:#8798a8;font-size:13px}.next{white-space:pre-wrap;font-size:14px;color:#9fb0c0;margin-top:8px;border-top:1px solid #243040;padding-top:8px}
-.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:#243040;margin-right:6px}.tag.red{background:#7a2b2b}.tag.green{background:#2f6f4f}
-input{font:inherit;font-size:28px;letter-spacing:.3em;text-align:center;width:100%;padding:14px;border-radius:12px;border:2px solid #243040;background:#171e27;color:inherit}
-#login{max-width:340px;margin:18vh auto 0;text-align:center}#err{color:#ff8a8a;min-height:1.4em;margin:8px 0}
-input[type=range]{padding:0;letter-spacing:0;border:0;height:34px}
-button.full{width:100%}button.big{min-height:76px;font-size:22px}.tight{margin-top:10px}.statusrow{margin-top:12px}
-#flash{position:fixed;left:12px;right:12px;top:8px;z-index:5;background:#7a2b2b}
-#signout{text-align:center;margin-top:24px}#signout button{min-height:40px;padding:6px 14px}
-input.txt{font-size:16px;letter-spacing:0;text-align:left;padding:12px;margin-bottom:8px;border-width:1px}
-#csend{font-size:17px}.hint{margin-top:8px}#chatlog{max-height:34vh;overflow:auto;margin-bottom:8px}.cm{margin:0 0 8px;font-size:15px;line-height:1.3;word-break:break-word}.cm b{color:#9fb0c0;font-size:12px;display:block}.cm.op{color:#8fc1ff}
-[hidden]{display:none !important}`
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg,#0f1419);color:var(--text,#e8edf2);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--btn,#243040);padding:8px 10px;min-height:44px;touch-action:manipulation;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:active{filter:brightness(1.25);transform:scale(.98)}button:disabled{opacity:.4}
+button.on{background:#2f6f4f;color:#fff}button.warn{background:#7a2b2b;color:#fff}button.go{background:var(--accent,#2a5db0);color:#fff;font-weight:700}
+input,select{font:inherit;font-size:16px;color:var(--text);background:var(--card,#171e27);border:1px solid var(--border,#243040);border-radius:10px;padding:9px 10px;width:100%;min-width:0}
+select{padding:8px 6px}
+h1{font-size:15px;margin:14px 0 8px;color:var(--head);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+#login{max-width:340px;margin:16vh auto 0;text-align:center;padding:0 16px}#login img{border-radius:14px}
+#pin{font-size:28px;letter-spacing:.3em;text-align:center;border-width:2px;padding:14px}#err{color:#ff8a8a;min-height:1.4em;margin:8px 0}
+.full{width:100%}.muted{color:var(--muted,#8798a8);font-size:12px}.gap{margin-top:8px}.tight{margin-top:6px}
+#app{min-height:100vh}
+.ico{width:20px;height:20px;flex:none}
+/* ---- Pinned on top of every tab: the header, the audience screen and one line of time (round 41) */
+#pinned{position:sticky;top:0;z-index:6;background:var(--bg);box-shadow:0 6px 14px -10px rgba(0,0,0,.7)}
+#top{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 6px) 10px 6px}
+#top img{width:26px;height:26px;border-radius:7px;flex:none}.grow{flex:1;min-width:0}
+#hname{display:block;font-weight:800;font-size:14px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#who{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{flex:none;font-size:10px;font-weight:800;letter-spacing:.08em;padding:4px 8px;border-radius:99px;background:var(--btn);color:var(--muted);display:inline-flex;align-items:center;gap:5px;text-transform:uppercase}
+.badge i{width:6px;height:6px;border-radius:50%;background:currentColor;display:block}
+.badge.live{background:#e5484d;color:#fff}.badge.live i{animation:pulse 1.4s infinite}.badge.black{background:#000;color:#fff;box-shadow:inset 0 0 0 1px #555}
+@keyframes pulse{50%{opacity:.25}}
+#gear{flex:none;min-height:34px;width:34px;padding:0;border-radius:10px;position:relative}#gear .ico{width:18px;height:18px}
+#conn{position:absolute;right:2px;top:2px;width:7px;height:7px;border-radius:50%;background:#e5a50a}#conn.ok{background:#30a46c}
+#dock{padding:0 10px 6px}
+.pic{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--border);margin:0 auto;height:min(calc((100vw - 20px) * .5625),26vh);max-width:100%}
+.pic img,.pic iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border:0;pointer-events:none}
+.pic iframe{background:#000}
+.pic .fb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#fff;white-space:pre-wrap;font-size:14px;line-height:1.3;overflow:hidden}
+.pic .sb{position:absolute;left:8px;top:8px;font-size:10px;font-weight:800;letter-spacing:.08em;background:rgba(0,0,0,.65);color:#fff;border-radius:7px;padding:3px 7px;z-index:2}
+.pic .st{position:absolute;right:8px;top:8px;display:flex;gap:5px;z-index:2}.pic .st span{font-size:10px;font-weight:800;letter-spacing:.06em;border-radius:7px;padding:3px 7px;background:rgba(0,0,0,.65);color:#fff}
+.pic .st span.red{background:#e5484d}
+.pic .cap{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:14px 10px 6px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.75));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dock.small .pic{display:none}
+/* Double-tap anywhere (not on a button) fills the whole screen with the remote (round 43). */
+html{touch-action:manipulation}
+#fullhint{white-space:nowrap;position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:80;background:rgba(0,0,0,.78);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;pointer-events:none;transition:opacity .4s}
+#fullhint.gone{opacity:0}
+#timebar{display:flex;align-items:center;gap:6px;margin-top:6px;min-height:30px}
+#clock{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;display:flex;align-items:center;gap:5px;flex:none}#clock .ico{width:16px;height:16px;color:var(--muted)}
+.selapsed{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:var(--btn);flex:none}.selapsed small{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.selapsed b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.selapsed.ended b{color:var(--muted)}.selapsed.soon{background:#1f9d55;color:#fff}.selapsed.soon small{color:rgba(255,255,255,.85)}
+#ttimers{display:flex;gap:5px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}#ttimers::-webkit-scrollbar{display:none}
+#ttimers span{flex:none;font-size:12px;font-weight:700;border-radius:8px;padding:4px 7px;background:var(--btn);font-variant-numeric:tabular-nums;white-space:nowrap}#ttimers span.run{background:#1f9d55;color:#fff}#ttimers span.over{background:#d93f3f;color:#fff}
+#shrink{flex:none;min-height:30px;width:30px;padding:0;border-radius:8px;margin-left:auto}#shrink .ico{width:16px;height:16px}
+main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:2px;background:var(--card);border-top:1px solid var(--border);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+#tabs button{position:relative;flex:1;background:transparent;min-height:48px;padding:2px 0;border-radius:10px;flex-direction:column;gap:2px;font-size:10px;font-weight:700;color:var(--muted)}
+#tabs button.cur{color:var(--accent);background:var(--btn)}#tabs svg{width:21px;height:21px}
+#tabs .dot{position:absolute;top:3px;right:calc(50% - 18px);min-width:15px;height:15px;border-radius:8px;background:#e5484d;color:#fff;font-size:9px;line-height:15px;padding:0 4px}
+.ttl{margin:8px 2px 0;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nx{margin:2px 2px 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--head);margin:12px 2px 6px;display:flex;align-items:center;gap:6px}.h .ico{width:14px;height:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.g5 button{padding:0}
+.row{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.row.two{grid-template-columns:1fr 1fr}.row.three{grid-template-columns:1fr 1fr 1fr}.row.four{grid-template-columns:repeat(4,1fr)}
+.row button{min-height:40px;font-size:13px;padding:6px 8px}
+.act{min-height:58px;font-size:15px;font-weight:800;flex-direction:column;gap:2px;color:#fff;border-radius:14px;padding:6px 8px;text-align:center;line-height:1.15}
+.act .ico{width:22px;height:22px}
+.act small{font-weight:600;font-size:10px;opacity:.85;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:.04em}
+.act.g{background:#1f9d55}.act.r{background:#d93f3f}.act.br{background:#8d5a2b}.act.bl{background:#2f6fdb}.act.n{background:var(--btn);color:var(--text)}
+.act.sel{box-shadow:inset 0 0 0 3px rgba(255,255,255,.9)}.act.short{min-height:48px;font-size:13px;flex-direction:row;gap:8px}.act.short .ico{width:18px;height:18px}
+.tool{min-height:52px;flex-direction:column;gap:3px;font-size:11px;font-weight:700;padding:6px 4px;border-radius:12px}.tool .ico{width:20px;height:20px}.tool.r{background:#d93f3f;color:#fff}.tool.br{background:#8d5a2b;color:#fff}.tool.sel{box-shadow:inset 0 0 0 2px rgba(255,255,255,.9)}
+.zrow{display:grid;grid-template-columns:44px 1fr 44px;gap:6px;align-items:center}.zrow button{min-height:40px;padding:0}.zrow b{font-size:15px;font-variant-numeric:tabular-nums}
+.list button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;text-align:left;margin-bottom:6px;background:var(--card);border:1px solid var(--border);padding:8px 10px;min-height:48px}
+.list button.cur{border-color:#e5484d;box-shadow:0 0 0 1px #e5484d}.list button.pick{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.list .go2{flex:none;color:var(--muted)}.list .go2 .ico{width:18px;height:18px}
+.num{flex:none;width:26px;height:26px;border-radius:8px;background:var(--btn);display:grid;place-items:center;font-weight:800;font-size:12px}
+.cur .num{background:#e5484d;color:#fff}
+.fl{flex:1;min-width:0}.fl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}.fl span{font-size:11px;color:var(--muted)}
+.livetag{flex:none;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:#e5484d;border-radius:99px;padding:2px 7px}
+.pvtag{flex:none;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:var(--accent);border-radius:99px;padding:2px 7px}
+/* Slides: real thumbnails, drawn like the screen */
+.shead{display:grid;grid-template-columns:40px 1fr 40px;gap:6px;align-items:center;margin-bottom:8px}.shead button{min-height:38px;padding:0}.shead .ico{width:18px;height:18px}
+.shead div{min-width:0;text-align:center}.shead b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shead span{font-size:11px;color:var(--muted)}
+.slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-bottom:64px}
+.sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
+.sl.cur{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
+.sl .th{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
+.sl .th>.tc{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;pointer-events:none}
+.sl .th>.tc *{animation-play-state:paused !important}
+.sl .th .play{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.sl .th .play .ico{width:30px;height:30px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.sl .meta{display:flex;align-items:center;gap:6px;padding:5px 7px}.sl .n{font-size:11px;font-weight:800;color:var(--muted)}.sl .lab{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.sl .tx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;color:#fff;font-size:12px;line-height:1.25;white-space:pre-wrap;overflow:hidden}
+#fpager{position:fixed;right:12px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px}
+#fpager button{width:52px;height:52px;min-height:0;padding:0;border-radius:50%;background:#1f9d55;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.4)}#fpager .ico{width:24px;height:24px}
+/* Chat */
+.chathead{display:flex;align-items:center;gap:8px;margin-bottom:8px}.chathead b{flex:1;font-size:15px}.chathead .ci{width:30px;height:30px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center}.chathead .ci .ico{width:17px;height:17px}
+#chatlog{min-height:24vh;max-height:40vh;overflow:auto;padding:2px}
+.bub{max-width:82%;width:fit-content;padding:7px 11px;border-radius:14px;margin:5px 0;background:var(--btn);font-size:14px;line-height:1.3;word-break:break-word}
+.bub b{display:block;font-size:10px;opacity:.75;margin-bottom:2px}.bub.me{margin-left:auto;background:var(--accent);color:#fff}
+.empty{text-align:center;padding:20px 10px;color:var(--muted);font-size:13px}.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+.chips{display:flex;flex-wrap:nowrap;gap:6px;margin:8px -10px;padding:0 10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;min-height:32px;padding:4px 11px;border-radius:99px;font-size:12px;white-space:nowrap;background:var(--card);border:1px solid var(--border)}
+.sendrow{display:flex;gap:6px}.sendrow button{flex:none;width:44px;padding:0}#bver{width:92px;flex:none}#cname{width:32%;flex:none}
+.act.short .lw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.tc .layer{position:absolute;inset:0;overflow:hidden}.tc .layer>.media{position:absolute;inset:0;width:100%;height:100%}.tc .dim{position:absolute;inset:0}.tc .text{position:absolute;inset:0;display:flex;box-sizing:border-box}.tc .box{position:absolute;display:flex;justify-content:center}.tc .t{white-space:pre-wrap;overflow-wrap:anywhere;width:100%}
+.sl.cur .th>.tc *{animation-play-state:running !important}
+/* Stage */
+.snow{white-space:pre-wrap;font-size:22px;line-height:1.3;font-weight:600}.snext{white-space:pre-wrap;font-size:15px;line-height:1.3;color:var(--muted)}
+.notes{background:#3a3318;border-color:#6b5b1e;color:#fff4c2;white-space:pre-wrap;font-size:16px;line-height:1.4}
+.lab2{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--head);margin-bottom:5px;display:flex;align-items:center;gap:5px}.lab2 .ico{width:13px;height:13px}
+.clicker{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));margin-top:10px;padding:6px 0;background:var(--bg);box-shadow:0 -12px 16px -8px var(--bg)}.act span{max-width:100%}
+#sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+#sheet .card{width:100%;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
+/* Bible: the passage as verses; the one picked for Preview in the accent colour, the ones on the output in red with a Bible mark */
+.verse{display:block;width:100%;text-align:left;margin:0 0 4px;padding:7px 9px;border-radius:10px;background:transparent;border:1px solid transparent;line-height:1.4;font-size:14px;min-height:0}
+.verse sup{color:var(--muted);font-weight:700;margin-right:4px}
+.verse.pick{background:rgba(42,93,176,.18);border-color:var(--accent)}.verse.pick sup{color:var(--accent)}
+.verse.live{background:rgba(229,72,77,.14);border-color:#e5484d}.verse .vb{display:inline-flex;vertical-align:-2px;color:#e5484d;margin-right:4px}.verse .vb .ico{width:14px;height:14px}
+.bnow{display:flex;align-items:center;gap:6px;font-size:12px;padding:6px 9px;border-radius:10px;background:rgba(229,72,77,.14);color:var(--text);margin-top:8px}.bnow .ico{width:15px;height:15px;color:#e5484d}
+.bacts{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));padding:6px 0;background:var(--bg);z-index:2}
+.hit{display:block;width:100%;text-align:left;margin-bottom:6px;background:var(--card);border:1px solid var(--border);font-size:13px}.hit b{display:block;font-size:11px;color:var(--head)}
+#sermontext{white-space:pre-wrap;font-size:17px;line-height:1.45;padding:10px;border-radius:12px;background:rgba(127,127,127,.12);max-height:50vh;overflow:auto}#sermonpage{opacity:.7;margin:-4px 0 6px}
+.hold{touch-action:none;user-select:none;-webkit-user-select:none}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--btn);margin-right:6px}
+#flash{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 50px);z-index:8;background:#7a2b2b;color:#fff;border:0;padding:8px 12px;font-size:14px;box-shadow:0 8px 20px rgba(0,0,0,.4)}#flash.ok{background:#1f7a4d}
+input[type=range]{padding:0;border:0;height:30px;background:transparent}
+@media (min-width:600px){main,#dock,#top{max-width:760px;margin-left:auto;margin-right:auto}}
+[hidden]{display:none !important}.deny{display:none !important}`
+
+// Small line icons (24×24, drawn with the text colour).
+const svg = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+const ICONS = {
+  actions: svg('<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>'),
+  stage: svg('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+  flow: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
+  slides: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+  bible: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M12 7v6M9 10h6"/>'),
+  chat: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  send: svg('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),
+  left: svg('<path d="m15 18-6-6 6-6"/>'),
+  right: svg('<path d="m9 18 6-6-6-6"/>'),
+  up: svg('<path d="m18 15-6-6-6 6"/>'),
+  down: svg('<path d="m6 9 6 6 6-6"/>'),
+  skipBack: svg('<path d="M19 20 9 12l10-8z"/><path d="M5 19V5"/>'),
+  skipFwd: svg('<path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/>'),
+  blank: svg('<path d="M17 17H4a2 2 0 0 1-2-2V5c0-1.5 1-2 1-2"/><path d="M22 15V5a2 2 0 0 0-2-2H9"/><path d="M8 21h8M12 17v4"/><path d="m2 2 20 20"/>'),
+  screen: svg('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+  hideText: svg('<path d="M9.9 9.9a3 3 0 1 0 4.2 4.2"/><path d="M10.7 5.1A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13.2 13.2 0 0 1-1.7 2.7"/><path d="M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="m2 2 20 20"/>'),
+  showText: svg('<path d="M4 7V4h16v3M9 20h6M12 4v16"/>'),
+  clear: svg('<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7M5 11l9 9"/>'),
+  zoomIn: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>'),
+  zoomOut: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8 11h6"/>'),
+  clock: svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
+  play: svg('<path d="M6 3 20 12 6 21z"/>'),
+  pause: svg('<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>'),
+  stop: svg('<rect x="5" y="5" width="14" height="14" rx="2"/>'),
+  fade: svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>'),
+  stream: svg('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.5m-8.4 0a6 6 0 0 1 0-8.5m11.3-2.8a10 10 0 0 1 0 14.1m-14.2 0a10 10 0 0 1 0-14.1"/>'),
+  record: svg('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
+  camera: svg('<path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/>'),
+  timer: svg('<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'),
+  message: svg('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
+  layers: svg('<path d="m12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8z"/><path d="m22 17.6-9.2 4.2a2 2 0 0 1-1.6 0L2 17.6M22 12.6l-9.2 4.2a2 2 0 0 1-1.6 0L2 12.6"/>'),
+  music: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+  notes: svg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/>'),
+  eye: svg('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>'),
+  search: svg('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'),
+  reset: svg('<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'),
+  megaphone: svg('<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'),
+  user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>')
+}
 
 const REMOTE_JS = `
 (function(){
-var tok=sessionStorage.getItem('shepherd-token')||'', timer=null, state=null, busy=false, outRev=-1, outline=[], slideSig='', lastActive=null, chatId=0, chatEpoch=null, chatFirst=true;
+var tok=sessionStorage.getItem('shepherd-token')||'', poll=null, picT=null, chatT=null, clockT=null, es=null, state=null, outRev=-1, outline=[], chatId=0, chatEpoch=null, chatFirst=true, unread=0;
+var tab=null, picBusy=false, picN=0, slideSig='', flowSig='', lastActive=null, bibleLoaded=false, bref='', queue=Promise.resolve();
 var $=function(id){return document.getElementById(id)};
+${KEEP_AWAKE_JS}
+window.onAwake=function(k){var w=$('wake');if(w){w.textContent=k==='lock'?'Screen stays on ✓':'Screen stays on ✓ (while CueDeck is open)';w.classList.add('on')}};
 function mk(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e}
+// An icon from the page's own set (constant SVG, never text from the network).
+function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';return t.firstChild||document.createTextNode('')}
+// Slide thumbnails are drawn by the same code as the browser output, at 640×360, then scaled to the card (round 41).
+var THUMB_W=640,THUMB_H=360,DEF_FMT=${JSON.stringify(DEFAULT_FORMAT)};
+var drawThumb=(function(){
+  var MOTION=${MOTION_JSON};var parseRich=${parseRich.toString()};
+  var transparent=false,layoutA=null,altStyle=null,creditScale=100,THUMB=true;
+  function H(){return THUMB_H}function W(){return THUMB_W}
+  function mediaUrl(id){return '/media/'+id+'?t='+encodeURIComponent(tok)}function thumbUrl(id){return mediaUrl(id)+'&thumb=1'}
+  ${SLIDE_JS}
+  return function(look){return build({background:look.background||'#000000',media:look.media||null,format:look.format||DEF_FMT,text:look.text||'',elements:look.elements||null,alt:look.alt||''})};
+})();
 function api(path,body){
   if(PREVIEW){
     if(path==='/api/state')return Promise.resolve(PREVIEW.state);
     if(path==='/api/outline')return Promise.resolve(PREVIEW.outline);
     if(path.indexOf('/api/chat')===0)return Promise.resolve(body?{ok:true}:{messages:[{id:1,from:'operator',name:'Operator',text:'Welcome! This is how chat looks.'}],lastId:1,epoch:1});
+    if(path.indexOf('/api/bible')===0)return Promise.resolve({versions:[]});
     flash('Preview: the buttons do nothing here.');return Promise.resolve({ok:true});
   }
   var o={method:body?'POST':'GET',headers:{'Authorization':'Bearer '+tok}};
   if(body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
   return fetch(path,o).then(function(r){if(r.status===401){logout();throw new Error('auth')}return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Failed');return j})});
 }
-function logout(){tok='';sessionStorage.removeItem('shepherd-token');clearInterval(timer);$('app').hidden=true;$('login').hidden=false}
-function login(){
+function stopAll(){clearInterval(poll);clearInterval(picT);clearInterval(chatT);clearInterval(clockT);poll=picT=chatT=clockT=null;if(es){es.close();es=null}var fr=$('pic').querySelector('iframe');if(fr)fr.remove()}
+function logout(){tok='';sessionStorage.removeItem('shepherd-token');stopAll();$('app').hidden=true;$('login').hidden=false;$('sheet').hidden=true}
+function login(code){
   if(PREVIEW){start();return}
-  var pin=$('pin').value.trim();$('err').textContent='';
+  var pin=typeof code==='string'?code:$('pin').value.trim();$('err').textContent='';
   fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:pin})})
    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Could not sign in');return j})})
    .then(function(j){tok=j.token;sessionStorage.setItem('shepherd-token',tok);$('pin').value='';start()})
    .catch(function(e){$('err').textContent=e.message});
 }
+// Commands go one after another (two quick taps on Next are two slides), and the state follows by itself.
 function send(cmd){
-  if(busy)return;busy=true;
-  api('/api/command',cmd).then(refresh).catch(function(e){if(e.message!=='auth')flash(e.message)}).then(function(){busy=false});
+  if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
+  queue=queue.then(function(){return api('/api/command',cmd).then(function(){if(!es||es.readyState!==1)return refresh()}).catch(function(e){if(e.message!=='auth')flash(e.message)})});
 }
-// PTZ: hold a button to move or zoom, let go to stop. The pad is built once (a rebuilt button would never hear the finger lift),
-// commands skip the one-at-a-time queue so "stop" is never dropped, and lifting a finger anywhere stops the camera.
+// ok: a confirmation (green); otherwise a problem (red).
+function flash(m,ok){var f=$('flash');f.textContent=m;f.className='card'+(ok?' ok':'');f.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(function(){f.hidden=true},ok?2200:3500)}
+function btn(label,cls,fn,parent){var b=mk('button',cls,label,parent);b.onclick=fn;return b}
+function act(label,sub,cls,fn,parent,icon){var b=mk('button','act '+cls,undefined,parent);if(icon)b.appendChild(ic(icon));var w=icon&&cls.indexOf('short')>=0?mk('span','lw',undefined,b):b;mk('span',undefined,label,w);if(sub)mk('small',undefined,sub,w);b.onclick=fn;return b}
+function tool(icon,label,cls,fn,parent){var b=mk('button','tool '+cls,undefined,parent);b.appendChild(ic(icon));mk('span',undefined,label,b);b.onclick=fn;return b}
+function ibtn(icon,label,cls,fn,parent){var b=mk('button',cls,undefined,parent);b.appendChild(ic(icon));if(label)mk('span',undefined,label,b);b.onclick=fn;return b}
+function fmt(ms){var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+function setConn(ok){$('conn').classList.toggle('ok',!!ok)}
+
+// ---- PTZ: hold a button to move or zoom, let go to stop (built once, so the finger lift is always heard)
 var ptzHeld=null,ptzSig='';
 function ptzSend(c){api('/api/command',{type:'ptz',cmd:c}).catch(function(e){if(e.message!=='auth')flash(e.message)})}
 function ptzStop(){if(!ptzHeld)return;var h=ptzHeld;ptzHeld=null;ptzSend(h==='zoom'?{op:'zoom',dir:'stop'}:{op:'move',dir:'stop'})}
-document.addEventListener('pointerup',ptzStop);
-document.addEventListener('DOMContentLoaded',function(){
-  var p=$('sermonprev'),n=$('sermonnext');
-  if(p)p.onclick=function(){send({type:'sermon',op:'previous'})};
-  if(n)n.onclick=function(){send({type:'sermon',op:'next'})};
-});document.addEventListener('pointercancel',ptzStop);
+document.addEventListener('pointerup',ptzStop);document.addEventListener('pointercancel',ptzStop);
 window.addEventListener('blur',ptzStop);document.addEventListener('visibilitychange',function(){if(document.hidden)ptzStop()});
-function ptzHold(label,cmd,parent){
-  var b=mk('button','',label,parent);
-  b.onpointerdown=function(e){e.preventDefault();ptzStop();ptzHeld=cmd.op;ptzSend(cmd)};
-  b.oncontextmenu=function(e){e.preventDefault()};
-  return b;
-}
+function ptzHold(label,cmd,parent){var b=mk('button','',label,parent);b.onpointerdown=function(e){e.preventDefault();ptzStop();ptzHeld=cmd.op;ptzSend(cmd)};b.oncontextmenu=function(e){e.preventDefault()};return b}
 function buildPtz(c){
   var box=$('ptz');box.hidden=!c.ptz;if(!c.ptz)return;
   var pad=$('ptzpad');
@@ -483,122 +783,442 @@ function buildPtz(c){
   var pr=$('ptzpre');pr.textContent='';
   c.presets.forEach(function(p){btn(p.name,'',function(){ptzSend({op:'preset',action:'recall',slot:p.slot})},pr)});
 }
-function flash(m){var f=$('flash');f.textContent=m;f.hidden=false;setTimeout(function(){f.hidden=true},3500)}
-function btn(label,cls,fn,parent){var b=mk('button',cls,label,parent);b.onclick=fn;return b}
-function fmt(ms){var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+
+// ---- Who may do what. A part this person may not use is hidden (the server refuses it anyway).
+var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage'};
+var can=function(p){var a=state&&state.access;return !a||(a.permissions||[]).indexOf(p)>=0};
+function applyAccess(a){
+  var p=(a&&a.permissions)||[];
+  Object.keys(NEED).forEach(function(k){var els=document.querySelectorAll('[data-sec="'+k+'"]');for(var i=0;i<els.length;i++)els[i].classList.toggle('deny',p.indexOf(NEED[k])<0)});
+  $('sermon').classList.toggle('deny',p.indexOf('slides')<0);
+  // A presenter gets their own view first and no Bible or Actions clutter; everyone else starts on Actions.
+  var presenter=a&&a.roleId==='presenter';
+  document.querySelector('[data-tabbtn="bible"]').classList.toggle('deny',presenter||p.indexOf('slides')<0);
+  document.querySelector('[data-tabbtn="actions"]').classList.toggle('deny',!!presenter);
+  $('who').textContent=a&&a.name?(a.name+' · '+a.role):(a?a.role:'');
+  $('cname').hidden=!!(a&&a.name);
+  if(!tab||!visibleTab(tab))show(firstTab(presenter));
+}
+function visibleTab(t){var b=document.querySelector('[data-tabbtn="'+t+'"]');return b&&!b.classList.contains('deny')&&!b.classList.contains('off')&&!b.hidden}
+function firstTab(presenter){
+  var saved='';try{saved=sessionStorage.getItem('cd-tab')||''}catch(e){}
+  if(saved&&visibleTab(saved))return saved;
+  return presenter?'stage':visibleTab('actions')?'actions':'stage';
+}
+function show(t){
+  tab=t;try{sessionStorage.setItem('cd-tab',t)}catch(e){}
+  var secs=document.querySelectorAll('[data-tab]');for(var i=0;i<secs.length;i++)secs[i].hidden=secs[i].getAttribute('data-tab')!==t;
+  var bs=document.querySelectorAll('[data-tabbtn]');for(var j=0;j<bs.length;j++){var on=bs[j].getAttribute('data-tabbtn')===t;bs[j].classList.toggle('cur',on);bs[j].setAttribute('aria-current',on?'page':'false')}
+  $('fpager').hidden=t!=='slides'||!can('slides');
+  if(t==='chat'){unread=0;drawUnread();var l=$('chatlog');l.scrollTop=l.scrollHeight}
+  if(t==='bible')loadBible();
+  slideSig='';flowSig='';if(state)draw(state);
+  window.scrollTo(0,0);
+}
+
+// ---- The pinned audience screen (round 41). Normally CueDeck's own output page in a frame: videos and motion loops move smoothly
+// and stay in step, because the page follows the computer as OBS does. A web page or a camera cannot be drawn there, so for those
+// (and while the frame cannot be used) a small picture of the real screen comes every half second instead.
+var small=false;try{small=localStorage.getItem('cd-small')==='1'}catch(e){}
+var snapMode=true;
+function setSmall(v){small=v;try{localStorage.setItem('cd-small',v?'1':'0')}catch(e){}$('dock').classList.toggle('small',v);var b=$('shrink');b.textContent='';b.appendChild(ic(v?'down':'up'));b.setAttribute('aria-expanded',v?'false':'true');b.setAttribute('aria-label',v?'Show the screen picture':'Hide the screen picture');syncScreen()}
+function syncScreen(){
+  var host=$('pic');if(!host)return;
+  var off=!!(host.parentNode&&host.parentNode.classList.contains('off'));
+  var want=!small&&!off&&!PREVIEW&&!!tok&&!document.hidden&&!!state&&!(state.screen&&state.screen.snap);
+  var fr=host.querySelector('iframe');
+  if(want&&!fr){fr=document.createElement('iframe');fr.title='Audience screen';fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;fr.setAttribute('scrolling','no');fr.src='/output?t='+encodeURIComponent(tok);host.insertBefore(fr,host.firstChild)}
+  else if(!want&&fr)fr.remove();
+  snapMode=!want;
+  var im=host.querySelector('img');if(!snapMode&&im)im.remove();
+  if(!snapMode)host.querySelector('.fb').hidden=true;else if(!host.querySelector('img'))host.querySelector('.fb').hidden=false;
+}
+// ---- Double-tap anywhere that is not a button: the whole remote fills the screen; double-tap again to leave (round 43).
+// Android and iPad browsers allow this from a page. An iPhone does not: there the remote opens full screen from its Home Screen icon.
+var lastTap=0, lastTapX=0, lastTapY=0, lastTouchToggle=0;
+var TAPPABLE='button,a,input,select,textarea,label,summary,[role=button],.hold,.tile,.chip';
+function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+function canFull(){var d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&document.fullscreenEnabled!==false}
+function standalone(){return (window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone===true}
+function fullHint(text){var h=$('fullhint');if(!h){h=mk('div','',undefined,document.body);h.id='fullhint'}h.textContent=text;h.classList.remove('gone');clearTimeout(fullHint.t);fullHint.t=setTimeout(function(){h.classList.add('gone')},1800)}
+function toggleFull(){
+  if(standalone()&&!canFull())return;
+  if(!canFull()){flash('This phone cannot fill the screen from a web page. In Safari tap Share, then Add to Home Screen, and open the remote from that icon: it opens full screen.');return}
+  var d=document.documentElement;
+  if(isFull()){var x=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(x&&x.catch)x.catch(function(){});return}
+  var p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});
+  if(p&&p.then)p.then(function(){fullHint('Full screen · double-tap to leave')},function(){flash('The browser did not allow full screen just now. Try again.')});
+}
+window.cdToggleFull=toggleFull;
+document.addEventListener('touchend',function(e){
+  if(e.touches&&e.touches.length)return;
+  var t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+  if(e.target.closest&&e.target.closest(TAPPABLE)){lastTap=0;return}
+  var now=Date.now();
+  if(now-lastTap<350&&Math.abs(t.clientX-lastTapX)<40&&Math.abs(t.clientY-lastTapY)<40){e.preventDefault();lastTap=0;lastTouchToggle=now;toggleFull()}
+  else{lastTap=now;lastTapX=t.clientX;lastTapY=t.clientY}
+},{passive:false});
+document.addEventListener('dblclick',function(e){if(Date.now()-lastTouchToggle<800)return;if(e.target.closest&&e.target.closest(TAPPABLE))return;toggleFull()});
+['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){document.body.classList.toggle('isfull',isFull());if(!isFull())fullHint('Full screen off')})});
+function tickPic(){
+  var host=$('pic');if(small||!snapMode||document.hidden||picBusy||PREVIEW||!tok)return;
+  picBusy=true;var im=new Image();
+  im.onload=function(){picBusy=false;if(!snapMode)return;var old=host.querySelector('img');im.alt='';if(old)host.replaceChild(im,old);else host.insertBefore(im,host.firstChild);host.querySelector('.fb').hidden=true};
+  im.onerror=function(){picBusy=false;var old=host.querySelector('img');if(old)old.remove();host.querySelector('.fb').hidden=false};
+  im.src='/api/live.jpg?t='+encodeURIComponent(tok)+'&n='+(++picN);
+}
+function drawPic(host,s){
+  var L=s.live, fb=host.querySelector('.fb');
+  fb.textContent=L.black?'Blank output':L.hasLive?(L.textCleared?'(lyrics hidden)':(L.current||L.title||'')):'Nothing on screen';
+  var m=/^(\\d+)/.exec(L.position||'');var sb=host.querySelector('.sb');sb.hidden=!m||!L.hasLive;if(m)sb.textContent='SLIDE '+m[1];
+  var st=host.querySelector('.st');st.textContent='';
+  if(L.black)mk('span','red','BLANK',st);if(L.textCleared&&!L.black)mk('span','','LYRICS HIDDEN',st);if(L.frozen)mk('span','','FROZEN',st);
+  $('title').textContent=L.hasLive?(L.title+(L.section?' · '+L.section:'')+(L.position?'  ('+L.position+')':'')):'Nothing live';
+  syncScreen();
+}
+function drawTimebar(s){
+  var tb=$('ttimers');tb.textContent='';
+  (s.timers||[]).forEach(function(t){if(!t.text||(!t.running&&t.text.charAt(0)!=='-'))return;mk('span',t.text.charAt(0)==='-'?'over':t.running?'run':'',t.name+' '+t.text,tb)});
+}
+
+// ---- The service: items (groups of the slide list) and the item that is live
+function groups(){
+  var out=[],at={};
+  outline.forEach(function(sl,i){var g=sl.group||'Slides';if(!(g in at)||out[at[g]].last!==i-1){at[g]=out.length;out.push({name:g,first:sl.id,ids:[],last:i})}var o=out[at[g]];o.ids.push(sl.id);o.last=i});
+  return out;
+}
+function liveGroup(gs,active){for(var i=0;i<gs.length;i++)if(gs[i].ids.indexOf(active)>=0)return i;return -1}
+
 function draw(s){
   var L=s.live;
-  $('status').textContent='';
-  if(L.black)mk('span','tag red','Black',$('status'));if(L.frozen)mk('span','tag','Frozen',$('status'));if(L.textCleared)mk('span','tag','Text cleared',$('status'));
-  if(s.stream.state!=='idle')mk('span','tag '+(s.stream.state==='live'?'green':s.stream.state==='error'?'red':''),'Stream: '+s.stream.state,$('status'));
-  $('title').textContent=L.hasLive?(L.title+(L.section?' · '+L.section:'')+(L.position?'  ('+L.position+')':'')):'Nothing live';
-  $('now').textContent=L.current||'';
-  $('nextTxt').textContent=L.next?('Next: '+L.next):(L.nextItem?('Next item: '+L.nextItem):'');
-  $('nextTxt').hidden=!($('nextTxt').textContent);
-  var c=$('ctl');c.textContent='';
-  btn(L.black?'Black: ON':'Black','warn'+(L.black?' on':''),function(){send({type:'black',state:'toggle'})},c);
-  btn('Clear text','',function(){send({type:'clear',what:'text'})},c);
-  btn('Clear all','',function(){send({type:'clear',what:'all'})},c);
-  var cb=$('camera');cb.parentNode.hidden=!s.camera.configured;cb.textContent='';
-  [['off','Slides'],['full','Camera'],['pip','Corner'],['split','Side by side'],['lower','Words on camera']].forEach(function(p){btn(p[1],s.camera.stream===p[0]?'on':'',function(){send({type:'camera',target:'stream',layout:p[0]})},cb)});
-  var sm=$('sermon');sm.hidden=!s.sermon.on;
-  if(s.sermon.on){$('sermonpage').textContent=s.sermon.page;$('sermontext').textContent=s.sermon.text}
-  var cs=$('camsrc');cs.hidden=s.camera.sources.length<2;cs.textContent='';
-  s.camera.sources.forEach(function(c){btn(c.name,s.camera.active===c.id?'on':'',function(){send({type:'cameraSource',id:c.id})},cs)});
-  buildPtz(s.camera);
-  section('macros','Macros',s.macros,function(m,p){var b=btn(m.name,'',function(){send({type:'macro',id:m.id})},p);b.style.borderLeft='6px solid '+m.color});
-  section('timers','Timers',s.timers,function(t,p){btn((t.running?'Pause ':'Start ')+t.name,t.running?'on':'',function(){send({type:'timer',op:t.running?'pause':'start',id:t.id})},p)});
-  section('messages','Messages',s.messages,function(m,p){btn(m.name,m.showing?'on':'',function(){send({type:'message',op:m.showing?'hide':'show',id:m.id})},p)});
-  section('props','Props',s.props,function(m,p){btn(m.name,m.showing?'on':'',function(){send({type:'prop',op:'toggle',id:m.id})},p)});
-  $('quickBox').hidden=!(s.quick&&s.quick.allowed);
-  var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
-  $('zoomBox').hidden=!s.live.hasLive;
-  $('zoomLabel').textContent=zoomed?'Zoomed in to '+Math.round(zm.scale*100)+'%. Use the arrows to move the view.':'Showing the whole slide.';
-  $('zPad').hidden=!zoomed;$('zReset').disabled=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=4;
-  var a=s.audio, ac=$('audio');ac.textContent='';
+  applyAccess(s.access);drawStage(s.stage);drawPic($('pic'),s);drawTimebar(s);
+  var lb=$('livebadge');lb.className='badge'+(L.black?' black':L.hasLive?' live':'');
+  lb.lastChild.textContent=L.black?'Blank':L.hasLive?'Live':(s.stream.state==='live'?'Streaming':'Off air');
+  var gs=groups(), gi=liveGroup(gs,L.liveSlideId);
+  var prevName=gi>0?gs[gi-1].name:'', nextName=gi>=0&&gi<gs.length-1?gs[gi+1].name:(L.nextItem||'');
+  // Actions
+  if(tab==='actions'){
+    $('nextTxt').textContent=L.next?('Next: '+L.next.split('\\n')[0]):(L.nextItem?('Next item: '+L.nextItem):'');
+    var c=$('ctl');c.textContent='';
+    tool(L.black?'screen':'blank',L.black?'Show output':'Blank output','r'+(L.black?' sel':''),function(){send({type:'black',state:'toggle'})},c);
+    tool(L.textCleared?'showText':'hideText',L.textCleared?'Show lyrics':'Hide lyrics','br'+(L.textCleared?' sel':''),function(){
+      if(state.live.textCleared&&state.live.liveSlideId)send({type:'goto',slideId:state.live.liveSlideId});else send({type:'clear',what:'text'})},c);
+    tool('clear','Clear all','',function(){if(confirm('Clear everything from the audience screen?'))send({type:'clear',what:'all'})},c);
+    var it=$('items');it.textContent='';
+    act('Back to',prevName||'Previous item','bl short',function(){send({type:'item',op:'previous'})},it,'skipBack');
+    act('Next item',nextName||'Next item','bl short',function(){send({type:'item',op:'next'})},it,'skipFwd');
+    $('nextSub').textContent=L.next?L.next.split('\\n')[0]:'';
+    var cb=$('camera');cb.parentNode.hidden=!s.camera.configured;cb.textContent='';
+    [['off','Slides'],['full','Camera'],['pip','Corner'],['slides','Slides in corner'],['split','Side by side'],['lower','Words on camera']].forEach(function(p){btn(p[1],s.camera.stream===p[0]?'on':'',function(){send({type:'camera',target:'stream',layout:p[0]})},cb)});
+    var cs=$('camsrc');cs.hidden=s.camera.sources.length<2;cs.textContent='';
+    s.camera.sources.forEach(function(c){btn(c.name,s.camera.active===c.id?'on':'',function(){send({type:'cameraSource',id:c.id})},cs)});
+    buildPtz(s.camera);
+    var sm=$('sermon');sm.hidden=!s.sermon.on;if(s.sermon.on){$('sermonpage').textContent=s.sermon.page;$('sermontext').textContent=s.sermon.text}
+    section('macros',s.macros,function(m,p){var b=btn(m.name,'',function(){send({type:'macro',id:m.id})},p);b.style.borderLeft='6px solid '+m.color});
+    section('timers',s.timers,function(t,p){btn((t.running?'Pause ':'Start ')+t.name+(t.text?' · '+t.text:''),t.running?'on':'',function(){send({type:'timer',op:t.running?'pause':'start',id:t.id})},p)});
+    section('messages',s.messages,function(m,p){btn(m.name,m.showing?'on':'',function(){send({type:'message',op:m.showing?'hide':'show',id:m.id})},p)});
+    section('props',s.props,function(m,p){btn(m.name,m.showing?'on':'',function(){send({type:'prop',op:'toggle',id:m.id})},p)});
+    $('quickBox').hidden=!(s.quick&&s.quick.allowed);
+    var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
+    $('zLabel').textContent=Math.round(zm.scale*100)+'%';
+    $('zPad').hidden=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed;
+    drawAudio(s.audio);drawStream(s);
+  }
+  if(tab==='stage')drawStageView(s);
+  if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
+  if(tab==='slides')drawSlides(gs,gi,L.liveSlideId);
+  if(tab==='chat'){var cl=$('chatlive');cl.className='badge'+(L.black?' black':L.hasLive?' live':'');cl.lastChild.textContent=L.black?'Blank':L.hasLive?'Live':'Off air'}
+}
+function drawStage(st){
+  var box=$('stagebtns');box.parentNode.hidden=!st||st.layouts.length===0;box.textContent='';
+  if(st)st.layouts.forEach(function(l){btn(l.name,st.active===l.id?'on':'',function(){if(st.active!==l.id)send({type:'stageLayout',id:l.id})},box)});
+}
+function drawAudio(a){
+  var ac=$('audio');ac.textContent='';
   mk('div','muted',a.track?(a.track+(a.playlist?' — '+a.playlist:'')+'  '+fmt(a.positionMs)+' / '+fmt(a.durationMs)):'No audio playing',ac);
   if(a.error)mk('div','muted',a.error,ac);
-  var r=mk('div','row three',undefined,ac);
-  btn('⏮','',function(){send({type:'audio',request:{type:'previous'}})},r);
-  btn(a.status==='playing'?'⏸':'▶','',function(){send({type:'audio',request:{type:a.status==='playing'?'pause':'resume'}})},r);
-  btn('⏭','',function(){send({type:'audio',request:{type:'next'}})},r);
-  var r2=mk('div','row two',undefined,ac);r2.style.marginTop='8px';
-  btn('Fade out','',function(){send({type:'audio',request:{type:'fadeOut'}})},r2);
-  btn('Stop','',function(){send({type:'audio',request:{type:'stop'}})},r2);
-  var v=mk('input',undefined,undefined,ac);v.type='range';v.min=0;v.max=100;v.value=Math.round(a.volume*100);
+  var r=mk('div','g5 gap',undefined,ac);
+  ibtn('skipBack','','',function(){send({type:'audio',request:{type:'previous'}})},r).setAttribute('aria-label','Previous track');
+  ibtn(a.status==='playing'?'pause':'play','','go',function(){send({type:'audio',request:{type:a.status==='playing'?'pause':'resume'}})},r).setAttribute('aria-label',a.status==='playing'?'Pause':'Play');
+  ibtn('skipFwd','','',function(){send({type:'audio',request:{type:'next'}})},r).setAttribute('aria-label','Next track');
+  ibtn('fade','','',function(){send({type:'audio',request:{type:'fadeOut'}})},r).setAttribute('aria-label','Fade out');
+  ibtn('stop','','',function(){send({type:'audio',request:{type:'stop'}})},r).setAttribute('aria-label','Stop');
+  var v=mk('input',undefined,undefined,ac);v.type='range';v.min=0;v.max=100;v.value=Math.round(a.volume*100);v.setAttribute('aria-label','Volume');
   v.onchange=function(){send({type:'audio',request:{type:'volume',value:Number(v.value)/100}})};
-  var sc=$('stream');sc.textContent='';sc.parentNode.hidden=!s.stream.allowed;
-  if(s.stream.allowed){
-    var live=s.stream.state==='live'||s.stream.state==='starting'||s.stream.state==='reconnecting';
-    btn(live?'Stop streaming':'Start streaming',live?'warn':'go',function(){if(!live||confirm('Stop the live stream?'))send({type:'stream',op:live?'stop':'start'})},sc).style.width='100%';
-    if(s.stream.message)mk('div','muted',s.stream.message,sc);
-    var rec=s.record.state==='recording'||s.record.state==='starting';
-    var rb=btn(rec?'Stop recording':'Start recording',rec?'warn':'',function(){if(!rec||confirm('Stop recording?'))send({type:'record',op:rec?'stop':'start'})},sc);rb.style.marginTop='8px';rb.style.width='100%';
-    if(s.record.message)mk('div','muted',s.record.message,sc);
-  }
 }
-function drawSlides(active){
-  var sig=outRev+'|'+active;
-  if(sig===slideSig)return;slideSig=sig;
-  var box=$('slides');box.parentNode.hidden=outline.length===0;box.textContent='';
-  var group=null, activeEl=null;
-  outline.forEach(function(sl){
-    if(sl.group!==group){group=sl.group;if(group)mk('div','muted',group,box).style.cssText='margin:10px 2px 4px;font-weight:600'}
-    var b=mk('button',sl.id===active?'on':'',undefined,box);b.style.cssText='display:block;width:100%;text-align:left;margin-bottom:6px;min-height:48px';
-    var l=mk('div','muted',sl.label||'Slide',b);l.style.fontSize='12px';
-    mk('div',undefined,sl.text||'(empty)',b).style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-    b.onclick=function(){send({type:'goto',slideId:sl.id})};
-    if(sl.id===active)activeEl=b;
+function drawStream(s){
+  var sc=$('stream');sc.textContent='';sc.parentNode.hidden=!s.stream.allowed;
+  if(!s.stream.allowed)return;
+  var live=s.stream.state==='live'||s.stream.state==='starting'||s.stream.state==='reconnecting';
+  ibtn('stream',live?'Stop streaming':'Start streaming',live?'warn full':'go full',function(){if(!live||confirm('Stop the live stream?'))send({type:'stream',op:live?'stop':'start'})},sc);
+  if(s.stream.message)mk('div','muted',s.stream.message,sc);
+  var rec=s.record.state==='recording'||s.record.state==='starting';
+  ibtn('record',rec?'Stop recording':'Start recording',rec?'warn full gap':'full gap',function(){if(!rec||confirm('Stop recording?'))send({type:'record',op:rec?'stop':'start'})},sc);
+  if(s.record.message)mk('div','muted',s.record.message,sc);
+}
+function section(id,items,make){var box=$(id);box.parentNode.hidden=items.length===0;box.textContent='';items.forEach(function(i){make(i,box)})}
+
+// ---- Stage: what a presenter needs on the phone (the stage display, in the hand) and a clicker
+function drawStageView(s){
+  var L=s.live;
+  $('ssec').textContent=L.hasLive?((L.title||'')+(L.section?' · '+L.section:'')+(L.position?'  '+L.position:'')):'Nothing live';
+  $('snow').textContent=L.black?'(blank output)':L.textCleared?'(lyrics hidden)':(L.current||'');
+  $('snext').textContent=L.next||(L.nextItem?('Next item: '+L.nextItem):'—');
+  $('snotesBox').hidden=!L.notes;$('snotes').textContent=L.notes||'';
+  $('ssermon').hidden=!s.sermon.on;if(s.sermon.on){$('ssermonpage').textContent=s.sermon.page;$('ssermontext').textContent=s.sermon.text}
+}
+// Round 40: the time and the service clock come from the computer running CueDeck (skew allows for this phone's own clock), so the
+// phone, CueDeck and the stage show the same numbers. Elapsed stands still after End Live; before the start it says "Starts in".
+var skew=0;
+function dur(ms){var t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x}
+function tickClock(){var now=Date.now()+skew,d=new Date(now);$('clockv').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  var sv=state&&state.service,box=$('selapsed');if(!box)return;
+  if(sv&&sv.startedAt!==null){box.hidden=false;box.className='selapsed'+(sv.endedAt?' ended':'');$('selapsedl').textContent=sv.endedAt?'Service ended':'Service';$('selapsedv').textContent=dur((sv.endedAt||now)-sv.startedAt)}
+  else if(sv&&sv.startsAt!==null&&sv.startsAt>now&&sv.startsAt-now<6*3600000){box.hidden=false;box.className='selapsed soon';$('selapsedl').textContent='Starts in';$('selapsedv').textContent=dur(sv.startsAt-now+999)}
+  else box.hidden=true}
+
+// ---- Flow and Slides. Flow opens an item's slides to pick from (round 41); an item with one slide goes on screen at once.
+var pickG=null; // the first slide of the item opened from Flow (or with the arrows); null: Slides follows what is live
+function itemOf(gs,first){for(var i=0;i<gs.length;i++)if(gs[i].first===first)return i;return -1}
+function openItem(g){if(g.ids.length<2){send({type:'goto',slideId:g.first});flash('On screen: '+g.name,true);return}pickG=g.first;show('slides')}
+function drawFlow(gs,gi,active){
+  var sig=outRev+'|'+gi+'|'+pickG;if(sig===flowSig)return;flowSig=sig;
+  var box=$('flowlist');box.textContent='';
+  $('flowcount').textContent=gs.length?String(gs.length):'';
+  if(!gs.length){var e=mk('div','empty',undefined,box);mk('b',undefined,'Nothing to show yet',e);mk('span',undefined,'Open a service in CueDeck and put a slide on screen.',e);return}
+  var cur=null;
+  gs.forEach(function(g,i){
+    var b=mk('button',i===gi?'cur':g.first===pickG?'pick':'',undefined,box);
+    mk('span','num',String(i+1),b);var f=mk('span','fl',undefined,b);mk('b',undefined,g.name,f);mk('span',undefined,g.ids.length+(g.ids.length===1?' slide · tap to show':' slides'),f);
+    if(i===gi){mk('span','livetag','LIVE',b);cur=b}
+    var go=mk('span','go2',undefined,b);go.appendChild(ic(g.ids.length<2?'play':'right'));
+    b.onclick=function(){openItem(g)};
   });
+  if(cur)cur.scrollIntoView({block:'nearest'});
+}
+var thumbW=0;
+function fitThumbs(){
+  var first=document.querySelector('#slides .th');if(!first)return;var w=first.clientWidth;if(!w)return;thumbW=w;
+  var sc='scale('+(w/THUMB_W)+')',all=document.querySelectorAll('#slides .tc');for(var i=0;i<all.length;i++)all[i].style.transform=sc;
+}
+window.addEventListener('resize',function(){if(tab==='slides')requestAnimationFrame(fitThumbs)});
+function drawSlides(gs,gi,active){
+  var pi=pickG?itemOf(gs,pickG):-1;if(pickG&&pi<0)pickG=null;
+  var at=pi>=0?pi:(gi>=0?gi:0),g=gs[at];
+  var sig=outRev+'|'+active+'|'+(g?g.first:'');if(sig===slideSig)return;slideSig=sig;
+  var box=$('slides');box.textContent='';
+  var ids=g?g.ids:[];
+  $('slidecount').textContent=ids.length?(ids.length+(ids.length===1?' slide':' slides')):'';$('slidegroup').textContent=g?g.name:'';
+  $('gprev').disabled=at<=0;$('gnext').disabled=at>=gs.length-1;
+  $('gprev').onclick=function(){if(at>0){pickG=gs[at-1].first;slideSig='';draw(state)}};
+  $('gnext').onclick=function(){if(at<gs.length-1){pickG=gs[at+1].first;slideSig='';draw(state)}};
+  if(!ids.length){var e=mk('div','empty',undefined,box);e.style.gridColumn='1 / -1';mk('b',undefined,'No slides yet',e);mk('span',undefined,'Open a service or song in CueDeck.',e);return}
+  var byId={};outline.forEach(function(sl){byId[sl.id]=sl});
+  var activeEl=null;
+  ids.forEach(function(id,i){
+    var sl=byId[id];var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':''));
+    var th=mk('div','th',undefined,b);
+    var look=sl.look;
+    if(look&&look.poster){var pi2=mk('img',undefined,undefined,th);pi2.alt='';pi2.src='/media/'+look.poster+'?t='+encodeURIComponent(tok)+'&thumb=1';pi2.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';var pl=mk('div','play',undefined,th);pl.appendChild(ic('play'))}
+    else if(look&&!PREVIEW){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
+    else mk('div','tx',sl.text||'(no words)',th);
+    var m=mk('div','meta',undefined,b);mk('span','n',String(i+1),m);mk('span','lab',sl.label||'Slide',m);if(id===active)mk('span','livetag','LIVE',m);
+    b.onclick=function(){send({type:'goto',slideId:id})};
+    if(id===active)activeEl=b;
+  });
+  requestAnimationFrame(fitThumbs);
   if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'center'});
   lastActive=active;
 }
 function loadOutline(s){
-  if(s.outlineRev!==outRev){
-    api('/api/outline').then(function(o){outRev=o.rev;outline=o.slides;slideSig='';drawSlides(s.live.liveSlideId)}).catch(function(){});
-  } else drawSlides(s.live.liveSlideId);
+  if(s.outlineRev===outRev)return;
+  api('/api/outline').then(function(o){outRev=o.rev;outline=o.slides||[];slideSig='';flowSig='';if(state)draw(state)}).catch(function(){});
 }
-function section(id,title,items,make){
-  var box=$(id);box.parentNode.hidden=items.length===0;box.textContent='';
-  items.forEach(function(i){make(i,box)});
+
+// ---- Bible: find a passage, read it here, and put it on the audience screen
+function opt(sel,value,label){var o=mk('option',undefined,label,sel);o.value=value;return o}
+function loadBible(){
+  if(bibleLoaded)return;bibleLoaded=true;
+  api('/api/bible').then(function(j){
+    var v=$('bver');v.textContent='';
+    if(!j.versions||!j.versions.length){$('bres').textContent='';var e=mk('div','empty',undefined,$('bres'));mk('b',undefined,'No Bible in CueDeck yet',e);mk('span',undefined,'Add a translation in CueDeck → Scripture.',e);return}
+    j.versions.forEach(function(x){opt(v,x.abbr,x.abbr+' — '+x.name)});
+    var saved='';try{saved=localStorage.getItem('cd-bible-v')||''}catch(e){}
+    if(saved&&j.versions.some(function(x){return x.abbr===saved}))v.value=saved;
+    loadBooks();
+  }).catch(function(e){bibleLoaded=false;if(e.message!=='auth')flash(e.message)});
 }
-function addChat(m){var ph=$('chatlog').querySelector('.muted');if(ph)ph.remove();var d=mk('div','cm'+(m.from==='operator'?' op':''),undefined,$('chatlog'));mk('b',undefined,m.name,d);d.appendChild(document.createTextNode(m.text));$('chatlog').scrollTop=$('chatlog').scrollHeight}
+function ver(){return $('bver').value}
+function loadBooks(){
+  api('/api/bible/books?v='+encodeURIComponent(ver())).then(function(j){
+    var b=$('bbook');b.textContent='';opt(b,'','Book');(j.books||[]).forEach(function(x){opt(b,String(x.n),x.name)});
+    $('bch').textContent='';opt($('bch'),'','Chapter');$('bvs').textContent='';opt($('bvs'),'','Verse');
+  }).catch(function(e){if(e.message!=='auth')flash(e.message)});
+}
+function loadChapters(){
+  var n=$('bbook').value;$('bch').textContent='';opt($('bch'),'','Chapter');$('bvs').textContent='';opt($('bvs'),'','Verse');if(!n)return;
+  api('/api/bible/chapters?v='+encodeURIComponent(ver())+'&b='+n).then(function(j){bchap=j.chapters||[];bchap.forEach(function(c){opt($('bch'),String(c.chapter),String(c.chapter))})}).catch(function(){});
+}
+var bchap=[];
+function loadVerses(){
+  var c=Number($('bch').value),vs=$('bvs');vs.textContent='';opt(vs,'','All verses');
+  var ch=bchap.filter(function(x){return x.chapter===c})[0];if(ch)for(var i=1;i<=ch.verses;i++)opt(vs,String(i),String(i));
+  pickRef();
+}
+function pickRef(){
+  var b=$('bbook'),c=$('bch').value,v=$('bvs').value;if(!b.value)return;
+  var name=b.options[b.selectedIndex].textContent;bref=name+(c?' '+c+(v?':'+v:''):'');$('bq').value=bref;
+}
+// A reference split into book, chapter and verses ("1 John 3:16-18" → 1 John, 3, 16, 18). Null when it is not one.
+function parseRef(r){var m=/^(.+?)\\s+(\\d+)(?::(\\d+)(?:\\s*-\\s*(\\d+))?)?$/.exec((r||'').trim());if(!m)return null;return {book:m[1],ch:Number(m[2]),from:m[3]?Number(m[3]):0,to:m[4]?Number(m[4]):(m[3]?Number(m[3]):0)}}
+var bShown=null,bPick=null,bLive=null;
+// Preview: the whole chapter is listed so a verse next to the one asked for is one tap away; the asked-for verses are picked.
+function preview(){
+  var q=$('bq').value.trim();if(!q)return flash('Type a reference like John 3:16, or pick a book and chapter.');
+  var r=parseRef(q),ask=r?r.book+' '+r.ch:q;
+  api('/api/bible/passage?v='+encodeURIComponent(ver())+'&ref='+encodeURIComponent(ask)).then(function(j){
+    if(!j.ok){return searchWords(q,j.error)}
+    var got=parseRef(j.reference)||{book:ask,ch:0,from:0,to:0};
+    bShown={book:got.book,ch:got.ch,verses:j.verses,v:ver()};
+    bPick=r&&r.from?{from:r.from,to:Math.max(r.from,r.to)}:null;
+    bref=bPick?refOf(bPick):(got.book+' '+got.ch);$('bq').value=bref;
+    drawPassage(true);
+  }).catch(function(e){if(e.message!=='auth')flash(e.message)});
+}
+function refOf(p){return bShown.book+' '+bShown.ch+':'+p.from+(p.to>p.from?'-'+p.to:'')}
+function isLiveVerse(n){if(!bLive||!bShown||bLive.v!==bShown.v||bLive.book!==bShown.book||bLive.ch!==bShown.ch)return false;return !bLive.from||(n>=bLive.from&&n<=bLive.to)}
+function drawPassage(scroll){
+  var r=$('bres');r.textContent='';if(!bShown)return;
+  var c=mk('div','card',undefined,r);var h=mk('div','lab2',undefined,c);h.appendChild(ic('bible'));mk('span',undefined,bShown.book+' '+bShown.ch+' · '+bShown.v,h);
+  var first=null;
+  bShown.verses.forEach(function(x){
+    var picked=bPick&&x.verse>=bPick.from&&x.verse<=bPick.to,live=isLiveVerse(x.verse);
+    var b=mk('button','verse'+(picked?' pick':'')+(live?' live':''),undefined,c);
+    if(live){var vb=mk('span','vb',undefined,b);vb.appendChild(ic('bible'))}
+    mk('sup',undefined,String(x.verse),b);b.appendChild(document.createTextNode(x.text));
+    if(picked)mk('span','pvtag','PREVIEW',b).style.marginLeft='6px';
+    if(live)mk('span','livetag','LIVE',b).style.marginLeft='6px';
+    b.onclick=function(){
+      // A second tap next to the picked verses extends them (a range); a tap elsewhere picks that verse alone.
+      if(bPick&&(x.verse===bPick.to+1||x.verse===bPick.from-1))bPick={from:Math.min(bPick.from,x.verse),to:Math.max(bPick.to,x.verse)};
+      else bPick={from:x.verse,to:x.verse};
+      bref=refOf(bPick);$('bq').value=bref;drawPassage(false);
+    };
+    if(!first&&(picked||live))first=b;
+  });
+  if(scroll&&first)first.scrollIntoView({block:'center'});
+}
+function searchWords(q,why){
+  api('/api/bible/search?v='+encodeURIComponent(ver())+'&q='+encodeURIComponent(q)).then(function(j){
+    var r=$('bres');r.textContent='';bShown=null;
+    if(!j.hits||!j.hits.length){mk('div','empty',why||'Nothing found.',r);return}
+    mk('div','lab2',j.hits.length+' verses found',r);
+    j.hits.forEach(function(h){var b=mk('button','hit',undefined,r);mk('b',undefined,h.reference,b);b.appendChild(document.createTextNode(h.text));b.onclick=function(){$('bq').value=h.reference;preview()}});
+  }).catch(function(e){if(e.message!=='auth')flash(e.message)});
+}
+function sendBible(){
+  var q=$('bq').value.trim()||bref;if(!q)return flash('Pick a passage first.');
+  send({type:'scripture',version:ver(),reference:q});flash('Sent to output: '+q,true);
+  var r=parseRef(q);bLive=r?{v:ver(),book:r.book,ch:r.ch,from:r.from,to:r.to,ref:q}:{v:ver(),book:'',ch:0,from:0,to:0,ref:q};
+  $('bnow').hidden=false;$('bnowref').textContent=q+' · '+ver();
+  if(bShown)drawPassage(false);
+}
+
+// ---- Chat
+function drawUnread(){var d=$('chatdot');d.hidden=unread===0;d.textContent=String(unread)}
+function addChat(m){
+  var log=$('chatlog'),ph=log.querySelector('.empty');if(ph)ph.remove();
+  var d=mk('div','bub'+(m.from==='operator'?'':' me'),undefined,log);mk('b',undefined,m.from==='operator'?(m.name||'Operator'):(m.name||'You'),d);d.appendChild(document.createTextNode(m.text));
+  log.scrollTop=log.scrollHeight;
+}
+function chatEmpty(){var log=$('chatlog');log.textContent='';var e=mk('div','empty',undefined,log);mk('b',undefined,'Message the operator',e);mk('span',undefined,'Ask for a song, a slide, or say when to move on.',e)}
 function pollChat(){
+  if(!can('chat'))return;
   api('/api/chat?since='+chatId).then(function(j){
-    if(chatEpoch!==null&&(j.epoch!==chatEpoch||j.lastId<chatId)){chatId=0;$('chatlog').textContent='';chatEpoch=j.epoch;return pollChat()}
+    if(chatEpoch!==null&&(j.epoch!==chatEpoch||j.lastId<chatId)){chatId=0;chatEmpty();chatEpoch=j.epoch;return pollChat()}
     chatEpoch=j.epoch;
-    j.messages.forEach(function(m){addChat(m);chatId=Math.max(chatId,m.id);if(!chatFirst&&m.from==='operator')flash('Operator: '+m.text)});
+    j.messages.forEach(function(m){addChat(m);chatId=Math.max(chatId,m.id);if(!chatFirst&&m.from==='operator'&&tab!=='chat'){unread++;drawUnread();flash('Operator: '+m.text)}});
     chatFirst=false;
   }).catch(function(){})
 }
-function sendChat(){
-  var t=$('ctext').value.trim();if(!t)return;
+function sendChat(text){
+  var t=(typeof text==='string'?text:$('ctext').value).trim();if(!t)return;
   var name=$('cname').value.trim();try{localStorage.setItem('shepherd-name',name)}catch(e){}
-  api('/api/chat',{name:name,text:t}).then(function(){$('ctext').value='';pollChat()}).catch(function(e){if(e.message!=='auth')flash(e.message)});
+  api('/api/chat',{name:name,text:t}).then(function(){if(typeof text!=='string')$('ctext').value='';pollChat()}).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
 function sendQuick(target){
   var t=$('qtext').value.trim();if(!t)return;
-  api('/api/quick',{text:t,target:target,seconds:20,position:'lower'}).then(function(){$('qtext').value='';flash('Shown for 20 seconds')}).catch(function(e){if(e.message!=='auth')flash(e.message)});
+  api('/api/quick',{text:t,target:target,seconds:20,position:'lower'}).then(function(){$('qtext').value='';flash('Shown for 20 seconds',true)}).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
-function refresh(){pollChat();return api('/api/state').then(function(s){state=s;draw(s);loadOutline(s)}).catch(function(e){if(e.message!=='auth')$('title').textContent='Connection lost…'})}
-function start(){$('login').hidden=true;$('app').hidden=false;refresh();clearInterval(timer);timer=setInterval(refresh,1000)}
-$('go').onclick=login;$('pin').onkeydown=function(e){if(e.key==='Enter')login()};
-$('prev').onclick=function(){send({type:'previous'})};$('next').onclick=function(){send({type:'next'})};
-$('out').onclick=logout;
+
+// ---- Keeping up with CueDeck: pushed state (a change shows within a quarter of a second), with polling as the fallback
+function apply(s){if(s.service&&s.service.serverNow)skew=s.service.serverNow-Date.now();state=s;draw(s);loadOutline(s);tickClock()}
+function refresh(){return api('/api/state').then(apply).catch(function(e){if(e.message!=='auth')$('title').textContent='Connection lost…'})}
+function connect(){
+  if(PREVIEW||!window.EventSource)return;
+  if(es)es.close();
+  es=new EventSource('/api/events?t='+encodeURIComponent(tok));
+  es.onmessage=function(e){setConn(true);try{apply(JSON.parse(e.data))}catch(x){}};
+  es.onopen=function(){setConn(true)};
+  es.onerror=function(){setConn(false)};
+  es.addEventListener('auth',function(){logout()});
+}
+function start(){
+  $('login').hidden=true;$('app').hidden=false;stopAll();
+  if(!PREVIEW)keepAwake();
+  refresh();connect();pollChat();tickClock();
+  poll=setInterval(function(){if(!es||es.readyState!==1){refresh();if(es&&es.readyState===2)connect()}},1500);
+  chatT=setInterval(pollChat,2000);picT=setInterval(tickPic,500);clockT=setInterval(tickClock,1000);
+  if(PREVIEW)setConn(true);
+}
+document.addEventListener('visibilitychange',function(){syncScreen();if(!document.hidden&&tok&&!$('app').hidden){refresh();if(!es||es.readyState===2)connect()}});
+
+// ---- Buttons
+$('go').onclick=function(){login()};$('pin').onkeydown=function(e){if(e.key==='Enter')login()};
+[['prev','previous'],['next','next'],['fprev','previous'],['fnext','next'],['sprev','previous'],['snextbtn','next']].forEach(function(x){$(x[0]).onclick=function(){send({type:x[1]})}});
+$('shrink').onclick=function(){setSmall(!small)};
 [['zIn','in'],['zOut','out'],['zReset','reset'],['zL','left'],['zR','right'],['zU','up'],['zD','down']].forEach(function(z){$(z[0]).onclick=function(){send({type:'zoom',step:z[1]})}});
-$('csend').onclick=sendChat;$('ctext').onkeydown=function(e){if(e.key==='Enter')sendChat()};
+[['sermonprev','previous'],['sermonnext','next'],['ssermonprev','previous'],['ssermonnext','next']].forEach(function(x){$(x[0]).onclick=function(){send({type:'sermon',op:x[1]})}});
+var tbs=document.querySelectorAll('[data-tabbtn]');for(var i=0;i<tbs.length;i++)(function(b){b.onclick=function(){if(b.getAttribute('data-tabbtn')==='slides')pickG=null;show(b.getAttribute('data-tabbtn'))}})(tbs[i]);
+$('gear').onclick=function(){$('sheet').hidden=false};$('sheetclose').onclick=function(){$('sheet').hidden=true};$('sheet').onclick=function(e){if(e.target===$('sheet'))$('sheet').hidden=true};
+$('out').onclick=logout;
+$('fullbtn').onclick=function(){toggleFull()};
+$('wake').onclick=function(){awakeNow();setTimeout(function(){flash(awake.on?'The screen stays on while CueDeck is open.':'Tap anywhere once more; the phone needs a tap before it keeps the screen on.',awake.on)},400)};
+$('csend').onclick=function(){sendChat()};$('ctext').onkeydown=function(e){if(e.key==='Enter')sendChat()};
+var chips=$('chips');['Repeat the chorus','Go to the next song','Hold this slide','Back one slide','Show the lyrics','Blank the screen'].forEach(function(t){btn(t,'',function(){sendChat(t)},chips)});
 $('qAud').onclick=function(){sendQuick('audience')};$('qStage').onclick=function(){sendQuick('stage')};
+$('bver').onchange=function(){try{localStorage.setItem('cd-bible-v',ver())}catch(e){}loadBooks();$('bres').textContent=''};
+$('bbook').onchange=function(){loadChapters();pickRef()};$('bch').onchange=loadVerses;$('bvs').onchange=pickRef;
+$('bgo').onclick=preview;$('bq').onkeydown=function(e){if(e.key==='Enter')preview()};$('bprev').onclick=preview;$('bsend').onclick=sendBible;
+// Volume keys cannot be read by a web page, but a Bluetooth clicker paired with the phone types arrows or Page Up / Page Down.
+document.addEventListener('keydown',function(e){
+  if(!tok||$('app').hidden||e.ctrlKey||e.metaKey||e.altKey)return;var t=e.target&&e.target.tagName;if(t==='INPUT'||t==='SELECT'||t==='TEXTAREA')return;
+  var k=e.key;
+  if(k==='PageDown'||k==='ArrowRight'||k==='ArrowDown'||k===' '){e.preventDefault();send({type:'next'})}
+  else if(k==='PageUp'||k==='ArrowLeft'||k==='ArrowUp'){e.preventDefault();send({type:'previous'})}
+  else if(k==='.'||k==='b'||k==='B'){e.preventDefault();send({type:'black',state:'toggle'})}
+});
 try{$('cname').value=localStorage.getItem('shepherd-name')||''}catch(e){}
+chatEmpty();setSmall(small);
 function applyDesign(){
-  var app=$('app'), end=$('signout');
-  (DESIGN.sections||[]).forEach(function(x){var el=document.querySelector('[data-sec="'+x.id+'"]');if(!el)return;app.insertBefore(el,end);if(x.show)el.classList.remove('off');else el.classList.add('off')});
+  var host=$('actionsBody');
+  (DESIGN.sections||[]).forEach(function(x){
+    var els=document.querySelectorAll('[data-sec="'+x.id+'"]');
+    for(var i=0;i<els.length;i++){var el=els[i];if(el.parentNode===host)host.appendChild(el);if(x.show)el.classList.remove('off');else el.classList.add('off')}
+  });
 }
 applyDesign();
-if(PREVIEW){if(PREVIEW.screen==='app')start()}else if(tok)start();
+// A person's QR code opens the remote with their code after # (never sent to the network as part of the address): sign in with it.
+var hc=/[#&]code=(\\d{6})/.exec(location.hash||'');
+if(hc&&!PREVIEW){try{history.replaceState(null,'',location.pathname)}catch(e){}login(hc[1])}
+else if(PREVIEW){if(PREVIEW.screen==='app')start()}else if(tok)start();
 })();`
 
 /** JSON that is safe inside a <script> element. */
 const scriptJson = (v: unknown): string => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+
+const tabBtn = (id: string, label: string, icon: string, sec?: string): string =>
+  `<button data-tabbtn="${id}"${sec ? ` data-sec="${sec}"` : ''} aria-label="${label}">${icon}<span>${label}</span>${id === 'chat' ? '<span id="chatdot" class="dot" hidden></span>' : ''}</button>`
 
 /**
  * The phone remote. `design` sets its colours, sizes, title and which sections show in which order. `preview` (used only by the
@@ -607,33 +1227,63 @@ const scriptJson = (v: unknown): string => JSON.stringify(v).replace(/</g, '\\u0
 export function remotePage(nonce: string, churchName: string, design?: RemoteDesign, preview?: RemotePreview): string {
   const d = fullDesign(design)
   const safeName = (d.title || churchName).replace(/[<>&"']/g, '').slice(0, 80) || 'CueDeck'
-  return `${HEAD('CueDeck remote', nonce, REMOTE_CSS + remoteDesignCss(d) + '.off{display:none !important}')}<body>
-<div id="login"><img src="${CUEDECK_ICON_URI}" width="56" height="56" alt="CueDeck"><h1>${safeName}</h1><p class="muted">Enter the PIN shown in CueDeck → Network.</p>
-<input id="pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN"><div id="err"></div><button id="go" class="go full">Connect</button></div>
+  const I = ICONS
+  return `${HEAD('CueDeck remote', nonce, REMOTE_CSS + MOTION_CSS + remoteDesignCss(d) + '.off{display:none !important}', true)}<body>
+<div id="login"><img src="${CUEDECK_ICON_URI}" width="56" height="56" alt="CueDeck"><h1>${safeName}</h1><p class="muted">Enter the PIN or your access code from CueDeck → Phone and OBS, or scan your QR code.</p>
+<input id="pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN or access code"><div id="err"></div><button id="go" class="go full">Connect</button></div>
 <div id="app" hidden>
-<div id="flash" class="card" hidden></div>
-<div data-sec="live"><div class="statusrow"><span id="status"></span></div>
-<h1 id="title">Connecting…</h1>
-<div class="card"><div id="now" class="now"></div><div id="nextTxt" class="next"></div></div></div>
-<div data-sec="controls" class="row two tight"><button id="prev" class="big">◀ Back</button><button id="next" class="go big">Next ▶</button></div>
-<div data-sec="screen"><h1>Screen</h1><div id="ctl" class="row three"></div></div>
-<div id="zoomBox" data-sec="zoom" hidden><h1>Zoom</h1><div class="card"><div id="zoomLabel" class="muted"></div><div class="row three"><button id="zOut">− Out</button><button id="zIn">+ In</button><button id="zReset">Whole slide</button></div><div id="zPad" class="row four" hidden><button id="zL">◀</button><button id="zU">▲</button><button id="zD">▼</button><button id="zR">▶</button></div></div></div>
-<div id="sermon" hidden><h1>Sermon notes</h1><div class="sub" id="sermonpage"></div><div id="sermontext" class="notes"></div>
-<div class="row two gap"><button id="sermonprev">◀ Previous page</button><button id="sermonnext">Next page ▶</button></div></div>
-<div data-sec="camera" hidden><h1>Camera on the stream</h1><div id="camera" class="row"></div><div id="camsrc" class="row gap" hidden></div>
-<div id="ptz" hidden><h1>Move the camera</h1><div id="ptzpad" class="row three hold"></div><div id="ptzzoom" class="row two gap hold"></div><div id="ptzpre" class="row gap"></div></div></div>
-<div data-sec="slides" hidden><h1>Slides</h1><div id="slides"></div></div>
-<div data-sec="macros" hidden><h1>Macros</h1><div id="macros" class="row"></div></div>
-<div data-sec="timers" hidden><h1>Timers</h1><div id="timers" class="row"></div></div>
-<div data-sec="messages" hidden><h1>Messages</h1><div id="messages" class="row"></div></div>
-<div data-sec="props" hidden><h1>Props</h1><div id="props" class="row"></div></div>
-<div id="quickBox" data-sec="quick" hidden><h1>Announce on screen</h1><div class="card"><input id="qtext" class="txt" maxlength="200" placeholder="Short announcement" autocomplete="off"><div class="row two"><button id="qAud">To audience</button><button id="qStage">To stage</button></div><div class="muted hint">Shows for 20 seconds, then hides itself.</div></div></div>
-<div data-sec="chat"><h1>Chat with the operator</h1><div class="card"><div id="chatlog"><div class="muted">No messages yet.</div></div><input id="cname" class="txt" maxlength="24" placeholder="Your name (optional)" autocomplete="off"><input id="ctext" class="txt" maxlength="300" placeholder="Message to the operator" autocomplete="off"><button id="csend" class="go full">Send</button></div></div>
-<div data-sec="audio"><h1>Audio</h1><div class="card" id="audio"></div></div>
-<div data-sec="stream" hidden><h1>Stream and recording</h1><div id="stream"></div></div>
-<p id="signout"><button id="out">Sign out</button></p>
+<div id="pinned">
+<header id="top"><img src="${CUEDECK_ICON_URI}" alt=""><div class="grow"><b id="hname">${safeName}</b><span id="who"></span></div>
+<span id="livebadge" class="badge"><i></i><span>Off air</span></span><button id="gear" aria-label="Settings">${I.gear}<span id="conn"></span></button></header>
+<div id="dock"><div data-sec="live"><div class="pic" id="pic"><div class="fb">Connecting…</div><span class="sb" hidden></span><div class="st"></div><div class="cap" id="title">Connecting…</div></div></div>
+<div id="timebar"><div id="clock">${I.clock}<span id="clockv">--:--</span></div><div id="selapsed" class="selapsed" hidden><small id="selapsedl">Service</small><b id="selapsedv"></b></div><div id="ttimers"></div>
+<button id="shrink" aria-label="Hide the screen picture" aria-expanded="true">${I.up}</button></div></div>
 </div>
-<script nonce="${nonce}">var DESIGN=${scriptJson(d)};var PREVIEW=${scriptJson(preview ?? null)};${REMOTE_JS}</script></body></html>`
+<div id="flash" class="card" hidden></div>
+<main>
+<section data-tab="actions" id="actionsBody">
+<div data-sec="controls"><div class="g2"><button id="prev" class="act g">${I.left}<span>Previous</span></button><button id="next" class="act g">${I.right}<span>Next</span><small id="nextSub"></small></button></div>
+<div id="items" class="g2 gap"></div><div id="nextTxt" class="nx"></div></div>
+<div data-sec="screen"><div class="h">${I.screen}Output</div><div id="ctl" class="g3"></div></div>
+<div id="zoomBox" data-sec="zoom"><div class="h">${I.zoomIn}Zoom</div><div class="zrow"><button id="zOut" aria-label="Zoom out">${I.zoomOut}</button><button id="zReset" aria-label="Reset zoom">${I.reset}<b id="zLabel">100%</b></button><button id="zIn" aria-label="Zoom in">${I.zoomIn}</button></div><div id="zPad" class="g4 gap" hidden><button id="zL" aria-label="Move left">${I.left}</button><button id="zU" aria-label="Move up">${I.up}</button><button id="zD" aria-label="Move down">${I.down}</button><button id="zR" aria-label="Move right">${I.right}</button></div></div>
+<div id="sermon" hidden><div class="h">${I.notes}Sermon notes</div><div id="sermonpage" class="muted"></div><div id="sermontext"></div>
+<div class="g2 gap"><button id="sermonprev">${I.left}Page</button><button id="sermonnext">Page${I.right}</button></div></div>
+<div data-sec="stage" hidden><div class="h">${I.stage}Stage display</div><div id="stagebtns" class="row"></div></div>
+<div data-sec="camera" hidden><div class="h">${I.camera}Camera on the stream</div><div id="camera" class="row"></div><div id="camsrc" class="row gap" hidden></div>
+<div id="ptz" hidden><div class="h">Move the camera</div><div id="ptzpad" class="row three hold"></div><div id="ptzzoom" class="row two gap hold"></div><div id="ptzpre" class="row gap"></div></div></div>
+<div data-sec="macros" hidden><div class="h">${I.actions}Macros</div><div id="macros" class="row"></div></div>
+<div data-sec="timers" hidden><div class="h">${I.timer}Timers</div><div id="timers" class="row"></div></div>
+<div data-sec="messages" hidden><div class="h">${I.message}Messages</div><div id="messages" class="row"></div></div>
+<div data-sec="props" hidden><div class="h">${I.layers}Props</div><div id="props" class="row"></div></div>
+<div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><input id="qtext" maxlength="200" placeholder="Short announcement" autocomplete="off"><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="muted gap">Shows for 20 seconds, then hides itself.</div></div></div>
+<div data-sec="audio"><div class="h">${I.music}Background music</div><div class="card" id="audio"></div></div>
+<div data-sec="stream" hidden><div class="h">${I.stream}Stream and recording</div><div id="stream"></div></div>
+</section>
+<section data-tab="stage" hidden>
+<div class="card"><div class="lab2">Now · <span id="ssec"></span></div><div id="snow" class="snow"></div></div>
+<div class="card gap"><div class="lab2">Next</div><div id="snext" class="snext"></div></div>
+<div id="snotesBox" class="card notes gap" hidden><div class="lab2">${I.notes}Notes</div><div id="snotes"></div></div>
+<div id="ssermon" class="gap" hidden><div class="card notes"><div class="lab2">Sermon notes · <span id="ssermonpage"></span></div><div id="ssermontext"></div></div><div class="g2 gap"><button id="ssermonprev">${I.left}Page</button><button id="ssermonnext">Page${I.right}</button></div></div>
+<div data-sec="sclick" class="g2 clicker"><button id="sprev" class="act g">${I.left}<span>Previous</span></button><button id="snextbtn" class="act g">${I.right}<span>Next</span></button></div>
+</section>
+<section data-tab="flow" hidden><div class="h">${I.flow}Service flow <span id="flowcount" class="tag"></span></div><div class="muted">Tap an item to see its slides. An item with one slide goes on screen at once.</div><div id="flowlist" class="list gap"></div></section>
+<section data-tab="slides" data-sec="slides" hidden><div class="shead"><button id="gprev" aria-label="Previous item">${I.left}</button><div><b id="slidegroup"></b><span><span id="slidecount"></span> · tap a slide to show it</span></div><button id="gnext" aria-label="Next item">${I.right}</button></div><div id="slides" class="slides"></div></section>
+<section data-tab="bible" hidden><div class="card"><div class="sendrow"><select id="bver" aria-label="Translation"></select><input id="bq" placeholder="John 3:16 or words" autocomplete="off" aria-label="Reference or words"><button id="bgo" class="go" aria-label="Find">${I.search}</button></div>
+<div class="g3 tight"><select id="bbook" aria-label="Book"></select><select id="bch" aria-label="Chapter"></select><select id="bvs" aria-label="Verse"></select></div>
+<div id="bnow" class="bnow" hidden>${I.bible}<span>On output: <b id="bnowref"></b></span></div></div>
+<div id="bres" class="gap"></div>
+<div class="g2 bacts"><button id="bprev">${I.eye}Preview</button><button id="bsend" class="go">${I.send}Send to Output</button></div>
+<div class="muted">Tap a verse to pick it. The picked verse is blue; verses on the output are red, with a Bible mark.</div></section>
+<section data-tab="chat" data-sec="chat" hidden><div class="chathead"><span class="ci">${I.chat}</span><b>Operator</b><span id="chatlive" class="badge"><i></i><span>Off air</span></span></div>
+<div class="card"><div id="chatlog"></div></div><div id="chips" class="chips" aria-label="Quick messages"></div>
+<div class="sendrow"><input id="cname" maxlength="24" placeholder="Your name" autocomplete="off"><input id="ctext" maxlength="300" placeholder="Message the operator" autocomplete="off" aria-label="Message"><button id="csend" class="go" aria-label="Send">${I.send}</button></div></section>
+</main>
+<div id="fpager" hidden><button id="fprev" aria-label="Previous slide">${I.left}</button><button id="fnext" aria-label="Next slide">${I.right}</button></div>
+<nav id="tabs">${tabBtn('actions', 'Actions', I.actions)}${tabBtn('stage', 'Stage', I.stage)}${tabBtn('flow', 'Flow', I.flow, 'flow')}${tabBtn('slides', 'Slides', I.slides, 'slides')}${tabBtn('bible', 'Bible', I.bible)}${tabBtn('chat', 'Chat', I.chat, 'chat')}</nav>
+<div id="sheet" hidden><div class="card"><div class="lab2">Remote</div><p class="muted">Signed in to ${safeName}. Changes on the computer show here within a moment; the dot on the gear is green while connected.</p>
+<button id="fullbtn" class="full">Full screen</button><p class="muted">Or double-tap anywhere that is not a button. On an iPhone: Share › Add to Home Screen, then open the remote from that icon.</p><button id="wake" class="full">Keep the screen on</button><p class="muted">The screen stays on by itself while the remote is open (after your first tap).</p><button id="out" class="full gap warn">Sign out</button><button id="sheetclose" class="full gap">Close</button></div></div>
+</div>
+<script nonce="${nonce}">var DESIGN=${scriptJson(d)};var PREVIEW=${scriptJson(preview ?? null)};var IC=${scriptJson(ICONS)};${REMOTE_JS}</script></body></html>`
 }
 
 /** What the designer's preview shows: the real current state, the slide list, and which screen (sign-in or the remote). */

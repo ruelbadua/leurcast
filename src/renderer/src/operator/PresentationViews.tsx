@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useServiceMode } from './serviceMode'
 import { PptIcon } from '../components/PptIcon'
 import { useUi } from './uiPrefs'
 import { FoldButton } from './SidebarFold'
@@ -11,7 +12,7 @@ import { GroupedList, type ListEntry } from './GroupedList'
 import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
 import { normalizeWebUrl } from '@shared/web'
 import { colorVar } from '@shared/slideColors'
-import { ArrowDown, ArrowUp, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Keyboard, Shapes } from 'lucide-react'
+import { ArrowDown, ArrowUp, Globe, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Shapes } from 'lucide-react'
 import { buildDurationMs, buildInOrder, clearAnimations, DEFAULT_ELEMENT_ANIMATION, ELEMENT_ANIMATIONS, TRANSITIONS, maxBuildStep, type ElementAnimType } from '@shared/animation'
 import { resolveFormat } from '@shared/format'
 import { SLIDE_KINDS, type SlideKind } from '@shared/slideElements'
@@ -26,6 +27,7 @@ import { SlideCanvas } from './SlideCanvas'
 import { useThemes } from './themeStore'
 import { liveSlideOf } from '@shared/slideElements'
 import { useOperator } from './store'
+import { SlideMusicControl } from './SlideMusicControl'
 import { autoSlideColor } from '@shared/slideColors'
 import { askBackground } from './bulkBackground'
 import { useAddTarget } from './addTarget'
@@ -35,6 +37,9 @@ import { BgColorInput } from './BgColorInput'
 
 const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
+/** A presentation made with Add › Web content (it is named “Web: site” unless renamed). */
+const isWebPres = (title: string): boolean => /^Web: /.test(title)
+
 export const PRES_CATEGORIES: { id: PresCategory; label: string }[] = [
   { id: 'sermon', label: 'Sermon' }, { id: 'announcements', label: 'Announcements' }, { id: 'scripture', label: 'Scripture' },
   { id: 'welcome', label: 'Welcome' }, { id: 'worship', label: 'Worship' }, { id: 'powerpoint', label: 'PowerPoint' }, { id: 'other', label: 'Other' }
@@ -88,7 +93,7 @@ export function PresentationSidebar() {
         entries={list} activeId={pres?.id ?? null} onOpen={(id) => void open(id)} onRename={edit ? renameById : undefined} onDuplicate={edit ? duplicateById : undefined}
         onDelete={edit ? removeById : undefined} onGroup={edit ? setGroupOf : undefined} onReorder={edit && sort === 'manual' ? reorderList : undefined}
         onArrange={edit && sort === 'manual' ? (next, changed) => usePresentations.getState().arrangeList(next.order, changed) : undefined}
-        icon={(e) => ppt.has(e.id) ? <PptIcon size={15} className="shrink-0" style={{ color: 'var(--ic-orange)' }} /> : <Presentation size={15} aria-hidden className="shrink-0" style={{ color: colorVar(e.locked ? 'violet' : 'blue') }} />} color={() => 'blue'}
+        icon={(e) => isWebPres(e.title) ? <Globe size={15} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} /> : ppt.has(e.id) ? <PptIcon size={15} className="shrink-0" style={{ color: 'var(--ic-orange)' }} /> : <Presentation size={15} aria-hidden className="shrink-0" style={{ color: colorVar(e.locked ? 'violet' : 'blue') }} />} color={() => 'blue'}
         empty={trash ? 'Nothing deleted.' : 'No presentations yet. Choose New.'} />
       {!trash && templates.length > 0 && (
         <div className="flex max-h-[38%] min-h-0 flex-col border-t border-line">
@@ -145,9 +150,10 @@ export function PresentationBody() {
   const reorderMode = usePresentations((s) => s.reorderMode)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [anchor, setAnchor] = useState<string | null>(null)
+  const service = useServiceMode()
   if (!pres) return <p className="text-sm text-muted">Select a presentation or template from the list, or choose New presentation.</p>
   const { outputWidth: w, outputHeight: h } = settings
-  const readOnly = pres.builtin
+  const readOnly = pres.builtin || service // built-in templates, and everything in Service mode
   const slide = pres.slides.find((s) => s.id === selectedId) ?? null
   const idx = slide ? pres.slides.findIndex((s) => s.id === slide.id) : -1
   // A group action applies to the picked slides, or to the open slide when none are picked.
@@ -169,7 +175,7 @@ export function PresentationBody() {
             <select value={pres.category} disabled={readOnly} onChange={(e) => P.setMeta({ category: e.target.value as PresCategory })} className={detailField}>{PRES_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
           </label>
           <span className="tabular-nums">{pres.slides.length} slide{pres.slides.length === 1 ? '' : 's'}</span>
-          {readOnly && <span>Built in: duplicate it to make changes.</span>}
+          {service ? <span className="flex items-center gap-1 font-semibold text-preview">Service mode: editing is locked</span> : readOnly && <span>Built in: duplicate it to make changes.</span>}
         </>}
         actions={<>
           <button className={`${toolBtn} w-8 justify-center px-0`} aria-label="Undo" disabled={readOnly || !P.canUndo} onClick={P.undo} title="Undo (Ctrl+Z when not typing)"><Undo2 size={15} aria-hidden /></button>
@@ -183,14 +189,13 @@ export function PresentationBody() {
           pres.isTemplate
             ? { label: 'New presentation from this', icon: <LayoutTemplate size={14} aria-hidden />, run: () => void P.duplicate({ asTemplate: false, title: `${pres.title} – ${today()}` }) }
             : { label: 'Save as template', icon: <LayoutTemplate size={14} aria-hidden />, run: () => void P.duplicate({ asTemplate: true, title: `${pres.title} (template)` }) },
-          { label: 'Keyboard shortcuts', icon: <Keyboard size={14} aria-hidden />, run: () => setDialog('help') },
           ...(!readOnly && !P.trash ? [{ label: 'Delete presentation', icon: <Trash2 size={14} aria-hidden />, danger: true, run: async () => { if (await confirmAsk(`Move “${pres.title}” to Deleted? You can restore it later.`)) void P.remove() } }] : [])
         ]} />
       {P.message && <p role="status" className="text-sm text-warn">{P.message}</p>}
-      {!hiddenParts.includes('addContent') && <AddContentBar target="presentation" compact />}
+      {hiddenParts.includes('addContent') ? <div className="flex justify-end"><ViewSwitch /></div> : <AddContentBar target="presentation" compact trailing={<ViewSwitch />} />}
       <div>
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-semibold">Slides <span className="font-normal text-muted">— click to edit; double-click to go live; Ctrl+click to pick several</span></h2>
+          <h2 className="text-sm font-semibold">Slides <span className="font-normal text-muted">{service ? '— click to preview; double-click to go live' : '— click to edit; double-click to go live; Ctrl+click to pick several'}</span></h2>
           <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             {!readOnly && (
               <>
@@ -204,7 +209,6 @@ export function PresentationBody() {
                 }}><ImageIcon size={14} /> Background…</button>
               </>
             )}
-            <ViewSwitch />
           </span>
         </div>
         <SlideCollection slides={cards} w={w} h={h} previewId={selectedId} liveId={live.current?.id ?? null} picked={picked}
@@ -242,7 +246,7 @@ export function PresentationBody() {
         )}
       </div>
 
-      {slide && (
+      {slide && !service && (
         <div>
           <h2 className="mb-2 text-sm font-semibold">Edit slide <span className="font-normal text-muted">— drag a box to move it, drag its blue corner to resize, and edit its text in the panel on the right</span></h2>
           <SlideCanvas pres={pres} slide={slide} selectedElementId={selectedElementId} readOnly={readOnly} onSelect={P.selectElement}
@@ -286,6 +290,8 @@ export function PresentationProperties() {
   const themes = useThemes((s) => s.themes)
   const [themeId, setThemeId] = useState('')
   const shell = 'border-l border-line bg-panel p-4 text-sm text-muted'
+  const service = useServiceMode()
+  if (service) return <aside className={shell}><p className="text-sm text-muted"><b className="text-ink">Service mode.</b> Editing is locked so nothing changes by accident during worship. Switch to Prepare at the top to edit.</p></aside>
   if (!pres) return <aside className={shell}>Open a presentation to edit its slides.</aside>
   const slide = pres.slides.find((s) => s.id === selectedId)
   const el = slide?.elements.find((e) => e.id === selectedElementId)
@@ -426,6 +432,9 @@ export function PresentationProperties() {
               <span>Hotkey <span className="block text-[11px]">Press it to put this slide on screen.</span></span>
               <HotkeyInput value={slide.hotkey ?? null} taken={takenKeys(shortcuts)} label="Hotkey for this slide"
                 onChange={(k) => { for (const o of pres.slides) if (o.id !== slide.id && k && o.hotkey === k) P.patchSlide(o.id, { hotkey: undefined }); P.patchSlide(slide.id, { hotkey: k ?? undefined }) }} />
+            </div>
+            <div className="border-t border-line pt-4">
+              <SlideMusicControl music={slide.music} field={field} btn={btn} onChange={(m) => P.patchSlide(slide.id, { music: m })} />
             </div>
             <label className="flex flex-col gap-1 border-t border-line pt-4">Go to the next slide by itself after (seconds)
               <input type="number" min={1} max={3600} step={1} value={slide.advanceSec ?? ''} placeholder="Off" className={field}

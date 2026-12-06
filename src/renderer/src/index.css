@@ -29,6 +29,13 @@ button, [role='tab'] { border-radius: 8px; }
 /* The prism accent themes paint their solid accent surfaces as a gradient; every other theme leaves this off. */
 .bg-preview { background-image: var(--accent-fill, none); }
 
+/* Navigation: the selected tab's underline slides in; buttons give a small press; everything calms down with reduced motion. */
+@keyframes nav-underline { from { transform: scaleX(0); opacity: .4; } to { transform: scaleX(1); opacity: 1; } }
+.nav-underline { transform-origin: center; animation: nav-underline .28s cubic-bezier(.2,.8,.2,1) both; }
+.nav-tab:active, [role='tab']:active, [role='menuitem']:active { transform: scale(.97); }
+.nav-tab, [role='tab'], [role='menuitem'] { transition-property: color, background-color, border-color, box-shadow, transform; transition-duration: .18s; }
+@media (prefers-reduced-motion: reduce) { .nav-underline { animation: none; } .nav-tab:active, [role='tab']:active, [role='menuitem']:active { transform: none; } }
+
 /* Quiet scrollbars that match the theme. */
 * { scrollbar-width: thin; scrollbar-color: rgb(var(--c-line)) transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -162,6 +169,10 @@ button, [role='tab'] { border-radius: 8px; }
 .music-range:focus-visible { outline: none; }
 .music-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / .45); }
 
+/* Round 41: the dragged column widths are set on the app's root while a handle is dragged. Not inherited, so a change restyles only
+   the root (and the list that follows it), not every element in the window: inherited, each drag frame restyled every slide. */
+@property --sidebar-w { syntax: '*'; inherits: false; }
+@property --rail-w { syntax: '*'; inherits: false; }
 /* The app's columns glide when the list or the right column folds, unfolds or is reset; never while a handle is being dragged. */
 .app-shell { transition: grid-template-columns .3s cubic-bezier(.32, .72, 0, 1); }
 .app-shell[data-resizing] { transition: none; user-select: none; }
@@ -179,8 +190,9 @@ button, [role='tab'] { border-radius: 8px; }
 .sticky-note.note-leave { animation: note-leave .22s ease-in both; }
 @keyframes note-drop { 0% { opacity: 0; transform: translateY(-28px) rotate(-9deg) scale(.82); } 60% { opacity: 1; transform: translateY(4px) rotate(2deg) scale(1.02); } 100% { opacity: 1; transform: rotate(var(--tilt, 0deg)); } }
 @keyframes note-leave { to { opacity: 0; transform: translateY(14px) rotate(6deg) scale(.86); } }
-/* Performance > Reduce window animations: the operator window changes at once (the audience screen is never affected). */
-:root[data-reduce-motion] *, :root[data-reduce-motion] *::before, :root[data-reduce-motion] *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+/* Performance > Reduce window animations: the operator window changes at once (the audience screen is never affected).
+   Motion loop backgrounds are content, not window animation: they keep moving (round 43; before, Light froze every loop). */
+:root[data-reduce-motion] *:not(.ml-root *), :root[data-reduce-motion] *:not(.ml-root *)::before, :root[data-reduce-motion] *:not(.ml-root *)::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 @media (prefers-reduced-motion: reduce) { .sticky-note { animation: none; } }
 
 .menu-in { animation: menu-in .14s cubic-bezier(.2, .8, .2, 1) both; }
@@ -189,3 +201,15 @@ button, [role='tab'] { border-radius: 8px; }
 /* The service / presentation header: when it is narrow, its buttons keep only their icons (each has a tooltip). */
 .work-header[data-narrow] .tool-label { display: none; }
 .header-details { animation: fadein .18s ease-out both; }
+
+/* Round 43: a presentation as a PDF (PrintSlides.tsx). The print layer sits off screen; when printing it is the only thing shown,
+   one slide per page, at full size whatever the Interface scale (zoom) is. */
+#cd-print { position: fixed; left: -100000px; top: 0; pointer-events: none; }
+@media print {
+  html { zoom: 1 !important; }
+  body { background: #000 !important; }
+  body > *:not(#cd-print) { display: none !important; }
+  #cd-print { position: static; left: auto; }
+  .cd-print-page { overflow: hidden; break-after: page; page-break-after: always; }
+  .cd-print-page:last-child { break-after: auto; page-break-after: auto; }
+}

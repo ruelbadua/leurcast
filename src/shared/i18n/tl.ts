@@ -11,7 +11,7 @@ export const tl: Dict = {
   'top.settings': 'Mga setting', 'top.help': 'Tulong at mga shortcut',
   'top.windowWord': 'window',
   'live.clear': 'Malinis ang output', 'live.black': 'ITIM NA SCREEN', 'live.test': 'TEST PATTERN', 'live.frozen': 'NAKA-FREEZE', 'live.live': 'LIVE',
-  'ctl.previous': 'Nakaraan', 'ctl.next': 'Susunod', 'ctl.item': 'Aytem', 'ctl.goLive': 'I-live', 'ctl.cut': 'Putol', 'ctl.clearText': 'Itago ang teksto',
+  'ctl.previous': 'Nakaraan', 'ctl.next': 'Susunod', 'ctl.item': 'Aytem', 'ctl.goLive': 'I-live', 'ctl.endLive': 'Tapusin', 'ctl.show': 'Ipakita', 'ctl.cut': 'Putol', 'ctl.clearText': 'Itago ang teksto',
   'ctl.clearBackground': 'Alisin ang background', 'ctl.clearAll': 'Burahin lahat', 'ctl.freeze': 'I-freeze', 'ctl.unfreeze': 'I-unfreeze', 'ctl.zoomIn': 'I-zoom in', 'ctl.zoomOut': 'I-zoom out',
   'ctl.resetZoom': 'I-reset', 'ctl.transition': 'Transition', 'ctl.black': 'Itim na screen', 'ctl.blackOn': 'NAKA-ON ang itim na screen',
   'ctl.onAir': 'Naka-live: slide {n} sa {total}', 'ctl.onAirOther': 'Naka-live: slide mula sa ibang listahan', 'ctl.nothingOnAir': 'Walang naka-live',
@@ -21,5 +21,5 @@ export const tl: Dict = {
   'settings.title': 'Mga Setting', 'settings.general': 'Pangkalahatan', 'settings.screens': 'Mga Screen', 'settings.playback': 'Pag-play', 'settings.appearance': 'Hitsura', 'settings.theme': 'Tema', 'settings.themeDark': 'Madilim', 'settings.themeLight': 'Maliwanag', 'settings.themeSystem': 'Ayon sa system',
   'nav.groupLibrary': 'Aklatan', 'nav.groupMedia': 'Media', 'nav.groupTools': 'Mga Kagamitan',
   'settings.displays': 'Mga Display at Output', 'settings.logo': 'Logo at Watermark', 'settings.ccli': 'Kredito ng awit at CCLI', 'settings.midi': 'Kontrol sa MIDI', 'settings.playbackThemes': 'Pag-play at Mga Tema',
-  'mod.overlays': 'Mga timer at mensahe', 'mod.countdown': 'Countdown', 'mod.audience': 'Display ng audience', 'mod.stage': 'Display sa entablado', 'mod.motion': 'Mga motion loop', 'mod.more': 'Higit pa', 'top.unsaved': 'Mga pagbabagong hindi pa na-save', 'top.search': 'Maghanap ng kanta, presentasyon, playlist…', 'top.playlist': 'Pumili ng playlist'
+  'mod.overlays': 'Mga timer at mensahe', 'mod.countdown': 'Countdown', 'mod.audience': 'Display ng audience', 'mod.stage': 'Display sa entablado', 'mod.audienceLayout': 'Ayos ng screen', 'mod.stageLayout': 'Ayos ng stage', 'mod.motion': 'Mga motion loop', 'mod.more': 'Higit pa', 'top.unsaved': 'Mga pagbabagong hindi pa na-save', 'top.search': 'Maghanap ng kanta, presentasyon, playlist…', 'top.playlist': 'Pumili ng playlist'
 }

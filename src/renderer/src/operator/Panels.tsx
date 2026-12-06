@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useServiceMode } from './serviceMode'
 import { createPortal } from 'react-dom'
 import { Copy, Trash2, X } from 'lucide-react'
 import { ACTIONS, resolveBindings } from '@shared/shortcuts'
@@ -29,6 +30,11 @@ export function Properties() {
 
 function ModeProperties() {
   const mode = useOperator((s) => s.mode)
+  const service = useServiceMode()
+  // Service mode: the editing panels of services, songs, presentations and scratch slides are locked away.
+  if (service && (mode === 'playlists' || mode === 'songs' || mode === 'presentations' || mode === 'scratch' || mode === 'themes')) {
+    return <aside className="border-l border-line bg-panel p-4 text-sm text-muted" data-service-locked><b className="text-ink">Service mode.</b> Editing is locked so nothing changes by accident during worship. Going live, the screens, the stream, timers and chat work as usual. Switch to Prepare at the top to edit.</aside>
+  }
   if (mode === 'control') return <ControlProperties />
   if (mode === 'playlists') return <PlaylistItemProperties />
   if (mode === 'media') return <MediaProperties />

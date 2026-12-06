@@ -3,14 +3,14 @@ import type { CameraInput } from './types'
 // A camera or capture card as a live picture next to (or under) the slides. Pure logic: layouts, validation, and plain-language errors.
 // The picture itself comes from the browser's camera API, in the audience window and in the page that the stream and recording draw.
 
-export type CameraLayout = 'off' | 'full' | 'pip' | 'split' | 'lower'
+export type CameraLayout = 'off' | 'full' | 'pip' | 'slides' | 'split' | 'lower'
 export type Corner = 'tl' | 'tr' | 'bl' | 'br'
 export type CameraTarget = 'screen' | 'stream' | 'both'
 
 export interface CameraScene {
   layout: CameraLayout
-  corner: Corner // where the small picture sits ("pip")
-  size: number // width of the small picture, percent of the screen width ("pip")
+  corner: Corner // where the small picture sits ("pip": the camera; "slides": the slides)
+  size: number // width of the small picture, percent of the screen width ("pip", "slides")
   side: 'left' | 'right' // which side the camera takes ("split")
   ratio: number // percent of the screen width the camera takes ("split")
 }
@@ -50,6 +50,7 @@ export const CAMERA_LAYOUTS: { layout: CameraLayout; label: string; short: strin
   { layout: 'off', label: 'Slides only (no camera)', short: 'Slides' },
   { layout: 'full', label: 'Camera only', short: 'Camera' },
   { layout: 'pip', label: 'Camera in a corner over the slides', short: 'Corner' },
+  { layout: 'slides', label: 'Slides in a corner over the camera', short: 'Slides in corner' },
   { layout: 'split', label: 'Side by side', short: 'Side by side' },
   { layout: 'lower', label: 'Words over the camera', short: 'Words on camera' }
 ]
@@ -132,6 +133,7 @@ export interface CameraRects {
   lowerThird: boolean // the slide's words are drawn as a caption over the camera
   fit: 'cover' | 'contain'
   rounded: boolean
+  slidesOnTop?: boolean // the slides are the small picture, drawn over the camera ("slides")
 }
 
 const FULL: Rect = { x: 0, y: 0, w: 100, h: 100 }
@@ -148,6 +150,14 @@ export function cameraRects(scene: CameraScene, outputAspect: number, keyed = fa
     // With a green screen keyed out, the person stands in front of the slides.
     case 'full': return { camera: FULL, slides: FULL, slidesVisible: keyed, lowerThird: false, fit: 'cover', rounded: false }
     case 'lower': return { camera: FULL, slides: FULL, slidesVisible: false, lowerThird: true, fit: 'cover', rounded: false }
+    case 'slides': {
+      // The slides, made small (the same shape as the output, so the words keep their layout), over the camera.
+      const w = scene.size, h = scene.size
+      const mx = 2, my = 2 * aspect
+      const x = scene.corner === 'tl' || scene.corner === 'bl' ? mx : 100 - w - mx
+      const y = scene.corner === 'tl' || scene.corner === 'tr' ? my : 100 - h - my
+      return { camera: FULL, slides: { x: clamp(x, 0, 100 - w), y: clamp(y, 0, 100 - h), w, h }, slidesVisible: true, lowerThird: false, fit: 'cover', rounded: true, slidesOnTop: true }
+    }
     case 'pip': {
       const w = scene.size
       const h = clamp(scene.size * aspect * (9 / 16), 5, 70) // the same shape as the camera, as a share of the height

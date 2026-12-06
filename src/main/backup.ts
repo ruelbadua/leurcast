@@ -12,10 +12,12 @@ import { allLiveAssets, findBySha, getAsset, insertAsset, listAssets, ownerOf, r
 import { assetPath, type MediaDirs } from './mediaFiles'
 import { allUses, importUse } from './usageRepo'
 import { getSermon, saveSermon } from './sermonRepo'
+import { beginImport, getTranslation, insertChunk } from './bibleRepo'
+import { DEFAULT_SETTINGS, validateSetting } from '@shared/validate'
 import { toSongInput } from '@shared/nativeFormat'
 import {
-  BACKUP_MAGIC, MAX_MANIFEST_BYTES, mapPresentationMedia, mapSongMedia, mapThemeMedia, parseBackupManifest, previewOf,
-  type BackupManifest, type BackupMedia, type BackupModule, type BackupPlaylistItem, type BackupPreview, type BackupUsage, type RestoreResult
+  BACKUP_MAGIC, LOCAL_SETTINGS, MAX_MANIFEST_BYTES, mapPresentationMedia, mapSettingsMedia, mapSongMedia, mapThemeMedia, parseBackupManifest, previewOf,
+  type BackupBible, type BackupManifest, type BackupMedia, type BackupModule, type BackupPlaylistItem, type BackupPreview, type BackupUsage, type RestoreResult
 } from '@shared/backup'
 import type { BibleOptions, PresentationInput, SongFull, SongInput } from '@shared/types'
 
@@ -31,7 +33,9 @@ const extOfFile = (name: string): string => (/\.([a-z0-9]{1,5})$/i.exec(name)?.[
 
 export interface Collected { manifest: BackupManifest; files: { sha: string; fileName: string; size: number }[] }
 
-export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date()): Promise<Collected> {
+/** `settings`: the app's settings, for the Settings module (the caller owns them). */
+/** `usedFiles` (round 43, presentation export): also carry the files the collected things use, without the rest of the library. */
+export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date(), appSettings?: Record<string, unknown>, opts: { usedFiles?: boolean } = {}): Promise<Collected> {
   const want = new Set(modules)
   const songs: SongInput[] = []
   const songIdx = new Map<number, number>()
@@ -110,12 +114,30 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
     }
   }
 
+  // Settings: everything but what belongs to this computer; the second screen's display choice is reset to automatic.
+  let settings: Record<string, unknown> | undefined
+  if (want.has('settings') && appSettings) {
+    settings = Object.fromEntries(Object.entries(appSettings).filter(([k]) => !(LOCAL_SETTINGS as readonly string[]).includes(k)))
+    const o2 = settings.output2 as Record<string, unknown> | undefined
+    if (o2 && typeof o2 === 'object') settings.output2 = { ...o2, displayId: null }
+  }
+  // Bibles: every complete translation, verse by verse.
+  const bibles: BackupBible[] = []
+  if (want.has('bibles')) {
+    for (const t of db.prepare('SELECT id, abbreviation, name, language, copyright, license FROM bible_translations WHERE complete = 1 ORDER BY abbreviation').all() as { id: number; abbreviation: string; name: string; language: string; copyright: string; license: string }[]) {
+      const verses = (db.prepare('SELECT book, chapter, verse, text FROM bible_verses WHERE translation_id = ? ORDER BY book, chapter, verse').all(t.id) as { book: number; chapter: number; verse: number; text: string }[])
+        .map((v) => [Number(v.book), Number(v.chapter), Number(v.verse), String(v.text)] as [number, number, number, string])
+      bibles.push({ abbreviation: String(t.abbreviation), name: String(t.name), language: String(t.language), copyright: String(t.copyright), license: String(t.license), verses })
+    }
+  }
+
   // Which media files do the collected things use? With the Media module, every file goes in; otherwise only references.
   const used = new Set<number>()
   const note = (id: number): number => { used.add(id); return id }
   songs.forEach((s) => mapSongMedia(s, note))
   presentations.forEach((p) => mapPresentationMedia(p, note))
   themes.forEach((t) => mapThemeMedia(t.data, note))
+  if (settings) mapSettingsMedia(settings, note)
   playlists.forEach((p) => p.items.forEach((it) => {
     if (it.type === 'media') used.add(it.mediaId)
     if (it.type === 'slide' && it.media && it.media.kind !== 'motion') used.add(it.media.assetId)
@@ -129,13 +151,13 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
     if (!a) continue
     let size = 0
     let has = false
-    if (want.has('media') && a.sha256) {
+    if ((want.has('media') || opts.usedFiles) && a.sha256) {
       try { size = (await fs.stat(assetPath(dirs, a.fileName))).size; has = true } catch { has = false }
     }
     media.push({ id: a.id, name: a.name, category: a.category, mime: a.mime, sha256: a.sha256, sizeBytes: has ? size : a.sizeBytes, ext: extOfFile(a.fileName), hasFile: has })
     if (has && !seen.has(a.sha256)) { seen.add(a.sha256); files.push({ sha: a.sha256, fileName: a.fileName, size }) }
   }
-  return { manifest: { format: 'shepherd/backup', version: 1, createdAt: now.toISOString(), modules, media: media.filter((m) => /^[0-9a-f]{64}$/.test(m.sha256)), songs, presentations, presentationGroups, themes, playlists, usage }, files }
+  return { manifest: { format: 'shepherd/backup', version: 1, createdAt: now.toISOString(), modules, media: media.filter((m) => /^[0-9a-f]{64}$/.test(m.sha256)), songs, presentations, presentationGroups, themes, playlists, usage, ...(settings ? { settings } : {}), ...(want.has('bibles') ? { bibles } : {}) }, files }
 }
 
 /** Writes to a temporary file first, so a failed backup never replaces a good one. Returns the size in bytes. */
@@ -254,7 +276,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   const want = new Set(modules.filter((x) => m.modules.includes(x) || x === 'media'))
   const res: RestoreResult = {
     songs: { added: 0, existing: 0 }, presentations: { added: 0, existing: 0 }, themes: { added: 0, existing: 0 },
-    playlists: { added: 0, existing: 0 }, usage: { added: 0, existing: 0, skipped: 0 }, media: { added: 0, existing: 0, missing: 0 }, warnings: []
+    playlists: { added: 0, existing: 0 }, usage: { added: 0, existing: 0, skipped: 0 }, settings: { applied: 0, values: {} }, bibles: { added: 0, existing: 0 }, media: { added: 0, existing: 0, missing: 0 }, warnings: []
   }
 
   // Which media does what we are restoring need? (Everything, when the Media module is selected.)
@@ -264,6 +286,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   if (want.has('presentations') || want.has('playlists')) m.presentations.forEach((p) => mapPresentationMedia(p, note))
   if (want.has('themes')) m.themes.forEach((t) => mapThemeMedia(t.data, note))
   if (want.has('playlists')) m.playlists.forEach((p) => p.items.forEach((it) => { if (it.type === 'media') needed.add(it.mediaId); if (it.type === 'slide' && it.media && it.media.kind !== 'motion') needed.add(it.media.assetId) }))
+  if (want.has('settings') && m.settings) mapSettingsMedia(m.settings, note)
 
   const ids = new Map<number, number>()
   for (const a of m.media) {
@@ -384,6 +407,25 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
       else res.usage.existing++
     }
     if (res.usage.skipped) res.warnings.push(`${res.usage.skipped} use${res.usage.skipped === 1 ? '' : 's'} of songs that are not in this library ${res.usage.skipped === 1 ? 'was' : 'were'} left out of the usage history.`)
+  }
+  // Settings: each one is checked as if it were changed in Settings; one that does not pass is kept as it is here.
+  if (want.has('settings') && m.settings) {
+    const mapped = mapSettingsMedia(m.settings, mapper)
+    for (const [k, v] of Object.entries(mapped)) {
+      if ((LOCAL_SETTINGS as readonly string[]).includes(k) || !(k in DEFAULT_SETTINGS) || !validateSetting(k, v).ok) continue
+      res.settings.values[k] = v
+      res.settings.applied++
+    }
+  }
+  // Bibles: a translation already installed (same abbreviation) is kept as it is.
+  if (want.has('bibles') && m.bibles) {
+    for (const b of m.bibles) {
+      if (getTranslation(db, b.abbreviation)) { res.bibles.existing++; continue }
+      const id = beginImport(db, { abbreviation: b.abbreviation, name: b.name, language: b.language, copyright: b.copyright, license: b.license })
+      for (let i = 0; i < b.verses.length; i += 2000) insertChunk(db, id, b.verses.slice(i, i + 2000).map(([book, chapter, verse, text]) => ({ book, chapter, verse, text })))
+      db.prepare('UPDATE bible_translations SET complete = 1 WHERE id = ?').run(id)
+      res.bibles.added++
+    }
   }
   if (lost > 0) res.warnings.push(`${lost} background${lost === 1 ? '' : 's'} used a media file that is not in this library and ${lost === 1 ? 'was' : 'were'} left plain.`)
   return res

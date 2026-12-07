@@ -25,6 +25,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Build the installer and publish the release
-        run: npx electron-builder --win nsis --publish always -c.publish.provider=github -c.publish.releaseType=release
+        shell: bash
+        run: npx electron-builder --win nsis --publish always
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}

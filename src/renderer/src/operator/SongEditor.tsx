@@ -1,4 +1,5 @@
 import { ArrangementBar } from './ArrangementBar'
+import { openSettingsAt } from './SettingsDialog'
 import { useServiceMode } from './serviceMode'
 import { ChordChartDialog } from './ChordChartDialog'
 import { useMemo, useRef, useState } from 'react'
@@ -24,7 +25,7 @@ const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
 
 export function SongBody() {
-  const { song, trash: inTrash, duplicateSong, deleteSong, restoreSong, playlist, addSongItem, setDialog } = useOperator()
+  const { song, trash: inTrash, duplicateSong, deleteSong, restoreSong, purgeSongById, playlist, addSongItem, setDialog } = useOperator()
   const service = useServiceMode()
   const trash = inTrash
   const [chart, setChart] = useState(false)
@@ -39,7 +40,12 @@ export function SongBody() {
           <p className="truncate text-xs text-muted">{[song.author, song.key ? `Key ${song.key}` : '', song.ccliNumber ? `CCLI ${song.ccliNumber}` : ''].filter(Boolean).join(' · ') || 'No author yet'}</p>
         </div>
         {trash ? (
-          <button className={btn} onClick={() => void restoreSong()}><RotateCcw size={14} /> Restore song</button>
+          <>
+            <button className={btn} onClick={() => void restoreSong()}><RotateCcw size={14} /> Restore song</button>
+            <button className={`${btn} border-live/60 text-live hover:border-live`} data-purge onClick={async () => {
+              if (await confirmAsk(`Delete “${song.title}” permanently? Its words, sections and settings are erased and cannot be restored. Your CCLI usage history is kept.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void purgeSongById(song.id)
+            }}><Trash2 size={14} /> Delete permanently</button>
+          </>
         ) : (
           <>
             {playlist && (
@@ -396,14 +402,13 @@ export function NewSongDialog() {
 function SongCreditPreview() {
   const song = useOperator((s) => s.song)
   const cc = useOperator((s) => s.settings.ccli)
-  const setDialog = useOperator((s) => s.setDialog)
   if (!song) return null
   const line = creditLine(songCredit(song), cc.licenseNumber)
   return (
     <div className="col-span-2 rounded border border-line bg-base/60 px-3 py-2">
       <div className="mb-0.5 font-semibold text-ink">On screen as</div>
       {line ? <div className="text-ink">{line}</div> : <div>Nothing yet. Add an author, copyright or CCLI song number.</div>}
-      <div className="mt-1">{cc.creditMode === 'off' ? 'Song credits are turned off.' : 'Shown according to'} <button className="underline" onClick={() => setDialog('settings')}>Settings → Song credits &amp; CCLI</button>.</div>
+      <div className="mt-1">{cc.creditMode === 'off' ? 'Song credits are turned off.' : 'Shown according to'} <button className="underline" onClick={() => openSettingsAt('ccli')}>Settings → Song credits &amp; CCLI</button>.</div>
     </div>
   )
 }

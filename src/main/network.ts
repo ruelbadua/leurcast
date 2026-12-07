@@ -33,6 +33,8 @@ export function lanAddresses(ifaces: Record<string, { address: string; family: s
 }
 
 export interface NetworkDeps {
+  /** Round 47: remote users with their own access codes need Pro; the shared PIN always works. */
+  usersAllowed?(): boolean
   settings: { get<K extends keyof Settings>(key: K): Settings[K]; set(key: string, value: unknown): unknown }
   live: { get(): LiveState; output(): LiveState; dispatch(c: LiveCommand): unknown }
   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
@@ -85,6 +87,7 @@ export class NetworkManager {
   constructor(private d: NetworkDeps) {
     this.server = new WebServer({
       network: () => d.settings.get('network'),
+      usersAllowed: () => d.usersAllowed?.() ?? true,
       outputKey: () => d.settings.get('outputKey'),
       outputAllowed: () => d.settings.get('network').outputEnabled || this.needs.size > 0,
       churchName: () => d.settings.get('churchName'),

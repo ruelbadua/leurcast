@@ -165,6 +165,10 @@ export function deleteSong(db: SqlDb, id: number): void {
 export function restoreSong(db: SqlDb, id: number): void {
   db.prepare('UPDATE songs SET deleted_at = NULL WHERE id = ?').run(id)
 }
+/** Erases a song that is already in Trash (its sections go with it). Usage rows stay for CCLI reports. */
+export function purgeSong(db: SqlDb, id: number): boolean {
+  return db.prepare('DELETE FROM songs WHERE id = ? AND deleted_at IS NOT NULL').run(id).changes > 0
+}
 
 export function findDuplicates(db: SqlDb, q: DuplicateQuery): DuplicateMatch[] {
   const rows = db.prepare(`

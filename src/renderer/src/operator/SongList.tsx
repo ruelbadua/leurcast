@@ -11,7 +11,7 @@ import { useOperator } from './store'
  * The song library. Click opens a song; Ctrl+Click picks several and Shift+Click a run of them, to give them one background.
  */
 export function SongList() {
-  const { songs, songQuery, setSongQuery, trash, setTrash, song, openSong, setDialog, deleteSongsById, restoreSongById } = useOperator()
+  const { songs, songQuery, setSongQuery, trash, setTrash, song, openSong, setDialog, deleteSongsById, restoreSongById, purgeSongById } = useOperator()
   const edit = (id: number) => void openSong(id).then(() => setDialog('songStudio'))
   const remove = async (ids: number[]) => {
     const names = songs.filter((s) => ids.includes(s.id)).map((s) => `“${s.title}”`)
@@ -83,9 +83,12 @@ export function SongList() {
                 </span>
               </button>
               <span className={`absolute right-1 top-1 flex items-center gap-0.5 rounded-md bg-panel/90 shadow-sm transition-opacity ${song?.id === s.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
-                {trash ? (
+                {trash ? (<>
                   <button className={iconBtn} aria-label={`Restore ${s.title}`} title="Restore this song" onClick={() => void restoreSongById(s.id)}><RotateCcw size={14} aria-hidden /></button>
-                ) : (
+                  <button className={`${iconBtn} hover:text-live`} data-purge aria-label={`Delete ${s.title} permanently`} title="Delete permanently (cannot be undone)" onClick={async () => {
+                    if (await confirmAsk(`Delete “${s.title}” permanently? It is erased and cannot be restored.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void purgeSongById(s.id)
+                  }}><Trash2 size={14} aria-hidden /></button>
+                </>) : (
                   <>
                     <button className={iconBtn} aria-label={`Edit ${s.title}`} title="Edit this song (the song editor)" onClick={() => edit(s.id)}><Pencil size={14} aria-hidden /></button>
                     <button className={`${iconBtn} hover:text-live`} aria-label={`Delete ${s.title}`} title="Delete this song (moves it to Deleted songs)" onClick={() => void remove([s.id])}><Trash2 size={14} aria-hidden /></button>

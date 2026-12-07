@@ -181,7 +181,12 @@ export function PresentationBody() {
           <button className={`${toolBtn} w-8 justify-center px-0`} aria-label="Undo" disabled={readOnly || !P.canUndo} onClick={P.undo} title="Undo (Ctrl+Z when not typing)"><Undo2 size={15} aria-hidden /></button>
           <button className={`${toolBtn} w-8 justify-center px-0`} aria-label="Redo" disabled={readOnly || !P.canRedo} onClick={P.redo} title="Redo"><Redo2 size={15} aria-hidden /></button>
           {P.trash
-            ? <button className={toolBtn} onClick={() => void P.restore()}><RotateCcw size={14} aria-hidden /> Restore</button>
+            ? <>
+              <button className={toolBtn} onClick={() => void P.restore()}><RotateCcw size={14} aria-hidden /> Restore</button>
+              <button className={`${toolBtn} border-live/60 text-live hover:border-live`} data-purge onClick={async () => {
+                if (await confirmAsk(`Delete “${pres.title}” permanently? Its slides are erased and cannot be restored. Media files in your library are not affected.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void P.purge()
+              }}><Trash2 size={14} aria-hidden /> Delete permanently</button>
+            </>
             : <button className={`${toolBtn} border-preview/60 text-preview hover:border-preview`} disabled={!playlist || pres.isTemplate} title={pres.isTemplate ? 'Make a presentation from this template first' : playlist ? `Add to the service “${playlist.name}”` : 'Open a playlist first'} onClick={async () => { await P.saveNow(); void addPresentationItem(pres.id) }}><ListPlus size={14} aria-hidden /><span className="tool-label">Add to service</span></button>}
         </>}
         more={[

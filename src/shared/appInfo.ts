@@ -22,6 +22,49 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'GCash QR code',
+    items: [
+      'Support this project shows the GCash QR code: scan it with GCash, Maya or most bank apps (InstaPay).'
+    ]
+  },
+  {
+    title: 'Licence tab, website, GCash',
+    items: [
+      'Licence has its own tab in Settings, with Get Pro or Studio licence opening cuedeck.badua.uk.',
+      'Support this project takes gifts by GCash QR code. About links to the CueDeck website and to the developer, Ruel Badua.'
+    ]
+  },
+  {
+    title: 'Clearer licence checks',
+    items: [
+      'The Licence card shows the ID of the signing key this copy of CueDeck accepts (K-XXXX-XXXX).',
+      'A licence made with a different key is refused with both key IDs named, so it is clear which key to use.'
+    ]
+  },
+  {
+    title: 'Order a licence, support the project',
+    items: [
+      'Pro is $20 (was $25) and Studio $25 (was $30), one-time. Settings › Licence shows the prices and opens an order e-mail with your request code filled in.',
+      'Support this project in the Help menu and under About: send a gift with GCash, or e-mail for other ways.'
+    ]
+  },
+  {
+    title: 'Free, Pro and Studio',
+    items: [
+      'CueDeck Free keeps everything a service needs. Pro adds a second screen, automation, remote users, stock media, the motion loop editor and all countdowns; Studio adds streaming and PTZ cameras.',
+      'Every computer starts with a 30-day trial of everything. Activate a one-time licence in Settings › Licence, without internet.',
+      'Your songs, services and media are never locked, and a running service is never stopped.'
+    ]
+  },
+  {
+    title: 'Delete permanently, exact links, new update source',
+    items: [
+      'Delete permanently beside Restore in Deleted songs, services, presentations and media files, with a question first.',
+      'Links go to the exact place: Update ready opens the Updates card itself, the performance meter opens Performance, and the CCLI links open Song credits & CCLI.',
+      'Updates now come from ruelbadua/cuedeck-releases. Built-in names say Service instead of Sunday, and the splash reads Developed by Ruel Badua.'
+    ]
+  },
+  {
     title: 'Text directions, right-click to add loops, new splash',
     items: [
       'Ten text directions: left to right, right to left, top to bottom, bottom to top, stacked, vertical text, both 45° angles, rotate up and rotate down.',

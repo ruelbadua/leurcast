@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { anchorName } from './jumpTo'
 
 /** One page of Settings: a title, a line saying what it is for, and cards. */
 export function Page({ title, blurb, children }: { title: string; blurb: string; children: ReactNode }) {
@@ -12,8 +13,9 @@ export function Page({ title, blurb, children }: { title: string; blurb: string;
     </section>
   )
 }
-export const Card = ({ children, title }: { children: ReactNode; title?: string }) => (
-  <div className="flex flex-col gap-3 rounded-xl border border-line bg-base/50 p-4 text-xs text-muted">
+/** A group of settings. A titled card is a link target (data-anchor from its title, or `anchor`), so links can go straight to it. */
+export const Card = ({ children, title, anchor }: { children: ReactNode; title?: string; anchor?: string }) => (
+  <div data-anchor={anchor ?? (title ? anchorName(title) : undefined)} className="flex scroll-mt-3 flex-col gap-3 rounded-xl border border-line bg-base/50 p-4 text-xs text-muted">
     {title && <h4 className="text-sm font-semibold text-ink">{title}</h4>}
     {children}
   </div>

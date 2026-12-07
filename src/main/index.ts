@@ -61,6 +61,7 @@ import { Splash } from './splash'
 import { promises as dnsPromises } from 'dns'
 import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
+import { LicenseManager, registerLicense } from './license'
 import { DEFAULT_UPDATES } from '@shared/updates'
 
 registerMediaScheme() // must happen before the app is ready
@@ -99,6 +100,10 @@ app.whenReady().then(async () => {
   })
 
   const windows = new WindowManager(engine, settings)
+  // Round 47: what this computer's licence (or trial) unlocks; paid features are checked here when they start.
+  const license = new LicenseManager((s) => windows.sendOperator('license:state', s))
+  const licenseTimer = setInterval(() => license.refresh(), 60 * 60 * 1000)
+  licenseTimer.unref?.()
   const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s) })
   let feed: StageFeed = EMPTY_FEED
   let network!: NetworkManager // created below; the pieces that need each other are connected through these closures
@@ -178,6 +183,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('stream:testConnection', (e) => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted'); const st = settings.get('stream'); return checkStreamConnection(st.url, st.preset) })
   youtubeEnded = () => { if (streamController.get().state === 'live' && settings.get('stream').preset === 'youtube') streamController.notice('YouTube says the broadcast has ended, although CueDeck is still sending. In YouTube Studio turn Auto-stop off, then go live again there.') }
   const startStream = async (): Promise<void> => {
+    license.require('stream')
     await network.setStreaming(true) // the stream renderer loads the output page from the built-in server
     try { streamController.start() } catch (e) { await network.setStreaming(false); throw e }
   }
@@ -265,7 +271,7 @@ app.whenReady().then(async () => {
     audio: (op, playlistId) => { audio.request(op === 'playPlaylist' ? { type: 'playPlaylist', playlistId: playlistId ?? '' } : { type: op }) },
     stream: (op) => (op === 'start' ? startStream() : stopStream()),
     record: (op) => (op === 'start' ? startRecord() : stopRecord()),
-    setCameraLayout, setCameraSource, ptz: (cmd) => ptz.run(cmd),
+    setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) },
     onError: (message, e) => log('warn', message, e)
   })
 
@@ -281,7 +287,7 @@ app.whenReady().then(async () => {
   })
 
   network = new NetworkManager({
-    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => ptz.run(cmd),
+    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, usersAllowed: () => license.can('remoteUsers'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
     media,
@@ -319,7 +325,7 @@ app.whenReady().then(async () => {
   app.on('before-quit', () => { streamController.dispose(); recorder.dispose(); void network.dispose() })
 
   registerIpc(engine, settings, windows, db, {
-    dirs, media, overlay, chat, audio, macros, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey }, pexels: { service: pexels, key: pexelsKey }, stream: { controller: streamController, start: startStream, stop: stopStream },
+    license, dirs, media, overlay, chat, audio, macros, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey }, pexels: { service: pexels, key: pexelsKey }, stream: { controller: streamController, start: startStream, stop: stopStream },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() }
   })
@@ -328,6 +334,7 @@ app.whenReady().then(async () => {
   const updater = new Updater(() => settings.get('updates') ?? DEFAULT_UPDATES, (st) => windows.sendOperator('updates:state', st), () => windows.allowQuit())
   const fromOperator = (e: Electron.IpcMainInvokeEvent): void => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted') }
   registerAppInfo((e) => windows.isOperator(e.sender))
+  registerLicense(license, (e) => windows.isOperator(e.sender))
   ipcMain.handle('updates:state', () => updater.get())
   ipcMain.handle('updates:check', (e) => { fromOperator(e); return updater.check() })
   ipcMain.handle('updates:download', (e) => { fromOperator(e); return updater.download() })

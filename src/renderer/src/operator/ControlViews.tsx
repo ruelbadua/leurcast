@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { requireFeature } from './licenseStore'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Camera, Play, Plus, Square, Trash2 } from 'lucide-react'
 import { TRANSITIONS } from '@shared/animation'
@@ -150,7 +151,7 @@ function MacrosTab() {
   const commit = (next: Macro[]): void => { void save('macros', next) }
   const patch = (p: Partial<Macro>): void => { if (m) commit(macros.map((x) => (x.id === m.id ? { ...x, ...p } : x))) }
   const run = (id: string): void => {
-    window.api.macros.run(id).then((r) => { if (r.warnings.length > 0) setNotice(r.warnings[0]) }).catch((e: Error) => setNotice(e.message))
+    void requireFeature('automation').then((ok) => { if (ok) window.api.macros.run(id).then((r) => { if (r.warnings.length > 0) setNotice(r.warnings[0]) }).catch((e: Error) => setNotice(e.message)) })
   }
   const add = (): void => {
     const next: Macro = { id: uid('macro'), name: `Macro ${macros.length + 1}`, color: '#3b82f6', actions: [] }
@@ -222,7 +223,7 @@ function LooksTab() {
   const commit = (next: Look[]): void => { void save('looks', next) }
   const patch = (p: Partial<Look>): void => { if (look) commit(looks.map((l) => (l.id === look.id ? { ...l, ...p } : l))) }
   const apply = (id: string): void => {
-    window.api.macros.applyLook(id).then((r) => { if (r.warnings.length > 0) setNotice(r.warnings[0]) }).catch((e: Error) => setNotice(e.message))
+    void requireFeature('automation').then((ok) => { if (ok) window.api.macros.applyLook(id).then((r) => { if (r.warnings.length > 0) setNotice(r.warnings[0]) }).catch((e: Error) => setNotice(e.message)) })
   }
   const add = (): void => {
     // A new look starts from what is on screen right now, so "set it up, then save it" works.
@@ -317,7 +318,7 @@ export function MacroStrip() {
   const setNotice = useOperator((s) => s.setNotice)
   if (macros.length === 0) return null
   const run = (id: string): void => {
-    window.api.macros.run(id).then((r) => { if (r.warnings.length > 0) setNotice(r.warnings[0]) }).catch((e: Error) => setNotice(e.message))
+    void requireFeature('automation').then((ok) => { if (ok) window.api.macros.run(id).then((r) => { if (r.warnings.length > 0) setNotice(r.warnings[0]) }).catch((e: Error) => setNotice(e.message)) })
   }
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 text-xs" aria-label="Macros">

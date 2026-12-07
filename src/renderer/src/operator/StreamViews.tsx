@@ -367,7 +367,7 @@ function StreamScheduleBox() {
   const tick = useSecondTick(true)
   const commit = (next: StreamSchedule[]) => { if (isStreamSchedules(next)) void save('streamSchedule', next) }
   const patch = (id: string, p: Partial<StreamSchedule>) => commit(list.map((s) => (s.id === id ? { ...s, ...p } : s)))
-  const add = () => commit([...list, { id: `sch-${Date.now().toString(36)}`, name: list.length ? `Service ${list.length + 1}` : 'Sunday service', enabled: true, days: [0], date: '', start: '09:55', stopAfterMin: 90 }])
+  const add = () => commit([...list, { id: `sch-${Date.now().toString(36)}`, name: list.length ? `Service ${list.length + 1}` : 'Weekly service', enabled: true, days: [0], date: '', start: '09:55', stopAfterMin: 90 }])
   const next = nextStart(list, tick)
   const inMin = next ? Math.round((next.at - tick) / 60000) : 0
   return (

@@ -3,7 +3,7 @@ import { createSong, normalize } from './songRepo'
 import { addItem, createPlaylist } from './playlistRepo'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { buildSections, parseLyrics } from '@shared/lyrics'
-import { SAMPLE_SERVICE, SAMPLE_SERVICE_NAME, SAMPLE_SONGS, SAMPLE_TEMPLATE, SAMPLE_TEMPLATE_NAME, type SamplePlaylistItem } from '@shared/sampleData'
+import { SAMPLE_OLD_NAMES, SAMPLE_SERVICE, SAMPLE_SERVICE_NAME, SAMPLE_SONGS, SAMPLE_TEMPLATE, SAMPLE_TEMPLATE_NAME, type SamplePlaylistItem } from '@shared/sampleData'
 import type { SampleResult } from '@shared/types'
 
 const BG = '#14233f'
@@ -33,8 +33,8 @@ export function addSampleContent(db: SqlDb): SampleResult {
   const exists = (name: string) => !!db.prepare('SELECT 1 AS x FROM playlists WHERE name = ? AND deleted_at IS NULL').get(name)
   let playlistsAdded = 0
   const fill = (name: string, items: SamplePlaylistItem[], isTemplate: boolean) => {
-    if (exists(name)) return
-    const p = createPlaylist(db, { name, eventName: isTemplate ? '' : 'Sunday worship', serviceDate: isTemplate ? null : today(), isTemplate })
+    if (exists(name) || (SAMPLE_OLD_NAMES[name] && exists(SAMPLE_OLD_NAMES[name]))) return
+    const p = createPlaylist(db, { name, eventName: isTemplate ? '' : 'Worship service', serviceDate: isTemplate ? null : today(), isTemplate })
     for (const it of items) {
       if (it.type === 'song') {
         const id = songIds.get(normalize(it.title))

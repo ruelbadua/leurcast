@@ -49,7 +49,7 @@ function removeNote(item: PlaylistItem): string {
 }
 
 export function PlaylistBody() {
-  const { playlist: p, playlistTrash, updatePlaylistMeta, duplicatePlaylist, deletePlaylist, restorePlaylist, setDialog } = useOperator()
+  const { playlist: p, playlistTrash, updatePlaylistMeta, duplicatePlaylist, deletePlaylist, restorePlaylist, purgePlaylist, setDialog } = useOperator()
   const [chart, setChart] = useState(false)
   const [notes, setNotes] = useState(false)
   const hiddenParts = useUi().hidden
@@ -66,14 +66,18 @@ export function PlaylistBody() {
           )}
           {!p.isTemplate && <ServiceStartField playlistId={p.id} disabled={playlistTrash} />}
           <label className="flex min-w-[220px] flex-1 items-center gap-1.5"><Tag size={14} aria-hidden /><span className="sr-only">Event</span>
-            <input key={`${p.id}:${p.eventName}`} defaultValue={p.eventName} maxLength={120} disabled={playlistTrash} placeholder="Event (for example Easter Sunday, Youth night)" className={`${detailField} min-w-0 flex-1`}
+            <input key={`${p.id}:${p.eventName}`} defaultValue={p.eventName} maxLength={120} disabled={playlistTrash} placeholder="Event (for example Easter Service, Youth night)" className={`${detailField} min-w-0 flex-1`}
               onBlur={(e) => { if (e.target.value !== p.eventName) void updatePlaylistMeta({ eventName: e.target.value }) }} />
           </label>
           <span className="tabular-nums">{p.items.length} item{p.items.length === 1 ? '' : 's'}{totalPlannedSec(p.items.map((i) => ({ id: i.id, plannedSec: i.plannedSec ?? null }))) ? ` · planned ${fmtMinutes(totalPlannedSec(p.items.map((i) => ({ id: i.id, plannedSec: i.plannedSec ?? null }))))}` : ''}</span>
         </>}
         actions={playlistTrash ? (
+<>
           <button className={toolBtn} onClick={() => void restorePlaylist()}><RotateCcw size={14} aria-hidden /> Restore</button>
-        ) : <>
+          <button className={`${toolBtn} border-live/60 text-live hover:border-live`} data-purge onClick={async () => {
+            if (await confirmAsk(`Delete “${p.name}” permanently? The service order and its sermon notes are erased and cannot be restored. Songs, presentations and media in your library are not affected.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void purgePlaylist()
+          }}><Trash2 size={14} aria-hidden /> Delete permanently</button>
+        </>) : <>
           <button className={toolBtn} disabled={p.items.length === 0} title="Run sheet: the order of service as a PDF for the band and tech team" onClick={() => setDialog('runSheet')}><Printer size={14} aria-hidden /><span className="tool-label">Run sheet</span></button>
           <button className={toolBtn} disabled={!p.items.some((i) => i.type === 'song')} title="Chord charts or lyric sheets for every song of this service, in today's keys" onClick={() => setChart(true)}><Music4 size={14} aria-hidden /><span className="tool-label">Chord charts</span></button>
           <button className={toolBtn} title="Sermon notes: shown a page at a time on the stage display, and printable" onClick={() => setNotes(true)}><BookOpenText size={14} aria-hidden /><span className="tool-label">Sermon notes</span></button>

@@ -1,6 +1,8 @@
 import type { MediaMarker } from '@shared/markers'
+import type { ContactRequest } from '@shared/contact'
 import type { Hardware, PerfSample } from '@shared/performance'
 import type { UpdateState } from '@shared/updates'
+import type { LicenseState } from '@shared/license'
 import type { AppInfo, StorageUse } from '@shared/appInfo'
 import type { LocalListing } from '@shared/localFiles'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
@@ -71,6 +73,8 @@ const api = {
     duplicate: (id: number): Promise<SongFull> => ipcRenderer.invoke('songs:duplicate', id),
     remove: (id: number): Promise<void> => ipcRenderer.invoke('songs:delete', id),
     restore: (id: number): Promise<void> => ipcRenderer.invoke('songs:restore', id),
+    /** Erases a song that is already in Trash. */
+    purge: (id: number): Promise<boolean> => ipcRenderer.invoke('songs:purge', id),
     duplicates: (q: DuplicateQuery): Promise<DuplicateMatch[]> => ipcRenderer.invoke('songs:duplicates', q)
   },
   about: {
@@ -78,7 +82,9 @@ const api = {
     storage: (): Promise<StorageUse> => ipcRenderer.invoke('app:storage'),
     openLog: (): Promise<void> => ipcRenderer.invoke('app:openLog'),
     openDataFolder: (): Promise<void> => ipcRenderer.invoke('app:openDataFolder'),
-    openProject: (repo: string, page: 'home' | 'issues' | 'releases'): Promise<void> => ipcRenderer.invoke('app:openProject', repo, page)
+    openProject: (repo: string, page: 'home' | 'issues' | 'releases'): Promise<void> => ipcRenderer.invoke('app:openProject', repo, page),
+    /** Opens an order or support e-mail to the developer, or CueDeck's or the developer's website. */
+    contact: (req: ContactRequest): Promise<void> => ipcRenderer.invoke('app:contact', req)
   },
   /** A presentation clicker's key, pressed while a screen window (audience, second or stage) has the focus. */
   clicker: (action: 'next' | 'previous' | 'black'): void => ipcRenderer.send('screen:clicker', action),
@@ -93,6 +99,15 @@ const api = {
     download: (): Promise<UpdateState> => ipcRenderer.invoke('updates:download'),
     install: (): Promise<void> => ipcRenderer.invoke('updates:install'),
     onState: (cb: (s: UpdateState) => void) => on<UpdateState>('updates:state', cb)
+  },
+  /** Round 47: this computer's licence (Free, trial, Pro or Studio). */
+  license: {
+    state: (): Promise<LicenseState> => ipcRenderer.invoke('license:state'),
+    requestCode: (name: string): Promise<string> => ipcRenderer.invoke('license:requestCode', name),
+    install: (text: string): Promise<LicenseState> => ipcRenderer.invoke('license:install', text),
+    openFile: (): Promise<LicenseState | null> => ipcRenderer.invoke('license:openFile'),
+    remove: (): Promise<{ state: LicenseState; code: string | null }> => ipcRenderer.invoke('license:remove'),
+    onState: (cb: (s: LicenseState) => void) => on<LicenseState>('license:state', cb)
   },
   perf: {
     hardware: (): Promise<Hardware> => ipcRenderer.invoke('perf:hardware'),
@@ -233,6 +248,8 @@ const api = {
     duplicate: (id: number, o?: { title?: string; asTemplate?: boolean }): Promise<PresentationFull> => ipcRenderer.invoke('presentations:duplicate', id, o),
     remove: (id: number): Promise<void> => ipcRenderer.invoke('presentations:delete', id),
     restore: (id: number): Promise<void> => ipcRenderer.invoke('presentations:restore', id),
+    /** Erases a presentation that is already in Deleted. */
+    purge: (id: number): Promise<boolean> => ipcRenderer.invoke('presentations:purge', id),
     setGroup: (id: number, group: string): Promise<void> => ipcRenderer.invoke('presentations:setGroup', id, group),
     reorder: (ids: number[]): Promise<void> => ipcRenderer.invoke('presentations:reorder', ids)
   },
@@ -281,6 +298,8 @@ const api = {
     duplicate: (id: number, o?: { name?: string; asTemplate?: boolean }): Promise<PlaylistFull> => ipcRenderer.invoke('playlists:duplicate', id, o),
     remove: (id: number): Promise<void> => ipcRenderer.invoke('playlists:delete', id),
     restore: (id: number): Promise<void> => ipcRenderer.invoke('playlists:restore', id),
+    /** Erases a playlist that is already in Deleted. */
+    purge: (id: number): Promise<boolean> => ipcRenderer.invoke('playlists:purge', id),
     addItem: (id: number, item: NewItem, at?: number): Promise<PlaylistFull> => ipcRenderer.invoke('playlists:addItem', id, item, at),
     removeItem: (id: number, itemId: number): Promise<PlaylistFull> => ipcRenderer.invoke('playlists:removeItem', id, itemId),
     moveItem: (id: number, itemId: number, to: number): Promise<PlaylistFull> => ipcRenderer.invoke('playlists:moveItem', id, itemId, to),

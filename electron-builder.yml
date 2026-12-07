@@ -18,8 +18,7 @@ extraResources:
   - from: resources/motion
     to: motion
 npmRebuild: true
-# Installers are published to a separate, public repo so the source code repo can stay private.
-# The installed app also checks this repo for updates.
+# Round 46: releases (and the app-update.yml written into the installer) come from this repository.
 publish:
   provider: github
   owner: ruelbadua

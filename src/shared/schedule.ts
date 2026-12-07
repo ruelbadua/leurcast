@@ -1,5 +1,5 @@
 /**
- * Scheduled actions: "at 9:55 every Sunday start the countdown", "at 10:00 show the welcome loop", "at 10:00 go live with the first
+ * Scheduled actions: "at 9:55 every week start the countdown", "at 10:00 show the welcome loop", "at 10:00 go live with the first
  * item". They run in the operator window, which is always open during a service, at the minute set (or up to two minutes late if
  * the computer was busy), and never twice for the same day.
  */

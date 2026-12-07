@@ -114,6 +114,10 @@ function ViewControls() {
   )
 }
 
+/** The one question asked before a deleted file is erased for good. */
+const purgeAsk = (name: string): Promise<boolean> =>
+  confirmAsk(`Delete “${name}” permanently? The file is erased and cannot be restored. If a song, slide, theme or service still uses it, it stays in Deleted instead.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })
+
 export function MediaBody() {
   const m = useMedia()
   const ui = useUi()
@@ -151,7 +155,7 @@ export function MediaBody() {
     if (!ids.length) return
     const names = assets.filter((a) => ids.includes(a.id)).slice(0, 6).map((a) => `• ${a.name}`).join('\n') + (ids.length > 6 ? `\n…and ${ids.length - 6} more` : '')
     if (m.trash) {
-      if (await confirmAsk(`Delete ${ids.length} file${ids.length === 1 ? '' : 's'} for good?\n\n${names}\n\nThis cannot be undone. Files still used by a song, slide, theme or service are kept.`)) void m.purgeMany(ids)
+      if (await confirmAsk(`Delete ${ids.length} file${ids.length === 1 ? '' : 's'} permanently?\n\n${names}\n\nThis cannot be undone. Files still used by a song, slide, theme or service are kept.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void m.purgeMany(ids)
     } else if (await confirmAsk(`Move ${ids.length} file${ids.length === 1 ? '' : 's'} to Deleted?\n\n${names}\n\nAnything that uses them keeps working until you remove them for good.`)) void m.trashMany(ids)
   }
   const onKeys = (e: React.KeyboardEvent) => {
@@ -217,7 +221,7 @@ export function MediaBody() {
           <button className={btn} onClick={() => m.setPicks(NO_PICKS)}><X size={14} aria-hidden /> Clear</button>
           <span className="ml-auto" />
           {m.trash && <button className={btn} onClick={() => void m.restoreMany(picked)}><RotateCcw size={14} aria-hidden /> Restore</button>}
-          <button className={`${btn} border-live/60 text-live hover:border-live`} onClick={() => void deletePicked()}><Trash2 size={14} aria-hidden /> {m.trash ? 'Delete for good' : 'Delete'}</button>
+          <button className={`${btn} border-live/60 text-live hover:border-live`} onClick={() => void deletePicked()}><Trash2 size={14} aria-hidden /> {m.trash ? 'Delete permanently' : 'Delete'}</button>
         </div>
       )}
       {assets.length === 0 ? (
@@ -284,7 +288,10 @@ export function MediaBody() {
           <button role="menuitem" className={menuItem} disabled={!!menu.a.deleted} onClick={() => { const a = menu.a; setMenu(null); void renameAsk(a) }}><Pencil size={15} aria-hidden /> Rename…</button>
           <button role="menuitem" className={menuItem} disabled={!!menu.a.deleted} onClick={() => { const a = menu.a; setMenu(null); setEditing(a.id) }}><TextCursorInput size={15} aria-hidden /> Rename here</button>
           {menu.a.deleted
-            ? <button role="menuitem" className={menuItem} onClick={() => { const a = menu.a; setMenu(null); void m.restoreAsset(a.id) }}><RotateCcw size={15} aria-hidden /> Restore</button>
+            ? <>
+              <button role="menuitem" className={menuItem} onClick={() => { const a = menu.a; setMenu(null); void m.restoreAsset(a.id) }}><RotateCcw size={15} aria-hidden /> Restore</button>
+              <button role="menuitem" className={`${menuItem} ${menuDanger}`} data-purge onClick={async () => { const a = menu.a; setMenu(null); if (await purgeAsk(a.name)) void m.purgeMany([a.id]) }}><Trash2 size={15} aria-hidden /> Delete permanently</button>
+            </>
             : <button role="menuitem" className={`${menuItem} ${menuDanger}`} onClick={async () => { const a = menu.a; setMenu(null); if (await confirmAsk(`Move “${a.name}” to Deleted?`)) void m.trashAsset(a.id) }}><Trash2 size={15} aria-hidden /> Delete</button>}
         </FloatingMenu>
       )}
@@ -493,7 +500,10 @@ export function MediaProperties() {
         <button className={btn} onClick={() => void m.replace(a.id)}>Replace file…</button>
         <button className={btn} onClick={() => void m.reprobe(a.id)}><RotateCcw size={14} /> Re-check</button>
         {a.deleted ? (
-          <button className={`${btn} col-span-2`} onClick={() => void m.restoreAsset(a.id)}>Restore</button>
+          <>
+            <button className={btn} onClick={() => void m.restoreAsset(a.id)}><RotateCcw size={14} /> Restore</button>
+            <button className={`${btn} border-live/60 text-live hover:border-live`} data-purge onClick={async () => { if (await purgeAsk(a.name)) void m.purgeMany([a.id]) }}><Trash2 size={14} /> Delete permanently</button>
+          </>
         ) : (
           <button className={`${btn} col-span-2 hover:border-live`} onClick={async () => {
             const n = usage?.total ?? 0

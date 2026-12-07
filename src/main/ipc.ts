@@ -57,6 +57,7 @@ import { addSampleBible, cancelBibleImport, commitBibleImport, previewBibleFile 
 import { parseReference } from '@shared/bibleRef'
 import { parseOverlayCommand, parsePresentationInput, parseStageFeed } from '@shared/validate'
 import type { BibleImportMeta, PresentationListQuery } from '@shared/types'
+import type { Feature } from '@shared/license'
 import { CATEGORIES, CONVERTIBLE, MEDIA_EXTENSIONS, MOTION_EXTENSIONS } from '@shared/media'
 import { convertForLibrary } from './mediaConvert'
 import { parseMediaCommand, parseMediaReport } from '@shared/mediaReducer'
@@ -73,6 +74,7 @@ import { parseWebControl } from '@shared/webControl'
 
 export function registerIpc(
   engine: LiveEngine, settings: SettingsStore, windows: WindowManager, db: SqlDb, ctx: {
+    license: { require(f: Feature): void }
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
     audio: AudioController; chat: ChatService; macros: MacroRunner; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore }
     pexels: { service: PexelsService; key: SecretStore }
@@ -175,6 +177,7 @@ export function registerIpc(
   ipcMain.handle('songs:duplicate', (e, v: unknown) => { operatorOnly(e); return songs.duplicateSong(db, id(v)) })
   ipcMain.handle('songs:delete', (e, v: unknown) => { operatorOnly(e); songs.deleteSong(db, id(v)) })
   ipcMain.handle('songs:restore', (e, v: unknown) => { operatorOnly(e); songs.restoreSong(db, id(v)) })
+  ipcMain.handle('songs:purge', (e, v: unknown) => { operatorOnly(e); return songs.purgeSong(db, id(v)) })
 
   // ---- Playlists ----
   const pid = id
@@ -197,6 +200,7 @@ export function registerIpc(
   })
   ipcMain.handle('playlists:delete', (e, v: unknown) => { operatorOnly(e); lists.deletePlaylist(db, pid(v)) })
   ipcMain.handle('playlists:restore', (e, v: unknown) => { operatorOnly(e); lists.restorePlaylist(db, pid(v)) })
+  ipcMain.handle('playlists:purge', (e, v: unknown) => { operatorOnly(e); return lists.purgePlaylist(db, pid(v)) })
   ipcMain.handle('playlists:addItem', (e, v: unknown, raw: unknown, at: unknown) => {
     operatorOnly(e)
     return lists.addItem(db, pid(v), unwrap(parseNewItem(raw)), typeof at === 'number' && Number.isInteger(at) ? at : undefined)
@@ -529,12 +533,14 @@ export function registerIpc(
   })
   ipcMain.handle('pexels:search', async (e, raw: unknown): Promise<PexelsReply<unknown>> => {
     operatorOnly(e)
+    try { ctx.license.require('stock') } catch (err) { return { ok: false, error: (err as Error).message } }
     const req = parseSearchRequest(raw)
     if (!req) return { ok: false, error: 'Type what to look for (up to 100 letters).' }
     try { return { ok: true, value: await ctx.pexels.service.search(req) } } catch (err) { return { ok: false, error: said(err) } }
   })
   ipcMain.handle('pexels:save', async (e, raw: unknown): Promise<PexelsReply<unknown>> => {
     operatorOnly(e)
+    try { ctx.license.require('stock') } catch (err) { return { ok: false, error: (err as Error).message } }
     const r = raw as { kind?: unknown; id?: unknown } | null
     if (!r || (r.kind !== 'photo' && r.kind !== 'video') || !Number.isInteger(r.id)) return { ok: false, error: 'Choose a picture or video first.' }
     try {
@@ -667,6 +673,7 @@ export function registerIpc(
   })
   ipcMain.handle('presentations:delete', (e, v: unknown) => { operatorOnly(e); pres.deletePresentation(db, id(v)) })
   ipcMain.handle('presentations:restore', (e, v: unknown) => { operatorOnly(e); pres.restorePresentation(db, id(v)) })
+  ipcMain.handle('presentations:purge', (e, v: unknown) => { operatorOnly(e); return pres.purgePresentation(db, id(v)) })
 
   // ---- Overlays (timers, messages, props) ----
   ipcMain.handle('overlay:state', () => overlay.get())
@@ -678,7 +685,7 @@ export function registerIpc(
   })
 
   // ---- Stage display ----
-  ipcMain.handle('output2:open', (e) => { operatorOnly(e); return windows.openOutput2() })
+  ipcMain.handle('output2:open', (e) => { operatorOnly(e); ctx.license.require('secondScreen'); return windows.openOutput2() })
   ipcMain.handle('output2:close', (e) => { operatorOnly(e); return windows.closeOutput2() })
   ipcMain.handle('output2:status', () => windows.output2Status())
   ipcMain.handle('output2:setFullscreen', (e, on: unknown) => {
@@ -717,12 +724,14 @@ export function registerIpc(
   // ---- Macros and looks (their definitions are saved through settings:set; these run them) ----
   ipcMain.handle('macros:run', (e, macroId: unknown) => {
     operatorOnly(e)
+    ctx.license.require('automation')
     if (typeof macroId !== 'string' || macroId.length === 0 || macroId.length > 64) throw new Error('Invalid macro')
     return macros.run(macroId)
   })
   ipcMain.handle('macros:cancel', (e) => { operatorOnly(e); macros.cancelAll() })
   ipcMain.handle('macros:applyLook', (e, lookId: unknown) => {
     operatorOnly(e)
+    ctx.license.require('automation')
     if (typeof lookId !== 'string' || lookId.length === 0 || lookId.length > 64) throw new Error('Invalid look')
     return macros.runActions([{ type: 'look', lookId }])
   })
@@ -758,6 +767,7 @@ export function registerIpc(
   ipcMain.handle('fonts:list', () => ctx.fonts.list())
   ipcMain.handle('ptz:command', async (e, raw: unknown) => {
     operatorOnly(e)
+    ctx.license.require('ptz')
     const cmd = parsePtzCommand(raw)
     if (!cmd) throw new Error('Invalid camera movement')
     await ptz.run(cmd)

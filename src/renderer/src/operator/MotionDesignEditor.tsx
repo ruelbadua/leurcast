@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { requireFeature, useCan } from './licenseStore'
 import { Copy, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { isLayerLoopId, motionHtml, type MotionEffect } from '@shared/motionLoops'
 import { colorsIn, motionAssetId, newMotionDesign, OVERLAYS, svgMotion, type MotionDesign } from '@shared/motionDesigns'
@@ -38,7 +39,14 @@ function useBaseColors(base: string): string[] {
  * layer on top (stars, rays, snow, light leaks…) in your colours. Designs are kept in the settings, so every screen, backup and
  * settings export has them, and they are used like any loop: slides, songs, presentations, themes, playlists and the countdown.
  */
-export function MotionDesignEditor({ base, design, onClose, onSaved }: { base: string; design?: MotionDesign; onClose: () => void; onSaved?: (id: string) => void }) {
+/** Round 47: part of Pro. Without it, says so (with a way to the Licence card) instead of opening. */
+export function MotionDesignEditor(p: { base: string; design?: MotionDesign; onClose: () => void; onSaved?: (id: string) => void }) {
+  const allowed = useCan('motionEditor')
+  useEffect(() => { if (!allowed) { void requireFeature('motionEditor'); p.onClose() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return allowed ? <MotionDesignEditorInner {...p} /> : null
+}
+
+function MotionDesignEditorInner({ base, design, onClose, onSaved }: { base: string; design?: MotionDesign; onClose: () => void; onSaved?: (id: string) => void }) {
   const { all, find } = useMotionCatalog()
   const designs = useMotionDesigns((s) => s.list)
   const save = useOperator((s) => s.saveSetting)

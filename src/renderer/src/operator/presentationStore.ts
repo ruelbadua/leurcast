@@ -85,6 +85,8 @@ interface PresStore {
   duplicate: (o?: { title?: string; asTemplate?: boolean }) => Promise<void>
   remove: () => Promise<void>
   restore: () => Promise<void>
+  /** Erases the open deleted presentation for good (asks first in the UI). */
+  purge: () => Promise<void>
   undo: () => void
   redo: () => void
 }
@@ -379,6 +381,16 @@ export const usePresentations = create<PresStore>((set, get) => {
       try {
         await window.api.presentations.restore(p.id)
         set({ trash: false, pres: null })
+        sync()
+        await get().load()
+      } catch (e) { fail(e) }
+    },
+    purge: async () => {
+      const p = get().pres
+      if (!p) return
+      try {
+        await window.api.presentations.purge(p.id)
+        set({ pres: null, selectedElementId: null })
         sync()
         await get().load()
       } catch (e) { fail(e) }

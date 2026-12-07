@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { requireFeature, useCan } from './licenseStore'
 import { Film, Image as ImageIcon, Search } from 'lucide-react'
 import { PEXELS_API_PAGE, PEXELS_SITE, isPlausibleKey, type PexelsItem, type PexelsKind, type PexelsStatus } from '@shared/pexels'
 import type { MediaAsset } from '@shared/types'
@@ -16,7 +17,14 @@ const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s
  * Free photos and videos from Pexels. A picture can be saved to the library (it then appears under Backgrounds) or, when this
  * panel is opened from a background chooser, used straight away. The key is kept by the main process; this screen never holds it.
  */
-export function StockDialog({ onUse, onClose }: { onUse?: (asset: MediaAsset) => void; onClose: () => void }) {
+/** Round 47: part of Pro. Without it, says so (with a way to the Licence card) instead of opening. */
+export function StockDialog(p: { onUse?: (asset: MediaAsset) => void; onClose: () => void }) {
+  const allowed = useCan('stock')
+  useEffect(() => { if (!allowed) { void requireFeature('stock'); p.onClose() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return allowed ? <StockDialogInner {...p} /> : null
+}
+
+function StockDialogInner({ onUse, onClose }: { onUse?: (asset: MediaAsset) => void; onClose: () => void }) {
   const savePexels = useMedia((s) => s.savePexels)
   const [status, setStatus] = useState<PexelsStatus | null>(null)
   const [changingKey, setChangingKey] = useState(false)

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Archive, Bug, ExternalLink, FileText, FolderOpen, Heart, RotateCcw, ScrollText, Shield, Sparkles } from 'lucide-react'
+import { Archive, Bug, ExternalLink, Globe, FileText, FolderOpen, Heart, RotateCcw, ScrollText, Shield, Sparkles } from 'lucide-react'
 import { APP_DEVELOPER, PRIVACY, TERMS, WHATS_NEW, formatBytes, versionLabel, type AppInfo, type StorageUse } from '@shared/appInfo'
 import { BACKUP_MODULES } from '@shared/backup'
-import { DEFAULT_UPDATES } from '@shared/updates'
+import { DEFAULT_UPDATES, updateSource } from '@shared/updates'
 import { BrandLockup } from '../components/Brand'
 import { Card, Page, Row } from './settingsUi'
 import { UpdatesCard } from './UpdatesCard'
+import { SupportDialog } from './SupportDialog'
 import { ExchangeCards } from './SettingsExtra'
 import { useOperator } from './store'
 
@@ -26,7 +27,8 @@ export function useAppInfo(): AppInfo | null {
 /** Settings > Application: version, what is new, updates, storage, logs, and the project's details. */
 export function ApplicationPage() {
   const info = useAppInfo()
-  const repo = useOperator((s) => (s.settings.updates ?? DEFAULT_UPDATES).repo)
+  const repo = useOperator((s) => updateSource(s.settings.updates ?? DEFAULT_UPDATES))
+  const [support, setSupport] = useState(false)
   const setNotice = useOperator((s) => s.setNotice)
   const setDialog = useOperator((s) => s.setDialog)
   const [storage, setStorage] = useState<StorageUse | null>(null)
@@ -89,11 +91,16 @@ export function ApplicationPage() {
       </Card>
 
       <Card title="About">
-        <Row label="Developer" hint={APP_DEVELOPER}><span /></Row>
-        <Row label="Support this project" hint={repo ? 'Report a problem, suggest an idea, or star the project on GitHub.' : 'Set the GitHub repository under Updates to link to the project here.'}>
+        <Row label="Developer" hint="Made by">
+          <button className="flex items-center gap-1 text-sm font-semibold text-preview hover:underline" onClick={() => act(window.api.about.contact({ kind: 'site', site: 'developer' }))} title="ruel.badua.uk" data-developer-link>{APP_DEVELOPER} <ExternalLink size={12} aria-hidden /></button>
+        </Row>
+        <Row label="Website" hint="News, downloads, help and licences.">
+          <button className={btn} onClick={() => act(window.api.about.contact({ kind: 'site', site: 'project' }))} data-project-link><Globe size={14} aria-hidden /> cuedeck.badua.uk <ExternalLink size={12} aria-hidden /></button>
+        </Row>
+        <Row label="Support this project" hint="Send a gift to the developer, report a problem or suggest an idea.">
           <div className="flex flex-wrap justify-end gap-2">
+            <button className={btn} onClick={() => setSupport(true)} data-support-about><Heart size={14} aria-hidden className="text-live" /> Support this project</button>
             <button className={btn} disabled={!repo} onClick={() => act(window.api.about?.openProject(repo, 'issues'))}><Bug size={14} aria-hidden /> Report a problem</button>
-            <button className={btn} disabled={!repo} onClick={() => act(window.api.about?.openProject(repo, 'home'))}><Heart size={14} aria-hidden /> Project page <ExternalLink size={12} aria-hidden /></button>
           </div>
         </Row>
         <details className="rounded-lg border border-line bg-raised/30 p-3">
@@ -104,6 +111,7 @@ export function ApplicationPage() {
           <summary className="flex cursor-pointer items-center gap-1.5 text-sm text-ink"><Shield size={14} aria-hidden /> Privacy policy</summary>
           <div className="mt-2 flex flex-col gap-2">{PRIVACY.map((p) => <p key={p.title}><b className="text-ink">{p.title}.</b> {p.text}</p>)}</div>
         </details>
+        {support && <SupportDialog onClose={() => setSupport(false)} />}
       </Card>
     </Page>
   )

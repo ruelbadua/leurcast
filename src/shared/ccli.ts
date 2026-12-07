@@ -89,7 +89,7 @@ export interface UsageReport { from: string; to: string; rows: UsageRow[]; total
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 export const isDay = (v: unknown): v is string => typeof v === 'string' && DAY.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
 
-/** The local calendar day (YYYY-MM-DD) of a moment: a Sunday evening service is that Sunday, not Monday in UTC. */
+/** The local calendar day (YYYY-MM-DD) of a moment: an evening service is counted on that day, not the next day in UTC. */
 export function localDay(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`

@@ -5,7 +5,7 @@ import { GroupedList, type ListEntry } from './GroupedList'
 import { useOperator } from './store'
 import { usePlaylistTab, type PlaylistTab as Tab } from './layoutStore'
 
-/** SERVICES: the plans for each Sunday and the reusable templates, with groups, rename, duplicate, delete and drag-and-drop order. */
+/** SERVICES: the plans for each service and the reusable templates, with groups, rename, duplicate, delete and drag-and-drop order. */
 export function PlaylistList({ onOpen }: { onOpen?: (id: number) => void | Promise<void> } = {}) {
   const { playlists, playlist, playlistTrash, setPlaylistTrash, setDialog, openPlaylist, renamePlaylistById, duplicatePlaylistById, deletePlaylistById, setPlaylistGroup, reorderPlaylists } = useOperator()
   const entry = (p: (typeof playlists)[number]): ListEntry => ({ id: p.id, title: p.name, subtitle: `${p.serviceDate ?? 'No date'} · ${p.itemCount} item${p.itemCount === 1 ? '' : 's'}`, group: p.group })

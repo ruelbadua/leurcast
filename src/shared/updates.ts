@@ -5,10 +5,15 @@
  */
 export interface UpdateSettings {
   auto: boolean // check by itself (at start and every few hours) and download in the background
-  repo: string // "owner/name" on GitHub; '' = the repository the installer was built from
+  repo: string // "owner/name" on GitHub; '' = the official CueDeck releases (UPDATE_REPO)
   prerelease: boolean // also take test (pre-release) versions
 }
 export const DEFAULT_UPDATES: UpdateSettings = { auto: true, repo: '', prerelease: false }
+
+/** Round 46: where CueDeck's releases are published. Checks, downloads and version detection all read this repository's GitHub Releases. */
+export const UPDATE_REPO = 'ruelbadua/cuedeck-releases'
+/** The repository updates come from: the one set in Settings, or else the official releases. */
+export const updateSource = (s: Pick<UpdateSettings, 'repo'> | null | undefined): string => (s?.repo || UPDATE_REPO)
 
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/
 

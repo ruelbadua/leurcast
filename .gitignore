@@ -1,3 +1,7 @@
 node_modules
 out
 dist
+keys
+dist-licence-maker
+build/licence-maker-app
+build/licence-maker.builder.json

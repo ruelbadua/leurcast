@@ -1,4 +1,5 @@
 import { Monitor, RefreshCw } from 'lucide-react'
+import { openSettingsAt } from './SettingsDialog'
 import { useOperator } from './store'
 
 const field = 'rounded-lg border border-line bg-base p-2 text-sm text-ink'
@@ -6,7 +7,7 @@ const btn = 'flex items-center gap-1.5 rounded-lg border border-line bg-raised p
 
 /** Opens, closes and places the audience screen or the stage screen. Uses the same actions as the top bar and Settings. */
 export function ScreenPanel({ kind }: { kind: 'audience' | 'stage' }) {
-  const { settings, saveSetting, displays, refreshDisplays, audience, stage, toggleAudience, toggleStage, setAudienceFullscreen, setStageFullscreen, live, cmd, setDialog } = useOperator()
+  const { settings, saveSetting, displays, refreshDisplays, audience, stage, toggleAudience, toggleStage, setAudienceFullscreen, setStageFullscreen, live, cmd } = useOperator()
   const st = kind === 'audience' ? audience : stage
   const toggle = kind === 'audience' ? toggleAudience : toggleStage
   const setFull = kind === 'audience' ? setAudienceFullscreen : setStageFullscreen
@@ -33,7 +34,7 @@ export function ScreenPanel({ kind }: { kind: 'audience' | 'stage' }) {
       {kind === 'audience' && (
         <button aria-pressed={live.testPattern} className={`${btn} ${live.testPattern ? 'border-warn text-warn' : ''}`} onClick={() => cmd({ type: 'testPattern' })}>{live.testPattern ? 'Hide test pattern' : 'Test pattern'}</button>
       )}
-      <button className={btn} onClick={() => setDialog('settings')}>Display settings…</button>
+      <button className={btn} onClick={() => openSettingsAt('displays')}>Display settings…</button>
       {st.warning && <p role="alert" className="w-full text-xs text-warn">{st.warning}</p>}
     </section>
   )

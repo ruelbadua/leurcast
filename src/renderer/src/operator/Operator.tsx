@@ -30,6 +30,7 @@ import { ACTION_BY_ID, buildLookup, eventToCombo, resolveBindings, type ActionId
 import { useOperator, type Mode } from './store'
 import { Workspace } from './Workspace'
 import { computePlayable } from './store'
+import { SupportDialog } from './SupportDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { ChordEditor } from './ChordEditor'
 import { ImportSlidesDialog } from './ImportSlides'
@@ -82,6 +83,7 @@ import { CcliReportDialog, DiagnosticsDialog, RecoveryBanner, RunSheetDialog } f
 import { returnToFlow } from './navigation'
 import { AddCountdownDialog } from './CountdownItem'
 import { UpdateNotice } from './UpdatesCard'
+import { startLicense } from './licenseStore'
 import { AddBibleDialog, AddPresentationDialog, AddSlideDialog, AddSongDialog, NewPlaylistDialog } from './PlaylistDialogs'
 
 /** Workspaces that have a list on the left (songs, services, presentations...). The others use the whole width. */
@@ -300,6 +302,7 @@ async function sendScriptureFromPhone(version: string, reference: string): Promi
 
 export function Operator() {
   useAppearance()
+  useEffect(() => startLicense(), [])
   usePtzUsb()
   useAppMessages()
   useAutoAdvance()
@@ -411,6 +414,7 @@ export function Operator() {
       {dialog === 'chordEditor' && <ChordEditor />}
       {dialog === 'chords' && <ChordSettings />}
       {dialog === 'shortcuts' && <ShortcutsDialog />}
+      {dialog === 'support' && <SupportDialog />}
       {dialog === 'newSong' && <NewSongDialog />}
       {dialog === 'newPlaylist' && <NewPlaylistDialog />}
       {dialog === 'addSong' && <AddSongDialog />}

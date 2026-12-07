@@ -3,7 +3,7 @@ import { ServiceModeSwitch, useServiceMode } from './serviceMode'
 import { FloatingMenu, MenuIcon, menuItem, type MenuAnchor } from './FloatingMenu'
 import { useUpdates } from './UpdatesCard'
 import { openSettingsAt } from './SettingsDialog'
-import { BookOpen, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone } from 'lucide-react'
+import { BookOpen, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone, Heart, KeyRound } from 'lucide-react'
 import { sectionsOf } from '@shared/organize'
 import type { MediaAsset, PresentationSummary, SongSummary } from '@shared/types'
 import { formatReference, parseReference } from '@shared/bibleRef'
@@ -40,13 +40,13 @@ function SaveStatus({ compact = false }: { compact?: boolean }) {
   return <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs ${map.cls}`} role="status" aria-live="polite" title={map.text} aria-label={map.text} data-save-status={status}>{map.icon}{!compact && status !== 'saved' && map.text}</span>
 }
 
-/** "Update available" next to the version while a newer release is out (or downloading, or ready): opens Settings > Application. */
+/** "Update available" next to the version while a newer release is out (or downloading, or ready): opens Settings > Application, scrolled to Updates (with its Update now / Restart button). */
 function UpdateLink() {
   const st = useUpdates()
   if (st.status !== 'available' && st.status !== 'downloading' && st.status !== 'ready') return null
   const text = st.status === 'downloading' ? `Updating ${Math.round(st.percent)}%` : st.status === 'ready' ? 'Update ready' : 'Update available'
   return (
-    <button onClick={() => openSettingsAt('application')} data-update-link title={`CueDeck ${st.version} is out. Open Settings › Application to update.`}
+    <button onClick={() => openSettingsAt('application', 'updates')} data-update-link title={`CueDeck ${st.version} is out. Open Settings › Application › Updates.`}
       className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-ok underline-offset-2 hover:underline">
       <Sparkles size={13} aria-hidden /> {text}
     </button>
@@ -68,7 +68,7 @@ function AppMenu({ className, label }: { className: string; label: string }) {
         <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Settings" width={260}>
           {item('Settings…', SettingsIcon, () => setDialog('settings'), 'Screens, look, live, MIDI and more')}
           {item('Backup & import…', FolderInput, () => openSettingsAt('data'), 'Back up everything, restore, or bring in songs and slides')}
-          {item('Application and updates…', Info, () => openSettingsAt('application'), 'Version, updates, storage and diagnostics')}
+          {item('Application and updates…', Info, () => openSettingsAt('application', 'updates'), 'Version, updates, storage and diagnostics')}
         </FloatingMenu>
       )}
     </>
@@ -92,7 +92,9 @@ function HelpMenu({ className, label }: { className: string; label: string }) {
           {item('Keyboard shortcuts', Keyboard, () => setDialog('shortcuts'), 'See and change the keys')}
           {item('Getting started tour', Sparkles, () => setDialog('tour'), 'A one-minute tour of a service')}
           {item('Setup checklist', ListChecks, () => setDialog('checklist'), 'Screens, stream, sound, chat and backup')}
-          {item('What’s new and updates', Info, () => openSettingsAt('application'), 'Settings › Application')}
+          {item('What’s new and updates', Info, () => openSettingsAt('application', 'whats-new'), 'Settings › Application › What’s new')}
+          {item('Licence and plans', KeyRound, () => openSettingsAt('license', 'licence'), 'Settings › Licence')}
+          {item('Support this project', Heart, () => setDialog('support'), 'Send a gift to the developer')}
         </FloatingMenu>
       )}
     </>

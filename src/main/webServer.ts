@@ -38,6 +38,8 @@ export interface WebServerDeps {
   /** Round 44: a built-in motion design file (svg-<name>.svg), for slides with one behind them. */
   builtinMotionPath?(file: string): string | null
   auth: RemoteAuth
+  /** Round 47: false when the licence does not include remote users (then only the shared PIN signs in). */
+  usersAllowed?(): boolean
   bible?: PhoneBible
   snapshot?(): Promise<Buffer | null>
 }
@@ -316,7 +318,7 @@ export class WebServer {
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const pin = typeof (body as { pin?: unknown })?.pin === 'string' ? (body as { pin: string }).pin.slice(0, 20) : ''
-      const r = this.deps.auth.login(client, pin, net.pin, (net.users ?? []).filter((u) => u.enabled))
+      const r = this.deps.auth.login(client, pin, net.pin, (this.deps.usersAllowed?.() ?? true) ? (net.users ?? []).filter((u) => u.enabled) : [])
       if (r.ok) return this.json(res, 200, { token: r.token })
       if (r.reason === 'locked') return this.json(res, 429, { error: `Too many wrong PINs. Try again in ${Math.max(1, Math.ceil(r.retryAfterMs / 1000))} seconds.` }, { 'Retry-After': String(Math.ceil(r.retryAfterMs / 1000)) })
       return this.json(res, 401, { error: 'That PIN or access code is not right.' })

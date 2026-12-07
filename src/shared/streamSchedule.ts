@@ -1,5 +1,5 @@
 /**
- * Streams that start (and stop) by themselves: every Sunday at 9:55, or once on a date. Times are the computer's local time.
+ * Streams that start (and stop) by themselves: every week at 9:55, or once on a date. Times are the computer's local time.
  * Pure: the main process asks every few seconds what is due.
  */
 export interface StreamSchedule {

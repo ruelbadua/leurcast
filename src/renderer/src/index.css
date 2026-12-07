@@ -213,3 +213,11 @@ button, [role='tab'] { border-radius: 8px; }
   .cd-print-page { overflow: hidden; break-after: page; page-break-after: always; }
   .cd-print-page:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* Round 46: where a link went. The target (any data-anchor element) glows briefly after jumpTo scrolls to it. */
+@keyframes anchor-flash {
+  0%, 30% { box-shadow: 0 0 0 2px rgb(var(--accent-rgb, 59 130 246)), 0 0 0 8px color-mix(in srgb, rgb(var(--accent-rgb, 59 130 246)) 25%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.anchor-flash { animation: anchor-flash 1.6s ease-out; border-radius: 0.75rem; }
+@media (prefers-reduced-motion: reduce) { .anchor-flash { animation-duration: 0.01s; outline: 2px solid rgb(var(--accent-rgb, 59 130 246)); } }

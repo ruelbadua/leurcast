@@ -2,6 +2,7 @@ import { app, ipcMain, shell } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import type { AppInfo, StorageUse } from '@shared/appInfo'
+import { contactUrl } from '@shared/contact'
 import { logFile } from './log'
 
 declare const __CUEDECK_BUILD__: { commit: string; date: string } | undefined
@@ -53,5 +54,12 @@ export function registerAppInfo(isOperator: (e: Electron.IpcMainInvokeEvent) => 
     if (typeof repo !== 'string' || !/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(repo)) throw new Error('No project page is set.')
     const path = page === 'issues' ? '/issues/new' : page === 'releases' ? '/releases' : ''
     await shell.openExternal(`https://github.com/${repo}${path}`)
+  })
+  // Round 48: ordering a licence and supporting the project. Main builds the link (the developer's address, cuedeck.badua.uk or ruel.badua.uk), so nothing else can be opened here.
+  ipcMain.handle('app:contact', async (e, req: unknown) => {
+    guard(e)
+    const url = contactUrl(req)
+    if (!url) throw new Error('Not permitted')
+    await shell.openExternal(url)
   })
 }

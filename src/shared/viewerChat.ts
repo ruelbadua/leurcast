@@ -38,7 +38,7 @@ export function youtubeVideoId(input: string): string | null {
 
 /**
  * What to read the chat of: one video, or a channel (its handle @name, or its UC… id), whose current live stream is found by
- * itself, so the same setting works every Sunday, including after a broadcast ends and a new one starts.
+ * itself, so the same setting works every service, including after a broadcast ends and a new one starts.
  */
 export type YouTubeTarget = { kind: 'video'; id: string } | { kind: 'channel'; handle: string | null; channelId: string | null }
 export function youtubeTarget(input: string): YouTubeTarget | null {

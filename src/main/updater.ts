@@ -1,14 +1,12 @@
 import { app } from 'electron'
-import { existsSync } from 'fs'
-import { join } from 'path'
 import { autoUpdater } from 'electron-updater'
-import { CHECK_EVERY_MS, FIRST_CHECK_MS, friendlyUpdateError, initialUpdateState, plainNotes, type UpdateSettings, type UpdateState } from '@shared/updates'
+import { updateSource, CHECK_EVERY_MS, FIRST_CHECK_MS, friendlyUpdateError, initialUpdateState, plainNotes, type UpdateSettings, type UpdateState } from '@shared/updates'
 import { log } from './log'
 
 /**
  * Automatic updates from GitHub Releases (electron-updater). A newer release is downloaded in the background and installed when
  * CueDeck closes, so the app never restarts by itself during a service. Only the installed app can update (not while developing).
- * Releases come from the repository in Settings, or else the one the installer was built from (its app-update.yml).
+ * Releases come from the repository in Settings, or else the official one (UPDATE_REPO: ruelbadua/cuedeck-releases).
  */
 export class Updater {
   private state: UpdateState
@@ -38,16 +36,13 @@ export class Updater {
     const s = this.settings()
     autoUpdater.allowPrerelease = s.prerelease
     autoUpdater.autoDownload = s.auto
-    if (s.repo) {
-      const [owner, repo] = s.repo.split('/')
-      autoUpdater.setFeedURL({ provider: 'github', owner, repo, releaseType: s.prerelease ? 'prerelease' : 'release' })
-      this.state.source = s.repo
-      return true
-    }
-    // The repository written into the installer when it was built (electron-builder.yml > publish).
-    if (existsSync(join(process.resourcesPath, 'app-update.yml'))) { this.state.source = 'the repository this installer was built from'; return true }
-    this.set({ status: 'unconfigured', source: null })
-    return false
+    // Always set explicitly (never left to the app-update.yml of an older installer), so checks, downloads and the newer
+    // version all come from the same repository: the official one unless another is set in Settings.
+    const source = updateSource(s)
+    const [owner, repo] = source.split('/')
+    autoUpdater.setFeedURL({ provider: 'github', owner, repo, releaseType: s.prerelease ? 'prerelease' : 'release' })
+    this.state.source = source
+    return true
   }
 
   /** Starts the automatic checks (when they are on), and follows a change of the settings. */

@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
-import { Archive, Info, Globe, Monitor, Palette, Settings2, SlidersHorizontal, RefreshCw, Check, Music, Settings, Copyright, Trash2, Volume2, BookOpen } from 'lucide-react'
+import { Archive, Info, Globe, Monitor, Palette, Settings2, SlidersHorizontal, RefreshCw, Check, Music, Settings, Copyright, Trash2, Volume2, BookOpen, KeyRound } from 'lucide-react'
 import { TRANSITIONS, durationFor } from '@shared/animation'
 import { ACCENT_THEMES, APPEARANCES, ICON_HUES, ICON_MEANING, iconModeOf, iconPalette, isHexColor, resolveAccent, styleVars, type AccentThemeId, type AppearanceId, type IconHue, type Look, type RGB } from '@shared/appearance'
 import { updateUi, useUi } from './uiPrefs'
 import { PerformancePage, ScreenLayoutPage } from './SettingsPages'
 import { Card, Page, Row, Toggle } from './settingsUi'
+import { jumpTo } from './jumpTo'
 import { LANGUAGES } from '@shared/i18n'
 import { creditLine, songCredit, type CcliSettings, type CreditMode } from '@shared/ccli'
 import { MIDI_COMMANDS, describeTrigger, type MidiAction, type MidiTrigger } from '@shared/midi'
 import { runMidiAction, startMidi, stopMidi, useMidi } from './midiStore'
 import { OUTPUT2_LOOKS, isKeyLook, type Output2Look } from '@shared/output2'
 import { ApplicationPage, DataPage } from './ApplicationPages'
+import { LicensePage } from './LicenseCard'
 import { AudioPage, BiblePage } from './SettingsExtra'
 import { CustomSize, EdgeBlendCard, KeyStyleRows, MappingCard } from './OutputMappingCards'
 import type { Key } from '@shared/i18n'
@@ -27,7 +29,7 @@ import { SCREEN_SHAPES, shapeOf, sizeInShape } from '@shared/screenSizes'
 
 const CORNERS = [['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']] as const
 
-export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'playback' | 'audio' | 'bible' | 'data' | 'application'
+export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'playback' | 'audio' | 'bible' | 'data' | 'license' | 'application'
 /** The pages of Settings (round 43 adds Audio and Bible); each groups related parts (a link to any part opens the page it belongs to). */
 const SECTIONS: ({ id: Section; icon: typeof Globe; hue: string; members: Section[] } & ({ key: Key; label?: undefined } | { key?: undefined; label: string }))[] = [
   { id: 'general', key: 'settings.general', icon: Settings2, hue: 'yellow', members: ['general', 'language'] },
@@ -38,6 +40,7 @@ const SECTIONS: ({ id: Section; icon: typeof Globe; hue: string; members: Sectio
   { id: 'bible', label: 'Bible', icon: BookOpen, hue: 'blue', members: ['bible'] },
   { id: 'ccli', key: 'settings.ccli', icon: Copyright, hue: 'green', members: ['ccli'] },
   { id: 'data', label: 'Backup & import', icon: Archive, hue: 'violet', members: ['data'] },
+  { id: 'license', label: 'Licence', icon: KeyRound, hue: 'yellow', members: ['license'] },
   { id: 'application', label: 'Application', icon: Info, hue: 'blue', members: ['application', 'performance'] }
 ]
 /** The page a part of Settings is on. */
@@ -360,14 +363,28 @@ function DisplayTabs({ tab, onTab }: { tab: DisplayTab; onTab: (t: DisplayTab) =
 }
 
 let firstSection: Section = 'general'
-/** Opens Settings on one page (the performance meter opens Performance). */
-export function openSettingsAt(s: Section): void { firstSection = pageOf(s); useOperator.getState().setDialog('settings') }
+/**
+ * Opens Settings on the page that holds `s`, and scrolls to the exact place: the card named `anchor` (see jumpTo), or else the
+ * part `s` itself (so Performance, which shares the Application page, is scrolled to rather than left below the fold).
+ */
+export function openSettingsAt(s: Section, anchor?: string): void {
+  firstSection = pageOf(s)
+  const open = useOperator.getState().dialog === 'settings'
+  if (open) window.dispatchEvent(new CustomEvent('cuedeck:settings-page', { detail: pageOf(s) }))
+  else useOperator.getState().setDialog('settings')
+  void jumpTo(anchor ?? `section-${s}`)
+}
 
 export function SettingsDialog() {
   const { settings, displays, saveSetting, refreshDisplays, audience, live, cmd } = useOperator()
   const themes = useThemes((s) => s.themes)
   const t = useT()
   const [section, setSection] = useState<Section>(() => { const s = firstSection; firstSection = 'general'; return s })
+  useEffect(() => {
+    const go = (e: Event) => { const p = (e as CustomEvent<Section>).detail; firstSection = 'general'; setSection(p) }
+    window.addEventListener('cuedeck:settings-page', go)
+    return () => window.removeEventListener('cuedeck:settings-page', go)
+  }, [])
   const [displayTab, setDisplayTab] = useState<DisplayTab>('screens')
   const show = (part: Section): boolean => (SECTIONS.find((g) => g.id === section)?.members ?? [section]).includes(part)
   const openPicker = useMedia((s) => s.openPicker)
@@ -389,7 +406,7 @@ export function SettingsDialog() {
           ))}
         </nav>
         <div className="min-h-0 overflow-y-auto p-5">
-          {show('general') && (
+          {show('general') && (<div data-anchor="section-general" className="scroll-mt-3 pb-6">
             <Page title={t('settings.general')} blurb="The basics: what this church is called and where to find the main tools.">
               <Card>
                 <label className="flex flex-col gap-1">Church name
@@ -407,8 +424,8 @@ export function SettingsDialog() {
                 </Row>
               </Card>
             </Page>
-          )}
-          {show('language') && (
+          </div>)}
+          {show('language') && (<div data-anchor="section-language" className="scroll-mt-3 pb-6">
             <Page title={t('settings.language')} blurb={t('settings.languageHint')}>
               <Card>
                 <Row label={t('settings.language')} hint="Menus, the top bar, controls and Settings.">
@@ -418,8 +435,8 @@ export function SettingsDialog() {
                 </Row>
               </Card>
             </Page>
-          )}
-          {show('displays') && (
+          </div>)}
+          {show('displays') && (<div data-anchor="section-displays" className="scroll-mt-3 pb-6">
             <Page title={t('settings.displays')} blurb="Where the audience and stage screens appear, and how they are drawn.">
               <DisplayTabs tab={displayTab} onTab={setDisplayTab} />
               {displayTab === 'screens' && <>
@@ -500,9 +517,9 @@ export function SettingsDialog() {
               </>}
               {displayTab === 'blend' && <EdgeBlendCard settings={settings} saveSetting={saveSetting} />}
             </Page>
-          )}
-          {show('appearance') && <AppearancePage />}
-          {show('logo') && (
+          </div>)}
+          {show('appearance') && <div data-anchor="section-appearance" className="scroll-mt-3 pb-6"><AppearancePage /></div>}
+          {show('logo') && (<div data-anchor="section-logo" className="scroll-mt-3 pb-6">
             <Page title={t('settings.logo')} blurb="A logo that stays in one corner of the audience screen across every slide. Black screen hides it.">
               <Card>
                 <Row label="Show the logo on the audience screen"><Toggle on={wm.enabled} label="Show the logo" onChange={(v) => { if (wm.assetId) setWm({ enabled: v }) }} /></Row>
@@ -519,16 +536,17 @@ export function SettingsDialog() {
                 <Row label="Also show it on the stage display"><Toggle on={wm.showOnStage} label="Show on the stage display" onChange={(v) => setWm({ showOnStage: v })} /></Row>
               </Card>
             </Page>
-          )}
+          </div>)}
           {show('ccli') && <CcliPage title={t('settings.ccli')} />}
           {show('midi') && <MidiPage title={t('settings.midi')} />}
-          {show('performance') && <PerformancePage />}
-          {show('screen') && <ScreenLayoutPage />}
-          {show('application') && <ApplicationPage />}
-          {show('data') && <DataPage />}
-          {show('audio') && <AudioPage />}
-          {show('bible') && <BiblePage />}
-          {show('playback') && (
+          {show('performance') && <div data-anchor="section-performance" className="scroll-mt-3 pb-6"><PerformancePage /></div>}
+          {show('screen') && <div data-anchor="section-screen" className="scroll-mt-3 pb-6"><ScreenLayoutPage /></div>}
+          {show('license') && <div data-anchor="section-license" className="scroll-mt-3 pb-6"><LicensePage /></div>}
+          {show('application') && <div data-anchor="section-application" className="scroll-mt-3 pb-6"><ApplicationPage /></div>}
+          {show('data') && <div data-anchor="section-data" className="scroll-mt-3 pb-6"><DataPage /></div>}
+          {show('audio') && <div data-anchor="section-audio" className="scroll-mt-3 pb-6"><AudioPage /></div>}
+          {show('bible') && <div data-anchor="section-bible" className="scroll-mt-3 pb-6"><BiblePage /></div>}
+          {show('playback') && (<div data-anchor="section-playback" className="scroll-mt-3 pb-6">
             <Page title={t('settings.playbackThemes')} blurb="How slides change, what happens with video and audio, and the look new songs start with.">
               <Card title="Transitions">
                 <Row label="Transition" hint="A slide with its own transition (from PowerPoint, or set in the editor) uses that one.">
@@ -576,7 +594,7 @@ export function SettingsDialog() {
                 </Row>
               </Card>
             </Page>
-          )}
+          </div>)}
         </div>
       </div>
     </Modal>

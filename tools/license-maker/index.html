@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CueDeck Licence Maker</title>
+<link rel="stylesheet" href="maker.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12.65 10A6 6 0 1 0 12.65 14H17v4h4v-4h2v-4H12.65zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg></span>
+    <div><b>CueDeck Licence Maker</b><small>Make, move and check licences. Works offline.</small></div></div>
+  <div class="keybox" id="keybox" aria-live="polite"></div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Sections">
+  <button role="tab" aria-selected="true" data-tab="make">Make a licence</button>
+  <button role="tab" aria-selected="false" data-tab="move">Move to a new computer</button>
+  <button role="tab" aria-selected="false" data-tab="check">Check a licence</button>
+  <button role="tab" aria-selected="false" data-tab="issued">Issued licences <span class="count" id="count"></span></button>
+</nav>
+
+<main>
+  <!-- Make -->
+  <section data-panel="make" class="grid2">
+    <div class="card">
+      <h2>1. Paste the request code</h2>
+      <p class="hint">The customer copies it from CueDeck: Settings › Licence. It is in the order e-mail.</p>
+      <textarea id="req" rows="3" placeholder="CDREQ1.…" spellcheck="false" aria-label="Request code"></textarea>
+      <div class="parsed" id="reqInfo" aria-live="polite"></div>
+
+      <h2>2. Choose the plan</h2>
+      <div class="plans" role="radiogroup" aria-label="Plan">
+        <button class="plan on" role="radio" aria-checked="true" data-plan="pro"><b>CueDeck Pro</b><span class="price">$20 <s>$25</s></span><small>Second screen, automation, remote users, stock media, motion editor, all countdowns</small></button>
+        <button class="plan" role="radio" aria-checked="false" data-plan="studio"><b>CueDeck Studio</b><span class="price">$25 <s>$30</s></span><small>Everything in Pro, plus built-in streaming and PTZ cameras</small></button>
+      </div>
+
+      <h2>3. Details</h2>
+      <div class="fields">
+        <label>Licensed to<input id="name" maxlength="120" placeholder="Church or person"></label>
+        <label><span>Customer e-mail <em>(for your records and the reply)</em></span><input id="email" type="email" maxlength="200" placeholder="name@example.com"></label>
+        <label>Computers (seats)<input id="seats" type="number" min="1" max="999" value="1"></label>
+        <label>Covers version<span class="suffix"><input id="major" type="number" min="0" max="999"> .x</span></label>
+        <label><span>Ends on <em>(empty = never)</em></span><input id="expires" type="date"></label>
+        <label><span>Note <em>(paid, receipt…)</em></span><input id="note" maxlength="500" placeholder="Paid $20 by GCash, 7 Dec"></label>
+      </div>
+      <details class="more"><summary>Add to an existing licence (moving it, or another seat)</summary>
+        <label>Licence<select id="lid"><option value="">A new licence</option></select></label>
+        <p class="hint">The plan and name of the existing licence are used. Free the old computer first under “Move to a new computer”.</p>
+      </details>
+      <div class="row"><button class="primary" id="make">Make licence</button><span class="err" id="makeErr" role="alert"></span></div>
+    </div>
+
+    <div class="card result" id="result" hidden>
+      <h2 class="ok">Licence ready</h2>
+      <p id="resSummary"></p>
+      <textarea id="resText" rows="6" readonly spellcheck="false" aria-label="Licence"></textarea>
+      <div class="row wrap">
+        <button class="primary" id="copy">Copy licence</button>
+        <button id="save">Save as file…</button>
+        <button id="mail">E-mail to customer</button>
+        <button id="folder">Open issued folder</button>
+      </div>
+      <p class="hint">The customer pastes the licence in Settings › Licence and presses Activate (or loads the file). A copy is kept in the issued folder.</p>
+    </div>
+    <div class="card empty" id="howto">
+      <h2>How it works</h2>
+      <ol>
+        <li>The customer orders by e-mail with their request code.</li>
+        <li>When the payment is in, paste the code here, pick the plan and press <b>Make licence</b>.</li>
+        <li>Send the licence back: copy it into your reply, or attach the file.</li>
+      </ol>
+      <p class="hint">Each licence works on the one computer in its request code and covers every update of its version (1.x).</p>
+    </div>
+  </section>
+
+  <!-- Move -->
+  <section data-panel="move" hidden>
+    <div class="card narrow">
+      <h2>Free the old computer</h2>
+      <p class="hint">On the old computer the customer chooses <b>Remove from this computer</b> and sends the release code. Paste it here, then make a licence for the new computer’s request code with “Add to an existing licence”.</p>
+      <textarea id="rel" rows="3" placeholder="CDREL1.…" spellcheck="false" aria-label="Release code"></textarea>
+      <div class="row"><button class="primary" id="release">Free this seat</button><span class="err" id="relErr" role="alert"></span></div>
+      <p class="ok" id="relOk" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- Check -->
+  <section data-panel="check" hidden>
+    <div class="card narrow">
+      <h2>Check a licence</h2>
+      <p class="hint">See what a licence says and whether it was made with CueDeck’s key.</p>
+      <textarea id="chk" rows="4" placeholder="CDLIC1.…" spellcheck="false" aria-label="Licence to check"></textarea>
+      <div class="row"><button class="primary" id="check">Check</button><button id="openLic">Open a licence file…</button><span class="err" id="chkErr" role="alert"></span></div>
+      <dl class="facts" id="chkOut"></dl>
+    </div>
+  </section>
+
+  <!-- Issued -->
+  <section data-panel="issued" hidden>
+    <div class="card">
+      <div class="row between"><h2>Issued licences</h2><div class="row"><input id="filter" placeholder="Search name, licence or computer" aria-label="Search"><button id="folder2">Open issued folder</button></div></div>
+      <div class="tablewrap"><table><thead><tr><th>Licence</th><th>Plan</th><th>Licensed to</th><th>Computers</th><th>Version</th><th>Note</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p class="hint" id="noRows" hidden>No licences yet.</p>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="maker.js"></script>
+</body>
+</html>

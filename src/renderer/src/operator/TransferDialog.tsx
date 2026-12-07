@@ -221,7 +221,7 @@ export function TransferDialog() {
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-ink">Sample content</h3>
           <div><button className={btn} disabled={busy} onClick={() => void addSample()}>Add sample songs and a demo service</button></div>
-          <p>Three original songs, a sample Sunday service and a template. Safe to run again; nothing is overwritten.</p>
+          <p>Three original songs, a sample service and a template. Safe to run again; nothing is overwritten.</p>
         </section>
         {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-ok' : 'text-live'}>{msg.text}</p>}
         <div className="flex justify-end"><button className={primary} onClick={() => setDialog(null)}>Close</button></div>

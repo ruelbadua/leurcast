@@ -59,8 +59,10 @@ Everything I do`
 
 export type SamplePlaylistItem = { type: 'song'; title: string } | { type: 'slide'; title: string; text: string }
 
-export const SAMPLE_SERVICE_NAME = 'Sample Sunday service'
-export const SAMPLE_TEMPLATE_NAME = 'Standard Sunday order (template)'
+export const SAMPLE_SERVICE_NAME = 'Sample Service'
+export const SAMPLE_TEMPLATE_NAME = 'Standard Service order (template)'
+/** Round 46: the names the samples had before ("Sunday" became "Service"), so adding the samples again never doubles them. */
+export const SAMPLE_OLD_NAMES: Record<string, string> = { [SAMPLE_SERVICE_NAME]: 'Sample Sunday service', [SAMPLE_TEMPLATE_NAME]: 'Standard Sunday order (template)' }
 
 export const SAMPLE_SERVICE: SamplePlaylistItem[] = [
   { type: 'slide', title: 'Welcome', text: 'Welcome\nWe are glad you are here' },

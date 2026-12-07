@@ -18,7 +18,7 @@ const STATE_ICON: Record<State, ReactNode> = {
 }
 
 /**
- * The first-run checklist: the five things to check before the first Sunday (screens, stream, sound, chat, backup).
+ * The first-run checklist: the five things to check before the first service (screens, stream, sound, chat, backup).
  * Each line reads the real state (displays found, a stream key saved, the chosen speakers, the chat channel) and
  * has one button to the place where it is set. It opens once after the tour, and is always in Help.
  */

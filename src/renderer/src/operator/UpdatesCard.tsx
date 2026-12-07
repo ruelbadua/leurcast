@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Download, RefreshCw, RotateCw, Sparkles } from 'lucide-react'
-import { DEFAULT_UPDATES, describeUpdate, initialUpdateState, parseRepo, type UpdateState } from '@shared/updates'
+import { DEFAULT_UPDATES, UPDATE_REPO, describeUpdate, initialUpdateState, parseRepo, type UpdateState } from '@shared/updates'
 import { Card, Row, Toggle } from './settingsUi'
 import { confirmAsk } from './confirm'
 import { useOperator } from './store'
@@ -50,7 +50,7 @@ export function UpdatesCard() {
     await window.api.updates.install()
   }
   return (
-    <Card title="Updates">
+    <Card title="Updates" anchor="updates">
       <div className="flex items-start gap-3 rounded-lg border border-line bg-raised/40 p-3" role="status" aria-live="polite">
         <Sparkles size={18} aria-hidden className={st.status === 'ready' || st.status === 'available' ? 'text-ok' : 'text-muted'} />
         <div className="min-w-0 flex-1">
@@ -62,8 +62,8 @@ export function UpdatesCard() {
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-1.5">
-          {st.status === 'ready' ? <button className={`${secondary} border-ok text-ok`} onClick={() => void restart()}><RotateCw size={14} aria-hidden /> Restart and update</button>
-            : st.status === 'available' ? <button className="flex items-center gap-1.5 rounded-lg bg-preview px-3 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-update-now onClick={() => updateNow(st)}><Download size={14} aria-hidden /> Update now</button>
+          {st.status === 'ready' ? <button className={`${secondary} border-ok text-ok`} data-anchor-focus onClick={() => void restart()}><RotateCw size={14} aria-hidden /> Restart and update</button>
+            : st.status === 'available' ? <button className="flex items-center gap-1.5 rounded-lg bg-preview px-3 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-update-now data-anchor-focus onClick={() => updateNow(st)}><Download size={14} aria-hidden /> Update now</button>
             : st.status === 'downloading' ? <button className={`${secondary} border-preview text-preview tabular-nums`} disabled data-update-now><Download size={14} aria-hidden /> Updating… {Math.round(st.percent)}%</button>
             : <button className={secondary} disabled={busy || st.status === 'unsupported'} onClick={() => void window.api.updates.check()}><RefreshCw size={14} aria-hidden className={st.status === 'checking' ? 'animate-spin' : ''} /> Check now</button>}
         </div>
@@ -71,17 +71,17 @@ export function UpdatesCard() {
       <Row label="Update automatically" hint="Checks when CueDeck starts and every 6 hours, downloads in the background, and installs when you close CueDeck. It never restarts by itself during a service.">
         <Toggle on={u.auto} label="Update automatically" onChange={(v) => void saveSetting('updates', { ...u, auto: v })} />
       </Row>
-      <Row label="Test versions" hint="Also take pre-releases (for trying new features before a Sunday).">
+      <Row label="Test versions" hint="Also take pre-releases (for trying new features before a service).">
         <Toggle on={u.prerelease} label="Take test versions" onChange={(v) => void saveSetting('updates', { ...u, prerelease: v })} />
       </Row>
-      <Row label="GitHub repository" hint="Where the releases are published, as owner/name or its github.com address. Leave empty to use the one the installer was built from.">
+      <Row label="GitHub repository" hint={`Where the releases are published, as owner/name or its github.com address. Leave empty for the official CueDeck releases (${UPDATE_REPO}).`}>
         <div className="flex items-center gap-1.5">
-          <input aria-label="Update repository" placeholder="owner/name" spellCheck={false} value={repo} onChange={(e) => setRepo(e.target.value)} className={`${field} w-56 ${parsed === null ? 'border-live' : ''}`}
+          <input aria-label="Update repository" placeholder={UPDATE_REPO} spellCheck={false} value={repo} onChange={(e) => setRepo(e.target.value)} className={`${field} w-56 ${parsed === null ? 'border-live' : ''}`}
             onKeyDown={(e) => { if (e.key === 'Enter' && parsed !== null) void saveSetting('updates', { ...u, repo: parsed }) }} />
           <button className={secondary} disabled={parsed === null || parsed === u.repo} onClick={() => { if (parsed !== null) void saveSetting('updates', { ...u, repo: parsed }) }}>Save</button>
         </div>
       </Row>
-      {parsed === null && <span role="alert" className="text-live">Write the repository as owner/name, for example my-church/shepherd.</span>}
+      {parsed === null && <span role="alert" className="text-live">Write the repository as owner/name, for example ruelbadua/cuedeck-releases, or leave it empty.</span>}
     </Card>
   )
 }
@@ -94,7 +94,7 @@ export function UpdateNotice() {
     if (st.status === 'ready' && installWhenReady) { installWhenReady = false; void installNow(); return }
     if (st.status === 'ready' && st.version && told !== st.version) {
       setTold(st.version)
-      useOperator.getState().showInfo(`CueDeck ${st.version} is ready. It installs when you close the app (or Settings › General › Restart and update).`)
+      useOperator.getState().showInfo(`CueDeck ${st.version} is ready. It installs when you close the app (or Settings › Application › Updates › Restart and update).`)
     }
   }, [st.status, st.version, told])
   return null

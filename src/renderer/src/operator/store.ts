@@ -20,7 +20,7 @@ import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
 /** unsaved: an edit is waiting for its save; saving: it is being written now. */
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error'
-export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | null
+export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | 'support' | null
 export type Mode = 'scratch' | 'songs' | 'playlists' | 'recent' | 'media' | 'themes' | 'bible' | 'presentations' | 'show' | 'control'
 export type WorkTab = 'slides' | 'lyrics'
 type SongMeta = Pick<SongInput, 'title' | 'author' | 'copyright' | 'licenseInfo' | 'ccliNumber' | 'language' | 'tags' | 'key' | 'stageKey' | 'chordMode' | 'background' | 'backgroundMedia' | 'format' | 'arrangements'>
@@ -130,6 +130,8 @@ interface OperatorState {
   deleteSongsById: (ids: number[]) => Promise<void>
   restoreSongById: (id: number) => Promise<void>
   restoreSong: () => Promise<void>
+  /** Erases a song that is in Trash for good (asks first in the UI). */
+  purgeSongById: (id: number) => Promise<void>
   saveNow: () => Promise<void>
   editSong: (patch: Partial<SongMeta>) => void
   /** Rewrites the text of every slide in the open song (and optionally its details) as one undoable step: used by the chord settings to transpose or convert. */
@@ -172,6 +174,8 @@ interface OperatorState {
   /** One background for several service items at once (songs, presentations, Scripture and text slides; media items are skipped). */
   setItemsBackground: (itemIds: number[], media: BackgroundMedia | null) => Promise<void>
   restorePlaylist: () => Promise<void>
+  /** Erases the open deleted playlist for good (asks first in the UI). */
+  purgePlaylist: () => Promise<void>
   addSongItem: (songId: number) => Promise<void>
   addSlideItem: (v: { title: string; text: string; background: string; media?: BackgroundMedia | null }) => Promise<void>
   /** A countdown in the service: going live with it starts the countdown screen with this timing. `playlistId`: another service than the open one. */
@@ -499,6 +503,7 @@ export const useOperator = create<OperatorState>((set, get) => {
     },
     output2: { open: false, mode: 'closed', displayLabel: null, warning: null },
     toggleOutput2: async () => {
+      if (!get().output2.open && !(await (await import('./licenseStore')).requireFeature('secondScreen'))) return
       try { set({ output2: get().output2.open ? await window.api.output2.close() : await window.api.output2.open() }) }
       catch (e) { set({ notice: (e as Error).message }) }
     },
@@ -668,6 +673,14 @@ export const useOperator = create<OperatorState>((set, get) => {
         if (get().song?.id === id) set({ song: null, selectedId: null })
         await get().loadSongs()
         flash('Song restored')
+      } catch (e) { set({ notice: (e as Error).message }) }
+    },
+    purgeSongById: async (id) => {
+      try {
+        const done = await window.api.songs.purge(id)
+        if (get().song?.id === id) set({ song: null, selectedId: null })
+        await get().loadSongs()
+        flash(done ? 'Song deleted permanently' : 'That song is not in Deleted songs')
       } catch (e) { set({ notice: (e as Error).message }) }
     },
     restoreSong: async () => {
@@ -879,6 +892,17 @@ export const useOperator = create<OperatorState>((set, get) => {
         set({ playlistTrash: false })
         await get().loadPlaylists()
         flash(`Restored “${p.name}”`)
+      } catch (e) { set({ notice: (e as Error).message }) }
+    },
+    purgePlaylist: async () => {
+      const p = get().playlist
+      if (!p) return
+      pendingItems.clear()
+      try {
+        const done = await window.api.playlists.purge(p.id)
+        set({ playlist: null, selectedId: null, selectedItemId: null })
+        await get().loadPlaylists()
+        flash(done ? `“${p.name}” deleted permanently` : `“${p.name}” is not in Deleted`)
       } catch (e) { set({ notice: (e as Error).message }) }
     },
     addSongItem: async (songId) => {

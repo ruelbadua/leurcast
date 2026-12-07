@@ -225,7 +225,7 @@ export function updatePlaylist(db: SqlDb, id: number, m: PlaylistMeta): Playlist
   return must(db, id)
 }
 
-/** Copies a playlist with all items and operator notes. Used for "copy last Sunday", templates, and services from templates. */
+/** Copies a playlist with all items and operator notes. Used for "copy the last service", templates, and services from templates. */
 export function duplicatePlaylist(db: SqlDb, id: number, opts: { name?: string; asTemplate?: boolean } = {}): PlaylistFull {
   const src = db.prepare('SELECT * FROM playlists WHERE id = ?').get(id) as PlaylistRow | undefined
   if (!src) throw new Error('That playlist no longer exists.')
@@ -251,6 +251,10 @@ export function deletePlaylist(db: SqlDb, id: number): void {
 }
 export function restorePlaylist(db: SqlDb, id: number): void {
   db.prepare('UPDATE playlists SET deleted_at = NULL WHERE id = ?').run(id)
+}
+/** Erases a playlist that is already in Deleted (its items and sermon notes go with it). Returns false if it was not in Deleted. */
+export function purgePlaylist(db: SqlDb, id: number): boolean {
+  return db.prepare('DELETE FROM playlists WHERE id = ? AND deleted_at IS NOT NULL').run(id).changes > 0
 }
 
 export function addItem(db: SqlDb, playlistId: number, item: NewItem, atIndex?: number): PlaylistFull {

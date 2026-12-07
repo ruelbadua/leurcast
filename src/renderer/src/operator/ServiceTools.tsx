@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { openSettingsAt } from './SettingsDialog'
 import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCopy, Download, FolderOpen, History, Printer, X } from 'lucide-react'
 import { localDay, periodBack, type UsageReport } from '@shared/ccli'
 import { DEFAULT_RUN_SHEET, playedKey, type RunSheetOptions } from '@shared/runSheet'
@@ -20,7 +21,7 @@ const PRESETS = [
 
 /** Songs projected in a period, ready to copy into the CCLI reporting site or save as a spreadsheet. */
 export function CcliReportDialog() {
-  const { settings, setDialog, setNotice, showInfo } = useOperator()
+  const { settings, setNotice, showInfo } = useOperator()
   const [preset, setPreset] = useState<(typeof PRESETS)[number]['id']>('6m')
   const [range, setRange] = useState(() => periodBack(new Date(), 6))
   const [report, setReport] = useState<UsageReport | null>(null)
@@ -50,7 +51,7 @@ export function CcliReportDialog() {
       <div className="flex flex-col gap-4 text-sm">
         <p className="text-xs text-muted">
           Each song counts once per day it is shown on the audience screen. Rehearsals are never counted.
-          {license ? <> Your CCLI License is <b className="text-ink">#{license}</b>.</> : <> Add your CCLI License number in <button className="underline" onClick={() => setDialog('settings')}>Settings → Song credits &amp; CCLI</button>.</>}
+          {license ? <> Your CCLI License is <b className="text-ink">#{license}</b>.</> : <> Add your CCLI License number in <button className="underline" onClick={() => openSettingsAt('ccli')}>Settings → Song credits &amp; CCLI</button>.</>}
         </p>
         {!settings.ccli.recordUsage && (
           <div role="alert" className="flex items-center gap-2 rounded-lg border border-warn bg-warn/10 px-3 py-2 text-xs text-warn">

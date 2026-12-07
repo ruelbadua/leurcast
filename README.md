@@ -705,6 +705,48 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 50: Licence tab, website links, GCash
+
+- **Settings › Licence** is its own tab (moved out of Application). Every link to it (Pro/Studio prompts, Help menu, Support dialog) opens it.
+- **Get Pro or Studio licence** on the Licence tab opens **https://cuedeck.badua.uk/** (becomes *Get a Studio licence* on Pro; hidden on Studio). The order step links there too.
+- **About**: *Developer* shows **Ruel Badua** as a link to **https://ruel.badua.uk/**; *Website* opens **https://cuedeck.badua.uk/**. Main opens only these two sites and the developer's e-mail (`src/shared/contact.ts`, `app:contact`).
+- **Support this project**: PayPal removed. It shows the developer's **GCash QR code**, bundled from `src/renderer/src/assets/gcash-qr.png` (or `.jpg`/`.webp`). Without that file it offers e-mail for the GCash details; drop the image in and build to show it. The developer's InstaPay QR (works with GCash, Maya and bank apps) is now bundled.
+
+## Round 49: signing key IDs, Licence Maker for Windows
+
+- **Why a licence can show "Genuine" in the Licence Maker but be refused by CueDeck**: CueDeck accepts licences signed with the key it was *built* with (`src/main/licenseKey.ts`). Making a new key (Licence Maker's *Make a new key…* or `npm run license -- keygen`) changes that file, but copies of CueDeck already built or installed still accept only the old key. The Licence Maker compared against the project file, so it said "genuine".
+- **Key IDs** (`K-XXXX-XXXX`, SHA-256 of the public key): the Licence card shows the one this copy of CueDeck accepts; the Licence Maker shows its key and CueDeck's; each new licence records its key (`kid`). A refused licence now names both keys.
+- **Licence Maker**: *Make a new key…* only from the project (never in the packaged app), with a warning that CueDeck must be rebuilt; the Check tab shows the licence's signing key.
+- **Windows app**: `npm run license-maker:dist` makes `dist-licence-maker/CueDeck Licence Maker <version>.exe`, a portable app (no install), plus an installer when built on Windows. It carries only CueDeck's public key; the private key stays in the folder chosen in the app (default `Documents\CueDeck Licences`). Build it on Windows for the CueDeck icon on the .exe.
+- Fixed: the Licence Maker core could not read a key's ID from a public key object (`tools/licenseCore.mjs`).
+
+## Round 48: ordering, Support this project, Licence Maker
+
+- **Ordering** (`src/shared/contact.ts`): prices Pro **$20** (regular $25) and Studio **$25** (regular $30). The Licence card's step 2 picks the plan and opens an order e-mail to the developer (mail app or Gmail) with the plan, price and request code filled in. Main builds every link itself (`app:contact`), so only the developer's address and PayPal can be opened.
+- **Support this project**: a dialog from the Help menu, About and the Licence card. Amounts $5–$50 or any other; *Send with PayPal* opens PayPal's page for the developer's address with the amount; *E-mail* / *Gmail* ask for other ways (bank, GCash).
+- **Licence Maker** (`npm run license-maker`, `tools/license-maker/`): a small desktop app for the issuer, in CueDeck's colours. Paste a request code, pick Pro or Studio, make the licence, copy/save/e-mail it; free a seat from a release code and move a licence to a new computer; check any licence; list everything issued with notes. It shows whether the signing key matches CueDeck's. It shares `tools/licenseCore.mjs` with `npm run license`.
+- Tests: `tests/round48.test.ts`.
+
+## Round 47: licensing (Free, Pro, Studio)
+
+- **Plans** (`src/shared/license.ts`): Free runs a whole service; **Pro** adds a second audience screen, stock media, macros/looks/MIDI/scheduled actions, remote users with roles, the motion loop editor and all countdown designs; **Studio** adds built-in streaming and PTZ. One-time licences per major version; 30-day trial with every feature on first run; term licences get 14 days of grace.
+- **Licences** are `CDLIC1.<payload>.<Ed25519 signature>`, made for one computer's Hardware ID and checked offline at start and hourly (`src/main/license.ts`, public key in `src/main/licenseKey.ts`). A clock turned back does not restart the trial.
+- **Enforced in the main process**: Screen 2, stock search/save, macros and looks, PTZ (also from macros and the phone), stream start, and remote-user logins. The operator asks first for MIDI, scheduled actions, the motion loop editor and countdown designs, with *See licence options* opening the Licence card.
+- **Settings › Application › Licence**: status, Hardware ID, request code, paste/load a licence, remove with a release code, and the plan comparison.
+- **Issuing tool** (not shipped): `npm run license -- keygen | issue --request CDREQ1… --plan pro|studio --name "…" | release CDREL1… | verify | list`. The private key and ledger stay in the git-ignored `keys/` folder. Keep the key backed up and secret.
+- Plan and design: `docs/FEATURES-AND-LICENSING.md`. Tests: `tests/round47.test.ts`.
+
+## Round 46: delete permanently, smart navigation, update source, Service naming, Free/Pro plan
+
+1. **Delete permanently** (`purgeSong`/`purgePlaylist`/`purgePresentation` in the repos, IPC `songs:purge`, `playlists:purge`, `presentations:purge`, preload `purge(id)`, store `purgeSongById`/`purgePlaylist`, presentation store `purge`): a button beside every Restore (song editor, each deleted song row, deleted service, deleted presentation, deleted media file in the detail panel and its right-click menu; the media multi-select button is now called the same). Each asks first (`confirmAsk` with `danger`). The repos only erase rows that are already deleted (`deleted_at IS NOT NULL`), never built-in presentations; foreign keys cascade sections, slides, items and sermon notes. CCLI usage rows are kept. Media files still in use stay in Deleted, as before.
+2. **Update source** (`UPDATE_REPO = 'ruelbadua/cuedeck-releases'`, `updateSource()` in `shared/updates.ts`; `updater.ts` always sets the feed; `electron-builder.yml` `publish`; migration `013_update_source.sql`): checks, downloads and version detection read that repository's GitHub Releases. A repository saved in Settings before this version is cleared once (empty = the official releases); another repository can still be set afterwards. The Project page / Report a problem links use it too.
+3. **Smart navigation** (`operator/jumpTo.ts`, `openSettingsAt(section, anchor?)`, `settingsUi.tsx` `Card`): every titled Settings card is a link target named after its title, and every settings part has `section-<id>`. Links scroll the target to the top of the page, flash it and focus its first button. The **Update ready / Update available** link opens Settings › Application › Updates with *Restart and update* / *Update now* focused. The gear's *Application and updates…*, Help › *What's new*, the performance meter (Performance), *Choose buttons…* (Screen layout), *Display settings…* and the two *Song credits & CCLI* links now go to their exact section rather than the page's top (or, for the CCLI links, General).
+4. **Splash**: *Developed by Ruel Badua*. The words are outlined in Poppins Light 19 px with the same 5.2 px letter spacing (identical glyph paths to the old ones, generated with fontTools), and the line is re-centred under the logo.
+5. **Service, not Sunday**: built-in names and texts (sample service "Sample Service", template "Standard Service order (template)", sample event "Worship service", new playlist "Service", new scheduled stream "Weekly service", the event placeholder, the scheduler button, the updates hint, the setup checklist and help texts). Adding the samples again does not double the old "Sunday" samples. Your own services, songs and settings are not changed. Weekday names (Sunday … Saturday) stay as they are.
+6. **Plan**: `docs/FEATURES-AND-LICENSING.md` has the complete feature inventory, a proposed Free/Pro split, and the licensing design (Ed25519-signed licence certificates, online and offline activation, device limits, expiry with grace, renewal, deactivation, and how it fits the main process). Nothing is gated yet.
+
+Tests: `tests/round46.test.ts`. Checked in the browser: the Update ready link lands on the Updates card with Restart and update focused, and Delete permanently on a deleted song asks first and then erases it.
+
 ## Round 45: text directions, right-click Add to, new splash
 
 1. **Text direction** (`TextFormat.orient`; `format.ts` `TEXT_ORIENTS`, `orientCss`, `orientRotation`, `isVerticalOrient`; `OutputView.tsx` `FormattedText`; `InlineTextEditor.tsx`; `pages.ts` `xStyle`/`orientBox`): Automatic, Left to right, Right to left, Top to bottom, Bottom to top, Stacked, Vertical text, Angle counterclockwise/clockwise (±45°), Rotate text up/down. Left/right to left now force the order with `unicode-bidi: bidi-override`, so they visibly work for any script (Round 44's `plaintext` did nothing to English text, which is why Left to right seemed broken). Vertical directions run along the box height and sit in its middle; 45° text is drawn at 72 % width so it stays in its box. Round 44's `dir`/`vertical` are still read. `parseFormatPatch` skips cleared (undefined) fields.
@@ -835,5 +877,3 @@ Checked in the browser: the grip hit-test and drag, the start line and automatic
 9. **Prepare / Service modes** (`ui.serviceMode`, remembered): Service hides the Add row, slide edit/background/colour/send/move, song editing and Lines per slide, the presentation's inline editor and properties, the service order's drag, menu and Delete key, and Undo/Redo; going live, End Live, Black, screens, stream, timers, chat and stage layouts work as usual.
 
 Checked in the browser on every point (`r38` run: the counts and menus listed in the summary), 944 tests passing.
-#   c u e d e c k - r e l e a s e s  
- 

@@ -1,4 +1,7 @@
 import { Check, RotateCcw } from 'lucide-react'
+import { FREE_COUNTDOWN_DESIGNS } from '@shared/license'
+import { requireFeature, useCan } from './licenseStore'
+import { ProMark } from './LicenseCard'
 import { COUNTDOWN_DESIGNS, countdownDesign, DESIGN_LENGTHS, type DesignLook } from '@shared/countdownDesigns'
 import type { CountdownScreen } from '@shared/types'
 import { ColorInput, ed } from './EditorShell'
@@ -10,6 +13,9 @@ export const designThumbUrl = (id: string): string => `media://countdown/thumbs/
  * and words can be changed at any time; "Plain" goes back to the countdown made from the Text, Design and Background tabs.
  */
 export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p: Partial<CountdownScreen>) => void }) {
+  const allDesigns = useCan('countdownDesigns')
+  // Round 47: Free has the first three designs; the others carry a Pro mark and ask before use.
+  const locked = (id: string | null): boolean => !allDesigns && id !== null && COUNTDOWN_DESIGNS.findIndex((d) => d.id === id) >= FREE_COUNTDOWN_DESIGNS
   const current = countdownDesign(cd.design)
   const look: DesignLook = cd.designLook ?? {}
   const setLook = (p: DesignLook) => set({ designLook: { ...look, ...p } })
@@ -17,11 +23,11 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
     const on = (cd.design ?? null) === id
     return (
       <button key={id ?? 'plain'} role="radio" aria-checked={on} aria-label={id ? `${name} countdown template` : 'Plain countdown, no template'}
-        onClick={() => set(id ? { design: id, designLook: id === cd.design ? cd.designLook : undefined } : { design: null })}
+        onClick={async () => { if (locked(id) && !(await requireFeature('countdownDesigns'))) return; set(id ? { design: id, designLook: id === cd.design ? cd.designLook : undefined } : { design: null }) }}
         className={`group relative flex flex-col gap-1 rounded-xl border p-1.5 text-left ${on ? 'border-preview bg-preview/10' : 'border-line bg-base hover:border-muted'}`}>
         {id ? <img src={designThumbUrl(id)} alt="" loading="lazy" className="aspect-video w-full rounded-lg bg-black object-cover" />
           : <span className="flex aspect-video w-full items-center justify-center rounded-lg bg-black text-lg font-semibold text-white/80">5:00</span>}
-        <span className="flex items-center gap-1 px-0.5 text-xs text-ink">{on && <Check size={12} aria-hidden className="text-preview" />}{name}</span>
+        <span className="flex items-center gap-1 px-0.5 text-xs text-ink">{on && <Check size={12} aria-hidden className="text-preview" />}{name}{locked(id) && <ProMark />}</span>
       </button>
     )
   }

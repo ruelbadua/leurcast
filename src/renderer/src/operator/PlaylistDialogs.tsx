@@ -27,7 +27,7 @@ const today = () => {
 
 export function NewPlaylistDialog() {
   const { setDialog, createPlaylist } = useOperator()
-  const [name, setName] = useState('Sunday service')
+  const [name, setName] = useState('Service')
   const [eventName, setEventName] = useState('')
   const [date, setDate] = useState(today())
   const [isTemplate, setIsTemplate] = useState(false)

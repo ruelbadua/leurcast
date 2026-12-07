@@ -49,7 +49,7 @@ export const useControl = create<ControlStore>((set) => ({
     set({ audio, stream, keyInfo, record, defaultRecordFolder })
   },
   audioRequest: async (r) => { try { await window.api.audio.request(r) } catch (e) { notice(e) } },
-  streamStart: async () => { try { await window.api.stream.start() } catch (e) { notice(e) } },
+  streamStart: async () => { if (!(await (await import('./licenseStore')).requireFeature('stream'))) return; try { await window.api.stream.start() } catch (e) { notice(e) } },
   streamStop: async () => { try { await window.api.stream.stop() } catch (e) { notice(e) } },
   recordStart: async () => { try { await window.api.record.start() } catch (e) { notice(e) } },
   recordStop: async () => { try { await window.api.record.stop() } catch (e) { notice(e) } },

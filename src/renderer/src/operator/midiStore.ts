@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { can, needsMessage } from '@shared/license'
+import { useLicense } from './licenseStore'
 import { create } from 'zustand'
 import { MidiEdge, parseMidi, triggersFor, type MidiAction, type MidiPress } from '@shared/midi'
 import { useOperator } from './store'
@@ -17,6 +19,14 @@ export const useMidi = create<MidiState>((set) => ({
 }))
 
 /** Runs one MIDI action exactly as the matching button in the window would. */
+let toldMidi = false
+/** Round 47: MIDI control is part of Pro; the first press without it says so once. */
+function canAutomate(): boolean {
+  const l = useLicense.getState()
+  if (!l.loaded || can(l.state, 'automation')) return true
+  if (!toldMidi) { toldMidi = true; useOperator.getState().setNotice(needsMessage('automation')) }
+  return false
+}
 export function runMidiAction(a: MidiAction): void {
   const s = useOperator.getState()
   switch (a.type) {
@@ -56,7 +66,9 @@ function onMessage(input: string, e: MIDIMessageEvent): void {
   if (learn) { learn(input, press); useMidi.setState({ learning: null }); return }
   const midi = useOperator.getState().settings.midi
   if (!midi.enabled) return
-  for (const t of triggersFor(midi.triggers, input, press)) runMidiAction(t.action)
+  const fired = triggersFor(midi.triggers, input, press)
+  if (fired.length && !canAutomate()) return
+  for (const t of fired) runMidiAction(t.action)
 }
 
 function attach(a: MIDIAccess): void {

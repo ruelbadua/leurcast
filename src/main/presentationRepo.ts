@@ -127,6 +127,10 @@ export function deletePresentation(db: SqlDb, id: number): void {
   db.prepare('UPDATE presentations SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').run(now(), id)
 }
 export const restorePresentation = (db: SqlDb, id: number): void => { db.prepare('UPDATE presentations SET deleted_at = NULL WHERE id = ?').run(id) }
+/** Erases a presentation that is already in Deleted (its slides go with it). Built-in templates are never erased. */
+export function purgePresentation(db: SqlDb, id: number): boolean {
+  return db.prepare('DELETE FROM presentations WHERE id = ? AND deleted_at IS NOT NULL AND builtin = 0').run(id).changes > 0
+}
 
 /** Adds any missing built-in templates. Safe to run on every start. */
 export function ensureBuiltInTemplates(db: SqlDb): number {

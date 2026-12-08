@@ -668,10 +668,11 @@ function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void
             <button className={btn} onClick={async () => { if (await confirmAsk('Make a new key? Every Stream Deck button and script using the old key stops working until it gets the new one.')) setInfo(await window.api.network.regenerateControlKey()) }}>New key</button>
           </div>
           {base ? <CopyRow label="API address" url={base} /> : <p className="text-xs text-muted">Starting…</p>}
+          {base && <p className="text-xs text-muted" data-control-live>Live buttons: <code className="text-ink">{base.replace(/^http/, 'ws')}ws</code> · {info.live ? `${info.live} connected now` : 'nothing connected'}</p>}
           <details className="text-xs text-muted">
             <summary className="cursor-pointer text-ink">How to set up a button</summary>
             <ol className="mt-1 list-decimal pl-5">
-              <li>In Companion add a <b className="text-ink">Generic HTTP</b> connection (or use a Stream Deck “Website”/“API request” action).</li>
+              <li>In Companion add the <b className="text-ink">CueDeck</b> connection (from <code>tools/companion-module</code>; buttons light up as things change), or a <b className="text-ink">Generic HTTP</b> connection, or a Stream Deck “Website”/“API request” action.</li>
               <li>Send the key in the header <code>Authorization: Bearer &lt;key&gt;</code> (or <code>X-CueDeck-Key</code>). A device that can only open a link may add <code>?key=&lt;key&gt;</code> instead.</li>
               <li>Point a button at one of these addresses after <code>{base ?? 'http://<this computer>:<port>/api/v1/'}</code>:</li>
             </ol>
@@ -679,6 +680,7 @@ function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void
               <tbody>{CONTROL_EXAMPLES.map((x) => <tr key={x.path}><td className="py-0.5 pr-2"><code className="text-ink">do/{x.path}</code></td><td>{x.what}</td></tr>)}</tbody>
             </table>
             <p className="mt-1"><code className="text-ink">GET status</code> answers what is live, the stream and recording, and the ids of macros, timers, props and stage layouts, for button labels and colours. <code className="text-ink">POST command</code> takes the same JSON as the phone remote, e.g. <code>{'{"type":"black","state":"toggle"}'}</code>.</p>
+            <p className="mt-1"><code className="text-ink">ws</code> (WebSocket) and <code className="text-ink">GET events</code> (server-sent events) send the status again the moment it changes, so buttons light up at once. On the WebSocket, send <code>{'{"type":"do","id":"1","path":"black/toggle"}'}</code> and the answer carries the same id.</p>
           </details>
           <p className="text-xs text-muted">Anyone on this network with the key can run the screens, so keep it like a password. Wrong keys are slowed down. Starting the stream or a recording also needs “Let the phone remote (and the Control API) start and stop…” above.</p>
         </>

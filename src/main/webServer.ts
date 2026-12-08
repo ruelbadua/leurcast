@@ -2,7 +2,7 @@ import type { RemoteDesign } from '../shared/remoteDesign'
 import { randomBytes } from 'node:crypto'
 import { createReadStream, statSync } from 'node:fs'
 import http from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { Socket, type AddressInfo } from 'node:net'
 import { transitionAnimations } from '../shared/animation'
 import type { BrowserOutput } from '../shared/browserOutput'
 import { parseQuickRequest, type ChatMessage, type QuickRequest } from '../shared/chat'
@@ -13,7 +13,9 @@ import { RemoteAuth, safeEqual } from './remoteAuth'
 import { ALL_PERMISSIONS, commandPermission, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
 import { appManifest, outputPage, remotePage, stagePage } from './web/pages'
 import { APP_ICON_PNG, NOSLEEP_MP4 } from './web/keepAwake'
-import { commandFromPath, controlKeyFrom, controlStatus, doSegments, KeyGuard } from '../shared/controlApi'
+import { commandFromPath, controlKeyFrom, controlStatus, doSegments, KeyGuard, MAX_CONTROL_LIVE_CLIENTS, parseControlMessage } from '../shared/controlApi'
+import type { Duplex } from 'node:stream'
+import { acceptKey, ControlSocket } from './controlSocket'
 
 export interface MediaFile { path: string; mime: string }
 
@@ -86,12 +88,16 @@ export class WebServer {
   private keepAlive: ReturnType<typeof setInterval> | null = null
   status: WebServerStatus = { running: false, host: '127.0.0.1', port: 0, error: null }
   private keyGuard = new KeyGuard()
+  /** Round 54: Control API clients kept up to date: WebSockets, and event streams (with the key each came in with). */
+  private controlWs = new Map<ControlSocket, string>()
+  private controlSse = new Map<http.ServerResponse, { key: string; last: string }>()
 
   constructor(private deps: WebServerDeps) {}
 
   async start(host: string, port: number): Promise<WebServerStatus> {
     await this.stop()
     const server = http.createServer((req, res) => { void this.handle(req, res).catch(() => this.fail(res, 500, 'Something went wrong.')) })
+    server.on('upgrade', (req, socket, head) => { try { this.upgrade(req, socket, head) } catch { socket.destroy() } })
     server.requestTimeout = 30_000
     server.headersTimeout = 10_000
     server.keepAliveTimeout = 5_000
@@ -104,9 +110,13 @@ export class WebServer {
       server.listen(port, host, () => {
         this.server = server
         this.status = { running: true, host, port: (server.address() as AddressInfo).port, error: null }
-        this.keepAlive = setInterval(() => { for (const c of [...this.sse, ...this.stageSse, ...this.phones.keys()]) c.write(': keep-alive\n\n') }, 15_000)
+        this.keepAlive = setInterval(() => {
+          for (const c of [...this.sse, ...this.stageSse, ...this.phones.keys(), ...this.controlSse.keys()]) c.write(': keep-alive\n\n')
+          // A WebSocket that has not answered for 45 seconds (a sleeping laptop, a pulled cable) is let go.
+          for (const ws of this.controlWs.keys()) { if (Date.now() - ws.lastSeen > 45_000) ws.terminate(); else ws.ping() }
+        }, 15_000)
         // Phones hear about a change within a quarter of a second (Next pressed on the computer, a timer ticking, Black…).
-        this.phoneTicker = setInterval(() => this.pushPhones(), 250)
+        this.phoneTicker = setInterval(() => { this.pushPhones(); this.pushControl() }, 250)
         // Clocks and timers on the stage display change every second even when nothing else does.
         this.stageTicker = setInterval(() => { this.pushStage(); this.tickOutput() }, 1000)
         resolve(this.status)
@@ -121,8 +131,9 @@ export class WebServer {
     this.stageTicker = null
     if (this.phoneTicker) clearInterval(this.phoneTicker)
     this.phoneTicker = null
-    for (const c of [...this.sse, ...this.stageSse, ...this.phones.keys()]) c.end()
-    this.phones.clear()
+    for (const c of [...this.sse, ...this.stageSse, ...this.phones.keys(), ...this.controlSse.keys()]) c.end()
+    for (const ws of this.controlWs.keys()) ws.close(1001, 'CueDeck web server stopped')
+    this.phones.clear(); this.controlWs.clear(); this.controlSse.clear()
     this.sse.clear(); this.stageSse.clear(); this.phoneOut.clear(); this.lastStage = ''
     const s = this.server
     this.server = null
@@ -279,14 +290,21 @@ export class WebServer {
     if (wait > 0) return this.json(res, 429, { error: 'Too many wrong keys. Try again later.' }, { 'Retry-After': String(Math.ceil(wait / 1000)) })
     if (!safeEqual(controlKeyFrom(req.headers, url.searchParams), key)) { this.keyGuard.failure(client); return this.json(res, 401, { error: 'The Control API key is missing or not right.' }, { 'WWW-Authenticate': 'Bearer realm="CueDeck"' }) }
     this.keyGuard.success(client)
-    const net = this.deps.network()
     const run = async (cmd: RemoteCommand | null): Promise<void> => {
-      if (!cmd) return this.fail(res, 400, 'That command is not allowed.')
-      // The key may do what the main PIN may: the stream and recordings still follow their own switch.
-      if ((cmd.type === 'stream' || cmd.type === 'record') && !net.allowStream) return this.fail(res, 403, 'Starting the stream or a recording remotely is turned off in CueDeck → Phone and OBS.')
-      try { await this.deps.execute(cmd); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
+      const r = await this.controlRun(cmd)
+      return r.ok ? this.json(res, 200, { ok: true }) : this.fail(res, r.status, r.error)
     }
     if ((path === '/api/v1/status' || path === '/api/v1' || path === '/api/v1/') && method !== 'POST') return this.json(res, 200, controlStatus(this.deps.state()))
+    if (path === '/api/v1/events' && method === 'GET') {
+      if (this.controlWs.size + this.controlSse.size >= MAX_CONTROL_LIVE_CLIENTS) return this.fail(res, 503, 'Too many Control API connections.')
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
+      const json = JSON.stringify(controlStatus(this.deps.state()))
+      res.write(`retry: 2000\nevent: status\ndata: ${json}\n\n`)
+      this.controlSse.set(res, { key, last: json })
+      req.on('close', () => this.controlSse.delete(res))
+      return
+    }
+    if (path === '/api/v1/ws') return this.fail(res, 426, 'Open this address as a WebSocket (ws://…/api/v1/ws).')
     if (path === '/api/v1/command' && method === 'POST') {
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Send the command as JSON (Content-Type: application/json).') }
@@ -296,6 +314,69 @@ export class WebServer {
     if (segs && method !== 'HEAD') return run(commandFromPath(segs, url.searchParams))
     return this.fail(res, 404, 'Not found.')
   }
+
+  /** Runs a Control API command: the key may do what the main PIN may; the stream and recordings still follow their own switch. */
+  private async controlRun(cmd: RemoteCommand | null): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+    if (!cmd) return { ok: false, status: 400, error: 'That command is not allowed.' }
+    if ((cmd.type === 'stream' || cmd.type === 'record') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Starting the stream or a recording remotely is turned off in CueDeck → Phone and OBS.' }
+    try { await this.deps.execute(cmd); return { ok: true } } catch (e) { return { ok: false, status: 409, error: e instanceof Error ? e.message : 'Could not do that.' } }
+  }
+
+  /** Round 54: a WebSocket to /api/v1/ws, with the Control API key in a header or in ?key= (browsers cannot add headers). */
+  private upgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer): void {
+    const refuse = (code: number, text: string, extra = ''): void => { socket.end(`HTTP/1.1 ${code} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n${extra}\r\n`) }
+    let url: URL
+    try { url = new URL(req.url ?? '/', 'http://localhost') } catch { return refuse(400, 'Bad Request') }
+    const key = this.deps.controlKey?.() ?? ''
+    if (url.pathname !== '/api/v1/ws' || key === '') return refuse(404, 'Not Found')
+    if ((req.headers.upgrade ?? '').toLowerCase() !== 'websocket' || req.headers['sec-websocket-version'] !== '13') return refuse(400, 'Bad Request')
+    const accept = acceptKey(req.headers['sec-websocket-key'] as string | undefined)
+    if (!accept) return refuse(400, 'Bad Request')
+    const client = req.socket.remoteAddress ?? 'unknown'
+    const wait = this.keyGuard.blocked(client)
+    if (wait > 0) return refuse(429, 'Too Many Requests', `Retry-After: ${Math.ceil(wait / 1000)}\r\n`)
+    if (!safeEqual(controlKeyFrom(req.headers, url.searchParams), key)) { this.keyGuard.failure(client); return refuse(401, 'Unauthorized') }
+    this.keyGuard.success(client)
+    if (this.controlWs.size + this.controlSse.size >= MAX_CONTROL_LIVE_CLIENTS) return refuse(503, 'Service Unavailable')
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`)
+    if (socket instanceof Socket) socket.setNoDelay(true)
+    const ws: ControlSocket = new ControlSocket(socket, (text) => void this.controlMessage(ws, text), () => this.controlWs.delete(ws))
+    this.controlWs.set(ws, key)
+    ws.send(JSON.stringify({ type: 'hello', app: 'CueDeck', api: 1 }))
+    const status = JSON.stringify({ type: 'status', status: controlStatus(this.deps.state()) })
+    ws.lastStatus = status
+    ws.send(status)
+    if (head.length) socket.unshift(head)
+  }
+
+  private async controlMessage(ws: ControlSocket, text: string): Promise<void> {
+    const m = parseControlMessage(text)
+    if (m.kind === 'bad') return ws.send(JSON.stringify({ type: 'result', id: m.id, ok: false, error: m.error }))
+    if (m.kind === 'status') { const s = JSON.stringify({ type: 'status', status: controlStatus(this.deps.state()) }); ws.lastStatus = s; return ws.send(s) }
+    const r = await this.controlRun(m.command)
+    ws.send(JSON.stringify(r.ok ? { type: 'result', id: m.id, ok: true } : { type: 'result', id: m.id, ok: false, error: r.error }))
+    this.pushControl() // the press shows on the buttons at once, not at the next tick
+  }
+
+  /** Sends the Control API status to every live client whose view changed; hangs up on clients whose key is no longer valid. */
+  private pushControl(): void {
+    if (this.controlWs.size === 0 && this.controlSse.size === 0) return
+    const key = this.deps.controlKey?.() ?? ''
+    const status = controlStatus(this.deps.state())
+    const json = JSON.stringify(status)
+    for (const [ws, k] of this.controlWs) {
+      if (k !== key) { ws.close(4001, key === '' ? 'Control API turned off' : 'Control API key changed'); this.controlWs.delete(ws); continue }
+      const msg = `{"type":"status","status":${json}}`
+      if (msg !== ws.lastStatus) { ws.lastStatus = msg; ws.send(msg) }
+    }
+    for (const [res, c] of this.controlSse) {
+      if (c.key !== key) { res.end(); this.controlSse.delete(res); continue }
+      if (json !== c.last) { c.last = json; res.write(`event: status\ndata: ${json}\n\n`) }
+    }
+  }
+
+  /** Round 54: Control API connections open now (Settings shows it). */
+  get controlClients(): number { return this.controlWs.size + this.controlSse.size }
 
   private readBody(req: http.IncomingMessage): Promise<unknown> {
     return new Promise((resolve, reject) => {

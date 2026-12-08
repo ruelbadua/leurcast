@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Stream Deck buttons that light up',
+    items: [
+      'Pro: Stream Deck buttons now light up the moment something changes: black, frozen, stream live, recording, a timer running, a prop showing. CueDeck sends every change over one live connection.',
+      'A CueDeck module for Bitfocus Companion, with ready-made buttons for slides, the screen, the stream, macros, timers, props and stage layouts, and variables such as the section and slide number.',
+      'Every change to CueDeck is now tested by a robot that runs the real app on Windows and Linux: it makes a song, goes live, blacks the screen, searches Help and restarts, before anything is released.'
+    ]
+  },
+  {
     title: 'Safer installs and keys',
     items: [
       'Every Windows build is now installed, checked and uninstalled on a real Windows computer before release, and a copy whose files were changed refuses to start.',

@@ -30,3 +30,15 @@ export function smokeText(r: SmokeReport): string {
   const head = `CueDeck ${r.app.version} smoke test on ${r.app.platform}/${r.app.arch} (Electron ${r.app.electron}, SQLite ${r.app.sqlite}${r.app.packaged ? ', packaged' : ''}): ${r.ok ? 'PASS' : 'FAIL'}`
   return [head, ...r.checks.map((c) => `  ${c.ok ? 'ok  ' : c.required ? 'FAIL' : 'warn'} ${c.name}: ${c.detail}`)].join('\n')
 }
+
+/**
+ * Round 54: `--profile-dir=<absolute folder>` runs CueDeck with a separate library and settings (automated tests in CI, a
+ * training copy next to the real one). Only an absolute path without control characters is used.
+ */
+export function profileTarget(argv: readonly string[]): string | null {
+  const a = argv.find((x) => x.startsWith('--profile-dir='))
+  if (!a) return null
+  const dir = a.slice('--profile-dir='.length).replace(/^"(.*)"$/, '$1')
+  if (/[\u0000-\u001f]/.test(dir) || dir.length > 400) return null
+  return /^(\/|[A-Za-z]:[\\/]|\\\\)/.test(dir) ? dir : null
+}

@@ -195,7 +195,7 @@ export class NetworkManager {
   controlInfo(): ControlInfo {
     const st = this.server.status
     const lan = st.running && st.host === '0.0.0.0'
-    return { on: this.controlOn(), allowed: this.d.controlAllowed?.() ?? false, key: this.d.settings.get('controlKey') ?? '', urls: lan && this.controlOn() ? lanAddresses(this.d.interfaces()).map((a) => `http://${a}:${st.port}/api/v1/`) : [] }
+    return { on: this.controlOn(), allowed: this.d.controlAllowed?.() ?? false, key: this.d.settings.get('controlKey') ?? '', urls: lan && this.controlOn() ? lanAddresses(this.d.interfaces()).map((a) => `http://${a}:${st.port}/api/v1/`) : [], live: this.server.controlClients }
   }
 
   /** Creates the output key and PIN the first time they are needed. */

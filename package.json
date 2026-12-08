@@ -1,7 +1,7 @@
 {
   "name": "worship-presenter",
   "productName": "CueDeck",
-  "version": "0.2.1",
+  "version": "0.1.0",
   "description": "CueDeck: offline worship presentation for churches",
   "main": "./out/main/index.js",
   "author": "Ruel Badua",
@@ -18,7 +18,8 @@
     "release": "npm run build && electron-builder --win nsis --publish always",
     "verify:package": "node scripts/verify-package.mjs",
     "check:package": "node scripts/check-packaged.mjs",
-    "signing": "node scripts/signing.mjs --explain"
+    "signing": "node scripts/signing.mjs --explain",
+    "e2e": "node --test --test-concurrency=1 e2e/app.e2e.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11",
@@ -37,6 +38,7 @@
     "electron-vite": "6.0.0",
     "lucide-react": "1.88.0",
     "pdfjs-dist": "6.5.438",
+    "playwright-core": "^1.63.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "resedit": "^1.7.2",

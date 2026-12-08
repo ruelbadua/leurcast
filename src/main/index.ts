@@ -63,7 +63,7 @@ import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
 import { LicenseManager, registerLicense } from './license'
 import { DEFAULT_UPDATES } from '@shared/updates'
-import { smokeTarget } from '@shared/smokeTest'
+import { profileTarget, smokeTarget } from '@shared/smokeTest'
 import { runSmokeTest } from './smokeTest'
 import { osCrypto, osStoreName } from './osCrypto'
 
@@ -72,6 +72,8 @@ applyGpuChoice() // the graphics card can be turned off in Settings > Performanc
 // Round 53: `--smoke-test=<file.json>` checks this computer (key store, database, licence) and quits; see shared/smokeTest.ts.
 const smokeFile = smokeTarget(process.argv)
 if (smokeFile) app.setPath('userData', join(app.getPath('temp'), 'cuedeck-smoke-profile')) // never the real library
+const profileDir = smokeFile ? null : profileTarget(process.argv)
+if (profileDir) app.setPath('userData', profileDir) // Round 54: a separate library (tests, training); the single-instance lock is per profile
 if (!smokeFile && !app.requestSingleInstanceLock()) app.quit()
 
 process.on('uncaughtException', (e) => log('error', 'uncaughtException', e))

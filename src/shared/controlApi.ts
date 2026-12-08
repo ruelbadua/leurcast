@@ -8,6 +8,9 @@ import { parseRemoteCommand, type RemoteCommand, type RemoteState } from './remo
  *   POST /api/v1/command   {"type":"next"}    any command the phone remote may send (same whitelist)
  *   GET  /api/v1/do/next                      the same as short addresses, for devices that can only open a link
  *
+ *   GET  /api/v1/events                       Round 54: the status as server-sent events, sent again whenever it changes
+ *   WS   /api/v1/ws                           Round 54: a WebSocket: status pushed on every change, commands with replies
+ *
  * The key goes in an "Authorization: Bearer …" or "X-CueDeck-Key" header (or, for simple devices, ?key= in the address).
  * Everything here is pure, so it can be tested; the server is in main/webServer.ts.
  */
@@ -104,7 +107,7 @@ export class KeyGuard {
 }
 
 /** What Settings shows about the Control API. */
-export interface ControlInfo { on: boolean; allowed: boolean; key: string; urls: string[] }
+export interface ControlInfo { on: boolean; allowed: boolean; key: string; urls: string[]; /** Round 54: live connections (WebSocket, events) now */ live?: number }
 
 /** What /api/v1/status answers: enough for button colours and labels, nothing private (no notes, chat or people). */
 export interface ControlStatus {
@@ -152,3 +155,37 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
   { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
   { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' }
 ]
+
+/**
+ * Round 54: what a Control API WebSocket client may send (JSON text):
+ *   {"type":"command","id":"1","command":{"type":"next"}}   any phone-remote command
+ *   {"type":"do","id":"2","path":"black/toggle"}             a short address, as after /api/v1/do/
+ *   {"type":"status"}                                        send the status now
+ * Every reply carries the same id (up to 64 characters), so a button knows which press it answers.
+ */
+export type ControlMessage =
+  | { kind: 'run'; id: string; command: RemoteCommand | null }
+  | { kind: 'status'; id: string }
+  | { kind: 'bad'; id: string; error: string }
+
+export function parseControlMessage(text: string): ControlMessage {
+  let m: unknown
+  try { m = JSON.parse(text) } catch { return { kind: 'bad', id: '', error: 'Send JSON.' } }
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return { kind: 'bad', id: '', error: 'Send a JSON object.' }
+  const o = m as Record<string, unknown>
+  const id = typeof o.id === 'string' ? o.id.slice(0, 64) : typeof o.id === 'number' && Number.isFinite(o.id) ? String(o.id) : ''
+  switch (o.type) {
+    case 'command': return { kind: 'run', id, command: parseRemoteCommand(o.command) }
+    case 'do': {
+      if (typeof o.path !== 'string' || o.path.length > 400) return { kind: 'bad', id, error: 'path must be a short address such as "black/toggle".' }
+      const [path, q = ''] = o.path.replace(/^\/+/, '').split('?', 2)
+      const segs = doSegments(`/api/v1/do/${path}`)
+      return { kind: 'run', id, command: segs ? commandFromPath(segs, new URLSearchParams(q)) : null }
+    }
+    case 'status': return { kind: 'status', id }
+    default: return { kind: 'bad', id, error: 'type must be "command", "do" or "status".' }
+  }
+}
+
+/** Round 54: WebSockets and event streams open at once (each is a lit Stream Deck or a script). */
+export const MAX_CONTROL_LIVE_CLIENTS = 20

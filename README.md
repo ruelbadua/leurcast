@@ -705,6 +705,16 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 54: live Stream Deck feedback, Companion module, end-to-end tests
+
+- **Live Control API feedback (Pro)**: `ws://…/api/v1/ws` (WebSocket, `src/main/controlSocket.ts`: RFC 6455 text frames, ping/pong, close; masked client frames, 16 KB messages, slow readers dropped, 45 s silence timeout) pushes the status on every change (checked four times a second, sent only when different) and runs `{"type":"do"|"command",…}` with replies by id (`parseControlMessage` in `src/shared/controlApi.ts`, same whitelist as the phone). `GET /api/v1/events` sends the status as server-sent events. Key in a header or `?key=`, the same lockout, at most 20 live connections, and every connection is closed (4001) when the key changes or the API is turned off. Settings shows the WebSocket address and how many are connected.
+- **Companion module** (`tools/companion-module`, module API 2.1, Companion 5.0+): actions for slides, items, black, freeze, clear, overlays, macros, timers, messages, props, stage layouts, audio, Bible passages, stream and recording; boolean feedbacks; variables (title, section, position, words, stream, timers); presets per macro, timer, prop and layout; reconnects by itself and reports a wrong or changed key. Type-checked against `@companion-module/base` 2.1.3 and its manifest validated; not yet run inside Companion itself.
+- **End-to-end tests** (`e2e/app.e2e.mjs`, `npm run e2e`, Node's test runner + `playwright-core`'s Electron driver, no browser download): a fresh library (`--profile-dir=<folder>`, new) → skip the tour → create a song → open the audience screen → Go Live and Next (checked on the audience window) → black on and off (checked by the audience window's pixels; button and B key) → Help search → Settings › Licence shows Free → restart keeps the song → no errors in the log. Runs in `windows.yml` on Windows and in a new Linux job (xvfb), and in `release.yml` before publishing; screenshots of failures are kept.
+- Docs: `docs/missing-modules.md` refreshed (updates and installer checks done; next candidates listed), `docs/REVIEW-ROUND-52.md` recommendations closed.
+- Tests: `tests/round54.test.ts` (frames, handshake, message parsing, the WebSocket and events on a real server, key change, the Companion client, logic and module class against the real server, the profile flag, CI wiring).
+
+Checked here (Linux): unit and server tests, the end-to-end suite three times in a row (8/8 each, about 13 s), the module type check and manifest. Not checked: the module inside a real Companion with a real Stream Deck, and the CI runs themselves (no GitHub remote here).
+
 ## Round 53: Windows checks, code signing, sealed Licence Maker, clean build audit
 
 Closes the remaining issues from `docs/REVIEW-ROUND-52.md` except NDI.

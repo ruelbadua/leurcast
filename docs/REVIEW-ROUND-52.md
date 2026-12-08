@@ -67,5 +67,6 @@ when it ends. A recording someone started by hand is left alone; reconnecting do
   installs, smoke-tests, uninstalls and tamper-tests every build) and code signing (ready; needs a certificate or Azure
   Trusted Signing account, see `docs/CODE-SIGNING.md`) are done. Still manual: real hardware (projectors, Stream Deck, PTZ),
   see `docs/hardware-checklist.md`.
-- **Recommended next**: a Companion module (instead of Generic HTTP), feedback over a WebSocket rather than polling
-  `/status`, and end-to-end UI tests in CI.
+- **Round 54 update**: the Companion module (`tools/companion-module`), live feedback over a WebSocket and an event stream
+  (`/api/v1/ws`, `/api/v1/events`), and end-to-end UI tests in CI (`e2e/app.e2e.mjs`) are done. Next candidates are in
+  `docs/missing-modules.md`.

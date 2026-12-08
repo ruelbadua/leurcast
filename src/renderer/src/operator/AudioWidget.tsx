@@ -229,12 +229,12 @@ function AudioFiles({ playingId, playing }: { playingId: number | null; playing:
           )}
         </div>
       )}
-      <div ref={list} tabIndex={0} role="listbox" aria-multiselectable aria-label="Audio files" className="max-h-72 min-h-0 overflow-y-auto overflow-x-hidden rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-preview">
+      <div ref={list} tabIndex={0} role="listbox" aria-multiselectable aria-label="Audio files" className="max-h-72 min-h-0 overflow-y-auto overflow-x-hidden rounded-lg outline-hidden focus-visible:ring-1 focus-visible:ring-preview">
         {groups.map((g) => (
           <div key={g.genre || '-'} role="group" aria-label={g.genre || NO_GENRE}>
             {grouped && (
               <button onClick={() => setFolded((f) => { const n = new Set(f); if (n.has(g.genre)) n.delete(g.genre); else n.add(g.genre); return n })} aria-expanded={!folded.has(g.genre)}
-                className="sticky top-0 z-[1] flex w-full items-center gap-1.5 bg-panel px-1.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-muted hover:text-ink">
+                className="sticky top-0 z-1 flex w-full items-center gap-1.5 bg-panel px-1.5 py-1.5 text-left text-[11px] font-bold uppercase tracking-wider text-muted hover:text-ink">
                 {folded.has(g.genre) ? <ChevronRight size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
                 <span className="min-w-0 flex-1 truncate">{g.genre || NO_GENRE}</span>
                 <span className="rounded-full bg-raised px-1.5 text-[10px] tabular-nums">{g.items.length}</span>
@@ -424,8 +424,8 @@ export function MusicMiniPlayer() {
     if (await confirmAsk(`Clear the music queue (${audio.queue.length} track${audio.queue.length === 1 ? '' : 's'})? The music stops; your files and playlists are not changed.`, { ok: 'Clear', title: 'Clear the queue' })) void req({ type: 'clear' })
   }
   const sq = 'grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink/85 transition-colors hover:bg-raised hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
-  const on = 'bg-preview/15 !text-preview'
-  const accentBtn = 'grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-preview text-onaccent shadow-sm transition hover:brightness-110 active:scale-95'
+  const on = 'bg-preview/15 text-preview!'
+  const accentBtn = 'grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-preview text-onaccent shadow-xs transition hover:brightness-110 active:scale-95'
   const soundBtn = (
     <button className={audio.muted ? `${sq} border border-line text-muted` : accentBtn} aria-label={audio.muted ? 'Turn the sound on' : 'Mute'} aria-pressed={audio.muted}
       title={`${audio.muted ? 'Sound off' : `Volume ${vol}%`}. Click to ${audio.muted ? 'turn it on' : 'mute'}; scroll to change the volume.`}
@@ -435,7 +435,7 @@ export function MusicMiniPlayer() {
   )
   const grip = (
     <span onPointerDown={startDrag} onKeyDown={nudge} tabIndex={0} role="button" aria-label="Move the music dock (drag, or use the arrow keys)" title="Drag to move"
-      className="grid h-8 w-4 shrink-0 cursor-grab touch-none place-items-center rounded text-muted hover:text-ink active:cursor-grabbing"><GripVertical size={15} aria-hidden /></span>
+      className="grid h-8 w-4 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-muted hover:text-ink active:cursor-grabbing"><GripVertical size={15} aria-hidden /></span>
   )
   const lead = (
     <>
@@ -445,7 +445,7 @@ export function MusicMiniPlayer() {
       {soundBtn}
     </>
   )
-  const shell = 'pop-in fixed z-[45] select-none rounded-2xl border border-line bg-panel/95 shadow-pop backdrop-blur'
+  const shell = 'pop-in fixed z-45 select-none rounded-2xl border border-line bg-panel/95 shadow-pop backdrop-blur-sm'
 
   if (!big) {
     return (
@@ -479,7 +479,7 @@ export function MusicMiniPlayer() {
           </button>
           <button className={`${sq} ${audio.shuffle ? on : ''}`} aria-label="Shuffle" aria-pressed={audio.shuffle} title={audio.shuffle ? 'Shuffle on' : 'Shuffle off'} onClick={() => void req({ type: 'setShuffle', shuffle: !audio.shuffle })}><Shuffle size={15} /></button>
           <button className={sq} aria-label="Start this song again" title="Start this song again" disabled={idle} onClick={() => void req({ type: 'seek', ms: 0 })}><RotateCcw size={15} /></button>
-          <button className={`${sq} hover:!text-live`} aria-label="Clear the queue" title="Clear the queue" disabled={idle} onClick={() => void clear()}><Trash2 size={15} /></button>
+          <button className={`${sq} hover:text-live!`} aria-label="Clear the queue" title="Clear the queue" disabled={idle} onClick={() => void clear()}><Trash2 size={15} /></button>
           <button className={sq} aria-label="Fold the music dock" title="Fold to a small bar" onClick={() => fold(false)}><ChevronDown size={16} /></button>
         </div>
       </div>
@@ -539,7 +539,7 @@ function QuickAdd({ onDone, onFull }: { onDone: () => void; onFull: () => void }
       <div className="flex items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-base px-2.5 py-1.5 text-sm focus-within:border-preview">
           <Search size={14} aria-hidden className="text-muted" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a song or playlist" aria-label="Find a song or playlist" className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a song or playlist" aria-label="Find a song or playlist" className="min-w-0 flex-1 bg-transparent text-ink outline-hidden placeholder:text-muted" />
         </label>
         <button className="flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs text-ink hover:border-muted" onClick={() => void importDialog()} title="Add MP3, WAV, OGG, M4A or FLAC files to the media library"><FolderInput size={13} aria-hidden /> Import…</button>
       </div>
@@ -558,7 +558,7 @@ function QuickAdd({ onDone, onFull }: { onDone: () => void; onFull: () => void }
             <li key={a.id} className="flex items-center gap-1 rounded-lg hover:bg-raised">
               <button className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left text-sm" aria-pressed={sel} title="Pick (then Add), or double-click to add it now"
                 onClick={() => setPicked((s) => (sel ? s.filter((x) => x !== a.id) : [...s, a.id]))} onDoubleClick={() => void add([a.id])}>
-                <span className={`grid h-4 w-4 shrink-0 place-items-center rounded border ${sel ? 'border-preview bg-preview text-onaccent' : 'border-line'}`}>{sel && <Check size={11} />}</span>
+                <span className={`grid h-4 w-4 shrink-0 place-items-center rounded-sm border ${sel ? 'border-preview bg-preview text-onaccent' : 'border-line'}`}>{sel && <Check size={11} />}</span>
                 <span className="min-w-0 flex-1 truncate text-ink">{a.name}</span>
                 {a.durationMs ? <span className="text-xs tabular-nums text-muted">{formatDuration(a.durationMs)}</span> : null}
               </button>

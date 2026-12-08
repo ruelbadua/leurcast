@@ -111,9 +111,9 @@ function Note({ note, top, onFront }: { note: StickyNote; top: boolean; onFront:
     <section role="dialog" aria-label={`Sticky note${text ? `: ${text.split('\n')[0].slice(0, 40)}` : ''}`} onPointerDown={onFront}
       className={`sticky-note fixed flex flex-col overflow-hidden rounded-2xl ${leaving ? 'note-leave' : ''} ${pos || size ? '' : 'transition-[left,top]'}`}
       style={{ ...style, width: w, height: h, background: paper.bg, color: paper.ink, boxShadow: '0 18px 38px -14px rgb(0 0 0 / .55), 0 2px 6px rgb(0 0 0 / .18)' }}>
-      <span aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-4 w-16 -translate-x-1/2 -translate-y-1.5 rotate-[-2deg] rounded-sm bg-white/45 shadow-sm" />
+      <span aria-hidden className="pointer-events-none absolute left-1/2 top-0 h-4 w-16 -translate-x-1/2 -translate-y-1.5 -rotate-2 rounded-xs bg-white/45 shadow-xs" />
       <header onPointerDown={drag} onKeyDown={nudge} tabIndex={0} aria-label="Move the note (drag, or arrow keys)"
-        className={`flex shrink-0 items-center gap-1 px-2 pb-1 pt-2 outline-none ${note.pinned ? '' : 'cursor-grab active:cursor-grabbing'}`} style={{ background: paper.strip }}>
+        className={`flex shrink-0 items-center gap-1 px-2 pb-1 pt-2 outline-hidden ${note.pinned ? '' : 'cursor-grab active:cursor-grabbing'}`} style={{ background: paper.strip }}>
         <GripHorizontal size={15} aria-hidden className="opacity-50" />
         <span className="min-w-0 flex-1 truncate text-[11px] font-semibold opacity-70">{saved === 'saving' ? 'Saving…' : saved === 'saved' ? <span className="inline-flex items-center gap-1"><Check size={12} aria-hidden /> Saved</span> : `Edited ${ago(note.updatedAt)}`}</span>
         <div className="relative">
@@ -130,7 +130,7 @@ function Note({ note, top, onFront }: { note: StickyNote; top: boolean; onFront:
         <button className="grid h-6 w-6 place-items-center rounded-full hover:bg-black/15" aria-label="Delete the note" title="Delete" onClick={() => void remove()}><Trash2 size={13} /></button>
       </header>
       <textarea ref={ta} value={text} onChange={(e) => type(e.target.value)} maxLength={5000} placeholder="Write a note… (saved by itself)" aria-label="Note text" spellCheck
-        className="min-h-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] leading-relaxed outline-none placeholder:opacity-50" style={{ color: paper.ink, fontFamily: '"Segoe Print", "Bradley Hand", "Comic Sans MS", "Segoe UI", system-ui, sans-serif' }} />
+        className="min-h-0 flex-1 resize-none bg-transparent px-3 py-2 text-[15px] leading-relaxed outline-hidden placeholder:opacity-50" style={{ color: paper.ink, fontFamily: '"Segoe Print", "Bradley Hand", "Comic Sans MS", "Segoe UI", system-ui, sans-serif' }} />
       <footer className="flex shrink-0 items-center justify-between px-3 pb-1.5 text-[10px] opacity-50"><span>{text.length ? `${text.trim().split(/\s+/).filter(Boolean).length} words` : ''}</span></footer>
       <span onPointerDown={resize} aria-hidden title="Drag to resize" className="absolute bottom-0 right-0 h-4 w-4 cursor-nwse-resize" style={{ background: `linear-gradient(135deg, transparent 50%, ${paper.strip} 50%)` }} />
     </section>

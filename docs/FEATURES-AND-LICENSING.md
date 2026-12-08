@@ -86,9 +86,9 @@ The principle: **a small church must be able to run a complete service on Free**
 | Countdowns | 3 designs | All countdown designs | |
 | Output | One audience screen, transitions, Black/Clear, live zoom | Second audience screen | |
 | Audio | Background music, ducking, slide music | | |
-| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles | |
+| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles; Control API for Stream Deck / Companion | |
 | Automation | Hotkeys | Macros, looks, MIDI, scheduled actions | |
-| Streaming | — (use external software with the browser source) | | Built-in streaming: several destinations, SRT, schedule, viewer chat, slides over camera |
+| Streaming | — (use external software with the browser source) | | Built-in streaming: several destinations, SRT, schedule, viewer chat, slides over camera; backup recording with the stream |
 | Cameras | Camera items, phone cameras, green screen | | PTZ camera control. *Planned:* multi-camera switching, NDI |
 | Data | Backup, restore, export, automatic updates, help | | |
 
@@ -169,7 +169,8 @@ The private key (`keys/license-private.pem`, git-ignored) is the only thing that
 
 - An online licence server (shop webhook → automatic issue, self-service transfers) can replace the manual step; the app side stays the same because it only checks signatures.
 - Bundled public-domain Bibles, multi-camera switching and NDI output for Studio.
-- Code-signed installers and Electron ASAR integrity fuses, so the checks cannot be patched out easily. The aim is to keep honest users honest, not to be uncrackable.
+- Code-signed installers: wired up in Round 53 (`docs/CODE-SIGNING.md`); they need a certificate or an Azure Trusted Signing account. Signed builds also make installed copies refuse updates from another publisher. Fuses with ASAR integrity (Round 52, Licence Maker since Round 53) mean a changed app.asar does not start. The aim is to keep honest users honest, not to be uncrackable.
+- NDI output needs the proprietary NDI SDK; not built (see `docs/REVIEW-ROUND-52.md`).
 
 ### 3.11 Tests
 

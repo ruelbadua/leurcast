@@ -19,6 +19,7 @@ export interface NetworkSettings {
   port: number
   pin: string // 4–8 digits
   users?: import('./remoteUsers').RemoteUser[] // people with their own access code and permissions (older settings have none)
+  controlApi?: boolean // Round 52 (Pro): the Control API for Stream Deck / Companion is on (older settings: off)
 }
 export const DEFAULT_NETWORK: NetworkSettings = { remoteEnabled: false, outputEnabled: false, allowStream: false, allowOverlay: false, port: 8686, pin: '' }
 
@@ -28,7 +29,8 @@ export function isNetworkSettings(x: unknown): x is NetworkSettings {
   return typeof n.remoteEnabled === 'boolean' && typeof n.outputEnabled === 'boolean' && typeof n.allowStream === 'boolean' &&
     (n.allowOverlay === undefined || typeof n.allowOverlay === 'boolean') && // older saved settings do not have it yet: they stay valid and mean "off"
     typeof n.port === 'number' && Number.isInteger(n.port) && n.port >= 1024 && n.port <= 65535 &&
-    typeof n.pin === 'string' && (n.pin === '' || /^\d{4,8}$/.test(n.pin)) && (n.users === undefined || areRemoteUsers(n.users, n.pin))
+    typeof n.pin === 'string' && (n.pin === '' || /^\d{4,8}$/.test(n.pin)) && (n.users === undefined || areRemoteUsers(n.users, n.pin)) &&
+    (n.controlApi === undefined || typeof n.controlApi === 'boolean')
 }
 /** The output key goes in browser-source addresses. 32 hex characters (128 bits), or empty until first created. */
 export const isOutputKey = (v: unknown): v is string => typeof v === 'string' && (v === '' || /^[0-9a-f]{32}$/.test(v))

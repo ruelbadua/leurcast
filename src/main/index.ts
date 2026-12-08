@@ -1,9 +1,9 @@
 import './appIdentity' // first: the app's name and where its data lives
-import { app, safeStorage, session, BrowserWindow, ipcMain, net, powerSaveBlocker } from 'electron'
+import { app, session, BrowserWindow, ipcMain, net, powerSaveBlocker } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'path'
 import { spawn } from 'node:child_process'
-import { openDb } from './db'
+import { closeDb, openDb } from './db'
 import { SettingsStore } from './settings'
 import { LiveEngine } from './liveEngine'
 import { hiddenFromAudience } from '@shared/overlays'
@@ -54,7 +54,7 @@ import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
 import { isActive } from '@shared/stream'
-import { isRecording } from '@shared/record'
+import { backupStep, isRecording } from '@shared/record'
 import type { StageFeed } from '@shared/types'
 import { Updater } from './updater'
 import { Splash } from './splash'
@@ -63,10 +63,16 @@ import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
 import { LicenseManager, registerLicense } from './license'
 import { DEFAULT_UPDATES } from '@shared/updates'
+import { smokeTarget } from '@shared/smokeTest'
+import { runSmokeTest } from './smokeTest'
+import { osCrypto, osStoreName } from './osCrypto'
 
 registerMediaScheme() // must happen before the app is ready
 applyGpuChoice() // the graphics card can be turned off in Settings > Performance (after a restart)
-if (!app.requestSingleInstanceLock()) app.quit()
+// Round 53: `--smoke-test=<file.json>` checks this computer (key store, database, licence) and quits; see shared/smokeTest.ts.
+const smokeFile = smokeTarget(process.argv)
+if (smokeFile) app.setPath('userData', join(app.getPath('temp'), 'cuedeck-smoke-profile')) // never the real library
+if (!smokeFile && !app.requestSingleInstanceLock()) app.quit()
 
 process.on('uncaughtException', (e) => log('error', 'uncaughtException', e))
 process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', e))
@@ -77,6 +83,11 @@ process.on('unhandledRejection', (e) => log('error', 'unhandledRejection', e))
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 app.commandLine.appendSwitch('disable-renderer-backgrounding')
 app.whenReady().then(async () => {
+  if (smokeFile) {
+    const r = await runSmokeTest(smokeFile).catch((e: Error) => { console.error(e); return null })
+    app.exit(r?.ok ? 0 : 1)
+    return
+  }
   const db = openDb(join(app.getPath('userData'), 'library.db'))
   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
   handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders)
@@ -101,7 +112,8 @@ app.whenReady().then(async () => {
 
   const windows = new WindowManager(engine, settings)
   // Round 47: what this computer's licence (or trial) unlocks; paid features are checked here when they start.
-  const license = new LicenseManager((s) => windows.sendOperator('license:state', s))
+  let licenseChanged = (): void => {} // set once the web server exists: the Control API follows the licence
+  const license = new LicenseManager((s) => { windows.sendOperator('license:state', s); licenseChanged() })
   const licenseTimer = setInterval(() => license.refresh(), 60 * 60 * 1000)
   licenseTimer.unref?.()
   const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s) })
@@ -123,23 +135,11 @@ app.whenReady().then(async () => {
     asset: (id) => { const a = mediaRepo.getAsset(db, id); return a ? { id: a.id, name: a.name, type: a.type, deleted: a.deleted } : null }
   })
 
-  const secrets = new SecretStore(join(app.getPath('userData'), 'stream.key'), {
-    available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (s) => safeStorage.encryptString(s),
-    decrypt: (b) => safeStorage.decryptString(b)
-  })
+  const secrets = new SecretStore(join(app.getPath('userData'), 'stream.key'), osCrypto)
   // The keys of the extra stream destinations, encrypted the same way, in their own file.
-  const extraKeys = new SecretMap(new SecretStore(join(app.getPath('userData'), 'stream-extra.keys'), {
-    available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (s) => safeStorage.encryptString(s),
-    decrypt: (b) => safeStorage.decryptString(b)
-  }))
+  const extraKeys = new SecretMap(new SecretStore(join(app.getPath('userData'), 'stream-extra.keys'), osCrypto))
   // Viewer chat: the YouTube API key is kept encrypted like the stream key; Twitch needs none.
-  const youtubeKey = new SecretStore(join(app.getPath('userData'), 'youtube.key'), {
-    available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (s) => safeStorage.encryptString(s),
-    decrypt: (b) => safeStorage.decryptString(b)
-  })
+  const youtubeKey = new SecretStore(join(app.getPath('userData'), 'youtube.key'), osCrypto)
   let youtubeEnded: (() => void) | null = null
   // net.fetch: Chromium's network stack, so the system proxy and certificates apply (Node's fetch fails behind some antivirus HTTPS scanning).
   const viewerChat = new ViewerChat({ settings: () => settings.get('viewerChat'), youtubeKey: () => youtubeKey.get(), emit: (s) => {
@@ -148,17 +148,22 @@ app.whenReady().then(async () => {
     const yt = s.sources.find((x) => x.platform === 'youtube')
     if (yt && /ended/i.test(yt.message ?? '')) youtubeEnded?.()
   }, log, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch })
+  await youtubeKey.ready // the saved YouTube key is read before chat first connects
   viewerChat.apply()
   app.on('will-quit', () => viewerChat.dispose())
-  const pexelsKey = new SecretStore(join(app.getPath('userData'), 'pexels.key'), {
-    available: () => safeStorage.isEncryptionAvailable(),
-    encrypt: (s) => safeStorage.encryptString(s),
-    decrypt: (b) => safeStorage.decryptString(b)
-  })
+  const pexelsKey = new SecretStore(join(app.getPath('userData'), 'pexels.key'), osCrypto)
+  await Promise.all([secrets.ready, extraKeys.ready, pexelsKey.ready]) // the saved keys are in memory before anything can use them
+  // Round 53: say once where keys are kept; without a protected store (Linux with no keyring) they live in memory only.
+  if (secrets.persistent) log('info', `Key store: ${osStoreName()}`)
+  else log('warn', `Key store: ${osStoreName()} does not protect saved keys, so stream and API keys are kept until CueDeck closes`)
   const pexels = new PexelsService(pexelsKey, join(app.getPath('temp'), 'shepherd-pexels'))
   // One hidden window draws the output for the stream and the recorder when they want the same size.
   const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio))
   let streamAwake: number | null = null
+  // Round 52 (Studio): a backup recording that follows the stream. `backupOurs` marks a recording the stream started.
+  let streamWasActive = false
+  let backupOurs = false
+  let backup: ((was: boolean, now: boolean) => void) | null = null
   const streamController = new StreamController({
     settings: () => settings.get('stream'),
     key: () => secrets.get(),
@@ -174,6 +179,8 @@ app.whenReady().then(async () => {
       if (isActive(s) && streamAwake === null) streamAwake = powerSaveBlocker.start('prevent-app-suspension')
       if (!isActive(s) && streamAwake !== null) { if (powerSaveBlocker.isStarted(streamAwake)) powerSaveBlocker.stop(streamAwake); streamAwake = null }
       if (!isActive(s)) void network.setStreaming(false) // the output page is no longer needed
+      const now = isActive(s)
+      if (now !== streamWasActive) { const was = streamWasActive; streamWasActive = now; backup?.(was, now) }
     },
     log: (level, message) => log(level, message),
     // The IPv4 address when the name has one (classic RTMP connects to it: half-working IPv6 resets connections on many home
@@ -231,7 +238,7 @@ app.whenReady().then(async () => {
     startCapture: (w, h, fps, onFrame) => ({ stop: captureHub.subscribe(w, h, fps, onFrame) }),
     emit: (s) => {
       windows.broadcast('record:status', s)
-      if (!isRecording(s)) void network.needOutput('record', false)
+      if (!isRecording(s)) { backupOurs = false; void network.needOutput('record', false) }
     },
     log: (level, message) => log(level, message)
   })
@@ -239,7 +246,18 @@ app.whenReady().then(async () => {
     await network.needOutput('record', true)
     try { recorder.start() } catch (e) { await network.needOutput('record', false); throw e }
   }
-  const stopRecord = (): void => recorder.stop()
+  const stopRecord = (): void => { backupOurs = false; recorder.stop() }
+  backup = (was, now) => {
+    const step = backupStep(was, now, { enabled: settings.get('recording').withStream === true, licensed: license.can('streamBackup'), recording: isRecording(recorder.get()), ours: backupOurs })
+    if (step === 'start') {
+      log('info', 'Stream started: starting the backup recording')
+      startRecord().then(() => { backupOurs = isRecording(recorder.get()) }).catch((e: Error) => windows.sendOperator('app:message', { kind: 'notice', text: `The backup recording could not start: ${e.message}` }))
+    } else if (step === 'stop') {
+      log('info', 'Stream ended: stopping the backup recording')
+      backupOurs = false
+      recorder.stop()
+    }
+  }
 
   const setCameraLayout = (target: CameraTarget, layout: CameraLayout): void => { settings.set('camera', withLayout(settings.get('camera'), target, layout)) }
   const setCameraSource = (id: string): void => { settings.set('camera', withSource(settings.get('camera'), id)) }
@@ -287,7 +305,7 @@ app.whenReady().then(async () => {
   })
 
   network = new NetworkManager({
-    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, usersAllowed: () => license.can('remoteUsers'),
+    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
     media,
@@ -314,8 +332,9 @@ app.whenReady().then(async () => {
     snapshot: () => windows.snapshot(640, 70),
     log: (level, message, e) => log(level, message, e)
   })
+  licenseChanged = () => { void network.apply() }
   settings.onChange((key) => {
-    if (key === 'network' || key === 'outputKey') void network.apply()
+    if (key === 'network' || key === 'outputKey' || key === 'controlKey') void network.apply()
     if (key === 'viewerChat') viewerChat.apply()
     if (key === 'camera') network.pushOutput() // the stream and recording follow the camera scene
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
@@ -341,6 +360,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('updates:install', (e) => { fromOperator(e); updater.install() })
   settings.onChange((key) => { if (key === 'updates') updater.apply() })
   app.on('before-quit', () => updater.dispose())
+  // Round 52: close the library last, after everything that might still write to it has stopped.
+  app.on('will-quit', () => closeDb(db))
   updater.apply()
   windows.confirmQuit = () => {
     if (settings.get('confirmQuit') === false) return null

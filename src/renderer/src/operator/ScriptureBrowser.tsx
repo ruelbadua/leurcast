@@ -125,7 +125,7 @@ function Breadcrumb() {
   const b = useBible()
   const recents = useOperator((s) => s.settings.bible.recents)
   const [open, setOpen] = useState(false)
-  const crumb = 'rounded px-1 text-[15px] hover:text-preview'
+  const crumb = 'rounded-sm px-1 text-[15px] hover:text-preview'
   return (
     <div className="flex h-14 shrink-0 items-center gap-1 border-b border-line px-5">
       <BookOpen size={20} aria-hidden className="mr-1.5 text-ink" />
@@ -282,10 +282,10 @@ function VersesPanel() {
                   onMouseDown={(e) => { if (e.shiftKey) e.preventDefault() }} // Shift+Click picks a range instead of selecting text
                   onClick={(e) => b.click(v.verse, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey })}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.click(v.verse, { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }) } }}
-                  className={`my-1 flex cursor-pointer gap-4 rounded-lg border px-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-preview ${isLive ? 'border-live/70 bg-live/10' : on ? 'border-preview/60 bg-preview/10' : 'border-transparent hover:bg-raised/60'}`}>
+                  className={`my-1 flex cursor-pointer gap-4 rounded-lg border px-3 py-3 outline-hidden focus-visible:ring-2 focus-visible:ring-preview ${isLive ? 'border-live/70 bg-live/10' : on ? 'border-preview/60 bg-preview/10' : 'border-transparent hover:bg-raised/60'}`}>
                   <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ${isLive ? 'bg-live text-white' : on ? 'bg-preview text-onaccent' : 'bg-raised text-preview'}`}>{v.verse}</span>
                   <span className="text-[15px] leading-relaxed text-ink">{v.text}</span>
-                  {isLive && <span className="ml-auto shrink-0 self-start rounded bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>}
+                  {isLive && <span className="ml-auto shrink-0 self-start rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>}
                 </div>
               )
             })}

@@ -846,6 +846,9 @@ export function registerIpc(
   ipcMain.handle('network:info', () => network.info())
   ipcMain.handle('network:regeneratePin', (e) => { operatorOnly(e); network.regeneratePin(); return network.info() })
   ipcMain.handle('network:regenerateKey', (e) => { operatorOnly(e); network.regenerateOutputKey(); return network.info() })
+  // Round 52: the Control API (Pro). The key is shown only to the operator window.
+  ipcMain.handle('network:control', (e) => { operatorOnly(e); return network.controlInfo() })
+  ipcMain.handle('network:regenerateControlKey', async (e) => { operatorOnly(e); network.regenerateControlKey(); await network.apply(); return network.controlInfo() })
 }
 
 function unwrapSong<T>(r: { ok: true; song: T } | { ok: false; error: string }): T {

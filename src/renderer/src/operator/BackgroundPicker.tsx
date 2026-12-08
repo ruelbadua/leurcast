@@ -13,7 +13,7 @@ import { useMedia } from './mediaStore'
 import { StockDialog } from './StockView'
 import { RangeInput } from './RangeInput'
 
-const btn = 'rounded border border-line bg-raised px-2.5 py-1.5 text-xs hover:border-muted'
+const btn = 'rounded-sm border border-line bg-raised px-2.5 py-1.5 text-xs hover:border-muted'
 
 /** A small preview of a library file: its thumbnail, or an icon when it has none (audio, or not measured yet). */
 export function MediaThumb({ asset, className = '' }: { asset: MediaAsset; className?: string }) {
@@ -130,7 +130,7 @@ export function MotionLoopDialog({ current, onPick, onPickAsset, onClose, dim: d
                       className={`relative block w-full overflow-hidden rounded-lg border-2 text-left transition-colors ${on ? 'border-preview ring-2 ring-preview/30' : 'border-line hover:border-muted'}`}>
                       {m.asset ? <MediaThumb asset={m.asset} className="aspect-video w-full" /> : <MotionThumb id={m.id} animate className="aspect-video w-full" />}
                       {on && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-preview text-onaccent"><Check size={12} aria-hidden /></span>}
-                      {current === m.id && <span className="absolute left-1.5 top-1.5 rounded bg-black/60 px-1.5 text-[10px] text-white">In use</span>}
+                      {current === m.id && <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/60 px-1.5 text-[10px] text-white">In use</span>}
                       <span className="flex items-center justify-between gap-1 bg-raised px-2 py-1 text-[11px]"><span className="truncate font-semibold text-ink">{m.name}</span><span className="shrink-0 truncate text-muted">{m.sub}</span></span>
                     </button>
                   </li>
@@ -166,7 +166,7 @@ export function BackgroundPicker({ value, onChange }: { value: BackgroundMedia |
       {/* The buttons wrap under the name when the panel is narrow, so nothing is pushed out of sight. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-[180px] flex-1 items-center gap-3">
-          {loop ? <MotionThumb id={loop.id} className="h-12 w-20 shrink-0 rounded border border-line" /> : asset ? <MediaThumb asset={asset} className="h-12 w-20 shrink-0 rounded border border-line" /> : <div className="grid h-12 w-20 shrink-0 place-items-center rounded border border-dashed border-line">None</div>}
+          {loop ? <MotionThumb id={loop.id} className="h-12 w-20 shrink-0 rounded-sm border border-line" /> : asset ? <MediaThumb asset={asset} className="h-12 w-20 shrink-0 rounded-sm border border-line" /> : <div className="grid h-12 w-20 shrink-0 place-items-center rounded-sm border border-dashed border-line">None</div>}
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm text-ink" title={loop ? loop.name : asset?.name}>{loop ? `${loop.name} (motion loop)` : value ? (asset ? `${asset.name}${asset.category === 'motion' ? ' (motion loop)' : ''}` : 'File removed from the library') : 'No image or video'}</div>
             {value && !asset && !loop && <div className="text-warn">The file is gone, so only the color shows.</div>}
@@ -185,7 +185,7 @@ export function BackgroundPicker({ value, onChange }: { value: BackgroundMedia |
             <RangeInput min={0} max={80} step={5} value={value.dim} onChange={(e) => onChange({ ...value, dim: Number(e.target.value) })} />
           </label>
           {value.kind !== 'motion' && <label className="flex items-center justify-between">Fit
-            <select value={value.fit} onChange={(e) => onChange({ ...value, fit: e.target.value as BackgroundMedia['fit'] })} className="rounded border border-line bg-base px-2 py-1.5 text-sm text-ink">
+            <select value={value.fit} onChange={(e) => onChange({ ...value, fit: e.target.value as BackgroundMedia['fit'] })} className="rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink">
               <option value="cover">Fill the screen (crop edges)</option><option value="contain">Show the whole picture</option>
             </select>
           </label>}

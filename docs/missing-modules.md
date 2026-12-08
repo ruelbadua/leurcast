@@ -22,7 +22,7 @@ Songs and lyrics, playlists/services (with service dates and templates), the liv
 10. ~~Chord charts and sermon notes.~~ Done (chord charts and lyric sheets; sermon notes per service on the stage display, phone and PDF).
 
 **Show control**
-11. ~~A second audience output.~~ Done (Screen 2, with three looks). **NDI/Syphon output** is still absent.
+11. ~~A second audience output.~~ Done (Screen 2, with three looks). **NDI/Syphon output** is still absent (needs the proprietary NDI SDK, a native library). Round 52 added a **Control API** for Stream Deck / Companion and a **backup recording with the stream**.
 12. **Timeline cues and DMX.** (MIDI triggers: done. Macros and slide cues exist.)
 13. ~~A canvas editor for presentations.~~ Done (drag, resize, arrow-key nudging and typing on the slide).
 14. **Integrations** with Planning Center or other church-management software.

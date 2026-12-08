@@ -30,8 +30,8 @@ import { confirmAsk } from './confirm'
 import { CountdownItemDetails } from './CountdownItem'
 import { setItemsBackgroundAsk } from './bulkBackground'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
 const today = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -157,11 +157,11 @@ export function ServiceOrderList() {
       badge={(e) => {
         const it = byId.get(e.id)
         if (!it) return null
-        if (live.current?.id.startsWith(`${e.id}:`)) return <span className="shrink-0 rounded bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>
+        if (live.current?.id.startsWith(`${e.id}:`)) return <span className="shrink-0 rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>
         if (it.missing) return <span className="shrink-0 text-[10px] font-bold text-warn">MISSING</span>
         if (it.inTrash) return <span className="shrink-0 text-[10px] font-bold text-warn">DELETED</span>
         const chips = <>
-          {it.hotkey && <kbd className="shrink-0 rounded border border-line bg-base px-1 text-[10px] font-semibold text-muted" title={`Hotkey ${it.hotkey}`}>{it.hotkey}</kbd>}
+          {it.hotkey && <kbd className="shrink-0 rounded-sm border border-line bg-base px-1 text-[10px] font-semibold text-muted" title={`Hotkey ${it.hotkey}`}>{it.hotkey}</kbd>}
           {it.plannedSec ? <span className="shrink-0 text-[10px] tabular-nums text-muted" title="Planned time">{Math.round(it.plannedSec / 60)}′</span> : null}
         </>
         if (p.activeItemId === e.id) return <span className="flex shrink-0 items-center gap-1.5">{chips}<span className="text-[10px] text-muted" title="The last item sent live">last</span></span>
@@ -356,7 +356,7 @@ function ServiceKey({ item }: { item: PlaylistItem }) {
   const minor = !!parseKey(base)?.minor
   const played = base ? transposeKeyFlats(base, item.transpose).key : ''
   const set = (n: number) => patchItem(item.id, { transpose: norm(n) })
-  const btnCls = 'rounded border border-line bg-raised px-2.5 py-1.5 text-xs text-ink hover:border-muted disabled:opacity-40'
+  const btnCls = 'rounded-sm border border-line bg-raised px-2.5 py-1.5 text-xs text-ink hover:border-muted disabled:opacity-40'
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-4" role="group" aria-label="Key for this service">
       <h3 className="text-xs font-semibold">Key for this service</h3>
@@ -392,9 +392,9 @@ export function PlaylistItemProperties() {
         <h2 className="text-sm font-semibold">{item.title || 'Untitled slide'}</h2>
         <p className="text-xs text-muted">{item.subtitle}</p>
       </div>
-      {item.missing && <p role="alert" className="rounded border border-warn bg-warn/15 p-2 text-xs text-warn">{item.type === 'media' ? 'This file is no longer in the media library, so there is nothing to show. Remove it or add the file again.' : 'This song is no longer in the library, so it has no slides. Remove it or add the song again.'}</p>}
-      {item.inTrash && <p className="rounded border border-warn bg-warn/15 p-2 text-xs text-warn">{trashNote(item.type)}</p>}
-      {item.type === 'media' && item.slides[0]?.action && <p className="rounded border border-line bg-base p-2 text-xs">Go Live starts this {item.slides[0].action.asset.kind} on the audience screen. Use the playback bar to pause, seek or stop.</p>}
+      {item.missing && <p role="alert" className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">{item.type === 'media' ? 'This file is no longer in the media library, so there is nothing to show. Remove it or add the file again.' : 'This song is no longer in the library, so it has no slides. Remove it or add the song again.'}</p>}
+      {item.inTrash && <p className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">{trashNote(item.type)}</p>}
+      {item.type === 'media' && item.slides[0]?.action && <p className="rounded-sm border border-line bg-base p-2 text-xs">Go Live starts this {item.slides[0].action.asset.kind} on the audience screen. Use the playback bar to pause, seek or stop.</p>}
       {item.type === 'song' && !item.missing && <ServiceKey item={item} />}
       {c?.countdown && <CountdownItemDetails itemId={item.id} cue={c.countdown} title={c.title} background={c.background} />}
       <ItemTimingFields item={item} />
@@ -404,11 +404,11 @@ export function PlaylistItemProperties() {
       {c && !c.countdown && (
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <h3 className="text-xs font-semibold">Slide content</h3>
-          {dirty && <p className="rounded border border-warn bg-warn/15 p-2 text-xs text-warn">Edits show on the audience screen only after you press Go Live.</p>}
+          {dirty && <p className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">Edits show on the audience screen only after you press Go Live.</p>}
           <input value={c.title} maxLength={120} aria-label="Slide title" className={field} onChange={(e) => patchItem(item.id, { slide: { ...c, title: e.target.value } })} />
           <textarea value={c.text} rows={5} maxLength={5000} aria-label="Slide text" className={`${field} resize-none`} onChange={(e) => patchItem(item.id, { slide: { ...c, text: e.target.value } })} />
           <label className="flex items-center justify-between text-xs text-muted">Background color
-            <input type="color" value={c.background} className="h-8 w-14 cursor-pointer rounded border border-line bg-base" onChange={(e) => patchItem(item.id, { slide: { ...c, background: e.target.value } })} />
+            <input type="color" value={c.background} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => patchItem(item.id, { slide: { ...c, background: e.target.value } })} />
           </label>
           <BackgroundPicker value={c.media} onChange={(m) => patchItem(item.id, { slide: { ...c, media: m } })} />
         </div>

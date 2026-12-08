@@ -120,11 +120,11 @@ export function InlineTextEditor({ el, f, w, h, scale, onChange, onDone }: {
         <button type="button" aria-label="Colour the selected words" title="Colour the selected words" className={tool} onMouseDown={(e) => { e.preventDefault(); cmd('foreColor', fg) }}>
           <span className="text-[13px] font-bold leading-none" style={{ borderBottom: `3px solid ${fg}` }}>A</span>
         </button>
-        <input type="color" aria-label="Choose the word colour" title="Choose the word colour" value={fg} onChange={(e) => { setFg(e.target.value); cmd('foreColor', e.target.value) }} className="h-6 w-4 cursor-pointer rounded border-0 bg-transparent p-0" />
+        <input type="color" aria-label="Choose the word colour" title="Choose the word colour" value={fg} onChange={(e) => { setFg(e.target.value); cmd('foreColor', e.target.value) }} className="h-6 w-4 cursor-pointer rounded-sm border-0 bg-transparent p-0" />
         <button type="button" aria-label="Highlight the selected words" title="Highlight the selected words" className={tool} onMouseDown={(e) => { e.preventDefault(); cmd('hiliteColor', hl) }}>
           <Highlighter size={15} style={{ color: hl }} />
         </button>
-        <input type="color" aria-label="Highlight colour" title="Choose the highlight colour" value={hl} onChange={(e) => { setHl(e.target.value); cmd('hiliteColor', e.target.value) }} className="h-6 w-4 cursor-pointer rounded border-0 bg-transparent p-0" />
+        <input type="color" aria-label="Highlight colour" title="Choose the highlight colour" value={hl} onChange={(e) => { setHl(e.target.value); cmd('hiliteColor', e.target.value) }} className="h-6 w-4 cursor-pointer rounded-sm border-0 bg-transparent p-0" />
         <button type="button" aria-label="Clear formatting" title="Clear the formatting of the selected words" className={tool} onMouseDown={(e) => { e.preventDefault(); cmd('removeFormat') }}><RemoveFormatting size={15} /></button>
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
         <button type="button" className="flex h-8 items-center gap-1 rounded-md bg-preview px-2.5 text-xs font-semibold text-onaccent" onMouseDown={(e) => { e.preventDefault(); sync(); onDone() }}><Check size={14} /> Done</button>

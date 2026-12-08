@@ -17,9 +17,9 @@ function useDestination(): { target: 'service' | 'presentation'; place: string }
   return { target, place: target === 'service' ? `service “${playlist?.name ?? ''}”` : `presentation “${pres?.title ?? ''}”` }
 }
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted'
-const primary = 'rounded bg-preview px-4 py-2 text-xs font-semibold text-onaccent'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted'
+const primary = 'rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent'
 const today = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -93,7 +93,7 @@ export function AddSongDialog() {
       <div className="flex flex-col gap-3 text-xs text-muted">
         <input autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles, authors, lyrics"
           aria-label="Search songs" className={field} />
-        <ul className="max-h-[320px] overflow-auto rounded border border-line">
+        <ul className="max-h-[320px] overflow-auto rounded-sm border border-line">
           {results.map((s) => (
             <li key={s.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
               <span className="min-w-0 flex-1">
@@ -166,7 +166,7 @@ export function AddPresentationDialog() {
     <Modal title={target === 'service' ? `Add a presentation to the ${place}` : `Add the slides of a presentation to the ${place}`} width={520}>
       <div className="flex flex-col gap-3 text-xs text-muted">
         <input autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search presentations" aria-label="Search presentations" className={field} />
-        <ul className="max-h-[320px] overflow-auto rounded border border-line">
+        <ul className="max-h-[320px] overflow-auto rounded-sm border border-line">
           {list.map((p) => (
             <li key={p.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
               <span className="min-w-0 flex-1"><span className="block truncate text-sm text-ink">{p.title}</span><span className="block truncate">{p.slideCount} slide{p.slideCount === 1 ? '' : 's'}</span></span>

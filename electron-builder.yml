@@ -17,7 +17,18 @@ extraResources:
     to: countdowns
   - from: resources/motion
     to: motion
-npmRebuild: true
+# Round 52: no native modules any more (the database is Node’s built-in SQLite), so nothing to rebuild per Electron version.
+npmRebuild: false
+# Round 52: Electron fuses, flipped in the packaged app so it cannot be turned into a general Node runtime or have its code
+# swapped out: no ELECTRON_RUN_AS_NODE, NODE_OPTIONS or --inspect, and the app archive is checked against its hash at start.
+# (The file protocol keeps its usual rights: the operator window loads its scripts from the app folder.)
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 # Round 46: releases (and the app-update.yml written into the installer) come from this repository.
 publish:
   provider: github

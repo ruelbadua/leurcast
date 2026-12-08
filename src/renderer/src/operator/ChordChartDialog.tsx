@@ -78,7 +78,7 @@ export function ChordChartDialog({ kind, onClose }: { kind: 'song' | 'playlist';
         <div className="min-w-0 flex-1 rounded-xl border border-line bg-[#d9dce1] p-3">
           {/* The page itself, sandboxed: it has no scripts and cannot reach the app. */}
           {songs === null ? <p className="p-6 text-sm text-muted">Collecting the songs…</p>
-            : <iframe title="Print preview" sandbox="" srcDoc={html} className="mx-auto block h-[62vh] w-full max-w-[794px] rounded bg-white shadow-lg" />}
+            : <iframe title="Print preview" sandbox="" srcDoc={html} className="mx-auto block h-[62vh] w-full max-w-[794px] rounded-sm bg-white shadow-lg" />}
         </div>
       </div>
     </Modal>

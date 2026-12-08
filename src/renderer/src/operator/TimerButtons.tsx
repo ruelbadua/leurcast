@@ -15,7 +15,7 @@ export function TimerButtons({ timer, size = 'normal', labels = false }: { timer
   const rt = runtimeOf(state, timer.id)
   const running = rt.status === 'running'
   const word = running ? 'Pause' : rt.status === 'paused' ? 'Resume' : 'Start'
-  const cls = size === 'small' ? 'rounded border border-line bg-raised p-1.5 hover:border-muted' : 'flex items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink hover:border-muted'
+  const cls = size === 'small' ? 'rounded-sm border border-line bg-raised p-1.5 hover:border-muted' : 'flex items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs text-ink hover:border-muted'
   const i = size === 'small' ? 13 : 14
   return (
     <span className="flex shrink-0 gap-1">

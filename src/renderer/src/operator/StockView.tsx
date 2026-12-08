@@ -6,9 +6,9 @@ import type { MediaAsset } from '@shared/types'
 import { Modal } from './Panels'
 import { useMedia } from './mediaStore'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
-const primary = 'rounded bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
+const primary = 'rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45'
 const link = 'text-preview underline hover:text-ink'
 
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`
@@ -75,7 +75,7 @@ function StockDialogInner({ onUse, onClose }: { onUse?: (asset: MediaAsset) => v
     <Modal title="Stock photos and videos (Pexels)" width={940} onClose={onClose}>
       <div className="flex max-h-[78vh] flex-col gap-3 text-xs text-muted">
         {status === null ? <p role="status">Loading…</p> : needKey ? (
-          <section className="flex flex-col gap-3 rounded border border-line p-4" aria-label="Pexels key">
+          <section className="flex flex-col gap-3 rounded-sm border border-line p-4" aria-label="Pexels key">
             <h3 className="text-sm font-semibold text-ink">Connect to Pexels (free, one time)</h3>
             <p>Pexels lets apps search its free photos and videos with a personal key. It is free and takes about a minute:</p>
             <ol className="list-decimal pl-5">
@@ -94,13 +94,13 @@ function StockDialogInner({ onUse, onClose }: { onUse?: (asset: MediaAsset) => v
         ) : (
           <>
             <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); void search(kind, query, 1) }}>
-              <div role="group" aria-label="What to search" className="flex overflow-hidden rounded border border-line">
+              <div role="group" aria-label="What to search" className="flex overflow-hidden rounded-sm border border-line">
                 <button type="button" aria-pressed={kind === 'photo'} onClick={() => setKind('photo')} className={`flex items-center gap-1.5 px-3 py-2 ${kind === 'photo' ? 'bg-preview/20 text-ink' : 'bg-raised'}`}><ImageIcon size={14} /> Photos</button>
                 <button type="button" aria-pressed={kind === 'video'} onClick={() => setKind('video')} className={`flex items-center gap-1.5 px-3 py-2 ${kind === 'video' ? 'bg-preview/20 text-ink' : 'bg-raised'}`}><Film size={14} /> Videos</button>
               </div>
-              <label className="flex min-w-[240px] flex-1 items-center gap-2 rounded border border-line bg-base px-3 py-2 text-sm">
+              <label className="flex min-w-[240px] flex-1 items-center gap-2 rounded-sm border border-line bg-base px-3 py-2 text-sm">
                 <Search size={14} aria-hidden />
-                <input autoFocus value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder="Search, like sunrise, clouds, mountains or candles" aria-label="Search Pexels" className="min-w-0 flex-1 bg-transparent text-ink outline-none" />
+                <input autoFocus value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder="Search, like sunrise, clouds, mountains or candles" aria-label="Search Pexels" className="min-w-0 flex-1 bg-transparent text-ink outline-hidden" />
               </label>
               <button type="submit" className={primary} disabled={!query.trim() || busy !== null}>Search</button>
               <button type="button" className={btn} onClick={() => { setChangingKey(true); setMsg(null) }}>Change key…</button>
@@ -113,10 +113,10 @@ function StockDialogInner({ onUse, onClose }: { onUse?: (asset: MediaAsset) => v
                 return (
                   <li key={`${it.kind}:${it.id}`}>
                     <button type="button" aria-pressed={on} onClick={() => setSelected(it)} onDoubleClick={() => { setSelected(it); }}
-                      className={`relative block w-full overflow-hidden rounded border-2 text-left ${on ? 'border-preview' : 'border-transparent hover:border-muted'}`}
+                      className={`relative block w-full overflow-hidden rounded-sm border-2 text-left ${on ? 'border-preview' : 'border-transparent hover:border-muted'}`}
                       aria-label={`${it.kind === 'video' ? 'Video' : 'Photo'} by ${it.creator}${it.alt ? `: ${it.alt}` : ''}`}>
                       {it.thumb ? <img src={it.thumb} alt="" className="aspect-video w-full object-cover" draggable={false} /> : <div className="grid aspect-video w-full place-items-center bg-base text-muted">No preview</div>}
-                      {it.durationSec !== null && <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">{mmss(it.durationSec)}</span>}
+                      {it.durationSec !== null && <span className="absolute right-1 top-1 rounded-sm bg-black/70 px-1.5 py-0.5 text-[10px] text-white">{mmss(it.durationSec)}</span>}
                       <span className="block truncate bg-panel px-2 py-1">{it.creator}</span>
                     </button>
                   </li>
@@ -126,7 +126,7 @@ function StockDialogInner({ onUse, onClose }: { onUse?: (asset: MediaAsset) => v
             </ul>
             {hasMore && searched && <div className="flex justify-center"><button className={btn} disabled={busy !== null} onClick={() => void search(searched.kind, searched.query, page + 1)}>Show more</button></div>}
 
-            <div className="flex flex-wrap items-center gap-2 rounded border border-line p-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-sm border border-line p-2">
               <span className="min-w-0 flex-1 truncate text-ink">{selected ? `${selected.kind === 'video' ? 'Video' : 'Photo'} by ${selected.creator}` : 'Choose a result'}</span>
               {selected && <button className={link} onClick={() => void window.api.pexels.openPage(selected.pageUrl)}>View on Pexels</button>}
               <button className={btn} disabled={!selected || busy !== null} onClick={() => void save(false)}>Save to library</button>

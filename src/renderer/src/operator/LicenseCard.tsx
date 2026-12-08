@@ -87,7 +87,7 @@ export function LicenseCard() {
       </div>
 
       <Row label="Hardware ID" hint={`This computer's code. A licence is made for it; nothing personal is in it.${st.keyId ? ` Licences for this copy of CueDeck are signed with key ${st.keyId}.` : ''}`}>
-        <div className="flex items-center gap-1.5"><code className="rounded bg-base px-2 py-1.5 font-mono text-sm text-ink" data-hardware-id data-key-id={st.keyId}>{st.device || '…'}</code>
+        <div className="flex items-center gap-1.5"><code className="rounded-sm bg-base px-2 py-1.5 font-mono text-sm text-ink" data-hardware-id data-key-id={st.keyId}>{st.device || '…'}</code>
           <button className={btn} disabled={!st.device} onClick={() => copy(st.device, 'Hardware ID')} aria-label="Copy the Hardware ID"><Copy size={14} aria-hidden /></button></div>
       </Row>
 
@@ -141,7 +141,7 @@ export function LicenseCard() {
         <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-raised/40 p-3" role="status">
           <b className="text-sm text-ink">Licence removed. Release code</b>
           <span>Send this with a request code from the new computer, so the licence is moved there.</span>
-          <div className="flex items-center gap-1.5"><code className="min-w-0 flex-1 truncate rounded bg-base px-2 py-1.5 font-mono text-xs text-ink">{released}</code><button className={btn} onClick={() => copy(released, 'Release code')}><Copy size={14} aria-hidden /> Copy</button></div>
+          <div className="flex items-center gap-1.5"><code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1.5 font-mono text-xs text-ink">{released}</code><button className={btn} onClick={() => copy(released, 'Release code')}><Copy size={14} aria-hidden /> Copy</button></div>
         </div>
       )}
 

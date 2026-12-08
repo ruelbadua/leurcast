@@ -7,8 +7,8 @@ import { useMedia } from './mediaStore'
 import { Modal } from './Panels'
 import { useOperator } from './store'
 
-const btn = 'rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
-const primary = 'rounded bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45'
+const btn = 'rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
+const primary = 'rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45'
 
 export function TransferDialog() {
   const { song, playlist, setDialog, saveNow, loadSongs, loadPlaylists, openPlaylist, showInfo } = useOperator()
@@ -113,7 +113,7 @@ export function TransferDialog() {
       <Modal title="Restore from backup" width={560}>
         <div className="flex flex-col gap-3 text-xs text-muted">
           <p>Made {new Date(bk.createdAt).toLocaleString()}. Nothing you already have is changed or replaced: songs, slides, themes, media files and service orders that match what is already here are skipped, so you never get doubles.</p>
-          <fieldset className="flex flex-col gap-1.5 rounded border border-line p-3">
+          <fieldset className="flex flex-col gap-1.5 rounded-sm border border-line p-3">
             <legend className="px-1">What to restore</legend>
             {BACKUP_MODULES.map((m) => (
               <label key={m.id} className={`flex items-start gap-2 ${count[m.id] === 0 ? 'opacity-50' : ''}`}>
@@ -138,9 +138,9 @@ export function TransferDialog() {
         <div className="flex flex-col gap-3 text-xs text-muted">
           <p>Nothing is saved until you choose Import. Imported songs are always added as new songs; existing songs are never changed. Likely duplicates are unchecked.</p>
           {songs.errors.length > 0 && (
-            <ul role="alert" className="rounded border border-warn bg-warn/15 p-2 text-warn">{songs.errors.map((e) => <li key={e}>{e}</li>)}</ul>
+            <ul role="alert" className="rounded-sm border border-warn bg-warn/15 p-2 text-warn">{songs.errors.map((e) => <li key={e}>{e}</li>)}</ul>
           )}
-          <ul className="max-h-[300px] overflow-auto rounded border border-line">
+          <ul className="max-h-[300px] overflow-auto rounded-sm border border-line">
             {songs.items.map((it, i) => (
               <li key={`${it.name}:${i}`} className="flex items-start gap-3 border-b border-line px-3 py-2 last:border-b-0">
                 <input type="checkbox" className="mt-1" aria-label={`Import ${it.song.title}`} checked={picked.has(i)}
@@ -182,7 +182,7 @@ export function TransferDialog() {
   return (
     <Modal title="Import and export" width={600}>
       <div className="flex flex-col gap-4 text-xs text-muted">
-        <section className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Backup and restore">
+        <section className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Backup and restore">
           <h3 className="text-sm font-semibold text-ink">Backup and restore</h3>
           <p>Save everything you choose in one file, then restore it on this or another computer. Restoring never replaces or doubles what is already here.</p>
           <fieldset className="grid grid-cols-2 gap-x-4 gap-y-1.5">

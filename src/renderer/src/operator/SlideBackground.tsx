@@ -5,7 +5,7 @@ import { BackgroundPicker, MotionLoopDialog } from './BackgroundPicker'
 import { useMedia } from './mediaStore'
 import { BgColorInput } from './BgColorInput'
 
-const btn = 'rounded border px-2.5 py-1.5 text-xs'
+const btn = 'rounded-sm border px-2.5 py-1.5 text-xs'
 
 export interface BackgroundValue { background: string | null; media: BackgroundMedia | 'none' | null }
 

@@ -5,8 +5,8 @@ import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 import { QrImage } from './StreamViews'
 
-const btn = 'flex items-center gap-1.5 rounded border border-line bg-raised px-2.5 py-1.5 text-xs text-ink hover:border-muted disabled:opacity-45'
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-1.5 text-xs text-ink hover:border-muted disabled:opacity-45'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 /** A random number 0 ≤ n < 1 from the browser's secure random source (access codes must not be guessable). */
 const secureRand = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
 
@@ -37,7 +37,7 @@ export function RemoteUsersCard({ remoteUrl }: { remoteUrl: string | null }) {
     patch(u.id, { permissions: perms, role: same ? same.id : 'custom' })
   }
   return (
-    <section className="flex flex-col gap-3 rounded border border-line p-3" data-remote-users>
+    <section className="flex flex-col gap-3 rounded-sm border border-line p-3" data-remote-users>
       <div>
         <h3 className="text-xs font-semibold text-ink">People and permissions</h3>
         <p className="text-xs text-muted">Give each person their own access code (or QR code) and only the controls their job needs. The PIN above still gives full access, for your own phone.</p>
@@ -51,7 +51,7 @@ export function RemoteUsersCard({ remoteUrl }: { remoteUrl: string | null }) {
             </select>
             <label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={u.enabled} onChange={(e) => patch(u.id, { enabled: e.target.checked })} /> Allowed in</label>
             <span className="ml-auto flex items-center gap-1.5 text-xs text-muted">Code
-              <code className="rounded bg-base px-2 py-1 text-sm tracking-widest text-ink" data-code>{shown === u.id ? u.code : '••••••'}</code>
+              <code className="rounded-sm bg-base px-2 py-1 text-sm tracking-widest text-ink" data-code>{shown === u.id ? u.code : '••••••'}</code>
               <button className={btn} aria-label={shown === u.id ? 'Hide the code' : 'Show the code'} onClick={() => setShown(shown === u.id ? null : u.id)}>{shown === u.id ? <EyeOff size={13} /> : <Eye size={13} />}</button>
               <button className={btn} title="Make a new code; this person's phone signs out" onClick={async () => { if (await confirmAsk(`Make a new code for ${u.name}? Their phone will have to sign in again.`)) patch(u.id, { code: newAccessCode(taken(u.id), secureRand) }) }}><RefreshCw size={13} aria-hidden /> New code</button>
               <button className={btn} aria-pressed={qr === u.id} disabled={!remoteUrl} title={remoteUrl ? 'Show the QR code that signs this person in' : 'Turn on the phone remote first'} onClick={() => setQr(qr === u.id ? null : u.id)}><QrCode size={13} aria-hidden /> QR</button>

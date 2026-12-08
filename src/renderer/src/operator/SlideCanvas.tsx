@@ -86,7 +86,7 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
   const end = () => { drag.current = null; setGuides(null) }
 
   return (
-    <div className="relative w-full select-none rounded border-2 border-line">
+    <div className="relative w-full select-none rounded-sm border-2 border-line">
       <Stage w={w} h={h}>
         <SlideFrame text={live.text} background={live.background} format={live.format} media={live.media} elements={shown} w={w} h={h} />
       </Stage>

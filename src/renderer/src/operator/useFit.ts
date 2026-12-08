@@ -27,7 +27,7 @@ export function rowOverflows(el: HTMLElement): boolean {
  * at icons-only after a moment when space was short (a window that opens small and is then maximized, a long song title that ends).
  * `refit` is anything else that changes what is in the bar (a track title, a church name): a new value starts again from 0.
  */
-export function useFit(ref: RefObject<HTMLElement>, max: number, overflowing: (el: HTMLElement) => boolean = rowOverflows, refit: unknown = null): number {
+export function useFit(ref: RefObject<HTMLElement | null>, max: number, overflowing: (el: HTMLElement) => boolean = rowOverflows, refit: unknown = null): number {
   const [level, setLevel] = useState(0)
   const [pass, setPass] = useState(0)
   const levelRef = useRef(0)

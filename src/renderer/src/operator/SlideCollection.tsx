@@ -225,8 +225,8 @@ export function SlideCollection(props: Props) {
     const ring = isLive ? 'border-live shadow-[0_0_0_1px_rgb(var(--live))]' : isPrev ? 'border-preview' : isPicked ? 'border-preview/60 border-dashed' : 'border-line hover:border-muted'
     const badges = (
       <>
-        {isLive && <span className="rounded bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>}
-        {isPrev && !isLive && <span className="rounded bg-preview px-1.5 py-0.5 text-[10px] font-bold text-onaccent">PREVIEW</span>}
+        {isLive && <span className="rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>}
+        {isPrev && !isLive && <span className="rounded-sm bg-preview px-1.5 py-0.5 text-[10px] font-bold text-onaccent">PREVIEW</span>}
         {isPicked && <span className="grid h-4 w-4 place-items-center rounded-full bg-preview text-onaccent" title="Picked for a group action"><Check size={11} aria-hidden /></span>}
       </>
     )
@@ -244,14 +244,14 @@ export function SlideCollection(props: Props) {
             <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: color ? colorVar(color) : 'transparent' }} />
             {(p.onMove || arranging) && <GripVertical size={15} aria-hidden className="shrink-0 cursor-grab text-muted" />}
             <span className="w-6 shrink-0 text-right text-xs text-muted">{i + 1}</span>
-            <span className="block w-[120px] shrink-0 overflow-hidden rounded border border-line">{visual(s, isPrev || hovered === s.id)}</span>
+            <span className="block w-[120px] shrink-0 overflow-hidden rounded-sm border border-line">{visual(s, isPrev || hovered === s.id)}</span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 text-sm font-medium text-ink"><span className="truncate">{s.name}</span>{s.hint}</span>
               <span className="line-clamp-2 text-xs text-muted">{s.text || 'No text'}</span>
             </span>
             {s.group && <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">{s.group}</span>}
             <span className="flex shrink-0 items-center gap-1">{badges}</span>
-            {p.onEdit && <span role="button" tabIndex={0} aria-label={`Edit content of ${s.name}`} title="Edit content" onClick={(e) => { e.stopPropagation(); editContent(s, p) }} className="shrink-0 rounded p-1.5 text-muted hover:bg-raised hover:text-ink"><Pencil size={14} /></span>}
+            {p.onEdit && <span role="button" tabIndex={0} aria-label={`Edit content of ${s.name}`} title="Edit content" onClick={(e) => { e.stopPropagation(); editContent(s, p) }} className="shrink-0 rounded-sm p-1.5 text-muted hover:bg-raised hover:text-ink"><Pencil size={14} /></span>}
           </button>
         </li>
       )
@@ -263,9 +263,9 @@ export function SlideCollection(props: Props) {
             {visual(s, isPrev || hovered === s.id)}
             {/* The number top left, the section in its colour top right, and the colour along the bottom, as on the reference design. */}
             <span className="absolute left-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md bg-black/75 px-1.5 text-xs font-bold text-white">{i + 1}</span>
-            {s.name && <span className="absolute right-1.5 top-1.5 max-w-[65%] truncate rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow"
+            {s.name && <span className="absolute right-1.5 top-1.5 max-w-[65%] truncate rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
               style={{ background: color ? colorVar(color) : 'rgb(0 0 0 / .65)', textShadow: '0 1px 2px rgb(0 0 0 / .45)' }}>{s.name}</span>}
-            <span className="absolute bottom-[5px] left-1.5 flex items-center gap-1">{badges}{s.hint && <span className="rounded bg-black/60 px-1 text-white">{s.hint}</span>}</span>
+            <span className="absolute bottom-[5px] left-1.5 flex items-center gap-1">{badges}{s.hint && <span className="rounded-sm bg-black/60 px-1 text-white">{s.hint}</span>}</span>
             <span aria-hidden className="block h-[5px] w-full" style={{ background: color ? colorVar(color) : 'rgb(var(--c-line))' }} />
             {kind === 'tile' && s.text && <span className="line-clamp-2 border-t border-line px-2 py-1.5 text-xs text-muted">{s.text}</span>}
           </button>
@@ -317,7 +317,7 @@ export function SlideCollection(props: Props) {
                   {sec.name || 'No group'}
                   <span className="font-normal normal-case tracking-normal">{sec.items.length} slide{sec.items.length === 1 ? '' : 's'}</span>
                   {/* Folded: the slides' colours stay visible. */}
-                  {folded[sec.name] && <span aria-label="Colours in this group" className="flex gap-0.5">{sec.items.map((s) => colorOf(s)).filter(Boolean).slice(0, 16).map((c, k) => <span key={k} className="h-2 w-4 rounded-sm" style={{ background: colorVar(c!) }} />)}</span>}
+                  {folded[sec.name] && <span aria-label="Colours in this group" className="flex gap-0.5">{sec.items.map((s) => colorOf(s)).filter(Boolean).slice(0, 16).map((c, k) => <span key={k} className="h-2 w-4 rounded-xs" style={{ background: colorVar(c!) }} />)}</span>}
                 </button>
               </div>
             )}

@@ -239,7 +239,7 @@ function CountdownBackgroundTab({ cd, set, aspect, picked, loopName, openMotion,
       {kind === 'camera' && cd.bgCamera && (
         <div className="flex flex-col gap-2 text-xs text-muted">
           <label className="flex flex-col gap-1">Camera
-            <select className="rounded border border-line bg-base px-2 py-1.5 text-sm text-ink" value={cd.bgCamera.deviceId} onChange={(e) => { const d = cams?.find((c) => c.deviceId === e.target.value); set({ bgCamera: { ...cd.bgCamera!, deviceId: e.target.value, deviceLabel: d?.label ?? '', label: d?.label || 'Camera' } }) }}>
+            <select className="rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink" value={cd.bgCamera.deviceId} onChange={(e) => { const d = cams?.find((c) => c.deviceId === e.target.value); set({ bgCamera: { ...cd.bgCamera!, deviceId: e.target.value, deviceLabel: d?.label ?? '', label: d?.label || 'Camera' } }) }}>
               <option value="">The camera chosen in Settings</option>
               {cams?.map((c, i) => <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>)}
             </select>

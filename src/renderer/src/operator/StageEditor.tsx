@@ -150,7 +150,7 @@ export function StageEditor() {
                   }
                 }}
                 style={{ position: 'absolute', left: `${x.x}%`, top: `${x.y}%`, width: `${x.w}%`, height: `${x.h}%`, cursor: builtin ? 'pointer' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.28)', touchAction: 'none' }}>
-                {sel && <span className="pointer-events-none absolute -top-5 left-0 rounded bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{STAGE_KIND_LABELS[x.kind].split(' (')[0]}</span>}
+                {sel && <span className="pointer-events-none absolute -top-5 left-0 rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{STAGE_KIND_LABELS[x.kind].split(' (')[0]}</span>}
                 {sel && !builtin && <div aria-label="Resize" onPointerDown={(e) => start(e, x, 'resize')} onPointerMove={move} onPointerUp={end} style={{ position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, background: '#3aa6ff', cursor: 'nwse-resize', borderRadius: 2 }} />}
               </div>
             )

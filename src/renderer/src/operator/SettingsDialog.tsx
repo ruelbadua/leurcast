@@ -67,8 +67,8 @@ function IconChip({ look }: { look: Look }) {
 function StyleThumb({ look }: { look: Look }) {
   return (
     <span aria-hidden style={{ ...styleVars(look), colorScheme: undefined } as React.CSSProperties} className="flex h-11 w-16 shrink-0 gap-1 overflow-hidden rounded-lg border border-line bg-base p-1.5">
-      <span className="w-2.5 rounded bg-panel ring-1 ring-line" />
-      <span className="flex flex-1 flex-col gap-1"><span className="h-2.5 rounded-sm bg-raised ring-1 ring-preview/60" /><span className="h-2.5 rounded-sm bg-raised" /></span>
+      <span className="w-2.5 rounded-sm bg-panel ring-1 ring-line" />
+      <span className="flex flex-1 flex-col gap-1"><span className="h-2.5 rounded-xs bg-raised ring-1 ring-preview/60" /><span className="h-2.5 rounded-xs bg-raised" /></span>
     </span>
   )
 }
@@ -220,7 +220,7 @@ function IconColorsCard({ look }: { look: Look }) {
               const own = ic.colors[h]
               return (
                 <label key={h} className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-xs hover:bg-raised">
-                  <input type="color" aria-label={`Colour for ${ICON_MEANING[h]}`} value={own ?? hex(theme[h])} onChange={(e) => set({ colors: { ...ic.colors, [h]: e.target.value } })} className="h-7 w-9 shrink-0 cursor-pointer rounded border border-line bg-base p-0.5" />
+                  <input type="color" aria-label={`Colour for ${ICON_MEANING[h]}`} value={own ?? hex(theme[h])} onChange={(e) => set({ colors: { ...ic.colors, [h]: e.target.value } })} className="h-7 w-9 shrink-0 cursor-pointer rounded-sm border border-line bg-base p-0.5" />
                   <span className="min-w-0 flex-1"><span className="block font-semibold capitalize text-ink">{h}{own ? '' : ' · theme'}</span><span className="block truncate text-muted">{ICON_MEANING[h]}</span></span>
                   {own && <button type="button" onClick={(e) => { e.preventDefault(); const c = { ...ic.colors }; delete c[h]; set({ colors: c }) }} className="text-muted hover:text-ink" aria-label={`Use the theme colour for ${h}`}>Reset</button>}
                 </label>

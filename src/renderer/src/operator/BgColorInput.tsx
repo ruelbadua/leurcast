@@ -12,11 +12,11 @@ export function BgColorInput({ value, onChange, label = 'Background colour', id 
     <span className="flex items-center gap-2">
       <button type="button" aria-pressed={clear} title="Transparent: black on a projector, see-through in OBS and vMix"
         onClick={() => onChange(clear ? '#14233f' : TRANSPARENT)}
-        className={`flex items-center gap-1.5 rounded border px-2 py-1 text-xs ${clear ? 'border-preview bg-preview/15 text-preview' : 'border-line text-muted hover:text-ink'}`}>
-        <span aria-hidden className="h-3.5 w-3.5 rounded-sm border border-line" style={{ background: CHECKER }} /> Transparent
+        className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-xs ${clear ? 'border-preview bg-preview/15 text-preview' : 'border-line text-muted hover:text-ink'}`}>
+        <span aria-hidden className="h-3.5 w-3.5 rounded-xs border border-line" style={{ background: CHECKER }} /> Transparent
       </button>
       <input id={id} type="color" aria-label={label} value={clear ? '#000000' : value} onChange={(e) => onChange(e.target.value)}
-        className={`h-8 w-14 cursor-pointer rounded border border-line bg-base ${clear ? 'opacity-40' : ''}`} />
+        className={`h-8 w-14 cursor-pointer rounded-sm border border-line bg-base ${clear ? 'opacity-40' : ''}`} />
     </span>
   )
 }

@@ -16,6 +16,7 @@ import type { PptxImportOptions, PptxImportResult, PptxStartResult, SlideRendere
 import type { PexelsKind, PexelsPage, PexelsReply, PexelsSaveResult, PexelsStatus } from '@shared/pexels'
 import type { BackupModule, BackupPreview, BackupResult, RestoreResult } from '@shared/backup'
 import type { NetworkInfo, OutlineSlide } from '@shared/remote'
+import type { ControlInfo } from '@shared/controlApi'
 import type { ChatMessage } from '@shared/chat'
 import type { RecordStatus } from '@shared/record'
 import type { CheckItem } from '@shared/selfCheck'
@@ -213,7 +214,9 @@ const api = {
   network: {
     info: (): Promise<NetworkInfo> => ipcRenderer.invoke('network:info'),
     regeneratePin: (): Promise<NetworkInfo> => ipcRenderer.invoke('network:regeneratePin'),
-    regenerateKey: (): Promise<NetworkInfo> => ipcRenderer.invoke('network:regenerateKey')
+    regenerateKey: (): Promise<NetworkInfo> => ipcRenderer.invoke('network:regenerateKey'),
+    control: (): Promise<ControlInfo> => ipcRenderer.invoke('network:control'),
+    regenerateControlKey: (): Promise<ControlInfo> => ipcRenderer.invoke('network:regenerateControlKey')
   },
   stage: {
     open: (): Promise<AudienceStatus> => ipcRenderer.invoke('stage:open'),
@@ -356,7 +359,9 @@ const api = {
   diagnostics: {
     get: (): Promise<string> => ipcRenderer.invoke('diagnostics:get'),
     copy: (): Promise<void> => ipcRenderer.invoke('diagnostics:copy'),
-    openLogs: (): Promise<void> => ipcRenderer.invoke('diagnostics:openLogs')
+    openLogs: (): Promise<void> => ipcRenderer.invoke('diagnostics:openLogs'),
+    /** Round 52: writes an error from this window to the log file (fire and forget). */
+    report: (r: { where: string; message: string; stack?: string }): void => ipcRenderer.send('diagnostics:report', r)
   },
   session: {
     recovery: (): Promise<RecoveryOffer | null> => ipcRenderer.invoke('session:recovery'),

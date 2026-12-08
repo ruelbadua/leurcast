@@ -1,12 +1,31 @@
-import Database from 'better-sqlite3'
+import { createRequire } from 'node:module'
 import { bundledMigrations, migrate, type SqlDb } from './migrate'
 
-export type Db = SqlDb
+/**
+ * Round 52: the library database uses Node's built-in SQLite (node:sqlite, part of the Node that Electron ships) instead of
+ * the better-sqlite3 native module. There is nothing to compile or rebuild for each Electron version any more, and the tests
+ * already ran on the same engine.
+ */
+export interface Db extends SqlDb { close(): void }
+
+interface DatabaseSyncCtor { new (path: string, options?: { enableForeignKeyConstraints?: boolean }): Db & { isOpen?: boolean } }
+
+/** Loaded at run time, so bundlers leave the built-in module alone. */
+const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as { DatabaseSync: DatabaseSyncCtor }
 
 export function openDb(path: string): Db {
-  const db = new Database(path)
-  db.pragma('journal_mode = WAL')
-  db.pragma('foreign_keys = ON')
+  const db = new DatabaseSync(path, { enableForeignKeyConstraints: true })
+  db.exec('PRAGMA journal_mode = WAL')
+  db.exec('PRAGMA foreign_keys = ON')
+  // Another CueDeck process (or a backup tool) holding the file briefly waits instead of failing at once.
+  db.exec('PRAGMA busy_timeout = 3000')
+  db.exec('PRAGMA synchronous = NORMAL') // safe with WAL: a power cut can lose the last moment of work but never corrupts
   migrate(db, bundledMigrations())
   return db
+}
+
+/** Writes the WAL back into the database file and closes it (on quit), so the library is one tidy file. */
+export function closeDb(db: Db): void {
+  try { db.exec('PRAGMA wal_checkpoint(TRUNCATE)') } catch { /* closing anyway */ }
+  try { db.close() } catch { /* already closed */ }
 }

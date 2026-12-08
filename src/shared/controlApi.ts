@@ -1,0 +1,154 @@
+import { parseRemoteCommand, type RemoteCommand, type RemoteState } from './remote'
+
+/**
+ * Round 52 (Pro): the Control API. Stream Deck (with Bitfocus Companion or a "web request" button), a hardware panel or any
+ * script can run the show over HTTP on the local network, with a secret key instead of the phone PIN:
+ *
+ *   GET  /api/v1/status                       what is live, timers, macros… (for button feedback)
+ *   POST /api/v1/command   {"type":"next"}    any command the phone remote may send (same whitelist)
+ *   GET  /api/v1/do/next                      the same as short addresses, for devices that can only open a link
+ *
+ * The key goes in an "Authorization: Bearer …" or "X-CueDeck-Key" header (or, for simple devices, ?key= in the address).
+ * Everything here is pure, so it can be tested; the server is in main/webServer.ts.
+ */
+
+/** 32 hex characters (128 bits), or empty until it is first created. */
+export const isControlKey = (v: unknown): v is string => typeof v === 'string' && (v === '' || /^[0-9a-f]{32}$/.test(v))
+
+const STATES = ['on', 'off', 'toggle'] as const
+const pick = <T extends string>(v: string | undefined, list: readonly T[], fallback?: T): T | null =>
+  v === undefined || v === '' ? fallback ?? null : (list as readonly string[]).includes(v) ? (v as T) : null
+
+/**
+ * The command a short address stands for, or null. `segments` are the decoded parts after /api/v1/do/. Whatever comes out is
+ * checked again by the phone remote's parser, so this can never allow more than a phone may do.
+ */
+export function commandFromPath(segments: readonly string[], query: URLSearchParams = new URLSearchParams()): RemoteCommand | null {
+  if (segments.length === 0 || segments.length > 3 || segments.some((s) => s.length === 0 || s.length > 140)) return null
+  const [a, b, c] = segments
+  const raw = ((): unknown => {
+    switch (a) {
+      case 'next': case 'previous': return segments.length === 1 ? { type: a } : null
+      case 'hide-overlays': return segments.length === 1 ? { type: 'hideOverlays' } : null
+      case 'item': case 'sermon': return segments.length === 2 ? { type: a, op: b } : null
+      case 'black': case 'freeze': { const state = pick(b, STATES, 'toggle'); return state && segments.length <= 2 ? { type: a, state } : null }
+      case 'clear': return segments.length <= 2 ? { type: 'clear', what: b ?? 'all' } : null
+      case 'macro': return segments.length === 2 ? { type: 'macro', id: b } : null
+      case 'timer': return segments.length === 3 ? { type: 'timer', id: b, op: c } : null
+      case 'message': return segments.length === 3 ? { type: 'message', id: b, op: c } : null
+      case 'prop': return segments.length <= 3 && b ? { type: 'prop', id: b, op: c ?? 'toggle' } : null
+      case 'stage-layout': return segments.length === 2 ? { type: 'stageLayout', id: b } : null
+      case 'goto': return segments.length === 2 ? { type: 'goto', slideId: b } : null
+      case 'zoom': return segments.length === 2 ? { type: 'zoom', step: b } : null
+      case 'camera-source': return segments.length === 2 ? { type: 'cameraSource', id: b } : null
+      case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
+      case 'audio': {
+        if (segments.length !== 2) return null
+        if (b === 'playlist') return null // needs an id: /audio/playlist is not a command
+        return ['resume', 'pause', 'stop', 'next', 'previous', 'fadeOut', 'fade-out'].includes(b) ? { type: 'audio', request: { type: b === 'fade-out' ? 'fadeOut' : b } } : null
+      }
+      case 'scripture': return segments.length === 1 ? { type: 'scripture', reference: query.get('ref') ?? '', version: query.get('version') ?? '' } : null
+      default: return null
+    }
+  })()
+  return parseRemoteCommand(raw)
+}
+
+/** Splits /api/v1/do/a/b/c into decoded parts, or null for an address that is not one of these (or not decodable). */
+export function doSegments(path: string): string[] | null {
+  const prefix = '/api/v1/do/'
+  if (!path.startsWith(prefix)) return null
+  try {
+    return path.slice(prefix.length).split('/').filter((s, i, all) => s !== '' || i < all.length - 1).map((s) => decodeURIComponent(s))
+  } catch { return null }
+}
+
+/** The key a request carries: the Authorization header, then X-CueDeck-Key, then ?key=. Long values are cut, never trusted. */
+export function controlKeyFrom(headers: Record<string, string | string[] | undefined>, query: URLSearchParams): string {
+  const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] ?? '' : v ?? '')
+  const auth = one(headers.authorization)
+  if (/^bearer\s+/i.test(auth)) return auth.replace(/^bearer\s+/i, '').trim().slice(0, 100)
+  const h = one(headers['x-cuedeck-key']).trim()
+  if (h) return h.slice(0, 100)
+  return (query.get('key') ?? '').slice(0, 100)
+}
+
+/**
+ * Wrong keys are throttled per device and overall, like wrong PINs, so the key cannot be guessed by trying. A key is long
+ * enough that this is a second line of defence; it also keeps a misconfigured button from filling the log.
+ */
+export class KeyGuard {
+  private failures = new Map<string, { count: number; lockedUntil: number }>()
+  private recent: number[] = []
+  private globalLockedUntil = 0
+  constructor(private perClient = 10, private lockMs = 60_000, private globalMax = 50, private windowMs = 10 * 60_000) {}
+
+  /** Whether this device may try now; when not, how long until it may. */
+  blocked(client: string, now = Date.now()): number {
+    if (now < this.globalLockedUntil) return this.globalLockedUntil - now
+    const f = this.failures.get(client)
+    return f && now < f.lockedUntil ? f.lockedUntil - now : 0
+  }
+
+  success(client: string): void { this.failures.delete(client) }
+
+  failure(client: string, now = Date.now()): void {
+    const f = this.failures.get(client)
+    const count = (f && f.lockedUntil > 0 && now >= f.lockedUntil ? 0 : f?.count ?? 0) + 1
+    const locked = count >= this.perClient
+    this.failures.set(client, { count: locked ? 0 : count, lockedUntil: locked ? now + this.lockMs : 0 })
+    this.recent = [...this.recent.filter((t) => now - t < this.windowMs), now]
+    if (this.recent.length >= this.globalMax) { this.globalLockedUntil = now + this.lockMs; this.recent = [] }
+    if (this.failures.size > 500) this.failures.clear()
+  }
+}
+
+/** What Settings shows about the Control API. */
+export interface ControlInfo { on: boolean; allowed: boolean; key: string; urls: string[] }
+
+/** What /api/v1/status answers: enough for button colours and labels, nothing private (no notes, chat or people). */
+export interface ControlStatus {
+  app: 'CueDeck'
+  api: 1
+  live: { title: string; section: string; position: string; current: string; next: string; black: boolean; frozen: boolean; textCleared: boolean; hasLive: boolean }
+  stream: string
+  record: string
+  macros: { id: string; name: string }[]
+  timers: { id: string; name: string; running: boolean; text: string }[]
+  messages: { id: string; name: string; showing: boolean }[]
+  props: { id: string; name: string; showing: boolean }[]
+  stageLayouts: { id: string; name: string; active: boolean }[]
+  audio: { status: string; track: string }
+}
+
+export function controlStatus(s: RemoteState): ControlStatus {
+  return {
+    app: 'CueDeck', api: 1,
+    live: { title: s.live.title, section: s.live.section, position: s.live.position, current: s.live.current, next: s.live.next, black: s.live.black, frozen: s.live.frozen, textCleared: s.live.textCleared, hasLive: s.live.hasLive },
+    stream: s.stream.state, record: s.record.state,
+    macros: s.macros.map((m) => ({ id: m.id, name: m.name })),
+    timers: s.timers.map((t) => ({ ...t })),
+    messages: s.messages.map((m) => ({ ...m })),
+    props: s.props.map((p) => ({ ...p })),
+    stageLayouts: (s.stage?.layouts ?? []).map((l) => ({ ...l, active: s.stage?.active === l.id })),
+    audio: { status: s.audio.status, track: s.audio.track }
+  }
+}
+
+/** Example short addresses shown in Settings, so a Stream Deck button can be set up by copying one. */
+export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
+  { path: 'next', what: 'Next slide' },
+  { path: 'previous', what: 'Previous slide' },
+  { path: 'item/next', what: 'Next service item' },
+  { path: 'black/toggle', what: 'Black screen on or off' },
+  { path: 'freeze/toggle', what: 'Freeze on or off' },
+  { path: 'clear/text', what: 'Clear the words (also background, all)' },
+  { path: 'hide-overlays', what: 'Hide messages, props and timers' },
+  { path: 'macro/<id>', what: 'Run a macro (ids are in /api/v1/status)' },
+  { path: 'timer/<id>/start', what: 'Start, pause or reset a timer' },
+  { path: 'prop/<id>/toggle', what: 'Show or hide a prop' },
+  { path: 'stage-layout/<id>', what: 'Switch the stage display' },
+  { path: 'audio/pause', what: 'Background audio: resume, pause, next, fade-out' },
+  { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
+  { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' }
+]

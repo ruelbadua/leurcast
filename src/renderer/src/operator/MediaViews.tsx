@@ -24,8 +24,8 @@ import { FloatingMenu, MenuIcon, menuDanger, menuItem } from './FloatingMenu'
 import { AddToMenu } from './AddToMenu'
 import { assetTarget, motionTarget } from './contentSlides'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
 
 const CHIPS: { label: string; type: MediaType | null; category: MediaCategory | null }[] = [
   { label: 'All', type: null, category: null }, { label: 'Images', type: 'image', category: null }, { label: 'Videos', type: 'video', category: null },
@@ -140,7 +140,7 @@ export function MediaBody() {
   }
   const onMenu = (e: React.MouseEvent, a: MediaAsset) => { e.preventDefault(); setMenu({ a, x: e.clientX, y: e.clientY }) }
   const nameEl = (a: MediaAsset, cls: string) => editing === a.id ? (
-    <input autoFocus defaultValue={a.name} maxLength={120} aria-label={`Rename ${a.name}`} data-inline-rename className="w-full min-w-0 rounded border border-preview bg-base px-1 py-0.5 text-sm text-ink outline-none"
+    <input autoFocus defaultValue={a.name} maxLength={120} aria-label={`Rename ${a.name}`} data-inline-rename className="w-full min-w-0 rounded-sm border border-preview bg-base px-1 py-0.5 text-sm text-ink outline-hidden"
       onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = a.name; setEditing(null) } }}
       onBlur={(e) => { const v = e.currentTarget.value.trim(); setEditing(null); if (v && v !== a.name) void m.update(a.id, { name: v }) }} />
@@ -168,7 +168,7 @@ export function MediaBody() {
   const tickBox = (id: number) => (
     <span role="checkbox" aria-checked={picked.includes(id)} aria-label="Pick this file" tabIndex={-1}
       onClick={(e) => { e.stopPropagation(); tick(id) }}
-      className={`grid h-5 w-5 shrink-0 place-items-center rounded border-2 transition ${picked.includes(id) ? 'border-preview bg-preview text-onaccent' : 'border-white/70 bg-black/40 text-transparent'} ${many ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
+      className={`grid h-5 w-5 shrink-0 place-items-center rounded-sm border-2 transition ${picked.includes(id) ? 'border-preview bg-preview text-onaccent' : 'border-white/70 bg-black/40 text-transparent'} ${many ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
       <Check size={13} strokeWidth={3} aria-hidden className={picked.includes(id) ? '' : 'invisible'} />
     </span>
   )
@@ -182,7 +182,7 @@ export function MediaBody() {
       onDragLeave={() => setOver((n) => Math.max(0, n - 1))}
       onDrop={(e) => { e.preventDefault(); onDrop(Array.from(e.dataTransfer.files)) }}>
       {over > 0 && (
-        <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-xl border-2 border-dashed border-preview bg-base/85 backdrop-blur-sm">
+        <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-xl border-2 border-dashed border-preview bg-base/85 backdrop-blur-xs">
           <div className="flex flex-col items-center gap-2 text-center"><UploadCloud size={40} className="text-preview" aria-hidden /><span className="text-lg font-semibold text-ink">Drop to add to the media library</span><span className="text-xs text-muted">Pictures, videos and audio. Each file is copied once into the media folder.</span></div>
         </div>
       )}
@@ -263,7 +263,7 @@ export function MediaBody() {
               <div key={a.id} role="row" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); click(e as unknown as React.MouseEvent, a.id) } }} onContextMenu={(e) => onMenu(e, a)} onClick={(e) => click(e, a.id)} aria-pressed={m.selectedId === a.id || picked.includes(a.id)} data-asset={a.id}
                 className={`group grid w-full cursor-pointer grid-cols-[20px_56px_minmax(0,1fr)_80px_80px_90px_110px] items-center gap-3 border-b border-line px-3 py-1.5 text-left text-sm last:border-b-0 ${(many ? picked.includes(a.id) : m.selectedId === a.id) ? 'bg-preview/15' : 'hover:bg-raised'}`}>
                 {tickBox(a.id)}
-                <MediaThumb asset={a} className="aspect-video w-14 rounded" />
+                <MediaThumb asset={a} className="aspect-video w-14 rounded-sm" />
                 <span className="flex min-w-0 items-center gap-1.5">{nameEl(a, 'truncate')}{gone && <AlertTriangle size={13} className="shrink-0 text-live" aria-label="File missing" />}{a.probeError && !gone && <AlertTriangle size={13} className="shrink-0 text-warn" aria-label="Can’t play" />}</span>
                 <span className="flex items-center gap-1.5 text-xs capitalize text-muted"><Icon size={13} aria-hidden />{a.type}</span>
                 <span className="text-xs tabular-nums text-muted">{a.durationMs ? formatDuration(a.durationMs) : '—'}</span>
@@ -364,7 +364,7 @@ function LocalBrowser() {
         {folders.map((f) => (
           <div key={f} className={`group flex items-center gap-1 rounded-md ${path && path.startsWith(f) ? 'bg-preview/15 text-ink' : 'text-muted hover:bg-raised hover:text-ink'}`}>
             <button className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-sm" title={f} onClick={() => setPath(f)}><Folder size={15} aria-hidden className="shrink-0" /><span className="truncate">{f.split(/[\\/]/).filter(Boolean).pop() ?? f}</span></button>
-            <button className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-muted opacity-0 hover:text-live group-hover:opacity-100 focus:opacity-100" aria-label={`Remove ${f} from the list`} title="Remove from the list (nothing is deleted)" onClick={() => remove(f)}><X size={13} /></button>
+            <button className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded-sm text-muted opacity-0 hover:text-live group-hover:opacity-100 focus:opacity-100" aria-label={`Remove ${f} from the list`} title="Remove from the list (nothing is deleted)" onClick={() => remove(f)}><X size={13} /></button>
           </div>
         ))}
         <button className={`${btn} mt-1`} onClick={() => void add()}><FolderPlus size={14} aria-hidden /> Add a folder…</button>
@@ -379,7 +379,7 @@ function LocalBrowser() {
         ) : <>
           <div className="flex flex-wrap items-center gap-2">
             <nav aria-label="Folder path" className="flex min-w-0 flex-1 items-center gap-1 text-sm">
-              {crumbs.map((c, i) => <span key={c.path} className="flex min-w-0 items-center gap-1">{i > 0 && <ChevronRight size={13} className="shrink-0 text-muted" aria-hidden />}<button className={`truncate rounded px-1 ${i === crumbs.length - 1 ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}`} onClick={() => setPath(c.path)}>{c.name}</button></span>)}
+              {crumbs.map((c, i) => <span key={c.path} className="flex min-w-0 items-center gap-1">{i > 0 && <ChevronRight size={13} className="shrink-0 text-muted" aria-hidden />}<button className={`truncate rounded-sm px-1 ${i === crumbs.length - 1 ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}`} onClick={() => setPath(c.path)}>{c.name}</button></span>)}
             </nav>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this folder" aria-label="Find in this folder" className={`${field} w-48 text-xs`} />
             <select aria-label="Show" value={filter ?? ''} onChange={(e) => setFilter((e.target.value || null) as MediaType | null)} className={`${field} text-xs`}>
@@ -459,12 +459,12 @@ export function MediaProperties() {
   const onErr = (code: number | undefined) => setPlayError(describeMediaError(code))
   return (
     <aside className="flex flex-col gap-3 overflow-auto border-l border-line bg-panel p-4" aria-label="Properties">
-      {a.type === 'image' && <img src={src} alt="" className="max-h-48 w-full rounded border border-line bg-base object-contain" />}
-      {a.type === 'video' && <video key={a.sha256} src={src} controls preload="metadata" className="max-h-48 w-full rounded border border-line bg-black" onError={(e) => onErr(e.currentTarget.error?.code)} />}
+      {a.type === 'image' && <img src={src} alt="" className="max-h-48 w-full rounded-sm border border-line bg-base object-contain" />}
+      {a.type === 'video' && <video key={a.sha256} src={src} controls preload="metadata" className="max-h-48 w-full rounded-sm border border-line bg-black" onError={(e) => onErr(e.currentTarget.error?.code)} />}
       {a.type === 'audio' && <audio key={a.sha256} src={src} controls preload="metadata" className="w-full" onError={(e) => onErr(e.currentTarget.error?.code)} />}
       {a.type !== 'image' && <p className="text-xs">This player runs in the operator window so you can test the file. Use “Play on audience screen” to try it on the projector.</p>}
-      {gone && <p role="alert" className="rounded border border-live bg-live/15 p-2 text-xs text-live">The file is missing from disk. Choose Replace file to point everything that uses it at a new copy.</p>}
-      {(a.probeError || playError) && <p role="alert" className="rounded border border-warn bg-warn/15 p-2 text-xs text-warn">{playError ?? a.probeError}</p>}
+      {gone && <p role="alert" className="rounded-sm border border-live bg-live/15 p-2 text-xs text-live">The file is missing from disk. Choose Replace file to point everything that uses it at a new copy.</p>}
+      {(a.probeError || playError) && <p role="alert" className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">{playError ?? a.probeError}</p>}
       {a.type !== 'image' && <MarkerList asset={a} />}
       {(a.probeError || playError) && a.type !== 'image' && (
         <button className={`${btn} border-preview text-preview`} disabled={m.busy !== null} title="Makes an MP4 (H.264 and AAC) that every screen can play, in place of this file; everything that uses it keeps working"
@@ -531,7 +531,7 @@ export function MediaPickerDialog() {
           <ul className="grid max-h-[360px] grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 overflow-auto">
             {list.map((a) => (
               <li key={a.id}>
-                <button className="block w-full rounded border border-line bg-panel text-left hover:border-preview" onClick={() => { picker.onPick(a); close() }}>
+                <button className="block w-full rounded-sm border border-line bg-panel text-left hover:border-preview" onClick={() => { picker.onPick(a); close() }}>
                   <MediaThumb asset={a} className="aspect-video w-full rounded-t" />
                   <span className="block truncate p-1.5 text-ink">{a.name}</span>
                 </button>
@@ -570,7 +570,7 @@ export function MediaTransport() {
           disabled={p.durationMs === 0} onChange={(e) => setScrub(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
         {p.durationMs > 0 && markers.map((mk) => (
           <button key={mk.id} title={`${mk.name} · ${formatDuration(mk.ms)}`} aria-label={`Jump to ${mk.name}`} onClick={() => void command({ type: 'seek', ms: mk.ms })}
-            className="absolute -top-1.5 h-3 w-3 -translate-x-1/2 rotate-45 rounded-[2px] border border-panel bg-warn shadow hover:scale-125" style={{ left: `${Math.min(100, (mk.ms / p.durationMs) * 100)}%` }} />
+            className="absolute -top-1.5 h-3 w-3 -translate-x-1/2 rotate-45 rounded-[2px] border border-panel bg-warn shadow-sm hover:scale-125" style={{ left: `${Math.min(100, (mk.ms / p.durationMs) * 100)}%` }} />
         ))}
       </div>
       <span className="w-10 tabular-nums">{formatDuration(p.durationMs)}</span>

@@ -95,7 +95,7 @@ export function CcliReportDialog() {
                   {report.rows.map((r) => (
                     <Fragment key={r.songId}>
                       <tr className="border-t border-line hover:bg-raised/50">
-                        <td className="pl-2"><button aria-expanded={open === r.songId} aria-label={`Show the dates for ${r.title}`} className="rounded p-1 text-muted hover:text-ink" onClick={() => setOpen(open === r.songId ? null : r.songId)}>{open === r.songId ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button></td>
+                        <td className="pl-2"><button aria-expanded={open === r.songId} aria-label={`Show the dates for ${r.title}`} className="rounded-sm p-1 text-muted hover:text-ink" onClick={() => setOpen(open === r.songId ? null : r.songId)}>{open === r.songId ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</button></td>
                         <td className="px-3 py-2"><div className="font-medium text-ink">{r.title}</div>{(r.author || r.copyright) && <div className="text-xs text-muted">{[r.author, r.copyright].filter(Boolean).join(' · ')}</div>}</td>
                         <td className="px-3 py-2 font-mono text-xs">{r.ccliNumber || <span className="font-sans text-warn">missing</span>}</td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums">{r.uses}</td>

@@ -47,20 +47,20 @@ export function SongList() {
           <FoldButton className="-ml-0.5" />
           <input id="song-search" type="search" value={songQuery} onChange={(e) => setSongQuery(e.target.value)}
             placeholder="Search titles, authors, lyrics (Ctrl+F)" aria-label="Search songs"
-            className="min-w-0 flex-1 rounded border border-line bg-base px-2 py-1.5 text-sm text-ink" />
+            className="min-w-0 flex-1 rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink" />
         </div>
         {tags.length > 0 && (
-          <select aria-label="Show songs with the tag" value={tag} onChange={(e) => setTag(e.target.value)} className="rounded border border-line bg-base px-2 py-1.5 text-xs text-ink">
+          <select aria-label="Show songs with the tag" value={tag} onChange={(e) => setTag(e.target.value)} className="rounded-sm border border-line bg-base px-2 py-1.5 text-xs text-ink">
             <option value="">Every tag ({songs.length})</option>
             {tags.map((t) => <option key={t} value={t}>{t} ({songs.filter((x) => hasTag(x.tags, t)).length})</option>)}
           </select>
         )}
         <div className="flex gap-2">
-          <button onClick={() => setDialog('newSong')} className="flex flex-1 items-center justify-center gap-1.5 rounded bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
+          <button onClick={() => setDialog('newSong')} className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
             <Plus size={14} /> New song
           </button>
           <button onClick={() => setTrash(!trash)} aria-pressed={trash} title="Show deleted songs"
-            className={`flex items-center gap-1.5 rounded border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}>
+            className={`flex items-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}>
             <Trash2 size={14} /> Deleted
           </button>
         </div>
@@ -72,7 +72,7 @@ export function SongList() {
             <li key={s.id} className="group relative">
               <button onClick={(e) => click(e, s.id)} onDoubleClick={() => void openSong(s.id).then(() => setDialog('songStudio'))} aria-current={song?.id === s.id} aria-selected={on}
                 title="Click to open · double-click for the song editor · Ctrl+Click to pick several · Shift+Click to pick a run"
-                className={`flex w-full items-start gap-2 rounded py-1.5 pl-2 pr-16 text-left ${on ? 'bg-preview/15 ring-1 ring-inset ring-preview/60' : song?.id === s.id ? 'bg-raised' : 'hover:bg-raised/60'}`}>
+                className={`flex w-full items-start gap-2 rounded-sm py-1.5 pl-2 pr-16 text-left ${on ? 'bg-preview/15 ring-1 ring-inset ring-preview/60' : song?.id === s.id ? 'bg-raised' : 'hover:bg-raised/60'}`}>
                 <Music size={15} aria-hidden className="mt-0.5 shrink-0" style={{ color: 'var(--ic-green)' }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{s.title}</span>
@@ -82,7 +82,7 @@ export function SongList() {
                   )}
                 </span>
               </button>
-              <span className={`absolute right-1 top-1 flex items-center gap-0.5 rounded-md bg-panel/90 shadow-sm transition-opacity ${song?.id === s.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
+              <span className={`absolute right-1 top-1 flex items-center gap-0.5 rounded-md bg-panel/90 shadow-xs transition-opacity ${song?.id === s.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>
                 {trash ? (<>
                   <button className={iconBtn} aria-label={`Restore ${s.title}`} title="Restore this song" onClick={() => void restoreSongById(s.id)}><RotateCcw size={14} aria-hidden /></button>
                   <button className={`${iconBtn} hover:text-live`} data-purge aria-label={`Delete ${s.title} permanently`} title="Delete permanently (cannot be undone)" onClick={async () => {

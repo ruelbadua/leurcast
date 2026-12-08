@@ -33,7 +33,7 @@ export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
         <p className="text-xs text-muted">Free, public-domain translations, ready in a few seconds. Each is downloaded once and then works without the internet. Copyrighted translations (NIV, ESV, NKJV…) are not offered here; use Import translation… with a file you are licensed to use.</p>
         <label className="flex items-center gap-2 rounded-lg border border-line bg-base px-3 py-2 text-sm focus-within:border-preview">
           <Search size={15} aria-hidden className="text-muted" />
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a language or translation" aria-label="Find a language or translation" className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a language or translation" aria-label="Find a language or translation" className="min-w-0 flex-1 bg-transparent text-ink outline-hidden placeholder:text-muted" />
         </label>
         {error && <p role="alert" className="rounded-lg border border-live/40 bg-live/10 px-3 py-2 text-xs text-live">{error}</p>}
         <div className="flex max-h-[min(460px,60vh)] flex-col gap-3 overflow-y-auto pr-1">

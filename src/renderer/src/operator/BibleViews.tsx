@@ -16,8 +16,8 @@ import { scriptureToPresSlides } from './bibleStore'
 import { RangeInput } from './RangeInput'
 import { confirmAsk } from './confirm'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'inline-flex items-center gap-1.5 rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
 
 export function BibleSidebar() {
   const { translations, selectTranslation, show, importFile, addSample, removeTranslation, busy } = useBible()
@@ -28,7 +28,7 @@ export function BibleSidebar() {
   return (
     <section aria-label="Bible translations" className="flex min-h-0 flex-1 flex-col border-t border-line">
       <div className="flex flex-col gap-2 p-2">
-        <button className="flex items-center justify-center gap-1.5 rounded bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent disabled:opacity-45" disabled={busy !== null} onClick={() => setCatalog(true)}><Download size={13} aria-hidden /> Download a Bible…</button>
+        <button className="flex items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent disabled:opacity-45" disabled={busy !== null} onClick={() => setCatalog(true)}><Download size={13} aria-hidden /> Download a Bible…</button>
         <button className={btn} disabled={busy !== null} onClick={() => void importFile()}>Import translation…</button>
         {catalog && <BibleCatalogDialog onClose={() => setCatalog(false)} />}
       </div>
@@ -38,11 +38,11 @@ export function BibleSidebar() {
           {translations.map((t) => (
             <li key={t.id} className="flex items-center gap-1">
               <button onClick={() => void selectTranslation(t.abbreviation)} aria-current={current === t.abbreviation} title={`${t.copyright}${t.license ? ` — ${t.license}` : ''}`}
-                className={`min-w-0 flex-1 rounded px-2 py-1.5 text-left ${current === t.abbreviation ? 'bg-raised' : 'hover:bg-raised/60'}`}>
+                className={`min-w-0 flex-1 rounded-sm px-2 py-1.5 text-left ${current === t.abbreviation ? 'bg-raised' : 'hover:bg-raised/60'}`}>
                 <span className="block truncate text-sm">{t.abbreviation} — {t.name}</span>
                 <span className="block truncate text-xs text-muted">{t.verseCount.toLocaleString()} verses</span>
               </button>
-              <button aria-label={`Remove ${t.abbreviation}`} title="Remove this translation" className="rounded p-1.5 text-muted hover:text-live"
+              <button aria-label={`Remove ${t.abbreviation}`} title="Remove this translation" className="rounded-sm p-1.5 text-muted hover:text-live"
                 onClick={async () => { if (await confirmAsk(`Remove ${t.name} from this computer? Playlist items that use it will show as missing until you import it again.`)) void removeTranslation(t) }}><Trash2 size={14} /></button>
             </li>
           ))}
@@ -54,7 +54,7 @@ export function BibleSidebar() {
             <ul>
               {bible.recents.map((r) => (
                 <li key={`${r.translation}:${r.reference}`}>
-                  <button className="w-full truncate rounded px-2 py-1 text-left text-sm hover:bg-raised/60" onClick={async () => { await selectTranslation(r.translation); void show(r.reference) }}>
+                  <button className="w-full truncate rounded-sm px-2 py-1 text-left text-sm hover:bg-raised/60" onClick={async () => { await selectTranslation(r.translation); void show(r.reference) }}>
                     {r.reference} <span className="text-xs text-muted">{r.translation}</span>
                   </button>
                 </li>
@@ -145,7 +145,7 @@ export function BibleStandardView() {
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="for example: shepherd, or loved world" className={field} />
       </label>
       {b.hits.length > 0 && (
-        <ul className="max-h-40 overflow-auto rounded border border-line text-sm">
+        <ul className="max-h-40 overflow-auto rounded-sm border border-line text-sm">
           {b.hits.map((h) => (
             <li key={`${h.book}:${h.chapter}:${h.verse}`}>
               <button className="block w-full border-b border-line px-3 py-1.5 text-left last:border-b-0 hover:bg-raised/60" onClick={() => void b.show(h.reference)}>
@@ -172,7 +172,7 @@ export function BibleStandardView() {
             {b.slides.map((s) => (
               <li key={s.id}>
                 <button onClick={() => select(s.id)} onDoubleClick={() => { select(s.id); goLive() }} aria-pressed={s.id === selectedId}
-                  className={`block w-full rounded border-2 text-left ${live.current?.id === s.id ? 'border-live' : s.id === selectedId ? 'border-preview' : 'border-line hover:border-muted'}`}>
+                  className={`block w-full rounded-sm border-2 text-left ${live.current?.id === s.id ? 'border-live' : s.id === selectedId ? 'border-preview' : 'border-line hover:border-muted'}`}>
                   <Stage w={w} h={h}><SlideFrame text={s.text} background={s.background} format={s.format} media={s.media} elements={s.elements} w={w} h={h} /></Stage>
                   <div className="flex items-center justify-between bg-panel px-2 py-1 text-xs"><span className="truncate text-muted">{s.label}</span>{live.current?.id === s.id && <span className="font-bold text-live">LIVE</span>}</div>
                 </button>
@@ -255,7 +255,7 @@ export function BibleLookOptions() {
         </select>
       </label>
       <label className="flex items-center justify-between">Background color
-        <input type="color" value={opts.background} className="h-8 w-14 cursor-pointer rounded border border-line bg-base" onChange={(e) => setOptions({ background: e.target.value })} />
+        <input type="color" value={opts.background} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => setOptions({ background: e.target.value })} />
       </label>
       <BackgroundPicker value={opts.media} onChange={(media) => setOptions({ media })} />
       <FormatControls value={opts.format} onChange={(p) => setOptions({ format: { ...opts.format, ...p } })} />
@@ -290,7 +290,7 @@ export function BibleImportDialog() {
     <Modal title="Import a Bible translation" width={600} onClose={() => void cancelImport()}>
       <div className="flex flex-col gap-3 text-xs text-muted">
         <p className="text-sm text-ink">{p.verseCount.toLocaleString()} verses in {p.bookCount} book{p.bookCount === 1 ? '' : 's'}.{p.needsMeta ? ' This kind of file has no details, so please fill them in.' : ' Check the details below.'}</p>
-        {p.warnings.length > 0 && <ul className="rounded border border-warn bg-warn/15 p-2 text-warn">{p.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+        {p.warnings.length > 0 && <ul className="rounded-sm border border-warn bg-warn/15 p-2 text-warn">{p.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
         <div className="grid grid-cols-3 gap-3">
           <label className="flex flex-col gap-1">Short name<input value={meta.abbreviation} maxLength={12} onChange={(e) => set({ abbreviation: e.target.value })} className={field} placeholder="KJV" /></label>
           <label className="col-span-2 flex flex-col gap-1">Full name<input value={meta.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} className={field} /></label>
@@ -305,7 +305,7 @@ export function BibleImportDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => void cancelImport()}>Cancel</button>
-          <button disabled={!ok || busy} className="rounded bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45" onClick={async () => {
+          <button disabled={!ok || busy} className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45" onClick={async () => {
             setBusy(true)
             const err = await confirmImport(meta, ok)
             setBusy(false)

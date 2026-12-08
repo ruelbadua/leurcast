@@ -22,6 +22,25 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Safer installs and keys',
+    items: [
+      'Every Windows build is now installed, checked and uninstalled on a real Windows computer before release, and a copy whose files were changed refuses to start.',
+      'Ready for signed installers: once a signing certificate is set up, Windows shows CueDeck’s publisher instead of an unknown-app warning, and updates must come from the same publisher.',
+      'On Linux without a keyring, stream keys are no longer saved with weak protection: they stay in memory until CueDeck closes.',
+      'The Licence Maker is sealed like CueDeck, and the build tools have no known security advisories.'
+    ]
+  },
+  {
+    title: 'Stream Deck control, backup recording, a sturdier app',
+    items: [
+      'Pro: a Control API for Stream Deck, Bitfocus Companion, hardware panels and scripts (Remote › Phone and OBS). Buttons run slides, black, macros, timers, props, stage layouts and Bible passages with a secret key.',
+      'Studio: Record a backup whenever the stream is on (Streaming › Recording), so a dropped stream never loses the service.',
+      'Built on Electron 45, React 19 and Vite 8: current security fixes, a much smaller install, and no native modules to rebuild.',
+      'A fault on one part of the screen no longer blanks the whole window; the screens stay dark and recover, and errors are written to the log.',
+      'Audience, second screen and stage windows load about four times less code. Slide PDFs now really have no margins.'
+    ]
+  },
+  {
     title: 'GCash QR code',
     items: [
       'Support this project shows the GCash QR code: scan it with GCash, Maya or most bank apps (InstaPay).'

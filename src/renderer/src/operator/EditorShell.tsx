@@ -10,7 +10,7 @@ export function EditorShell({ title, icon, onClose, children, footer }: { title:
     return () => window.removeEventListener('keydown', esc)
   }, [onClose])
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/65 p-4 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/65 p-4 backdrop-blur-xs">
       <div className="flex min-h-0 w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-line bg-base shadow-pop">
         <header className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3">
           <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-raised text-preview">{icon}</span>
@@ -56,7 +56,7 @@ export function Slider({ label, value, min, max, step = 1, unit = '', onChange }
 export function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <label className="flex items-center justify-between gap-2 text-xs text-muted">{label}
-      <input type="color" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-7 w-12 cursor-pointer rounded border border-line bg-base p-0.5" />
+      <input type="color" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-7 w-12 cursor-pointer rounded-sm border border-line bg-base p-0.5" />
     </label>
   )
 }

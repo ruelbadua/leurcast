@@ -212,8 +212,8 @@ export function GroupedList(p: Props) {
           </button>
           {p.onGroup && (
             <span className="flex pr-1 opacity-0 group-hover/h:opacity-100">
-              <button aria-label={`Rename group ${b.name}`} title="Rename group" onClick={() => void renameGroup(b.name)} className="rounded p-1 text-muted hover:text-ink"><Pencil size={13} /></button>
-              <button aria-label={`Ungroup ${b.name}`} title="Ungroup: keep the items, remove the group" onClick={() => void regroup(b.items.map((x) => x.id), '')} className="rounded p-1 text-muted hover:text-ink"><FolderMinus size={13} /></button>
+              <button aria-label={`Rename group ${b.name}`} title="Rename group" onClick={() => void renameGroup(b.name)} className="rounded-sm p-1 text-muted hover:text-ink"><Pencil size={13} /></button>
+              <button aria-label={`Ungroup ${b.name}`} title="Ungroup: keep the items, remove the group" onClick={() => void regroup(b.items.map((x) => x.id), '')} className="rounded-sm p-1 text-muted hover:text-ink"><FolderMinus size={13} /></button>
             </span>
           )}
         </div>

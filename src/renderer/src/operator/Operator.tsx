@@ -1,3 +1,4 @@
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SermonStrip } from './SermonNotes'
 import { FLOATING_STRIPS, FloatingToolPanel } from './FloatingTools'
 import { confirmAsk } from './confirm'
@@ -394,13 +395,14 @@ export function Operator() {
         {rehearsing && (
           <div role="status" className="flex items-center gap-3 border-b border-warn bg-warn/20 px-4 py-1.5 text-sm font-semibold text-warn">
             <span>{t('banner.rehearsal')}</span>
-            <button className="ml-auto rounded border border-warn px-3 py-0.5 hover:bg-warn/20" onClick={() => setRehearsal(false)}>{t('banner.exit')}</button>
+            <button className="ml-auto rounded-sm border border-warn px-3 py-0.5 hover:bg-warn/20" onClick={() => setRehearsal(false)}>{t('banner.exit')}</button>
           </div>
         )}
       </div>
-      {hasSidebar && <Sidebar />}
-      <Workspace />
-      <RightRail />
+      {/* Round 52: a fault in one column leaves the others, the top bar and the bottom bar (Black screen, Next…) working. */}
+      {hasSidebar && <ErrorBoundary key={`side-${mode}`} where="sidebar" mode="panel"><Sidebar /></ErrorBoundary>}
+      <ErrorBoundary key={`work-${mode}`} where="workspace" mode="panel"><Workspace /></ErrorBoundary>
+      <ErrorBoundary where="right column" mode="panel"><RightRail /></ErrorBoundary>
       <div className="col-span-full">{ui.strips.filter((s) => !ui.hidden.includes(s) && !(FLOATING_STRIPS as readonly string[]).includes(s)).map((s) => <Fragment key={s}>{STRIPS[s]}</Fragment>)}<MediaTransport /></div>
       <FloatingToolPanel />
       <AudioPlayer />

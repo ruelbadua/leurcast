@@ -19,7 +19,7 @@ function Switch({ on, set, label, hint, disabled }: { on: boolean; set: (v: bool
       <span className="min-w-0 flex-1"><span className="block text-sm font-medium text-ink">{label}</span><span className="block text-xs text-muted">{hint}</span></span>
       <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => set(!on)}
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? 'bg-preview' : 'bg-raised ring-1 ring-line'}`}>
-        <span className={`absolute top-1 h-4 w-4 rounded-full shadow transition-all ${on ? 'left-6 bg-onaccent' : 'left-1 bg-muted'}`} />
+        <span className={`absolute top-1 h-4 w-4 rounded-full shadow-sm transition-all ${on ? 'left-6 bg-onaccent' : 'left-1 bg-muted'}`} />
       </button>
     </label>
   )

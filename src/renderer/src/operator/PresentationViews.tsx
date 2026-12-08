@@ -35,8 +35,8 @@ import { openEditor } from './SlideEditor'
 import { confirmAsk } from './confirm'
 import { BgColorInput } from './BgColorInput'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
 /** A presentation made with Add › Web content (it is named “Web: site” unless renamed). */
 const isWebPres = (title: string): boolean => /^Web: /.test(title)
 
@@ -133,7 +133,7 @@ export function NewPresentationDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
-          <button className="rounded bg-preview px-4 py-2 text-xs font-semibold text-onaccent" onClick={() => { if (!title.trim()) { setError('Enter a title.'); return } void createNew({ title: title.trim(), category, templateId }) }}>Create</button>
+          <button className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent" onClick={() => { if (!title.trim()) { setError('Enter a title.'); return } void createNew({ title: title.trim(), category, templateId }) }}>Create</button>
         </div>
       </div>
     </Modal>
@@ -304,7 +304,7 @@ export function PresentationProperties() {
   const asset = el?.assetId ? library.find((a) => a.id === el.assetId) : undefined
   return (
     <aside className="flex flex-col gap-4 overflow-auto border-l border-line bg-panel p-4" aria-label="Properties">
-      {ro && <p className="rounded border border-line bg-base p-2 text-xs">Built-in template (read only). Choose Duplicate to edit a copy.</p>}
+      {ro && <p className="rounded-sm border border-line bg-base p-2 text-xs">Built-in template (read only). Choose Duplicate to edit a copy.</p>}
       <fieldset disabled={ro} className="flex flex-col gap-4">
         {slide && el && (
           <div className="flex flex-col gap-3 text-xs text-muted">
@@ -340,7 +340,7 @@ export function PresentationProperties() {
                 </label>
               ))}
             </div>
-            <fieldset className="flex flex-col gap-2 rounded border border-line p-2">
+            <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-2">
               <legend className="px-1">Animation</legend>
               <select aria-label="Animation" value={el.animation?.type ?? 'none'} className={field}
                 onChange={(e) => { const t = e.target.value as ElementAnimType; P.patchElement(slide.id, el.id, { animation: t === 'none' ? null : { ...(el.animation ?? DEFAULT_ELEMENT_ANIMATION), type: t } }) }}>
@@ -390,7 +390,7 @@ export function PresentationProperties() {
           <div className="flex flex-col gap-4 text-xs text-muted">
             <label className="flex flex-col gap-1">Slide name<input value={slide.name} maxLength={80} onChange={(e) => P.patchSlide(slide.id, { name: e.target.value })} className={field} /></label>
             {slide.elements.length > 1 && (
-              <fieldset className="flex flex-col gap-2 rounded border border-line p-2">
+              <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-2">
                 <legend className="px-1">Build in order</legend>
                 <p>Make the boxes appear one after another, top to bottom.</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -414,7 +414,7 @@ export function PresentationProperties() {
               </div>
               {slide.playback && <p>Going live on this slide starts the file; the picture on screen does not change. Use the playback bar to pause, seek or stop.</p>}
             </div>
-            {maxBuildStep(slide.elements) > 0 && <p className="rounded border border-line p-2">This slide has {maxBuildStep(slide.elements)} click{maxBuildStep(slide.elements) === 1 ? '' : 's'}: Next plays them one by one before moving to the next slide.</p>}
+            {maxBuildStep(slide.elements) > 0 && <p className="rounded-sm border border-line p-2">This slide has {maxBuildStep(slide.elements)} click{maxBuildStep(slide.elements) === 1 ? '' : 's'}: Next plays them one by one before moving to the next slide.</p>}
             <div className="flex flex-col gap-1 border-t border-line pt-4">
               <span>How this slide arrives</span>
               <div className="grid grid-cols-2 gap-2">

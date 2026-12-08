@@ -17,7 +17,7 @@ export function Transport() {
   const playing = audio.status === 'playing' || audio.status === 'fading'
   const idle = audio.queue.length === 0
   return (
-    <div className="flex flex-col gap-2 rounded border border-line bg-panel p-3" aria-label="Audio player">
+    <div className="flex flex-col gap-2 rounded-sm border border-line bg-panel p-3" aria-label="Audio player">
       <div className="flex items-center gap-2 text-sm">
         <Volume2 size={16} className="text-muted" />
         <span className="min-w-0 flex-1 truncate">{track ? track.title : 'Nothing playing'}{audio.playlistName ? <span className="text-muted"> — {audio.playlistName}</span> : null}</span>
@@ -50,7 +50,7 @@ export function Transport() {
       {audio.queue.length > 1 && (
         <ol className="mt-1 max-h-40 overflow-auto text-xs">
           {audio.queue.map((t, i) => (
-            <li key={`${t.id}-${i}`}><button className={`w-full rounded px-2 py-1 text-left hover:bg-raised ${i === audio.index ? 'text-ink' : 'text-muted'}`} onClick={() => void req({ type: 'jump', index: i })}>{i === audio.index ? '▶ ' : `${i + 1}. `}{t.title}</button></li>
+            <li key={`${t.id}-${i}`}><button className={`w-full rounded-sm px-2 py-1 text-left hover:bg-raised ${i === audio.index ? 'text-ink' : 'text-muted'}`} onClick={() => void req({ type: 'jump', index: i })}>{i === audio.index ? '▶ ' : `${i + 1}. `}{t.title}</button></li>
           ))}
         </ol>
       )}
@@ -87,7 +87,7 @@ function SoundOutputs() {
     )
   }
   return (
-    <section aria-label="Sound outputs" className="flex flex-col gap-2 rounded border border-line p-3">
+    <section aria-label="Sound outputs" className="flex flex-col gap-2 rounded-sm border border-line p-3">
       <div className="flex flex-wrap gap-3">
         {select('media', 'Videos and sounds for the room')}
         {select('music', 'Background music')}
@@ -168,7 +168,7 @@ export function AudioTab() {
               {pl.trackIds.map((id, i) => {
                 const a = library.find((x) => x.id === id)
                 return (
-                  <li key={id} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5">
+                  <li key={id} className="flex items-center gap-2 rounded-sm border border-line bg-raised px-2 py-1.5">
                     <span className="w-5 text-xs text-muted">{i + 1}</span>
                     <span className={`min-w-0 flex-1 truncate ${a ? '' : 'text-warn'}`}>{a ? a.name : 'File removed from the library'}</span>
                     {a?.durationMs ? <span className="text-xs text-muted">{fmtTime(a.durationMs)}</span> : null}

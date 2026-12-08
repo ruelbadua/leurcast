@@ -10,7 +10,7 @@ export function RecentList() {
       <ul>
         {recent.map((r) => (
           <li key={`${r.type}:${r.id}`}>
-            <button onClick={() => void openRecent(r)} className="flex w-full items-center gap-2.5 rounded px-2 py-1.5 text-left hover:bg-raised/60">
+            <button onClick={() => void openRecent(r)} className="flex w-full items-center gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-raised/60">
               {r.type === 'song' ? <Music size={15} className="shrink-0 text-muted" aria-hidden /> : <ListMusic size={15} className="shrink-0 text-muted" aria-hidden />}
               <span className="min-w-0">
                 <span className="block truncate text-sm">{r.title}</span>

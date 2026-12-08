@@ -15,7 +15,7 @@ import { useMedia } from './mediaStore'
 import { usePresentations } from './presentationStore'
 import { useOperator, type Dialog } from './store'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 
 interface Action { id: string; label: string; icon: typeof Music; hint: string }
 /** Always in view: the four things added most. Everything is in the Add menu. */
@@ -105,7 +105,7 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
     <div ref={rowRef} className={`flex items-center gap-x-3 gap-y-2 ${fit >= 5 ? 'flex-wrap' : 'flex-nowrap'}`} data-add-row data-fit={fit}>
     <div role="toolbar" aria-label={target === 'service' ? 'Add content to the service' : 'Add content to the presentation'} className="flex shrink-0 items-center gap-1.5">
       <button aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}
-        className="flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent shadow-sm transition hover:brightness-110">
+        className="flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent shadow-xs transition hover:brightness-110">
         <Plus size={15} aria-hidden /> Add <ChevronDown size={14} aria-hidden className={`transition-transform ${anchor ? 'rotate-180' : ''}`} />
       </button>
       {fit < 4 && <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />}
@@ -171,8 +171,8 @@ export function WebContentDialog() {
         <p>The page appears on the audience screen when this slide goes live. The preview shows its address instead of loading it. A few sites refuse to appear inside another page; those stay blank, so try it on the audience screen first.</p>
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button className="rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted" onClick={() => setDialog(null)}>Cancel</button>
-          <button disabled={busy || !url} className="rounded bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45" onClick={() => void submit()}>{target === 'service' ? 'Add to service' : 'Add slide'}</button>
+          <button className="rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted" onClick={() => setDialog(null)}>Cancel</button>
+          <button disabled={busy || !url} className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45" onClick={() => void submit()}>{target === 'service' ? 'Add to service' : 'Add slide'}</button>
         </div>
       </div>
     </Modal>

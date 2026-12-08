@@ -9,7 +9,7 @@ import { useOperator } from './store'
 import { TimerButtons } from './TimerButtons'
 import { ScoreboardFields } from './ShowSetup'
 
-const chip = 'rounded border px-2.5 py-1 text-xs'
+const chip = 'rounded-sm border px-2.5 py-1 text-xs'
 
 /** Quick controls for timers, messages and props, in one strip above the playback controls. */
 export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
@@ -29,7 +29,7 @@ export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
   return (
     <section aria-label="Timers, messages and props" className={floating ? '' : 'border-t border-line bg-panel'}>
       <div className="flex items-center gap-3 px-4 py-1 text-xs text-muted">
-        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
+        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded-sm px-1.5 py-1 text-ink hover:bg-raised">
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />} Timers, messages and props
         </button>}
         <span role="status">{showing ? `${msgs.length} message${msgs.length === 1 ? '' : 's'} and ${state.props.length} prop${state.props.length === 1 ? '' : 's'} showing` : 'Nothing showing over the slides'}</span>
@@ -86,15 +86,15 @@ export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
           <form className="flex flex-col gap-1" onSubmit={(e) => e.preventDefault()}>
             <label htmlFor="quick-msg" className="font-semibold text-muted">Quick overlay <span className="font-normal">(a short announcement over the screen)</span></label>
             <input id="quick-msg" value={text} maxLength={MAX_QUICK_TEXT} onChange={(e) => setText(e.target.value)} placeholder="Type, then choose where it shows…"
-              className="w-80 rounded border border-line bg-base px-2 py-1 text-sm text-ink" />
+              className="w-80 rounded-sm border border-line bg-base px-2 py-1 text-sm text-ink" />
             <div className="flex flex-wrap items-center gap-1.5">
               <label className="flex items-center gap-1 text-muted">Stays
-                <select aria-label="Quick overlay time" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="rounded border border-line bg-base px-1.5 py-1 text-ink">
+                <select aria-label="Quick overlay time" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="rounded-sm border border-line bg-base px-1.5 py-1 text-ink">
                   {QUICK_DURATIONS.map((d) => <option key={d} value={d}>{d} s</option>)}
                 </select>
               </label>
               <label className="flex items-center gap-1 text-muted">Place
-                <select aria-label="Quick overlay position" value={position} onChange={(e) => setPosition(e.target.value as QuickPosition)} className="rounded border border-line bg-base px-1.5 py-1 text-ink">
+                <select aria-label="Quick overlay position" value={position} onChange={(e) => setPosition(e.target.value as QuickPosition)} className="rounded-sm border border-line bg-base px-1.5 py-1 text-ink">
                   <option value="lower">Lower third</option><option value="top">Top</option><option value="center">Center</option>
                 </select>
               </label>

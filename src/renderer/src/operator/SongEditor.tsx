@@ -21,8 +21,8 @@ import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 import { BgColorInput } from './BgColorInput'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
 
 export function SongBody() {
   const { song, trash: inTrash, duplicateSong, deleteSong, restoreSong, purgeSongById, playlist, addSongItem, setDialog } = useOperator()
@@ -95,7 +95,7 @@ function LinesPerSlide() {
           const on = n === active
           return (
             <button key={n} role="radio" aria-checked={on} title={n ? `${n} line${n === 1 ? '' : 's'} on each slide` : 'Each stanza on one slide'}
-              onClick={() => relineSong(n)} className={`min-w-8 rounded-md border-0 px-2.5 py-1 tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-preview ${on ? 'bg-preview font-semibold text-onaccent shadow-sm' : 'bg-transparent text-muted hover:bg-raised hover:text-ink'}`}>{n || 'All'}</button>
+              onClick={() => relineSong(n)} className={`min-w-8 rounded-md border-0 px-2.5 py-1 tabular-nums outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-preview ${on ? 'bg-preview font-semibold text-onaccent shadow-xs' : 'bg-transparent text-muted hover:bg-raised hover:text-ink'}`}>{n || 'All'}</button>
           )
         })}
       </div>
@@ -120,12 +120,12 @@ function SlideSections() {
               return (
                 <li key={sl.id} className="group relative">
                   <button onClick={() => select(sl.id)} onDoubleClick={() => { select(sl.id); goLive() }} aria-pressed={sl.id === selectedId}
-                    className={`block w-full rounded border-2 text-left ${isLive ? 'border-live' : sl.id === selectedId ? 'border-preview' : 'border-line hover:border-muted'}`}>
+                    className={`block w-full rounded-sm border-2 text-left ${isLive ? 'border-live' : sl.id === selectedId ? 'border-preview' : 'border-line hover:border-muted'}`}>
                     <Stage w={w} h={h}><SlideFrame text={stripChords(sl.body)} background={sl.background ?? song.background} format={resolveFormat(song.format, sl.format)} media={resolveMedia(sl.media, song.backgroundMedia)} w={w} h={h} alt={settings.secondLanguage.show && sl.alt ? stripChords(sl.alt) : undefined} altStyle={settings.secondLanguage} /></Stage>
                     <div className="flex items-center justify-between bg-panel px-2 py-1 text-xs">
                       <span className="flex min-w-0 items-center gap-1 truncate text-muted">{sec.label}
                         {sl.media && sl.media !== 'none' && <span title="This slide has its own image or video" aria-label="Own image or video"><Film size={12} aria-hidden /></span>}
-                        {sl.background && <span className="inline-block h-2.5 w-2.5 rounded-sm border border-line" style={{ background: sl.background }} title="This slide has its own color" />}
+                        {sl.background && <span className="inline-block h-2.5 w-2.5 rounded-xs border border-line" style={{ background: sl.background }} title="This slide has its own color" />}
                       </span>
                       {isLive && <span className="font-bold text-live">LIVE</span>}
                     </div>
@@ -257,7 +257,7 @@ export function LyricsEditor({ onApplied }: { onApplied?: () => void } = {}) {
             <button className={btn} onClick={() => setText(song.originalImport ?? '')}>Load original pasted text</button>
           )}
           <button className={btn} disabled={text === current} onClick={() => setText(current)}>Revert changes</button>
-          <button disabled={text === current} onClick={apply} className="rounded bg-preview px-3 py-2 text-xs font-semibold text-onaccent">Apply to slides</button>
+          <button disabled={text === current} onClick={apply} className="rounded-sm bg-preview px-3 py-2 text-xs font-semibold text-onaccent">Apply to slides</button>
         </div>
       </div>
     </div>
@@ -281,7 +281,7 @@ export function SongSlideProperties() {
   return (
     <aside className="flex flex-col gap-4 overflow-auto border-l border-line bg-panel p-4" aria-label="Properties">
       <h2 className="text-sm font-semibold">Slide</h2>
-      {dirty && <p className="rounded border border-warn bg-warn/15 p-2 text-xs text-warn">Edits show on the audience screen only after you press Go Live.</p>}
+      {dirty && <p className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">Edits show on the audience screen only after you press Go Live.</p>}
       <textarea ref={area} value={slide.body} rows={6} maxLength={5000} aria-label="Slide text"
         onChange={(e) => editSlideText(slide.id, { body: e.target.value })} className={`${field} resize-none`} />
       <label className="flex flex-col gap-1 text-xs text-muted">Second language (shown under the words)
@@ -381,7 +381,7 @@ export function NewSongDialog() {
           {lyrics.trim() && <span>{slideCount} slide{slideCount === 1 ? '' : 's'} in {parsed.length} section{parsed.length === 1 ? '' : 's'}</span>}
         </div>
         {dupes && (
-          <div role="alert" className="rounded border border-warn bg-warn/15 p-2 text-warn">
+          <div role="alert" className="rounded-sm border border-warn bg-warn/15 p-2 text-warn">
             This looks like a song you already have:
             <ul className="mt-1 list-disc pl-5">{dupes.map((d) => <li key={d.id}>{d.title} ({d.reason === 'title' ? 'same title' : 'same opening lyrics'})</li>)}</ul>
           </div>
@@ -389,7 +389,7 @@ export function NewSongDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
-          <button disabled={busy} onClick={() => void submit(dupes !== null)} className="rounded bg-preview px-4 py-2 text-xs font-semibold text-onaccent">
+          <button disabled={busy} onClick={() => void submit(dupes !== null)} className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent">
             {dupes ? 'Create anyway' : 'Create song'}
           </button>
         </div>
@@ -405,7 +405,7 @@ function SongCreditPreview() {
   if (!song) return null
   const line = creditLine(songCredit(song), cc.licenseNumber)
   return (
-    <div className="col-span-2 rounded border border-line bg-base/60 px-3 py-2">
+    <div className="col-span-2 rounded-sm border border-line bg-base/60 px-3 py-2">
       <div className="mb-0.5 font-semibold text-ink">On screen as</div>
       {line ? <div className="text-ink">{line}</div> : <div>Nothing yet. Add an author, copyright or CCLI song number.</div>}
       <div className="mt-1">{cc.creditMode === 'off' ? 'Song credits are turned off.' : 'Shown according to'} <button className="underline" onClick={() => openSettingsAt('ccli')}>Settings → Song credits &amp; CCLI</button>.</div>

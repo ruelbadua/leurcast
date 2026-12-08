@@ -186,7 +186,7 @@ export function ArtGenerator({ onUse, aspect = 16 / 9 }: { onUse: (assetId: numb
       <canvas key={`${style}${colors.join()}${seed}`} ref={paint} width={480} height={Math.round(480 / aspect)} aria-label="Generated picture preview" className="w-full rounded-lg border border-line" />
       <Chips label="Style" value={style} options={ART_STYLES} onChange={pickStyle} />
       <div className="grid grid-cols-3 gap-2">
-        {colors.map((c, i) => <input key={i} type="color" aria-label={`Color ${i + 1}`} value={c} onChange={(e) => setColors((p) => p.map((x, j) => (j === i ? e.target.value : x)) as [string, string, string])} className="h-8 w-full cursor-pointer rounded border border-line bg-base p-0.5" />)}
+        {colors.map((c, i) => <input key={i} type="color" aria-label={`Color ${i + 1}`} value={c} onChange={(e) => setColors((p) => p.map((x, j) => (j === i ? e.target.value : x)) as [string, string, string])} className="h-8 w-full cursor-pointer rounded-sm border border-line bg-base p-0.5" />)}
       </div>
       <div className="flex gap-2">
         <button className={ed.btn} onClick={() => setSeed((n) => n + 1 + Math.floor(Math.random() * 90))}>Shuffle</button>

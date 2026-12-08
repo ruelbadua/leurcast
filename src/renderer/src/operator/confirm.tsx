@@ -44,7 +44,7 @@ export function ConfirmHost() {
   if (!ask) return null
   const Icon = ask.danger ? AlertTriangle : HelpCircle
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center bg-black/55 p-4 backdrop-blur-sm" style={{ animation: 'backdrop-in .15s ease both' }}
+    <div className="fixed inset-0 z-70 grid place-items-center bg-black/55 p-4 backdrop-blur-xs" style={{ animation: 'backdrop-in .15s ease both' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) done(false) }}>
       <div ref={box} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-detail"
         style={{ animation: 'dialog-in .18s cubic-bezier(.2,.8,.3,1) both' }}
@@ -53,13 +53,13 @@ export function ConfirmHost() {
           <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${ask.danger ? 'bg-live/15 text-live' : 'bg-preview/15 text-preview'}`}><Icon size={20} aria-hidden /></span>
           <div className="min-w-0 flex-1">
             <h2 id="confirm-title" className="text-[15px] font-semibold leading-snug tracking-tight text-ink">{ask.title}</h2>
-            {ask.detail && <p id="confirm-detail" className="mt-1.5 max-h-60 overflow-y-auto whitespace-pre-line break-words text-sm leading-relaxed text-muted">{ask.detail}</p>}
+            {ask.detail && <p id="confirm-detail" className="mt-1.5 max-h-60 overflow-y-auto whitespace-pre-line wrap-break-word text-sm leading-relaxed text-muted">{ask.detail}</p>}
           </div>
         </div>
         <div className="flex justify-end gap-2 border-t border-line bg-raised/40 px-6 py-3.5">
-          <button ref={cancelBtn} onClick={() => done(false)} className="rounded-lg border border-line bg-panel px-4 py-2 text-sm text-ink hover:border-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-preview">{ask.cancel}</button>
+          <button ref={cancelBtn} onClick={() => done(false)} className="rounded-lg border border-line bg-panel px-4 py-2 text-sm text-ink hover:border-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-preview">{ask.cancel}</button>
           <button ref={okBtn} onClick={() => done(true)}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${ask.danger ? 'bg-live text-white hover:brightness-110 focus-visible:outline-live' : 'bg-preview text-onaccent hover:brightness-110 focus-visible:outline-preview'}`}>{ask.ok}</button>
+            className={`rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 ${ask.danger ? 'bg-live text-white hover:brightness-110 focus-visible:outline-live' : 'bg-preview text-onaccent hover:brightness-110 focus-visible:outline-preview'}`}>{ask.ok}</button>
         </div>
       </div>
     </div>

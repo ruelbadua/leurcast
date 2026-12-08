@@ -1,5 +1,9 @@
-# Builds the Windows installer and publishes it as a GitHub Release, which installed copies of Shepherd pick up as an update.
+# Builds the Windows installer and publishes it as a GitHub Release, which installed copies of CueDeck pick up as an update.
 # To release: set "version" in package.json (e.g. 0.2.0), commit, then push a tag with the same number: git tag v0.2.0 && git push origin v0.2.0
+#
+# Round 53: the installer is code-signed when the signing secrets are set (docs/CODE-SIGNING.md), and the packaged app is
+# installed, smoke-tested, uninstalled and tamper-tested (scripts/check-packaged.mjs) before anything is published.
+# Set the repository variable REQUIRE_SIGNED_RELEASES to true to refuse to publish an unsigned release.
 name: Release
 on:
   push:
@@ -9,11 +13,22 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+      AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+      AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+      AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      WIN_PUBLISHER_NAME: ${{ secrets.WIN_PUBLISHER_NAME }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - name: The tag matches package.json
         shell: bash
@@ -21,11 +36,36 @@ jobs:
           v=$(node -p "require('./package.json').version")
           [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "package.json says $v but the tag is ${GITHUB_REF_NAME}"; exit 1; }
       - run: npm ci
+      - run: npm audit --audit-level=moderate
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Build the installer and publish the release
+      - name: How the installer is signed
         shell: bash
-        run: npx electron-builder --win nsis --publish always
+        run: |
+          node scripts/signing.mjs --explain
+          if [ "${{ vars.REQUIRE_SIGNED_RELEASES }}" = "true" ]; then node scripts/signing.mjs --require > /dev/null; fi
+          echo "SIGN_MODE=$(node scripts/signing.mjs --mode)" >> "$GITHUB_ENV"
+      - name: Build the installer
+        shell: bash
+        run: |
+          mapfile -t SIGN_ARGS < <(node scripts/signing.mjs)
+          npx electron-builder --win nsis --x64 --publish never "${SIGN_ARGS[@]}"
+      - name: Check it before publishing (install, smoke test, uninstall, tamper refusal, signatures)
+        shell: bash
+        run: node scripts/check-packaged.mjs --out "$RUNNER_TEMP/cuedeck-check" $([ "$SIGN_MODE" != none ] && echo --signed)
+      - name: Publish exactly the files that were checked
+        shell: bash
+        run: |
+          v=$(node -p "require('./package.json').version")
+          npx electron-builder publish -p always -v "$v" -f "dist/CueDeck Setup $v.exe" -f "dist/CueDeck Setup $v.exe.blockmap" -f dist/latest.yml
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }} # RELEASES_TOKEN: a token that can write to the releases repository in electron-builder.yml
+      - name: Keep the check reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cuedeck-release-checks-${{ github.ref_name }}
+          retention-days: 30
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/cuedeck-check/*.json

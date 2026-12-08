@@ -102,7 +102,7 @@ export function NextScheduled() {
   )
 }
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const newId = (): string => `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
 
 /** Timers & messages > Schedule: actions that run by themselves at set times. */
@@ -172,19 +172,19 @@ export function ScheduleTab() {
                   : <span className="text-[11px] text-muted">Open this service to choose its item.</span>}
               </> })()}
               <input value={a.name} maxLength={80} placeholder="Name (optional)" aria-label="Name" onChange={(e) => put({ ...a, name: e.target.value })} className={`${field} min-w-[140px] flex-1`} />
-              <button className="flex items-center gap-1 rounded border border-line px-2 py-1.5 text-xs text-ink hover:border-muted disabled:opacity-40" disabled={busy !== null} title="Do it now, to try it"
+              <button className="flex items-center gap-1 rounded-sm border border-line px-2 py-1.5 text-xs text-ink hover:border-muted disabled:opacity-40" disabled={busy !== null} title="Do it now, to try it"
                 onClick={async () => { setBusy(a.id); try { const w = await runScheduled(a); useOperator.getState().showInfo(`Tried: ${w}`) } catch (e) { useOperator.getState().setNotice((e as Error).message) } finally { setBusy(null) } }}><Play size={12} aria-hidden /> Try now</button>
-              <button aria-label="Delete this action" className="grid h-8 w-8 place-items-center rounded text-muted hover:bg-raised hover:text-live" onClick={async () => { if (await confirmAsk('Delete this scheduled action?', { danger: true, ok: 'Delete', title: 'Delete scheduled action' })) save(list.filter((x) => x.id !== a.id)) }}><Trash2 size={14} /></button>
+              <button aria-label="Delete this action" className="grid h-8 w-8 place-items-center rounded-sm text-muted hover:bg-raised hover:text-live" onClick={async () => { if (await confirmAsk('Delete this scheduled action?', { danger: true, ok: 'Delete', title: 'Delete scheduled action' })) save(list.filter((x) => x.id !== a.id)) }}><Trash2 size={14} /></button>
             </div>
           </div>
         )
       })}
       {list.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-center text-sm text-muted">Nothing scheduled yet. Start with one of the ideas below.</p>}
       <div className="flex flex-wrap gap-2">
-        <button className="flex items-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" onClick={() => add({ name: 'Countdown', time: '09:55', days: [0], do: { type: 'countdown' } })}><Plus size={13} aria-hidden /> Countdown at 9:55 before the service</button>
-        {settings.props.some((p) => p.kind === 'slideshow') && <button className="flex items-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" onClick={() => add({ name: 'Announcements', time: '09:30', days: [0], do: { type: 'prop', op: 'show', propId: settings.props.find((p) => p.kind === 'slideshow')!.id } })}><Plus size={13} aria-hidden /> Announcement loop at 9:30</button>}
-        {playlist && playlist.items[0] && <button className="flex items-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" onClick={() => add({ name: 'Welcome', time: '10:00', days: playlist.serviceDate ? [] : [0], date: playlist.serviceDate ?? null, do: { type: 'goLiveItem', playlistId: playlist.id, itemId: playlist.items[0].id } })}><Plus size={13} aria-hidden /> Go live with “{playlist.items[0].title}” at 10:00</button>}
-        <button className="flex items-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" disabled={list.length >= 40} onClick={() => add({})}><Plus size={13} aria-hidden /> Blank action</button>
+        <button className="flex items-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" onClick={() => add({ name: 'Countdown', time: '09:55', days: [0], do: { type: 'countdown' } })}><Plus size={13} aria-hidden /> Countdown at 9:55 before the service</button>
+        {settings.props.some((p) => p.kind === 'slideshow') && <button className="flex items-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" onClick={() => add({ name: 'Announcements', time: '09:30', days: [0], do: { type: 'prop', op: 'show', propId: settings.props.find((p) => p.kind === 'slideshow')!.id } })}><Plus size={13} aria-hidden /> Announcement loop at 9:30</button>}
+        {playlist && playlist.items[0] && <button className="flex items-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" onClick={() => add({ name: 'Welcome', time: '10:00', days: playlist.serviceDate ? [] : [0], date: playlist.serviceDate ?? null, do: { type: 'goLiveItem', playlistId: playlist.id, itemId: playlist.items[0].id } })}><Plus size={13} aria-hidden /> Go live with “{playlist.items[0].title}” at 10:00</button>}
+        <button className="flex items-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted" disabled={list.length >= 40} onClick={() => add({})}><Plus size={13} aria-hidden /> Blank action</button>
       </div>
     </div>
   )

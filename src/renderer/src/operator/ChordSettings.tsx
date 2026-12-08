@@ -5,9 +5,9 @@ import { Modal } from './Panels'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2.5 py-1.5 text-xs hover:border-muted disabled:opacity-40'
-const chip = 'rounded border border-line bg-raised px-2 py-1 font-mono text-xs hover:border-preview'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-1.5 text-xs hover:border-muted disabled:opacity-40'
+const chip = 'rounded-sm border border-line bg-raised px-2 py-1 font-mono text-xs hover:border-preview'
 const flatsFor = (key: string, fallbackText: string): boolean => preferFlats(key || guessKey(fallbackText) || '')
 
 /**
@@ -83,7 +83,7 @@ export function ChordSettings() {
           </label>
           <div className="flex items-end"><button className={btn} disabled={!anyChords} onClick={() => { const g = guessKey(allText); if (g) editSong({ key: g }) }} title="Looks at the chords to suggest a key">Guess the key</button></div>
         </div>
-        {!key && anyChords && <p className="rounded border border-warn bg-warn/15 p-2 text-warn">Set the key to play in another key or show numbers on the stage. Until then the stage shows the chords as written.</p>}
+        {!key && anyChords && <p className="rounded-sm border border-warn bg-warn/15 p-2 text-warn">Set the key to play in another key or show numbers on the stage. Until then the stage shows the chords as written.</p>}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
           <span className="font-semibold text-ink">Change the written chords</span>
@@ -105,7 +105,7 @@ export function ChordSettings() {
             {flat.map((f) => (
               <li key={f.slide.id}>
                 <button onClick={() => setSelected(f.slide.id)} aria-pressed={sel?.slide.id === f.slide.id}
-                  className={`block w-full truncate rounded border px-2 py-1 text-left ${sel?.slide.id === f.slide.id ? 'border-preview text-ink' : 'border-line hover:border-muted'}`}>
+                  className={`block w-full truncate rounded-sm border px-2 py-1 text-left ${sel?.slide.id === f.slide.id ? 'border-preview text-ink' : 'border-line hover:border-muted'}`}>
                   <span className="text-muted">{f.sectionLabel}</span> {hasAnyChords(f.slide.body) ? '♪ ' : ''}{stripChords(f.slide.body).split('\n')[0]}
                 </button>
               </li>
@@ -122,9 +122,9 @@ export function ChordSettings() {
                 onChange={(e) => editSlideText(sel.slide.id, { body: e.target.value })} className={`${field} w-full resize-y font-mono leading-relaxed`} />
               <div className="grid grid-cols-2 gap-3">
                 <div><div className="mb-1 font-semibold text-ink">On the stage</div>
-                  <pre className="min-h-[5rem] overflow-auto rounded border border-line bg-black p-2 font-mono text-sm text-white" aria-label="Stage preview">{stagePreview || stripChords(sel.slide.body)}</pre></div>
+                  <pre className="min-h-20 overflow-auto rounded-sm border border-line bg-black p-2 font-mono text-sm text-white" aria-label="Stage preview">{stagePreview || stripChords(sel.slide.body)}</pre></div>
                 <div><div className="mb-1 font-semibold text-ink">On the audience screen</div>
-                  <pre className="min-h-[5rem] overflow-auto whitespace-pre-wrap rounded border border-line bg-black p-2 text-sm text-white" aria-label="Audience preview">{stripChords(sel.slide.body)}</pre></div>
+                  <pre className="min-h-20 overflow-auto whitespace-pre-wrap rounded-sm border border-line bg-black p-2 text-sm text-white" aria-label="Audience preview">{stripChords(sel.slide.body)}</pre></div>
               </div>
             </div>
           ) : <p>This song has no slides yet.</p>}

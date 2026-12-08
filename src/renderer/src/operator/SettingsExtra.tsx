@@ -289,7 +289,7 @@ export function BiblePage() {
                 <div className="truncate text-sm text-ink">{t.abbreviation} — {t.name}</div>
                 <div className="truncate text-xs text-muted">{t.verseCount.toLocaleString()} verses{t.language ? ` · ${t.language}` : ''}{t.copyright ? ` · ${t.copyright}` : ''}</div>
               </div>
-              <button aria-label={`Remove ${t.abbreviation}`} title="Remove this translation" className="rounded p-1.5 text-muted hover:text-live"
+              <button aria-label={`Remove ${t.abbreviation}`} title="Remove this translation" className="rounded-sm p-1.5 text-muted hover:text-live"
                 onClick={async () => { if (await confirmAsk(`Remove ${t.name} from this computer? Service items that use it show as missing until you import it again.`)) void removeTranslation(t) }}><Trash2 size={14} /></button>
             </li>
           ))}

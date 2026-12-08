@@ -705,6 +705,38 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 53: Windows checks, code signing, sealed Licence Maker, clean build audit
+
+Closes the remaining issues from `docs/REVIEW-ROUND-52.md` except NDI.
+
+- **Build-time advisories**: `overrides` in `package.json` move electron-builder's packaging dependencies to patched versions (tar 8, @electron/asar 4, @electron/universal 3, minimatch 11, glob 14 under rimraf). `npm audit` (full, dev included): **0**. The packaged app was rebuilt and checked.
+- **Licence Maker fuses**: `tools/license-maker/build.mjs` sets the same fuses as CueDeck (no run-as-node, `NODE_OPTIONS` or `--inspect`, ASAR integrity, only load from ASAR); `--dir` builds an unpacked copy.
+- **Windows checks** (`.github/workflows/windows.yml`, every push and pull request, on `windows-latest`): audit, typecheck, tests, build, the NSIS installer, then `scripts/check-packaged.mjs`:
+  - `scripts/verify-package.mjs`: fuses, and the ASAR integrity hash embedded in `CueDeck.exe` matches `app.asar`;
+  - **smoke test** (`--smoke-test=<file>.json`, `src/main/smokeTest.ts`, throw-away profile): DPAPI key store with a saved key read back, `node:sqlite` with WAL and migrations, licence key and Windows MachineGuid, built-in designs, running from app.asar;
+  - silent install (`/S /D=`), smoke test of the installed copy, silent uninstall; a copy with one bit changed in `app.asar` must refuse to start; Authenticode signatures when signed;
+  - the Licence Maker build and its fuses.
+- **Code signing** (`scripts/signing.mjs`, `docs/CODE-SIGNING.md`): Azure Trusted Signing or a `.pfx` (`CSC_LINK`) from GitHub secrets; with a publisher name, `verifyUpdateCodeSignature` so updates must come from the same publisher. Secrets never go on a command line; half-done set-ups are reported. `release.yml` builds, checks, then publishes **exactly the checked files**; repository variable `REQUIRE_SIGNED_RELEASES=true` refuses unsigned releases.
+- **Linux key store**: `safeStorage`'s `basic_text` backend (a fixed password) is no longer treated as protection (`src/main/osCrypto.ts`). Keys stay in memory; an old weakly saved file is read and removed only after a successful read. The log names the key store at start-up.
+- npm scripts: `verify:package`, `check:package`, `signing`. Help: *Where stream keys and passwords are kept*, *Checking an installed copy (smoke test)*.
+- Tests: `tests/round53.test.ts` (signing plan, smoke verdict and arguments, overrides, Licence Maker fuses, workflows) and two in `tests/secretMap.test.ts`.
+
+Checked here (Linux): the fuses and archive hash of `win-unpacked` (built with `--win dir`), the Linux and Licence Maker builds, a tampered archive detected, the smoke test in dev and packaged (and a failing one when designs are missing). **Not run here**: the NSIS installer (Wine is broken in this sandbox), DPAPI, install/uninstall and the tamper refusal on Windows; these run in the Windows workflow once the repository is pushed to GitHub. Signing needs a certificate or Azure account.
+
+## Round 52: stack upgrade, QA audit, Control API (Pro), backup recording (Studio)
+
+The full assessment, findings and remaining issues are in `docs/REVIEW-ROUND-52.md`.
+
+- **52a, stack**: Electron 33 (end of life) → **45.6.1**; electron-builder 26, electron-updater 6.8.11 (runtime `npm audit`: 0); Vite 8, electron-vite 6, Vitest 5, React 19, Tailwind 4 (`@theme` in `index.css`, no PostCSS), TypeScript 7, pdf.js 6, lucide 1.x. **better-sqlite3 → `node:sqlite`** (no native module, no rebuild, no C++ toolchain on Windows). Renderer libraries are dev dependencies: app.asar 9.8 MB instead of 82 MB. `engines >= 22.12`, `.nvmrc` 24. Fixed: slide PDFs ignored "no margins" (removed `marginType`).
+- **52b, stability and security**: error boundaries per operator column, quiet self-retrying boundaries on output windows, renderer errors to the log (`src/shared/rendererError.ts`, rate-limited and sanitised); Electron **fuses** (no run-as-node, `NODE_OPTIONS` or `--inspect`; ASAR integrity; only load from ASAR); async `safeStorage` with re-encryption; code splitting per window and pdf.js on demand; WAL checkpoint on quit; LAN socket cap.
+- **52c, features**:
+  - **Control API (Pro)**, `src/shared/controlApi.ts` and `/api/v1/*` in `src/main/webServer.ts`: `GET status`, `POST command` (phone-remote JSON), `GET|POST do/<path>` short addresses for Stream Deck / Companion. A 128-bit key (Bearer, `X-CueDeck-Key` or `?key=`), constant-time check, lockout on wrong keys, the phone remote's command whitelist, stream/record behind their switch, 404 while off or unlicensed. Settings card under Remote › Phone and OBS.
+  - **Backup recording with the stream (Studio)**: `recording.withStream`; `backupStep` in `src/shared/record.ts` starts a recording with the stream and stops only the one it started.
+  - Fixed while testing: a licence change before the web server existed stopped start-up (caught by the real-app run).
+- Tests: `tests/round52.test.ts` (address mapping, key parsing, lockout, the API on a real socket, backup rules, renderer error lines) and `tests/secretMap.test.ts`. 1,071 tests pass, plus a Playwright run of the real app (API status, black on/off over HTTP, refused commands, API closing when turned off; screenshots).
+
+Not checked here: Windows (installer, DPAPI, fuses), a physical Stream Deck or Companion, and NDI (needs the proprietary SDK).
+
 ## Round 50: Licence tab, website links, GCash
 
 - **Settings › Licence** is its own tab (moved out of Application). Every link to it (Pro/Studio prompts, Help menu, Support dialog) opens it.

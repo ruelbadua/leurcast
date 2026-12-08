@@ -5,7 +5,7 @@ import { MAX_QUICK_TEXT } from '@shared/chat'
 import { useOverlays } from './overlayStore'
 import { useOperator } from './store'
 
-const chip = 'rounded border px-2 py-0.5 text-xs border-line bg-raised hover:border-muted'
+const chip = 'rounded-sm border px-2 py-0.5 text-xs border-line bg-raised hover:border-muted'
 const time = (at: number): string => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const BADGE = { youtube: { label: 'YouTube', cls: 'bg-[#ff0033] text-white' }, twitch: { label: 'Twitch', cls: 'bg-[#9146ff] text-white' } } as const
 const STATE = { off: 'off', connecting: 'connecting…', live: 'reading', error: 'problem' } as const
@@ -32,7 +32,7 @@ export function ViewerChatBar({ floating = false }: { floating?: boolean } = {})
   return (
     <section aria-label="Viewer chat" className={floating ? '' : 'border-t border-line bg-panel'}>
       <div className="flex items-center gap-3 px-4 py-1 text-xs text-muted">
-        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
+        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded-sm px-1.5 py-1 text-ink hover:bg-raised">
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />} <Radio size={13} aria-hidden /> Viewer chat
           {unread > 0 && !open && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] font-bold text-white" role="status" aria-label={`${unread} new`}>{unread}</span>}
         </button>}
@@ -41,14 +41,14 @@ export function ViewerChatBar({ floating = false }: { floating?: boolean } = {})
       </div>
       {open && (
         <div className="flex flex-col gap-2 px-4 pb-2 text-xs">
-          <div ref={listRef} className="flex max-h-48 flex-col gap-1 overflow-auto rounded border border-line bg-base p-2" role="log" aria-live="polite">
+          <div ref={listRef} className="flex max-h-48 flex-col gap-1 overflow-auto rounded-sm border border-line bg-base p-2" role="log" aria-live="polite">
             {chat.messages.length === 0 && <p className="text-muted">No messages yet. Messages from the live chat appear here while the stream is on.</p>}
             {chat.messages.map((m) => (
               <div key={m.id} className="flex items-start gap-2">
                 <span className="w-16 shrink-0 whitespace-nowrap text-muted tabular-nums">{time(m.at)}</span>
-                <span className={`shrink-0 rounded px-1 text-[10px] font-bold ${BADGE[m.platform].cls}`}>{BADGE[m.platform].label}</span>
+                <span className={`shrink-0 rounded-sm px-1 text-[10px] font-bold ${BADGE[m.platform].cls}`}>{BADGE[m.platform].label}</span>
                 <span className="w-28 shrink-0 truncate font-semibold text-ink" style={m.color ? { color: m.color } : undefined} title={m.author}>{m.author}</span>
-                <span className="min-w-0 flex-1 break-words text-ink">{m.text}</span>
+                <span className="min-w-0 flex-1 wrap-break-word text-ink">{m.text}</span>
                 <span className="flex shrink-0 gap-1">
                   <button className={chip} title="Show this over the audience screen (it hides itself)" onClick={() => void quick({ text: `${m.author}: ${m.text}`.slice(0, MAX_QUICK_TEXT), target: 'audience' })}>To audience</button>
                   <button className={chip} title="Show this on the stage display" onClick={() => void quick({ text: `${m.author}: ${m.text}`.slice(0, MAX_QUICK_TEXT), target: 'stage' })}>To stage</button>

@@ -110,7 +110,7 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
     </select>
   )
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded border border-line p-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-sm border border-line p-2">
       {sel(kind, (v) => choose(v as Kind), ACTION_KINDS.map(([k, l]) => [k, l]), 'What to do')}
       {(kind === 'black' || kind === 'freeze') && sel(a || 'on', setA, [['on', 'on'], ['off', 'off'], ['toggle', 'toggle']], 'State')}
       {kind === 'clear' && sel(a || 'text', setA, [['text', 'text'], ['background', 'background'], ['all', 'everything']], 'What to clear')}
@@ -181,7 +181,7 @@ function MacrosTab() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <input aria-label="Macro name" value={m.name} maxLength={60} onChange={(e) => patch({ name: e.target.value })} className={`${field} min-w-0 flex-1`} />
-            <input aria-label="Colour" type="color" value={m.color} onChange={(e) => patch({ color: e.target.value })} className="h-9 w-12 rounded border border-line bg-base" />
+            <input aria-label="Colour" type="color" value={m.color} onChange={(e) => patch({ color: e.target.value })} className="h-9 w-12 rounded-sm border border-line bg-base" />
             <button className={btn} onClick={() => run(m.id)}><Play size={14} /> Run</button>
             <button className={`${btn} hover:border-live`} onClick={async () => {
               const used = Object.values(settings.slideCues).filter((id) => id === m.id).length
@@ -193,7 +193,7 @@ function MacrosTab() {
           <ol className="flex flex-col gap-1">
             {m.actions.length === 0 && <li className="text-xs text-muted">No steps yet. Add the first one below.</li>}
             {m.actions.map((a, i) => (
-              <li key={i} className="flex items-center gap-2 rounded border border-line bg-raised px-2 py-1.5 text-sm">
+              <li key={i} className="flex items-center gap-2 rounded-sm border border-line bg-raised px-2 py-1.5 text-sm">
                 <span className="w-5 text-xs text-muted">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{describeAction(a, names)}</span>
                 <button className="p-1 text-muted hover:text-ink" aria-label="Move up" onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
@@ -252,7 +252,7 @@ function LooksTab() {
               commit(looks.filter((l) => l.id !== look.id)); setSelected(null)
             }}><Trash2 size={14} /> Delete</button>
           </div>
-          <fieldset className="flex flex-col gap-1 rounded border border-line p-3">
+          <fieldset className="flex flex-col gap-1 rounded-sm border border-line p-3">
             <legend className="px-1 text-xs text-muted">Props showing in this look</legend>
             {settings.props.length === 0 && <p className="text-xs text-muted">No props yet. Create them under Timers, messages, stage.</p>}
             {settings.props.map((p) => (
@@ -324,7 +324,7 @@ export function MacroStrip() {
     <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 text-xs" aria-label="Macros">
       <span className="text-muted">Macros</span>
       {macros.map((m) => (
-        <button key={m.id} className="rounded border border-line bg-raised px-2.5 py-1 hover:border-muted" style={{ borderLeft: `5px solid ${m.color}` }} onClick={() => run(m.id)}>{m.name}</button>
+        <button key={m.id} className="rounded-sm border border-line bg-raised px-2.5 py-1 hover:border-muted" style={{ borderLeft: `5px solid ${m.color}` }} onClick={() => run(m.id)}>{m.name}</button>
       ))}
     </div>
   )

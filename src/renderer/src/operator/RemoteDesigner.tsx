@@ -72,11 +72,11 @@ export function RemoteDesigner() {
               const meta = REMOTE_SECTIONS.find((x) => x.id === s.id)!
               return (
                 <li key={s.id} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${s.show ? 'border-line bg-base' : 'border-dashed border-line opacity-60'}`}>
-                  <button className="rounded p-1 text-muted hover:text-ink" aria-label={s.show ? `Hide ${meta.label}` : `Show ${meta.label}`} title={s.show ? 'Shown: click to hide' : 'Hidden: click to show'}
+                  <button className="rounded-sm p-1 text-muted hover:text-ink" aria-label={s.show ? `Hide ${meta.label}` : `Show ${meta.label}`} title={s.show ? 'Shown: click to hide' : 'Hidden: click to show'}
                     onClick={() => set({ sections: d.sections.map((x) => (x.id === s.id ? { ...x, show: !x.show } : x)) })}>{s.show ? <Eye size={15} /> : <EyeOff size={15} />}</button>
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm text-ink">{meta.label}</span><span className="block truncate text-[11px] text-muted">{meta.hint}</span></span>
-                  <button className="rounded p-1 text-muted hover:text-ink disabled:opacity-30" disabled={i === 0} aria-label={`Move ${meta.label} up`} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
-                  <button className="rounded p-1 text-muted hover:text-ink disabled:opacity-30" disabled={i === d.sections.length - 1} aria-label={`Move ${meta.label} down`} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
+                  <button className="rounded-sm p-1 text-muted hover:text-ink disabled:opacity-30" disabled={i === 0} aria-label={`Move ${meta.label} up`} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
+                  <button className="rounded-sm p-1 text-muted hover:text-ink disabled:opacity-30" disabled={i === d.sections.length - 1} aria-label={`Move ${meta.label} down`} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
                 </li>
               )
             })}

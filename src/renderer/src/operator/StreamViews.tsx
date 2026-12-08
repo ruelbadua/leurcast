@@ -12,6 +12,9 @@ import { useControl } from './controlStore'
 import { useOperator } from './store'
 import type { NetworkInfo } from '@shared/remote'
 import { confirmAsk } from './confirm'
+import { CONTROL_EXAMPLES, type ControlInfo } from '@shared/controlApi'
+import { requireFeature, useCan } from './licenseStore'
+import { ProMark } from './LicenseCard'
 
 /** A text box that saves when you leave it (so half-typed addresses are never rejected as you type). */
 function DraftInput({ value, onCommit, label, placeholder, type = 'text', className = field }: { value: string; onCommit: (v: string) => void; label: string; placeholder?: string; type?: string; className?: string }) {
@@ -51,7 +54,7 @@ function SystemCheck() {
     window.api.selfCheck.run().then(setResult).catch((e: Error) => setNotice(e.message)).finally(() => setRunning(false))
   }
   return (
-    <section className="flex flex-col gap-3 rounded border border-line p-3" aria-label="System check">
+    <section className="flex flex-col gap-3 rounded-sm border border-line p-3" aria-label="System check">
       <div className="flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <b className="text-ink">System check</b>
@@ -90,8 +93,9 @@ function RecordCard() {
   const update = (p: Partial<RecordSettings>): void => { void save('recording', { ...rec, ...p }) }
   const mb = status.sizeKb / 1024
   const perMin = megabytesPerMinute(rec)
+  const backupAllowed = useCan('streamBackup')
   return (
-    <section className={`flex flex-col gap-3 rounded border p-3 ${status.state === 'recording' ? 'border-live' : status.state === 'error' ? 'border-warn' : 'border-line'}`} aria-label="Recording">
+    <section className={`flex flex-col gap-3 rounded-sm border p-3 ${status.state === 'recording' ? 'border-live' : status.state === 'error' ? 'border-warn' : 'border-line'}`} aria-label="Recording">
       <div className="flex flex-wrap items-center gap-3" role="status" aria-live="polite">
         <Circle size={16} className={status.state === 'recording' ? 'fill-live text-live' : 'text-muted'} />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -109,7 +113,7 @@ function RecordCard() {
         <div className="col-span-4 flex flex-col gap-1 text-xs text-muted">
           <span>Save to</span>
           <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded bg-base px-2 py-1.5 text-ink" title={rec.folder || defaultFolder}>{rec.folder || defaultFolder || 'Videos / CueDeck Recordings'}</code>
+            <code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1.5 text-ink" title={rec.folder || defaultFolder}>{rec.folder || defaultFolder || 'Videos / CueDeck Recordings'}</code>
             <button className={btn} onClick={() => { void chooseRecordFolder().then((f) => { if (f) update({ folder: f }) }) }}>Choose folder…</button>
             {rec.folder && <button className={btn} onClick={() => update({ folder: '' })}>Use default</button>}
           </div>
@@ -130,6 +134,11 @@ function RecordCard() {
         </label>
       </fieldset>
       <p className="text-xs text-muted">About {perMin} MB per minute (roughly {Math.round((perMin * 90) / 1024 * 10) / 10} GB for a 90-minute service), saved as .mkv.</p>
+      <label className="flex items-start gap-2 text-sm" data-stream-backup>
+        <input type="checkbox" className="mt-1" checked={rec.withStream === true} onChange={async (e) => { const want = e.target.checked; if (want && !(await requireFeature('streamBackup'))) return; update({ withStream: want }) }} />
+        <span><span className="inline-flex items-center text-ink">Record a backup whenever the stream is on<ProMark tier="studio" /></span><br />
+          <span className="text-xs text-muted">If the stream service loses part of the service, you still have the whole thing on this computer. It starts with the stream and stops when the stream ends; a recording you started yourself is left alone.{rec.withStream && !backupAllowed ? ' Your plan does not include this, so it will not start.' : ''}</span></span>
+      </label>
     </section>
   )
 }
@@ -185,7 +194,7 @@ function StreamStatusCard({ st }: { st: StreamSettings }) {
       {stream.detail && (stream.state === 'error' || stream.state === 'reconnecting') && (
         <details className="text-xs text-muted">
           <summary className="cursor-pointer">What the encoder said</summary>
-          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded bg-base p-2 text-[11px] text-ink">{stream.detail}</pre>
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap rounded-sm bg-base p-2 text-[11px] text-ink">{stream.detail}</pre>
           <button className={`${btn} mt-1`} onClick={() => { void navigator.clipboard.writeText(`${stream.message ?? ''}\n${stream.detail ?? ''}`).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }) }}><Copy size={14} /> {copied ? 'Copied' : 'Copy for a support request'}</button>
         </details>
       )}
@@ -235,7 +244,7 @@ export function StreamTab() {
       <StreamStatusCard st={st} />
 
       {!active && (
-        <section aria-label="Ready to stream" className="flex flex-col gap-2 rounded border border-line p-3">
+        <section aria-label="Ready to stream" className="flex flex-col gap-2 rounded-sm border border-line p-3">
           <b className="text-ink">Ready to stream?</b>
           <ul className="flex flex-col gap-1.5">
             <Ready ok={hasAddress} label="Where it goes" hint={hasAddress ? `${preset?.label ?? 'Service'} is set.` : 'Choose the service below.'} />
@@ -247,7 +256,7 @@ export function StreamTab() {
         </section>
       )}
 
-      <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3">
+      <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3">
         <legend className="px-1 text-xs text-muted">1. Where to stream {active ? '(stop streaming to change these)' : ''}</legend>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-xs text-muted">Service
@@ -280,7 +289,7 @@ export function StreamTab() {
         </div>
       </fieldset>
 
-      <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3">
+      <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3">
         <legend className="px-1 text-xs text-muted">2. Sound for the stream</legend>
         <label className="flex flex-col gap-1 text-xs text-muted">Audio input (the mixer, or a virtual cable carrying the service sound)
           <div className="flex items-center gap-2">
@@ -299,7 +308,7 @@ export function StreamTab() {
         <p className="text-xs text-muted">Music from the audio bin is heard online only if it reaches this input.</p>
       </fieldset>
 
-      <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3">
+      <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3">
         <legend className="px-1 text-xs text-muted">3. Quality</legend>
         <div role="radiogroup" aria-label="Stream quality" className="grid grid-cols-3 gap-2">
           {QUALITY_PRESETS.map((q) => (
@@ -371,7 +380,7 @@ function StreamScheduleBox() {
   const next = nextStart(list, tick)
   const inMin = next ? Math.round((next.at - tick) / 60000) : 0
   return (
-    <fieldset className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Stream schedule">
+    <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Stream schedule">
       <legend className="px-1 text-xs text-muted">Start streaming by itself</legend>
       <p className="text-xs text-muted">CueDeck must be open (it can be minimised). {next ? <b className="text-ink">Next: “{next.schedule.name}” {new Date(next.at).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}{inMin < 120 ? ` (in ${inMin} min)` : ''}.</b> : 'Nothing is scheduled.'}</p>
       {list.map((s) => (
@@ -382,7 +391,7 @@ function StreamScheduleBox() {
             {DAY_LETTERS.map((l, d) => (
               <button key={d} aria-pressed={s.days.includes(d)} title={DAY_FULL[d]} aria-label={DAY_FULL[d]}
                 onClick={() => { const days = s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d].sort(); patch(s.id, days.length ? { days } : { days, date: s.date || todayIso() }) }}
-                className={`h-6 w-6 rounded text-[11px] font-semibold ${s.days.includes(d) ? 'bg-preview text-onaccent' : 'border border-line bg-base'}`}>{l}</button>
+                className={`h-6 w-6 rounded-sm text-[11px] font-semibold ${s.days.includes(d) ? 'bg-preview text-onaccent' : 'border border-line bg-base'}`}>{l}</button>
             ))}
           </span>
           {s.days.length === 0 && <label className="flex items-center gap-1">on<input type="date" aria-label="Date" className={field} value={s.date} onChange={(e) => e.target.value && patch(s.id, { date: e.target.value })} /></label>}
@@ -411,7 +420,7 @@ function ViewerChatSettingsBox() {
   const update = (p: Partial<ViewerChatSettings>) => { const next = { ...vc, ...p }; if (isViewerChatSettings(next)) void save('viewerChat', next); else setNotice('A Twitch channel name is 3 to 25 letters, numbers or underscores.') }
   const saveKey = async (k: string | null) => { try { setInfo(await window.api.viewerChat.setKey(k)); setKey('') } catch (e) { setNotice((e as Error).message) } }
   return (
-    <fieldset className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Viewer chat settings">
+    <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Viewer chat settings">
       <legend className="px-1 text-xs text-muted">Viewer chat</legend>
       <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={vc.on} onChange={(e) => update({ on: e.target.checked })} /> Show the online chat to the operator <span className="text-xs text-muted">(read only, nothing is posted)</span></label>
       <div className="grid grid-cols-2 gap-3 text-xs text-muted">
@@ -456,7 +465,7 @@ function ExtraDestinations({ st, update, active }: { st: StreamSettings; update:
     try { setSaved(await window.api.stream.setExtraKey(id, key)); setKeys((k) => ({ ...k, [id]: '' })) } catch (e) { setNotice((e as Error).message) }
   }
   return (
-    <fieldset disabled={active} className="flex flex-col gap-3 rounded border border-line p-3" aria-label="More destinations">
+    <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3" aria-label="More destinations">
       <legend className="px-1 text-xs text-muted">Also send to {active ? '(stop streaming to change these)' : ''}</legend>
       <p className="text-xs text-muted">Each destination needs its own upload bandwidth.</p>
       {extras.map((d) => (
@@ -487,7 +496,7 @@ export function QrImage({ text }: { text: string }) {
   if (!qr) return null
   const box = qr.size + 8
   return (
-    <svg role="img" aria-label={`QR code for ${text}`} viewBox={`0 0 ${box} ${box}`} width={148} height={148} shapeRendering="crispEdges" className="shrink-0 rounded">
+    <svg role="img" aria-label={`QR code for ${text}`} viewBox={`0 0 ${box} ${box}`} width={148} height={148} shapeRendering="crispEdges" className="shrink-0 rounded-sm">
       <rect width={box} height={box} fill="#ffffff" />
       <path d={qrSvgPath(qr, 4)} fill="#000000" />
     </svg>
@@ -499,7 +508,7 @@ function CopyRow({ label, url }: { label: string; url: string }) {
   return (
     <div className="flex items-center gap-2">
       <span className="w-20 shrink-0 text-xs text-muted">{label}</span>
-      <code className="min-w-0 flex-1 truncate rounded bg-base px-2 py-1 text-xs text-ink" title={url}>{url}</code>
+      <code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1 text-xs text-ink" title={url}>{url}</code>
       <button className={btn} onClick={() => { void navigator.clipboard.writeText(url).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }) }}><Copy size={14} /> {done ? 'Copied' : 'Copy'}</button>
     </div>
   )
@@ -521,7 +530,7 @@ function StageQrCard({ on, info, turnOn }: { on: boolean; info: NetworkInfo | nu
     : n > 0 ? { tone: 'text-ok', text: `${n} tablet${n === 1 ? '' : 's'} connected` }
     : { tone: 'text-muted', text: 'Ready. Waiting for a tablet to scan the code.' }
   return (
-    <section className="flex flex-col gap-2 rounded border border-line p-3" data-stage-qr>
+    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" data-stage-qr>
       <div className="flex items-center gap-2">
         <h3 className="text-xs font-semibold text-ink">Stage display on a tablet</h3>
         <span role="status" data-stage-status className={`ml-auto flex items-center gap-1.5 text-xs ${state.tone}`}>
@@ -564,26 +573,26 @@ export function NetworkTab() {
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <fieldset className="flex flex-col gap-2 rounded border border-line p-3">
+      <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-3">
         <legend className="px-1 text-xs text-muted">Turn on</legend>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.remoteEnabled} onChange={(e) => set({ remoteEnabled: e.target.checked })} />
           <span>Phone and tablet remote<br /><span className="text-xs text-muted">Next, back, black, macros, timers, messages and audio from any device on this network. It asks for the PIN.</span></span></label>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.outputEnabled} onChange={(e) => set({ outputEnabled: e.target.checked })} />
           <span>Web pages for OBS, vMix and stage tablets<br /><span className="text-xs text-muted">The live output, or just the words, as a web page for an OBS or vMix Browser Source, and the stage display for a tablet.</span></span></label>
-        <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.allowStream} disabled={!net.remoteEnabled} onChange={(e) => set({ allowStream: e.target.checked })} />
-          <span>Let the phone remote start and stop the live stream<br /><span className="text-xs text-muted">Off by default, so a stray tap cannot put the service online.</span></span></label>
+        <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.allowStream} disabled={!net.remoteEnabled && net.controlApi !== true} onChange={(e) => set({ allowStream: e.target.checked })} />
+          <span>Let the phone remote (and the Control API) start and stop the live stream and recordings<br /><span className="text-xs text-muted">Off by default, so a stray tap cannot put the service online.</span></span></label>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.allowOverlay === true} disabled={!net.remoteEnabled} onChange={(e) => set({ allowOverlay: e.target.checked })} />
           <span>Let the phone remote show announcements on the screens<br /><span className="text-xs text-muted">Off by default. Chat to the operator is always on; this lets a phone also put a short message over the audience or stage screen.</span></span></label>
         <label className="flex items-center gap-2 text-xs text-muted">Port <DraftInput label="Port" value={String(net.port)} className={`${field} w-24`} onCommit={(v) => { const n = Number(v); if (Number.isInteger(n)) set({ port: n }) }} /> (1024–65535; change it only if something else uses {net.port})</label>
       </fieldset>
 
-      {info?.error && <p role="alert" className="rounded border border-warn p-2 text-xs text-warn">{info.error}</p>}
+      {info?.error && <p role="alert" className="rounded-sm border border-warn p-2 text-xs text-warn">{info.error}</p>}
       {anyOn && info && !info.running && !info.error && <p className="text-xs text-muted">Starting…</p>}
       {anyOn && info?.running && info.addresses.length === 0 && <p className="text-xs text-warn">This computer does not seem to be on a network, so no other device can reach it.</p>}
 
       <button className={`${btn} self-start`} onClick={() => useOperator.getState().setDialog('remoteDesign')} title="Colours, sizes and sections of the phone remote, with a phone preview"><Smartphone size={14} aria-hidden /> Design the phone remote…</button>
       {net.remoteEnabled && info && info.remoteUrls.length > 0 && (
-        <section className="flex flex-col gap-2 rounded border border-line p-3">
+        <section className="flex flex-col gap-2 rounded-sm border border-line p-3">
           <h3 className="text-xs font-semibold text-ink">Phone remote</h3>
           <div className="flex items-start gap-4">
             <QrImage text={info.remoteUrls[0]} />
@@ -594,7 +603,7 @@ export function NetworkTab() {
           </div>
           <div className="flex items-center gap-2 text-xs text-muted">
             <span className="w-20">PIN</span>
-            <code className="rounded bg-base px-2 py-1 text-sm tracking-widest text-ink">{showPin ? net.pin : '••••••'}</code>
+            <code className="rounded-sm bg-base px-2 py-1 text-sm tracking-widest text-ink">{showPin ? net.pin : '••••••'}</code>
             <button className={btn} onClick={() => setShowPin(!showPin)}>{showPin ? 'Hide' : 'Show'}</button>
             <button className={btn} onClick={async () => { if (await confirmAsk('Make a new PIN? Every phone will have to sign in again.')) void regeneratePin() }}>New PIN</button>
             <span className="ml-auto">{info.sessions} signed in</span>
@@ -607,7 +616,7 @@ export function NetworkTab() {
       <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />
 
       {net.outputEnabled && info && info.outputUrls.length > 0 && (
-        <section className="flex flex-col gap-2 rounded border border-line p-3">
+        <section className="flex flex-col gap-2 rounded-sm border border-line p-3">
           <h3 className="text-xs font-semibold text-ink">OBS / vMix browser sources</h3>
           {info.outputUrls.map((u) => <CopyRow key={u} label="Full output" url={u} />)}
           {info.lyricsUrls.map((u) => <CopyRow key={u} label="Lyrics only" url={u} />)}
@@ -623,6 +632,57 @@ export function NetworkTab() {
           </div>
         </section>
       )}
+
+      <ControlApiCard on={net.controlApi === true} turn={(on) => set({ controlApi: on })} />
     </div>
+  )
+}
+
+/**
+ * Round 52 (Pro): the Control API. A Stream Deck (through Bitfocus Companion, or any "open a web address" button), a hardware
+ * panel or a script runs the show with a secret key: the same commands as the phone remote, nothing that changes the library.
+ */
+function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void }) {
+  const allowed = useCan('controlApi')
+  const [info, setInfo] = useState<ControlInfo | null>(null)
+  const [showKey, setShowKey] = useState(false)
+  const refresh = (): void => { void window.api.network.control?.().then(setInfo).catch(() => undefined) }
+  useEffect(() => { refresh(); const t = setInterval(refresh, 3000); return () => clearInterval(t) }, [on]) // eslint-disable-line react-hooks/exhaustive-deps
+  const base = info?.urls[0] ?? null
+  const key = info?.key ?? ''
+  return (
+    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" data-control-api>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={on} onChange={async (e) => { const want = e.target.checked; if (want && !(await requireFeature('controlApi'))) return; turn(want) }} />
+        <span><span className="inline-flex items-center font-semibold text-ink">Control API for Stream Deck and Companion<ProMark /></span><br />
+          <span className="text-xs text-muted">Buttons on a Stream Deck (with Bitfocus Companion or a web-request button), a hardware panel or a script can run the show over this network with a secret key: next, back, black, macros, timers, props, stage layouts and more. They cannot change or delete anything.</span></span>
+      </label>
+      {on && !allowed && <p className="text-xs text-warn">Your plan does not include the Control API, so it is not running. See Settings › Licence.</p>}
+      {on && allowed && info && (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span className="w-20">Key</span>
+            <code className="min-w-0 break-all rounded-sm bg-base px-2 py-1 text-ink">{showKey ? key || '(being created…)' : '•'.repeat(16)}</code>
+            <button className={btn} onClick={() => setShowKey(!showKey)}>{showKey ? 'Hide' : 'Show'}</button>
+            <button className={btn} disabled={!key} onClick={() => void navigator.clipboard.writeText(key)}><Copy size={13} aria-hidden /> Copy key</button>
+            <button className={btn} onClick={async () => { if (await confirmAsk('Make a new key? Every Stream Deck button and script using the old key stops working until it gets the new one.')) setInfo(await window.api.network.regenerateControlKey()) }}>New key</button>
+          </div>
+          {base ? <CopyRow label="API address" url={base} /> : <p className="text-xs text-muted">Starting…</p>}
+          <details className="text-xs text-muted">
+            <summary className="cursor-pointer text-ink">How to set up a button</summary>
+            <ol className="mt-1 list-decimal pl-5">
+              <li>In Companion add a <b className="text-ink">Generic HTTP</b> connection (or use a Stream Deck “Website”/“API request” action).</li>
+              <li>Send the key in the header <code>Authorization: Bearer &lt;key&gt;</code> (or <code>X-CueDeck-Key</code>). A device that can only open a link may add <code>?key=&lt;key&gt;</code> instead.</li>
+              <li>Point a button at one of these addresses after <code>{base ?? 'http://<this computer>:<port>/api/v1/'}</code>:</li>
+            </ol>
+            <table className="mt-1 w-full">
+              <tbody>{CONTROL_EXAMPLES.map((x) => <tr key={x.path}><td className="py-0.5 pr-2"><code className="text-ink">do/{x.path}</code></td><td>{x.what}</td></tr>)}</tbody>
+            </table>
+            <p className="mt-1"><code className="text-ink">GET status</code> answers what is live, the stream and recording, and the ids of macros, timers, props and stage layouts, for button labels and colours. <code className="text-ink">POST command</code> takes the same JSON as the phone remote, e.g. <code>{'{"type":"black","state":"toggle"}'}</code>.</p>
+          </details>
+          <p className="text-xs text-muted">Anyone on this network with the key can run the screens, so keep it like a password. Wrong keys are slowed down. Starting the stream or a recording also needs “Let the phone remote (and the Control API) start and stop…” above.</p>
+        </>
+      )}
+    </section>
   )
 }

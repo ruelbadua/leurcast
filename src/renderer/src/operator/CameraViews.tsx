@@ -26,18 +26,18 @@ function LayoutPreview({ scene }: { scene: CameraScene }) {
   const r = cameraRects(scene, 16 / 9)
   const box = (rect: { x: number; y: number; w: number; h: number }) => ({ left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%` })
   return (
-    <div className="relative h-[90px] w-[160px] shrink-0 overflow-hidden rounded border border-line bg-base" role="img" aria-label={`Preview of the layout: ${scene.layout}`}>
+    <div className="relative h-[90px] w-[160px] shrink-0 overflow-hidden rounded-sm border border-line bg-base" role="img" aria-label={`Preview of the layout: ${scene.layout}`}>
       {r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={box(r.camera)}><Camera size={12} /></div>}
-      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop ? 'rounded shadow-md ring-1 ring-white/30' : ''}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
+      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
       {!r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={{ ...box(r.camera), borderRadius: r.rounded ? 4 : 0 }}><Camera size={12} /></div>}
-      {r.lowerThird && <div className="absolute bottom-[6%] left-[15%] right-[15%] rounded bg-black/60 text-center text-[9px] text-white">Words</div>}
+      {r.lowerThird && <div className="absolute bottom-[6%] left-[15%] right-[15%] rounded-sm bg-black/60 text-center text-[9px] text-white">Words</div>}
     </div>
   )
 }
 
 function SceneEditor({ title, hint, scene, onChange }: { title: string; hint: string; scene: CameraScene; onChange: (s: CameraScene) => void }) {
   return (
-    <fieldset className="flex gap-4 rounded border border-line p-3">
+    <fieldset className="flex gap-4 rounded-sm border border-line p-3">
       <LayoutPreview scene={scene} />
       <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
         <legend className="px-1 text-xs text-muted">{title}</legend>
@@ -92,7 +92,7 @@ export function CameraTab() {
   return (
     <div className="flex flex-col gap-4 text-sm">
       <div className="flex gap-4">
-        <div className="relative aspect-video w-[320px] shrink-0 overflow-hidden rounded border border-line bg-black" aria-label="Camera preview">
+        <div className="relative aspect-video w-[320px] shrink-0 overflow-hidden rounded-sm border border-line bg-black" aria-label="Camera preview">
           {stream ? <CameraVideo stream={stream} mirror={cam.mirror} /> : <div className="flex h-full items-center justify-center p-3 text-center text-xs text-muted">{error ?? 'Opening the camera…'}</div>}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -147,13 +147,13 @@ function ChromaSettings({ cam, update }: { cam: CameraSettings; update: (p: Part
   const k = cam.chroma ?? DEFAULT_CHROMA
   const set = (p: Partial<ChromaKey>) => update({ chroma: { ...k, ...p } })
   return (
-    <section className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Green screen">
+    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Green screen">
       <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={k.on} onChange={(e) => set({ on: e.target.checked })} /> <b>Green screen</b> <span className="text-xs text-muted">(chroma key: the person stands in front of the slides)</span></label>
       {k.on && (
         <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-xs text-muted">
           <span>Screen colour</span>
           <span className="flex items-center gap-2">
-            <input type="color" aria-label="Screen colour" value={k.color} onChange={(e) => set({ color: e.target.value })} className="h-7 w-10 cursor-pointer rounded border border-line bg-base" />
+            <input type="color" aria-label="Screen colour" value={k.color} onChange={(e) => set({ color: e.target.value })} className="h-7 w-10 cursor-pointer rounded-sm border border-line bg-base" />
             {[['#00b140', 'Green'], ['#0047bb', 'Blue']].map(([c, l]) => <button key={c} className={btn} onClick={() => set({ color: c })}>{l}</button>)}
           </span>
           <span>Amount removed</span><CommitRange label="Amount removed" value={k.similarity} min={1} max={100} onCommit={(v) => set({ similarity: v })} />
@@ -225,7 +225,7 @@ function PtzSettingsBox({ cam, update }: { cam: CameraSettings; update: (p: Part
     void window.api.ptz.command({ op: 'preset', action: 'save', slot }).catch((e: Error) => setNotice(e.message))
   }
   return (
-    <section className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Moving the camera">
+    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Moving the camera">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Moving the camera (PTZ)</h3>
       <div role="radiogroup" aria-label="PTZ control" className="flex rounded-lg border border-line bg-base p-0.5 text-xs">
         {([['off', 'Off'], ['visca', 'Network PTZ camera (VISCA over IP)'], ['usb', 'USB camera with pan, tilt and zoom']] as const).map(([v, l]) => (
@@ -253,7 +253,7 @@ function PtzSettingsBox({ cam, update }: { cam: CameraSettings; update: (p: Part
           </div>
           {p.presets.length > 0 && (
             <ul className="flex flex-wrap gap-1 text-xs">
-              {p.presets.map((x) => <li key={x.id} className="flex items-center gap-1 rounded border border-line px-2 py-1">{x.name}<button aria-label={`Remove ${x.name}`} className="text-muted hover:text-ink" onClick={() => set({ presets: p.presets.filter((y) => y.id !== x.id) })}>×</button></li>)}
+              {p.presets.map((x) => <li key={x.id} className="flex items-center gap-1 rounded-sm border border-line px-2 py-1">{x.name}<button aria-label={`Remove ${x.name}`} className="text-muted hover:text-ink" onClick={() => set({ presets: p.presets.filter((y) => y.id !== x.id) })}>×</button></li>)}
             </ul>
           )}
           <p className="text-xs text-muted">Hold an arrow to move; save positions to recall them anywhere.</p>
@@ -276,7 +276,7 @@ function CameraSources({ cam, devices, update }: { cam: CameraSettings; devices:
   }
   const already = sources.some((s) => s.deviceId === cam.deviceId)
   return (
-    <section className="flex flex-col gap-2 rounded border border-line p-3" aria-label="Named cameras">
+    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Named cameras">
       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Cameras to switch between</h3>
       <p className="text-xs text-muted">Name each camera, then switch with one click here, in the camera strip, a macro or the phone.</p>
       {sources.length > 0 && (
@@ -314,20 +314,20 @@ export function CameraStrip() {
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 text-xs" aria-label="Camera">
       <span className="text-muted">Camera on</span>
-      <select aria-label="Which output to change" className="rounded border border-line bg-base px-1.5 py-1 text-xs text-ink" value={target} onChange={(e) => setTarget(e.target.value as CameraTarget)}>
+      <select aria-label="Which output to change" className="rounded-sm border border-line bg-base px-1.5 py-1 text-xs text-ink" value={target} onChange={(e) => setTarget(e.target.value as CameraTarget)}>
         <option value="stream">the stream</option><option value="screen">the projector</option><option value="both">both</option>
       </select>
       {(cam.sources ?? []).length > 1 && (
         <span role="group" aria-label="Which camera" className="flex items-center gap-1 border-r border-line pr-2">
           {(cam.sources ?? []).map((s) => (
             <button key={s.id} aria-pressed={activeSource(cam)?.id === s.id} onClick={() => void save('camera', withSource(cam, s.id))}
-              className={`rounded border px-2.5 py-1 hover:border-muted ${activeSource(cam)?.id === s.id ? 'border-live bg-raised text-ink' : 'border-line bg-raised text-muted'}`}>{s.name}</button>
+              className={`rounded-sm border px-2.5 py-1 hover:border-muted ${activeSource(cam)?.id === s.id ? 'border-live bg-raised text-ink' : 'border-line bg-raised text-muted'}`}>{s.name}</button>
           ))}
         </span>
       )}
       {cam.ptz && cam.ptz.mode !== 'off' && <span className="border-r border-line pr-2"><PtzPad cam={cam} compact /></span>}
       {CAMERA_LAYOUTS.map((l) => (
-        <button key={l.layout} aria-pressed={now === l.layout} className={`rounded border px-2.5 py-1 hover:border-muted ${now === l.layout ? 'border-preview bg-raised text-ink' : 'border-line bg-raised text-muted'}`}
+        <button key={l.layout} aria-pressed={now === l.layout} className={`rounded-sm border px-2.5 py-1 hover:border-muted ${now === l.layout ? 'border-preview bg-raised text-ink' : 'border-line bg-raised text-muted'}`}
           onClick={() => void save('camera', withLayout(cam, target, l.layout))}>{l.short}</button>
       ))}
     </div>

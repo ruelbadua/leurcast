@@ -138,7 +138,7 @@ export function SongStudio() {
             </div>
             {view === 'lyrics' ? <LyricsEditor key={song.id} onApplied={() => setView('slide')} /> : <>
             <div className="flex flex-wrap items-center gap-2">
-              {slide && <button aria-label="Colour label" title="Colour label" onClick={() => setColorFor(colorFor ? null : slide.id)} className="h-5 w-5 rounded" style={{ background: colorOf(idx) ? colorVar(colorOf(idx)!) : 'transparent', border: '1px solid rgb(var(--c-line))' }} />}
+              {slide && <button aria-label="Colour label" title="Colour label" onClick={() => setColorFor(colorFor ? null : slide.id)} className="h-5 w-5 rounded-sm" style={{ background: colorOf(idx) ? colorVar(colorOf(idx)!) : 'transparent', border: '1px solid rgb(var(--c-line))' }} />}
               <select aria-label="Slide" value={current ?? ''} onChange={(e) => go(flat.findIndex((f) => f.slide.id === e.target.value))} className={`${ed.field} w-56 font-semibold`}>
                 {flat.map((f, i) => <option key={f.slide.id} value={f.slide.id}>{label(i)}</option>)}
               </select>
@@ -213,7 +213,7 @@ export function SongStudio() {
                 const c = colorOf(i)
                 return (
                   <li key={f.slide.id} className={`group mb-1 flex items-center gap-2 rounded-lg border px-2.5 py-2 ${on ? 'border-preview bg-preview/10' : 'border-transparent hover:bg-raised'}`}>
-                    <span aria-hidden className="h-3 w-3 shrink-0 rounded-sm" style={{ background: c ? colorVar(c) : 'rgb(var(--c-line))' }} />
+                    <span aria-hidden className="h-3 w-3 shrink-0 rounded-xs" style={{ background: c ? colorVar(c) : 'rgb(var(--c-line))' }} />
                     <button className="min-w-0 flex-1 text-left" onClick={() => go(i)}>
                       <span className="block truncate text-sm font-semibold text-ink">{label(i)}</span>
                       <span className="block truncate text-[11px] text-muted">{stripChords(f.slide.body).split('\n')[0] || '(empty)'}{f.slide.motion ? ' · ✦' : ''}</span>

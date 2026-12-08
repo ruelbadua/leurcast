@@ -1,3 +1,4 @@
+import type { ControlInfo } from '../shared/controlApi'
 import { computeView } from '@shared/liveReducer'
 import type { FontFile } from '@shared/fonts'
 import type { PtzCommand } from '@shared/ptz'
@@ -35,6 +36,8 @@ export function lanAddresses(ifaces: Record<string, { address: string; family: s
 export interface NetworkDeps {
   /** Round 47: remote users with their own access codes need Pro; the shared PIN always works. */
   usersAllowed?(): boolean
+  /** Round 52: true when the licence includes the Control API (Pro). */
+  controlAllowed?(): boolean
   settings: { get<K extends keyof Settings>(key: K): Settings[K]; set(key: string, value: unknown): unknown }
   live: { get(): LiveState; output(): LiveState; dispatch(c: LiveCommand): unknown }
   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
@@ -89,6 +92,7 @@ export class NetworkManager {
       network: () => d.settings.get('network'),
       usersAllowed: () => d.usersAllowed?.() ?? true,
       outputKey: () => d.settings.get('outputKey'),
+      controlKey: () => (this.controlOn() ? d.settings.get('controlKey') ?? '' : ''),
       outputAllowed: () => d.settings.get('network').outputEnabled || this.needs.size > 0,
       churchName: () => d.settings.get('churchName'),
       remoteDesign: () => d.settings.get('remoteDesign'),
@@ -183,11 +187,23 @@ export class NetworkManager {
     this.pushOutput()
   }
 
+  /** The Control API is served only while it is switched on and the licence includes it. */
+  controlOn(): boolean { return this.d.settings.get('network').controlApi === true && (this.d.controlAllowed?.() ?? false) }
+  /** A new Control API key: every Stream Deck button set up with the old one stops working. */
+  regenerateControlKey(): void { this.d.settings.set('controlKey', randomBytes(16).toString('hex')) }
+  /** What Settings shows for the Control API: the key only to the operator window, which asks for it. */
+  controlInfo(): ControlInfo {
+    const st = this.server.status
+    const lan = st.running && st.host === '0.0.0.0'
+    return { on: this.controlOn(), allowed: this.d.controlAllowed?.() ?? false, key: this.d.settings.get('controlKey') ?? '', urls: lan && this.controlOn() ? lanAddresses(this.d.interfaces()).map((a) => `http://${a}:${st.port}/api/v1/`) : [] }
+  }
+
   /** Creates the output key and PIN the first time they are needed. */
   ensureSecrets(): void {
     if (this.d.settings.get('outputKey') === '') this.d.settings.set('outputKey', randomBytes(16).toString('hex'))
     const n = this.d.settings.get('network')
     if (n.pin === '') this.d.settings.set('network', { ...n, pin: this.freshPin(n) })
+    if (this.controlOn() && !this.d.settings.get('controlKey')) this.d.settings.set('controlKey', randomBytes(16).toString('hex'))
   }
 
   /** A new key makes every old browser-source address stop working. */
@@ -216,7 +232,7 @@ export class NetworkManager {
 
   private async applyNow(): Promise<void> {
     const n = this.d.settings.get('network')
-    const lan = n.remoteEnabled || n.outputEnabled
+    const lan = n.remoteEnabled || n.outputEnabled || this.controlOn()
     const needed = lan || this.needs.size > 0
     if (needed) this.ensureSecrets() // the stream renderer needs the output key too, even when nothing is exposed to the network
     if (!n.remoteEnabled) this.auth.revokeAll()

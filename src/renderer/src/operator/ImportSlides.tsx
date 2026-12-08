@@ -3,12 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { FileUp, Images } from 'lucide-react'
 import { DEFAULT_PPTX_OPTIONS, parsePptxOptions, slidesFromPictures, type PptxImportOptions, type SlideRenderer } from '@shared/importSlides'
 import { Modal } from './Panels'
-import { renderPdfPages } from './pdfRender'
 import { usePresentations } from './presentationStore'
 import { useMedia } from './mediaStore'
 import { useOperator } from './store'
 
-const btn = 'flex items-center gap-2 rounded border border-line bg-raised px-4 py-3 text-sm hover:border-muted disabled:opacity-45'
+const btn = 'flex items-center gap-2 rounded-sm border border-line bg-raised px-4 py-3 text-sm hover:border-muted disabled:opacity-45'
 const newId = (): string => crypto.randomUUID().slice(0, 12)
 
 /** Brings slides in from a PowerPoint (.pptx) file, a PDF, or a set of photos shown one per slide. */
@@ -47,6 +46,8 @@ export function ImportSlidesDialog() {
       const drawPdf = async (label: string) => {
         const data = await window.api.slides.pdfData()
         const pics: { assetId: number; name: string }[] = []
+        // Round 52: pdf.js loads only when a PDF is imported, not every time CueDeck starts.
+        const { renderPdfPages } = await import('./pdfRender')
         await renderPdfPages(data, Math.min(Math.max(width, 1280), 2560), async (n, total, jpeg) => {
           setBusy(`${label} ${n} of ${total}…`)
           const r = await window.api.slides.savePicture(`${chosen.name} ${label.toLowerCase()} ${n}`, jpeg)
@@ -112,7 +113,7 @@ export function ImportSlidesDialog() {
         <section className="flex flex-col gap-2">
           <button className={btn} disabled={busy !== null} onClick={() => void importPhotos()}><Images size={18} aria-hidden /> <span className="text-left"><span className="block text-ink">Photos as a slideshow…</span><span className="block">Choose many photos at once; each gets its own slide, in file-name order.</span></span></button>
           <label className="flex items-center gap-2">Move on by itself after
-            <input type="number" min={0} max={3600} value={seconds} aria-label="Seconds per photo" onChange={(e) => setSeconds(Math.max(0, Math.min(3600, Math.round(Number(e.target.value) || 0))))} className="w-20 rounded border border-line bg-base px-2 py-1 text-ink" />
+            <input type="number" min={0} max={3600} value={seconds} aria-label="Seconds per photo" onChange={(e) => setSeconds(Math.max(0, Math.min(3600, Math.round(Number(e.target.value) || 0))))} className="w-20 rounded-sm border border-line bg-base px-2 py-1 text-ink" />
             seconds (0 = only when you press Next)
           </label>
         </section>
@@ -123,7 +124,7 @@ export function ImportSlidesDialog() {
             {done.warnings.length > 0 && <ul className="mt-1 list-disc pl-5 text-muted">{done.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
           </div>
         )}
-        <div className="flex justify-end"><button className="rounded border border-line bg-raised px-3 py-2 hover:border-muted" onClick={() => { cancelled.current = true; setDialog(null) }}>{done?.ok ? 'Done' : 'Close'}</button></div>
+        <div className="flex justify-end"><button className="rounded-sm border border-line bg-raised px-3 py-2 hover:border-muted" onClick={() => { cancelled.current = true; setDialog(null) }}>{done?.ok ? 'Done' : 'Close'}</button></div>
       </div>
     </Modal>
   )

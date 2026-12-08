@@ -5,7 +5,7 @@ import { FontPicker } from './FontPicker'
 import type { TextFormat, TextOrient } from '@shared/types'
 import { RangeInput } from './RangeInput'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 
 /** Text formatting controls shared by the whole-song and per-slide editors. Changes apply to the preview immediately. */
 export function FormatControls({ value, onChange }: { value: TextFormat; onChange: (patch: Partial<TextFormat>) => void }) {
@@ -32,26 +32,26 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
       <div className="flex items-center gap-1" role="group" aria-label="Text alignment">
         {aligns.map(([a, Icon]) => (
           <button key={a} aria-pressed={value.align === a} aria-label={`Align ${a}`} onClick={() => onChange({ align: a })}
-            className={`rounded border p-2 ${value.align === a ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
+            className={`rounded-sm border p-2 ${value.align === a ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
         ))}
       </div>
       <div className="flex items-center gap-1" role="group" aria-label="Lists and justify">
         <button aria-pressed={!!value.justify} aria-label="Justify" title="Stretch each line to both edges" onClick={() => onChange({ justify: !value.justify })}
-          className={`rounded border p-2 ${value.justify ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><AlignJustify size={14} /></button>
+          className={`rounded-sm border p-2 ${value.justify ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><AlignJustify size={14} /></button>
         {([['bullet', List, 'Bulleted list'], ['number', ListOrdered, 'Numbered list']] as const).map(([l, Icon, label]) => (
           <button key={l} aria-pressed={value.list === l} aria-label={label} title={`${label}: each line starts with ${l === 'bullet' ? 'a bullet' : 'its number'}`} onClick={() => onChange({ list: value.list === l ? 'none' : l })}
-            className={`rounded border p-2 ${value.list === l ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
+            className={`rounded-sm border p-2 ${value.list === l ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
         ))}
       </div>
       <label className="flex items-center justify-between">Text color
-        <input type="color" value={value.color} onChange={(e) => onChange({ color: e.target.value })} className="h-8 w-14 cursor-pointer rounded border border-line bg-base" />
+        <input type="color" value={value.color} onChange={(e) => onChange({ color: e.target.value })} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" />
       </label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={value.shadow} onChange={(e) => onChange({ shadow: e.target.checked })} /> Text shadow</label>
       <div className="col-span-2 flex flex-wrap items-center gap-1" role="group" aria-label="Text style">
         {([['bold', Bold, 'Bold'], ['italic', Italic, 'Italic'], ['underline', Underline, 'Underline'], ['strike', Strikethrough, 'Strike through']] as const).map(([k, Icon, label]) => {
           const on = k === 'bold' ? (value.weight ?? (value.bold ? 700 : 400)) >= 600 : !!value[k]
           return <button key={k} type="button" aria-pressed={on} aria-label={label} title={label} onClick={() => onChange(k === 'bold' ? { bold: !on, weight: on ? 400 : 700 } : { [k]: !on })}
-            className={`rounded border p-2 ${on ? 'border-preview bg-preview/15 text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
+            className={`rounded-sm border p-2 ${on ? 'border-preview bg-preview/15 text-preview' : 'border-line text-muted hover:text-ink'}`}><Icon size={14} /></button>
         })}
         <select aria-label="Weight" title="How heavy the letters are" value={value.weight ?? (value.bold ? 700 : 400)} onChange={(e) => onChange({ weight: Number(e.target.value), bold: Number(e.target.value) >= 600 })} className={`${field} ml-auto`}>
           {[[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']].map(([n, l]) => <option key={n} value={n}>{l}</option>)}
@@ -91,7 +91,7 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
         </div>
         {value.effect && EFFECT_USES_COLOR[value.effect] && (
           <label className="flex items-center justify-between">Effect colour
-            <input type="color" aria-label="Effect colour" value={value.effectColor ?? '#ff3cac'} onChange={(e) => onChange({ effectColor: e.target.value })} className="h-8 w-14 cursor-pointer rounded border border-line bg-base" />
+            <input type="color" aria-label="Effect colour" value={value.effectColor ?? '#ff3cac'} onChange={(e) => onChange({ effectColor: e.target.value })} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" />
           </label>
         )}
       </fieldset>
@@ -99,7 +99,7 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
         <legend className="px-1">Text background</legend>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!value.boxColor} onChange={(e) => onChange({ boxColor: e.target.checked ? '#000000' : '' })} /> Colour behind the words</label>
-          {value.boxColor ? <input type="color" aria-label="Text background colour" value={value.boxColor} onChange={(e) => onChange({ boxColor: e.target.value })} className="ml-auto h-8 w-14 cursor-pointer rounded border border-line bg-base" /> : null}
+          {value.boxColor ? <input type="color" aria-label="Text background colour" value={value.boxColor} onChange={(e) => onChange({ boxColor: e.target.value })} className="ml-auto h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" /> : null}
         </div>
         {value.boxColor ? (
           <div className="grid grid-cols-2 gap-3">

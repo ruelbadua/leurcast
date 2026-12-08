@@ -1,4 +1,4 @@
-/** Minimal SQL interface satisfied by both better-sqlite3 (app) and node:sqlite (tests). Positional params only. */
+/** Minimal SQL interface satisfied by node:sqlite (app and tests). Positional params only. */
 export interface Stmt {
   run(...p: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint }
   get(...p: unknown[]): unknown

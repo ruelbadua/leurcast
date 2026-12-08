@@ -82,18 +82,18 @@ export function Toasts() {
   const setNotice = useOperator((s) => s.setNotice)
   if (!toasts.length) return null
   return (
-    <div className="pointer-events-none fixed bottom-[92px] right-4 z-[65] flex flex-col items-end gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-[92px] right-4 z-65 flex flex-col items-end gap-2" aria-live="polite">
       {toasts.map((t) => {
         const st = STYLE[t.kind]
         const Icon = st.icon
         const ms = Math.max(0, t.until - Date.now())
         return (
           <div key={t.id} role={t.kind === 'warn' ? 'alert' : 'status'} data-anim
-            className="toast pointer-events-auto relative flex w-[380px] max-w-[calc(100vw-32px)] items-start gap-3 overflow-hidden rounded-xl py-3 pl-5 pr-3 text-sm backdrop-blur"
+            className="toast pointer-events-auto relative flex w-[380px] max-w-[calc(100vw-32px)] items-start gap-3 overflow-hidden rounded-xl py-3 pl-5 pr-3 text-sm backdrop-blur-sm"
             style={{ animation: `${t.leaving ? 'toast-out' : 'toast-in'} .2s cubic-bezier(.2,.8,.3,1) both` }}>
             <span aria-hidden className={`absolute inset-y-0 left-0 w-1 ${st.strip}`} />
             <span aria-hidden className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${st.tint}`}><Icon size={16} className={st.color} /></span>
-            <p className="min-w-0 flex-1 self-center break-words leading-snug text-ink">{t.text}</p>
+            <p className="min-w-0 flex-1 self-center wrap-break-word leading-snug text-ink">{t.text}</p>
             <button aria-label="Dismiss" title="Dismiss" onClick={() => { leave(t.id); if (t.key === 'notice') setNotice(null) }} className="-mr-1 grid h-6 w-6 shrink-0 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><X size={14} /></button>
             {!t.leaving && <span key={t.until} aria-hidden className={`absolute bottom-0 left-0 h-0.5 ${st.bar}`} style={{ animation: `toast-life ${ms}ms linear both` }} />}
           </div>

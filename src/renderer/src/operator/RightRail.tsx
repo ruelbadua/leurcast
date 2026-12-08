@@ -38,7 +38,7 @@ function RailBody() {
       <MonitorDock />
       {mode === 'playlists' && !hidden.includes('serviceClock') && <ServiceClockPanel />}
       {showsSlides && !hidden.includes('upNext') && <UpNext />}
-      {!hidden.includes('properties') && <div className="flex min-h-[420px] shrink-0 flex-col [&>*]:min-h-0 [&>*]:flex-1 [&_aside]:border-l-0"><Properties /></div>}
+      {!hidden.includes('properties') && <div className="flex min-h-[420px] shrink-0 flex-col *:min-h-0 *:flex-1 [&_aside]:border-l-0"><Properties /></div>}
     </div>
   )
   return (
@@ -46,7 +46,7 @@ function RailBody() {
       <div className="flex shrink-0 justify-start px-2 pt-1.5"><FoldRailButton /></div>
       {mode === 'playlists' && !hidden.includes('serviceClock') && <ServiceClockPanel />}
       {showsSlides && !hidden.includes('upNext') && <UpNext />}
-      {!hidden.includes('properties') && <div className="flex min-h-0 flex-1 flex-col overflow-hidden [&>*]:min-h-0 [&>*]:flex-1 [&_aside]:border-l-0"><Properties /></div>}
+      {!hidden.includes('properties') && <div className="flex min-h-0 flex-1 flex-col overflow-hidden *:min-h-0 *:flex-1 [&_aside]:border-l-0"><Properties /></div>}
     </div>
   )
 }

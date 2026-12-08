@@ -85,7 +85,7 @@ export function WebControlPad({ send, onClose, large = false }: { send: (c: WebC
   return (
     <div className="flex flex-col gap-1.5">
       <div ref={pad} tabIndex={0} role="application" aria-label="The live web page: click, scroll and use the arrow keys to control it" onKeyDown={key}
-        className="relative overflow-hidden rounded-lg border-2 border-preview bg-black outline-none focus-visible:ring-2 focus-visible:ring-preview">
+        className="relative overflow-hidden rounded-lg border-2 border-preview bg-black outline-hidden focus-visible:ring-2 focus-visible:ring-preview">
         {snap ? (
           <img src={snap.image} alt="The live web page" draggable={false} className="block w-full cursor-pointer select-none"
             onClick={(e) => { pad.current?.focus(); void send({ type: 'click', ...at(e), ...(e.altKey ? { keepHover: true } : {}) }).then(refresh) }}
@@ -96,7 +96,7 @@ export function WebControlPad({ send, onClose, large = false }: { send: (c: WebC
         <span className="min-w-0 flex-1">{large
           ? 'You are controlling the audience screen: this is what they see. Click, scroll and use the arrow keys, Space, Page Up/Down; no mouse pointer shows there. Hold Alt while clicking to keep pointing (menus that open on hover).'
           : 'Click, scroll and use the arrow keys, Space, Page Up/Down here: it all happens on the audience screen, without a mouse pointer.'}</span>
-        <button aria-label="Stop controlling the page" title="Stop controlling" className="rounded p-1 hover:bg-raised hover:text-ink" onClick={onClose}><X size={13} /></button>
+        <button aria-label="Stop controlling the page" title="Stop controlling" className="rounded-sm p-1 hover:bg-raised hover:text-ink" onClick={onClose}><X size={13} /></button>
       </p>
     </div>
   )

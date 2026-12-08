@@ -7,8 +7,8 @@ import { useThemes } from './themeStore'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
 
 function Group({ title, items }: { title: string; items: Theme[] }) {
   const { selectedId, select, dirty } = useThemes()
@@ -22,8 +22,8 @@ function Group({ title, items }: { title: string; items: Theme[] }) {
           <li key={t.id}>
             <button aria-current={selectedId === t.id}
               onClick={async () => { if (!dirty || selectedId === t.id || await confirmAsk('Discard your unsaved changes to this theme?')) select(t.id) }}
-              className={`flex w-full items-center gap-2.5 rounded px-2 py-1.5 text-left ${selectedId === t.id ? 'bg-raised' : 'hover:bg-raised/60'}`}>
-              <span className="grid h-7 w-10 shrink-0 place-items-center rounded border border-line text-xs font-bold" style={{ background: t.data.background, color: t.data.format.color }}>Aa</span>
+              className={`flex w-full items-center gap-2.5 rounded-sm px-2 py-1.5 text-left ${selectedId === t.id ? 'bg-raised' : 'hover:bg-raised/60'}`}>
+              <span className="grid h-7 w-10 shrink-0 place-items-center rounded-sm border border-line text-xs font-bold" style={{ background: t.data.background, color: t.data.format.color }}>Aa</span>
               <span className="min-w-0">
                 <span className="block truncate text-sm">{t.name}</span>
                 {defaultId === t.id && <span className="block text-xs text-ok">Default for new songs</span>}
@@ -42,7 +42,7 @@ export function ThemeList() {
     <section aria-label="Themes" className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1.5 p-2">
         <FoldButton />
-        <button onClick={() => void create()} className="min-w-0 flex-1 rounded bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">New theme</button>
+        <button onClick={() => void create()} className="min-w-0 flex-1 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">New theme</button>
       </div>
       <ul className="min-h-0 flex-1 overflow-auto px-2 pb-2">
         <Group title="Your themes" items={themes.filter((t) => !t.builtin)} />
@@ -99,7 +99,7 @@ export function ThemeProperties() {
   if (!theme || !draft) return <aside className={shell}>Select a theme to edit it.</aside>
   return (
     <aside className="flex flex-col gap-4 overflow-auto border-l border-line bg-panel p-4" aria-label="Properties">
-      {theme.builtin && <p className="rounded border border-line bg-base p-2 text-xs">Built-in preset (read only). Choose Duplicate to change a copy.</p>}
+      {theme.builtin && <p className="rounded-sm border border-line bg-base p-2 text-xs">Built-in preset (read only). Choose Duplicate to change a copy.</p>}
       <fieldset disabled={theme.builtin} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-xs text-muted">Name
           <input value={draft.name} maxLength={80} className={field} onChange={(e) => edit({ name: e.target.value })} />
@@ -108,7 +108,7 @@ export function ThemeProperties() {
           <input value={draft.category} maxLength={40} className={field} onChange={(e) => edit({ category: e.target.value })} />
         </label>
         <label className="flex items-center justify-between text-xs text-muted">Background color
-          <input type="color" value={draft.data.background} className="h-8 w-14 cursor-pointer rounded border border-line bg-base" onChange={(e) => edit({ data: { background: e.target.value } })} />
+          <input type="color" value={draft.data.background} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => edit({ data: { background: e.target.value } })} />
         </label>
         <BackgroundPicker value={draft.data.media} onChange={(media) => edit({ data: { media } })} />
         <div className="border-t border-line pt-4">

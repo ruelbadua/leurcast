@@ -3,8 +3,8 @@ import { diatonicChords, fromNashville, insertChordAt, parseKey, parseLine, remo
 import { Modal } from './Panels'
 import { useOperator } from './store'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const chip = 'rounded border border-line bg-raised px-2.5 py-1.5 text-sm text-ink hover:border-muted'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const chip = 'rounded-sm border border-line bg-raised px-2.5 py-1.5 text-sm text-ink hover:border-muted'
 
 interface Spot { slideId: string; line: number; at: number }
 
@@ -54,18 +54,18 @@ export function ChordEditor() {
               {['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'].flatMap((k) => [k, `${k}m`]).map((k) => <option key={k} value={k}>{k}</option>)}
             </select>
           </label>
-          <div role="group" aria-label="Show chords as" className="flex overflow-hidden rounded border border-line">
+          <div role="group" aria-label="Show chords as" className="flex overflow-hidden rounded-sm border border-line">
             <button type="button" aria-pressed={!numbers} onClick={() => setNumbers(false)} className={`px-3 py-1.5 ${!numbers ? 'bg-preview/20 text-ink' : 'bg-raised'}`}>Letters</button>
             <button type="button" aria-pressed={numbers} disabled={!keyOk} title={keyOk ? 'Show Nashville numbers' : 'Choose the song key first'} onClick={() => setNumbers(true)} className={`px-3 py-1.5 ${numbers ? 'bg-preview/20 text-ink' : 'bg-raised'} disabled:opacity-40`}>Numbers</button>
           </div>
           <p className="min-w-[260px] flex-1">Click the word or letter where the chord changes, then choose a chord. Click a chord to change or remove it. The audience never sees chords.</p>
         </div>
-        <div className="overflow-auto rounded border border-line bg-base p-3">
+        <div className="overflow-auto rounded-sm border border-line bg-base p-3">
           {song.sections.map((sec) => (
             <div key={sec.id} className="mb-4">
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{sec.label}</h3>
               {sec.slides.map((sl) => (
-                <div key={sl.id} className="mb-3 rounded border border-line/60 p-2">
+                <div key={sl.id} className="mb-3 rounded-sm border border-line/60 p-2">
                   {sl.body.split('\n').map((raw, li) => {
                     const line = parseLine(raw)
                     const chordAt = new Map(line.chords.map((c) => [c.at, c.chord]))
@@ -80,7 +80,7 @@ export function ChordEditor() {
                             return (
                               <button key={at} type="button" aria-label={chord ? `Chord ${chord} before “${ch || 'end of line'}”` : `Add a chord before “${ch || 'end of line'}”`}
                                 onClick={() => { setSpot({ slideId: sl.id, line: li, at }); setCustom('') }}
-                                className={`inline-flex flex-col items-start rounded-sm border-0 p-0 text-left hover:bg-preview/15 ${sel ? 'bg-preview/25' : ''}`}
+                                className={`inline-flex flex-col items-start rounded-xs border-0 p-0 text-left hover:bg-preview/15 ${sel ? 'bg-preview/25' : ''}`}
                                 style={{ minWidth: chord ? `${show(chord).length * 0.62 + 0.4}em` : at === cols.length - 1 ? '1.5em' : undefined }}>
                                 <span style={{ height: '1.3em', fontWeight: 700, color: '#3aa6ff', whiteSpace: 'nowrap' }}>{chord ? show(chord) : ''}</span>
                                 <span className="text-ink" style={{ whiteSpace: 'pre' }}>{ch === '' ? '\u00a0' : ch === ' ' ? '\u00a0' : ch}</span>
@@ -89,7 +89,7 @@ export function ChordEditor() {
                           })}
                         </div>
                         {here && (
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded border border-preview/60 bg-panel p-2" role="group" aria-label="Choose a chord">
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-sm border border-preview/60 bg-panel p-2" role="group" aria-label="Choose a chord">
                             {palette.length > 0
                               ? palette.map((c) => <button key={c} type="button" className={`${chip} ${current(here) === c ? 'border-preview' : ''}`} onClick={() => place(here, c)}>{show(c)}</button>)
                               : <span className="text-xs text-muted">Set the song key to see its chords, or type one.</span>}

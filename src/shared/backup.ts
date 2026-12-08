@@ -125,7 +125,7 @@ export function mapPresentationMedia(p: PresentationInput, f: MediaMapper): Pres
 export const mapThemeMedia = (d: ThemeData, f: MediaMapper): ThemeData => ({ ...d, media: bg(d.media, f) })
 
 /** Settings that only make sense on the computer they were made on: never backed up, never restored. */
-export const LOCAL_SETTINGS = ['audienceDisplayId', 'stageDisplayId', 'outputKey'] as const
+export const LOCAL_SETTINGS = ['audienceDisplayId', 'stageDisplayId', 'outputKey', 'controlKey'] as const
 
 /** Media files settings point at (logo, countdown background, pictures in props, output mask pictures). A missing one is removed. */
 export function mapSettingsMedia(st: Record<string, unknown>, f: MediaMapper): Record<string, unknown> {

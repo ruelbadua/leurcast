@@ -61,9 +61,9 @@ export function ArrangementBar({ song }: { song: SongFull }) {
             {cur.order.map((l, i) => (
               <li key={`${l}-${i}`} className="group flex h-7 items-center gap-0.5 rounded-lg border bg-base/60 pl-2 pr-0.5 text-xs font-semibold" style={chip(l) ?? { borderColor: 'rgb(var(--c-line))' }}>
                 <span className={missing.includes(l) ? 'line-through opacity-60' : ''} title={missing.includes(l) ? 'This song has no section with that name now; it is skipped' : undefined}>{l}</span>
-                <button aria-label={`Move ${l} earlier`} disabled={i === 0} onClick={() => move(i, -1)} className="grid h-5 w-5 place-items-center rounded text-muted opacity-0 hover:text-ink disabled:hidden group-hover:opacity-100"><ArrowLeft size={11} /></button>
-                <button aria-label={`Move ${l} later`} disabled={i === cur.order.length - 1} onClick={() => move(i, 1)} className="grid h-5 w-5 place-items-center rounded text-muted opacity-0 hover:text-ink disabled:hidden group-hover:opacity-100"><ArrowRight size={11} /></button>
-                <button aria-label={`Take ${l} out`} onClick={() => put({ ...cur, order: cur.order.filter((_, k) => k !== i) })} className="grid h-5 w-5 place-items-center rounded text-muted hover:text-live"><X size={11} /></button>
+                <button aria-label={`Move ${l} earlier`} disabled={i === 0} onClick={() => move(i, -1)} className="grid h-5 w-5 place-items-center rounded-sm text-muted opacity-0 hover:text-ink disabled:hidden group-hover:opacity-100"><ArrowLeft size={11} /></button>
+                <button aria-label={`Move ${l} later`} disabled={i === cur.order.length - 1} onClick={() => move(i, 1)} className="grid h-5 w-5 place-items-center rounded-sm text-muted opacity-0 hover:text-ink disabled:hidden group-hover:opacity-100"><ArrowRight size={11} /></button>
+                <button aria-label={`Take ${l} out`} onClick={() => put({ ...cur, order: cur.order.filter((_, k) => k !== i) })} className="grid h-5 w-5 place-items-center rounded-sm text-muted hover:text-live"><X size={11} /></button>
               </li>
             ))}
             {cur.order.length === 0 && <li className="text-xs text-muted">Empty: click the sections below to build the order.</li>}

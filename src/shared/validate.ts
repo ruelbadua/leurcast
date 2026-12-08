@@ -28,6 +28,7 @@ import { isTextMotion } from './textMotion'
 import { DEFAULT_REMOTE_DESIGN, isRemoteDesign } from './remoteDesign'
 import { validCues, validLooks, validMacros } from './macros'
 import { DEFAULT_NETWORK, isNetworkSettings, isOutputKey } from './remote'
+import { isControlKey } from './controlApi'
 import { DEFAULT_CAMERA, isCameraInput, isCameraSettings } from './camera'
 import { DEFAULT_UI, isUiPrefs } from './uiPrefs'
 import { DEFAULT_PERFORMANCE, isPerformanceSettings } from './performance'
@@ -202,6 +203,7 @@ export const DEFAULT_SETTINGS: Settings = {
   remoteDesign: DEFAULT_REMOTE_DESIGN,
   network: DEFAULT_NETWORK,
   outputKey: '',
+  controlKey: '',
   stream: DEFAULT_STREAM,
   recording: DEFAULT_RECORD,
   camera: DEFAULT_CAMERA,
@@ -272,6 +274,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'remoteDesign': return isRemoteDesign(value) ? { ok: true } : bad('Invalid phone remote design.')
     case 'network': return isNetworkSettings(value) ? { ok: true } : bad('Invalid network settings (port 1024–65535, PIN of 4–8 digits).')
     case 'outputKey': return isOutputKey(value) ? { ok: true } : bad('Invalid output key.')
+    case 'controlKey': return isControlKey(value) ? { ok: true } : bad('Invalid control key.')
     case 'outputMapping': return isOutputMapping(value) ? { ok: true } : bad('Invalid output mapping.')
     case 'setupChecklistDone': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
     case 'confirmQuit': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')

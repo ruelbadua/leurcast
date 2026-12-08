@@ -15,7 +15,7 @@ import { useT } from './useT'
 // Selected: the accent colour for the words and the icon, and an underline that slides in. Others light up softly under the pointer.
 const tab = (on: boolean, tight = false) => `nav-tab group relative flex shrink-0 items-center gap-2 whitespace-nowrap ${tight ? 'px-2.5' : 'px-3.5'} py-2.5 text-sm transition-[color,background-color] duration-200 ${on ? 'font-semibold text-preview' : 'text-muted hover:text-ink'}`
 const underline = <span aria-hidden className="nav-underline absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-preview" />
-const hoverPill = <span aria-hidden className="pointer-events-none absolute inset-x-1 inset-y-1.5 -z-0 rounded-lg bg-raised opacity-0 transition-opacity duration-200 group-hover:opacity-60" />
+const hoverPill = <span aria-hidden className="pointer-events-none absolute inset-x-1 inset-y-1.5 z-0 rounded-lg bg-raised opacity-0 transition-opacity duration-200 group-hover:opacity-60" />
 
 /** A button that opens a small list of choices under it. Closes on outside click or Escape. */
 function DropMenu({ label, icon, on, align = 'left', iconOnly = false, tight = false, children }: { label: string; icon: ReactNode; on: boolean; align?: 'left' | 'right'; iconOnly?: boolean; tight?: boolean; children: (close: () => void) => ReactNode }) {

@@ -205,6 +205,7 @@ export interface Settings {
   remoteDesign: RemoteDesign // how the phone remote looks (shared/remoteDesign)
   network: NetworkSettings // phone remote and OBS/vMix browser sources
   outputKey: string // secret in browser-source addresses; created the first time it is needed
+  controlKey?: string // Round 52: the Control API's secret key (Stream Deck, Companion); created when the API is first turned on
   stream: StreamSettings // where and how to stream (the stream key itself is kept apart, encrypted)
   recording: RecordSettings // where and how to record the service to a file
   camera: CameraSettings // a camera or capture card shown with the slides

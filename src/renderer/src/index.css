@@ -1,6 +1,49 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --color-base: rgb(var(--c-base));
+  --color-panel: rgb(var(--c-panel));
+  --color-raised: rgb(var(--c-raised));
+  --color-line: rgb(var(--c-line));
+  --color-ink: rgb(var(--c-ink));
+  --color-muted: rgb(var(--c-muted));
+  --color-preview: rgb(var(--accent-rgb));
+  --color-onaccent: rgb(var(--on-accent-rgb));
+  --color-live: rgb(var(--c-live));
+  --color-ok: rgb(var(--c-ok));
+  --color-warn: rgb(var(--c-warn));
+
+  --font-sans:
+    'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui,
+    sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.18), 0 1px 1px rgb(0 0 0 / 0.12);
+  --shadow-pop:
+    0 24px 60px -12px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(var(--c-line) / 0.9);
+
+  --radius-xl: 14px;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+  /* Tailwind 3 compatibility: pointer on buttons, and the same placeholder colour as before. */
+  button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
+  input::placeholder, textarea::placeholder { color: var(--color-gray-400); }
+}
 
 /* Design tokens. Components use the Tailwind names (bg-panel, text-muted, ...), which read these variables. */
 :root {

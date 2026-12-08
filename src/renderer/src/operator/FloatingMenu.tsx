@@ -68,7 +68,7 @@ export function FloatingMenu({ anchor, onClose, children, label, width = 240, be
   return createPortal(
     <div ref={ref} role="menu" aria-label={label} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}
       style={{ position: 'fixed', left: pos?.left ?? 0, top: pos?.top ?? 0, width, zIndex: 80, visibility: pos ? 'visible' : 'hidden', transformOrigin: pos?.origin }}
-      className="menu-in flex flex-col gap-0.5 rounded-2xl border border-line bg-panel/95 p-1.5 shadow-pop backdrop-blur">
+      className="menu-in flex flex-col gap-0.5 rounded-2xl border border-line bg-panel/95 p-1.5 shadow-pop backdrop-blur-sm">
       {children}
     </div>,
     document.body
@@ -76,7 +76,7 @@ export function FloatingMenu({ anchor, onClose, children, label, width = 240, be
 }
 
 /** One line of a menu: an icon in a soft round badge, the words, and an optional hint on the right. */
-export const menuItem = 'group/mi flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm text-ink outline-none transition-colors hover:bg-raised focus-visible:bg-raised disabled:opacity-40 disabled:hover:bg-transparent'
+export const menuItem = 'group/mi flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-sm text-ink outline-hidden transition-colors hover:bg-raised focus-visible:bg-raised disabled:opacity-40 disabled:hover:bg-transparent'
 export const menuDanger = 'text-live hover:bg-live/10 focus-visible:bg-live/10'
 export function MenuIcon({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'danger' }) {
   return <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${tone === 'danger' ? 'bg-live/10 text-live' : 'bg-raised text-muted group-hover/mi:bg-base group-hover/mi:text-ink group-focus-visible/mi:bg-base'}`}>{children}</span>

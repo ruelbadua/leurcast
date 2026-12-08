@@ -15,6 +15,7 @@ import { log, logFile } from './log'
 import { isDay, localDay, usageCsv } from '@shared/ccli'
 import { parseRunSheetOptions, runSheetHtml } from '@shared/runSheet'
 import { safeFileName } from '@shared/nativeFormat'
+import { ReportLimiter, rendererErrorLine, type ErrorWindow } from '@shared/rendererError'
 import { formatDiagnostics, recentLogProblems, recoveryOffer, type DiagnosticsInfo, type RecoveryOffer } from '@shared/session'
 
 /** Remembers whether the app closed normally, so a crash or power cut can be told apart from a normal quit. */
@@ -33,7 +34,7 @@ async function htmlToPdf(html: string): Promise<Buffer> {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   try {
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, margins: { marginType: 'default' } })
+    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true })
   } finally {
     if (!win.isDestroyed()) win.destroy()
   }
@@ -171,6 +172,15 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
   }
   ipcMain.handle('diagnostics:get', (e) => { operatorOnly(e); return diagnostics() })
   ipcMain.handle('diagnostics:copy', async (e) => { operatorOnly(e); clipboard.writeText(await diagnostics()) })
+  // Round 52: errors in CueDeck's own windows are written to the log (rate-limited, one tidy line each).
+  const reports = new ReportLimiter()
+  ipcMain.on('diagnostics:report', (e, raw: unknown) => {
+    const w: ErrorWindow | null = windows.isOperator(e.sender) ? 'operator' : windows.isAudience(e.sender) ? 'audience'
+      : windows.isOutput2(e.sender) ? 'output2' : windows.isStage(e.sender) ? 'stage' : null
+    if (!w || !reports.allow(w)) return
+    const line = rendererErrorLine(w, raw)
+    if (line) log('error', line)
+  })
   ipcMain.handle('diagnostics:openLogs', async (e) => {
     operatorOnly(e)
     const err = await shell.openPath(dirname(logFile()))

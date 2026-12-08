@@ -7,7 +7,7 @@ export const MAX_PDF_PAGES = 300
 
 /**
  * Draws each page of a PDF as a JPEG about `width` pixels wide and hands it over one page at a time, so a long document never
- * sits in memory all at once. The window's security rules forbid eval, so pdf.js is told not to use it.
+ * sits in memory all at once. (pdf.js 5 and later never use eval, which the window's security rules forbid.)
  */
 export async function renderPdfPages(
   data: Uint8Array,
@@ -15,7 +15,8 @@ export async function renderPdfPages(
   onPage: (page: number, total: number, jpeg: Uint8Array) => Promise<void>,
   isCancelled: () => boolean = () => false
 ): Promise<number> {
-  const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise
+  const task = pdfjs.getDocument({ data })
+  const doc = await task.promise
   try {
     const total = Math.min(doc.numPages, MAX_PDF_PAGES)
     for (let n = 1; n <= total; n++) {
@@ -31,7 +32,7 @@ export async function renderPdfPages(
       if (!ctx) throw new Error('This computer could not draw the PDF page.')
       ctx.fillStyle = '#ffffff'
       ctx.fillRect(0, 0, canvas.width, canvas.height) // PDF pages are see-through until drawn on
-      await page.render({ canvasContext: ctx, viewport }).promise
+      await page.render({ canvas, canvasContext: ctx, viewport }).promise
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.9))
       page.cleanup()
       canvas.width = 0
@@ -39,5 +40,5 @@ export async function renderPdfPages(
       await onPage(n, total, new Uint8Array(await blob.arrayBuffer()))
     }
     return doc.numPages
-  } finally { await doc.destroy() }
+  } finally { await task.destroy() }
 }

@@ -17,8 +17,8 @@ import { RangeInput } from './RangeInput'
 import { confirmAsk } from './confirm'
 import { TimerButtons } from './TimerButtons'
 
-const field = 'rounded border border-line bg-base px-2 py-1.5 text-sm text-ink'
-const btn = 'flex items-center justify-center gap-1.5 rounded border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
+const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
 
 type Tab = TimersTab
@@ -106,7 +106,7 @@ function TimersTab() {
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted">Create timers here, then start them here or from the strip above the playback controls. A “to time” timer (for example 9:30) needs no starting: it always shows how long until then. Every timer can be shown as a prop or on the stage display.</p>
       {/* The Countdown screen's own timer: the same one the Countdown editor sets, so a change in either place is a change in both. */}
-      <div className="flex flex-wrap items-end gap-3 rounded border border-preview/50 bg-preview/5 p-3 text-xs text-muted" aria-label="Countdown screen timer">
+      <div className="flex flex-wrap items-end gap-3 rounded-sm border border-preview/50 bg-preview/5 p-3 text-xs text-muted" aria-label="Countdown screen timer">
         <span className="flex w-44 flex-col gap-1"><span className="flex items-center gap-1.5 font-semibold text-ink"><Hourglass size={13} aria-hidden className="text-preview" /> Countdown screen</span><span>Also set in the Countdown editor</span></span>
         <label className="flex flex-col gap-1">Kind
           <select value={cd.mode} className={field} onChange={(e) => setCd({ mode: e.target.value as typeof cd.mode })}>
@@ -131,7 +131,7 @@ function TimersTab() {
         <button className={btn} onClick={() => setDialog('editCountdown')}>Countdown editor…</button>
       </div>
       {list.filter((t) => t.id !== COUNTDOWN_TIMER).map((t) => (
-        <div key={t.id} className="flex flex-wrap items-end gap-3 rounded border border-line bg-panel p-3 text-xs text-muted">
+        <div key={t.id} className="flex flex-wrap items-end gap-3 rounded-sm border border-line bg-panel p-3 text-xs text-muted">
           <label className="flex flex-col gap-1">Name<input key={`${t.id}:${t.name}`} defaultValue={t.name} maxLength={60} className={`${field} w-44`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) patch(t.id, { name: v }) }} /></label>
           <label className="flex flex-col gap-1">Kind
             <select value={t.kind} className={field} onChange={(e) => patch(t.id, { kind: e.target.value as TimerDef['kind'] })}>
@@ -181,7 +181,7 @@ function MessagesTab() {
       {list.map((m) => {
         const on = state.messages.some((x) => x.key === m.id && (x.hideAt === null || now < x.hideAt))
         return (
-          <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded border border-line bg-panel p-3 text-xs text-muted">
+          <div key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-sm border border-line bg-panel p-3 text-xs text-muted">
             <div className="flex flex-col gap-2">
               <div className="flex gap-2">
                 <label className="flex w-48 flex-col gap-1">Name<input key={`${m.id}:${m.name}`} defaultValue={m.name} maxLength={60} className={field} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== m.name) patch(m.id, { name: v }) }} /></label>
@@ -197,8 +197,8 @@ function MessagesTab() {
                 <label className="flex items-center gap-1.5">Hide after (seconds, 0 = stay)<input type="number" min={0} max={3600} defaultValue={m.autoHideSec} key={`a${m.autoHideSec}`} className={`${field} w-20`} onBlur={(e) => patch(m.id, { autoHideSec: Math.min(3600, Math.max(0, Number(e.target.value))) })} /></label>
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={m.scroll} onChange={(e) => patch(m.id, { scroll: e.target.checked })} /> Scrolling text</label>
                 <label className="flex items-center gap-1.5">Size {m.fontScale}%<RangeInput min={60} max={200} step={10} value={m.fontScale} onChange={(e) => patch(m.id, { fontScale: Number(e.target.value) })} /></label>
-                <label className="flex items-center gap-1.5">Text<input type="color" value={m.color} onChange={(e) => patch(m.id, { color: e.target.value })} className="h-7 w-10 rounded border border-line bg-base" /></label>
-                <label className="flex items-center gap-1.5">Bar<input type="color" value={m.background} onChange={(e) => patch(m.id, { background: e.target.value })} className="h-7 w-10 rounded border border-line bg-base" /></label>
+                <label className="flex items-center gap-1.5">Text<input type="color" value={m.color} onChange={(e) => patch(m.id, { color: e.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>
+                <label className="flex items-center gap-1.5">Bar<input type="color" value={m.background} onChange={(e) => patch(m.id, { background: e.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>
                 <label className="flex items-center gap-1.5">Bar opacity {m.opacity}%<RangeInput min={0} max={100} step={5} value={m.opacity} onChange={(e) => patch(m.id, { opacity: Number(e.target.value) })} /></label>
               </div>
             </div>
@@ -236,7 +236,7 @@ function PropsTab() {
         const asset = p.assetId ? library.find((a) => a.id === p.assetId) : undefined
         const on = state.props.includes(p.id)
         return (
-          <div key={p.id} className="flex flex-wrap gap-4 rounded border border-line bg-panel p-3 text-xs text-muted">
+          <div key={p.id} className="flex flex-wrap gap-4 rounded-sm border border-line bg-panel p-3 text-xs text-muted">
             <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-2">
               <div className="flex flex-wrap gap-2">
                 <label className="flex w-44 flex-col gap-1">Name<input key={`${p.id}:${p.name}`} defaultValue={p.name} maxLength={60} className={field} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== p.name) patch(p.id, { name: v }) }} /></label>
@@ -260,7 +260,7 @@ function PropsTab() {
                 <div className="flex flex-wrap items-end gap-2">
                   <label className="flex min-w-[180px] flex-1 flex-col gap-1">Name (first line)<input key={`${p.id}:lt1:${p.text}`} defaultValue={p.text} maxLength={300} className={field} onBlur={(e) => { if (e.target.value !== p.text) patch(p.id, { text: e.target.value }) }} /></label>
                   <label className="flex min-w-[180px] flex-1 flex-col gap-1">Title (second line)<input key={`${p.id}:lt2:${p.text2 ?? ''}`} defaultValue={p.text2 ?? ''} maxLength={160} className={field} onBlur={(e) => { if (e.target.value !== (p.text2 ?? '')) patch(p.id, { text2: e.target.value }) }} /></label>
-                  <label className="flex items-center gap-1.5">Accent<input type="color" value={p.accent ?? '#3aa6ff'} onChange={(e) => patch(p.id, { accent: e.target.value })} className="h-7 w-10 rounded border border-line bg-base" /></label>
+                  <label className="flex items-center gap-1.5">Accent<input type="color" value={p.accent ?? '#3aa6ff'} onChange={(e) => patch(p.id, { accent: e.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>
                 </div>
               )}
               {p.kind === 'slideshow' && <SlideshowFields p={p} onPatch={(x) => patch(p.id, x)} />}
@@ -276,14 +276,14 @@ function PropsTab() {
               <div className="flex flex-wrap items-center gap-3">
                 <label className="flex items-center gap-1.5">Opacity {p.opacity}%<RangeInput min={10} max={100} step={5} value={p.opacity} onChange={(e) => patch(p.id, { opacity: Number(e.target.value) })} /></label>
                 {p.kind !== 'image' && <label className="flex items-center gap-1.5">Size {p.fontScale}%<RangeInput min={40} max={400} step={10} value={p.fontScale} onChange={(e) => patch(p.id, { fontScale: Number(e.target.value) })} /></label>}
-                {p.kind !== 'image' && <label className="flex items-center gap-1.5">Color<input type="color" value={p.color} onChange={(e) => patch(p.id, { color: e.target.value })} className="h-7 w-10 rounded border border-line bg-base" /></label>}
+                {p.kind !== 'image' && <label className="flex items-center gap-1.5">Color<input type="color" value={p.color} onChange={(e) => patch(p.id, { color: e.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>}
               </div>
               <div className="flex gap-2">
                 <button className={`${btn} ${on ? 'border-live text-live' : 'border-preview text-preview'}`} onClick={() => { void cmd({ type: 'toggleProp', id: p.id }); if (!on) useOperator.getState().ensureAudience() }}>{on ? 'Hide on screen' : 'Show on screen'}</button>
                 <button className={`${btn} hover:border-live`} onClick={async () => { if (await confirmAsk(`Delete the prop “${p.name}”?`)) { void cmd({ type: 'hideProp', id: p.id }); save(list.filter((x) => x.id !== p.id)) } }}><Trash2 size={14} /> Delete</button>
               </div>
             </div>
-            <div className="w-[260px] max-w-full shrink-0 self-start overflow-hidden rounded border border-line">
+            <div className="w-[260px] max-w-full shrink-0 self-start overflow-hidden rounded-sm border border-line">
               <ScaledStage w={w} h={h}>
                 <div style={{ position: 'absolute', inset: 0, width: w, height: h, background: 'linear-gradient(135deg,#1b2a4a,#0b1020)' }} />
                 <OverlayLayer overlay={state} settings={settings} w={w} h={h} now={now} previewProps={[p.id]} />
@@ -327,7 +327,7 @@ function StageTab() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-3 rounded border border-line bg-panel p-3 text-xs text-muted">
+      <div className="flex flex-wrap items-end gap-3 rounded-sm border border-line bg-panel p-3 text-xs text-muted">
         <button className={`${btn} ${stage.open ? 'border-ok text-ok' : 'border-preview text-preview'}`} onClick={() => void toggleStage()}>{stage.open ? 'Close the stage screen' : 'Open the stage screen'}</button>
         {stage.open && displays.length > 1 && <button className={btn} onClick={() => void setStageFullscreen(stage.mode !== 'fullscreen')}>{stage.mode === 'fullscreen' ? 'Exit full screen' : 'Return to full screen'}</button>}
         <label className="flex flex-col gap-1">Stage display
@@ -349,7 +349,7 @@ function StageTab() {
       <div className="flex flex-wrap gap-4">
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-2">
           <h3 className="text-sm font-semibold">Preview <span className="text-xs font-normal text-muted">— sample lyrics; the real stage shows what is live</span></h3>
-          <div className="aspect-video w-full overflow-hidden rounded border border-line">
+          <div className="aspect-video w-full overflow-hidden rounded-sm border border-line">
             <StageSurface feed={SAMPLE_FEED} layout={layout} overlay={state} settings={settings} now={now} />
           </div>
         </div>
@@ -371,7 +371,7 @@ function StageTab() {
             <>
               <label className="flex flex-col gap-1">Name<input key={layout.id} defaultValue={layout.name} maxLength={60} className={field} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== layout.name) patchLayout({ name: v }) }} /></label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={layout.highContrast} onChange={(e) => patchLayout({ highContrast: e.target.checked })} /> High contrast (white on black, bold)</label>
-              <label className="flex items-center justify-between">Background<input type="color" value={layout.background} onChange={(e) => patchLayout({ background: e.target.value })} className="h-7 w-12 rounded border border-line bg-base" /></label>
+              <label className="flex items-center justify-between">Background<input type="color" value={layout.background} onChange={(e) => patchLayout({ background: e.target.value })} className="h-7 w-12 rounded-sm border border-line bg-base" /></label>
             </>
           )}
         </div>
@@ -382,10 +382,10 @@ function StageTab() {
           <h3 className="text-sm font-semibold">What appears on the stage</h3>
           <ul className="flex flex-col gap-2">
             {layout.elements.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-end gap-3 rounded border border-line bg-panel p-2 text-xs text-muted">
+              <li key={e.id} className="flex flex-wrap items-end gap-3 rounded-sm border border-line bg-panel p-2 text-xs text-muted">
                 <span className="w-44 text-sm font-semibold text-ink">{STAGE_KIND_LABELS[e.kind]}</span>
                 <label className="flex flex-col gap-1">Size {e.fontScale}%<RangeInput min={30} max={400} step={10} value={e.fontScale} onChange={(e2) => patchEl(e.id, { fontScale: Number(e2.target.value) })} /></label>
-                <label className="flex flex-col gap-1">Color<input type="color" value={e.color} onChange={(e2) => patchEl(e.id, { color: e2.target.value })} className="h-7 w-10 rounded border border-line bg-base" /></label>
+                <label className="flex flex-col gap-1">Color<input type="color" value={e.color} onChange={(e2) => patchEl(e.id, { color: e2.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>
                 <label className="flex flex-col gap-1">Align<select value={e.align} className={field} onChange={(e2) => patchEl(e.id, { align: e2.target.value as StageElement['align'] })}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
                 <label className="flex items-center gap-1.5"><input type="checkbox" checked={e.bold} onChange={(e2) => patchEl(e.id, { bold: e2.target.checked })} /> Bold</label>
                 {(e.kind === 'next' || e.kind === 'nextItem' || e.kind === 'notes') && <label className="flex items-center gap-1.5"><input type="checkbox" checked={e.showLabel} onChange={(e2) => patchEl(e.id, { showLabel: e2.target.checked })} /> {e.kind === 'notes' ? '“NOTES”' : '“NEXT”'} caption</label>}
@@ -423,7 +423,7 @@ export function ScoreboardFields({ p, timers, onPatch, compact = false }: { p: P
     <div className="flex flex-col gap-2">
       {teams.map((t, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
-          {!compact && <input type="color" aria-label={`${t.name} colour`} value={t.color} onChange={(e) => setTeam(i, { color: e.target.value })} className="h-7 w-9 rounded border border-line bg-base" />}
+          {!compact && <input type="color" aria-label={`${t.name} colour`} value={t.color} onChange={(e) => setTeam(i, { color: e.target.value })} className="h-7 w-9 rounded-sm border border-line bg-base" />}
           {compact ? <span className="w-24 truncate font-semibold text-ink">{t.name}</span>
             : <input key={`${i}:${t.name}`} aria-label={`Team ${i + 1} name`} defaultValue={t.name} maxLength={40} className={`${field} w-32`} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.name) setTeam(i, { name: v }) }} />}
           <button className={btn} aria-label={`${t.name}: one point less`} onClick={() => score(i, -1)}>−</button>
@@ -439,7 +439,7 @@ export function ScoreboardFields({ p, timers, onPatch, compact = false }: { p: P
           <label className="flex flex-col gap-1">Game clock
             <select value={p.timerId ?? ''} className={field} onChange={(e) => onPatch({ timerId: e.target.value || null })}><option value="">None</option>{timers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
           </label>
-          <label className="flex items-center gap-1.5">Accent<input type="color" value={p.accent ?? '#facc15'} onChange={(e) => onPatch({ accent: e.target.value })} className="h-7 w-10 rounded border border-line bg-base" /></label>
+          <label className="flex items-center gap-1.5">Accent<input type="color" value={p.accent ?? '#facc15'} onChange={(e) => onPatch({ accent: e.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>
           {teams.length < 4 && <button className={btn} onClick={() => onPatch({ teams: [...teams, { name: `Team ${teams.length + 1}`, score: 0, color: '#22c55e' }] })}><Plus size={13} /> Team</button>}
           <button className={btn} onClick={() => onPatch({ teams: teams.map((t) => ({ ...t, score: 0 })) })}><RotateCcw size={13} /> Scores to 0</button>
         </div>

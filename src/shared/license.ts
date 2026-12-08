@@ -13,7 +13,7 @@
 
 export type Plan = 'free' | 'trial' | 'pro' | 'studio'
 export type PaidPlan = 'pro' | 'studio'
-export type Feature = 'secondScreen' | 'stock' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'stream' | 'ptz'
+export type Feature = 'secondScreen' | 'stock' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'stream' | 'ptz' | 'controlApi' | 'streamBackup'
 
 export interface FeatureInfo { label: string; tier: PaidPlan; what: string }
 export const FEATURES: Record<Feature, FeatureInfo> = {
@@ -24,7 +24,9 @@ export const FEATURES: Record<Feature, FeatureInfo> = {
   motionEditor: { label: 'Motion loop editor', tier: 'pro', what: 'Make and change your own motion loop designs.' },
   countdownDesigns: { label: 'All countdown designs', tier: 'pro', what: 'Every built-in countdown design (Free has three).' },
   stream: { label: 'Built-in streaming', tier: 'studio', what: 'Stream to YouTube, Facebook and other services (several at once, SRT, scheduled streams) without other software.' },
-  ptz: { label: 'PTZ camera control', tier: 'studio', what: 'Move and zoom PTZ cameras (USB and VISCA over IP) from CueDeck.' }
+  ptz: { label: 'PTZ camera control', tier: 'studio', what: 'Move and zoom PTZ cameras (USB and VISCA over IP) from CueDeck.' },
+  controlApi: { label: 'Control API for Stream Deck', tier: 'pro', what: 'Run the show from a Stream Deck, Bitfocus Companion, a hardware panel or a script, over the local network with a secret key.' },
+  streamBackup: { label: 'Backup recording with the stream', tier: 'studio', what: 'Record a backup copy on this computer whenever the stream is on, and stop it when the stream ends.' }
 }
 export const ALL_FEATURES = Object.keys(FEATURES) as Feature[]
 export const PRO_FEATURES = ALL_FEATURES.filter((f) => FEATURES[f].tier === 'pro')

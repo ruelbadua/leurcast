@@ -1,15 +1,21 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import './index.css'
-import { Operator } from './operator/Operator'
-import { Audience } from './audience/Audience'
-import { StageWindow } from './stage/StageWindow'
+// Round 52: each window loads only its own code, so the audience, second and stage screens no longer parse the whole operator.
+const Operator = lazy(() => import('./operator/Operator').then((m) => ({ default: m.Operator })))
+const Audience = lazy(() => import('./audience/Audience').then((m) => ({ default: m.Audience })))
+const StageWindow = lazy(() => import('./stage/StageWindow').then((m) => ({ default: m.StageWindow })))
 import { MotionDesignsSync } from './components/MotionDesignView'
 import { AddedFonts } from './components/AddedFonts'
+import { ErrorBoundary, watchWindowErrors } from './components/ErrorBoundary'
 
 const route = window.location.hash.replace(/^#\/?/, '')
+const where = route === 'audience' || route === 'output2' || route === 'stage' ? route : 'operator'
+watchWindowErrors(where)
 
+// Round 52: a fault in one screen no longer blanks the window. Output windows stay dark and retry; the operator can try again.
+const screen = route === 'audience' ? <Audience /> : route === 'output2' ? <Audience second /> : route === 'stage' ? <StageWindow /> : <Operator />
 createRoot(document.getElementById('root') as HTMLElement).render(
-  <StrictMode><AddedFonts /><MotionDesignsSync />{route === 'audience' ? <Audience /> : route === 'output2' ? <Audience second /> : route === 'stage' ? <StageWindow /> : <Operator />}</StrictMode>
+  <StrictMode><ErrorBoundary where={where} mode={where === 'operator' ? 'panel' : 'quiet'}><AddedFonts /><MotionDesignsSync /><Suspense fallback={null}>{screen}</Suspense></ErrorBoundary></StrictMode>
 )

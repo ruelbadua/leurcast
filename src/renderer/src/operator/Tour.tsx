@@ -49,7 +49,7 @@ export function Tour() {
     : { width: W, left: (vw - W) / 2, top: Math.max(40, vh / 2 - 120) }
 
   return (
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Getting started tour">
+    <div className="fixed inset-0 z-60" role="dialog" aria-modal="true" aria-label="Getting started tour">
       <div className="absolute inset-0 bg-black/55" onMouseDown={close} />
       {box && <div aria-hidden className="pointer-events-none absolute rounded-md border-2 border-preview" style={{ top: box.top - 4, left: box.left - 4, width: box.width + 8, height: box.height + 8, boxShadow: '0 0 0 9999px rgba(0,0,0,0.45)' }} />}
       <div className="absolute rounded-lg border border-line bg-panel p-4 shadow-xl" style={cardStyle}>
@@ -60,8 +60,8 @@ export function Tour() {
         <div className="flex items-center gap-2">
           <button className="text-xs text-muted hover:text-ink" onClick={close}>{last ? 'Close' : 'Skip tour'}</button>
           <span className="ml-auto" />
-          <button className="rounded border border-line bg-raised px-3 py-1.5 text-xs hover:border-muted disabled:opacity-40" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
-          <button className="rounded bg-preview px-4 py-1.5 text-xs font-semibold text-onaccent" autoFocus onClick={() => (last ? close() : setI(i + 1))}>{last ? 'Finish' : 'Next'}</button>
+          <button className="rounded-sm border border-line bg-raised px-3 py-1.5 text-xs hover:border-muted disabled:opacity-40" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
+          <button className="rounded-sm bg-preview px-4 py-1.5 text-xs font-semibold text-onaccent" autoFocus onClick={() => (last ? close() : setI(i + 1))}>{last ? 'Finish' : 'Next'}</button>
         </div>
       </div>
     </div>

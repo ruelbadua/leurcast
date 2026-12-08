@@ -73,21 +73,21 @@ export function UpNext() {
                 <div className={`flex items-center gap-2 rounded-lg border p-1.5 ${isLive ? 'border-live bg-live/10' : isNext ? 'border-preview bg-preview/10' : isSel ? 'border-line bg-raised' : 'border-transparent hover:bg-raised/60'} ${i < liveIdx ? 'opacity-60' : ''}`}>
                   {canReorder && <GripVertical size={13} aria-hidden className="shrink-0 cursor-grab text-muted opacity-0 group-hover:opacity-100" />}
                   <button onClick={() => jump(r, false)} onDoubleClick={() => jump(r, true)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title="Click to look at it. Double-click to put it live." aria-label={`${r.title}${isLive ? ', live' : isNext ? ', next' : ''}`}>
-                    <span className="block w-[84px] shrink-0 overflow-hidden rounded border border-line">
+                    <span className="block w-[84px] shrink-0 overflow-hidden rounded-sm border border-line">
                       <Stage w={w} h={h}><SlideFrame text={r.slide.text} background={r.slide.background} format={r.slide.format} media={r.slide.media ?? null} elements={r.slide.elements} w={w} h={h} alt={settings.secondLanguage.show ? r.slide.alt : undefined} altStyle={settings.secondLanguage} /></Stage>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-xs font-medium text-ink">{r.title}</span>
-                        {isLive && <span className="shrink-0 rounded bg-live px-1 text-[9px] font-bold text-white">LIVE</span>}
-                        {isNext && <span className="shrink-0 rounded bg-preview px-1 text-[9px] font-bold text-onaccent">NEXT</span>}
+                        {isLive && <span className="shrink-0 rounded-sm bg-live px-1 text-[9px] font-bold text-white">LIVE</span>}
+                        {isNext && <span className="shrink-0 rounded-sm bg-preview px-1 text-[9px] font-bold text-onaccent">NEXT</span>}
                       </span>
                       <span className="block truncate text-[11px] text-muted">{r.detail}</span>
                     </span>
                   </button>
                   <span className="flex shrink-0 flex-col opacity-0 focus-within:opacity-100 group-hover:opacity-100">
-                    {canReorder && <button aria-label={`Move ${r.title} earlier`} disabled={i === 0} onClick={() => move(r.key, i - 1)} className="rounded p-0.5 text-muted hover:text-ink disabled:opacity-30"><ChevronUp size={13} /></button>}
-                    {canReorder && <button aria-label={`Move ${r.title} later`} disabled={i === rows.length - 1} onClick={() => move(r.key, i + 1)} className="rounded p-0.5 text-muted hover:text-ink disabled:opacity-30"><ChevronDown size={13} /></button>}
+                    {canReorder && <button aria-label={`Move ${r.title} earlier`} disabled={i === 0} onClick={() => move(r.key, i - 1)} className="rounded-sm p-0.5 text-muted hover:text-ink disabled:opacity-30"><ChevronUp size={13} /></button>}
+                    {canReorder && <button aria-label={`Move ${r.title} later`} disabled={i === rows.length - 1} onClick={() => move(r.key, i + 1)} className="rounded-sm p-0.5 text-muted hover:text-ink disabled:opacity-30"><ChevronDown size={13} /></button>}
                   </span>
                   <button aria-label={`Go live with ${r.title}`} title="Go live with this" onClick={() => jump(r, true)} className="shrink-0 rounded-full p-1.5 text-muted opacity-0 hover:bg-preview hover:text-onaccent focus:opacity-100 group-hover:opacity-100"><Play size={12} fill="currentColor" /></button>
                 </div>

@@ -118,8 +118,8 @@ export function SlideDesigner() {
                 setDragging(null); setDropAt(null)
               }}
               className={`group relative rounded-lg ${dragging === s.id ? 'opacity-40' : ''}`}>
-              {dropAt === i && dragging && <span aria-hidden className="absolute -top-1.5 left-0 right-0 h-0.5 rounded bg-preview" />}
-              {dropAt === i + 1 && i === pres.slides.length - 1 && dragging && <span aria-hidden className="absolute -bottom-1.5 left-0 right-0 h-0.5 rounded bg-preview" />}
+              {dropAt === i && dragging && <span aria-hidden className="absolute -top-1.5 left-0 right-0 h-0.5 rounded-sm bg-preview" />}
+              {dropAt === i + 1 && i === pres.slides.length - 1 && dragging && <span aria-hidden className="absolute -bottom-1.5 left-0 right-0 h-0.5 rounded-sm bg-preview" />}
               <button aria-current={on} onClick={() => select(s.id)} title={ro ? undefined : 'Click to edit · drag to move'}
                 className={`flex w-full cursor-grab flex-col gap-1 rounded-lg border p-1.5 text-left active:cursor-grabbing ${on ? 'border-preview bg-preview/10' : 'border-line bg-raised hover:border-muted'}`}>
                 <Stage w={w} h={h}><SlideFrame text={live.text} background={live.background} format={live.format} media={live.media} elements={live.elements} w={w} h={h} /></Stage>
@@ -170,7 +170,7 @@ export function SlideDesigner() {
           {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`flex-1 px-2 py-2.5 text-xs ${tab === t.id ? 'border-b-2 border-preview font-semibold text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>)}
         </div>
         <fieldset disabled={ro} className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4">
-          {ro && <p className="rounded border border-line bg-base p-2 text-xs text-muted">Built-in template (read only). Duplicate it to edit a copy.</p>}
+          {ro && <p className="rounded-sm border border-line bg-base p-2 text-xs text-muted">Built-in template (read only). Duplicate it to edit a copy.</p>}
           {tab === 'object' && !el && <p className="text-xs text-muted">Click an object on the slide to style it, or add one with the buttons above the slide.</p>}
           {tab === 'object' && el && (
             <>
@@ -246,7 +246,7 @@ export function SlideDesigner() {
                 {themes.map((t) => (
                   <li key={t.id}>
                     <button onClick={() => { P.applyThemeData(t.data); setNotice(`Theme “${t.name}” applied to all slides.`) }} className="flex w-full items-center gap-3 rounded-lg border border-line bg-raised p-2 text-left hover:border-muted">
-                      <span className="grid h-9 w-14 shrink-0 place-items-center rounded border border-line text-xs font-bold" style={{ background: t.data.background, color: t.data.format.color }}>Aa</span>
+                      <span className="grid h-9 w-14 shrink-0 place-items-center rounded-sm border border-line text-xs font-bold" style={{ background: t.data.background, color: t.data.format.color }}>Aa</span>
                       <span className="min-w-0 flex-1 truncate text-sm text-ink">{t.name}</span>
                       <span className="text-xs text-preview">Apply</span>
                     </button>

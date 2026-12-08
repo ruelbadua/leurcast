@@ -26,14 +26,14 @@ export function HelpPanel() {
         </div>
         {tab === 'keys' ? <div className="overflow-auto pr-1"><ShortcutList /></div> : (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
-            <label className="flex items-center gap-2 rounded border border-line bg-base px-3 py-2 text-sm">
+            <label className="flex items-center gap-2 rounded-sm border border-line bg-base px-3 py-2 text-sm">
               <Search size={15} aria-hidden className="text-muted" />
               <input ref={input} value={query} onChange={(e) => { setQuery(e.target.value); setOpenId(null) }} placeholder="Search Help: try “chords”, “backup” or “zoom”" aria-label="Search Help"
-                className="min-w-0 flex-1 bg-transparent text-ink outline-none" />
+                className="min-w-0 flex-1 bg-transparent text-ink outline-hidden" />
               {query && <button className="text-xs text-muted hover:text-ink" onClick={() => setQuery('')}>Clear</button>}
             </label>
             <div className="grid min-h-0 flex-1 grid-cols-[240px_1fr] gap-4">
-              <ul className="max-h-[52vh] overflow-auto rounded border border-line" aria-label="Help topics">
+              <ul className="max-h-[52vh] overflow-auto rounded-sm border border-line" aria-label="Help topics">
                 {found.map((t) => (
                   <li key={t.id}>
                     <button onClick={() => setOpenId(t.id)} aria-current={topic?.id === t.id} className={`block w-full border-b border-line px-3 py-2 text-left text-sm last:border-b-0 ${topic?.id === t.id ? 'bg-preview/15 text-ink' : 'text-muted hover:bg-raised hover:text-ink'}`}>{t.title}</button>

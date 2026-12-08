@@ -55,10 +55,10 @@ export function ResizeHandle({ side, cssVar, width, min, max, onDone, onReset, l
   return (
     <div role="separator" aria-orientation="vertical" aria-label={label} aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} tabIndex={0}
       title={`${label}: drag to resize, double-click for the usual width`} onPointerDown={down} onDoubleClick={onReset} onKeyDown={key}
-      className={`group absolute top-0 z-40 h-full w-3 cursor-col-resize touch-none outline-none ${side === 'right' ? '-right-1.5' : '-left-1.5'}`}>
+      className={`group absolute top-0 z-40 h-full w-3 cursor-col-resize touch-none outline-hidden ${side === 'right' ? '-right-1.5' : '-left-1.5'}`}>
       <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-preview opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-100 group-active:opacity-100" />
       {/* Three dots in the middle of the edge, always visible, so it is clear the column can be dragged wider or narrower. */}
-      <span aria-hidden data-resize-grip className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col gap-[3px] rounded-full border border-line bg-panel px-[3px] py-1.5 shadow-sm transition-colors group-hover:border-preview group-focus-visible:border-preview">
+      <span aria-hidden data-resize-grip className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col gap-[3px] rounded-full border border-line bg-panel px-[3px] py-1.5 shadow-xs transition-colors group-hover:border-preview group-focus-visible:border-preview">
         {[0, 1, 2].map((i) => <i key={i} className="block h-[3px] w-[3px] rounded-full bg-muted group-hover:bg-preview" />)}
       </span>
     </div>

@@ -77,10 +77,10 @@ export function SermonStrip() {
     <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 text-xs" aria-label="Sermon notes on the stage">
       <BookOpenText size={14} className="text-live" aria-hidden /><span className="text-muted">Sermon notes on stage:</span>
       <b className="max-w-[240px] truncate text-ink">{s.title || 'Untitled'}</b>
-      <button className="rounded border border-line bg-raised px-2 py-1 hover:border-muted disabled:opacity-40" aria-label="Previous sermon page" disabled={s.page <= 0} onClick={() => s.step(-1)}><ChevronLeft size={13} /></button>
+      <button className="rounded-sm border border-line bg-raised px-2 py-1 hover:border-muted disabled:opacity-40" aria-label="Previous sermon page" disabled={s.page <= 0} onClick={() => s.step(-1)}><ChevronLeft size={13} /></button>
       <span className="tabular-nums text-ink">{Math.min(s.page, n - 1) + 1} / {n}</span>
-      <button className="rounded border border-line bg-raised px-2 py-1 hover:border-muted disabled:opacity-40" aria-label="Next sermon page" disabled={s.page >= n - 1} onClick={() => s.step(1)}><ChevronRight size={13} /></button>
-      <button className="rounded border border-line bg-raised px-2 py-1 hover:border-muted" onClick={() => s.show(false)}>Take off the stage</button>
+      <button className="rounded-sm border border-line bg-raised px-2 py-1 hover:border-muted disabled:opacity-40" aria-label="Next sermon page" disabled={s.page >= n - 1} onClick={() => s.step(1)}><ChevronRight size={13} /></button>
+      <button className="rounded-sm border border-line bg-raised px-2 py-1 hover:border-muted" onClick={() => s.show(false)}>Take off the stage</button>
     </div>
   )
 }

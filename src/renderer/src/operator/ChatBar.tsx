@@ -5,7 +5,7 @@ import { useChat } from './chatStore'
 import { useOverlays } from './overlayStore'
 import { useOperator } from './store'
 
-const chip = 'rounded border px-2 py-0.5 text-xs border-line bg-raised hover:border-muted'
+const chip = 'rounded-sm border px-2 py-0.5 text-xs border-line bg-raised hover:border-muted'
 const time = (at: number): string => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
 /** Messages from phones on the network, and the operator's replies. A phone message can be put on a screen with one click. */
@@ -23,7 +23,7 @@ export function ChatBar({ floating = false }: { floating?: boolean } = {}) {
   return (
     <section aria-label="Chat with phones" className={floating ? '' : 'border-t border-line bg-panel'}>
       <div className="flex items-center gap-3 px-4 py-1 text-xs text-muted">
-        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded px-1.5 py-1 text-ink hover:bg-raised">
+        {!floating && <button aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-1 rounded-sm px-1.5 py-1 text-ink hover:bg-raised">
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />} <MessageSquare size={13} aria-hidden /> Phone chat
           {unread > 0 && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] font-bold text-white" role="status" aria-label={`${unread} new message${unread === 1 ? '' : 's'}`}>{unread}</span>}
         </button>}
@@ -33,13 +33,13 @@ export function ChatBar({ floating = false }: { floating?: boolean } = {}) {
       </div>
       {open && (
         <div className="flex flex-col gap-2 px-4 pb-2 text-xs">
-          <div ref={listRef} className="flex max-h-40 flex-col gap-1 overflow-auto rounded border border-line bg-base p-2" role="log" aria-live="polite">
+          <div ref={listRef} className="flex max-h-40 flex-col gap-1 overflow-auto rounded-sm border border-line bg-base p-2" role="log" aria-live="polite">
             {messages.length === 0 && <p className="text-muted">No messages yet. Phones signed in to the remote can send you a note, and you can reply here.</p>}
             {messages.map((m) => (
               <div key={m.id} className="flex items-start gap-2">
                 <span className="w-12 shrink-0 text-muted tabular-nums">{time(m.at)}</span>
                 <span className={`w-24 shrink-0 truncate font-semibold ${m.from === 'operator' ? 'text-preview' : 'text-ink'}`} title={m.name}>{m.name}</span>
-                <span className="min-w-0 flex-1 break-words text-ink">{m.text}</span>
+                <span className="min-w-0 flex-1 wrap-break-word text-ink">{m.text}</span>
                 {m.from === 'phone' && (
                   <span className="flex shrink-0 gap-1">
                     <button className={chip} title="Show this over the audience screen (it hides itself)" onClick={() => void quick({ text: m.text, target: 'audience' })}>To audience</button>
@@ -51,7 +51,7 @@ export function ChatBar({ floating = false }: { floating?: boolean } = {}) {
           </div>
           <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); submit() }}>
             <input aria-label="Reply to phones" value={text} maxLength={MAX_CHAT_TEXT} onChange={(e) => setText(e.target.value)} placeholder="Reply to everyone on the remote…"
-              className="min-w-0 flex-1 rounded border border-line bg-base px-2 py-1 text-sm text-ink" />
+              className="min-w-0 flex-1 rounded-sm border border-line bg-base px-2 py-1 text-sm text-ink" />
             <button type="submit" className={chip} disabled={!text.trim()}>Send</button>
             <button type="button" className={chip} disabled={messages.length === 0} onClick={() => void clear()}>Clear chat</button>
           </form>

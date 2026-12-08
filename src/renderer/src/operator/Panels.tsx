@@ -55,19 +55,19 @@ function ScratchProperties() {
   return (
     <aside className="flex flex-col gap-4 overflow-auto border-l border-line bg-panel p-4" aria-label="Properties">
       <h2 className="text-sm font-semibold">Slide properties</h2>
-      {dirty && <p className="rounded border border-warn bg-warn/15 p-2 text-xs text-warn">Edits show on the audience screen only after you press Go Live.</p>}
+      {dirty && <p className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">Edits show on the audience screen only after you press Go Live.</p>}
       <label className="flex flex-col gap-1 text-xs text-muted">Text
         <textarea value={s.text} rows={6} maxLength={5000} onChange={(e) => updateSlide(s.id, { text: e.target.value })}
-          className="resize-none rounded border border-line bg-base p-2 text-sm text-ink" />
+          className="resize-none rounded-sm border border-line bg-base p-2 text-sm text-ink" />
       </label>
       <label className="flex items-center justify-between text-xs text-muted">Background color
         <input type="color" value={s.background} onChange={(e) => updateSlide(s.id, { background: e.target.value })}
-          className="h-8 w-14 cursor-pointer rounded border border-line bg-base" />
+          className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" />
       </label>
       <div className="flex gap-2">
-        <button onClick={() => duplicateSlide(s.id)} className="flex flex-1 items-center justify-center gap-1.5 rounded border border-line bg-raised px-2 py-2 text-xs hover:border-muted"><Copy size={14} /> Duplicate</button>
+        <button onClick={() => duplicateSlide(s.id)} className="flex flex-1 items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2 py-2 text-xs hover:border-muted"><Copy size={14} /> Duplicate</button>
         <button onClick={async () => { if (await confirmAsk('Delete this slide? If it is live, the audience screen is not affected.')) removeSlide(s.id) }}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded border border-line bg-raised px-2 py-2 text-xs hover:border-live"><Trash2 size={14} /> Delete</button>
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2 py-2 text-xs hover:border-live"><Trash2 size={14} /> Delete</button>
       </div>
     </aside>
   )
@@ -90,7 +90,7 @@ export function Modal({ title, children, width = 460, onClose }: { title: string
   }, [onClose, setDialog])
   // Drawn at the top of the page (a portal), so a dialog opened from inside another dialog sits over it instead of inside its box.
   return createPortal((
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-sm" style={{ animation: 'backdrop-in .15s ease both' }}
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-xs" style={{ animation: 'backdrop-in .15s ease both' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
       {/* The header stays put and the content scrolls, so a long dialog is never cut off on a small window. */}
       <div ref={box} role="dialog" aria-modal="true" aria-label={title} style={{ width, animation: 'dialog-in .18s ease both' }}
@@ -123,7 +123,7 @@ export function ShortcutList() {
         {rows.map(([k, d]) => (<div key={`${k}${d}`} className="contents"><dt className="font-semibold">{k}</dt><dd className="text-muted">{d}</dd></div>))}
       </dl>
       <p className="mt-3 text-xs text-muted">Shortcuts are ignored while you type in a text box. Clicking a slide only previews it; the audience changes only on Go Live or live navigation.</p>
-      <div className="mt-3 flex justify-end"><button className="rounded border border-line bg-raised px-3 py-2 text-xs hover:border-muted" onClick={() => setDialog('shortcuts')}>Customize shortcuts…</button></div>
+      <div className="mt-3 flex justify-end"><button className="rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted" onClick={() => setDialog('shortcuts')}>Customize shortcuts…</button></div>
     </div>
   )
 }

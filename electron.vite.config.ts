@@ -1,7 +1,6 @@
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
+import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
-import tailwindcss from 'tailwindcss'
-import autoprefixer from 'autoprefixer'
+import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'path'
 import { execSync } from 'child_process'
 
@@ -12,13 +11,12 @@ const build = { __CUEDECK_BUILD__: JSON.stringify({ commit, date: new Date().toI
 const shared = { '@shared': resolve('src/shared') }
 
 export default defineConfig({
-  main: { plugins: [externalizeDepsPlugin()], resolve: { alias: shared }, define: build },
-  preload: { plugins: [externalizeDepsPlugin()], resolve: { alias: shared }, build: { rollupOptions: { input: { index: resolve('src/preload/index.ts'), capture: resolve('src/preload/capture.ts') } } } },
+  main: { resolve: { alias: shared }, define: build },
+  preload: { resolve: { alias: shared }, build: { rollupOptions: { input: { index: resolve('src/preload/index.ts'), capture: resolve('src/preload/capture.ts') } } } },
   renderer: {
     root: 'src/renderer',
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     resolve: { alias: { ...shared, '@': resolve('src/renderer/src') } },
-    css: { postcss: { plugins: [tailwindcss({ config: resolve('tailwind.config.js') }), autoprefixer()] } },
     build: { rollupOptions: { input: resolve('src/renderer/index.html') } }
   }
 })

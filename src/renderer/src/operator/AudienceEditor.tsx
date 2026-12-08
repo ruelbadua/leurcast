@@ -167,7 +167,7 @@ export function AudienceEditor() {
                   if (d) { e.preventDefault(); setBox(l.key, { ...b, x: b.x + d[0], y: b.y + d[1] }, true) }
                 }}
                 style={{ position: 'absolute', left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, cursor: 'move', touchAction: 'none', outline: on ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.45)', background: on ? 'rgb(58 166 255 / .08)' : undefined }}>
-                {on && <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{l.label}</span>}
+                {on && <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{l.label}</span>}
                 {on && <div aria-label="Resize" onPointerDown={(e) => start(e, l.key, 'resize')} onPointerMove={move} onPointerUp={end} style={{ position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, background: '#3aa6ff', cursor: 'nwse-resize', borderRadius: 2 }} />}
               </div>
             )

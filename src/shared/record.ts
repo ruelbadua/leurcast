@@ -10,6 +10,7 @@ export interface RecordSettings {
   fps: number
   quality: RecordQuality
   encoder: VideoEncoder
+  withStream?: boolean // Round 52 (Studio): record a backup whenever the stream is on (older settings: off)
 }
 export const DEFAULT_RECORD: RecordSettings = { folder: '', width: 1920, height: 1080, fps: 30, quality: 'standard', encoder: 'libx264' }
 
@@ -24,7 +25,7 @@ export function isRecordSettings(x: unknown): x is RecordSettings {
   return typeof r.folder === 'string' && r.folder.length <= 400 && !/[\u0000-\u001f\u007f]/.test(r.folder) &&
     int(r.width, 320, 3840) && int(r.height, 180, 2160) && (r.width as number) % 2 === 0 && (r.height as number) % 2 === 0 && int(r.fps, 10, 60) &&
     (r.quality === 'high' || r.quality === 'standard' || r.quality === 'small') &&
-    ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(r.encoder as string)
+    ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(r.encoder as string) && (r.withStream === undefined || typeof r.withStream === 'boolean')
 }
 
 /** CueDeck-2026-11-18-1030.mkv, or -2, -3… when that name is taken (two recordings in one minute). */
@@ -100,4 +101,14 @@ export function reduceRecord(s: RecordStatus, e: RecordEvent): RecordStatus {
       return { ...s, state: 'error', message: `${generic ? 'The recording stopped unexpectedly.' : f.message} What was recorded up to then is saved.` }
     }
   }
+}
+
+/**
+ * Round 52 (Studio): a backup recording that follows the stream. When the stream starts, a recording starts too (unless one is
+ * already running, which is then left alone); when the stream ends, only the recording this started is stopped.
+ */
+export function backupStep(was: boolean, now: boolean, o: { enabled: boolean; licensed: boolean; recording: boolean; ours: boolean }): 'start' | 'stop' | null {
+  if (!was && now) return o.enabled && o.licensed && !o.recording ? 'start' : null
+  if (was && !now) return o.ours && o.recording ? 'stop' : null
+  return null
 }

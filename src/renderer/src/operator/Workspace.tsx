@@ -30,7 +30,7 @@ function ScratchSlides() {
           return (
             <li key={s.id}>
               <button onClick={() => select(s.id)} onDoubleClick={() => { select(s.id); goLive() }} aria-pressed={s.id === selectedId}
-                className={`block w-full rounded border-2 text-left ${isLive ? 'border-live' : s.id === selectedId ? 'border-preview' : 'border-line hover:border-muted'}`}>
+                className={`block w-full rounded-sm border-2 text-left ${isLive ? 'border-live' : s.id === selectedId ? 'border-preview' : 'border-line hover:border-muted'}`}>
                 <Stage w={w} h={h}><SlideFrame text={s.text} background={s.background} w={w} h={h} /></Stage>
                 <div className="flex items-center justify-between bg-panel px-2 py-1 text-xs">
                   <span className="text-muted">Slide {i + 1}</span>
@@ -41,12 +41,12 @@ function ScratchSlides() {
           )
         })}
       </ul>
-      <div className="mt-4 flex items-start gap-3 rounded border border-line bg-panel p-3">
+      <div className="mt-4 flex items-start gap-3 rounded-sm border border-line bg-panel p-3">
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={5000} placeholder="Slide text"
-          aria-label="New slide text" className="flex-1 resize-none rounded border border-line bg-base p-2 text-sm" />
-        <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} aria-label="Background color" className="h-9 w-12 cursor-pointer rounded border border-line bg-base" />
+          aria-label="New slide text" className="flex-1 resize-none rounded-sm border border-line bg-base p-2 text-sm" />
+        <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} aria-label="Background color" className="h-9 w-12 cursor-pointer rounded-sm border border-line bg-base" />
         <button disabled={!text.trim()} onClick={() => { addSlide(text, bg); setText('') }}
-          className="flex items-center gap-1.5 rounded bg-preview px-3 py-2 text-sm font-semibold text-onaccent"><Plus size={15} /> Add slide</button>
+          className="flex items-center gap-1.5 rounded-sm bg-preview px-3 py-2 text-sm font-semibold text-onaccent"><Plus size={15} /> Add slide</button>
       </div>
     </section>
   )

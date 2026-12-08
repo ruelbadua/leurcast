@@ -55,7 +55,7 @@ export async function importPresentations(db: SqlDb, dirs: MediaDirs, win: Brows
 export async function printSlidesPdf(win: BrowserWindow, title: string): Promise<TransferOutcome | null> {
   const r = await dialog.showSaveDialog(win, { title: 'Save as PDF', defaultPath: `${safeFileName(title || 'Presentation')}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] })
   if (r.canceled || !r.filePath) return null
-  const pdf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } })
+  const pdf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } })
   await fs.writeFile(r.filePath, pdf)
   return { count: 1, location: r.filePath }
 }

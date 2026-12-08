@@ -4,6 +4,11 @@
  * The app carries CueDeck's PUBLIC key (to check licences), never the private key: that stays in the folder you choose in the app
  * (by default Documents\CueDeck Licences). Build it on Windows for the CueDeck icon on the .exe; on Linux or macOS the .exe
  * gets Electron's default icon (the window still shows CueDeck's).
+ *
+ * Round 53: the app is sealed with Electron fuses, like CueDeck itself: it cannot be started as plain Node
+ * (ELECTRON_RUN_AS_NODE), NODE_OPTIONS and --inspect are ignored, and it loads only its own checked app.asar. The Licence
+ * Maker holds the signing key's folder, so nothing else may run code inside it.
+ * `npm run license-maker:dist -- --dir` builds an unpacked copy for this computer instead (to check it).
  */
 import { execFileSync } from 'child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
@@ -26,6 +31,7 @@ writeFileSync(join(stage, 'package.json'), JSON.stringify({
 }, null, 2))
 
 const onWindows = process.platform === 'win32'
+const dirOnly = process.argv.includes('--dir')
 const config = {
   appId: 'org.church.cuedeck.licencemaker', productName: 'CueDeck Licence Maker', copyright: `© ${new Date().getFullYear()} ${pkg.author ?? ''}`.trim(),
   electronVersion: pkg.devDependencies.electron.replace(/^[^\d]*/, ''),
@@ -35,11 +41,21 @@ const config = {
   win: { icon: join(root, 'build/icon.ico'), target: [{ target: 'portable', arch: ['x64'] }, ...(onWindows ? [{ target: 'nsis', arch: ['x64'] }] : [])], signAndEditExecutable: onWindows },
   portable: { artifactName: 'CueDeck Licence Maker ${version}.exe' },
   nsis: { artifactName: 'CueDeck Licence Maker Setup ${version}.exe', oneClick: false, allowToChangeInstallationDirectory: true, shortcutName: 'CueDeck Licence Maker' },
+  asar: true,
+  electronFuses: {
+    runAsNode: false,
+    enableCookieEncryption: true,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true
+  },
   npmRebuild: false, publish: null
 }
 const cfgFile = join(root, 'build', 'licence-maker.builder.json')
 writeFileSync(cfgFile, JSON.stringify(config, null, 2))
 const bin = join(root, 'node_modules', '.bin', onWindows ? 'electron-builder.cmd' : 'electron-builder')
 if (!existsSync(bin)) { console.error('electron-builder is missing: run npm install first.'); process.exit(1) }
-execFileSync(bin, ['--win', '--x64', '--config', cfgFile, '--publish', 'never'], { cwd: root, stdio: 'inherit', shell: onWindows })
+const target = dirOnly ? ['--dir'] : ['--win', '--x64']
+execFileSync(bin, [...target, '--config', cfgFile, '--publish', 'never'], { cwd: root, stdio: 'inherit', shell: onWindows })
 console.log(`\nDone: ${join(root, 'dist-licence-maker')}`)

@@ -13,12 +13,15 @@ import { RemoteAuth, safeEqual } from './remoteAuth'
 import { ALL_PERMISSIONS, commandPermission, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
 import { appManifest, outputPage, remotePage, stagePage } from './web/pages'
 import { APP_ICON_PNG, NOSLEEP_MP4 } from './web/keepAwake'
+import { commandFromPath, controlKeyFrom, controlStatus, doSegments, KeyGuard } from '../shared/controlApi'
 
 export interface MediaFile { path: string; mime: string }
 
 export interface WebServerDeps {
   network(): NetworkSettings
   outputKey(): string
+  /** Round 52: the Control API key, or '' while the API is off (or not in the licence). */
+  controlKey?(): string
   /** True when browser-source pages may be loaded: the operator turned them on, or the app's own stream renderer needs them. */
   outputAllowed(): boolean
   churchName(): string
@@ -82,6 +85,7 @@ export class WebServer {
   private stageTicker: ReturnType<typeof setInterval> | null = null
   private keepAlive: ReturnType<typeof setInterval> | null = null
   status: WebServerStatus = { running: false, host: '127.0.0.1', port: 0, error: null }
+  private keyGuard = new KeyGuard()
 
   constructor(private deps: WebServerDeps) {}
 
@@ -91,6 +95,7 @@ export class WebServer {
     server.requestTimeout = 30_000
     server.headersTimeout = 10_000
     server.keepAliveTimeout = 5_000
+    server.maxConnections = 256 // Round 52: a backstop against one device opening sockets without end (live streams have their own cap)
     return new Promise((resolve) => {
       server.once('error', (e: NodeJS.ErrnoException) => {
         this.status = { running: false, host, port, error: e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Choose another port.` : e.code === 'EACCES' ? `Not allowed to use port ${port}.` : `The web server could not start (${e.code ?? e.message}).` }
@@ -267,6 +272,31 @@ export class WebServer {
     return this.deps.outputAllowed() && key !== '' && safeEqual(given, key)
   }
 
+  private async control(req: http.IncomingMessage, res: http.ServerResponse, method: string, url: URL, path: string, client: string): Promise<void> {
+    const key = this.deps.controlKey?.() ?? ''
+    if (key === '') return this.fail(res, 404, 'Not found.') // off: the API does not exist
+    const wait = this.keyGuard.blocked(client)
+    if (wait > 0) return this.json(res, 429, { error: 'Too many wrong keys. Try again later.' }, { 'Retry-After': String(Math.ceil(wait / 1000)) })
+    if (!safeEqual(controlKeyFrom(req.headers, url.searchParams), key)) { this.keyGuard.failure(client); return this.json(res, 401, { error: 'The Control API key is missing or not right.' }, { 'WWW-Authenticate': 'Bearer realm="CueDeck"' }) }
+    this.keyGuard.success(client)
+    const net = this.deps.network()
+    const run = async (cmd: RemoteCommand | null): Promise<void> => {
+      if (!cmd) return this.fail(res, 400, 'That command is not allowed.')
+      // The key may do what the main PIN may: the stream and recordings still follow their own switch.
+      if ((cmd.type === 'stream' || cmd.type === 'record') && !net.allowStream) return this.fail(res, 403, 'Starting the stream or a recording remotely is turned off in CueDeck → Phone and OBS.')
+      try { await this.deps.execute(cmd); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
+    }
+    if ((path === '/api/v1/status' || path === '/api/v1' || path === '/api/v1/') && method !== 'POST') return this.json(res, 200, controlStatus(this.deps.state()))
+    if (path === '/api/v1/command' && method === 'POST') {
+      let body: unknown
+      try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Send the command as JSON (Content-Type: application/json).') }
+      return run(parseRemoteCommand(body))
+    }
+    const segs = doSegments(path)
+    if (segs && method !== 'HEAD') return run(commandFromPath(segs, url.searchParams))
+    return this.fail(res, 404, 'Not found.')
+  }
+
   private readBody(req: http.IncomingMessage): Promise<unknown> {
     return new Promise((resolve, reject) => {
       if (!(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) return reject(new Error('bad-type'))
@@ -306,6 +336,9 @@ export class WebServer {
       res.writeHead(range === 'none' ? 200 : 206, { ...common, 'Content-Length': r.end - r.start + 1, ...(range === 'none' ? {} : { 'Content-Range': `bytes ${r.start}-${r.end}/${size}` }) })
       return void res.end(method === 'HEAD' ? undefined : NOSLEEP_MP4.subarray(r.start, r.end + 1))
     }
+
+    // ----- Control API (Round 52, Pro): Stream Deck, Companion, panels and scripts, with the secret key. Same commands as a phone.
+    if (path === '/api/v1' || path.startsWith('/api/v1/')) return this.control(req, res, method, url, path, client)
 
     // ----- Phone remote
     if (path === '/' && method !== 'POST') {

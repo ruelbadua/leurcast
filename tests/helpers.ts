@@ -5,7 +5,7 @@ import { migrate, type SqlDb } from '../src/main/migrate'
 import { DEFAULT_FORMAT } from '../src/shared/format'
 import type { SongInput } from '../src/shared/types'
 
-/** In-memory SQLite via Node's built-in node:sqlite (the app's better-sqlite3 is built for Electron, not Node). */
+/** In-memory SQLite via Node's built-in node:sqlite (the same engine the app uses). */
 export function testDb(): SqlDb {
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
   const db = new DatabaseSync(':memory:') as SqlDb

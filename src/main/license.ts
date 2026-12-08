@@ -26,7 +26,7 @@ export function keyIdOf(publicKeyPem: string = LICENSE_PUBLIC_KEY): string {
 export const KEY_ID = keyIdOf()
 
 /** The operating system's own id for this computer (stays the same across CueDeck reinstalls). */
-function machineId(store: string): string {
+export function machineId(store: string): string {
   try {
     if (process.platform === 'win32') {
       const out = execFileSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid'], { encoding: 'utf8', windowsHide: true, timeout: 5000 })

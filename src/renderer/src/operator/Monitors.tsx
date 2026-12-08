@@ -73,7 +73,7 @@ export function PreviewMonitor() {
   const play = settings.livePreviews !== false
   const video = selected?.action?.asset.kind === 'video' ? selected.action.asset : null
   return (
-    <div className="overflow-hidden rounded border-2 border-preview">
+    <div className="overflow-hidden rounded-sm border-2 border-preview">
       <Stage w={w} h={h}>
         {video && play
           ? <div style={{ width: w, height: h }}><VideoPreview assetId={video.id} follow={playback} sound={previewSound} /></div>
@@ -143,7 +143,7 @@ export function LiveMonitor() {
   // A web page on air is shown as the audience screen really shows it (a second copy here would play out of step).
   const webOnAir = !!live.current?.elements?.some((e) => e.kind === 'web') && !live.black && audienceOpen
   return (
-    <div className={`overflow-hidden rounded border-2 ${live.rehearsal ? 'border-warn' : onAir ? 'border-live' : 'border-dashed border-line'} ${live.zoom.scale > 1 ? 'cursor-grab' : ''}`}
+    <div className={`overflow-hidden rounded-sm border-2 ${live.rehearsal ? 'border-warn' : onAir ? 'border-live' : 'border-dashed border-line'} ${live.zoom.scale > 1 ? 'cursor-grab' : ''}`}
       onPointerDown={panStart} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd} title={live.zoom.scale > 1 ? 'Drag to choose the part of the slide that shows' : undefined}>
       <Stage w={w} h={h}>
         <OutputView frame={computeView(live)} camera={camera} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={live.cut} zoom={live.zoom} watermark={settings.watermark}
@@ -218,7 +218,7 @@ export function MonitorDock() {
  * presentation), plus the keyboard button for the shortcuts. Previous / Next behave like the arrow keys: once something is live,
  * they move the audience screen too.
  */
-export function SlidePager({ area, place }: { area: RefObject<HTMLDivElement>; place: PagerPlace }) {
+export function SlidePager({ area, place }: { area: RefObject<HTMLDivElement | null>; place: PagerPlace }) {
   const { mode, slides, song, playlist, extraSlides, selectedId, step, live } = useOperator()
   const list = useMemo(() => computePlayable(mode, slides, song, playlist, extraSlides), [mode, slides, song, playlist, extraSlides])
   const saved = useUi().pager[place] ?? null
@@ -226,7 +226,7 @@ export function SlidePager({ area, place }: { area: RefObject<HTMLDivElement>; p
   if (list.length === 0) return null
   const at = list.findIndex((s) => s.id === selectedId)
   // See-through: the bar never hides the slide or video under it; only the buttons catch the mouse.
-  const big = 'pointer-events-auto grid h-11 w-16 place-items-center rounded-xl bg-preview/45 text-onaccent shadow-card backdrop-blur-sm transition-colors hover:bg-preview/90 disabled:opacity-25'
+  const big = 'pointer-events-auto grid h-11 w-16 place-items-center rounded-xl bg-preview/45 text-onaccent shadow-card backdrop-blur-xs transition-colors hover:bg-preview/90 disabled:opacity-25'
   const onAir = !!live.current && !live.rehearsal
   const pos = drag ?? saved
   // Drag the grip to put the pager anywhere over the slides; it stays there (for services, presentations and songs separately).
@@ -254,9 +254,9 @@ export function SlidePager({ area, place }: { area: RefObject<HTMLDivElement>; p
   return (
     <div className={`pointer-events-none absolute z-10 flex items-center gap-6 ${drag ? '' : 'transition-[left,top] duration-200'}`} style={style} role="group" aria-label="Move through the slides">
       <button aria-label="Previous slide" title={onAir ? 'Previous slide (also on the audience screen)' : 'Previous slide'} disabled={at <= 0} onClick={() => step(-1)} className={big}><ChevronLeft size={26} strokeWidth={2.5} /></button>
-      <div className="pointer-events-auto flex min-w-[88px] flex-col items-center rounded-xl bg-black/35 px-2 py-0.5 leading-tight text-white backdrop-blur-sm">
+      <div className="pointer-events-auto flex min-w-[88px] flex-col items-center rounded-xl bg-black/35 px-2 py-0.5 leading-tight text-white backdrop-blur-xs">
         <span onPointerDown={startDrag} onDoubleClick={reset} onKeyDown={nudge} tabIndex={0} role="button" aria-label="Move the pager (drag, or arrow keys; double-click to put it back)"
-          title="Drag to move the pager anywhere over the slides. Double-click to put it back at the bottom." className="-mb-0.5 cursor-grab touch-none rounded px-2 text-white/60 hover:text-white active:cursor-grabbing"><GripHorizontal size={16} aria-hidden /></span>
+          title="Drag to move the pager anywhere over the slides. Double-click to put it back at the bottom." className="-mb-0.5 cursor-grab touch-none rounded-sm px-2 text-white/60 hover:text-white active:cursor-grabbing"><GripHorizontal size={16} aria-hidden /></span>
         <span aria-live="polite" className="text-lg font-bold tabular-nums text-white" style={{ textShadow: '0 1px 3px rgb(0 0 0 / .7)' }}>{at < 0 ? '–' : at + 1} / {list.length}</span>
       </div>
       <button aria-label="Next slide" title={onAir ? 'Next slide (also on the audience screen)' : 'Next slide'} disabled={at >= list.length - 1} onClick={() => step(1)} className={big}><ChevronRight size={26} strokeWidth={2.5} /></button>

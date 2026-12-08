@@ -9,6 +9,7 @@ import { countdownDesign, designFile, digitsFor, instantiateDesign, parseDigitTa
  */
 
 const cache = new Map<string, Promise<string>>()
+export const designThumbUrl = (id: string): string => `media://countdown/thumbs/${id}.jpg`
 export const designTemplateUrl = (file: string): string => `media://countdown/${file}.svg`
 function loadTemplate(file: string): Promise<string> {
   let p = cache.get(file)
@@ -26,8 +27,10 @@ let seq = 0
  * `secLeft`: what the countdown shows now (whole seconds are taken by rounding up, as the time on screen). `elapsedSec`: how far
  * into the countdown the design's clock should be. `running`: the clock moves on its own between updates; otherwise it holds.
  */
-export function CountdownDesignView({ id, lengthSec, look, secLeft, elapsedSec, running }: {
+export function CountdownDesignView({ id, lengthSec, look, secLeft, elapsedSec, running, hideDigits = false }: {
   id: string; lengthSec: number; look?: DesignLook; secLeft: number; elapsedSec: number; running: boolean
+  /** Round 60: a design of your own over a built-in one can hide its digits and show a timer box instead. */
+  hideDigits?: boolean
 }) {
   const design = countdownDesign(id)
   const file = design ? designFile(design, lengthSec) : null
@@ -76,8 +79,8 @@ export function CountdownDesignView({ id, lengthSec, look, secLeft, elapsedSec, 
   // Show the digits for the time now.
   useLayoutEffect(() => {
     const d = digitsFor(Math.ceil(Math.max(0, secLeft) - 1e-6))
-    for (const x of digits.current) (x.el as SVGElement).style.opacity = x.shows.includes(d[x.place]) ? '1' : '0'
-  }, [secLeft, html])
+    for (const x of digits.current) (x.el as SVGElement).style.opacity = !hideDigits && x.shows.includes(d[x.place]) ? '1' : '0'
+  }, [secLeft, html, hideDigits])
 
   // Keep the design's own clock with the timer: jump only when it has drifted, so animations run smoothly in between.
   useEffect(() => {

@@ -1,3 +1,5 @@
+import type { CustomCountdownDesign } from '@shared/countdownCustom'
+import type { MotionDesign } from '@shared/motionDesigns'
 import type { MediaMarker } from '@shared/markers'
 import type { ContactRequest } from '@shared/contact'
 import type { Hardware, PerfSample } from '@shared/performance'
@@ -15,6 +17,7 @@ import type { RunResult } from '@shared/macros'
 import type { PptxImportOptions, PptxImportResult, PptxStartResult, SlideRenderer } from '@shared/importSlides'
 import type { PcoImportResult, PcoPlan, PcoPreview, PcoReply, PcoServiceType, PcoStatus } from '@shared/planningCenter'
 import type { VmixAction, VmixSettings, VmixState } from '@shared/vmix'
+import type { ObsCommand, ObsSettings, ObsState } from '@shared/obs'
 import type { PexelsKind, PexelsPage, PexelsReply, PexelsSaveResult, PexelsStatus } from '@shared/pexels'
 import type { BackupModule, BackupPreview, BackupResult, RestoreResult } from '@shared/backup'
 import type { NetworkInfo, OutlineSlide } from '@shared/remote'
@@ -347,6 +350,11 @@ const api = {
     identify: (role: 'audience' | 'stage' | 'output2' | 'all'): Promise<string[]> => ipcRenderer.invoke('screens:identify', role),
     onIdentify: (cb: (role: string) => void): (() => void) => on<string>('screens:identify', cb)
   },
+  // Round 61: share countdown designs as files (with their background inside).
+  countdownFile: {
+    export: (design: CustomCountdownDesign): Promise<(TransferOutcome & { note?: string }) | null> => ipcRenderer.invoke('countdownFile:export', design),
+    import: (): Promise<{ design: CustomCountdownDesign; notes: string[]; motionDesign: MotionDesign | null } | null> => ipcRenderer.invoke('countdownFile:import')
+  },
   vmix: {
     state: (): Promise<VmixState | null> => ipcRenderer.invoke('vmix:state'),
     onState: (cb: (s: VmixState) => void): (() => void) => on<VmixState>('vmix:state', cb),
@@ -355,6 +363,16 @@ const api = {
     check: (s: VmixSettings, password?: string): Promise<{ version: string; edition: string; inputs: number }> => ipcRenderer.invoke('vmix:check', s, password),
     passwordInfo: (): Promise<{ hasPassword: boolean; canBeStored: boolean }> => ipcRenderer.invoke('vmix:passwordInfo'),
     setPassword: (pw: string | null): Promise<{ hasPassword: boolean; canBeStored: boolean }> => ipcRenderer.invoke('vmix:setPassword', pw)
+  },
+  // Round 59: OBS over obs-websocket.
+  obs: {
+    state: (): Promise<ObsState | null> => ipcRenderer.invoke('obs:state'),
+    onState: (cb: (s: ObsState) => void): (() => void) => on<ObsState>('obs:state', cb),
+    run: (c: ObsCommand): Promise<ObsState> => ipcRenderer.invoke('obs:run', c),
+    addSource: (): Promise<ObsState> => ipcRenderer.invoke('obs:addSource'),
+    check: (s: ObsSettings, password?: string): Promise<{ version: string; scenes: number }> => ipcRenderer.invoke('obs:check', s, password),
+    passwordInfo: (): Promise<{ hasPassword: boolean; canBeStored: boolean }> => ipcRenderer.invoke('obs:passwordInfo'),
+    setPassword: (pw: string | null): Promise<{ hasPassword: boolean; canBeStored: boolean }> => ipcRenderer.invoke('obs:setPassword', pw)
   },
   dmx: {
     status: (): Promise<{ on: boolean; scene: string | null; fading: boolean; error: string | null }> => ipcRenderer.invoke('dmx:status'),

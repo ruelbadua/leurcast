@@ -7,11 +7,13 @@ import { openCountdownDesigner } from './CountdownDesigner'
 import { FREE_COUNTDOWN_DESIGNS } from '@shared/license'
 import { requireFeature, useCan } from './licenseStore'
 import { ProMark } from './LicenseCard'
+import { designFromBuiltin } from '@shared/countdownCustom'
 import { COUNTDOWN_DESIGNS, countdownDesign, DESIGN_LENGTHS, type DesignLook } from '@shared/countdownDesigns'
 import type { CountdownScreen } from '@shared/types'
 import { ColorInput, ed } from './EditorShell'
 
-export const designThumbUrl = (id: string): string => `media://countdown/thumbs/${id}.jpg`
+export { designThumbUrl } from '../components/CountdownDesign'
+import { designThumbUrl } from '../components/CountdownDesign'
 
 /**
  * Round 44: the built-in countdown templates. One design runs for any length (1, 3, 5, 10, 15 minutes or any other), and its colours
@@ -58,7 +60,7 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
                   <div key={d.id} className={`group relative flex flex-col gap-1 rounded-xl border p-1.5 ${on ? 'border-preview bg-preview/10' : 'border-line bg-base hover:border-muted'}`}>
                     <button role="radio" aria-checked={on} aria-label={`${d.name}, my countdown design`} className="flex flex-col gap-1 text-left"
                       onClick={async () => { if (!allDesigns && !(await requireFeature('countdownDesigns'))) return; set({ design: `${CUSTOM_PREFIX}${d.id}` }) }}>
-                      <Stage w={W} h={H} className="pointer-events-none rounded-lg"><CustomCountdownView design={d} ms={299000} ended={false} clock={null} fraction={0.7} w={W} h={H} /></Stage>
+                      <Stage w={W} h={H} className="pointer-events-none rounded-lg"><CustomCountdownView design={d} ms={299000} ended={false} clock={null} fraction={0.7} w={W} h={H} animate={false} /></Stage>
                       <span className="flex items-center gap-1 truncate px-0.5 text-xs text-ink">{on && <Check size={12} aria-hidden className="text-preview" />}{d.name}</span>
                     </button>
                     <button aria-label={`Edit ${d.name}`} title="Edit in the designer" onClick={() => void openCountdownDesigner(d.id)} className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-md bg-black/60 text-white opacity-0 hover:bg-black/80 focus:opacity-100 group-hover:opacity-100"><Pencil size={13} /></button>
@@ -102,6 +104,11 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
               })}
             </div>
             <p className="text-xs text-muted">Any other length, a target time or the current time can be set on the Timer tab.</p>
+          </div>
+          <div className="flex flex-col gap-2 rounded-xl border border-preview/40 bg-preview/5 p-3" data-customise-builtin>
+            <h3 className={ed.section}>Make it your own</h3>
+            <p className="text-xs text-muted">Open “{current.name}” in the Countdown designer to add more text boxes, shapes or a progress bar over it, animate them, hide its digits for a timer of your own, or change its look further. Your colours and words come with it; the built-in design itself stays as it is.</p>
+            <button className={`${ed.primary} self-start`} onClick={() => { const d = designFromBuiltin(current.id, cd.designLook); if (d) void openCountdownDesigner(null, d, true) }}><Wand2 size={13} aria-hidden /> Customise in the designer{!allDesigns && <ProMark />}</button>
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-center"><h3 className={ed.section}>Colours</h3>

@@ -24,18 +24,20 @@ They create `bitfocus/companion-module-cuedeck-presenter` and give your GitHub a
 
 ## 2. Push the module
 
-`cuedeck-module-repo.zip` (sent with Round 57) is the module as its own git repository, with one commit and the tag `v1.0.0`.
-Or make it yourself from `tools/companion-module` (everything in that folder, including the dot-files).
+`cuedeck-module-repo-1.1.0.zip` (sent with Round 62) is the module as its own git repository with two commits and two tags:
+`v1.0.0` (the first release, as sent with Round 57) and `v1.1.0` (the vMix and OBS buttons; needs CueDeck Round 59 or later).
+Push both, but **submit only v1.0.0 first**; submit v1.1.0 once v1.0.0 is approved (or ask the reviewers whether they would rather
+review v1.1.0 straight away). Or make it yourself from `tools/companion-module` (everything in that folder, including the dot-files).
 
 ```
 cd companion-module-cuedeck-presenter
 git remote add origin https://github.com/bitfocus/companion-module-cuedeck-presenter.git
 git push -u origin main
-git push origin v1.0.0
+git push origin v1.0.0 v1.1.0
 ```
 
-The commit in the zip is signed as "Ruel Badua <noreply@cuedeck.invalid>". To use your own GitHub identity, before pushing run
-`git commit --amend --reset-author --no-edit` and then `git tag -f v1.0.0`.
+The commits in the zip are signed as "Ruel Badua <noreply@cuedeck.invalid>". To use your own GitHub identity, before pushing run
+`git rebase --root --exec "git commit --amend --reset-author --no-edit"`, then `git tag -f v1.0.0 HEAD~1` and `git tag -f v1.1.0 HEAD`.
 
 Pushing runs Bitfocus's **Companion Module Checks** workflow on GitHub. It should be green.
 
@@ -49,6 +51,7 @@ users or reviewers to reach you that way (it is public).
 1. Open the **Bitfocus Developer Portal** (developer.bitfocus.io) and log in with GitHub.
 2. **My Connections** › **cuedeck-presenter** › **Submit Version** (bottom of the page).
 3. Choose the tag **v1.0.0** and click **Submit**. The status shows **Pending**.
+4. After v1.0.0 is approved, **Submit Version** again with the tag **v1.1.0**.
 
 Volunteers review it. Feedback arrives in the portal. Once approved, it is in Companion's module list for everyone (Companion 4.0+;
 the module needs Companion 5.0 or later for module API 2.1).
@@ -61,5 +64,5 @@ the module needs Companion 5.0 or later for module API 2.1).
 
 ## Before Bitfocus approves it
 
-Anyone can use the module already. Run `yarn package` in `tools/companion-module` (or use `cuedeck-presenter-1.0.0.tgz`), then in
+Anyone can use the module already. Run `yarn package` in `tools/companion-module` (or use `cuedeck-presenter-1.1.0.tgz`), then in
 Companion choose **Modules › Import module package**.

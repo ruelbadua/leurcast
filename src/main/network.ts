@@ -3,6 +3,7 @@ import { computeView } from '@shared/liveReducer'
 import type { FontFile } from '@shared/fonts'
 import type { PtzCommand } from '@shared/ptz'
 import type { VmixAction, VmixState } from '@shared/vmix'
+import type { ObsCommand, ObsState } from '@shared/obs'
 import { randomBytes, randomInt } from 'node:crypto'
 import { allTimers, hiddenFromAudience } from '@shared/overlays'
 import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
@@ -51,6 +52,8 @@ export interface NetworkDeps {
   ptz?(cmd: PtzCommand): Promise<void>
   /** Round 58: vMix, when linked. `run` is called with remote=true, so the stream switch applies. */
   vmix?: { state(): VmixState; run(action: VmixAction, remote: boolean): Promise<unknown> }
+  /** Round 59: OBS, when linked; also called with remote=true. */
+  obs?: { state(): ObsState; run(c: ObsCommand, remote: boolean): Promise<unknown> }
   audio: { get(): AudioBinState; request(r: AudioRequest): unknown }
   stream: { get(): StreamStatus; start(): Promise<void> | void; stop(): void }
   record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void }
@@ -138,7 +141,8 @@ export class NetworkManager {
     const active = layoutById(s.get('stageLayouts'), s.get('stageLayoutId'))
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
     const vmix = this.d.vmix?.state()
-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), stage, service: this.serviceClock(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
+    const obs = this.d.obs?.state()
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
   }
 
   /** Signs out the phones of people whose code changed, who were removed, or who were turned off. */
@@ -302,6 +306,7 @@ export class NetworkManager {
       case 'cameraSource': return this.d.setCameraSource?.(cmd.id)
       case 'ptz': return this.d.ptz?.(cmd.cmd)
       case 'vmix': { if (!this.d.vmix) throw new Error('vMix is not available.'); await this.d.vmix.run(cmd.action, true); return }
+      case 'obs': { if (!this.d.obs) throw new Error('OBS is not available.'); await this.d.obs.run({ action: cmd.action, ...(cmd.scene ? { scene: cmd.scene } : {}) }, true); return }
       case 'goto': return this.d.relay({ type: 'goto', slideId: cmd.slideId })
       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })
       case 'item': return this.d.relay({ type: 'item', op: cmd.op })

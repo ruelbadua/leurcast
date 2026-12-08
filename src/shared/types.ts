@@ -240,6 +240,7 @@ export interface Settings {
   countdownDesigns: import('./countdownCustom').CustomCountdownDesign[] // round 58: countdown designs made in the Countdown designer
   screenNames: import('./screenNames').ScreenNames // round 58: the operator's names for the audience, stage and second screens
   vmix: import('./vmix').VmixSettings // round 58: the vMix connection (switching, overlays, stream and recording)
+  obs: import('./obs').ObsSettings // round 59: the OBS connection over obs-websocket (scenes, CueDeck's source, stream and recording)
 }
 
 /** How second-language lyrics look on the audience screen. */

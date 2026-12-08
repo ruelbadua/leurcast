@@ -1,6 +1,7 @@
 import { areRemoteUsers } from './remoteUsers'
 import { parsePtzCommand, type PtzCommand } from './ptz'
 import { isVmixAction, type VmixAction, type VmixState } from './vmix'
+import { parseObsCommand, type ObsCommand, type ObsState } from './obs'
 import { activeSource, isCameraLayout, isCameraSourceId, isCameraTarget, type CameraLayout, type CameraSettings, type CameraTarget } from './camera'
 import { parseAudioRequest, type AudioBinState, type AudioRequest } from './audioBin'
 import type { Macro } from './macros'
@@ -93,6 +94,7 @@ export type RemoteCommand =
   | { type: 'sermon'; op: 'next' | 'previous' } // turn the sermon notes page
   | { type: 'ptz'; cmd: PtzCommand }
   | { type: 'vmix'; action: VmixAction } // round 58: run a vMix function (cut, overlay, fade to black…)
+  | ({ type: 'obs' } & ObsCommand) // round 59: switch an OBS scene, CueDeck's source on/off, OBS's stream…
   | { type: 'zoom'; step: ZoomStep }
   | { type: 'stageLayout'; id: string } // switch what the stage display shows
   | { type: 'item'; op: 'next' | 'previous' } // the next or previous service item (song, reading…)
@@ -120,6 +122,7 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
     case 'sermon': return c.op === 'next' || c.op === 'previous' ? { type: 'sermon', op: c.op } : null
     case 'ptz': { const p = parsePtzCommand(c.cmd); return p ? { type: 'ptz', cmd: p } : null }
     case 'vmix': return isVmixAction(c.action) ? { type: 'vmix', action: c.action } : null
+    case 'obs': { const o = parseObsCommand(c); return o ? { type: 'obs', ...o } : null }
     // `step` is the current name; `op` is what older phone pages sent. Both mean the same, and both come out as `step`.
     case 'zoom': { const z = c.step ?? c.op; return oneOf(z, ZOOM_STEPS) ? { type: 'zoom', step: z } : null }
     case 'item': return c.op === 'next' || c.op === 'previous' ? { type: 'item', op: c.op } : null
@@ -151,6 +154,7 @@ export interface RemoteState {
   access?: import('./remoteUsers').RemoteAccess // who is signed in and what they may do (added per phone by the server)
   camera: { configured: boolean; stream: CameraLayout; screen: CameraLayout; sources: { id: string; name: string }[]; active: string | null; ptz: boolean; presets: { name: string; slot: number }[] }
   vmix?: VmixState // round 58: vMix's program, preview, overlay, stream and recording, when CueDeck is linked to vMix
+  obs?: ObsState // round 59: OBS's scenes, Studio Mode, CueDeck's source, stream and recording, when CueDeck is linked to OBS
 }
 
 export interface RemoteStateInput {

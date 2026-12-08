@@ -35,6 +35,7 @@ import { systemFonts } from './systemFonts'
 import { isFontFileName } from '@shared/fonts'
 import { ViewerChat } from './viewerChat'
 import { VmixLink } from './vmix'
+import { ObsLink } from './obs'
 import { DmxOutput } from './dmxOutput'
 import { scheduleActions } from '@shared/streamSchedule'
 import { PexelsService } from './pexels'
@@ -316,6 +317,25 @@ app.whenReady().then(async () => {
   })
   vmix.apply()
   app.on('will-quit', () => vmix.dispose())
+  // Round 59: OBS over obs-websocket 5 (built into OBS 28+). The server password is kept encrypted like vMix's.
+  const obsPassword = new SecretStore(join(app.getPath('userData'), 'obs.key'), osCrypto)
+  await obsPassword.ready
+  const obs = new ObsLink({
+    settings: () => settings.get('obs'), password: () => obsPassword.get(),
+    pageUrl: () => {
+      if (!network?.serverRunning) return null
+      const s = settings.get('obs'); const key = settings.get('outputKey'); const info = network.info()
+      if (!settings.get('network').outputEnabled || !key) return null
+      const local = s.host === '127.0.0.1' || s.host === 'localhost'
+      return local ? `http://127.0.0.1:${info.port}/output?key=${key}` : info.outputUrls[0] ?? null
+    },
+    size: () => ({ width: settings.get('outputWidth'), height: settings.get('outputHeight') }),
+    allowStream: () => settings.get('network').allowStream === true,
+    emit: (st) => windows.sendOperator('obs:state', st),
+    log: (level, message) => log(level, message)
+  })
+  obs.apply()
+  app.on('will-quit', () => obs.dispose())
   const macros = new MacroRunner({
     settings, setSetting: (k, v) => { settings.set(k, v) }, live: engine, overlay,
     audio: (op, playlistId) => { audio.request(op === 'playPlaylist' ? { type: 'playPlaylist', playlistId: playlistId ?? '' } : { type: op }) },
@@ -323,6 +343,7 @@ app.whenReady().then(async () => {
     record: (op) => (op === 'start' ? startRecord() : stopRecord()),
     setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) },
     vmix: (action) => vmix.run(action),
+    obs: (c) => obs.run(c),
     dmx: (sceneId, fadeMs) => { try { dmx.run(sceneId, fadeMs) } catch (e) { log('warn', `A macro could not change the lights: ${(e as Error).message}`) } },
     onError: (message, e) => log('warn', message, e)
   })
@@ -339,7 +360,7 @@ app.whenReady().then(async () => {
   })
 
   network = new NetworkManager({
-    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
+    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
     media,
@@ -372,6 +393,7 @@ app.whenReady().then(async () => {
     if (key === 'viewerChat') viewerChat.apply()
     if (key === 'dmx') dmx.apply()
     if (key === 'vmix') vmix.apply()
+    if (key === 'obs') obs.apply()
     if (key === 'camera') network.pushOutput() // the stream and recording follow the camera scene
     if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream'))); network.pushOutput() } // round 55: the stream mixer
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
@@ -381,7 +403,7 @@ app.whenReady().then(async () => {
   app.on('before-quit', () => { streamController.dispose(); recorder.dispose(); void network.dispose() })
 
   registerIpc(engine, settings, windows, db, {
-    license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
+    license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() }
   })

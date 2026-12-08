@@ -6,6 +6,9 @@
  */
 import { isMotionId } from './motionLoops'
 import { isFontName } from './format'
+import { COUNTDOWN_FX } from './countdownFx'
+import { countdownDesign, isDesignLook, type DesignLook } from './countdownDesigns'
+import type { CountdownAnimation } from './types'
 
 export type CdElementKind = 'text' | 'timer' | 'shape' | 'progress'
 /** How the timer box writes the time. */
@@ -18,6 +21,17 @@ export const CD_TIMER_FORMATS: { id: CdTimerFormat; label: string; sample: strin
   { id: 'seconds', label: 'Seconds only (59)', sample: '59' },
   { id: 'words', label: 'In words (4 min 59 sec)', sample: '4 min 59 sec' }
 ]
+
+/** Round 60: how a box comes onto the screen when the countdown appears. */
+export type CdEnter = 'none' | 'fade' | 'up' | 'down' | 'left' | 'right' | 'zoom' | 'pop' | 'blur' | 'flip'
+export const CD_ENTERS: { id: CdEnter; name: string }[] = [
+  { id: 'none', name: 'None (already there)' }, { id: 'fade', name: 'Fade in' }, { id: 'up', name: 'Rise up' }, { id: 'down', name: 'Drop down' },
+  { id: 'left', name: 'Slide from the left' }, { id: 'right', name: 'Slide from the right' }, { id: 'zoom', name: 'Zoom in' }, { id: 'pop', name: 'Pop' },
+  { id: 'blur', name: 'Come into focus' }, { id: 'flip', name: 'Flip in' }
+]
+/** Animations a box can have while it is on screen: the countdown's own list (Progress ring is a box of its own here). */
+export const CD_ANIMS = COUNTDOWN_FX.filter((f) => f.id !== 'ring')
+export const CD_ENTER_IDS = CD_ENTERS.map((e) => e.id)
 
 export interface CdElement {
   id: string
@@ -60,10 +74,25 @@ export interface CdElement {
   hidden?: boolean
   /** Shown only while counting, only at zero, or always. */
   when?: 'always' | 'running' | 'ended'
+  /**
+   * Round 61: shown only while the time left is within this window (seconds; `from` is the larger number, `to` the smaller), e.g.
+   * "Grab a coffee" from 10:00 to 2:00 and "Please take your seats" from 2:00 to 0:00. Either end may be left out.
+   */
+  leftFrom?: number
+  leftTo?: number
+  /** Round 60: how the box comes in (and after how many seconds), and how it moves while shown. */
+  enter?: CdEnter
+  enterDelay?: number // 0–10 s
+  enterDuration?: number // 0.2–4 s
+  anim?: CountdownAnimation
+  /** Timer boxes: in the last ten seconds the time turns `alertColor` and beats. */
+  alert?: boolean
+  alertColor?: string
 }
 
 export interface CdBackground {
-  kind: 'color' | 'gradient' | 'image' | 'motion' | 'none'
+  /** Round 60: 'builtin' draws one of the 12 built-in animated designs (with its own digits), and the boxes go over it. */
+  kind: 'color' | 'gradient' | 'image' | 'motion' | 'none' | 'builtin'
   color: string
   color2: string
   angle: number
@@ -71,6 +100,10 @@ export interface CdBackground {
   assetKind?: 'image' | 'video'
   motion: string | null
   dim: number // 0–80
+  /** Round 60, 'builtin': which design, its colours and words changed, and whether its own digits are hidden (for a timer box of your own). */
+  builtin?: string | null
+  look?: DesignLook
+  hideDigits?: boolean
 }
 
 export interface CustomCountdownDesign {
@@ -108,13 +141,21 @@ export function isCdElement(x: unknown): x is CdElement {
     typeof e.shadow === 'boolean' && num(e.outline, 0, 30) && typeof e.outlineColor === 'string' && HEX.test(e.outlineColor) && num(e.opacity, 0, 100) && num(e.rotation, -180, 180) &&
     (e.fill === null || (typeof e.fill === 'string' && HEX.test(e.fill))) && num(e.fillOpacity, 0, 100) && num(e.radius, 0, 50) && num(e.border, 0, 20) && typeof e.borderColor === 'string' && HEX.test(e.borderColor) &&
     ['bar', 'ring', 'rect', 'ellipse'].includes(e.style as string) && typeof e.trackColor === 'string' && HEX.test(e.trackColor) &&
-    (e.hidden === undefined || typeof e.hidden === 'boolean') && (e.when === undefined || ['always', 'running', 'ended'].includes(e.when as string))
+    (e.hidden === undefined || typeof e.hidden === 'boolean') && (e.when === undefined || ['always', 'running', 'ended'].includes(e.when as string)) &&
+    (e.enter === undefined || CD_ENTER_IDS.includes(e.enter as CdEnter)) && (e.enterDelay === undefined || num(e.enterDelay, 0, 10)) &&
+    (e.enterDuration === undefined || num(e.enterDuration, 0.2, 4)) && (e.anim === undefined || CD_ANIMS.some((a) => a.id === e.anim)) &&
+    (e.alert === undefined || typeof e.alert === 'boolean') && (e.alertColor === undefined || (typeof e.alertColor === 'string' && HEX.test(e.alertColor))) &&
+    (e.leftFrom === undefined || num(e.leftFrom, 0, 360_000)) && (e.leftTo === undefined || num(e.leftTo, 0, 360_000)) &&
+    (e.leftFrom === undefined || e.leftTo === undefined || (e.leftFrom as number) > (e.leftTo as number))
 }
 
 export function isCdBackground(x: unknown): x is CdBackground {
   if (typeof x !== 'object' || x === null) return false
   const b = x as Record<string, unknown>
-  return ['color', 'gradient', 'image', 'motion', 'none'].includes(b.kind as string) && typeof b.color === 'string' && HEX.test(b.color) && typeof b.color2 === 'string' && HEX.test(b.color2) &&
+  if (b.kind === 'builtin' && !countdownDesign(b.builtin)) return false
+  return ['color', 'gradient', 'image', 'motion', 'none', 'builtin'].includes(b.kind as string) &&
+    (b.builtin === undefined || b.builtin === null || countdownDesign(b.builtin) !== undefined) && (b.look === undefined || isDesignLook(b.look)) &&
+    (b.hideDigits === undefined || typeof b.hideDigits === 'boolean') && typeof b.color === 'string' && HEX.test(b.color) && typeof b.color2 === 'string' && HEX.test(b.color2) &&
     num(b.angle, 0, 360) && (b.assetId === null || (typeof b.assetId === 'number' && Number.isInteger(b.assetId) && b.assetId > 0)) &&
     (b.assetKind === undefined || b.assetKind === 'image' || b.assetKind === 'video') && (b.motion === null || isMotionId(b.motion)) && num(b.dim, 0, 80)
 }
@@ -160,8 +201,39 @@ export function timerBoxText(e: Pick<CdElement, 'text' | 'format'>, time: string
   return e.text.trim() ? `${e.text.trim()} ${time}` : time
 }
 
-/** Whether a box is drawn now. */
-export const cdVisible = (e: Pick<CdElement, 'hidden' | 'when'>, ended: boolean): boolean => !e.hidden && (e.when === 'ended' ? ended : e.when === 'running' ? !ended : true)
+/**
+ * Whether a box is drawn now. `secLeft` is the time on screen in seconds (rounded up, as the timer shows it), or null when there is
+ * no countdown time (the clock showing the time of day): then the window does not apply and the box shows.
+ */
+export function cdVisible(e: Pick<CdElement, 'hidden' | 'when' | 'leftFrom' | 'leftTo'>, ended: boolean, secLeft: number | null = null): boolean {
+  if (e.hidden) return false
+  if (e.when === 'ended' ? !ended : e.when === 'running' ? ended : false) return false
+  if (secLeft === null || ended) return true
+  if (e.leftFrom !== undefined && secLeft > e.leftFrom) return false
+  if (e.leftTo !== undefined && secLeft <= e.leftTo) return false
+  return true
+}
+
+/** What the designer accepts for a time left: "10:00", "10" (minutes), "1:30" or "90s" → seconds; empty → no end; anything else → NaN. */
+export function parseTimeLeft(v: string): number | undefined {
+  const t = v.trim()
+  if (!t) return undefined
+  let m = t.match(/^(\d{1,4}):([0-5]?\d)$/)
+  if (m) return Number(m[1]) * 60 + Number(m[2])
+  m = t.match(/^(\d{1,4})\s*s$/i)
+  if (m) return Number(m[1])
+  m = t.match(/^(\d{1,4})$/)
+  return m ? Number(m[1]) * 60 : NaN
+}
+
+/** "10:00 → 2:00 left", for the layer list. */
+export function cdWindowLabel(e: Pick<CdElement, 'leftFrom' | 'leftTo'>): string | null {
+  if (e.leftFrom === undefined && e.leftTo === undefined) return null
+  const t = (s: number) => cdTimeText(s * 1000, 'auto')
+  if (e.leftTo === undefined) return `from ${t(e.leftFrom as number)} left`
+  if (e.leftFrom === undefined) return `under ${t(e.leftTo)} left`
+  return `${t(e.leftFrom)} → ${t(e.leftTo)} left`
+}
 
 // ---------------------------------------------------------------- new boxes and designs
 
@@ -241,6 +313,15 @@ export const STARTER_DESIGNS: CustomCountdownDesign[] = [
     ]
   },
   {
+    id: 'starter-changing', name: 'Changing message', endText: 'Welcome', updatedAt: 0, background: { kind: 'gradient', color: '#1c1206', color2: '#9a3412', angle: 150, assetId: null, motion: null, dim: 30 },
+    elements: [
+      newElement('text', { id: 'early', name: 'Early message', text: 'Grab a coffee and say hello', y: 20, h: 12, size: 5.5, color: '#fed7aa', leftTo: 120, enter: 'fade', enterDuration: 1.2 }),
+      newElement('text', { id: 'late', name: 'Last two minutes', text: 'Please take your seats', y: 20, h: 12, size: 5.5, bold: true, leftFrom: 120, enter: 'up', enterDuration: 1 }),
+      newElement('timer', { id: 'time', name: 'Timer', y: 34, h: 30, size: 22, format: 'mm:ss', alert: true, alertColor: '#fb923c' }),
+      newElement('progress', { id: 'bar', name: 'Progress bar', y: 72, h: 1.4, color: '#fb923c', trackColor: '#ffffff' })
+    ]
+  },
+  {
     id: 'starter-ring', name: 'Ring', endText: 'Welcome', updatedAt: 0, background: { kind: 'color', color: '#060a18', color2: '#060a18', angle: 0, assetId: null, motion: null, dim: 0 },
     elements: [
       newElement('progress', { id: 'ring', name: 'Ring', x: 34.2, y: 20, w: 31.6, h: 56.2, style: 'ring', color: '#ff1744', trackColor: '#ffffff', border: 12 }),
@@ -268,3 +349,35 @@ export function alignOnScreen(e: Pick<CdElement, 'x' | 'y' | 'w' | 'h'>, where: 
     case 'bottom': return { x: e.x, y: 100 - e.h }
   }
 }
+
+// ---------------------------------------------------------------- Round 60: built-in designs as a starting point, and animation timing
+
+/**
+ * A design of your own made from a built-in one: the built-in design (with the colours and words already changed on the countdown)
+ * is the background, ready for text boxes on top. Its own digits stay, so nothing else is needed for it to count.
+ */
+export function designFromBuiltin(builtinId: string, look?: DesignLook, name?: string): CustomCountdownDesign | null {
+  const b = countdownDesign(builtinId)
+  if (!b) return null
+  return {
+    id: cdUid('cd'), name: (name ?? `${b.name} (mine)`).slice(0, 60), endText: 'Welcome', updatedAt: Date.now(),
+    background: { ...DEFAULT_CD_BACKGROUND, kind: 'builtin', builtin: b.id, look: look ? structuredClone(look) : undefined, hideDigits: false, dim: 0 },
+    elements: []
+  }
+}
+
+/** Whether a timer box shows its last-ten-seconds alert now. */
+export const cdAlertOn = (e: Pick<CdElement, 'kind' | 'alert'>, ms: number, ended: boolean): boolean => e.kind === 'timer' && !!e.alert && !ended && ms > 0 && ms <= 10_000
+
+/** Keyframes for the ways a box comes in. Each starts from its own place and ends where the box is. */
+export const CD_ENTER_CSS = `
+@keyframes cde-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cde-up { from { opacity: 0; transform: translateY(18%); } to { opacity: 1; transform: none; } }
+@keyframes cde-down { from { opacity: 0; transform: translateY(-18%); } to { opacity: 1; transform: none; } }
+@keyframes cde-left { from { opacity: 0; transform: translateX(-12%); } to { opacity: 1; transform: none; } }
+@keyframes cde-right { from { opacity: 0; transform: translateX(12%); } to { opacity: 1; transform: none; } }
+@keyframes cde-zoom { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes cde-pop { 0% { opacity: 0; transform: scale(.5); } 60% { opacity: 1; transform: scale(1.08); } 100% { transform: none; } }
+@keyframes cde-blur { from { opacity: 0; filter: blur(12px); } to { opacity: 1; filter: none; } }
+@keyframes cde-flip { from { opacity: 0; transform: perspective(800px) rotateX(-80deg); } to { opacity: 1; transform: none; } }
+`

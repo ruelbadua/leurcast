@@ -1,6 +1,6 @@
 # What CueDeck does not have yet (checked against the code)
 
-_Last reviewed in Round 58 (December 2026)._
+_Last reviewed in Round 59 (December 2026)._
 
 This was checked by searching the source, not from memory. "Absent" means nothing in the code does it.
 
@@ -47,11 +47,28 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 22. ~~Names for the screens.~~ Done (own names in the editors, the top bar and, with Identify, on the screen itself).
 23. ~~vMix control.~~ Done over vMix's Web API (add CueDeck as an input; overlay, cut, fade, fade to black, stream and recording from the app, phone, macros and the Control API). Written from vMix's published API without a real vMix here: try it with `docs/hardware-checklist.md` before relying on it. **OBS control** (OBS WebSocket: switch scenes, start OBS's stream) is still absent; OBS takes CueDeck as a Browser source only.
 
-## Next candidates (Round 58 review)
-- Try vMix control against a real vMix (Web Controller on, with and without a password) and note the vMix version.
-- OBS WebSocket control, to match vMix (scenes, the CueDeck source on or off, OBS's stream and recording).
-- vMix and OBS buttons in the Companion module.
-- Owner steps: ask Bitfocus for the module repository, push it and submit v1.0.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+**Switchers (Round 59)**
+24. ~~OBS control.~~ Done over obs-websocket 5 (OBS 28+): scenes, Studio Mode preview and transition, the CueDeck source on/off, add CueDeck to a scene, OBS's stream and recording, from the app, phone, macros and the Control API. Tested against a stand-in that follows the published protocol, not a real OBS.
+25. ~~vMix and OBS in the Companion module.~~ Done (actions, feedbacks, variables and presets that appear once CueDeck is linked; `companion-module-check` passes).
+
+**Countdowns and OBS (Round 60)**
+26. ~~Animation in the Countdown designer.~~ Done (per box: an entrance with delay and length, a loop or per-second movement, a last-ten-seconds alert for timer boxes; Replay and Last seconds in the preview).
+27. ~~Customising the built-in countdowns.~~ Done (a built-in design, with its animation, colours and words, as the background of a design of your own: more text boxes, shapes, progress, darkening, its digits hidden for a timer box of your own).
+28. ~~OBS events.~~ Done (CueDeck subscribes to scene, input, output, scene item and Studio Mode events and reads OBS at once; the regular read is now every 5 s as a safety net). The event names and subscription bits are from memory of obs-websocket 5, like the rest of the OBS protocol: check them against a real OBS.
+
+**Countdowns (Round 61)**
+29. ~~Words that change during the countdown.~~ Done (each box can show for a window of time left; a "Changing message" starter).
+30. ~~Sharing countdown designs.~~ Done (`.cdcountdown` files with the background picture or video inside, up to 40 MB; checked on import like settings, with new ids; motion loops made on one computer and missing fonts fall back, with a note).
+
+**Round 62**
+31. ~~Motion backgrounds in exported countdown designs.~~ Done (an own motion design travels inside the `.cdcountdown` file, and so does an imported SVG or GIF loop, up to 40 MB, added to the media library on import; a built-in base needs nothing).
+32. ~~Companion v1.1.0 prepared.~~ Done (version 1.1.0 with the vMix/OBS buttons, built and checked; `cuedeck-module-repo-1.1.0.zip` holds tags v1.0.0 and v1.1.0). Submitting it is an owner step, after v1.0.0 is approved.
+
+## Next candidates (Round 62 review)
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment.
+- Countdown designs: export several designs at once as one pack, and let a font file travel with a design when its licence allows (today fonts travel by name only).
+- Imported video loops (and loop files over 40 MB) in countdown designs: let them travel too, perhaps shrunk on export.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
 - Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
 - Elvanto import once its API can be checked against a real account.
 - NDI output (needs the proprietary NDI SDK, excluded for now).

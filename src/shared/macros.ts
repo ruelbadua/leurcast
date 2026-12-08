@@ -1,6 +1,7 @@
 import { isTransitionType } from './animation'
 import { isCameraLayout, isCameraSourceId, isCameraTarget, layoutLabel, type CameraLayout, type CameraTarget } from './camera'
 import { isVmixAction, VMIX_ACTIONS, type VmixAction } from './vmix'
+import { OBS_ACTIONS, parseObsCommand, type ObsAction } from './obs'
 import type { MessageDef, OverlayCommand, PropDef, TransitionType } from './types'
 
 export type Toggle = 'on' | 'off' | 'toggle'
@@ -25,6 +26,7 @@ export type MacroAction =
   | { type: 'delay'; ms: number }
   | { type: 'dmx'; sceneId: string; fadeMs: number } // round 56: a lighting scene (or '__blackout')
   | { type: 'vmix'; action: VmixAction } // round 58: a vMix function (overlay, cut, fade, stream…)
+  | { type: 'obs'; action: ObsAction; scene?: string } // round 59: an OBS scene, CueDeck's source, transition, stream…
 
 export interface Macro { id: string; name: string; color: string; actions: MacroAction[] }
 
@@ -78,6 +80,7 @@ export function isMacroAction(x: unknown): x is MacroAction {
     case 'delay': return typeof a.ms === 'number' && Number.isInteger(a.ms) && a.ms >= 0 && a.ms <= MAX_DELAY_MS
     case 'dmx': return typeof a.sceneId === 'string' && /^[a-z0-9_-]{1,40}$/.test(a.sceneId) && typeof a.fadeMs === 'number' && Number.isInteger(a.fadeMs) && a.fadeMs >= 0 && a.fadeMs <= 30_000
     case 'vmix': return isVmixAction(a.action)
+    case 'obs': return parseObsCommand(a) !== null
     default: return false
   }
 }
@@ -134,6 +137,7 @@ export type Effect =
   | { kind: 'cameraPosition'; slot: number }
   | { kind: 'dmx'; sceneId: string; fadeMs: number }
   | { kind: 'vmix'; action: VmixAction }
+  | { kind: 'obs'; action: ObsAction; scene?: string }
 export interface PlannedStep { atMs: number; effect: Effect }
 
 export interface PlanContext {
@@ -214,6 +218,7 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
         push({ kind: 'setting', key: 'stageLayoutId', value: a.layoutId })
         break
       case 'vmix': push({ kind: 'vmix', action: a.action }); break
+      case 'obs': push({ kind: 'obs', action: a.action, ...(a.scene ? { scene: a.scene } : {}) }); break
       case 'dmx':
         if (a.sceneId !== '__blackout' && ctx.dmxSceneIds && !ctx.dmxSceneIds.has(a.sceneId)) { skip('A lighting scene'); break }
         push({ kind: 'dmx', sceneId: a.sceneId, fadeMs: a.fadeMs })
@@ -248,6 +253,7 @@ export const describeAction = (a: MacroAction, names: { timers?: Record<string, 
     case 'transition': return `Transition: ${a.transition}${a.ms === null ? '' : ` (${a.ms} ms)`}`
     case 'delay': return `Wait ${(a.ms / 1000).toFixed(a.ms % 1000 === 0 ? 0 : 1)} s`
     case 'vmix': return `vMix: ${VMIX_ACTIONS.find((x) => x.id === a.action)?.label ?? a.action}`
+    case 'obs': return `OBS: ${OBS_ACTIONS.find((x) => x.id === a.action)?.label ?? a.action}${a.scene ? ` “${a.scene}”` : ''}`
     case 'dmx': return `${a.sceneId === '__blackout' ? 'Lights: blackout' : `Lights: “${n(names.scenes, a.sceneId)}”`}${a.fadeMs ? ` (fade ${(a.fadeMs / 1000).toFixed(a.fadeMs % 1000 === 0 ? 0 : 1)} s)` : ''}`
   }
 }

@@ -22,6 +22,35 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Countdown designs share their motion backgrounds',
+    items: [
+      'An exported countdown design now takes its motion background with it: your own motion design (colours, speed, effects) and an imported SVG or GIF loop are added on the other computer, instead of falling back to a gradient.',
+      'The Stream Deck (Companion) module is ready as version 1.1.0 with the vMix and OBS buttons.'
+    ]
+  },
+  {
+    title: 'Countdown words that change, and designs you can share',
+    items: [
+      'A box in the Countdown designer can show for part of the countdown only, such as “Grab a coffee” until 2:00 and “Please take your seats” after it, with its entrance as it appears. Try the new Changing message starter.',
+      'Export a countdown design to a file, picture included, and import it on another computer or at another church.'
+    ]
+  },
+  {
+    title: 'Animated countdown designs, and built-in countdowns made your own',
+    items: [
+      'Countdown designer: every box can come in with an animation (fade, rise, slide, zoom, pop, focus, flip) after a delay you choose, and move while it is shown (glow, pulse, flip on each second, float…). A timer box can turn red and beat in the last ten seconds. Replay and Last seconds show it in the preview.',
+      'Built-in countdowns can now be customised: press Customise in the designer on any built-in design to add your own text boxes, shapes and progress bar over it, change its colours and words, darken it, or hide its digits for a timer box of your own. Add text box sits right above the preview.',
+      'OBS control follows OBS’s own events, so a scene switched in OBS lights up in CueDeck and on the Stream Deck at once.'
+    ]
+  },
+  {
+    title: 'OBS control, vMix and OBS on Stream Deck',
+    items: [
+      'OBS control (OBS 28 or later, over its WebSocket server): switch scenes, use Studio Mode’s preview and transition, show or hide CueDeck’s source over the camera, add CueDeck to a scene in one click, and start OBS’s stream and recording, from the Network tab, the phone remote, macros and the Control API.',
+      'The Stream Deck (Companion) module gets vMix and OBS buttons that light up: CueDeck overlay, cut, fade, fade to black, OBS scenes (red on program, green in preview), the CueDeck source, and their stream and recording.'
+    ]
+  },
+  {
     title: 'Countdown designer, screen names, new screen editors, vMix control',
     items: [
       'Countdown designer (Pro): make your own countdown designs or start from five starters. Add text, timer, shape and progress boxes and set their font, size, colour, style, alignment and position; timers show the time in six formats with your own words around it.',

@@ -1,4 +1,5 @@
 import { isVmixStreamAction } from './vmix'
+import { isObsStreamAction } from './obs'
 import type { RemoteCommand } from './remote'
 
 /**
@@ -73,6 +74,7 @@ export function commandPermission(cmd: RemoteCommand): RemotePermission {
     case 'camera': case 'cameraSource': case 'ptz': return 'camera'
     case 'stream': case 'record': return 'stream'
     case 'vmix': return isVmixStreamAction(cmd.action) ? 'stream' : 'camera' // vMix's stream/recording like CueDeck's; the rest is camera switching
+    case 'obs': return isObsStreamAction(cmd.action) ? 'stream' : 'camera' // the same for OBS
     case 'stageLayout': return 'stage'
   }
 }

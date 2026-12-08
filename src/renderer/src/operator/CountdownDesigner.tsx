@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import {
   AlignCenter, AlignHorizontalJustifyCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, ArrowDown, ArrowUp, Bold, Check, Circle, Copy, Eye, EyeOff,
-  Hourglass, Italic, Pause, Play, Plus, RectangleHorizontal, Trash2, Type, Underline, CaseUpper, Timer, Square, LoaderCircle, Wand2
+  Hourglass, Italic, Pause, Play, Plus, Download, Upload, RectangleHorizontal, Trash2, Type, Underline, CaseUpper, Timer, Square, LoaderCircle, Wand2, RotateCcw, Sparkles, AlarmClock
 } from 'lucide-react'
 import {
-  alignOnScreen, CD_TIMER_FORMATS, clampElementBox, copyDesign, CUSTOM_PREFIX, MAX_CUSTOM_DESIGNS, MAX_ELEMENTS, newDesign, newElement, STARTER_DESIGNS,
+  alignOnScreen, cdWindowLabel, parseTimeLeft, CD_ANIMS, CD_ENTERS, CD_TIMER_FORMATS, clampElementBox, copyDesign, CUSTOM_PREFIX, designFromBuiltin, MAX_CUSTOM_DESIGNS, MAX_ELEMENTS, newDesign, newElement, STARTER_DESIGNS,
   type CdBackground, type CdElement, type CdElementKind, type CustomCountdownDesign
 } from '@shared/countdownCustom'
+import { COUNTDOWN_DESIGNS, countdownDesign, type DesignLook } from '@shared/countdownDesigns'
+import { designThumbUrl } from '../components/CountdownDesign'
 import { Stage } from '../components/OutputView'
 import { CustomCountdownView } from '../components/CountdownView'
 import { useNow } from '../components/OverlayLayer'
@@ -22,8 +24,11 @@ import { confirmAsk } from './confirm'
 /** Which design the designer opens on (null: the first one, or a new one when there is none). */
 export const useDesignerTarget = create<{ id: string | null; set: (id: string | null) => void }>((set) => ({ id: null, set: (id) => set({ id }) }))
 
-/** Opens the Countdown designer on a design (Pro: part of "All countdown designs"). With `fromStarter`, a copy of that ready-made design is made first. */
-export async function openCountdownDesigner(id: string | null, fromStarter?: CustomCountdownDesign): Promise<void> {
+/**
+ * Opens the Countdown designer on a design (Pro: part of "All countdown designs"). With `fromStarter`, a copy of that ready-made design
+ * is made first; with `useIt`, the countdown starts using that copy straight away (Round 60: "Customise" on a built-in design).
+ */
+export async function openCountdownDesigner(id: string | null, fromStarter?: CustomCountdownDesign, useIt = false): Promise<void> {
   if (!(await requireFeature('countdownDesigns'))) return
   const op = useOperator.getState()
   const list = op.settings.countdownDesigns ?? []
@@ -31,6 +36,7 @@ export async function openCountdownDesigner(id: string | null, fromStarter?: Cus
     if (list.length >= MAX_CUSTOM_DESIGNS) { op.setNotice(`There can be up to ${MAX_CUSTOM_DESIGNS} countdown designs. Delete one first.`); return }
     const d = fromStarter ? copyDesign(fromStarter, fromStarter.name) : copyDesign(STARTER_DESIGNS[0], 'My countdown')
     await op.saveSetting('countdownDesigns', [...list, d])
+    if (useIt) await op.saveSetting('countdown', { ...useOperator.getState().settings.countdown, design: `${CUSTOM_PREFIX}${d.id}` })
     id = d.id
   }
   useDesignerTarget.getState().set(id ?? list[0]?.id ?? null)
@@ -88,6 +94,8 @@ export function CountdownDesigner() {
   const [atZero, setAtZero] = useState(false)
   const [playing, setPlaying] = useState<{ from: number; at: number } | null>(null)
   const now = useNow(playing ? 200 : 1000)
+  // Round 60: entrances play when the countdown appears; "Replay" draws the preview again to watch them.
+  const [replay, setReplay] = useState(0)
   useEffect(() => { if (!drag.current) setWork(saved) }, [saved])
 
   const inUse = settings.countdown.design === (work ? `${CUSTOM_PREFIX}${work.id}` : '')
@@ -123,9 +131,10 @@ export function CountdownDesigner() {
     const n = [...work.elements]; [n[i], n[j]] = [n[j], n[i]]; update({ elements: n })
   }
 
-  const newOne = async (from?: CustomCountdownDesign): Promise<void> => {
+  const fromBuiltin = (builtinId: string): void => { const d = designFromBuiltin(builtinId); if (d) void newOne(d, d.name) }
+  const newOne = async (from?: CustomCountdownDesign, keepName?: string): Promise<void> => {
     if (designs.length >= MAX_CUSTOM_DESIGNS) { useOperator.getState().setNotice(`There can be up to ${MAX_CUSTOM_DESIGNS} countdown designs.`); return }
-    const d = from ? copyDesign(from, from.id.startsWith('starter-') ? from.name : `${from.name} copy`) : newDesign(`Countdown ${designs.length + 1}`)
+    const d = from ? copyDesign(from, keepName ?? (from.id.startsWith('starter-') ? from.name : `${from.name} copy`)) : newDesign(`Countdown ${designs.length + 1}`)
     await saveSetting('countdownDesigns', [...designs, d]); setTarget(d.id); setSelId(null)
   }
   const deleteDesign = async (): Promise<void> => {
@@ -133,6 +142,33 @@ export function CountdownDesigner() {
     if (inUse) await saveSetting('countdown', { ...settings.countdown, design: null })
     const rest = designs.filter((d) => d.id !== work.id)
     await saveSetting('countdownDesigns', rest); setTarget(rest[0]?.id ?? null); setSelId(null)
+  }
+  // Round 61: sharing designs as files (with their background picture or video inside).
+  const exportDesign = async (): Promise<void> => {
+    if (!work) return
+    try {
+      const r = await window.api.countdownFile.export(work)
+      if (r) useOperator.getState().setNotice(`Saved “${work.name}” to ${r.location}${r.note ? ` ${r.note}` : ''}`)
+    } catch (e) { useOperator.getState().setNotice((e as Error).message) }
+  }
+  const importDesign = async (): Promise<void> => {
+    try {
+      const r = await window.api.countdownFile.import()
+      if (!r) return
+      const list = useOperator.getState().settings.countdownDesigns ?? []
+      if (list.length >= MAX_CUSTOM_DESIGNS) { useOperator.getState().setNotice(`There can be up to ${MAX_CUSTOM_DESIGNS} countdown designs. Delete one first.`); return }
+      const md = r.motionDesign
+      if (md) {
+        // Round 62: the design's own motion background comes with it (one already here with the same look is reused).
+        const mine = useOperator.getState().settings.motionDesigns ?? []
+        const look = (m: typeof md): string => JSON.stringify({ ...m, id: '', name: '' })
+        const existing = mine.find((m) => look(m) === look(md))
+        if (existing) r.design.background.motion = existing.id
+        else await saveSetting('motionDesigns', [...mine, md])
+      }
+      await saveSetting('countdownDesigns', [...list, r.design]); setTarget(r.design.id); setSelId(null)
+      useOperator.getState().setNotice([`Imported “${r.design.name}”.`, ...r.notes].join(' '))
+    } catch (e) { useOperator.getState().setNotice((e as Error).message) }
   }
   const use = (): void => { if (work) void saveSetting('countdown', { ...settings.countdown, design: `${CUSTOM_PREFIX}${work.id}` }) }
 
@@ -175,6 +211,7 @@ export function CountdownDesigner() {
   const ms = atZero ? 0 : playing ? Math.max(0, playing.from - (now - playing.at)) : previewSec * 1000
   const ended = atZero || (playing !== null && ms <= 0)
   const fraction = Math.max(0, Math.min(1, ms / Math.max(1000, previewSec * 1000)))
+  const builtinClock = { lengthSec: previewSec, secLeft: ms / 1000, elapsedSec: atZero ? previewSec + 1 : previewSec - ms / 1000, running: playing !== null && ms > 0 }
   const picked = work?.background.assetId != null ? library.find((a) => a.id === work.background.assetId) : undefined
   const close = (): void => setDialog('editCountdown')
 
@@ -198,13 +235,28 @@ export function CountdownDesigner() {
             ))}
           </ul>
           {work && <div className="flex gap-1.5"><button className={ed.btn} onClick={() => void newOne(work)}><Copy size={13} /> Duplicate</button><button className={`${ed.btn} hover:border-live`} onClick={() => void deleteDesign()}><Trash2 size={13} /> Delete</button></div>}
+          <div className="flex gap-1.5">
+            {work && <button className={ed.btn} onClick={() => void exportDesign()} title="Save this design as a file to share with another CueDeck" data-export-design><Upload size={13} /> Export</button>}
+            <button className={ed.btn} onClick={() => void importDesign()} disabled={designs.length >= MAX_CUSTOM_DESIGNS} title="Add a design from a file another CueDeck saved" data-import-design><Download size={13} /> Import…</button>
+          </div>
         </Section>
         <Section title="Start from">
           <div className="grid grid-cols-2 gap-1.5">
             {STARTER_DESIGNS.map((s) => (
               <button key={s.id} onClick={() => void newOne(s)} title={`New design from “${s.name}”`} className="flex flex-col gap-1 rounded-lg border border-line bg-raised p-1 text-left text-[11px] text-muted hover:border-muted hover:text-ink">
-                <Stage w={W} h={H} className="rounded-md"><CustomCountdownView design={s} ms={299000} ended={false} clock={null} fraction={0.7} w={W} h={H} /></Stage>
+                <Stage w={W} h={H} className="rounded-md"><CustomCountdownView design={s} ms={299000} ended={false} clock={null} fraction={0.7} w={W} h={H} animate={false} /></Stage>
                 <span className="truncate px-0.5">{s.name}</span>
+              </button>
+            ))}
+          </div>
+        </Section>
+        <Section title="Start from a built-in design">
+          <p className="text-[11px] text-muted">Keep its animation and change its colours and words, add your own text boxes, or hide its digits and use a timer box of your own.</p>
+          <div className="grid grid-cols-3 gap-1.5" data-builtin-starters>
+            {COUNTDOWN_DESIGNS.map((d) => (
+              <button key={d.id} onClick={() => fromBuiltin(d.id)} title={`New design from the built-in “${d.name}”`} aria-label={`New design from the built-in ${d.name}`} className="flex flex-col gap-0.5 rounded-lg border border-line bg-raised p-1 text-left text-[10px] text-muted hover:border-muted hover:text-ink">
+                <img src={designThumbUrl(d.id)} alt="" loading="lazy" className="aspect-video w-full rounded bg-black object-cover" />
+                <span className="truncate px-0.5">{d.name}</span>
               </button>
             ))}
           </div>
@@ -220,7 +272,7 @@ export function CountdownDesigner() {
                 return (
                   <li key={e.id} className={`flex items-center gap-1 rounded-lg border px-1.5 py-1 ${e.id === selId ? 'border-preview bg-preview/10' : 'border-line bg-raised'}`}>
                     <button className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs text-ink" onClick={() => setSelId(e.id)} aria-label={`Select ${e.name}`}>
-                      <I size={13} aria-hidden className="shrink-0 text-preview" /><span className={`truncate ${e.hidden ? 'text-muted line-through' : ''}`}>{e.name}</span>
+                      <I size={13} aria-hidden className="shrink-0 text-preview" /><span className={`truncate ${e.hidden ? 'text-muted line-through' : ''}`}>{e.name}</span>{cdWindowLabel(e) && <span className="ml-auto shrink-0 rounded-sm bg-preview/15 px-1 text-[9px] text-preview" title="Shown only for part of the countdown">{cdWindowLabel(e)}</span>}
                     </button>
                     <button className="rounded-sm p-1 text-muted hover:text-ink" aria-label={e.hidden ? `Show ${e.name}` : `Hide ${e.name}`} onClick={() => patchEl(e.id, { hidden: !e.hidden })}>{e.hidden ? <EyeOff size={13} /> : <Eye size={13} />}</button>
                   </li>
@@ -253,11 +305,14 @@ export function CountdownDesigner() {
                 <input type="number" aria-label="Preview minutes" min={0} max={99} value={Math.floor(previewSec / 60)} onChange={(e) => setPreviewSec(Math.max(1, Math.min(99, Number(e.target.value)) * 60 + (previewSec % 60)))} className={`${ed.field} w-16 text-center`} />:
                 <input type="number" aria-label="Preview seconds" min={0} max={59} value={previewSec % 60} onChange={(e) => setPreviewSec(Math.max(1, Math.floor(previewSec / 60) * 60 + Math.min(59, Math.max(0, Number(e.target.value)))))} className={`${ed.field} w-16 text-center`} />
               </label>
-              <span className="ml-auto text-xs text-muted">{W}×{H}</span>
+              <button className={ed.btn} onClick={() => { setAtZero(false); setPlaying({ from: 12_000, at: Date.now() }) }} title="Play the last twelve seconds, to see the alert and the end" aria-label="Play the last seconds"><AlarmClock size={13} /> Last seconds</button>
+              <button className={ed.btn} onClick={() => setReplay((n) => n + 1)} title="Draw the preview again to watch the entrances" aria-label="Replay the entrances" data-replay><RotateCcw size={13} /> Replay</button>
+              <button className={`${ed.primary} ml-auto`} onClick={() => addEl('text')} aria-label="Add a text box" data-add-text><Type size={13} /> Add text box</button>
+              <span className="text-xs text-muted">{W}×{H}</span>
             </div>
             <div className="rounded-xl border border-line bg-[repeating-conic-gradient(#1b2230_0%_25%,#121822_0%_50%)] bg-[length:22px_22px] p-3">
               <div ref={area} aria-label="Countdown design canvas" tabIndex={0} className="relative select-none overflow-hidden rounded-lg shadow-pop outline-none" onPointerDown={() => setSelId(null)}>
-                <Stage w={W} h={H}><CustomCountdownView design={work} ms={ms} ended={ended} clock={null} fraction={fraction} w={W} h={H} still selected={selId} /></Stage>
+                <Stage w={W} h={H}><CustomCountdownView key={replay} design={work} ms={ms} ended={ended} clock={null} fraction={fraction} w={W} h={H} still selected={selId} builtinClock={builtinClock} entrances={replay > 0} /></Stage>
                 {guides.v && <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#ff4fd8]" />}
                 {guides.h && <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#ff4fd8]" />}
                 {work.elements.map((x) => {
@@ -291,12 +346,13 @@ export function CountdownDesigner() {
                 <p className="text-[11px] text-muted">When the countdown is set to keep counting past zero (overtime), the timer shows the time over instead.</p>
               </Section>
               <Section title="Background">
-                <div role="radiogroup" aria-label="Background type" className="grid grid-cols-5 gap-1 rounded-xl bg-base p-1">
-                  {([['color', 'Colour'], ['gradient', 'Gradient'], ['image', 'Picture'], ['motion', 'Motion'], ['none', 'None']] as const).map(([k, l]) => (
+                <div role="radiogroup" aria-label="Background type" className="grid grid-cols-3 gap-1 rounded-xl bg-base p-1">
+                  {([['builtin', 'Built-in design'], ['color', 'Colour'], ['gradient', 'Gradient'], ['image', 'Picture'], ['motion', 'Motion'], ['none', 'None']] as const).map(([k, l]) => (
                     <button key={k} role="radio" aria-checked={work.background.kind === k} className={`rounded-lg px-1 py-1.5 text-[11px] ${work.background.kind === k ? 'bg-preview font-semibold text-onaccent' : 'text-muted hover:text-ink'}`}
                       onClick={() => {
                         if (k === 'image') openPicker({ title: 'Choose a background', types: ['image', 'video'], onPick: (a) => setBg({ kind: 'image', assetId: a.id, assetKind: a.type === 'video' ? 'video' : 'image' }) })
                         else if (k === 'motion') setMotionOpen(true)
+                        else if (k === 'builtin') setBg({ kind: 'builtin', builtin: work.background.builtin ?? COUNTDOWN_DESIGNS[0].id })
                         else setBg({ kind: k })
                       }}>{l}</button>
                   ))}
@@ -305,7 +361,8 @@ export function CountdownDesigner() {
                 {work.background.kind === 'gradient' && <><ColorInput label="Second colour" value={work.background.color2} onChange={(v) => setBg({ color2: v })} /><Slider label="Direction" value={work.background.angle} min={0} max={360} step={15} unit="°" onChange={(v) => setBg({ angle: v })} /></>}
                 {work.background.kind === 'image' && <div className="flex items-center gap-2 text-xs text-muted"><span className="min-w-0 flex-1 truncate text-ink">{picked?.name ?? 'Picture or video'}</span><button className={ed.btn} onClick={() => openPicker({ title: 'Choose a background', types: ['image', 'video'], onPick: (a) => setBg({ kind: 'image', assetId: a.id, assetKind: a.type === 'video' ? 'video' : 'image' }) })}>Change…</button></div>}
                 {work.background.kind === 'motion' && work.background.motion && <div className="flex items-center gap-2"><MotionThumb id={work.background.motion} animate className="aspect-video w-20 rounded-md" /><button className={ed.btn} onClick={() => setMotionOpen(true)}>Change…</button></div>}
-                {(work.background.kind === 'image' || work.background.kind === 'motion') && <Slider label="Darken" value={work.background.dim} min={0} max={80} step={5} unit="%" onChange={(v) => setBg({ dim: v })} />}
+                {(work.background.kind === 'image' || work.background.kind === 'motion' || work.background.kind === 'builtin') && <Slider label="Darken" value={work.background.dim} min={0} max={80} step={5} unit="%" onChange={(v) => setBg({ dim: v })} />}
+                {work.background.kind === 'builtin' && <BuiltinBackground bg={work.background} set={setBg} />}
                 {work.background.kind === 'none' && <p className="text-[11px] text-muted">See-through: black on a projector, or over the camera in OBS and vMix.</p>}
               </Section>
               <p className="px-4 py-3 text-xs text-muted">Pick a box on the canvas or in Layers to change its words, font, size, colour, style, alignment and position.</p>
@@ -346,6 +403,7 @@ function ElementInspector({ el, patch, remove, dup, up, down }: { el: CdElement;
             <option value="always">Always</option><option value="running">Only while counting</option><option value="ended">Only at zero</option>
           </select>
         </label>
+        {el.when !== 'ended' && <TimeWindow el={el} patch={patch} />}
       </Section>
       {words && (
         <Section title="Text">
@@ -396,6 +454,28 @@ function ElementInspector({ el, patch, remove, dup, up, down }: { el: CdElement;
           {el.kind === 'shape' && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={el.shadow} onChange={(e) => patch({ shadow: e.target.checked })} /> Drop shadow</label>}
         </Section>
       )}
+      <Section title="Animation">
+        <label className={ed.label}>Comes in
+          <select className={ed.field} value={el.enter ?? 'none'} onChange={(e) => patch({ enter: e.target.value as CdElement['enter'] })} aria-label="Entrance">
+            {CD_ENTERS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+        {el.enter && el.enter !== 'none' && <>
+          <Slider label="Starts after" value={el.enterDelay ?? 0} min={0} max={10} step={0.1} unit=" s" onChange={(v) => patch({ enterDelay: v })} />
+          <Slider label="Takes" value={el.enterDuration ?? 0.8} min={0.2} max={4} step={0.1} unit=" s" onChange={(v) => patch({ enterDuration: v })} />
+        </>}
+        <label className={ed.label}>While shown
+          <select className={ed.field} value={el.anim ?? 'none'} onChange={(e) => patch({ anim: e.target.value as CdElement['anim'] })} aria-label="Animation while shown">
+            {CD_ANIMS.map((x) => <option key={x.id} value={x.id} title={x.hint}>{x.name}</option>)}
+          </select>
+        </label>
+        {el.anim && el.anim !== 'none' && <p className="text-[11px] text-muted">{CD_ANIMS.find((x) => x.id === el.anim)?.hint}</p>}
+        {el.kind === 'timer' && <>
+          <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={!!el.alert} onChange={(e) => patch({ alert: e.target.checked })} aria-label="Last ten seconds alert" /> In the last ten seconds, change colour and beat</label>
+          {el.alert && <ColorInput label="Alert colour" value={el.alertColor ?? '#ff4d4f'} onChange={(v) => patch({ alertColor: v })} />}
+        </>}
+        <p className="text-[11px] text-muted"><Sparkles size={11} className="mr-1 inline" aria-hidden />Entrances play when the countdown comes on screen. Here they play when you press Replay above the preview, so a box stays in view while you edit it.</p>
+      </Section>
       <Section title="Position and size">
         <div className="grid grid-cols-4 gap-2">
           <NumberField label="Left" value={el.x} min={0} max={100 - el.w} onChange={(v) => patch({ x: v })} />
@@ -412,5 +492,79 @@ function ElementInspector({ el, patch, remove, dup, up, down }: { el: CdElement;
         <Slider label="Opacity" value={el.opacity} min={0} max={100} step={5} unit="%" onChange={(v) => patch({ opacity: v })} />
       </Section>
     </>
+  )
+}
+
+/** Round 60: a built-in animated design under your own boxes: which one, its colours and words, and whether its digits show. */
+function BuiltinBackground({ bg, set }: { bg: CdBackground; set: (p: Partial<CdBackground>) => void }) {
+  const d = countdownDesign(bg.builtin)
+  const look: DesignLook = bg.look ?? {}
+  const setLook = (p: DesignLook): void => { const n = { ...look, ...p }; set({ look: n.colors || n.words ? n : undefined }) }
+  return (
+    <div className="flex flex-col gap-2" data-builtin-bg>
+      <div role="radiogroup" aria-label="Built-in design" className="grid grid-cols-3 gap-1">
+        {COUNTDOWN_DESIGNS.map((x) => (
+          <button key={x.id} role="radio" aria-checked={x.id === bg.builtin} aria-label={x.name} title={x.name} onClick={() => set({ builtin: x.id, look: undefined })}
+            className={`rounded-md border p-0.5 ${x.id === bg.builtin ? 'border-preview' : 'border-line hover:border-muted'}`}>
+            <img src={designThumbUrl(x.id)} alt="" loading="lazy" className="aspect-video w-full rounded-sm bg-black object-cover" />
+          </button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={!!bg.hideDigits} onChange={(e) => set({ hideDigits: e.target.checked })} aria-label="Hide the design's own digits" /> Hide its own digits (use a timer box instead)</label>
+      {d && (
+        <>
+          <div className="flex items-center"><span className="text-xs text-muted">Its colours</span>
+            {look.colors && <button className={`${ed.btn} ml-auto`} onClick={() => setLook({ colors: undefined })}><RotateCcw size={12} aria-hidden /> Original</button>}
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {d.colors.map((c, i) => (
+              <ColorInput key={c} label={`Colour ${i + 1}`} value={look.colors?.[c] ?? c} onChange={(v) => {
+                const colors = { ...look.colors }
+                if (v.toLowerCase() === c) delete colors[c]; else colors[c] = v.toLowerCase()
+                setLook({ colors: Object.keys(colors).length ? colors : undefined })
+              }} />
+            ))}
+          </div>
+          {d.words.length > 0 && <span className="text-xs text-muted">Its words (leave one empty to hide it)</span>}
+          {d.words.map((w, i) => (
+            <label key={i} className={ed.label}>{w}
+              <input className={ed.field} value={look.words?.[i] ?? w} maxLength={60} aria-label={`Built-in word ${w}`} onChange={(e) => {
+                const words = { ...look.words }
+                if (e.target.value === w) delete words[i]; else words[i] = e.target.value
+                setLook({ words: Object.keys(words).length ? words : undefined })
+              }} />
+            </label>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}
+
+const fmtLeft = (s: number | undefined): string => (s === undefined ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
+/** Round 61: show a box only for part of the countdown (time left between two times). */
+function TimeWindow({ el, patch }: { el: CdElement; patch: (p: Partial<CdElement>) => void }) {
+  const on = el.leftFrom !== undefined || el.leftTo !== undefined
+  const [from, setFrom] = useState(fmtLeft(el.leftFrom))
+  const [to, setTo] = useState(fmtLeft(el.leftTo))
+  const [err, setErr] = useState<string | null>(null)
+  const commit = (f: string, t: string): void => {
+    const a = parseTimeLeft(f), b = parseTimeLeft(t)
+    if (Number.isNaN(a) || Number.isNaN(b)) { setErr('Write the time left as minutes:seconds, like 2:00.'); return }
+    if (a !== undefined && b !== undefined && a <= b) { setErr('“From” is the earlier moment, so it has more time left than “until”.'); return }
+    setErr(null); patch({ leftFrom: a, leftTo: b })
+  }
+  return (
+    <div className="flex flex-col gap-1.5" data-time-window>
+      <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={on} aria-label="Only for part of the countdown"
+        onChange={(e) => { if (e.target.checked) { setFrom('5:00'); setTo('2:00'); patch({ leftFrom: 300, leftTo: 120 }) } else { setFrom(''); setTo(''); setErr(null); patch({ leftFrom: undefined, leftTo: undefined }) } }} /> Only for part of the countdown</label>
+      {on && <>
+        <div className="grid grid-cols-2 gap-2">
+          <label className={ed.label}>From (time left)<input className={`${ed.field} tabular-nums`} value={from} placeholder="the start" aria-label="Show from, time left" onChange={(e) => setFrom(e.target.value)} onBlur={() => commit(from, to)} /></label>
+          <label className={ed.label}>Until (time left)<input className={`${ed.field} tabular-nums`} value={to} placeholder="zero" aria-label="Show until, time left" onChange={(e) => setTo(e.target.value)} onBlur={() => commit(from, to)} /></label>
+        </div>
+        {err ? <p className="text-[11px] text-live" role="alert">{err}</p> : <p className="text-[11px] text-muted">For example “Grab a coffee” from the start until 2:00, then “Please take your seats” from 2:00. Leave a side empty for the start or zero. Its entrance plays when it appears.</p>}
+      </>}
+    </div>
   )
 }

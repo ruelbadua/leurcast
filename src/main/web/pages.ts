@@ -614,7 +614,7 @@ const REMOTE_CSS = `
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg,#0f1419);color:var(--text,#e8edf2);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--btn,#243040);padding:8px 10px;min-height:44px;touch-action:manipulation;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:active{filter:brightness(1.25);transform:scale(.98)}button:disabled{opacity:.4}
-button.on{background:#2f6f4f;color:#fff}button.warn{background:#7a2b2b;color:#fff}button.go{background:var(--accent,#2a5db0);color:#fff;font-weight:700}
+button.on{background:#2f6f4f;color:#fff}button.pre{box-shadow:inset 0 0 0 2px #2f6f4f}button.warn{background:#7a2b2b;color:#fff}button.go{background:var(--accent,#2a5db0);color:#fff;font-weight:700}
 input,select{font:inherit;font-size:16px;color:var(--text);background:var(--card,#171e27);border:1px solid var(--border,#243040);border-radius:10px;padding:9px 10px;width:100%;min-width:0}
 select{padding:8px 6px}
 h1{font-size:15px;margin:14px 0 8px;color:var(--head);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
@@ -854,7 +854,7 @@ function buildPtz(c){
 }
 
 // ---- Who may do what. A part this person may not use is hidden (the server refuses it anyway).
-var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera'};
+var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera'};
 var can=function(p){var a=state&&state.access;return !a||(a.permissions||[]).indexOf(p)>=0};
 function applyAccess(a){
   var p=(a&&a.permissions)||[];
@@ -991,7 +991,7 @@ function draw(s){
     var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
     $('zLabel').textContent=Math.round(zm.scale*100)+'%';
     $('zPad').hidden=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed;
-    drawAudio(s.audio);drawStream(s);drawVmix(s);
+    drawAudio(s.audio);drawStream(s);drawVmix(s);drawObs(s);
   }
   if(tab==='stage')drawStageView(s);
   if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
@@ -1042,6 +1042,22 @@ function drawVmix(s){
   if(s.stream.allowed){
     btn(v.streaming?'Stop vMix stream':'Start vMix stream',v.streaming?'warn':'',go(v.streaming?'stopStreaming':'startStreaming',v.streaming?'Stop the vMix stream?':'Start streaming in vMix?'),rec);
     btn(v.recording?'Stop vMix recording':'Start vMix recording',v.recording?'warn':'',go(v.recording?'stopRecording':'startRecording',v.recording?'Stop the vMix recording?':null),rec);
+  }
+}
+// Round 59: OBS, when the operator linked CueDeck to it: scenes, CueDeck's source, Studio Mode's transition (Camera permission);
+// OBS's stream and recording also need the stream switch.
+function drawObs(s){
+  var o=s.obs,box=$('obs'),sc=$('obsscenes'),rec=$('obsrec'),st=$('obsst');box.parentNode.hidden=!o;if(!o)return;
+  box.textContent='';sc.textContent='';rec.textContent='';
+  st.textContent=o.connected?('Program: '+(o.program||'-')+(o.studioMode?' · Preview: '+(o.preview||'-'):'')+(o.streaming?' · Streaming':'')+(o.recording?' · Recording':'')):(o.error||'Connecting to OBS…');
+  if(!o.connected)return;
+  var go=function(a,scene,ask){return function(){if(ask&&!confirm(ask))return;var c={type:'obs',action:a};if(scene)c.scene=scene;send(c)}};
+  if(o.inScene)btn('CueDeck source',o.sourceOn?'on':'',go('sourceToggle'),box);
+  if(o.studioMode)btn('Transition','',go('transition'),box);
+  o.scenes.forEach(function(n){btn(n,o.program===n?'on':(o.studioMode&&o.preview===n?'pre':''),go(o.studioMode?'previewScene':'programScene',n),sc)});
+  if(s.stream.allowed){
+    btn(o.streaming?'Stop OBS stream':'Start OBS stream',o.streaming?'warn':'',go(o.streaming?'stopStreaming':'startStreaming',null,o.streaming?'Stop the OBS stream?':'Start streaming in OBS?'),rec);
+    btn(o.recording?'Stop OBS recording':'Start OBS recording',o.recording?'warn':'',go(o.recording?'stopRecording':'startRecording',null,o.recording?'Stop the OBS recording?':null),rec);
   }
 }
 function section(id,items,make){var box=$(id);box.parentNode.hidden=items.length===0;box.textContent='';items.forEach(function(i){make(i,box)})}
@@ -1346,6 +1362,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><input id="qtext" maxlength="200" placeholder="Short announcement" autocomplete="off"><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="muted gap">Shows for 20 seconds, then hides itself.</div></div></div>
 <div data-sec="audio"><div class="h">${I.music}Background music</div><div class="card" id="audio"></div></div>
 <div data-sec="stream" hidden><div class="h">${I.stream}Stream and recording</div><div id="stream"></div></div>
+<div data-sec="obs" hidden><div class="h">${I.camera}OBS</div><div id="obsst" class="muted"></div><div id="obs" class="row"></div><div id="obsscenes" class="row"></div><div id="obsrec" class="row gap"></div></div>
 <div data-sec="vmix" hidden><div class="h">${I.camera}vMix</div><div id="vmixst" class="muted"></div><div id="vmix" class="row"></div><div id="vmixrec" class="row gap"></div></div>
 </section>
 <section data-tab="stage" hidden>

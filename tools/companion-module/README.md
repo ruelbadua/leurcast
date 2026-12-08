@@ -12,6 +12,17 @@ Stream Deck buttons for CueDeck that light up as things change. It talks to CueD
 Tests in CueDeck's `tests/round54.test.ts` run the client, the logic and the module class (with a stand-in for Companion)
 against a real CueDeck web server.
 
+Round 59 added vMix and OBS actions, feedbacks, variables and presets (they appear once CueDeck reports that it is linked
+to vMix or OBS); `tests/round59companion.test.ts` checks that every one sends an address CueDeck accepts.
+
+## Versions
+
+- **1.1.0**: vMix and OBS buttons (CueDeck overlay on/off, CueDeck to preview or program, cut, fade, fade to black, OBS scenes with
+  program/preview colours, OBS's CueDeck source, transition, and vMix's and OBS's stream and recording), their feedbacks,
+  variables (`vmix_program`, `vmix_preview`, `obs_program`, `obs_preview`) and presets. Needs CueDeck with Round 59 or later.
+- **1.0.0**: the first release: slides, the service, black/freeze/clear, timers, messages, props, stage layouts, macros, stream
+  and recording, music, with live feedback.
+
 ## Using it before it is in Companion's module store
 
 1. Install Node 22 and Yarn 4 (`corepack enable`), then in this folder: `yarn install`, then `yarn package` (makes

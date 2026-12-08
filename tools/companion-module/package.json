@@ -1,6 +1,6 @@
 {
 	"name": "companion-module-cuedeck-presenter",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Bitfocus Companion module for CueDeck: run slides, black, macros, timers and the stream from a Stream Deck, with buttons that light up as things change",
 	"main": "src/main.js",
 	"type": "module",

@@ -102,7 +102,7 @@ describe('Test connection', () => {
     const srv = createServer((s) => s.destroy()).listen(0, '127.0.0.1')
     await new Promise((r) => srv.once('listening', r))
     const port = (srv.address() as { port: number }).port
-    const ok = await checkOne('Local', `rtmp://127.0.0.1:${port}/live`)
+    const ok = await checkOne('Local', `rtmp://localhost:${port}/live`)
     expect(ok.error).toBeNull(); expect(ok.connectMs).not.toBeNull()
     srv.close()
     const closed = await checkOne('Closed', 'rtmp://127.0.0.1:1/live')

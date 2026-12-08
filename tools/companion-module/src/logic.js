@@ -49,6 +49,17 @@ export const ACTIONS = {
 	},
 	stream: { name: 'Stream', options: ['onOff'], path: (o) => `stream/${o.onOff ?? 'start'}` },
 	record: { name: 'Recording', options: ['onOff'], path: (o) => `record/${o.onOff ?? 'start'}` },
+	// CueDeck 1.x (round 59): vMix and OBS, when CueDeck is linked to them (Phone, OBS and vMix in CueDeck).
+	vmix: { name: 'vMix', options: ['vmixOp'], path: (o) => `vmix/${o.vmixOp ?? 'overlay-toggle'}` },
+	obs: { name: 'OBS', options: ['obsOp'], path: (o) => `obs/${o.obsOp ?? 'source-toggle'}` },
+	obs_scene: {
+		name: 'OBS scene',
+		options: ['obsScene', 'obsSceneTarget'],
+		path: (o) =>
+			o.obsScene
+				? `obs/${o.obsSceneTarget === 'preview' ? 'preview' : 'scene'}/${encodeURIComponent(String(o.obsScene))}`
+				: null,
+	},
 }
 
 /** Whether a button with this feedback should light up, given CueDeck's status. */
@@ -84,6 +95,27 @@ export const FEEDBACKS = {
 		test: (s, o) => !!s?.stageLayouts.find((l) => l.id === o.layout)?.active,
 	},
 	audio_playing: { name: 'Background audio is playing', test: (s) => s?.audio.status === 'playing' },
+	vmix_connected: { name: 'vMix is connected', test: (s) => !!s?.vmix?.connected },
+	vmix_overlay: { name: 'vMix: CueDeck overlay is on', test: (s) => !!s?.vmix?.overlayOn },
+	vmix_program: { name: 'vMix: CueDeck is on program', test: (s) => !!s?.vmix?.onProgram },
+	vmix_preview: { name: 'vMix: CueDeck is in preview', test: (s) => !!s?.vmix?.onPreview },
+	vmix_fade_to_black: { name: 'vMix: faded to black', test: (s) => !!s?.vmix?.fadeToBlack },
+	vmix_streaming: { name: 'vMix is streaming', test: (s) => !!s?.vmix?.streaming },
+	vmix_recording: { name: 'vMix is recording', test: (s) => !!s?.vmix?.recording },
+	obs_connected: { name: 'OBS is connected', test: (s) => !!s?.obs?.connected },
+	obs_source_on: { name: 'OBS: CueDeck source is showing', test: (s) => !!s?.obs?.sourceOn },
+	obs_scene_program: {
+		name: 'OBS: scene is on program',
+		options: ['obsScene'],
+		test: (s, o) => !!s?.obs && s.obs.program === o.obsScene,
+	},
+	obs_scene_preview: {
+		name: 'OBS: scene is in preview (Studio Mode)',
+		options: ['obsScene'],
+		test: (s, o) => !!s?.obs?.studioMode && s.obs.preview === o.obsScene,
+	},
+	obs_streaming: { name: 'OBS is streaming', test: (s) => !!s?.obs?.streaming },
+	obs_recording: { name: 'OBS is recording', test: (s) => !!s?.obs?.recording },
 }
 
 /** Companion variables ($(cuedeck:title) and so on) and their values from a status. */
@@ -96,6 +128,10 @@ export const VARIABLES = {
 	stream: 'Stream state',
 	record: 'Recording state',
 	audio_track: 'Background audio track',
+	vmix_program: 'vMix program input',
+	vmix_preview: 'vMix preview input',
+	obs_program: 'OBS program scene',
+	obs_preview: 'OBS preview scene (Studio Mode)',
 }
 
 const one = (text, n = 60) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -110,6 +146,10 @@ export function variableValues(s) {
 		stream: s?.stream ?? '',
 		record: s?.record ?? '',
 		audio_track: one(s?.audio.track),
+		vmix_program: one(s?.vmix?.program),
+		vmix_preview: one(s?.vmix?.preview),
+		obs_program: one(s?.obs?.program),
+		obs_preview: one(s?.obs?.preview),
 	}
 	// One variable per timer, by id: $(cuedeck:timer_<id>) shows "4:32".
 	for (const t of s?.timers ?? []) values[`timer_${safeId(t.id)}`] = t.text
@@ -137,13 +177,15 @@ export function choices(s) {
 		message: of(s?.messages),
 		prop: of(s?.props),
 		layout: of(s?.stageLayouts),
+		obsScene: (s?.obs?.scenes ?? []).map((n) => ({ id: n, label: n })),
 	}
 }
 
 /** The ids Companion should see as a change of lists (a new macro, a renamed timer): rebuild the definitions then. */
 export function listsKey(s) {
 	const c = choices(s)
-	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout])
+	// vMix and OBS buttons appear once CueDeck reports them
+	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, !!s?.vmix, !!s?.obs])
 }
 
 /** A valid host and port, and a 32-character key, or the reason the settings are not usable yet. */

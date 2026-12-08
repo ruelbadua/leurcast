@@ -1,4 +1,6 @@
 import { VMIX_ACTIONS, type VmixAction } from '@shared/vmix'
+import { OBS_ACTIONS, obsActionNeedsScene, type ObsAction } from '@shared/obs'
+import { useObsState } from './ObsCard'
 import { create } from 'zustand'
 import { requireFeature } from './licenseStore'
 import { useEffect, useMemo, useState } from 'react'
@@ -66,7 +68,7 @@ export function ControlProperties() {
 
 const ACTION_KINDS = [
   ['black', 'Black screen'], ['freeze', 'Freeze output'], ['clear', 'Clear'], ['timer', 'Timer'], ['message', 'Message'], ['prop', 'Prop'],
-  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['dmx', 'Lights (DMX scene)'], ['vmix', 'vMix'], ['delay', 'Wait']
+  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['dmx', 'Lights (DMX scene)'], ['vmix', 'vMix'], ['obs', 'OBS'], ['delay', 'Wait']
 ] as const
 type Kind = (typeof ACTION_KINDS)[number][0]
 
@@ -75,6 +77,7 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
   const [kind, setKind] = useState<Kind>('black')
   const [a, setA] = useState('')
   const [b, setB] = useState('')
+  const obsScenes = useObsState()?.scenes // round 59: suggest the scenes OBS has now
   const [n, setN] = useState(1)
   const layouts = allLayouts(settings.stageLayouts)
   const choose = (k: Kind): void => { setKind(k); setA(''); setB(''); if (k === 'dmx') setN(2) }
@@ -102,6 +105,7 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
       case 'delay': return { type: 'delay', ms: Math.round(n * 1000) }
       case 'dmx': return b ? { type: 'dmx', sceneId: b, fadeMs: Math.round(n * 1000) } : null
       case 'vmix': return { type: 'vmix', action: (a || 'overlayToggle') as VmixAction }
+      case 'obs': { const act = (a || 'sourceToggle') as ObsAction; return obsActionNeedsScene(act) ? (b.trim() ? { type: 'obs', action: act, scene: b.trim() } : null) : { type: 'obs', action: act } }
     }
   }
   const action = build()
@@ -133,6 +137,9 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
       {kind === 'dmx' && <>{sel(b, setB, [['__blackout', 'Blackout (all off)'], ...(settings.dmx?.scenes ?? []).map((c): [string, string] => [c.id, c.name])], 'Lighting scene', (settings.dmx?.scenes ?? []).length ? 'Choose a scene…' : 'Choose (add scenes in Settings › Lighting)')}
         <label className="flex items-center gap-1 text-xs text-muted">fade, seconds <input type="number" min={0} max={30} step={0.5} value={n} aria-label="Fade seconds" onChange={(e) => setN(Math.min(30, Math.max(0, Number(e.target.value) || 0)))} className={`${field} w-20`} /></label></>}
       {kind === 'vmix' && <>{sel(a || 'overlayToggle', setA, VMIX_ACTIONS.map((x) => [x.id, x.label]), 'vMix action')}{!settings.vmix?.enabled && <span className="text-xs text-muted">Turn on vMix control under Phone, OBS and vMix.</span>}</>}
+      {kind === 'obs' && <>{sel(a || 'sourceToggle', setA, OBS_ACTIONS.map((x) => [x.id, x.label]), 'OBS action')}
+        {obsActionNeedsScene((a || 'sourceToggle') as ObsAction) && <><input list="cd-obs-scenes" value={b} placeholder="Scene name" aria-label="OBS scene" maxLength={120} onChange={(e) => setB(e.target.value)} className={field} /><datalist id="cd-obs-scenes">{(obsScenes ?? []).map((sc) => <option key={sc} value={sc} />)}</datalist></>}
+        {!settings.obs?.enabled && <span className="text-xs text-muted">Turn on OBS control under Phone, OBS and vMix.</span>}</>}
       {kind === 'delay' && <label className="flex items-center gap-1 text-xs text-muted">seconds <input type="number" min={0} max={60} step={0.5} value={n} onChange={(e) => setN(Math.min(60, Math.max(0, Number(e.target.value) || 0)))} className={`${field} w-20`} /></label>}
       <button className={btn} disabled={!ok} onClick={() => { if (action) onAdd(action) }}><Plus size={14} /> Add step</button>
     </div>

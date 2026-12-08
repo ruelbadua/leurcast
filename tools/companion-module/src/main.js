@@ -78,12 +78,57 @@ function fields(lists) {
 		reference: text('reference', 'Passage (e.g. John 3:16-18)'),
 		version: text('version', 'Translation abbreviation (e.g. KJV)'),
 		onOff: ops('onOff', 'Do', ['start', 'stop'], 'start'),
+		vmixOp: dropdown(
+			'vmixOp',
+			'Do',
+			[
+				{ id: 'overlay-toggle', label: 'CueDeck overlay on/off' },
+				{ id: 'overlay-on', label: 'CueDeck overlay on' },
+				{ id: 'overlay-off', label: 'CueDeck overlay off' },
+				{ id: 'cue-deck-to-preview', label: 'CueDeck to preview' },
+				{ id: 'cue-deck-to-program', label: 'CueDeck to program' },
+				{ id: 'cut', label: 'Cut' },
+				{ id: 'fade', label: 'Fade' },
+				{ id: 'fade-to-black', label: 'Fade to black' },
+				{ id: 'start-streaming', label: 'Start vMix stream' },
+				{ id: 'stop-streaming', label: 'Stop vMix stream' },
+				{ id: 'start-recording', label: 'Start vMix recording' },
+				{ id: 'stop-recording', label: 'Stop vMix recording' },
+			],
+			'overlay-toggle',
+		),
+		obsOp: dropdown(
+			'obsOp',
+			'Do',
+			[
+				{ id: 'source-toggle', label: 'CueDeck source on/off' },
+				{ id: 'source-on', label: 'CueDeck source on' },
+				{ id: 'source-off', label: 'CueDeck source off' },
+				{ id: 'transition', label: 'Transition (Studio Mode)' },
+				{ id: 'start-streaming', label: 'Start OBS stream' },
+				{ id: 'stop-streaming', label: 'Stop OBS stream' },
+				{ id: 'start-recording', label: 'Start OBS recording' },
+				{ id: 'stop-recording', label: 'Stop OBS recording' },
+			],
+			'source-toggle',
+		),
+		obsScene: pick('obsScene', 'Scene', lists.obsScene),
+		obsSceneTarget: dropdown(
+			'obsSceneTarget',
+			'Put it on',
+			[
+				{ id: 'program', label: 'Program' },
+				{ id: 'preview', label: 'Preview (Studio Mode)' },
+			],
+			'program',
+		),
 	}
 }
 
 export default class CueDeckInstance extends InstanceBase {
 	/** @type {CueDeckClient | null} */
 	client = null
+	/** @type {any} CueDeck's /api/v1/status, or null before the first one */
 	status = null
 	lists = ''
 	config = {}
@@ -227,8 +272,7 @@ export default class CueDeckInstance extends InstanceBase {
 							feedbackId: feedback,
 							options: {},
 							style: {
-								bgcolor:
-									feedback === 'black' ? RED : feedback === 'streaming' || feedback === 'recording' ? RED : GREEN,
+								bgcolor: feedback === 'black' || /(streaming|recording|fade_to_black)$/.test(feedback) ? RED : GREEN,
 								color: WHITE,
 							},
 						},
@@ -298,6 +342,66 @@ export default class CueDeckInstance extends InstanceBase {
 					{ feedbackId: 'stage_layout_active', options: { layout: l.id }, style: { bgcolor: GREEN, color: WHITE } },
 				],
 			}
+		if (this.status?.vmix) {
+			presets.vmix_overlay = button(
+				'vMix: CueDeck overlay (lights while on)',
+				'VMIX\\nOVERLAY',
+				'vmix',
+				{ vmixOp: 'overlay-toggle' },
+				'vmix_overlay',
+			)
+			presets.vmix_cut = button('vMix: Cut', 'VMIX\\nCUT', 'vmix', { vmixOp: 'cut' }, null, BLUE)
+			presets.vmix_fade = button('vMix: Fade', 'VMIX\\nFADE', 'vmix', { vmixOp: 'fade' }, null, BLUE)
+			presets.vmix_ftb = button(
+				'vMix: Fade to black (lights while black)',
+				'VMIX\\nFTB',
+				'vmix',
+				{ vmixOp: 'fade-to-black' },
+				'vmix_fade_to_black',
+			)
+			presets.vmix_stream = button(
+				'vMix: Start stream (lights while streaming)',
+				'VMIX\\nSTREAM',
+				'vmix',
+				{ vmixOp: 'start-streaming' },
+				'vmix_streaming',
+			)
+		}
+		if (this.status?.obs) {
+			presets.obs_source = button(
+				'OBS: CueDeck source (lights while showing)',
+				'OBS\\nCUEDECK',
+				'obs',
+				{ obsOp: 'source-toggle' },
+				'obs_source_on',
+			)
+			presets.obs_transition = button(
+				'OBS: Transition (Studio Mode)',
+				'OBS\\nTRANS',
+				'obs',
+				{ obsOp: 'transition' },
+				null,
+				BLUE,
+			)
+			presets.obs_stream = button(
+				'OBS: Start stream (lights while streaming)',
+				'OBS\\nSTREAM',
+				'obs',
+				{ obsOp: 'start-streaming' },
+				'obs_streaming',
+			)
+			for (const sc of c.obsScene)
+				presets[`obsscene_${sc.id}`] = {
+					...button(`OBS scene: ${sc.label} (red on program, green in preview)`, sc.label.slice(0, 24), 'obs_scene', {
+						obsScene: sc.id,
+						obsSceneTarget: 'program',
+					}),
+					feedbacks: [
+						{ feedbackId: 'obs_scene_preview', options: { obsScene: sc.id }, style: { bgcolor: GREEN, color: WHITE } },
+						{ feedbackId: 'obs_scene_program', options: { obsScene: sc.id }, style: { bgcolor: RED, color: WHITE } },
+					],
+				}
+		}
 		const ids = (prefix) => Object.keys(presets).filter((k) => k.startsWith(prefix))
 		/** @type {import('@companion-module/base').CompanionPresetSection[]} */
 		const structure = [
@@ -327,6 +431,8 @@ export default class CueDeckInstance extends InstanceBase {
 				name: 'Timers, props and stage layouts',
 				definitions: [...ids('timer_'), ...ids('prop_'), ...ids('layout_')],
 			},
+			{ id: 'vmix', name: 'vMix', definitions: ids('vmix_') },
+			{ id: 'obs', name: 'OBS', definitions: [...ids('obs_'), ...ids('obsscene_')] },
 		].filter((s) => s.definitions.length)
 		this.setPresetDefinitions(structure, presets)
 	}

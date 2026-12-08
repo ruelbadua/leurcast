@@ -18,6 +18,7 @@ import { CONTROL_EXAMPLES, type ControlInfo } from '@shared/controlApi'
 import { requireFeature, useCan } from './licenseStore'
 import { ProMark } from './LicenseCard'
 import { VmixCard } from './VmixCard'
+import { ObsCard } from './ObsCard'
 
 /** A text box that saves when you leave it (so half-typed addresses are never rejected as you type). */
 function DraftInput({ value, onCommit, label, placeholder, type = 'text', className = field }: { value: string; onCommit: (v: string) => void; label: string; placeholder?: string; type?: string; className?: string }) {
@@ -660,6 +661,8 @@ export function NetworkTab() {
 
       {net.outputEnabled && info && info.outputUrls.length > 0 && <BrowserSourceCard info={info} size={size} regenerateKey={regenerateKey} />}
 
+      <ObsCard outputOn={net.outputEnabled} turnOnOutput={() => set({ outputEnabled: true })} />
+
       <VmixCard outputOn={net.outputEnabled} turnOnOutput={() => set({ outputEnabled: true })} />
 
       <ControlApiCard on={net.controlApi === true} turn={(on) => set({ controlApi: on })} />
@@ -684,7 +687,8 @@ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; s
       {info.lyricsUrls.map((u) => <CopyRow key={u} label="Lyrics only" url={u} />)}
       {app === 'obs' ? (
         <ol className="list-decimal pl-5 text-xs text-muted">
-          <li>In OBS, under Sources, add a <b className="text-ink">Browser</b> source and paste an address.</li>
+          <li>Quickest: turn on <b className="text-ink">OBS control</b> below and press <b className="text-ink">Add CueDeck to this scene</b>.</li>
+          <li>By hand: in OBS, under Sources, add a <b className="text-ink">Browser</b> source and paste an address.</li>
           <li>Set its width and height to {size} to match the output.</li>
           <li><b className="text-ink">Full output</b> is the same picture as the audience screen. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
           <li>Browser sources carry no sound. Bring the room sound into OBS from your mixer.</li>

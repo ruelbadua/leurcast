@@ -47,6 +47,11 @@ export function commandFromPath(segments: readonly string[], query: URLSearchPar
       case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
       // Round 58: /do/vmix/cut, /do/vmix/overlay-toggle, /do/vmix/fade-to-black… (camelCase works too)
       case 'vmix': return segments.length === 2 ? { type: 'vmix', action: b.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase()) } : null
+      // Round 59: /do/obs/source-toggle, /do/obs/transition, /do/obs/program-scene/<scene name> (or /do/obs/scene/<name>)…
+      case 'obs': {
+        const action = (b === 'scene' ? 'programScene' : b === 'preview' ? 'previewScene' : b.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase()))
+        return segments.length === 3 ? { type: 'obs', action, scene: c } : segments.length === 2 ? { type: 'obs', action } : null
+      }
       case 'audio': {
         if (segments.length !== 2) return null
         if (b === 'playlist') return null // needs an id: /audio/playlist is not a command
@@ -124,6 +129,9 @@ export interface ControlStatus {
   props: { id: string; name: string; showing: boolean }[]
   stageLayouts: { id: string; name: string; active: boolean }[]
   audio: { status: string; track: string }
+  /** Round 59: vMix and OBS, when CueDeck is linked to them (for Stream Deck button colours). */
+  vmix?: { connected: boolean; program: string; preview: string; overlayOn: boolean; onProgram: boolean; onPreview: boolean; fadeToBlack: boolean; streaming: boolean; recording: boolean }
+  obs?: { connected: boolean; program: string; preview: string; scenes: string[]; studioMode: boolean; sourceOn: boolean; streaming: boolean; recording: boolean }
 }
 
 export function controlStatus(s: RemoteState): ControlStatus {
@@ -136,7 +144,9 @@ export function controlStatus(s: RemoteState): ControlStatus {
     messages: s.messages.map((m) => ({ ...m })),
     props: s.props.map((p) => ({ ...p })),
     stageLayouts: (s.stage?.layouts ?? []).map((l) => ({ ...l, active: s.stage?.active === l.id })),
-    audio: { status: s.audio.status, track: s.audio.track }
+    audio: { status: s.audio.status, track: s.audio.track },
+    ...(s.vmix?.enabled ? { vmix: { connected: s.vmix.connected, program: s.vmix.program, preview: s.vmix.previewTitle, overlayOn: s.vmix.overlayOn, onProgram: s.vmix.onProgram, onPreview: s.vmix.onPreview, fadeToBlack: s.vmix.fadeToBlack, streaming: s.vmix.streaming, recording: s.vmix.recording } } : {}),
+    ...(s.obs?.enabled ? { obs: { connected: s.obs.connected, program: s.obs.program, preview: s.obs.preview, scenes: [...s.obs.scenes], studioMode: s.obs.studioMode, sourceOn: s.obs.sourceOn, streaming: s.obs.streaming, recording: s.obs.recording } } : {})
   }
 }
 
@@ -156,7 +166,8 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
   { path: 'audio/pause', what: 'Background audio: resume, pause, next, fade-out' },
   { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
   { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' },
-  { path: 'vmix/overlay-toggle', what: 'vMix: CueDeck overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' }
+  { path: 'vmix/overlay-toggle', what: 'vMix: CueDeck overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' },
+  { path: 'obs/scene/Camera%201', what: 'OBS: switch to a scene (also source-toggle, transition, preview/<scene>, start-streaming…)' }
 ]
 
 /**

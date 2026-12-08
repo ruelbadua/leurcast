@@ -41,6 +41,8 @@ import type { FontLibrary } from './fontLibrary'
 import type { ViewerChat } from './viewerChat'
 import type { DmxOutput } from './dmxOutput'
 import type { VmixLink } from './vmix'
+import type { ObsLink } from './obs'
+import { isObsSettings, parseObsCommand } from '@shared/obs'
 import { isVmixAction, isVmixSettings } from '@shared/vmix'
 import { parsePtzCommand } from '@shared/ptz'
 import type { StreamController } from './streamController'
@@ -81,7 +83,7 @@ export function registerIpc(
   engine: LiveEngine, settings: SettingsStore, windows: WindowManager, db: SqlDb, ctx: {
     license: { require(f: Feature): void }
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
-    audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
+    audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
     pexels: { service: PexelsService; key: SecretStore }
     planningCenter?: { key: SecretStore; fetch?: typeof fetch; base?: string }
     stream: { controller: StreamController; start(): Promise<void>; stop(): void }
@@ -754,6 +756,9 @@ export function registerIpc(
   })
   // Round 58: vMix over its Web API. The password stays in the main process; the screen only learns whether one is saved.
   const vmixLink = (): VmixLink => { if (!ctx.vmix) throw new Error('vMix is not available.'); return ctx.vmix.link }
+  // Round 61: countdown designs as files.
+  ipcMain.handle('countdownFile:export', (e, design: unknown) => { operatorOnly(e); return exchange.exportCountdownDesign(db, dirs, win(), design, settings.get('motionDesigns') ?? []) })
+  ipcMain.handle('countdownFile:import', (e) => { operatorOnly(e); return exchange.importCountdownDesign(db, dirs, win(), converter()) })
   ipcMain.handle('vmix:state', () => ctx.vmix?.link.state() ?? null)
   ipcMain.handle('vmix:passwordInfo', () => ({ hasPassword: ctx.vmix?.password.has() ?? false, canBeStored: ctx.vmix?.password.persistent ?? false }))
   ipcMain.handle('vmix:setPassword', (e, pw: unknown) => {
@@ -776,6 +781,32 @@ export function registerIpc(
     if (!isVmixSettings(raw)) throw new Error('Check the vMix address and port.')
     const password = typeof pw === 'string' && pw.length <= 200 ? pw : (ctx.vmix?.password.get() ?? '')
     return vmixLink().check(raw, password)
+  })
+  // Round 59: OBS over obs-websocket. The same rules as vMix: the password never comes back to the screen.
+  const obsLink = (): ObsLink => { if (!ctx.obs) throw new Error('OBS is not available.'); return ctx.obs.link }
+  ipcMain.handle('obs:state', () => ctx.obs?.link.state() ?? null)
+  ipcMain.handle('obs:passwordInfo', () => ({ hasPassword: ctx.obs?.password.has() ?? false, canBeStored: ctx.obs?.password.persistent ?? false }))
+  ipcMain.handle('obs:setPassword', (e, pw: unknown) => {
+    operatorOnly(e)
+    if (!ctx.obs) throw new Error('OBS is not available.')
+    if (pw === null || pw === '') ctx.obs.password.clear()
+    else if (typeof pw === 'string' && pw.length <= 200 && !/[\r\n]/.test(pw)) ctx.obs.password.set(pw)
+    else throw new Error('That password cannot be used.')
+    ctx.obs.link.apply()
+    return { hasPassword: ctx.obs.password.has(), canBeStored: ctx.obs.password.persistent }
+  })
+  ipcMain.handle('obs:run', async (e, raw: unknown) => {
+    operatorOnly(e)
+    const c = parseObsCommand(raw)
+    if (!c) throw new Error('Invalid request')
+    return obsLink().run(c)
+  })
+  ipcMain.handle('obs:addSource', async (e) => { operatorOnly(e); return obsLink().addSource() })
+  ipcMain.handle('obs:check', async (e, raw: unknown, pw: unknown) => {
+    operatorOnly(e)
+    if (!isObsSettings(raw)) throw new Error('Check the OBS address and port.')
+    const password = typeof pw === 'string' && pw.length <= 200 ? pw : (ctx.obs?.password.get() ?? '')
+    return obsLink().check(raw, password)
   })
   ipcMain.handle('macros:applyLook', (e, lookId: unknown) => {
     operatorOnly(e)

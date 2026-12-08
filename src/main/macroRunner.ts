@@ -20,6 +20,8 @@ export interface MacroDeps {
   dmx?(sceneId: string, fadeMs: number): void
   /** Round 58: a vMix function. The operator made the macro, so vMix's stream and recording are allowed here. */
   vmix?(action: import('@shared/vmix').VmixAction): Promise<unknown>
+  /** Round 59: an OBS action. Also the operator's own macro, so OBS's stream and recording are allowed. */
+  obs?(c: import('@shared/obs').ObsCommand): Promise<unknown>
   schedule?: (fn: () => void, ms: number) => unknown // returns a handle that cancel understands
   cancel?: (handle: unknown) => void
   onError?: (message: string, e: unknown) => void
@@ -90,6 +92,7 @@ export class MacroRunner {
         case 'cameraPosition': void this.d.ptz?.({ op: 'preset', action: 'recall', slot: e.slot }).catch((err: Error) => this.d.onError?.('A macro could not move the camera', err)); break
         case 'dmx': this.d.dmx?.(e.sceneId, e.fadeMs); break
         case 'vmix': void Promise.resolve(this.d.vmix?.(e.action)).catch((err) => this.d.onError?.('A macro could not run the vMix step', err)); break
+        case 'obs': void Promise.resolve(this.d.obs?.({ action: e.action, ...(e.scene ? { scene: e.scene } : {}) })).catch((err) => this.d.onError?.('A macro could not run the OBS step', err)); break
         case 'record': void Promise.resolve(this.d.record(e.op)).catch((err) => this.d.onError?.('A macro could not change the recording', err)); break
       }
     } catch (err) {

@@ -182,7 +182,7 @@ describe('Round 54: Companion module against the real server', () => {
 
   it('builds every action into a command CueDeck accepts', async () => {
     const { logic } = await load()
-    const o = { state: 'on', what: 'all', macro: 'm1', timer: 't 1', timerOp: 'reset', message: 'x', messageOp: 'hide', prop: 'p', propOp: 'show', layout: 'L', audioOp: 'fade-out', reference: 'John 3:16', version: 'KJV', onOff: 'stop' }
+    const o = { state: 'on', what: 'all', macro: 'm1', timer: 't 1', timerOp: 'reset', message: 'x', messageOp: 'hide', prop: 'p', propOp: 'show', layout: 'L', audioOp: 'fade-out', reference: 'John 3:16', version: 'KJV', onOff: 'stop', obsScene: 'Camera 1' }
     for (const [id, a] of Object.entries(logic.ACTIONS) as [string, { path: (o: object) => string }][]) {
       const path = a.path(o)
       expect(parseControlMessage(JSON.stringify({ type: 'do', path })).kind, id).toBe('run')

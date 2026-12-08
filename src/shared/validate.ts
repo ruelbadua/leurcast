@@ -44,6 +44,7 @@ import { DEFAULT_DMX, isDmxSettings } from './dmx'
 import { areCustomDesigns, customDesignId } from './countdownCustom'
 import { DEFAULT_SCREEN_NAMES, isScreenNames } from './screenNames'
 import { DEFAULT_VMIX, isVmixSettings } from './vmix'
+import { DEFAULT_OBS, isObsSettings } from './obs'
 import type { CountdownAnimation, CountdownScreen, MessageDef, OverlayCommand, PropDef, StageElement, StageFeed, StageLayout, TimerDef } from './types'
 import type { SecondLanguageSettings } from './types'
 import type { BibleOptions, BibleSettings, ItemPatch, LiveCommand, NewItem, PlaylistMeta, PresentationInput, PresSlide, Settings, Slide, SlideElement, SongInput, SongSection } from './types'
@@ -208,6 +209,7 @@ export const DEFAULT_SETTINGS: Settings = {
   countdownDesigns: [],
   screenNames: DEFAULT_SCREEN_NAMES,
   vmix: DEFAULT_VMIX,
+  obs: DEFAULT_OBS,
   audioPlaylists: [],
   audioGenres: {},
   remoteDesign: DEFAULT_REMOTE_DESIGN,
@@ -284,6 +286,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'countdownDesigns': return areCustomDesigns(value) ? { ok: true } : bad('Invalid countdown designs.')
     case 'screenNames': return isScreenNames(value) ? { ok: true } : bad('Screen names can be up to 40 letters, numbers and simple punctuation.')
     case 'vmix': return isVmixSettings(value) ? { ok: true } : bad('Invalid vMix settings.')
+    case 'obs': return isObsSettings(value) ? { ok: true } : bad('Invalid OBS settings.')
     case 'audioPlaylists': return validAudioPlaylists(value) ? { ok: true } : bad('Invalid audio playlists.')
     case 'audioGenres': return validAudioGenres(value) ? { ok: true } : bad('Invalid audio genres.')
     case 'remoteDesign': return isRemoteDesign(value) ? { ok: true } : bad('Invalid phone remote design.')

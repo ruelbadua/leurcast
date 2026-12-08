@@ -42,6 +42,9 @@ Most of this has been tested away from your equipment, but some things can only 
 - [ ] vMix (Round 58): in vMix turn on Settings › Web Controller. In CueDeck › Phone, OBS and vMix turn on **vMix control** and press **Test connection**: it names your vMix version. With a Web Controller password, a wrong one is refused and the right one connects.
 - [ ] **Add CueDeck to vMix**: a Web Browser input named CueDeck appears. **CueDeck overlay on/off** puts the words over the camera on the chosen overlay channel and the button lights up; **Cut**, **Fade** and **Fade to black** do the same as in vMix.
 - [ ] From a phone with the Camera permission, the vMix section works; Start vMix stream is refused until the stream switch is on.
+- [ ] OBS (Round 59, OBS 28+): in OBS › Tools › WebSocket Server Settings tick **Enable WebSocket server** and press **Show Connect Info**. In CueDeck turn on **OBS control**, paste the password, **Save**, **Test connection**: it names your OBS version. A wrong password is refused.
+- [ ] **Add CueDeck to this scene**: a Browser source named CueDeck appears in the scene on program at the output size. **CueDeck source on/off** hides and shows it; the scene buttons switch scenes; with Studio Mode on, click = preview, double-click = program, **Transition** works. Close OBS and open it again: CueDeck reconnects by itself.
+- [ ] Stream Deck with Companion: the vMix and OBS presets appear once CueDeck is linked, and an OBS scene button turns red when that scene is on program.
 
 ## 6. Recording (10 minutes)
 - [ ] **Start recording**, put up a few slides and a video, speak into the mixer, wait two minutes, **Stop recording**.

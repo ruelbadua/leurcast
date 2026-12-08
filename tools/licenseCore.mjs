@@ -39,7 +39,7 @@ export const newLid = () => { const a = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; const
 /** The public key built into CueDeck (from src/main/licenseKey.ts, or another copy of that file), or null when it cannot be read. */
 export function appPublicPem(file = APP_KEY_FILE) {
   if (!existsSync(file)) return null
-  const m = /`(-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\n?)`/.exec(readFileSync(file, 'utf8'))
+  const m = /`(-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\r?\n?)`/.exec(readFileSync(file, 'utf8'))
   return m ? m[1] : null
 }
 

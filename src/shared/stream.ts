@@ -17,6 +17,8 @@ export const STREAM_PRESETS: { id: StreamPresetId; label: string; url: string; h
   { id: 'custom', label: 'Other RTMP service', url: '', hint: 'Paste the RTMP address, and the key if it is separate.' }
 ]
 
+import { audioPlan, gainOf, isStreamMix, mixOf, type StreamMix } from './streamMix'
+
 export interface StreamSettings {
   preset: StreamPresetId
   url: string // ingest address, without the key
@@ -33,6 +35,7 @@ export interface StreamSettings {
   dynamicBitrate?: boolean // change the bitrate by itself to match the internet, as OBS's option of that name (missing = off, like OBS)
   appAudio?: boolean // put the sound of videos CueDeck plays into the stream, mixed with the audio device (missing = yes)
   extras?: StreamDestination[] // more places to send the same stream (their keys are kept encrypted, like the main key)
+  mix?: StreamMix // round 55: level and mute for the audio device, video sound and background music (missing = DEFAULT_MIX)
 }
 
 /** Another place the same picture and sound go: YouTube and Facebook at once, or an SRT receiver. */
@@ -87,7 +90,7 @@ export function isStreamSettings(x: unknown): x is StreamSettings {
     int(s.fps, 10, 60) && int(s.videoKbps, 300, 20000) && int(s.audioKbps, 32, 320) &&
     typeof s.audioDevice === 'string' && s.audioDevice.length <= 200 && !/[\u0000-\u001f\u007f"]/.test(s.audioDevice) &&
     ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(s.encoder as string) &&
-    typeof s.ffmpegPath === 'string' && s.ffmpegPath.length <= 400 && !/[\u0000-\u001f\u007f]/.test(s.ffmpegPath) && (s.adapt === undefined || typeof s.adapt === 'boolean') && (s.dynamicBitrate === undefined || typeof s.dynamicBitrate === 'boolean') && (s.ipv4 === undefined || typeof s.ipv4 === 'boolean') && (s.appAudio === undefined || typeof s.appAudio === 'boolean') &&
+    typeof s.ffmpegPath === 'string' && s.ffmpegPath.length <= 400 && !/[\u0000-\u001f\u007f]/.test(s.ffmpegPath) && (s.adapt === undefined || typeof s.adapt === 'boolean') && (s.dynamicBitrate === undefined || typeof s.dynamicBitrate === 'boolean') && (s.ipv4 === undefined || typeof s.ipv4 === 'boolean') && (s.appAudio === undefined || typeof s.appAudio === 'boolean') && (s.mix === undefined || isStreamMix(s.mix)) &&
     (s.extras === undefined || (Array.isArray(s.extras) && s.extras.length <= MAX_EXTRA_DESTINATIONS && s.extras.every(isStreamDestination) &&
       new Set(s.extras.map((d) => (d as StreamDestination).id)).size === s.extras.length))
 }
@@ -147,16 +150,19 @@ export interface EncoderOptions {
   appAudioPort?: number | null
   /** Seconds to add to every timestamp, so a restarted encoder (a new bitrate) carries on the same timeline for the connected senders. */
   tsOffsetSec?: number
+  /** Round 55: add the level meter (default yes). */
+  meter?: boolean
 }
 
 export function buildEncoderArgs(cfg: StreamSettings, platform: Platform, o: EncoderOptions = {}): string[] {
   const gop = String(cfg.fps * 2)
   const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
-  // Sound: the audio device (mixer, microphone) and CueDeck's own sound mixed together; either one alone; or silence.
-  const audio = o.appAudioPort && cfg.audioDevice
-    ? [...audioInputArgs(cfg.audioDevice, platform), ...app, '-filter_complex', '[1:a][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2[aout]', '-map', '0:v:0', '-map', '[aout]']
-    : o.appAudioPort ? [...app, '-map', '0:v:0', '-map', '1:a:0']
-      : [...audioInputArgs(cfg.audioDevice, platform), '-map', '0:v:0', '-map', '1:a:0']
+  // Sound (round 55): the audio device at its mix level, CueDeck's own sound (already at its levels), or silence; always metered.
+  const mix = mixOf(cfg)
+  const device = !!cfg.audioDevice
+  const plan = audioPlan({ device, page: !!o.appAudioPort, micGain: gainOf(mix.mic), meter: o.meter })
+  const inputs = device ? [...audioInputArgs(cfg.audioDevice, platform), ...app] : o.appAudioPort ? app : audioInputArgs('', platform)
+  const audio = [...inputs, ...(plan.filter ? ['-filter_complex', plan.filter] : []), '-map', '0:v:0', '-map', plan.map]
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '1', '-progress', 'pipe:2',
     '-thread_queue_size', '8', '-use_wallclock_as_timestamps', '1',
@@ -418,6 +424,8 @@ export interface StreamStatus {
   warning?: string | null // the stream is live, but something needs a look (an extra destination failed)
   detail?: string | null // ffmpeg's last lines when it stopped (keys removed), to copy into a support request
   recovered?: { message: string; at: number; times: number } | null // the stream dropped and came back (shown while live)
+  level?: number | null // round 55: the loudest moment of the last half second, in dBFS (-99 = silence); only while streaming
+  silentSec?: number // seconds the stream sound has been silent
 }
 export const initialStream: StreamStatus = { state: 'idle', startedAt: null, fps: 0, bitrateKbps: 0, speed: 0, dropped: 0, attempt: 0, retryInMs: null, message: null }
 

@@ -5,7 +5,7 @@ import { join } from 'path'
  * Round 44: folders of designs that ship with CueDeck (countdown designs, motion designs). Installed, they are in the app's
  * resources folder (electron-builder > extraResources); from source, in resources/ of the project.
  */
-export function builtinDir(kind: 'countdowns' | 'motion'): string {
+export function builtinDir(kind: 'countdowns' | 'motion' | 'bibles'): string {
   return app.isPackaged ? join(process.resourcesPath, kind) : join(app.getAppPath(), 'resources', kind)
 }
 

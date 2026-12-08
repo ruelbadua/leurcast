@@ -16,6 +16,7 @@ import type { OverlayState } from '@shared/types'
 import { DEFAULT_KEY_STYLE, isKeyLook, type KeyStyle } from '@shared/output2'
 import { DEFAULT_OUTPUT_MAPPING, type Part } from '@shared/outputMap'
 import { MappedOutput, needsMapping } from '../components/MappedOutput'
+import { ScreenIdentify } from '../components/ScreenIdentify'
 
 /** Full-screen video, or background audio. The operator drives it; this component plays it and reports back. */
 /** `follower`: the second screen plays the same video in step, always muted (the sound comes from the main audience screen), and never reports back. */
@@ -212,6 +213,7 @@ export function Audience({ second = false }: { second?: boolean }) {
       : <div className="flex h-screen w-screen items-center justify-center bg-black" style={{ cursor: 'none' }}>
           <div style={{ width: `min(100vw, calc(100vh * ${w / h}))` }}>{stage}</div>
         </div>}
+    <ScreenIdentify role={second ? 'output2' : 'audience'} names={settings.screenNames} />
     </OutputSoundContext.Provider>
     </AudienceLayoutContext.Provider>
   )

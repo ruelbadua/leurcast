@@ -1,7 +1,7 @@
 {
   "name": "worship-presenter",
   "productName": "CueDeck",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "CueDeck: offline worship presentation for churches",
   "main": "./out/main/index.js",
   "author": "Ruel Badua",
@@ -13,6 +13,8 @@
     "test": "vitest run",
     "dist": "npm run build && electron-builder --win nsis",
     "license": "node tools/license.mjs",
+    "license-server": "node tools/license-server/server.mjs",
+    "website:plans": "node tools/website-plans.mjs",
     "license-maker": "electron tools/license-maker/main.mjs",
     "license-maker:dist": "node tools/license-maker/build.mjs",
     "release": "npm run build && electron-builder --win nsis --publish always",

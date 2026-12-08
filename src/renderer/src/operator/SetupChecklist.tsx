@@ -56,8 +56,8 @@ export function SetupChecklist() {
     },
     {
       id: 'chat', icon: MessageSquare, title: 'Viewer chat',
-      state: chat.on && (chat.youtube || chat.twitch) ? 'ok' : 'optional',
-      text: chat.on && (chat.youtube || chat.twitch) ? `Reading the chat from ${[chat.youtube && 'YouTube', chat.twitch && 'Twitch'].filter(Boolean).join(' and ')}.` : 'Off. Enter your YouTube channel (@name) or Twitch channel to show online comments.',
+      state: chat.on && (chat.youtube || chat.twitch || chat.facebook) ? 'ok' : 'optional',
+      text: chat.on && (chat.youtube || chat.twitch || chat.facebook) ? `Reading the chat from ${[chat.youtube && 'YouTube', chat.twitch && 'Twitch', chat.facebook && 'Facebook'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Off. Enter your YouTube channel (@name), Twitch channel or Facebook Page token to show online comments.',
       action: <button className={btn} onClick={control('stream')}>Chat…</button>
     },
     {

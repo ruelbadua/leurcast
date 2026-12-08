@@ -39,7 +39,7 @@ export const newLid = () => { const a = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; const
 /** The public key built into CueDeck (from src/main/licenseKey.ts, or another copy of that file), or null when it cannot be read. */
 export function appPublicPem(file = APP_KEY_FILE) {
   if (!existsSync(file)) return null
-  const m = /`(-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\r?\n?)`/.exec(readFileSync(file, 'utf8'))
+  const m = /`(-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\n?)`/.exec(readFileSync(file, 'utf8'))
   return m ? m[1] : null
 }
 
@@ -155,3 +155,75 @@ export function issuedText(dir, lid, device) {
   return existsSync(f) ? readFileSync(f, 'utf8').trim() : null
 }
 export const issuedCount = (dir) => { try { return readdirSync(paths(dir).issued).filter((n) => n.endsWith('.cdlic')).length } catch { return 0 } }
+
+// ---------- Round 56: online activation (tools/license-server) ----------
+
+/** An activation key as the buyer types it: CDKEY-XXXX-XXXX-XXXX-XXXX (no 0/O, 1/I/L), about 98 bits. */
+export const ACTIVATION_KEY = /^CDKEY(-[2-9A-HJKMNP-Z]{5}){4}$/
+export const normaliseActivationKey = (s) => {
+  // Spaces, dashes and case do not matter: "cdkey 23456 789ab …" and "CDKEY23456789AB…" are the same key.
+  const t = String(s ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '')
+  return /^CDKEY[0-9A-Z]{20}$/.test(t) ? `CDKEY-${t.slice(5).match(/.{5}/g).join('-')}` : t
+}
+const keyHash = (key) => createHash('sha256').update(`cuedeck-activation-v1:${key}`).digest('hex')
+
+/**
+ * A purchase without a computer yet: the licence record (plan, seats, version, end date) and its activation key. Only a hash of
+ * the key is kept in the ledger; the key itself is shown once, to send to the buyer (the shop's webhook does this).
+ */
+export function createPurchase(dir, o) {
+  const plan = o.plan === 'studio' ? 'studio' : o.plan === 'pro' ? 'pro' : fail('Choose Pro or Studio.')
+  const name = String(o.name ?? '').trim().slice(0, 120) || fail('Type who the licence is for.')
+  const seats = o.seats === undefined || o.seats === null || o.seats === '' ? 1 : parseInt(o.seats, 10)
+  if (!(seats >= 1 && seats <= 999)) fail('Seats must be from 1 to 999.')
+  const major = o.major !== undefined && o.major !== '' && o.major !== null ? parseInt(o.major, 10) : Math.max(1, packageMajor())
+  if (!(major >= 0 && major < 1000)) fail('The major version must be a number, such as 1.')
+  if (o.expires && !/^\d{4}-\d{2}-\d{2}$/.test(o.expires)) fail('The end date must look like 2027-12-31.')
+  const r = randomBytes(20)
+  let key = 'CDKEY'
+  for (let i = 0; i < 20; i++) key += (i % 5 === 0 ? '-' : '') + ID_ALPHABET[r[i] % 31]
+  const l = readLedger(dir)
+  const lid = newLid()
+  l.licenses[lid] = { plan, name, seats, major, expiresAt: o.expires ? new Date(`${o.expires}T23:59:59Z`).toISOString() : null, devices: [], note: String(o.note ?? '').slice(0, 500), keyHash: keyHash(key), createdAt: new Date().toISOString() }
+  saveLedger(dir, l)
+  return { lid, activationKey: key, summary: `${PLAN_TITLES[plan]} for ${name}, ${lid}, ${seats} seat(s), covers ${major}.x` }
+}
+
+/** The licence an activation key belongs to, or null. */
+export function findByActivationKey(dir, key) {
+  const k = normaliseActivationKey(key)
+  if (!ACTIVATION_KEY.test(k)) return null
+  const h = keyHash(k)
+  const hit = Object.entries(readLedger(dir).licenses).find(([, r]) => r.keyHash === h)
+  return hit ? { lid: hit[0], rec: hit[1] } : null
+}
+
+/**
+ * Activates a computer with an activation key: the same signed licence the manual route gives, for this Hardware ID. A computer
+ * that already has a seat gets its licence again (a reinstall); a new one needs a free seat.
+ */
+export function activate(dir, key, device) {
+  if (!HWID.test(String(device ?? ''))) fail('This computer did not send a valid Hardware ID.')
+  const found = findByActivationKey(dir, key)
+  if (!found) fail('That activation key is not known. Check it (it starts with CDKEY-), or contact the seller.')
+  if (found.rec.revokedAt) fail('That licence has been withdrawn. Contact the seller.')
+  return issue(dir, { lid: found.lid, device, plan: found.rec.plan, name: found.rec.name })
+}
+
+/**
+ * Frees a seat online. The computer proves it held the licence by sending the licence itself (signed by us) with its release code;
+ * both must name the same licence and computer.
+ */
+export function releaseOnline(dir, licenseText, releaseCodeText) {
+  const k = paths(dir).key
+  if (!existsSync(k)) fail('The server has no signing key.')
+  const pub = createPublicKey(createPrivateKey(readFileSync(k)))
+  const c = check(licenseText, pub.export({ type: 'spki', format: 'pem' }))
+  if (!c.genuine) fail('That licence was not issued by this server.')
+  const m = /CDREL1\.([A-Za-z0-9_-]+)/.exec(String(releaseCodeText ?? '').replace(/\s+/g, ''))
+  if (!m) fail('That is not a release code (it starts with CDREL1.)')
+  let r
+  try { r = JSON.parse(unb64(m[1])) } catch { fail('The release code is damaged.') }
+  if (r.lid !== c.payload.lid || r.device !== c.payload.device) fail('The release code is for another licence or computer.')
+  return release(dir, releaseCodeText)
+}

@@ -5,98 +5,155 @@
 
 /** Short address for each action, built from its options. Returns null when an option is missing. */
 export const ACTIONS = {
-  next: { name: 'Next slide', path: () => 'next' },
-  previous: { name: 'Previous slide', path: () => 'previous' },
-  item_next: { name: 'Next service item', path: () => 'item/next' },
-  item_previous: { name: 'Previous service item', path: () => 'item/previous' },
-  black: { name: 'Black screen', options: ['state'], path: (o) => `black/${o.state ?? 'toggle'}` },
-  freeze: { name: 'Freeze', options: ['state'], path: (o) => `freeze/${o.state ?? 'toggle'}` },
-  clear: { name: 'Clear', options: ['what'], path: (o) => `clear/${o.what ?? 'text'}` },
-  hide_overlays: { name: 'Hide messages, props and timers', path: () => 'hide-overlays' },
-  macro: { name: 'Run a macro', options: ['macro'], path: (o) => (o.macro ? `macro/${encodeURIComponent(o.macro)}` : null) },
-  timer: { name: 'Timer', options: ['timer', 'timerOp'], path: (o) => (o.timer ? `timer/${encodeURIComponent(o.timer)}/${o.timerOp ?? 'start'}` : null) },
-  message: { name: 'Message', options: ['message', 'messageOp'], path: (o) => (o.message ? `message/${encodeURIComponent(o.message)}/${o.messageOp ?? 'show'}` : null) },
-  prop: { name: 'Prop', options: ['prop', 'propOp'], path: (o) => (o.prop ? `prop/${encodeURIComponent(o.prop)}/${o.propOp ?? 'toggle'}` : null) },
-  stage_layout: { name: 'Stage display layout', options: ['layout'], path: (o) => (o.layout ? `stage-layout/${encodeURIComponent(o.layout)}` : null) },
-  audio: { name: 'Background audio', options: ['audioOp'], path: (o) => `audio/${o.audioOp ?? 'pause'}` },
-  scripture: {
-    name: 'Bible passage',
-    options: ['reference', 'version'],
-    path: (o) => (o.reference ? `scripture?ref=${encodeURIComponent(String(o.reference))}&version=${encodeURIComponent(String(o.version ?? ''))}` : null)
-  },
-  stream: { name: 'Stream', options: ['onOff'], path: (o) => `stream/${o.onOff ?? 'start'}` },
-  record: { name: 'Recording', options: ['onOff'], path: (o) => `record/${o.onOff ?? 'start'}` }
+	next: { name: 'Next slide', path: () => 'next' },
+	previous: { name: 'Previous slide', path: () => 'previous' },
+	item_next: { name: 'Next service item', path: () => 'item/next' },
+	item_previous: { name: 'Previous service item', path: () => 'item/previous' },
+	black: { name: 'Black screen', options: ['state'], path: (o) => `black/${o.state ?? 'toggle'}` },
+	freeze: { name: 'Freeze', options: ['state'], path: (o) => `freeze/${o.state ?? 'toggle'}` },
+	clear: { name: 'Clear', options: ['what'], path: (o) => `clear/${o.what ?? 'text'}` },
+	hide_overlays: { name: 'Hide messages, props and timers', path: () => 'hide-overlays' },
+	macro: {
+		name: 'Run a macro',
+		options: ['macro'],
+		path: (o) => (o.macro ? `macro/${encodeURIComponent(o.macro)}` : null),
+	},
+	timer: {
+		name: 'Timer',
+		options: ['timer', 'timerOp'],
+		path: (o) => (o.timer ? `timer/${encodeURIComponent(o.timer)}/${o.timerOp ?? 'start'}` : null),
+	},
+	message: {
+		name: 'Message',
+		options: ['message', 'messageOp'],
+		path: (o) => (o.message ? `message/${encodeURIComponent(o.message)}/${o.messageOp ?? 'show'}` : null),
+	},
+	prop: {
+		name: 'Prop',
+		options: ['prop', 'propOp'],
+		path: (o) => (o.prop ? `prop/${encodeURIComponent(o.prop)}/${o.propOp ?? 'toggle'}` : null),
+	},
+	stage_layout: {
+		name: 'Stage display layout',
+		options: ['layout'],
+		path: (o) => (o.layout ? `stage-layout/${encodeURIComponent(o.layout)}` : null),
+	},
+	audio: { name: 'Background audio', options: ['audioOp'], path: (o) => `audio/${o.audioOp ?? 'pause'}` },
+	scripture: {
+		name: 'Bible passage',
+		options: ['reference', 'version'],
+		path: (o) =>
+			o.reference
+				? `scripture?ref=${encodeURIComponent(String(o.reference))}&version=${encodeURIComponent(String(o.version ?? ''))}`
+				: null,
+	},
+	stream: { name: 'Stream', options: ['onOff'], path: (o) => `stream/${o.onOff ?? 'start'}` },
+	record: { name: 'Recording', options: ['onOff'], path: (o) => `record/${o.onOff ?? 'start'}` },
 }
 
 /** Whether a button with this feedback should light up, given CueDeck's status. */
 export const FEEDBACKS = {
-  black: { name: 'Black screen is on', test: (s) => !!s?.live.black },
-  frozen: { name: 'Screen is frozen', test: (s) => !!s?.live.frozen },
-  text_cleared: { name: 'Words are cleared', test: (s) => !!s?.live.textCleared },
-  live: { name: 'Something is live', test: (s) => !!s?.live.hasLive },
-  streaming: { name: 'Stream is live', test: (s) => s?.stream === 'live' },
-  stream_trouble: { name: 'Stream is reconnecting or failed', test: (s) => s?.stream === 'reconnecting' || s?.stream === 'error' },
-  recording: { name: 'Recording', test: (s) => s?.record === 'recording' },
-  timer_running: { name: 'Timer is running', options: ['timer'], test: (s, o) => !!s?.timers.find((t) => t.id === o.timer)?.running },
-  message_showing: { name: 'Message is showing', options: ['message'], test: (s, o) => !!s?.messages.find((m) => m.id === o.message)?.showing },
-  prop_showing: { name: 'Prop is showing', options: ['prop'], test: (s, o) => !!s?.props.find((p) => p.id === o.prop)?.showing },
-  stage_layout_active: { name: 'Stage layout is active', options: ['layout'], test: (s, o) => !!s?.stageLayouts.find((l) => l.id === o.layout)?.active },
-  audio_playing: { name: 'Background audio is playing', test: (s) => s?.audio.status === 'playing' }
+	black: { name: 'Black screen is on', test: (s) => !!s?.live.black },
+	frozen: { name: 'Screen is frozen', test: (s) => !!s?.live.frozen },
+	text_cleared: { name: 'Words are cleared', test: (s) => !!s?.live.textCleared },
+	live: { name: 'Something is live', test: (s) => !!s?.live.hasLive },
+	streaming: { name: 'Stream is live', test: (s) => s?.stream === 'live' },
+	stream_trouble: {
+		name: 'Stream is reconnecting or failed',
+		test: (s) => s?.stream === 'reconnecting' || s?.stream === 'error',
+	},
+	recording: { name: 'Recording', test: (s) => s?.record === 'recording' },
+	timer_running: {
+		name: 'Timer is running',
+		options: ['timer'],
+		test: (s, o) => !!s?.timers.find((t) => t.id === o.timer)?.running,
+	},
+	message_showing: {
+		name: 'Message is showing',
+		options: ['message'],
+		test: (s, o) => !!s?.messages.find((m) => m.id === o.message)?.showing,
+	},
+	prop_showing: {
+		name: 'Prop is showing',
+		options: ['prop'],
+		test: (s, o) => !!s?.props.find((p) => p.id === o.prop)?.showing,
+	},
+	stage_layout_active: {
+		name: 'Stage layout is active',
+		options: ['layout'],
+		test: (s, o) => !!s?.stageLayouts.find((l) => l.id === o.layout)?.active,
+	},
+	audio_playing: { name: 'Background audio is playing', test: (s) => s?.audio.status === 'playing' },
 }
 
 /** Companion variables ($(cuedeck:title) and so on) and their values from a status. */
 export const VARIABLES = {
-  title: 'Live item title',
-  section: 'Live section (Verse 1, Chorus…)',
-  position: 'Slide position (3 / 12)',
-  current: 'Words on screen now',
-  next: 'Words of the next slide',
-  stream: 'Stream state',
-  record: 'Recording state',
-  audio_track: 'Background audio track'
+	title: 'Live item title',
+	section: 'Live section (Verse 1, Chorus…)',
+	position: 'Slide position (3 / 12)',
+	current: 'Words on screen now',
+	next: 'Words of the next slide',
+	stream: 'Stream state',
+	record: 'Recording state',
+	audio_track: 'Background audio track',
 }
 
 const one = (text, n = 60) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
 
 export function variableValues(s) {
-  const values = {
-    title: one(s?.live.title), section: one(s?.live.section), position: one(s?.live.position),
-    current: one(s?.live.current, 120), next: one(s?.live.next, 120),
-    stream: s?.stream ?? '', record: s?.record ?? '', audio_track: one(s?.audio.track)
-  }
-  // One variable per timer, by id: $(cuedeck:timer_<id>) shows "4:32".
-  for (const t of s?.timers ?? []) values[`timer_${safeId(t.id)}`] = t.text
-  return values
+	const values = {
+		title: one(s?.live.title),
+		section: one(s?.live.section),
+		position: one(s?.live.position),
+		current: one(s?.live.current, 120),
+		next: one(s?.live.next, 120),
+		stream: s?.stream ?? '',
+		record: s?.record ?? '',
+		audio_track: one(s?.audio.track),
+	}
+	// One variable per timer, by id: $(cuedeck:timer_<id>) shows "4:32".
+	for (const t of s?.timers ?? []) values[`timer_${safeId(t.id)}`] = t.text
+	return values
 }
 
 export function timerVariables(s) {
-  const defs = {}
-  for (const t of s?.timers ?? []) defs[`timer_${safeId(t.id)}`] = { name: `Timer: ${t.name}` }
-  return defs
+	const defs = {}
+	for (const t of s?.timers ?? []) defs[`timer_${safeId(t.id)}`] = { name: `Timer: ${t.name}` }
+	return defs
 }
 
 /** Companion variable ids allow letters, digits, - and _. */
-export const safeId = (id) => String(id).replace(/[^\w-]/g, '_').slice(0, 60)
+export const safeId = (id) =>
+	String(id)
+		.replace(/[^\w-]/g, '_')
+		.slice(0, 60)
 
 /** Dropdown choices for the things a status names, so a button can be set up by picking from a list. */
 export function choices(s) {
-  const of = (list) => (list ?? []).map((x) => ({ id: x.id, label: x.name || x.id }))
-  return { macro: of(s?.macros), timer: of(s?.timers), message: of(s?.messages), prop: of(s?.props), layout: of(s?.stageLayouts) }
+	const of = (list) => (list ?? []).map((x) => ({ id: x.id, label: x.name || x.id }))
+	return {
+		macro: of(s?.macros),
+		timer: of(s?.timers),
+		message: of(s?.messages),
+		prop: of(s?.props),
+		layout: of(s?.stageLayouts),
+	}
 }
 
 /** The ids Companion should see as a change of lists (a new macro, a renamed timer): rebuild the definitions then. */
 export function listsKey(s) {
-  const c = choices(s)
-  return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout])
+	const c = choices(s)
+	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout])
 }
 
 /** A valid host and port, and a 32-character key, or the reason the settings are not usable yet. */
 export function checkConfig(cfg) {
-  const host = String(cfg?.host ?? '').trim()
-  const port = Number(cfg?.port)
-  const key = String(cfg?.key ?? '').trim()
-  if (!host) return 'Type the address of the CueDeck computer.'
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return 'The port is a number between 1 and 65535 (CueDeck shows it under Remote › Phone and OBS).'
-  if (!/^[0-9a-f]{32}$/i.test(key)) return 'Paste the Control API key from CueDeck (32 letters and digits).'
-  return null
+	const host = String(cfg?.host ?? '').trim()
+	const port = Number(cfg?.port)
+	const key = String(cfg?.key ?? '').trim()
+	if (!host) return 'Type the address of the CueDeck computer.'
+	if (!Number.isInteger(port) || port < 1 || port > 65535)
+		return 'The port is a number between 1 and 65535 (CueDeck shows it under Remote › Phone and OBS).'
+	if (!/^[0-9a-f]{32}$/i.test(key)) return 'Paste the Control API key from CueDeck (32 letters and digits).'
+	return null
 }

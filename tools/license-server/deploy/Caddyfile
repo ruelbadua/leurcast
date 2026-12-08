@@ -1,0 +1,9 @@
+# Caddy in front of the CueDeck licence server: HTTPS certificates are obtained and renewed by Caddy.
+# Replace the address with your own (its DNS must point at this server), then: sudo systemctl reload caddy
+licence.example.org {
+	encode gzip
+	# Only the server's own paths are passed on.
+	@api path /v1/*
+	reverse_proxy @api 127.0.0.1:8787
+	respond 404
+}

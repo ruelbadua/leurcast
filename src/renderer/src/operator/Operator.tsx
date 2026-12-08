@@ -1,3 +1,6 @@
+import { Output2Editor } from './Output2Editor'
+import { CountdownDesigner } from './CountdownDesigner'
+import { PlanningCenterDialog } from './PlanningCenterDialog'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SermonStrip } from './SermonNotes'
 import { FLOATING_STRIPS, FloatingToolPanel } from './FloatingTools'
@@ -85,7 +88,10 @@ import { returnToFlow } from './navigation'
 import { AddCountdownDialog } from './CountdownItem'
 import { UpdateNotice } from './UpdatesCard'
 import { startLicense } from './licenseStore'
+import { installTimeline } from './timelineStore'
 import { AddBibleDialog, AddPresentationDialog, AddSlideDialog, AddSongDialog, NewPlaylistDialog } from './PlaylistDialogs'
+
+installTimeline() // round 56: timeline cues follow every slide that goes live
 
 /** Workspaces that have a list on the left (songs, services, presentations...). The others use the whole width. */
 /** Grid columns: left list (open, folded or none), the workspace, and the right column, which is wider when it holds the monitors. Written out in full so Tailwind generates them. */
@@ -430,6 +436,8 @@ export function Operator() {
       {dialog === 'addCamera' && <AddCameraDialog />}
       {dialog === 'designSlide' && <SlideDesigner />}
       {dialog === 'editCountdown' && <CountdownEditor />}
+      {dialog === 'designCountdown' && <CountdownDesigner />}
+      {dialog === 'editOutput2' && <Output2Editor />}
       {dialog === 'editStage' && <StageEditor />}
       {dialog === 'editAudience' && <AudienceEditor />}
       {dialog === 'remoteDesign' && <RemoteDesigner />}
@@ -437,6 +445,7 @@ export function Operator() {
       <BibleImportDialog />
       <PrintRoot />
       {dialog === 'transfer' && <TransferDialog />}
+      {dialog === 'planningCenter' && <PlanningCenterDialog />}
       <SlideEditorDialog />
       {dialog === 'ccliReport' && <CcliReportDialog />}
       {dialog === 'runSheet' && <RunSheetDialog />}

@@ -7,6 +7,8 @@ import type { ElementAnimation } from './animation'
 import type { AudioGenres, AudioPlaylist } from './audioBin'
 import type { ElementFx, Fill, ShapeKind } from './design'
 import type { Look, Macro, SlideCues } from './macros'
+import type { Timelines } from './timeline'
+import type { DmxSettings } from './dmx'
 import type { NetworkSettings } from './remote'
 import type { CameraSettings } from './camera'
 import type { RecordSettings } from './record'
@@ -198,8 +200,10 @@ export interface Settings {
   defaultThemeId: number | null // theme applied to newly created songs
   scratchSlides: Slide[] // Phase 1 only; replaced by songs/presentations in Phase 2+
   macros: Macro[] // one-button sequences of actions
-  looks: Look[] // saved arrangements of props, stage layout and transition
+  looks: Look[] // saved arrangements of props, stage layout, camera layout and transition
   slideCues: SlideCues // slide -> macro that runs when the slide goes live
+  timelines: Timelines // round 56: service item -> timed cues after its first slide goes live
+  dmx: DmxSettings // round 56: stage lighting over Art-Net / sACN
   audioPlaylists: AudioPlaylist[]
   audioGenres: AudioGenres // audio file id -> genre, for grouping background music
   remoteDesign: RemoteDesign // how the phone remote looks (shared/remoteDesign)
@@ -233,6 +237,9 @@ export interface Settings {
   serviceStarts: import('./serviceStart').ServiceStarts // each service's start time (service id → "HH:MM"), for the automatic countdown
   autoCountdown: boolean // start the countdown by itself before a service's start time, and the service clock at it
   motionDesigns: import('./motionDesigns').MotionDesign[] // round 44: the operator's own motion loops (the motion loop editor)
+  countdownDesigns: import('./countdownCustom').CustomCountdownDesign[] // round 58: countdown designs made in the Countdown designer
+  screenNames: import('./screenNames').ScreenNames // round 58: the operator's names for the audience, stage and second screens
+  vmix: import('./vmix').VmixSettings // round 58: the vMix connection (switching, overlays, stream and recording)
 }
 
 /** How second-language lyrics look on the audience screen. */
@@ -663,7 +670,7 @@ export interface CountdownScreen {
   bgGradient?: CountdownGradient
   /** A live camera behind the countdown (instead of a picture, video or motion loop). */
   bgCamera?: CameraInput | null
-  /** Round 44: a built-in countdown design (shared/countdownDesigns) drawn instead of the caption, time and background above. */
+  /** Round 44: a built-in countdown design (shared/countdownDesigns) drawn instead of the caption, time and background above. Round 58: or "custom:<id>", a design from the Countdown designer (settings.countdownDesigns). */
   design?: string | null
   /** This countdown's own colours and words for the design. */
   designLook?: import('./countdownDesigns').DesignLook

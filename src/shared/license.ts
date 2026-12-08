@@ -13,20 +13,21 @@
 
 export type Plan = 'free' | 'trial' | 'pro' | 'studio'
 export type PaidPlan = 'pro' | 'studio'
-export type Feature = 'secondScreen' | 'stock' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'stream' | 'ptz' | 'controlApi' | 'streamBackup'
+export type Feature = 'secondScreen' | 'stock' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'stream' | 'ptz' | 'controlApi' | 'streamBackup' | 'planningCenter'
 
 export interface FeatureInfo { label: string; tier: PaidPlan; what: string }
 export const FEATURES: Record<Feature, FeatureInfo> = {
   secondScreen: { label: 'Second audience screen', tier: 'pro', what: 'A second audience screen with its own look.' },
   stock: { label: 'Stock photos and videos', tier: 'pro', what: 'Search and save free stock photos and videos into the Media library.' },
-  automation: { label: 'Macros, looks, MIDI and scheduled actions', tier: 'pro', what: 'Run macros and looks, control CueDeck from MIDI devices, and run actions at set times.' },
+  automation: { label: 'Macros, looks, timelines, lighting, MIDI and schedules', tier: 'pro', what: 'One-button macros and looks (props, stage layout, camera layout, transition), timeline cues that move slides with the music, stage lighting over DMX (Art-Net or sACN), MIDI control, and actions at set times.' },
   remoteUsers: { label: 'Remote users with roles', tier: 'pro', what: 'Give each person on the phone remote their own access code and permissions.' },
   motionEditor: { label: 'Motion loop editor', tier: 'pro', what: 'Make and change your own motion loop designs.' },
-  countdownDesigns: { label: 'All countdown designs', tier: 'pro', what: 'Every built-in countdown design (Free has three).' },
-  stream: { label: 'Built-in streaming', tier: 'studio', what: 'Stream to YouTube, Facebook and other services (several at once, SRT, scheduled streams) without other software.' },
+  countdownDesigns: { label: 'All countdown designs and the Countdown designer', tier: 'pro', what: 'Every built-in countdown design (Free has three), and the Countdown designer: your own countdown screens with words, timers, shapes, progress bars, fonts, colours and backgrounds.' },
+  stream: { label: 'Built-in streaming', tier: 'studio', what: 'Stream to YouTube, Facebook and other services without other software: several destinations at once, SRT, scheduled streams, slides over the camera, and a sound mixer for the microphone, videos, music and the camera’s own sound.' },
   ptz: { label: 'PTZ camera control', tier: 'studio', what: 'Move and zoom PTZ cameras (USB and VISCA over IP) from CueDeck.' },
-  controlApi: { label: 'Control API for Stream Deck', tier: 'pro', what: 'Run the show from a Stream Deck, Bitfocus Companion, a hardware panel or a script, over the local network with a secret key.' },
-  streamBackup: { label: 'Backup recording with the stream', tier: 'studio', what: 'Record a backup copy on this computer whenever the stream is on, and stop it when the stream ends.' }
+  controlApi: { label: 'Stream Deck and Companion control', tier: 'pro', what: 'Run the show from a Stream Deck with the CueDeck module for Bitfocus Companion (buttons light up as things change), a hardware panel or a script, over the local network with a secret key.' },
+  streamBackup: { label: 'Backup recording with the stream', tier: 'studio', what: 'Record a backup copy on this computer whenever the stream is on, and stop it when the stream ends.' },
+  planningCenter: { label: 'Planning Center import', tier: 'pro', what: 'Turn a Planning Center Services plan into a CueDeck service, with its songs and their words.' }
 }
 export const ALL_FEATURES = Object.keys(FEATURES) as Feature[]
 export const PRO_FEATURES = ALL_FEATURES.filter((f) => FEATURES[f].tier === 'pro')
@@ -65,6 +66,31 @@ export interface LicenseState {
   daysLeft: number | null // trial or grace days left
   message: string // one line for the operator
   keyId?: string // Round 49: the ID of the signing key this copy of CueDeck accepts
+  online?: boolean // Round 56: this copy of CueDeck knows a licence server, so "Activate online" is offered
+}
+
+// ---------- Round 56: online activation ----------
+/**
+ * The licence server built into this copy of CueDeck. Empty: there is none, and only the manual route (request code → licence)
+ * is offered. CueDeck talks to it only when the operator presses Activate online or removes an online licence; never otherwise.
+ */
+export const LICENSE_SERVER = ''
+/** An activation key from a receipt: CDKEY-XXXXX-XXXXX-XXXXX-XXXXX (no 0, O, 1, I or L). */
+export const ACTIVATION_KEY = /^CDKEY(-[2-9A-HJKMNP-Z]{5}){4}$/
+export const normaliseActivationKey = (s: string): string => {
+  // Spaces, dashes and case do not matter: "cdkey 23456 789ab …" and "CDKEY23456789AB…" are the same key.
+  const t = String(s ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '')
+  return /^CDKEY[0-9A-Z]{20}$/.test(t) ? `CDKEY-${t.slice(5).match(/.{5}/g)!.join('-')}` : t
+}
+export const isActivationKey = (s: string): boolean => ACTIVATION_KEY.test(normaliseActivationKey(s))
+/** A server address CueDeck may use: https, or plain http only to this computer (a test server). Null otherwise. */
+export function licenseServerBase(raw: string): string | null {
+  try {
+    const u = new URL(raw)
+    if (u.username || u.password || u.search || u.hash) return null
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === '127.0.0.1')) return u.href.replace(/\/+$/, '')
+  } catch { /* not a URL */ }
+  return null
 }
 
 // ---------- encoding ----------

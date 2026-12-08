@@ -81,16 +81,18 @@ The principle: **a small church must be able to run a complete service on Free**
 | Songs | Unlimited library, editor, chords, transposing, all imports, CCLI reports | | |
 | Stage | Stage display, chords and presenter notes on stage, stage layouts, tablets | | |
 | Presentations | Designer, templates, PowerPoint/PDF import | | |
-| Scripture | Every Bible format, browser, download catalogue. *Planned:* public-domain Bibles bundled | | |
+| Scripture | Five public-domain Bibles included (KJV, ASV, RVR 1909, LSG 1910, WEB), every Bible format, browser, download catalogue | | |
 | Media | Library, built-in motion loops, video conversion, markers | Stock photos and videos, motion loop editor | |
 | Countdowns | 3 designs | All countdown designs | |
 | Output | One audience screen, transitions, Black/Clear, live zoom | Second audience screen | |
 | Audio | Background music, ducking, slide music | | |
-| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles; Control API for Stream Deck / Companion | |
-| Automation | Hotkeys | Macros, looks, MIDI, scheduled actions | |
-| Streaming | — (use external software with the browser source) | | Built-in streaming: several destinations, SRT, schedule, viewer chat, slides over camera; backup recording with the stream |
-| Cameras | Camera items, phone cameras, green screen | | PTZ camera control. *Planned:* multi-camera switching, NDI |
+| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles; Stream Deck through the CueDeck Companion module (Control API) | |
+| Automation | Hotkeys | Macros, looks (with camera layout), timeline cues, DMX stage lighting, MIDI, scheduled actions, Planning Center import | |
+| Streaming | Use external software with the browser source; viewer chat and viewer counts (YouTube, Twitch, Facebook) | | Built-in streaming: several destinations, SRT, schedule, slides over camera, sound mixer with camera sound; backup recording with the stream |
+| Cameras | Camera items, phone cameras, green screen | | PTZ camera control |
 | Data | Backup, restore, export, automatic updates, help | | |
+
+The website's version of this list is `docs/website/cuedeck-plans.{json,md,html}`, made from `src/shared/plans.ts` with `npm run website:plans` (a test fails when it is out of date).
 
 **Pricing shape**
 
@@ -151,11 +153,26 @@ A licence can be pasted as text (e-mail, chat) or loaded as a `.cdlic` file. Tex
 
 *Remove from this computer* returns the app to Free there and shows a **release code** (`CDREL1.…`). The issuer runs `npm run license -- release CDREL1.…` to free the seat, then issues for the new computer's request code. The ledger refuses a new computer while all seats are taken.
 
+### 3.6a Online activation (Round 56)
+
+`tools/license-server/server.mjs` is a small licence server with no dependencies (Node 22+). It signs with the same key and keeps the same ledger as `tools/license.mjs` and the Licence Maker, so manual and online licences share one list.
+
+- **Purchase:** the shop's order webhook (or a person with the admin token) calls `POST /v1/purchases` with `Authorization: Bearer $CUEDECK_ADMIN_TOKEN` and gets an activation key, `CDKEY-XXXXX-XXXXX-XXXXX-XXXXX`, to send to the buyer. Only a SHA-256 hash of the key is kept in the ledger. `node -e "import('./tools/licenseCore.mjs').then(m=>console.log(m.createPurchase('keys',{plan:'pro',name:'Grace Church'})))"` does the same by hand.
+- **Activate:** Settings › Licence › *Activate online*: CueDeck sends the key and the Hardware ID (nothing else) to `POST /v1/activate` and installs the signed licence that comes back, after the same checks as a pasted one. A computer that already has a seat gets its licence again; a new one needs a free seat.
+- **Move:** *Remove from this computer* also sends the licence and its release code to `POST /v1/release`, which frees the seat when both name the same licence and computer and the licence was signed by the server's key. The release code is still shown, for the manual route.
+- **Safety:** JSON only, 16 KB bodies, 20 requests a minute per address (`--trust-proxy` reads X-Forwarded-For behind a reverse proxy), no CORS, admin token compared in constant time and at least 24 characters. It listens on 127.0.0.1 by default: run it behind HTTPS (Caddy, nginx).
+- **In the app:** the server address is the `LICENSE_SERVER` constant in `src/shared/license.ts`. It is **empty**, so this build shows no online option and never contacts anything; set it to the HTTPS address of the deployed server and build again. CueDeck contacts it only when the operator presses *Activate online* or removes an online-capable licence. Licences keep working offline exactly as before.
+- **Not done here:** hosting the server and wiring the shop's webhook need the seller's server and shop account.
+
+```
+CUEDECK_LICENSE_DIR=/srv/cuedeck-keys CUEDECK_ADMIN_TOKEN=<long random> node tools/license-server/server.mjs --port 8787
+```
+
 ### 3.7 What never happens
 
 - Content is never locked, hidden or deleted, on any plan or after a trial or licence ends.
 - A running service is never interrupted, and nothing is watermarked on the audience screen.
-- No account, no phone-home, no usage tracking.
+- No account, no phone-home, no usage tracking. (Online activation, when a server is built in, is a single request the operator starts.)
 
 ### 3.8 Key IDs
 
@@ -167,11 +184,10 @@ The private key (`keys/license-private.pem`, git-ignored) is the only thing that
 
 ### 3.10 Future
 
-- An online licence server (shop webhook → automatic issue, self-service transfers) can replace the manual step; the app side stays the same because it only checks signatures.
-- Bundled public-domain Bibles, multi-camera switching and NDI output for Studio.
+- The online licence server is built (§3.6a); it needs hosting and the shop's webhook. Bundled public-domain Bibles came in Round 56.
 - Code-signed installers: wired up in Round 53 (`docs/CODE-SIGNING.md`); they need a certificate or an Azure Trusted Signing account. Signed builds also make installed copies refuse updates from another publisher. Fuses with ASAR integrity (Round 52, Licence Maker since Round 53) mean a changed app.asar does not start. The aim is to keep honest users honest, not to be uncrackable.
 - NDI output needs the proprietary NDI SDK; not built (see `docs/REVIEW-ROUND-52.md`).
 
 ### 3.11 Tests
 
-`tests/round47.test.ts`: plan features, invalid/other-computer/old-version licences, grace and clock rollback, Pro during trial, code parsing, genuine/forged/tampered signatures, trial persistence, and the issuing tool end to end (keygen, issue, seat limit). The Licence card and gates are checked in the browser.
+`tests/round47.test.ts`: plan features, invalid/other-computer/old-version licences, grace and clock rollback, Pro during trial, code parsing, genuine/forged/tampered signatures, trial persistence, and the issuing tool end to end (keygen, issue, seat limit). `tests/round56license.test.ts`: the licence server end to end (purchase with and without the admin token, activation, reinstall, seat limit, unknown key, bad bodies, online release and moving, rate limit) and the app's online activation against it. The Licence card and gates are checked in the browser.

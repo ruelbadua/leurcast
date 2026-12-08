@@ -7,7 +7,8 @@ import { COUNTDOWN_CSS, inFinalSeconds, PER_SECOND, ringFraction, countdownBackg
 import { isMotionId } from '@shared/motionLoops'
 import { mediaUrl, MotionLoopView } from './OutputView'
 import { CountdownDesignView } from './CountdownDesign'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
+import { cdTimeText, cdVisible, findCustomDesign, timerBoxText, type CdElement, type CustomCountdownDesign } from '@shared/countdownCustom'
 
 const ALERT = '#ff4d4f'
 const fill = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' } as const
@@ -25,11 +26,23 @@ function CountdownPicture({ id, kind, still }: { id: number; kind?: 'image' | 'v
 }
 
 /** The countdown screen: a background, a caption and the big time. Used live (audience, stage) and in the Countdown window's preview. */
-export function CountdownView({ cd, overlay, now, w, h, still = true, frozenMs }: {
+export function CountdownView({ cd, overlay, now, w, h, still = true, frozenMs, designs }: {
   cd: CountdownScreen; overlay: OverlayState; now: number; w: number; h: number; still?: boolean
   /** Show this value instead of the running timer (the editor's preview of a stopped countdown). */
   frozenMs?: number
+  /** Round 58: the designs made in the Countdown designer (settings.countdownDesigns), for a countdown that uses one. */
+  designs?: readonly CustomCountdownDesign[]
 }) {
+  const custom = findCustomDesign(designs, cd.design)
+  if (custom) {
+    const def = countdownTimer(cd)
+    const v = timerValue(def, runtimeOf(overlay, def.id), now)
+    const ms = frozenMs ?? v.ms
+    const ended = cd.mode === 'duration' && cd.overrun === 'stop' && ms <= 0 && (frozenMs !== undefined ? false : runtimeOf(overlay, def.id).status !== 'stopped')
+    const clock = cd.mode === 'clock' ? new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null
+    return <CustomCountdownView design={custom} ms={ms} ended={ended} clock={clock} fraction={ringFraction(cd.mode, ms, cd.durationSec, now)} w={w} h={h} still={still} />
+  }
+  if (cd.design?.startsWith('custom:')) cd = { ...cd, design: null } // the design was deleted: the plain countdown
   if (cd.design) return <DesignedCountdown cd={cd} overlay={overlay} now={now} frozenMs={frozenMs} />
   const def = countdownTimer(cd)
   const v = timerValue(def, runtimeOf(overlay, def.id), now)
@@ -109,4 +122,109 @@ function DesignedCountdown({ cd, overlay, now, frozenMs }: { cd: CountdownScreen
   const elapsed = frozenMs !== undefined || cd.mode === 'toTime' ? length - left
     : (rt.elapsedMs + (rt.status === 'running' && rt.startedAt !== null ? now - rt.startedAt : 0)) / 1000
   return <CountdownDesignView id={cd.design as string} lengthSec={length} look={cd.designLook} secLeft={Math.max(0, left)} elapsedSec={elapsed} running={running} />
+}
+
+/**
+ * Round 58: a countdown made in the Countdown designer: its background, then each box in order (words, the timer in its format,
+ * shapes and the progress bar or ring). Sizes are shares of the screen, so it looks the same on every screen and in the previews.
+ */
+export function CustomCountdownView({ design, ms, ended, clock, fraction, w, h, still = true, selected }: {
+  design: CustomCountdownDesign; ms: number; ended: boolean; clock: string | null; fraction: number; w: number; h: number; still?: boolean
+  /** The designer marks the box being edited (hidden boxes are drawn faintly there). */
+  selected?: string | null
+}) {
+  const b = design.background
+  const bg = b.kind === 'none' ? 'transparent' : b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.color
+  const motion = b.kind === 'motion' && b.motion && isMotionId(b.motion) ? b.motion : null
+  const picture = b.kind === 'image' && b.assetId !== null ? b.assetId : null
+  let endShown = false
+  return (
+    <div data-custom-countdown={design.id} style={{ position: 'absolute', inset: 0, width: w, height: h, background: bg, overflow: 'hidden' }}>
+      {motion !== null && <MotionLoopView id={motion} />}
+      {picture !== null && <CountdownPicture id={picture} kind={b.assetKind} still={still} />}
+      {(motion !== null || picture !== null) && b.dim > 0 && <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${b.dim / 100})` }} />}
+      {design.elements.map((e) => {
+        const designer = selected !== undefined
+        const vis = cdVisible(e, ended)
+        if (!vis && !designer) return null
+        let text = ''
+        if (e.kind === 'text') text = e.text
+        if (e.kind === 'timer') {
+          if (clock !== null) text = clock
+          else if (ended) {
+            // At zero the first full timer shows the design's end words; split minutes and seconds show 00.
+            if (e.format === 'minutes' || e.format === 'seconds') text = '00'
+            else if (!endShown) { text = design.endText; endShown = true } else text = ''
+          } else text = timerBoxText(e, cdTimeText(ms, e.format))
+        }
+        return <CdBox key={e.id} e={e} text={text} fraction={fraction} w={w} h={h} faint={!vis && designer} />
+      })}
+    </div>
+  )
+}
+
+function CdBox({ e, text, fraction, w, h, faint }: { e: CdElement; text: string; fraction: number; w: number; h: number; faint: boolean }) {
+  const bw = (e.w / 100) * w, bh = (e.h / 100) * h
+  const radius = e.style === 'ellipse' ? '50%' : `${(e.radius / 100) * Math.min(bw, bh)}px`
+  const border = e.border > 0 && e.kind !== 'progress' ? `${Math.max(1, (e.border / 1000) * h)}px solid ${e.borderColor}` : undefined
+  const hexA = (c: string, a: number) => `${c}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')}`
+  const fill = e.fill ? hexA(e.fill, e.fillOpacity / 100) : 'transparent'
+  const box: React.CSSProperties = {
+    position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, opacity: (faint ? 0.35 : 1) * (e.opacity / 100),
+    transform: e.rotation ? `rotate(${e.rotation}deg)` : undefined, boxSizing: 'border-box'
+  }
+  if (e.kind === 'progress') {
+    const f = Math.max(0, Math.min(1, fraction))
+    if (e.style === 'ring') {
+      const d = Math.min(bw, bh), sw = Math.max(2, ((e.border || 8) / 100) * d), r = (d - sw) / 2, c = 2 * Math.PI * r
+      return (
+        <div style={{ ...box, display: 'grid', placeItems: 'center' }}>
+          <svg width={d} height={d} viewBox={`0 0 ${d} ${d}`} style={{ transform: 'rotate(-90deg)' }} aria-hidden>
+            <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={e.trackColor} strokeOpacity={0.22} strokeWidth={sw} />
+            <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={e.color} strokeWidth={sw} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - f)} style={{ transition: 'stroke-dashoffset 0.9s linear' }} />
+          </svg>
+        </div>
+      )
+    }
+    return (
+      <div style={{ ...box, borderRadius: radius, background: hexA(e.trackColor, 0.22), overflow: 'hidden' }}>
+        <div style={{ width: `${f * 100}%`, height: '100%', background: e.color, borderRadius: radius, transition: 'width 0.9s linear' }} />
+      </div>
+    )
+  }
+  return <CdTextBox e={e} text={text} h={h} bw={bw} bh={bh} box={box} radius={radius} fill={fill} border={border} />
+}
+
+/** A text, timer or shape box. Words that would spill out of the box (a long line, "We begin in {time}" at a big size) shrink until they fit. */
+function CdTextBox({ e, text, h, bw, bh, box, radius, fill, border }: {
+  e: CdElement; text: string; h: number; bw: number; bh: number; box: React.CSSProperties; radius: string; fill: string; border: string | undefined
+}) {
+  const base = (e.size / 100) * h
+  const ref = useRef<HTMLSpanElement>(null)
+  const [fit, setFit] = useState(1)
+  // Measure again when anything that changes the words' size changes (not every second: a timer's digits keep the same width).
+  useLayoutEffect(() => {
+    const el = ref.current, parent = el?.parentElement
+    if (!el || !parent || !parent.clientHeight) { setFit(1); return }
+    let f = 1
+    el.style.fontSize = `${base}px`
+    while (f > 0.2 && (el.offsetHeight > parent.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) { f *= 0.92; el.style.fontSize = `${base * f}px` }
+    setFit(f)
+  }, [base, text.length, bw, bh, e.fontFamily, e.bold, e.italic, e.uppercase, e.letterSpacing, e.lineHeight, e.outline])
+  const shadow = e.shadow ? `0 ${h * 0.004}px ${h * 0.014}px rgba(0,0,0,0.6)` : undefined
+  return (
+    <div style={{ ...box, borderRadius: radius, background: fill, border, boxShadow: e.kind === 'shape' && e.shadow ? `0 ${h * 0.008}px ${h * 0.03}px rgba(0,0,0,0.45)` : undefined,
+      display: 'flex', alignItems: e.vAlign === 'top' ? 'flex-start' : e.vAlign === 'bottom' ? 'flex-end' : 'center',
+      justifyContent: e.align === 'left' ? 'flex-start' : e.align === 'right' ? 'flex-end' : 'center', padding: e.kind === 'shape' ? 0 : `0 ${h * 0.01}px` }}>
+      {e.kind !== 'shape' && text !== '' && (
+        <span ref={ref} data-cd-fit={fit < 1 ? fit.toFixed(2) : undefined} style={{
+          display: 'block', fontFamily: `"${e.fontFamily}", "Segoe UI", system-ui, sans-serif`, fontSize: base * fit, color: e.color, fontWeight: e.bold ? 800 : 400,
+          fontStyle: e.italic ? 'italic' : 'normal', textDecoration: e.underline ? 'underline' : 'none', textTransform: e.uppercase ? 'uppercase' : 'none',
+          letterSpacing: `${e.letterSpacing / 100}em`, lineHeight: e.lineHeight / 100, textAlign: e.align, whiteSpace: 'pre-wrap', textShadow: shadow,
+          fontVariantNumeric: e.kind === 'timer' ? 'tabular-nums' : undefined, WebkitTextStroke: e.outline > 0 ? `${e.outline / 100}em ${e.outlineColor}` : undefined,
+          paintOrder: e.outline > 0 ? 'stroke fill' : undefined, width: '100%'
+        }}>{text}</span>
+      )}
+    </div>
+  )
 }

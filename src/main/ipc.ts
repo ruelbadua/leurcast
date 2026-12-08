@@ -12,6 +12,7 @@ import * as transfer from './transfer'
 import * as exchange from './exchange'
 import { chooseFolder, listFolder } from './localFiles'
 import { installCatalogBible } from './bibleCatalog'
+import { builtinDir } from './builtinFiles'
 import { isMarkers } from '@shared/markers'
 import { gpuEnabled, hardware, sample, setGpuEnabled } from './perfMonitor'
 import { normalizeUiPrefs } from '@shared/uiPrefs'
@@ -20,6 +21,7 @@ import { availableRenderer, findSoffice, renderWithLibreOffice, renderWithPowerP
 import { parsePptxOptions, type PptxImportOptions, type PptxImportResult, type PptxStartResult, type SlideRenderer } from '@shared/importSlides'
 import type { ImportedDeck } from '@shared/pptx'
 import { PexelsError, type PexelsService } from './pexels'
+import { registerPlanningCenter } from './planningCenterIpc'
 import { PEXELS_API_PAGE, isPexelsUrl, isPlausibleKey, parseSearchRequest, type PexelsReply } from '@shared/pexels'
 import { importFile } from './mediaFiles'
 import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './backup'
@@ -37,6 +39,9 @@ import type { SecretMap, SecretStore } from './secrets'
 import type { PtzController } from './ptz'
 import type { FontLibrary } from './fontLibrary'
 import type { ViewerChat } from './viewerChat'
+import type { DmxOutput } from './dmxOutput'
+import type { VmixLink } from './vmix'
+import { isVmixAction, isVmixSettings } from '@shared/vmix'
 import { parsePtzCommand } from '@shared/ptz'
 import type { StreamController } from './streamController'
 import type { RecordController } from './recordController'
@@ -76,8 +81,9 @@ export function registerIpc(
   engine: LiveEngine, settings: SettingsStore, windows: WindowManager, db: SqlDb, ctx: {
     license: { require(f: Feature): void }
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
-    audio: AudioController; chat: ChatService; macros: MacroRunner; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore }
+    audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
     pexels: { service: PexelsService; key: SecretStore }
+    planningCenter?: { key: SecretStore; fetch?: typeof fetch; base?: string }
     stream: { controller: StreamController; start(): Promise<void>; stop(): void }
     record: { controller: RecordController; start(): Promise<void>; stop(): void; defaultFolder(): string }
     selfCheck(): Promise<{ items: CheckItem[]; report: string }>
@@ -520,6 +526,8 @@ export function registerIpc(
     }
     return { assets, problems }
   })
+  // Round 55: Planning Center Services import. The token stays in the main process; the screen only learns whether one is saved.
+  registerPlanningCenter(ipcMain, operatorOnly, db, settings, ctx)
   // Pexels stock photos and videos. The key stays in the main process; the screen only learns whether one is saved.
   const pexelsStatus = () => ({ hasKey: ctx.pexels.key.has(), keyCanBeStored: ctx.pexels.key.persistent })
   const said = (e: unknown): string => (e instanceof PexelsError ? e.message : (e as Error).message || 'Something went wrong.')
@@ -625,7 +633,7 @@ export function registerIpc(
     if (typeof v !== 'string' || v.length > 40) throw new Error('Invalid request')
     let last = -1
     try {
-      return await installCatalogBible(db, v, (p) => { const pct = Math.round(p * 100); if (pct !== last) { last = pct; windows.sendOperator('bible:installProgress', { id: v, pct }) } })
+      return await installCatalogBible(db, v, (p) => { const pct = Math.round(p * 100); if (pct !== last) { last = pct; windows.sendOperator('bible:installProgress', { id: v, pct }) } }, undefined, builtinDir('bibles'))
     } finally { windows.sendOperator('bible:installProgress', null) }
   })
   ipcMain.handle('bible:sample', (e) => { operatorOnly(e); return addSampleBible(db) })
@@ -698,6 +706,11 @@ export function registerIpc(
     if (!windows.isOutput2(e.sender)) throw new Error('Not permitted')
     return windows.setOutput2Fullscreen(false)
   })
+  ipcMain.handle('screens:identify', (e, role: unknown) => {
+    operatorOnly(e)
+    if (role !== 'audience' && role !== 'stage' && role !== 'output2' && role !== 'all') throw new Error('Invalid request')
+    return windows.identify(role)
+  })
   ipcMain.handle('stage:open', (e) => { operatorOnly(e); return windows.openStage() })
   ipcMain.handle('stage:close', (e) => { operatorOnly(e); return windows.closeStage() })
   ipcMain.handle('stage:status', () => windows.stageStatus())
@@ -729,6 +742,41 @@ export function registerIpc(
     return macros.run(macroId)
   })
   ipcMain.handle('macros:cancel', (e) => { operatorOnly(e); macros.cancelAll() })
+  // Round 56: try a lighting scene from Settings (macros run them during the service).
+  ipcMain.handle('dmx:status', () => ctx.dmx?.status() ?? { on: false, scene: null, fading: false, error: null })
+  ipcMain.handle('dmx:run', (e, sceneId: unknown, fadeMs: unknown) => {
+    operatorOnly(e)
+    ctx.license.require('automation')
+    if (typeof sceneId !== 'string' || !/^[a-z0-9_-]{1,40}$/.test(sceneId) || typeof fadeMs !== 'number' || !Number.isFinite(fadeMs)) throw new Error('Invalid request')
+    if (!ctx.dmx) throw new Error('Lighting is not available.')
+    ctx.dmx.run(sceneId, fadeMs)
+    return ctx.dmx.status()
+  })
+  // Round 58: vMix over its Web API. The password stays in the main process; the screen only learns whether one is saved.
+  const vmixLink = (): VmixLink => { if (!ctx.vmix) throw new Error('vMix is not available.'); return ctx.vmix.link }
+  ipcMain.handle('vmix:state', () => ctx.vmix?.link.state() ?? null)
+  ipcMain.handle('vmix:passwordInfo', () => ({ hasPassword: ctx.vmix?.password.has() ?? false, canBeStored: ctx.vmix?.password.persistent ?? false }))
+  ipcMain.handle('vmix:setPassword', (e, pw: unknown) => {
+    operatorOnly(e)
+    if (!ctx.vmix) throw new Error('vMix is not available.')
+    if (pw === null || pw === '') ctx.vmix.password.clear()
+    else if (typeof pw === 'string' && pw.length <= 200 && !/[\r\n]/.test(pw)) ctx.vmix.password.set(pw)
+    else throw new Error('That password cannot be used.')
+    ctx.vmix.link.apply()
+    return { hasPassword: ctx.vmix.password.has(), canBeStored: ctx.vmix.password.persistent }
+  })
+  ipcMain.handle('vmix:run', async (e, action: unknown) => {
+    operatorOnly(e)
+    if (!isVmixAction(action)) throw new Error('Invalid request')
+    return vmixLink().run(action)
+  })
+  ipcMain.handle('vmix:addInput', async (e) => { operatorOnly(e); return vmixLink().addInput() })
+  ipcMain.handle('vmix:check', async (e, raw: unknown, pw: unknown) => {
+    operatorOnly(e)
+    if (!isVmixSettings(raw)) throw new Error('Check the vMix address and port.')
+    const password = typeof pw === 'string' && pw.length <= 200 ? pw : (ctx.vmix?.password.get() ?? '')
+    return vmixLink().check(raw, password)
+  })
   ipcMain.handle('macros:applyLook', (e, lookId: unknown) => {
     operatorOnly(e)
     ctx.license.require('automation')
@@ -763,6 +811,31 @@ export function registerIpc(
     else throw new Error('That does not look like a YouTube API key (it starts with AIza and has about 39 letters and numbers).')
     ctx.viewerChat.chat.apply()
     return { hasKey: ctx.viewerChat.key.has(), persistent: ctx.viewerChat.key.persistent }
+  })
+  // Round 56: the Facebook Page access token, checked with Facebook before it is kept.
+  ipcMain.handle('viewerChat:facebookInfo', () => ({ hasKey: ctx.viewerChat.facebook?.has() ?? false, persistent: ctx.viewerChat.facebook?.persistent ?? false }))
+  ipcMain.handle('viewerChat:setFacebookToken', async (e, token: unknown) => {
+    operatorOnly(e)
+    const store = ctx.viewerChat.facebook
+    if (!store) throw new Error('Facebook comments are not available.')
+    let page = ''
+    if (token === null || token === '') store.clear()
+    else if (typeof token === 'string') { page = await ctx.viewerChat.chat.checkFacebookToken(token.trim()); store.set(token.trim()) }
+    else throw new Error('Invalid request')
+    ctx.viewerChat.chat.apply()
+    return { hasKey: store.has(), persistent: store.persistent, page }
+  })
+  // Round 57: the church's Twitch app, only for the viewer count (checked with Twitch before it is kept).
+  ipcMain.handle('viewerChat:twitchInfo', () => ({ hasKey: ctx.viewerChat.twitch?.has() ?? false, persistent: ctx.viewerChat.twitch?.persistent ?? false }))
+  ipcMain.handle('viewerChat:setTwitchApp', async (e, app: unknown) => {
+    operatorOnly(e)
+    const store = ctx.viewerChat.twitch
+    if (!store) throw new Error('Twitch viewer counts are not available.')
+    if (app === null || app === '') store.clear()
+    else if (typeof app === 'string' && app.length <= 100) { const v = app.trim(); await ctx.viewerChat.chat.checkTwitchApp(v); store.set(v) }
+    else throw new Error('Invalid request')
+    ctx.viewerChat.chat.apply()
+    return { hasKey: store.has(), persistent: store.persistent }
   })
   ipcMain.handle('fonts:list', () => ctx.fonts.list())
   ipcMain.handle('ptz:command', async (e, raw: unknown) => {

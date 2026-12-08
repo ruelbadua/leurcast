@@ -18,13 +18,22 @@ export function isTrustedOrigin(url: string | undefined | null, t: Trust): boole
 export interface PermissionAsk { permission: string; url?: string | null; mediaTypes?: string[] }
 
 /**
- * Camera yes, microphone never: the room sound comes from the mixer, and a camera's own microphone would feed back through the speakers.
+ * Round 56: the hidden page that draws the stream (/output on the built-in server) may also open a camera's own microphone, for
+ * "Camera sound" in the stream mixer. That page sends its sound only to the stream, never to the speakers, so it cannot feed back.
+ */
+function isCapturePage(url: string | undefined | null, t: Trust): boolean {
+  if (!url || t.serverPort === null) return false
+  try { const u = new URL(url); return u.protocol === 'http:' && u.hostname === '127.0.0.1' && Number(u.port) === t.serverPort && u.pathname === '/output' } catch { return false }
+}
+
+/**
+ * Camera yes, microphone never (except the stream's own page, above): the room sound comes from the mixer, and a camera's own microphone would feed back through the speakers.
  * Everything else a trusted window already did stays allowed; an untrusted origin gets nothing.
  */
 export function allowPermission(ask: PermissionAsk, t: Trust): boolean {
   if (!isTrustedOrigin(ask.url, t)) return false
   if (ask.permission === 'midiSysex') return false // MIDI control only needs notes and controllers, never device-level messages
-  if (ask.permission === 'media') return !ask.mediaTypes || ask.mediaTypes.every((m) => m === 'video')
+  if (ask.permission === 'media') return !ask.mediaTypes || ask.mediaTypes.every((m) => m === 'video') || (isCapturePage(ask.url, t) && ask.mediaTypes.every((m) => m === 'video' || m === 'audio'))
   return true
 }
 

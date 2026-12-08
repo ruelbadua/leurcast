@@ -1,3 +1,5 @@
+import { openOutput2Editor } from './openEditors'
+import { ScreenNamesEditor } from './ScreenPanel'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
 import { Archive, Info, Globe, Monitor, Palette, Settings2, SlidersHorizontal, RefreshCw, Check, Music, Settings, Copyright, Trash2, Volume2, BookOpen, KeyRound } from 'lucide-react'
@@ -14,6 +16,7 @@ import { runMidiAction, startMidi, stopMidi, useMidi } from './midiStore'
 import { OUTPUT2_LOOKS, isKeyLook, type Output2Look } from '@shared/output2'
 import { ApplicationPage, DataPage } from './ApplicationPages'
 import { LicensePage } from './LicenseCard'
+import { LightingPage } from './LightingPage'
 import { AudioPage, BiblePage } from './SettingsExtra'
 import { CustomSize, EdgeBlendCard, KeyStyleRows, MappingCard } from './OutputMappingCards'
 import type { Key } from '@shared/i18n'
@@ -29,13 +32,13 @@ import { SCREEN_SHAPES, shapeOf, sizeInShape } from '@shared/screenSizes'
 
 const CORNERS = [['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']] as const
 
-export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'playback' | 'audio' | 'bible' | 'data' | 'license' | 'application'
+export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'lighting' | 'playback' | 'audio' | 'bible' | 'data' | 'license' | 'application'
 /** The pages of Settings (round 43 adds Audio and Bible); each groups related parts (a link to any part opens the page it belongs to). */
 const SECTIONS: ({ id: Section; icon: typeof Globe; hue: string; members: Section[] } & ({ key: Key; label?: undefined } | { key?: undefined; label: string }))[] = [
   { id: 'general', key: 'settings.general', icon: Settings2, hue: 'yellow', members: ['general', 'language'] },
   { id: 'displays', label: 'Screens', icon: Monitor, hue: 'blue', members: ['displays', 'logo'] },
   { id: 'appearance', label: 'Look', icon: Palette, hue: 'violet', members: ['appearance', 'screen'] },
-  { id: 'playback', label: 'Live', icon: SlidersHorizontal, hue: 'green', members: ['playback', 'midi'] },
+  { id: 'playback', label: 'Live', icon: SlidersHorizontal, hue: 'green', members: ['playback', 'midi', 'lighting'] },
   { id: 'audio', label: 'Audio', icon: Volume2, hue: 'yellow', members: ['audio'] },
   { id: 'bible', label: 'Bible', icon: BookOpen, hue: 'blue', members: ['bible'] },
   { id: 'ccli', key: 'settings.ccli', icon: Copyright, hue: 'green', members: ['ccli'] },
@@ -440,6 +443,7 @@ export function SettingsDialog() {
             <Page title={t('settings.displays')} blurb="Where the audience and stage screens appear, and how they are drawn.">
               <DisplayTabs tab={displayTab} onTab={setDisplayTab} />
               {displayTab === 'screens' && <>
+              <Card title="Screen names"><ScreenNamesEditor /></Card>
               <Card title="Screens">
                 <div className="flex flex-col gap-1">
                   <label htmlFor="aud" className="text-sm font-medium text-ink">Audience display</label>
@@ -474,6 +478,7 @@ export function SettingsDialog() {
               </>}
               {displayTab === 'second' && (
               <Card title="Second audience screen">
+                <button className={`${secondary} self-start`} onClick={() => void openOutput2Editor()} data-open-output2-editor>Open the Second Screen editor…</button>
                 <p>Another projector or TV that shows the service too: a second wall, the lobby, an overflow room, or a big-text screen at the back. Open it with <b>Screen 2</b> in the top bar. It never takes the audience or stage display.</p>
                 <Row label="Display">
                   <select aria-label="Second screen display" className={field} value={settings.output2.displayId ?? ''} onChange={(e) => void saveSetting('output2', { ...settings.output2, displayId: e.target.value === '' ? null : Number(e.target.value) })}>
@@ -539,6 +544,7 @@ export function SettingsDialog() {
           </div>)}
           {show('ccli') && <CcliPage title={t('settings.ccli')} />}
           {show('midi') && <MidiPage title={t('settings.midi')} />}
+          {show('lighting') && <div data-anchor="section-lighting" className="scroll-mt-3 pb-6"><LightingPage title="Lighting (DMX)" /></div>}
           {show('performance') && <div data-anchor="section-performance" className="scroll-mt-3 pb-6"><PerformancePage /></div>}
           {show('screen') && <div data-anchor="section-screen" className="scroll-mt-3 pb-6"><ScreenLayoutPage /></div>}
           {show('license') && <div data-anchor="section-license" className="scroll-mt-3 pb-6"><LicensePage /></div>}

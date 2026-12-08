@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { RemoteUsersCard } from './RemoteUsers'
+import { clampDb, levelText, MIX_MAX_DB, MIX_MIN_DB, mixOf, type MixSource } from '@shared/streamMix'
+import { Mic, Music, Film, Video, VolumeX } from 'lucide-react'
 import { AlertTriangle, CheckCircle2, QrCode, Circle, Copy, FolderOpen, Info, Radio, RefreshCw, Smartphone, Square, XCircle } from 'lucide-react'
 import { encodeQr, qrSvgPath } from '@shared/qr'
 import { overall, type CheckItem } from '@shared/selfCheck'
@@ -15,6 +17,7 @@ import { confirmAsk } from './confirm'
 import { CONTROL_EXAMPLES, type ControlInfo } from '@shared/controlApi'
 import { requireFeature, useCan } from './licenseStore'
 import { ProMark } from './LicenseCard'
+import { VmixCard } from './VmixCard'
 
 /** A text box that saves when you leave it (so half-typed addresses are never rejected as you type). */
 function DraftInput({ value, onCommit, label, placeholder, type = 'text', className = field }: { value: string; onCommit: (v: string) => void; label: string; placeholder?: string; type?: string; className?: string }) {
@@ -305,8 +308,9 @@ export function StreamTab() {
         </label>
         {st.audioDevice === '' && <p className="text-xs text-warn">No audio input is chosen, so people watching will hear nothing. Choose your mixer’s input to send the room sound.</p>}
         {st.audioDevice && !devices.includes(st.audioDevice) && devices.length > 0 && <p className="text-xs text-warn">“{st.audioDevice}” is not plugged in right now. The stream will not start until it is, or until you choose another input.</p>}
-        <p className="text-xs text-muted">Music from the audio bin is heard online only if it reaches this input.</p>
       </fieldset>
+
+      <StreamMixer st={st} update={update} level={stream.level ?? null} silentSec={stream.silentSec ?? 0} live={active} />
 
       <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3">
         <legend className="px-1 text-xs text-muted">3. Quality</legend>
@@ -321,7 +325,6 @@ export function StreamTab() {
         {!quality && <p className="text-xs text-muted">Custom: {st.height}p · {st.fps} fps · {st.videoKbps} kbps (set under Advanced).</p>}
         <label className="flex items-center gap-2 text-xs text-muted" title="When the internet is slow, frames are always skipped instead of the stream hanging up (the sound carries on). With this on, the quality also steps down to what gets through, reconnecting once, and steps back up after two steady minutes."><input type="checkbox" checked={st.dynamicBitrate === true} onChange={(e) => update({ dynamicBitrate: e.target.checked })} data-dynamic-bitrate /> Change the quality by itself to match the internet (off by default, as in OBS)</label>
         <label className="flex items-center gap-2 text-xs text-muted" title="Classic RTMP (port 1935) connects to the service’s IPv4 address. Many home and church networks have IPv6 that half works, which resets the connection now and then."><input type="checkbox" checked={st.ipv4 !== false} onChange={(e) => update({ ipv4: e.target.checked })} data-ipv4 /> Connect over IPv4 (steadier on most networks)</label>
-        <label className="flex items-center gap-2 text-xs text-muted" title="The sound of videos CueDeck plays goes into the stream, mixed with the audio device above."><input type="checkbox" checked={st.appAudio !== false} onChange={(e) => update({ appAudio: e.target.checked })} data-app-audio /> Include the sound of videos played in CueDeck</label>
         <p className="text-xs text-muted">Upload should be twice the setting. Less delay: Stream latency “Ultra-low” in YouTube Studio.</p>
         <details className="text-xs text-muted">
           <summary className="cursor-pointer">Advanced</summary>
@@ -416,7 +419,28 @@ function ViewerChatSettingsBox() {
   const setNotice = useOperator((s) => s.setNotice)
   const [key, setKey] = useState('')
   const [info, setInfo] = useState<{ hasKey: boolean; persistent: boolean }>({ hasKey: false, persistent: true })
+  const [fbToken, setFbToken] = useState('')
+  const [fbInfo, setFbInfo] = useState<{ hasKey: boolean; persistent: boolean }>({ hasKey: false, persistent: true })
+  const [fbBusy, setFbBusy] = useState(false)
+  const [tw, setTw] = useState({ id: '', secret: '' })
+  const [twInfo, setTwInfo] = useState<{ hasKey: boolean; persistent: boolean }>({ hasKey: false, persistent: true })
+  const [twBusy, setTwBusy] = useState(false)
+  useEffect(() => { void window.api.viewerChat.twitchInfo().then((x) => x && setTwInfo(x)).catch(() => undefined) }, [])
+  const saveTw = async (app: string | null) => {
+    setTwBusy(true)
+    try { setTwInfo(await window.api.viewerChat.setTwitchApp(app)); setTw({ id: '', secret: '' }); if (app) useOperator.getState().showInfo('Twitch app saved: the viewer count shows while the channel is live.') }
+    catch (e) { setNotice((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) } finally { setTwBusy(false) }
+  }
   useEffect(() => { void window.api.viewerChat.keyInfo().then((x) => x && setInfo(x)).catch(() => undefined) }, [])
+  useEffect(() => { void window.api.viewerChat.facebookInfo().then((x) => x && setFbInfo(x)).catch(() => undefined) }, [])
+  const saveFb = async (k: string | null) => {
+    setFbBusy(true)
+    try {
+      const r = await window.api.viewerChat.setFacebookToken(k)
+      setFbInfo(r); setFbToken('')
+      if (r.page) useOperator.getState().showInfo(`Facebook token saved for ${r.page}.`)
+    } catch (e) { setNotice((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) } finally { setFbBusy(false) }
+  }
   const update = (p: Partial<ViewerChatSettings>) => { const next = { ...vc, ...p }; if (isViewerChatSettings(next)) void save('viewerChat', next); else setNotice('A Twitch channel name is 3 to 25 letters, numbers or underscores.') }
   const saveKey = async (k: string | null) => { try { setInfo(await window.api.viewerChat.setKey(k)); setKey('') } catch (e) { setNotice((e as Error).message) } }
   return (
@@ -431,13 +455,32 @@ function ViewerChatSettingsBox() {
           <DraftInput label="Twitch channel" value={vc.twitch} placeholder="yourchurch" onCommit={(v) => update({ twitch: v.trim().replace(/^https?:\/\/(www\.)?twitch\.tv\//i, '').replace(/\/.*$/, '') })} /></label>
       </div>
       <div className="flex flex-col gap-1 text-xs text-muted">
-        <span>YouTube API key (Google Cloud → YouTube Data API v3 → Credentials). Twitch needs no key.</span>
+        <span>YouTube API key (Google Cloud → YouTube Data API v3 → Credentials). The Twitch chat needs no key.</span>
         <div className="flex items-center gap-2">
           <input type="password" aria-label="YouTube API key" autoComplete="off" spellCheck={false} value={key} placeholder={info.hasKey ? '••••••••  (a key is saved)' : 'Paste the API key'} className={`${field} min-w-0 flex-1`} onChange={(e) => setKey(e.target.value)} />
           <button className={btn} disabled={!key.trim()} onClick={() => void saveKey(key.trim())}>Save key</button>
           {info.hasKey && <button className={btn} onClick={() => void saveKey(null)}>Remove</button>}
         </div>
         <span>About 4 hours of chat a day per key; the chat appears once the stream is live.</span>
+      </div>
+      <div className="flex flex-col gap-1 border-t border-line pt-2 text-xs text-muted" data-twitch-count>
+        <span className="text-sm text-ink">Twitch viewer count <span className="text-xs text-muted">(optional; the chat itself needs nothing)</span></span>
+        <span>Make an app at dev.twitch.tv › Your Console › Applications (any name, redirect http://localhost, category Broadcaster Suite), then paste its <b className="text-ink">Client ID</b> and a <b className="text-ink">Client Secret</b>.</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <input aria-label="Twitch Client ID" autoComplete="off" spellCheck={false} value={tw.id} placeholder={twInfo.hasKey ? '(an app is saved)' : 'Client ID'} className={`${field} min-w-0 flex-1`} onChange={(e) => setTw({ ...tw, id: e.target.value.trim() })} />
+          <input type="password" aria-label="Twitch Client Secret" autoComplete="off" spellCheck={false} value={tw.secret} placeholder="Client Secret" className={`${field} min-w-0 flex-1`} onChange={(e) => setTw({ ...tw, secret: e.target.value.trim() })} />
+          <button className={btn} disabled={!tw.id || !tw.secret || twBusy} onClick={() => void saveTw(`${tw.id}:${tw.secret}`)}>{twBusy ? 'Checking…' : 'Save app'}</button>
+          {twInfo.hasKey && <button className={btn} onClick={() => void saveTw(null)}>Remove</button>}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1 border-t border-line pt-2 text-xs text-muted" data-facebook-chat>
+        <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={vc.facebook === true} onChange={(e) => update({ facebook: e.target.checked })} aria-label="Read the Facebook Page’s live comments" /> Facebook Page live comments</label>
+        <span>A <b className="text-ink">Page access token</b> with the pages_read_engagement and pages_read_user_content permissions (Meta for Developers → Graph API Explorer → your Page). CueDeck finds the Page’s live video by itself.</span>
+        <div className="flex items-center gap-2">
+          <input type="password" aria-label="Facebook Page access token" autoComplete="off" spellCheck={false} value={fbToken} placeholder={fbInfo.hasKey ? '••••••••  (a token is saved)' : 'Paste the Page access token'} className={`${field} min-w-0 flex-1`} onChange={(e) => setFbToken(e.target.value)} />
+          <button className={btn} disabled={!fbToken.trim() || fbBusy} onClick={() => void saveFb(fbToken.trim())}>{fbBusy ? 'Checking…' : 'Save token'}</button>
+          {fbInfo.hasKey && <button className={btn} onClick={() => void saveFb(null)}>Remove</button>}
+        </div>
       </div>
     </fieldset>
   )
@@ -615,26 +658,50 @@ export function NetworkTab() {
 
       <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />
 
-      {net.outputEnabled && info && info.outputUrls.length > 0 && (
-        <section className="flex flex-col gap-2 rounded-sm border border-line p-3">
-          <h3 className="text-xs font-semibold text-ink">OBS / vMix browser sources</h3>
-          {info.outputUrls.map((u) => <CopyRow key={u} label="Full output" url={u} />)}
-          {info.lyricsUrls.map((u) => <CopyRow key={u} label="Lyrics only" url={u} />)}
-          <ol className="list-decimal pl-5 text-xs text-muted">
-            <li>In OBS add a <b className="text-ink">Browser</b> source (in vMix, a <b className="text-ink">Web Browser</b> input) and paste an address.</li>
-            <li>Set its width and height to {size} to match the output.</li>
-            <li><b className="text-ink">Full output</b> is the same picture as the audience screen. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
-            <li>Browser sources carry no sound. Bring the room sound into OBS or vMix from your mixer.</li>
-          </ol>
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <span>{info.clients} connected</span>
-            <button className={`${btn} ml-auto`} onClick={async () => { if (await confirmAsk('Make a new key? Browser sources and stage tablets using the old address stop working until they get the new one.')) void regenerateKey() }}>New address key</button>
-          </div>
-        </section>
-      )}
+      {net.outputEnabled && info && info.outputUrls.length > 0 && <BrowserSourceCard info={info} size={size} regenerateKey={regenerateKey} />}
+
+      <VmixCard outputOn={net.outputEnabled} turnOnOutput={() => set({ outputEnabled: true })} />
 
       <ControlApiCard on={net.controlApi === true} turn={(on) => set({ controlApi: on })} />
     </div>
+  )
+}
+
+/** The browser-source addresses, with the steps for OBS or vMix (round 58: one switch for the two programs). */
+function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; size: string; regenerateKey: () => Promise<void> | void }) {
+  const [app, setApp] = useState<'obs' | 'vmix'>('obs')
+  return (
+    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" data-browser-sources>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-xs font-semibold text-ink">Browser sources for OBS and vMix</h3>
+        <div className="ml-auto inline-flex rounded-sm border border-line p-0.5" role="tablist" aria-label="Steps for">
+          {(['obs', 'vmix'] as const).map((a) => (
+            <button key={a} type="button" role="tab" aria-selected={app === a} className={`rounded-sm px-2 py-0.5 text-xs ${app === a ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`} onClick={() => setApp(a)} data-source-app={a}>{a === 'obs' ? 'OBS' : 'vMix'}</button>
+          ))}
+        </div>
+      </div>
+      {info.outputUrls.map((u) => <CopyRow key={u} label="Full output" url={u} />)}
+      {info.lyricsUrls.map((u) => <CopyRow key={u} label="Lyrics only" url={u} />)}
+      {app === 'obs' ? (
+        <ol className="list-decimal pl-5 text-xs text-muted">
+          <li>In OBS, under Sources, add a <b className="text-ink">Browser</b> source and paste an address.</li>
+          <li>Set its width and height to {size} to match the output.</li>
+          <li><b className="text-ink">Full output</b> is the same picture as the audience screen. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
+          <li>Browser sources carry no sound. Bring the room sound into OBS from your mixer.</li>
+        </ol>
+      ) : (
+        <ol className="list-decimal pl-5 text-xs text-muted">
+          <li>Quickest: turn on <b className="text-ink">vMix control</b> below and press <b className="text-ink">Add CueDeck to vMix</b>.</li>
+          <li>By hand: in vMix choose <b className="text-ink">Add Input › Web Browser</b>, paste an address and set the size to {size}.</li>
+          <li>For words over the camera use <b className="text-ink">Lyrics only</b> on an overlay channel (the see-through background keys by itself).</li>
+          <li>Web Browser inputs carry no sound here. Bring the room sound into vMix from your mixer.</li>
+        </ol>
+      )}
+      <div className="flex items-center gap-2 text-xs text-muted">
+        <span>{info.clients} connected</span>
+        <button className={`${btn} ml-auto`} onClick={async () => { if (await confirmAsk('Make a new key? Browser sources and stage tablets using the old address stop working until they get the new one.')) void regenerateKey() }}>New address key</button>
+      </div>
+    </section>
   )
 }
 
@@ -686,5 +753,55 @@ function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void
         </>
       )}
     </section>
+  )
+}
+
+const MIX_ROWS: { id: MixSource; label: string; hint: string; Icon: typeof Mic }[] = [
+  { id: 'mic', label: 'Sound desk / microphone', hint: 'The audio input above. Changing it while live restarts the encoder (about a second; viewers stay connected).', Icon: Mic },
+  { id: 'video', label: 'Video sound', hint: 'Videos played in CueDeck, straight into the stream.', Icon: Film },
+  { id: 'music', label: 'Background music', hint: 'The audio playlist and audio files from the media bar. Off by default: check that your licence covers streaming recorded music.', Icon: Music },
+  { id: 'camera', label: 'Camera sound', hint: 'The microphone built into the camera on the stream (found by itself), heard while the camera is shown. Off by default: the sound desk usually sounds better.', Icon: Video }
+]
+
+/** Round 55: level and mute for each sound going into the stream, and a meter of what viewers hear. Works while live. */
+function StreamMixer({ st, update, level, silentSec, live }: { st: StreamSettings; update: (p: Partial<StreamSettings>) => void; level: number | null; silentSec: number; live: boolean }): React.JSX.Element {
+  const mix = mixOf(st)
+  const set = (id: MixSource, p: Partial<{ db: number; muted: boolean }>): void => {
+    const next = { ...mix, [id]: { ...mix[id], ...p } }
+    update({ mix: next, appAudio: !next.video.muted })
+  }
+  // The meter runs from -60 dB (empty) to 0 dB (full); green, then amber above -12, red above -3.
+  const pct = level === null ? 0 : Math.max(0, Math.min(100, ((level + 60) / 60) * 100))
+  const colour = level !== null && level > -3 ? 'bg-live' : level !== null && level > -12 ? 'bg-warn' : 'bg-ok'
+  return (
+    <div className="flex flex-col gap-2 rounded-sm border border-line p-3" data-stream-mixer>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted">Stream mixer (changes go out at once, also while live)</span>
+      </div>
+      {MIX_ROWS.map(({ id, label, hint, Icon }) => {
+        const l = mix[id]
+        const off = id === 'mic' && !st.audioDevice
+        return (
+          <div key={id} className={`flex items-center gap-2 ${off ? 'opacity-50' : ''}`} title={hint} data-mix={id}>
+            <button type="button" className={`${btn} w-9 justify-center ${l.muted ? 'text-live' : ''}`} aria-pressed={l.muted} aria-label={`${l.muted ? 'Unmute' : 'Mute'} ${label}`} onClick={() => set(id, { muted: !l.muted })} disabled={off}>
+              {l.muted ? <VolumeX size={14} /> : <Icon size={14} />}
+            </button>
+            <span className="w-40 shrink-0 truncate text-xs text-ink">{label}</span>
+            <input type="range" className="min-w-0 flex-1" min={MIX_MIN_DB} max={MIX_MAX_DB} step={1} value={l.db} disabled={off || l.muted} aria-label={`${label} level`}
+              onChange={(e) => set(id, { db: clampDb(Number(e.target.value)) })} onDoubleClick={() => set(id, { db: 0 })} />
+            <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted" data-mix-level>{off ? 'No input' : levelText(l)}</span>
+          </div>
+        )
+      })}
+      <div className="flex items-center gap-2" aria-label="What viewers hear" data-stream-meter>
+        <span className="w-51 shrink-0 text-xs text-muted">What viewers hear</span>
+        <div className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-raised" role="meter" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={level ?? -60}>
+          <div className={`h-full ${colour} transition-[width] duration-150`} style={{ width: `${pct}%` }} />
+        </div>
+        <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted">{!live || level === null ? '—' : level <= -99 ? 'Silent' : `${level} dB`}</span>
+      </div>
+      {live && silentSec >= 10 && <p className="text-xs text-warn">No sound has gone out for {silentSec} seconds.</p>}
+      {!live && <p className="text-xs text-muted">The meter moves while streaming. Double-click a slider to set it back to 0 dB.</p>}
+    </div>
   )
 }

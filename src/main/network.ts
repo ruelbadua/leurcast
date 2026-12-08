@@ -2,9 +2,12 @@ import type { ControlInfo } from '../shared/controlApi'
 import { computeView } from '@shared/liveReducer'
 import type { FontFile } from '@shared/fonts'
 import type { PtzCommand } from '@shared/ptz'
+import type { VmixAction, VmixState } from '@shared/vmix'
 import { randomBytes, randomInt } from 'node:crypto'
 import { allTimers, hiddenFromAudience } from '@shared/overlays'
 import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
+import { browserMusicOf, gainOf, mixOf, musicSignature } from '@shared/streamMix'
+import type { AudioBinState as AudioBinStateR55 } from '@shared/audioBin'
 import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
 import { buildRemoteState, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteOutline, type RemoteState } from '@shared/remote'
 import { buildStagePayload, stageMediaOf, type StagePayload } from '@shared/stagePayload'
@@ -46,6 +49,8 @@ export interface NetworkDeps {
   setCameraLayout(target: CameraTarget, layout: CameraLayout): void
   setCameraSource?(id: string): void
   ptz?(cmd: PtzCommand): Promise<void>
+  /** Round 58: vMix, when linked. `run` is called with remote=true, so the stream switch applies. */
+  vmix?: { state(): VmixState; run(action: VmixAction, remote: boolean): Promise<unknown> }
   audio: { get(): AudioBinState; request(r: AudioRequest): unknown }
   stream: { get(): StreamStatus; start(): Promise<void> | void; stop(): void }
   record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void }
@@ -121,7 +126,8 @@ export class NetworkManager {
     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
-      props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? []
+      props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [],
+      streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
     })
   }
 
@@ -131,7 +137,8 @@ export class NetworkManager {
     const quick = quickLayouts(s.get('stageLayouts'), s.get('stageQuick'))
     const active = layoutById(s.get('stageLayouts'), s.get('stageLayoutId'))
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
-    return { ...this.baseState(), stage, service: this.serviceClock(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
+    const vmix = this.d.vmix?.state()
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), stage, service: this.serviceClock(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
   }
 
   /** Signs out the phones of people whose code changed, who were removed, or who were turned off. */
@@ -181,9 +188,18 @@ export class NetworkManager {
   private lastMedia = ''
   /** Called on every media report (several a second). Browser sources are only told when the video itself changes. */
   onMedia(state: MediaState): void {
-    const sig = mediaSignature(browserMediaOf(state))
+    const sig = mediaSignature(browserMediaOf(state)) + '#' + musicSignature(browserMusicOf(this.d.audio.get(), state))
     if (sig === this.lastMedia) return
     this.lastMedia = sig
+    this.pushOutput()
+  }
+
+  private lastMusic = ''
+  /** Round 55: the stream page plays background music into the stream; it is told when a track starts, stops, fades or changes volume. */
+  onAudio(state: AudioBinStateR55): void {
+    const sig = musicSignature(browserMusicOf(state, this.d.media.get()))
+    if (sig === this.lastMusic) return
+    this.lastMusic = sig
     this.pushOutput()
   }
 
@@ -285,6 +301,7 @@ export class NetworkManager {
       case 'camera': return this.d.setCameraLayout(cmd.target, cmd.layout)
       case 'cameraSource': return this.d.setCameraSource?.(cmd.id)
       case 'ptz': return this.d.ptz?.(cmd.cmd)
+      case 'vmix': { if (!this.d.vmix) throw new Error('vMix is not available.'); await this.d.vmix.run(cmd.action, true); return }
       case 'goto': return this.d.relay({ type: 'goto', slideId: cmd.slideId })
       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })
       case 'item': return this.d.relay({ type: 'item', op: cmd.op })

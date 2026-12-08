@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { BookOpen, Check, Download, Globe, Search } from 'lucide-react'
+import { BookOpen, Check, Download, Globe, PackageCheck, Plus, Search } from 'lucide-react'
 import { catalogByLanguage } from '@shared/bibleCatalog'
 import { Modal } from './Panels'
 import { useBible } from './bibleStore'
 import { useOperator } from './store'
 
 /**
- * Download a Bible: public-domain translations in 16 languages, installed with one click (about 4–5 MB each, once). Translations
- * under copyright (NIV, ESV, NKJV…) are not offered: import those from a file you are licensed to use.
+ * Public-domain Bibles in 16 languages, installed with one click. Round 56: five of them (KJV, WEB, ASV, Reina-Valera 1909,
+ * Louis Segond) come with CueDeck and install without the internet; the others are downloaded once (about 4–5 MB each).
+ * Translations under copyright (NIV, ESV, NKJV…) are not offered: import those from a file you are licensed to use.
  */
 export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
   const translations = useBible((s) => s.translations)
@@ -28,9 +29,9 @@ export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
     } catch (e) { setError((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) } finally { setBusy(null) }
   }
   return (
-    <Modal title="Download a Bible" width={680} onClose={onClose}>
+    <Modal title="Add a Bible" width={680} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-muted">Free, public-domain translations, ready in a few seconds. Each is downloaded once and then works without the internet. Copyrighted translations (NIV, ESV, NKJV…) are not offered here; use Import translation… with a file you are licensed to use.</p>
+        <p className="text-xs text-muted">Free, public-domain translations, ready in a few seconds. Those marked “Included” come with CueDeck and need no internet; the others are downloaded once and then work offline. Copyrighted translations (NIV, ESV, NKJV…) are not offered here; use Import translation… with a file you are licensed to use.</p>
         <label className="flex items-center gap-2 rounded-lg border border-line bg-base px-3 py-2 text-sm focus-within:border-preview">
           <Search size={15} aria-hidden className="text-muted" />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a language or translation" aria-label="Find a language or translation" className="min-w-0 flex-1 bg-transparent text-ink outline-hidden placeholder:text-muted" />
@@ -51,12 +52,12 @@ export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
                       <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-raised text-muted"><BookOpen size={16} aria-hidden /></span>
                       <span className="relative min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-ink">{b.name}</span>
-                        <span className="block truncate text-[11px] text-muted">{b.abbreviation} · {b.year}{b.testaments === 'nt' ? ' · New Testament' : ''}</span>
+                        <span className="flex items-center gap-1 truncate text-[11px] text-muted">{b.abbreviation} · {b.year}{b.testaments === 'nt' ? ' · New Testament' : ''}{b.bundled && <span className="ml-1 inline-flex items-center gap-0.5 rounded-sm bg-ok/10 px-1 text-ok" data-bible-included><PackageCheck size={11} aria-hidden /> Included</span>}</span>
                       </span>
                       {installed
                         ? <span className="relative flex items-center gap-1 text-xs font-semibold text-ok"><Check size={14} aria-hidden /> Installed</span>
-                        : <button disabled={busy !== null} onClick={() => void install(b.id, b.name)} aria-label={`Download ${b.name}`}
-                            className="relative flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent disabled:opacity-40">{going ? `${pct}%` : <><Download size={13} aria-hidden /> Get</>}</button>}
+                        : <button disabled={busy !== null} onClick={() => void install(b.id, b.name)} aria-label={`${b.bundled ? 'Add' : 'Download'} ${b.name}`}
+                            className="relative flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent disabled:opacity-40">{going ? (b.bundled ? 'Adding…' : `${pct}%`) : b.bundled ? <><Plus size={13} aria-hidden /> Add</> : <><Download size={13} aria-hidden /> Get</>}</button>}
                     </li>
                   )
                 })}

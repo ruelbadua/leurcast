@@ -221,12 +221,14 @@ function syncMedia(m){
 }
 // Inside CueDeck's own stream window only (it has the cuedeckCapture bridge): the video's sound goes to the stream. Browser
 // sources in OBS or vMix do not have the bridge, so their video stays muted as before.
-var actx=null,amix=null,aproc=null;
-function tapSound(v){
-  var cap=window.cuedeckCapture;if(!cap||!cap.audio)return;
-  try{
-    if(!actx){
+var actx=null,amix=null,aproc=null,vgain=null,mgain=null,cgain=null,soundLv={video:1,music:0,camera:0};
+function soundOn(){
+  var cap=window.cuedeckCapture;if(!cap||!cap.audio)return false;
+  if(!actx){
       actx=new AudioContext({sampleRate:48000});amix=actx.createGain();aproc=actx.createScriptProcessor(2048,2,2);
+      // Round 55: the stream mixer. Video sound and background music each pass their own level on the way in.
+      vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;vgain.connect(amix);mgain.connect(amix);
+      cgain=actx.createGain();cgain.gain.value=soundLv.camera;cgain.connect(amix); // Round 56: the camera's own microphone
       amix.connect(aproc);aproc.connect(actx.destination);
       aproc.onaudioprocess=function(e){
         var L=e.inputBuffer.getChannelData(0),R=e.inputBuffer.getChannelData(1),n=L.length,out=new Float32Array(n*2);
@@ -234,11 +236,75 @@ function tapSound(v){
         cap.audio(out);
         e.outputBuffer.getChannelData(0).fill(0);e.outputBuffer.getChannelData(1).fill(0); // nothing to this computer's speakers
       };
-    }
-    if(actx.state==='suspended')actx.resume();
-    v.muted=false;v.removeAttribute('muted');actx.createMediaElementSource(v).connect(amix);
+  }
+  if(actx.state==='suspended')actx.resume();
+  return true;
+}
+function tapSound(v){
+  try{
+    if(!soundOn())return;
+    v.muted=false;v.removeAttribute('muted');actx.createMediaElementSource(v).connect(vgain);
   }catch(e){}
 }
+// Background music for the stream, following the player in the room (the audio playlist, or an audio file from the media bar).
+var music={};
+function syncMusic(ss){
+  if(!window.cuedeckCapture||!ss)return;
+  try{
+    if(!soundOn())return;
+    soundLv={video:ss.video,music:ss.music,camera:ss.camera||0};
+    vgain.gain.setTargetAtTime(ss.video,actx.currentTime,0.05);mgain.gain.setTargetAtTime(ss.music,actx.currentTime,0.05);
+    var want={};
+    (ss.tracks||[]).forEach(function(t){
+      want[t.key]=1;var m=music[t.key];
+      if(m&&(m.id!==t.assetId||m.token!==t.token)){dropMusic(t.key);m=null}
+      if(!m){
+        var a=new Audio();a.preload='auto';a.src=mediaUrl(t.assetId);
+        var g=actx.createGain();actx.createMediaElementSource(a).connect(g);g.connect(mgain);
+        m=music[t.key]={el:a,g:g,id:t.assetId,token:t.token,fading:false};
+        var start=t.positionMs/1000;a.addEventListener('loadedmetadata',function(){try{a.currentTime=start}catch(e){}},{once:true});
+      }
+      m.el.loop=!!t.loop;
+      if(t.fadeMs>0&&!m.fading){m.fading=true;m.g.gain.cancelScheduledValues(actx.currentTime);m.g.gain.setValueAtTime(m.g.gain.value,actx.currentTime);m.g.gain.linearRampToValueAtTime(0,actx.currentTime+t.fadeMs/1000)}
+      else if(!t.fadeMs){m.fading=false;m.g.gain.setTargetAtTime(t.volume,actx.currentTime,0.05)}
+      if(t.playing){
+        if(m.el.readyState>0){var age=Date.now()-t.at,want2=t.positionMs/1000+(age>0&&age<5000?age/1000:0);if(Math.abs(m.el.currentTime-want2)>2)m.el.currentTime=want2}
+        var p=m.el.play();if(p&&p.catch)p.catch(function(){});
+      } else m.el.pause();
+    });
+    Object.keys(music).forEach(function(k){if(!want[k])dropMusic(k)});
+  }catch(e){}
+}
+// Round 56: camera sound. The microphone of the camera on the stream (the audio input in the same device group as the camera), only
+// while that camera is shown and its channel is up; its sound goes to the stream only, like the rest of this page.
+var camAud=null,camAudSrc=null,camAudKey='';
+function syncCamSound(ss){
+  if(!window.cuedeckCapture||!ss)return;
+  try{
+    if(!soundOn())return;
+    cgain.gain.setTargetAtTime(ss.camera||0,actx.currentTime,0.05);
+    var want=(ss.camera>0&&camStream&&camState==='ok')?camKey:'';
+    if(want===camAudKey)return;
+    stopCamSound();if(!want)return;
+    camAudKey=want;
+    var tr=camStream.getVideoTracks()[0],gid=tr&&tr.getSettings?tr.getSettings().groupId:'';
+    navigator.mediaDevices.enumerateDevices().then(function(list){
+      if(camAudKey!==want)return;
+      var mic=null;list.forEach(function(d){if(!mic&&d.kind==='audioinput'&&gid&&d.groupId===gid)mic=d});
+      if(!mic)return;
+      return navigator.mediaDevices.getUserMedia({audio:{deviceId:{exact:mic.deviceId},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false}).then(function(s){
+        if(camAudKey!==want){s.getTracks().forEach(function(t){t.stop()});return}
+        camAud=s;camAudSrc=actx.createMediaStreamSource(s);camAudSrc.connect(cgain);
+      });
+    }).catch(function(){});
+  }catch(e){}
+}
+function stopCamSound(){
+  camAudKey='';
+  if(camAudSrc){try{camAudSrc.disconnect()}catch(e){}camAudSrc=null}
+  if(camAud){camAud.getTracks().forEach(function(t){t.stop()});camAud=null}
+}
+function dropMusic(k){var m=music[k];if(!m)return;delete music[k];try{m.el.pause();m.el.removeAttribute('src');m.el.load();m.g.disconnect()}catch(e){}}
 function setCaption(words,withPlate,where,scale){
   cap.style.fontSize=Math.round(SH()/16*scale/100)+'px';
   cap.className=(withPlate?'plate ':'')+(words?'on':'');
@@ -248,6 +314,7 @@ function setCaption(words,withPlate,where,scale){
   if(words)capLine.textContent=words; // keep the last words on screen while fading out
 }
 function stopCam(){
+  stopCamSound();
   if(camStream){camStream.getTracks().forEach(function(t){t.onended=null;t.stop()});camStream=null}
   if(camVid)camVid.srcObject=null;
   setKeying(false);
@@ -334,6 +401,8 @@ function render(o){
   var sig=JSON.stringify([o.frame,o.transition.type,o.transition.ms,o.transition.cut,creditScale,altStyle,layoutA]);
   if(mode==='lyrics'){ setCaption(o.lyrics||'',plate,pos,size); return; }
   syncMedia(o.media);
+  syncMusic(o.streamSound);
+  syncCamSound(o.streamSound);
   var lower=applyCamera(o);
   setCaption(lower?(o.lyrics||''):'',true,'bottom',100);
   if(sig!==lastSig){
@@ -785,7 +854,7 @@ function buildPtz(c){
 }
 
 // ---- Who may do what. A part this person may not use is hidden (the server refuses it anyway).
-var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage'};
+var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera'};
 var can=function(p){var a=state&&state.access;return !a||(a.permissions||[]).indexOf(p)>=0};
 function applyAccess(a){
   var p=(a&&a.permissions)||[];
@@ -922,7 +991,7 @@ function draw(s){
     var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
     $('zLabel').textContent=Math.round(zm.scale*100)+'%';
     $('zPad').hidden=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed;
-    drawAudio(s.audio);drawStream(s);
+    drawAudio(s.audio);drawStream(s);drawVmix(s);
   }
   if(tab==='stage')drawStageView(s);
   if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
@@ -955,6 +1024,25 @@ function drawStream(s){
   var rec=s.record.state==='recording'||s.record.state==='starting';
   ibtn('record',rec?'Stop recording':'Start recording',rec?'warn full gap':'full gap',function(){if(!rec||confirm('Stop recording?'))send({type:'record',op:rec?'stop':'start'})},sc);
   if(s.record.message)mk('div','muted',s.record.message,sc);
+}
+// Round 58: vMix, when the operator linked CueDeck to it. Overlay and transitions need the Camera permission; vMix's stream and
+// recording also need the stream switch, like CueDeck's own.
+function drawVmix(s){
+  var v=s.vmix,box=$('vmix'),rec=$('vmixrec'),st=$('vmixst');box.parentNode.hidden=!v;if(!v)return;
+  box.textContent='';rec.textContent='';
+  st.textContent=v.connected?('Program: '+(v.program||'-')+' · Preview: '+(v.previewTitle||'-')+(v.streaming?' · Streaming':'')+(v.recording?' · Recording':'')):(v.error||'Connecting to vMix…');
+  if(!v.connected)return;
+  var go=function(a,ask){return function(){if(ask&&!confirm(ask))return;send({type:'vmix',action:a})}};
+  if(v.input){
+    btn('CueDeck overlay',v.overlayOn?'on':'',go('overlayToggle'),box);
+    btn('CueDeck to preview',v.onPreview?'on':'',go('cueDeckToPreview'),box);
+    btn('CueDeck full screen',v.onProgram?'on':'',go('cueDeckToProgram'),box);
+  }
+  btn('Cut','',go('cut'),box);btn('Fade','',go('fade'),box);btn('Fade to black',v.fadeToBlack?'on':'',go('fadeToBlack'),box);
+  if(s.stream.allowed){
+    btn(v.streaming?'Stop vMix stream':'Start vMix stream',v.streaming?'warn':'',go(v.streaming?'stopStreaming':'startStreaming',v.streaming?'Stop the vMix stream?':'Start streaming in vMix?'),rec);
+    btn(v.recording?'Stop vMix recording':'Start vMix recording',v.recording?'warn':'',go(v.recording?'stopRecording':'startRecording',v.recording?'Stop the vMix recording?':null),rec);
+  }
 }
 function section(id,items,make){var box=$(id);box.parentNode.hidden=items.length===0;box.textContent='';items.forEach(function(i){make(i,box)})}
 
@@ -1229,7 +1317,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
   const safeName = (d.title || churchName).replace(/[<>&"']/g, '').slice(0, 80) || 'CueDeck'
   const I = ICONS
   return `${HEAD('CueDeck remote', nonce, REMOTE_CSS + MOTION_CSS + remoteDesignCss(d) + '.off{display:none !important}', true)}<body>
-<div id="login"><img src="${CUEDECK_ICON_URI}" width="56" height="56" alt="CueDeck"><h1>${safeName}</h1><p class="muted">Enter the PIN or your access code from CueDeck → Phone and OBS, or scan your QR code.</p>
+<div id="login"><img src="${CUEDECK_ICON_URI}" width="56" height="56" alt="CueDeck"><h1>${safeName}</h1><p class="muted">Enter the PIN or your access code from CueDeck → Phone, OBS and vMix, or scan your QR code.</p>
 <input id="pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN or access code"><div id="err"></div><button id="go" class="go full">Connect</button></div>
 <div id="app" hidden>
 <div id="pinned">
@@ -1258,6 +1346,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><input id="qtext" maxlength="200" placeholder="Short announcement" autocomplete="off"><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="muted gap">Shows for 20 seconds, then hides itself.</div></div></div>
 <div data-sec="audio"><div class="h">${I.music}Background music</div><div class="card" id="audio"></div></div>
 <div data-sec="stream" hidden><div class="h">${I.stream}Stream and recording</div><div id="stream"></div></div>
+<div data-sec="vmix" hidden><div class="h">${I.camera}vMix</div><div id="vmixst" class="muted"></div><div id="vmix" class="row"></div><div id="vmixrec" class="row gap"></div></div>
 </section>
 <section data-tab="stage" hidden>
 <div class="card"><div class="lab2">Now · <span id="ssec"></span></div><div id="snow" class="snow"></div></div>

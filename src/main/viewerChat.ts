@@ -1,10 +1,16 @@
 import { connect as tlsConnect } from 'node:tls'
 import type { Duplex } from 'node:stream'
-import { liveVideoFromPage, mergeMessages, parseTwitchLine, readYouTubeMessages, youtubeTarget, type YouTubeTarget, type ChatPlatform, type ChatSourceStatus, type ViewerChatSettings, type ViewerChatState, type ViewerMessage } from '@shared/viewerChat'
+import { readTwitchToken, readTwitchViewers, splitTwitchApp, twitchError, facebookError, isFacebookToken, liveVideoFromPage, mergeMessages, parseTwitchLine, readFacebookComments, readFacebookLive, readFacebookVideo, readYouTubeMessages, readYouTubeViewers, youtubeTarget, type YouTubeTarget, type ChatPlatform, type ChatSourceStatus, type ViewerChatSettings, type ViewerChatState, type ViewerMessage } from '@shared/viewerChat'
 
 export interface ViewerChatDeps {
   settings(): ViewerChatSettings
   youtubeKey(): string
+  /** Round 56: the Facebook Page access token ('' when none is saved). */
+  facebookToken?(): string
+  facebookBase?: string
+  /** Round 57: the church's Twitch app ("clientId:clientSecret", '' when none), only for the viewer count. */
+  twitchApp?(): string
+  twitchBase?: { id: string; api: string }
   emit(s: ViewerChatState): void
   /** Opens Twitch's chat server (TLS). Tests give a local socket. */
   connectTwitch?(): Duplex
@@ -16,6 +22,10 @@ export interface ViewerChatDeps {
 }
 
 const YT = 'https://www.googleapis.com/youtube/v3'
+export const FB_GRAPH = 'https://graph.facebook.com/v21.0'
+export const TWITCH = { id: 'https://id.twitch.tv', api: 'https://api.twitch.tv/helix' }
+/** How often the viewer counts are asked for (YouTube: 1 unit of the daily allowance each time). */
+const VIEWERS_EVERY_MS = 30_000
 
 /**
  * Reads the viewers' chat from YouTube and Twitch while it is switched on. Each source reconnects by itself (backing off up to a
@@ -23,7 +33,9 @@ const YT = 'https://www.googleapis.com/youtube/v3'
  */
 export class ViewerChat {
   private messages: ViewerMessage[] = []
-  private status: Record<ChatPlatform, ChatSourceStatus> = { youtube: { platform: 'youtube', state: 'off', message: null }, twitch: { platform: 'twitch', state: 'off', message: null } }
+  private status: Record<ChatPlatform, ChatSourceStatus> = { youtube: { platform: 'youtube', state: 'off', message: null }, twitch: { platform: 'twitch', state: 'off', message: null }, facebook: { platform: 'facebook', state: 'off', message: null } }
+  private viewers: Partial<Record<ChatPlatform, number>> = {}
+  private fb: { token: string; timer: ReturnType<typeof setTimeout> | null; stopped: boolean } | null = null
   private twitch: { sock: Duplex; channel: string } | null = null
   private twitchRetry: ReturnType<typeof setTimeout> | null = null
   private twitchTries = 0
@@ -32,7 +44,12 @@ export class ViewerChat {
 
   constructor(private d: ViewerChatDeps) {}
 
-  state(): ViewerChatState { return { messages: this.messages, sources: [this.status.youtube, this.status.twitch] } }
+  state(): ViewerChatState { return { messages: this.messages, sources: [this.status.youtube, this.status.twitch, this.status.facebook], viewers: { ...this.viewers } } }
+  private setViewers(p: ChatPlatform, n: number | null): void {
+    if ((this.viewers[p] ?? null) === n) return
+    if (n === null) delete this.viewers[p]; else this.viewers[p] = n
+    this.push()
+  }
   private push(): void { this.d.emit(this.state()) }
   private set(p: ChatPlatform, state: ChatSourceStatus['state'], message: string | null = null): void { this.status[p] = { platform: p, state, message }; this.push() }
   private add(m: ViewerMessage[]): void { const next = mergeMessages(this.messages, m); if (next !== this.messages) { this.messages = next; this.push() } }
@@ -45,6 +62,9 @@ export class ViewerChat {
       this.stopTwitch()
       if (channel) { this.twitchTries = 0; this.startTwitch(channel) }
     }
+    const app = channel ? (this.d.twitchApp?.() ?? '') : ''
+    const countKey = channel && splitTwitchApp(app) ? `${channel}|${app}` : ''
+    if ((this.twitchCount?.key ?? '') !== countKey) { this.stopTwitchCount(); if (countKey) this.startTwitchCount(channel, app, countKey) }
     const input = s.on ? s.youtube.trim() : ''
     const target = input ? youtubeTarget(input) : null
     const id = target ? JSON.stringify(target) : ''
@@ -55,6 +75,14 @@ export class ViewerChat {
       if (input && !target) this.set('youtube', 'error', 'Paste your channel (@name), its address, or the address of the live stream.')
       else if (target && !key) this.set('youtube', 'error', 'Add a YouTube API key to read the YouTube chat.')
       else if (target) this.startYouTube(target, id)
+    }
+    const fbToken = s.on && s.facebook ? (this.d.facebookToken?.() ?? '') : ''
+    const fbWanted = s.on && s.facebook === true
+    if ((this.fb?.token ?? null) !== (fbWanted ? fbToken : null) || (!fbWanted && this.status.facebook.state !== 'off')) {
+      this.stopFacebook()
+      if (fbWanted && !fbToken) this.set('facebook', 'error', 'Add a Facebook Page access token to read the Facebook comments.')
+      else if (fbWanted && !isFacebookToken(fbToken)) this.set('facebook', 'error', 'The saved Facebook token does not look right. Save it again.')
+      else if (fbWanted) this.startFacebook(fbToken)
     }
   }
 
@@ -110,7 +138,7 @@ export class ViewerChat {
     const key = encodeURIComponent(this.key)
     let lastSearch = 0
     const later = (ms: number, fn: () => void) => { if (!run.stopped) { run.timer = setTimeout(fn, ms); run.timer.unref?.() } }
-    const fail = (why: string, retryMs = 60_000) => { if (run.stopped) return; this.set('youtube', 'error', why); later(retryMs, () => void find()) }
+    const fail = (why: string, retryMs = 60_000) => { if (run.stopped) return; this.setViewers('youtube', null); this.set('youtube', 'error', why); later(retryMs, () => void find()) }
     const waiting = (why: string) => { if (run.stopped) return; this.set('youtube', 'connecting', why); later(20_000, () => void find()) }
     const errorOf = async (r: Response): Promise<{ text: string; reason: string }> => {
       let reason = ''
@@ -160,8 +188,22 @@ export class ViewerChat {
           if (j.items[0].liveStreamingDetails?.actualEndTime) { fail(target.kind === 'channel' ? 'The last stream has ended. Waiting for the next one.' : 'That stream has ended. Paste your channel (@name) to follow every new stream by itself.', target.kind === 'channel' ? 20_000 : 60_000); return }
           waiting('The stream is not live yet (or its chat is off). Checking every 20 seconds.'); return
         }
+        this.setViewers('youtube', readYouTubeViewers(j))
+        videoId = video
+        lastCount = Date.now()
         void poll(chatId, null)
       } catch (e) { fail(reach(e), 15_000) }
+    }
+    let videoId: string | null = null
+    let lastCount = 0
+    /** Round 56: how many are watching, at most every 30 seconds (1 unit of the key's allowance each time). */
+    const count = async (): Promise<void> => {
+      if (!videoId || Date.now() - lastCount < VIEWERS_EVERY_MS) return
+      lastCount = Date.now()
+      try {
+        const r = await f(`${base}/videos?part=liveStreamingDetails&id=${videoId}&key=${key}`)
+        if (!run.stopped && r.ok) this.setViewers('youtube', readYouTubeViewers(await r.json()))
+      } catch { /* the count waits for the next time */ }
     }
     const poll = async (chatId: string, page: string | null): Promise<void> => {
       try {
@@ -176,6 +218,7 @@ export class ViewerChat {
         const out = readYouTubeMessages(await r.json())
         if (this.status.youtube.state !== 'live') this.set('youtube', 'live')
         this.add(out.messages)
+        void count()
         if (out.ended) { fail(target.kind === 'channel' ? 'The stream ended. Waiting for the next one.' : 'The YouTube stream has ended.', target.kind === 'channel' ? 20_000 : 60_000); return }
         later(out.waitMs, () => void poll(chatId, out.nextPageToken))
       } catch (e) { fail(reach(e), 15_000) }
@@ -185,8 +228,145 @@ export class ViewerChat {
   private stopYouTube(): void {
     if (this.yt) { this.yt.stopped = true; if (this.yt.timer) clearTimeout(this.yt.timer) }
     this.yt = null
+    this.setViewers('youtube', null)
     if (this.status.youtube.state !== 'off') this.set('youtube', 'off')
   }
 
-  dispose(): void { this.stopTwitch(); this.stopYouTube() }
+  // ---------- Round 56: Facebook Live, through the Graph API with the Page's access token ----------
+  private startFacebook(token: string): void {
+    const run = { token, timer: null as ReturnType<typeof setTimeout> | null, stopped: false }
+    this.fb = run
+    this.set('facebook', 'connecting', 'Looking for the Page’s live video…')
+    const f = this.d.fetch ?? fetch
+    const base = this.d.facebookBase ?? FB_GRAPH
+    const auth = { headers: { Authorization: `Bearer ${token}` } }
+    let tries = 0
+    const later = (ms: number, fn: () => void) => { if (!run.stopped) { run.timer = setTimeout(fn, ms); run.timer.unref?.() } }
+    const get = async (path: string): Promise<{ ok: true; json: unknown } | { ok: false; why: string; status: number }> => {
+      const r = await f(`${base}${path}`, auth)
+      let json: unknown = null
+      try { json = await r.json() } catch { /* not JSON */ }
+      return r.ok ? { ok: true, json } : { ok: false, why: facebookError(r.status, json), status: r.status }
+    }
+    const fail = (why: string) => {
+      if (run.stopped) return
+      this.setViewers('facebook', null)
+      const wait = Math.min(60_000, 5000 * 2 ** tries++)
+      this.set('facebook', 'error', why)
+      later(wait, () => void find())
+    }
+    const find = async (): Promise<void> => {
+      try {
+        const r = await get(`/me/live_videos?broadcast_status=${encodeURIComponent('["LIVE"]')}&fields=id,status,live_views&limit=5`)
+        if (run.stopped) return
+        if (!r.ok) { fail(r.why); return }
+        const live = readFacebookLive(r.json)
+        if (!live) { tries = 0; this.setViewers('facebook', null); this.set('facebook', 'connecting', 'The Page is not live yet. CueDeck checks every 20 seconds and starts reading as soon as it is.'); later(20_000, () => void find()); return }
+        tries = 0
+        this.setViewers('facebook', live.viewers)
+        this.set('facebook', 'live')
+        void poll(live.id, Date.now())
+      } catch (e) { fail(`Could not reach Facebook (${(e as Error).message}). Check the internet connection.`) }
+    }
+    const poll = async (video: string, lastCount: number): Promise<void> => {
+      try {
+        const r = await get(`/${video}/comments?filter=stream&order=reverse_chronological&fields=id,message,created_time,from&limit=50`)
+        if (run.stopped) return
+        if (!r.ok) { fail(r.why); return }
+        this.add(readFacebookComments(r.json))
+        if (Date.now() - lastCount >= VIEWERS_EVERY_MS) {
+          lastCount = Date.now()
+          const v = await get(`/${video}?fields=status,live_views`)
+          if (run.stopped) return
+          if (v.ok) {
+            const s = readFacebookVideo(v.json)
+            this.setViewers('facebook', s.viewers)
+            if (!s.live) { this.setViewers('facebook', null); this.set('facebook', 'connecting', 'The live video ended. Waiting for the next one.'); later(20_000, () => void find()); return }
+          }
+        }
+        later(5000, () => void poll(video, lastCount))
+      } catch (e) { fail(`Could not reach Facebook (${(e as Error).message}). Check the internet connection.`) }
+    }
+    void find()
+  }
+  private stopFacebook(): void {
+    if (this.fb) { this.fb.stopped = true; if (this.fb.timer) clearTimeout(this.fb.timer) }
+    this.fb = null
+    this.setViewers('facebook', null)
+    if (this.status.facebook.state !== 'off') this.set('facebook', 'off')
+  }
+
+  /** Checks a Page access token before it is saved; gives the Page's name. */
+  async checkFacebookToken(token: string): Promise<string> {
+    if (!isFacebookToken(token)) throw new Error('Paste the whole Page access token (a long string of letters and digits, starting with EAA).')
+    const f = this.d.fetch ?? fetch
+    let r: Response
+    try { r = await f(`${this.d.facebookBase ?? FB_GRAPH}/me?fields=id,name`, { headers: { Authorization: `Bearer ${token}` } }) } catch { throw new Error('Could not reach Facebook. Check the internet connection.') }
+    let json: unknown = null
+    try { json = await r.json() } catch { /* not JSON */ }
+    if (!r.ok) throw new Error(facebookError(r.status, json))
+    const name = (json as { name?: unknown } | null)?.name
+    return typeof name === 'string' ? name.slice(0, 120) : 'your Page'
+  }
+
+  // ---------- Round 57: the Twitch viewer count (Helix, with the church's own Twitch app) ----------
+  private twitchCount: { key: string; timer: ReturnType<typeof setTimeout> | null; stopped: boolean } | null = null
+  private twitchToken: { app: string; token: string; until: number } | null = null
+  private async twitchAppToken(app: string, fresh = false): Promise<string> {
+    const now = Date.now()
+    if (!fresh && this.twitchToken?.app === app && this.twitchToken.until > now) return this.twitchToken.token
+    const a = splitTwitchApp(app)
+    if (!a) throw new Error('The saved Twitch app does not look right. Save it again.')
+    const f = this.d.fetch ?? fetch
+    const body = new URLSearchParams({ client_id: a.clientId, client_secret: a.clientSecret, grant_type: 'client_credentials' })
+    const r = await f(`${(this.d.twitchBase ?? TWITCH).id}/oauth2/token`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() })
+    let json: unknown = null
+    try { json = await r.json() } catch { /* not JSON */ }
+    if (!r.ok) throw new Error(twitchError(r.status, json))
+    const t = readTwitchToken(json, now)
+    if (!t) throw new Error('Twitch did not send an access token.')
+    this.twitchToken = { app, ...t }
+    return t.token
+  }
+  /** Viewers of `channel` now, or null when it is not live. */
+  async twitchViewers(channel: string, app: string): Promise<number | null> {
+    const a = splitTwitchApp(app)
+    if (!a) throw new Error('The saved Twitch app does not look right. Save it again.')
+    const f = this.d.fetch ?? fetch
+    const ask = async (fresh: boolean) => f(`${(this.d.twitchBase ?? TWITCH).api}/streams?user_login=${encodeURIComponent(channel)}`, { headers: { 'Client-Id': a.clientId, Authorization: `Bearer ${await this.twitchAppToken(app, fresh)}` } })
+    let r = await ask(false)
+    if (r.status === 401) r = await ask(true) // the token ran out or was revoked: get a new one once
+    let json: unknown = null
+    try { json = await r.json() } catch { /* not JSON */ }
+    if (!r.ok) throw new Error(twitchError(r.status, json))
+    return readTwitchViewers(json)
+  }
+  private startTwitchCount(channel: string, app: string, key: string): void {
+    const run = { key, timer: null as ReturnType<typeof setTimeout> | null, stopped: false }
+    this.twitchCount = run
+    let lastError = ''
+    const tick = async () => {
+      if (run.stopped) return
+      try { const n = await this.twitchViewers(channel, app); if (!run.stopped) this.setViewers('twitch', n); lastError = '' } catch (e) {
+        const msg = (e as Error).message
+        if (msg !== lastError) this.d.log?.('warn', `Twitch viewer count: ${msg}`)
+        lastError = msg
+        if (!run.stopped) this.setViewers('twitch', null)
+      }
+      if (!run.stopped) { run.timer = setTimeout(() => void tick(), VIEWERS_EVERY_MS); run.timer.unref?.() }
+    }
+    void tick()
+  }
+  private stopTwitchCount(): void {
+    if (this.twitchCount) { this.twitchCount.stopped = true; if (this.twitchCount.timer) clearTimeout(this.twitchCount.timer) }
+    this.twitchCount = null
+    this.setViewers('twitch', null)
+  }
+  /** Checks a Twitch app before it is saved (gets an app token with it). */
+  async checkTwitchApp(app: string): Promise<void> {
+    if (!splitTwitchApp(app)) throw new Error('Paste the Client ID and the Client Secret of your Twitch app (30 letters and digits each).')
+    try { await this.twitchAppToken(app, true) } catch (e) { if (e instanceof TypeError) throw new Error('Could not reach Twitch. Check the internet connection.'); throw e }
+  }
+
+  dispose(): void { this.stopTwitch(); this.stopYouTube(); this.stopFacebook(); this.stopTwitchCount() }
 }

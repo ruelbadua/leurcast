@@ -1,3 +1,4 @@
+import type { BrowserMusic } from './streamMix'
 import type { FontFile } from './fonts'
 import { chromaUniforms } from './chromaKey'
 import { cameraRects, sceneUsesCamera, type CameraRects, type CameraSettings } from './camera'
@@ -39,13 +40,18 @@ export interface BrowserOutput {
   props: BrowserProp[]
   /** The slide's text IN / OUT effects as CSS animations for the whole text (browser sources move the text as one block). */
   textAnim?: { in?: string; out?: string; outMs: number }
+  /**
+   * Round 55: the stream mixer's levels for the sound CueDeck's own stream page hands over (video sound and background music,
+   * as multipliers), and the music it plays. Pages in OBS or vMix have no way to hand sound over and ignore this.
+   */
+  streamSound?: { video: number; music: number; tracks: BrowserMusic[]; camera?: number }
 }
 export interface BrowserProp {
   id: string; kind: PropDef['kind']; x: number; y: number; w: number; h: number; opacity: number; color: string; fontScale: number
   text: string; text2?: string; accent?: string; assetId?: number | null; teams?: PropDef['teams']; period?: string; clock?: string
 }
 
-export interface BrowserOutputOptions { fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number }
+export interface BrowserOutputOptions { fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound'] }
 
 /** Only a video has a picture to show; background music is heard, not seen. */
 export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
@@ -89,7 +95,8 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     altStyle: o.altStyle ?? null,
     layout: o.layout ?? null,
     props: browserProps(overlay, o.props ?? [], o.timers ?? [], o.now ?? Date.now()),
-    ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {})
+    ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {}),
+    ...(o.streamSound ? { streamSound: o.streamSound } : {})
   }
 }
 

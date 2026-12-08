@@ -67,7 +67,7 @@ function Toolbar() {
         <select aria-label="Translation" className="h-10 w-[240px] appearance-none rounded-lg border border-line bg-raised pl-3 pr-8 text-sm font-semibold text-ink" value={abbr ?? ''}
           onChange={(e) => { if (e.target.value === '__manage') setManage(true); else if (e.target.value === '__download') setCatalog(true); else void b.selectTranslation(e.target.value) }}>
           {b.translations.map((t) => <option key={t.id} value={t.abbreviation}>{t.name} ({t.abbreviation})</option>)}
-          <option value="__download">Download a Bible…</option>
+          <option value="__download">Add a Bible…</option>
           <option value="__manage">Manage translations…</option>
         </select>
         <ChevronDown size={16} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />

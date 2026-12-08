@@ -4,6 +4,7 @@ import {
 } from '@shared/stream'
 import { createServer, type Server, type Socket } from 'node:net'
 import { PcmPump } from '@shared/appAudio'
+import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
 import { TsRelay, type RelaySink } from '@shared/tsRelay'
 
 export interface ChildLike {
@@ -138,6 +139,10 @@ export class StreamController {
   private firstFrameTimer: unknown = null
   private encStartTimer: unknown = null
   private noDevice = false // the audio device held the encoder up: it is left out for the rest of this stream
+  // Round 55: the level meter (what viewers hear) and a quick encoder restart when the audio device's level changes while live.
+  private meter = new LevelWatch()
+  private meterShownAt = 0
+  private mixTimer: unknown = null
 
   constructor(private d: StreamDeps) {}
 
@@ -179,7 +184,7 @@ export class StreamController {
       main: i === 0, label: x.label, url: x.url, key: x.key, child: null, sink: null, tail: '', up: false, timer: null, watchdog: null, token: 0, attempt: 0, warned: false, last: null, congested: false, lagging: false, base: null, dropped: 0, quiet: false
     }))
     this.pacer = (this.d.pacer ?? ((fps, write) => new FramePacer(fps, write)))(cfg.fps, (f) => this.writeFrame(f))
-    const wantSound = this.d.appAudio === true && cfg.appAudio !== false
+    const wantSound = this.d.appAudio === true // levels and mutes are applied in the page, so they can change while live
     this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false
     this.capture = this.d.startCapture(cfg.width, cfg.height, cfg.fps, (f) => { this.framesIn++; this.pacer?.push(f) }, wantSound ? (a) => this.pump.push(a) : undefined)
     this.watchFirstFrame(cfg.width, cfg.height)
@@ -308,10 +313,56 @@ export class StreamController {
     this.encLine = rest
     this.encTail = (this.encTail + this.redact(keepLines(lines))).slice(-TAIL) // -progress lines are not worth keeping
     for (const line of lines) {
+      const db = parseMeter(line)
+      if (db !== null) { this.onMeter(db); continue }
       const b = this.encBlocks.feed(line)
       const p = b ? encoderBlock(b) : parseProgress(line)
       if (p) { this.enc = { frame: p.frame, fps: p.fps, dropped: p.dropped }; this.armEncoderWatchdog(child) }
     }
+  }
+
+  /** A level reading (ten a second): shown about four times a second, and a long silence is reported while live. */
+  private onMeter(db: number): void {
+    const t = this.now()
+    const r = this.meter.feed(db, t)
+    const mix = this.cfg ? mixOf(this.cfg) : null
+    // Silence is only worth a warning when the room sound is meant to go out (an audio device, not muted, still in use).
+    const roomExpected = !!this.cfg?.audioDevice && !this.noDevice && !!mix && !mix.mic.muted
+    if (r.warn && roomExpected && this.status.state === 'live') {
+      const m = `The stream has had no sound for ${this.meter.silentSec(t)} seconds. Check that “${this.cfg!.audioDevice}” is turned up at the sound desk, and the microphone level in the stream mixer.`
+      this.d.log?.('warn', 'The stream has been silent for a while')
+      this.set({ type: 'warn', message: m })
+    }
+    if (r.back && roomExpected) this.d.log?.('info', 'Sound is reaching the stream again')
+    if (t - this.meterShownAt >= 250) { this.meterShownAt = t; this.showLevel() }
+  }
+
+  private showLevel(): void {
+    const level = this.meter.peak
+    const silentSec = this.meter.silentSec(this.now())
+    if (this.status.level === level && (this.status.silentSec ?? 0) === silentSec) return
+    this.status = { ...this.status, level, silentSec }
+    this.d.emit(this.status)
+  }
+
+  /**
+   * The mix changed in the settings. The video and music levels are applied by the page that draws the stream (at once); the audio
+   * device's level is part of the encoder's command line, so the encoder restarts on the same timeline (the connections stay up).
+   * Several changes in a row (a slider being dragged) make one restart.
+   */
+  mixChanged(mix: StreamMix): void {
+    if (!isActive(this.status) || this.stopping || !this.cfg) return
+    const before = gainOf(mixOf(this.cfg).mic)
+    this.cfg = { ...this.cfg, mix }
+    if (gainOf(mix.mic) === before || !this.cfg.audioDevice || this.noDevice) return
+    this.cancelTimer(this.mixTimer)
+    this.mixTimer = this.later(() => {
+      this.mixTimer = null
+      if (!isActive(this.status) || this.stopping || !this.encoder || this.restarting) return
+      this.d.log?.('info', `The audio device's stream level changed to ${mix.mic.muted ? 'off' : `${mix.mic.db} dB`}; restarting the encoder`)
+      this.restarting = true
+      try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
+    }, 700)
   }
 
   /** Encoded data coming out proves the encoder is alive whatever its log says (re-armed at most twice a second). */
@@ -378,6 +429,7 @@ export class StreamController {
     if (this.restarting) {
       this.restarting = false
       this.d.log?.('info', `Restarting the encoder at ${this.kbps} kbps`)
+      this.meter.reset()
       if (this.reconnectAfterRestart) {
         // Fresh connections with the new stream's settings: some services (YouTube among them) reset a connection whose picture
         // settings change in the middle. The senders end quietly and connect again at once; this is not counted as a drop.
@@ -630,6 +682,9 @@ export class StreamController {
   }
 
   private teardown(): void {
+    this.cancelTimer(this.mixTimer); this.mixTimer = null
+    this.meter.reset()
+    if (this.status.level !== undefined) { this.status = { ...this.status, level: undefined, silentSec: undefined }; this.d.emit(this.status) }
     this.cancelTimer(this.firstFrameTimer); this.firstFrameTimer = null
     this.cancelTimer(this.encStartTimer); this.encStartTimer = null
     this.closeAudio()

@@ -14,8 +14,14 @@ against a real CueDeck web server.
 
 ## Using it before it is in Companion's module store
 
-1. Install Node 22, then in this folder: `npm install`, then `npm run package` (makes a `.tgz`).
+1. Install Node 22 and Yarn 4 (`corepack enable`), then in this folder: `yarn install`, then `yarn package` (makes
+   `cuedeck-presenter-<version>.tgz`). `yarn check` runs Bitfocus's `companion-module-check`.
 2. In Companion: **Settings › Developer › Developer modules path**, or **Modules › Import module package** with the `.tgz`.
 3. Add a **CueDeck** connection, and fill in the address, port and key from CueDeck (Settings › Remote › Phone and OBS).
 
-To publish it for everyone, it goes to Bitfocus as `companion-module-cuedeck-presenter` (their module review process).
+## Publishing
+
+The folder follows Bitfocus's JavaScript module template, so it can be pushed as it is to
+`bitfocus/companion-module-cuedeck-presenter` and submitted in the Bitfocus Developer Portal. The steps, with the request to
+send Bitfocus, are in CueDeck's `docs/COMPANION-PUBLISHING.md`. To release a new version: raise `version` in `package.json`,
+commit, tag `v<version>`, push, then **Submit Version** in the portal.

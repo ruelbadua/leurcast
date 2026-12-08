@@ -9,7 +9,8 @@ import { OverlayLayer, useNow } from '../components/OverlayLayer'
 import { initialOverlay } from '@shared/overlays'
 import { ed, EditorShell, Slider } from './EditorShell'
 import { useMedia } from './mediaStore'
-import { ScreenPanel } from './ScreenPanel'
+import { ScreenEditorActions, ScreenEditorSubtitle, ScreenPanel } from './ScreenPanel'
+import { CanvasGuides, GuidesToggle } from './CanvasGuides'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 
@@ -42,6 +43,7 @@ export function AudienceEditor() {
   const now = useNow(500)
   const { outputWidth: W, outputHeight: H } = settings
   const [sel, setSel] = useState<Key>('text')
+  const [guides, setGuides] = useState(false)
   // Working copies: the preview follows the pointer at once; settings are saved when a drag ends or a field changes.
   const [lay, setLay] = useState<AudienceLayout>(settings.audienceLayout)
   const [wm, setWm] = useState<WatermarkSettings>(settings.watermark)
@@ -120,10 +122,11 @@ export function AudienceEditor() {
   )
 
   return (
-    <EditorShell title="Audience display" icon={<Monitor size={17} />} onClose={() => setDialog(null)}
+    <EditorShell title="Audience display" icon={<Monitor size={17} />} onClose={() => setDialog(null)} responsive
+      subtitle={<ScreenEditorSubtitle kind="audience" />} headerExtra={<ScreenEditorActions kind="audience" />}
       footer={<><span className="text-xs text-muted">Applies to lyrics and text slides on the audience screen, Screen 2 and the OBS / vMix page. Presentation and Scripture slides keep their own boxes.</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
       {/* left: what is on the screen */}
-      <aside aria-label="On the audience screen" className="flex w-[280px] shrink-0 flex-col gap-3 overflow-auto border-r border-line bg-panel p-4">
+      <aside aria-label="On the audience screen" className="flex w-full shrink-0 flex-col gap-3 border-b border-line bg-panel p-4 lg:w-[280px] lg:overflow-auto lg:border-b-0 lg:border-r">
         <h3 className={ed.section}>On the screen</h3>
         <ul className="flex flex-col gap-1">
           {layers.map((l) => (
@@ -141,7 +144,13 @@ export function AudienceEditor() {
       </aside>
 
       {/* centre: the screen */}
-      <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-auto p-4">
+      <main className="flex min-w-0 flex-1 flex-col gap-3 p-4 lg:overflow-auto">
+        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Preview">
+          <span className={ed.section}>Preview</span>
+          <span className="text-xs tabular-nums text-muted">{W} × {H}</span>
+          <GuidesToggle on={guides} onChange={setGuides} />
+          <span className="ml-auto text-xs text-muted">Selected: <b className="text-ink">{layers.find((l) => l.key === sel)?.label ?? '—'}</b></span>
+        </div>
         <div ref={area} aria-label="Audience screen preview" className="relative w-full select-none overflow-hidden rounded-xl border border-line" style={{ aspectRatio: `${W} / ${H}` }} onPointerDown={() => setSel(sel)}>
           <AudienceLayoutContext.Provider value={lay}>
             <Stage w={W} h={H}>
@@ -154,6 +163,7 @@ export function AudienceEditor() {
               </div>
             </Stage>
           </AudienceLayoutContext.Provider>
+          {guides && <CanvasGuides />}
           {/* handles */}
           {layers.map((l) => {
             const b = boxOf(l.key)
@@ -174,13 +184,13 @@ export function AudienceEditor() {
           })}
         </div>
         <p className="text-xs text-muted">Sample words over a motion loop. Drag a box to move it and its blue corner to resize; arrow keys nudge the selected box (Shift for bigger steps).</p>
-        <ScreenPanel kind="audience" />
+        <ScreenPanel kind="audience" variant="placement" />
       </main>
 
       {/* right: details */}
-      <aside aria-label="Inspector" className="flex w-[300px] shrink-0 flex-col gap-4 overflow-auto border-l border-line bg-panel p-4">
+      <aside aria-label="Inspector" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[300px] lg:overflow-auto lg:border-l lg:border-t-0">
         {sel === 'text' && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
             <h3 className="text-sm font-semibold text-ink">Lyrics and text</h3>
             <p className="text-xs text-muted">Where the words of songs and text slides go. The words are still aligned and sized by each song or theme, inside this area.</p>
             <div className="grid grid-cols-2 gap-1.5">
@@ -194,7 +204,7 @@ export function AudienceEditor() {
           </div>
         )}
         {sel === 'credit' && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
             <h3 className="text-sm font-semibold text-ink">Song credit (CCLI)</h3>
             <label className={ed.label}>Show it on
               <select className={ed.field} value={settings.ccli.creditMode} onChange={(e) => void saveSetting('ccli', { ...settings.ccli, creditMode: e.target.value })}>{CREDIT_MODES.map((m) => <option key={m} value={m}>{CREDIT_LABEL[m]}</option>)}</select>
@@ -208,7 +218,7 @@ export function AudienceEditor() {
           </div>
         )}
         {sel === 'logo' && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
             <h3 className="text-sm font-semibold text-ink">Logo</h3>
             <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={wm.enabled} disabled={!wm.assetId} onChange={(e) => { const next = { ...wm, enabled: e.target.checked }; setWm(next); void saveSetting('watermark', next) }} /> Show the logo on the audience screen</label>
             <button className={ed.btn} onClick={() => openPicker({ title: 'Choose your logo', types: ['image'], onPick: (a) => { const next = { ...wm, assetId: a.id, enabled: true }; setWm(next); void saveSetting('watermark', next) } })}><ImageIcon size={13} /> {wm.assetId ? `Change (${logo?.name ?? 'image'})…` : 'Choose an image…'}</button>
@@ -228,7 +238,7 @@ export function AudienceEditor() {
           </div>
         )}
         {selProp && selBox && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
             <h3 className="text-sm font-semibold text-ink">{selProp.name || 'Prop'}</h3>
             <p className="text-xs text-muted">Props show over the slides when you switch them on (strip above the controls, a macro or a look). They are all shown here so you can place them.</p>
             <Slider label="Opacity" value={selProp.opacity} min={10} max={100} step={5} unit="%" onChange={(v) => { const next = props.map((p) => (p.id === selProp.id ? { ...p, opacity: v } : p)); setProps(next); void saveSetting('props', next) }} />

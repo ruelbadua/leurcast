@@ -3,7 +3,13 @@ import { X } from 'lucide-react'
 import { RangeInput } from './RangeInput'
 
 /** A large window over the app for the Countdown, Stage and Audience (slide) editors. Esc or the X closes it; everything edited is saved as it is changed. */
-export function EditorShell({ title, icon, onClose, children, footer }: { title: string; icon: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function EditorShell({ title, icon, onClose, children, footer, subtitle, headerExtra, responsive = false }: {
+  title: string; icon: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode
+  /** Round 58: a line under the title (e.g. the screen's own name and where it shows), and controls at the right of the header. */
+  subtitle?: ReactNode; headerExtra?: ReactNode
+  /** Round 58: on a narrow window the side panels go above and below the canvas instead of beside it. */
+  responsive?: boolean
+}) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.type === 'color')) onClose() }
     window.addEventListener('keydown', esc)
@@ -14,11 +20,16 @@ export function EditorShell({ title, icon, onClose, children, footer }: { title:
       <div className="flex min-h-0 w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-line bg-base shadow-pop">
         <header className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3">
           <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-raised text-preview">{icon}</span>
-          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-          <span className="text-xs text-muted">Changes are saved as you make them.</span>
-          <button aria-label="Close" onClick={onClose} className="ml-auto rounded-lg p-2 text-muted hover:bg-raised hover:text-ink"><X size={18} /></button>
+          <div className="min-w-0">
+            <h2 className="truncate text-[15px] font-semibold text-ink">{title}</h2>
+            {subtitle ? <div className="truncate text-xs text-muted">{subtitle}</div> : <span className="text-xs text-muted">Changes are saved as you make them.</span>}
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {headerExtra}
+            <button aria-label="Close" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-ink"><X size={18} /></button>
+          </div>
         </header>
-        <div className="flex min-h-0 flex-1">{children}</div>
+        <div className={responsive ? 'flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden' : 'flex min-h-0 flex-1'}>{children}</div>
         {footer && <footer className="flex items-center gap-3 border-t border-line bg-panel px-5 py-3">{footer}</footer>}
       </div>
     </div>

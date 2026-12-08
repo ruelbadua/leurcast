@@ -20,7 +20,7 @@ import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
 /** unsaved: an edit is waiting for its save; saving: it is being written now. */
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error'
-export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | 'support' | null
+export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | 'support' | 'planningCenter' | 'designCountdown' | 'editOutput2' | null
 export type Mode = 'scratch' | 'songs' | 'playlists' | 'recent' | 'media' | 'themes' | 'bible' | 'presentations' | 'show' | 'control'
 export type WorkTab = 'slides' | 'lyrics'
 type SongMeta = Pick<SongInput, 'title' | 'author' | 'copyright' | 'licenseInfo' | 'ccliNumber' | 'language' | 'tags' | 'key' | 'stageKey' | 'chordMode' | 'background' | 'backgroundMedia' | 'format' | 'arrangements'>
@@ -240,6 +240,10 @@ async function slideMusic(m: import('@shared/types').SlideMusic): Promise<void> 
   } catch (e) { useOperator.getState().setNotice(`Could not start the slide's music: ${(e as Error).message}`) }
 }
 
+/** Round 56: told about every slide that goes live (the timeline cues follow the service with it). */
+let slideLiveHook: ((slide: Slide) => void) | null = null
+export function setSlideLiveHook(fn: ((slide: Slide) => void) | null): void { slideLiveHook = fn }
+
 export const useOperator = create<OperatorState>((set, get) => {
   const playable = () => computePlayable(get().mode, get().slides, get().song, get().playlist, get().extraSlides)
 
@@ -347,6 +351,7 @@ export const useOperator = create<OperatorState>((set, get) => {
       void startCountdownCue(slide.countdown)
       markActive(slide.id)
       runCue(slide)
+      slideLiveHook?.(slide)
       return
     }
     // The next slide of the service takes away a countdown that a countdown item put up.
@@ -360,12 +365,14 @@ export const useOperator = create<OperatorState>((set, get) => {
         .catch((e: Error) => set({ notice: `Could not start the media: ${e.message}` }))
       markActive(slide.id)
       runCue(slide)
+      slideLiveHook?.(slide)
       return
     }
     const out = withCredit(slide)
     send(cut ? { type: 'goLive', slide: out, cut: true } : { type: 'goLive', slide: out })
     markActive(slide.id)
     runCue(slide)
+    slideLiveHook?.(slide)
   }
 
   /** Saves pending operator-note / text-slide edits. Called before anything that reloads the playlist. */
@@ -1071,7 +1078,7 @@ export const useOperator = create<OperatorState>((set, get) => {
         await window.api.settings.set(key, value)
         // Changes made in Settings and the editors (countdown, stage, audience) say they were saved; one toast, however many changes.
         const d = get().dialog
-        if (d === 'settings' || d === 'editCountdown' || d === 'editStage' || d === 'editAudience') flash(d === 'settings' ? 'Settings saved' : 'Changes saved')
+        if (d === 'settings' || d === 'editCountdown' || d === 'editStage' || d === 'editAudience' || d === 'designCountdown' || d === 'editOutput2') flash(d === 'settings' ? 'Settings saved' : 'Changes saved')
       } catch (e) { set({ notice: (e as Error).message }) }
     },
     refreshDisplays: async () => set({ displays: await window.api.displays.list() }),

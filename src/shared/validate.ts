@@ -39,6 +39,11 @@ import { DEFAULT_MIDI, isMidiSettings } from './midi'
 import { DEFAULT_OUTPUT2, isOutput2Settings } from './output2'
 import { DEFAULT_AUDIENCE_LAYOUT, isAudienceLayout } from './audienceLayout'
 import { isSlideColor } from './slideColors'
+import { isTimelines } from './timeline'
+import { DEFAULT_DMX, isDmxSettings } from './dmx'
+import { areCustomDesigns, customDesignId } from './countdownCustom'
+import { DEFAULT_SCREEN_NAMES, isScreenNames } from './screenNames'
+import { DEFAULT_VMIX, isVmixSettings } from './vmix'
 import type { CountdownAnimation, CountdownScreen, MessageDef, OverlayCommand, PropDef, StageElement, StageFeed, StageLayout, TimerDef } from './types'
 import type { SecondLanguageSettings } from './types'
 import type { BibleOptions, BibleSettings, ItemPatch, LiveCommand, NewItem, PlaylistMeta, PresentationInput, PresSlide, Settings, Slide, SlideElement, SongInput, SongSection } from './types'
@@ -140,7 +145,7 @@ export function isCountdown(x: unknown): x is CountdownScreen {
     (c.animation === undefined || COUNTDOWN_ANIMATIONS.includes(c.animation as CountdownAnimation)) &&
     (c.finalAlert === undefined || typeof c.finalAlert === 'boolean') && (c.bgKind === undefined || c.bgKind === 'image' || c.bgKind === 'video') &&
     (c.bgGradient === undefined || isCountdownGradient(c.bgGradient)) && (c.bgCamera === undefined || c.bgCamera === null || isCameraInput(c.bgCamera)) &&
-    (c.design === undefined || c.design === null || countdownDesign(c.design) !== undefined) && (c.designLook === undefined || isDesignLook(c.designLook))
+    (c.design === undefined || c.design === null || countdownDesign(c.design) !== undefined || /^[a-z0-9-]{1,40}$/i.test(customDesignId(c.design as string) ?? '')) && (c.designLook === undefined || isDesignLook(c.designLook))
 }
 function isCountdownGradient(x: unknown): boolean {
   if (typeof x !== 'object' || x === null) return false
@@ -198,6 +203,11 @@ export const DEFAULT_SETTINGS: Settings = {
   macros: [],
   looks: [],
   slideCues: {},
+  timelines: {},
+  dmx: DEFAULT_DMX,
+  countdownDesigns: [],
+  screenNames: DEFAULT_SCREEN_NAMES,
+  vmix: DEFAULT_VMIX,
   audioPlaylists: [],
   audioGenres: {},
   remoteDesign: DEFAULT_REMOTE_DESIGN,
@@ -269,6 +279,11 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'macros': return validMacros(value) ? { ok: true } : bad('Invalid macros.')
     case 'looks': return validLooks(value) ? { ok: true } : bad('Invalid looks.')
     case 'slideCues': return validCues(value) ? { ok: true } : bad('Invalid slide cues.')
+    case 'timelines': return isTimelines(value) ? { ok: true } : bad('Invalid timeline cues.')
+    case 'dmx': return isDmxSettings(value) ? { ok: true } : bad('Invalid lighting (DMX) settings.')
+    case 'countdownDesigns': return areCustomDesigns(value) ? { ok: true } : bad('Invalid countdown designs.')
+    case 'screenNames': return isScreenNames(value) ? { ok: true } : bad('Screen names can be up to 40 letters, numbers and simple punctuation.')
+    case 'vmix': return isVmixSettings(value) ? { ok: true } : bad('Invalid vMix settings.')
     case 'audioPlaylists': return validAudioPlaylists(value) ? { ok: true } : bad('Invalid audio playlists.')
     case 'audioGenres': return validAudioGenres(value) ? { ok: true } : bad('Invalid audio genres.')
     case 'remoteDesign': return isRemoteDesign(value) ? { ok: true } : bad('Invalid phone remote design.')

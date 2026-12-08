@@ -318,7 +318,7 @@ export class WebServer {
   /** Runs a Control API command: the key may do what the main PIN may; the stream and recordings still follow their own switch. */
   private async controlRun(cmd: RemoteCommand | null): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
     if (!cmd) return { ok: false, status: 400, error: 'That command is not allowed.' }
-    if ((cmd.type === 'stream' || cmd.type === 'record') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Starting the stream or a recording remotely is turned off in CueDeck → Phone and OBS.' }
+    if ((cmd.type === 'stream' || cmd.type === 'record') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Starting the stream or a recording remotely is turned off in CueDeck → Phone, OBS and vMix.' }
     try { await this.deps.execute(cmd); return { ok: true } } catch (e) { return { ok: false, status: 409, error: e instanceof Error ? e.message : 'Could not do that.' } }
   }
 
@@ -508,7 +508,7 @@ export class WebServer {
       const cmd = parseRemoteCommand(body)
       if (!cmd) return this.fail(res, 400, 'That command is not allowed.')
       if (!WebServer.can(a, commandPermission(cmd))) {
-        if (a.who === null && (cmd.type === 'stream' || cmd.type === 'record')) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in CueDeck → Phone and OBS.')
+        if (a.who === null && (cmd.type === 'stream' || cmd.type === 'record')) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in CueDeck → Phone, OBS and vMix.')
         return this.fail(res, 403, 'Your access does not include that. Ask the operator.')
       }
       try { await this.deps.execute(cmd); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
@@ -538,7 +538,7 @@ export class WebServer {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       const a = this.access(req)
       if (!a) return this.fail(res, 401, 'Sign in again.')
-      if (!WebServer.can(a, 'announce')) return this.fail(res, 403, a.who === null ? 'Showing announcements from a phone is turned off in CueDeck → Phone and OBS.' : 'Your access does not include announcements.')
+      if (!WebServer.can(a, 'announce')) return this.fail(res, 403, a.who === null ? 'Showing announcements from a phone is turned off in CueDeck → Phone, OBS and vMix.' : 'Your access does not include announcements.')
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const q = parseQuickRequest(body)

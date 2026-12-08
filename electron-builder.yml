@@ -17,6 +17,9 @@ extraResources:
     to: countdowns
   - from: resources/motion
     to: motion
+  # Round 56: public-domain Bibles that install without the internet (tools/bundle-bibles.mjs)
+  - from: resources/bibles
+    to: bibles
 # Round 52: no native modules any more (the database is Node’s built-in SQLite), so nothing to rebuild per Electron version.
 npmRebuild: false
 # Round 52: Electron fuses, flipped in the packaged app so it cannot be turned into a general Node runtime or have its code

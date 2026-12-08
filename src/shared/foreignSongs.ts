@@ -28,7 +28,7 @@ export function songFromForeignText(title: string, lyrics: string, meta: Partial
 }
 
 /** Section names SongSelect and .pro6 files use, including ones the lyric parser does not know by itself (Misc, Vamp, Turnaround…). */
-const SECTION_LINE = /^(verse|chorus|refrain|pre[\s-]?chorus|bridge|tag|intro|ending|outro|interlude|instrumental|misc|vamp|turnaround|coda|channel|breakdown|post[\s-]?chorus)(\s*\d+[a-z]?)?\s*:?$/i
+export const SECTION_LINE = /^(verse|chorus|refrain|pre[\s-]?chorus|bridge|tag|intro|ending|outro|interlude|instrumental|misc|vamp|turnaround|coda|channel|breakdown|post[\s-]?chorus)(\s*\d+[a-z]?)?\s*:?$/i
 const KEY = /^[A-G](#|b)?m?$/
 
 const stripBom = (s: string): string => s.replace(/^﻿/, '')

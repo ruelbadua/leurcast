@@ -1,0 +1,171 @@
+import type { AudioBinState } from './audioBin'
+import type { MediaState } from './types'
+
+/**
+ * Round 55: the stream's sound mixer. Three sources, each with its own level and mute, as a small desk would have:
+ *
+ * - **mic**: the audio device chosen in the streaming settings (the sound desk's output, or a microphone). Mixed by ffmpeg.
+ * - **video**: the sound of videos CueDeck plays. Played by the hidden page that draws the stream and handed over as PCM.
+ * - **music**: background music (the audio playlist and audio files from the media bar). Played by the same hidden page.
+ * - **camera** (Round 56): the microphone built into the camera shown on the stream, found by itself. Off by default.
+ *
+ * The video and music levels are applied inside the hidden page, so they change at once while live. The mic level is part of the
+ * encoder's command line; changing it while live restarts the encoder on the same timeline (about a second, the connections stay).
+ */
+
+export interface MixLevel { db: number; muted: boolean }
+export interface StreamMix { mic: MixLevel; video: MixLevel; music: MixLevel; camera?: MixLevel }
+/** The mix with every channel (settings saved before Round 56 have no camera channel). */
+export type FullMix = Required<StreamMix>
+export type MixSource = keyof StreamMix
+export const MIX_SOURCES: MixSource[] = ['mic', 'video', 'music', 'camera']
+const REQUIRED: MixSource[] = ['mic', 'video', 'music']
+
+export const MIX_MIN_DB = -30
+export const MIX_MAX_DB = 12
+
+/**
+ * Background music is off by default: many songs played before a service are not covered for streaming (a church's streaming
+ * licence covers congregational songs, not recorded tracks), and services such as YouTube mute or block a stream for them.
+ */
+export const DEFAULT_MIX: FullMix = { mic: { db: 0, muted: false }, video: { db: 0, muted: false }, music: { db: -6, muted: true }, camera: { db: 0, muted: true } }
+
+export function isMixLevel(x: unknown): x is MixLevel {
+  if (typeof x !== 'object' || x === null) return false
+  const l = x as Record<string, unknown>
+  return typeof l.db === 'number' && Number.isInteger(l.db) && l.db >= MIX_MIN_DB && l.db <= MIX_MAX_DB && typeof l.muted === 'boolean'
+}
+
+export function isStreamMix(x: unknown): x is StreamMix {
+  if (typeof x !== 'object' || x === null) return false
+  const m = x as Record<string, unknown>
+  return REQUIRED.every((k) => isMixLevel(m[k])) && (m.camera === undefined || isMixLevel(m.camera)) && Object.keys(m).every((k) => (MIX_SOURCES as string[]).includes(k))
+}
+
+/** The mix in use: saved levels, or the defaults (an older "leave video sound out" choice becomes a muted video channel). */
+export function mixOf(s: { mix?: StreamMix; appAudio?: boolean }): FullMix {
+  if (s.mix && isStreamMix(s.mix)) return { ...s.mix, camera: s.mix.camera ?? DEFAULT_MIX.camera }
+  return { ...DEFAULT_MIX, video: { ...DEFAULT_MIX.video, muted: s.appAudio === false } }
+}
+
+/** A level as a multiplier (0 when muted). */
+export const gainOf = (l: MixLevel): number => (l.muted ? 0 : Math.round(10 ** (l.db / 20) * 10000) / 10000)
+
+/** One step of the level control, kept within its range. */
+export const clampDb = (db: number): number => Math.max(MIX_MIN_DB, Math.min(MIX_MAX_DB, Math.round(db)))
+
+/** True when the hidden page has anything to hand over (otherwise the encoder needs no sound port at all). */
+export const pageSoundWanted = (m: StreamMix): boolean => !m.video.muted || !m.music.muted || (m.camera !== undefined && !m.camera.muted)
+
+/** "+3 dB", "0 dB", "−6 dB" or "Off". */
+export const levelText = (l: MixLevel): string => (l.muted ? 'Off' : l.db === 0 ? '0 dB' : l.db > 0 ? `+${l.db} dB` : `−${-l.db} dB`)
+
+// ---------- the music the hidden page plays
+
+/** A track the hidden page plays into the stream, following the player in the room. */
+export interface BrowserMusic {
+  key: 'playlist' | 'media'
+  assetId: number
+  token: number // changes when the track is started again
+  playing: boolean
+  positionMs: number
+  at: number
+  volume: number // 0..1: the room player's own volume and mute (the stream's music level is applied on top)
+  fadeMs: number // > 0 while it fades out
+  loop: boolean
+}
+
+/** What the stream page should play, from the audio playlist player and the media bar (an audio file shown there). */
+export function browserMusicOf(audio: AudioBinState | null | undefined, media: MediaState | null | undefined, now = Date.now()): BrowserMusic[] {
+  const out: BrowserMusic[] = []
+  const t = audio && audio.index >= 0 ? audio.queue[audio.index] : null
+  if (audio && t && audio.status !== 'stopped') {
+    out.push({
+      key: 'playlist', assetId: t.id, token: audio.trackToken, playing: audio.status === 'playing' || audio.status === 'fading',
+      positionMs: Math.round(audio.positionMs), at: now, volume: audio.muted ? 0 : audio.volume, fadeMs: audio.status === 'fading' ? audio.fadeOutMs : 0, loop: false
+    })
+  }
+  if (media?.asset && media.asset.kind === 'audio' && media.status !== 'error') {
+    out.push({
+      key: 'media', assetId: media.asset.id, token: media.seek?.token ?? 0, playing: media.playing && media.status !== 'ended',
+      positionMs: Math.round(media.positionMs), at: now, volume: media.muted ? 0 : media.volume, fadeMs: 0, loop: media.loop
+    })
+  }
+  return out
+}
+
+/** What must change on the stream page (the position is left out: the page follows the track by itself once it plays). */
+export const musicSignature = (list: BrowserMusic[]): string =>
+  list.map((m) => `${m.key}:${m.assetId}:${m.token}:${m.playing}:${Math.round(m.volume * 100)}:${m.fadeMs}:${m.loop}`).join('|')
+
+// ---------- the encoder's sound
+
+export interface AudioPlan {
+  /** -filter_complex graph, or null when the sound needs no filter. */
+  filter: string | null
+  /** The -map for the sound. */
+  map: string
+}
+
+/**
+ * How the encoder builds its sound. Inputs: 0 is the picture, then the audio device (when there is one), then CueDeck's own
+ * sound (when the page hands any over). A level meter is added at the end: ten readings a second of the loudest moment, which
+ * the controller reads from ffmpeg's log (see parseMeter), so the operator sees what viewers hear.
+ */
+export function audioPlan(o: { device: boolean; page: boolean; micGain: number; meter?: boolean }): AudioPlan {
+  const meter = o.meter === false ? '' : `,${METER_FILTER}`
+  if (o.device && o.page) {
+    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo[mic];[mic][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2${meter}[aout]`, map: '[aout]' }
+  }
+  if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo${meter}[aout]`, map: '[aout]' }
+  // Only CueDeck's sound, or silence: still measured, so a muted mix shows as silent.
+  return { filter: `[1:a]anull${meter}[aout]`, map: '[aout]' }
+}
+
+const METER_FILTER = 'asetnsamples=n=4800:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level'
+
+/** A meter reading from one line of ffmpeg's log, in dBFS (-Infinity for digital silence), or null for any other line. */
+export function parseMeter(line: string): number | null {
+  const m = /lavfi\.astats\.Overall\.Peak_level=(-?inf|-?\d+(?:\.\d+)?)/i.exec(line)
+  if (!m) return null
+  return /inf/i.test(m[1]) ? (m[1].startsWith('-') ? -Infinity : 0) : Math.min(0, Number(m[1]))
+}
+
+/** Quieter than this counts as silence (a live room's microphone is never this quiet). */
+export const SILENCE_DB = -60
+/** Seconds of silence while live before the operator is warned. */
+export const SILENCE_WARN_SEC = 20
+
+/**
+ * Follows the meter: the loudest reading of the last half second (what a meter shows), and how long the stream has been silent.
+ * `warn` is true once when the silence has lasted SILENCE_WARN_SEC; `back` is true once when sound returns after a warning.
+ */
+export class LevelWatch {
+  private silentSince: number | null = null
+  private warned = false
+  private recent: { at: number; db: number }[] = []
+
+  feed(db: number, now: number): { warn: boolean; back: boolean } {
+    this.recent.push({ at: now, db })
+    while (this.recent.length && now - this.recent[0].at > 500) this.recent.shift()
+    if (db < SILENCE_DB) {
+      if (this.silentSince === null) this.silentSince = now
+      if (!this.warned && now - this.silentSince >= SILENCE_WARN_SEC * 1000) { this.warned = true; return { warn: true, back: false } }
+      return { warn: false, back: false }
+    }
+    this.silentSince = null
+    if (this.warned) { this.warned = false; return { warn: false, back: true } }
+    return { warn: false, back: false }
+  }
+
+  /** The level to show, in whole dB (null before any reading; -99 for silence). */
+  get peak(): number | null {
+    if (!this.recent.length) return null
+    const p = Math.max(...this.recent.map((r) => r.db))
+    return Number.isFinite(p) ? Math.round(p) : -99
+  }
+
+  silentSec(now: number): number { return this.silentSince === null ? 0 : Math.floor((now - this.silentSince) / 1000) }
+
+  reset(): void { this.silentSince = null; this.warned = false; this.recent = [] }
+}

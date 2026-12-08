@@ -1,6 +1,6 @@
 # What CueDeck does not have yet (checked against the code)
 
-_Last reviewed in Round 54 (December 2026)._
+_Last reviewed in Round 58 (December 2026)._
 
 This was checked by searching the source, not from memory. "Absent" means nothing in the code does it.
 
@@ -24,21 +24,34 @@ Songs and lyrics, playlists/services (with service dates and templates), the liv
 10. ~~Chord charts and sermon notes.~~ Done (chord charts and lyric sheets; sermon notes per service on the stage display, phone and PDF).
 
 **Show control**
-11. ~~A second audience output.~~ Done (Screen 2, with three looks). **NDI/Syphon output** is still absent (needs the proprietary NDI SDK, a native library). Round 52 added a **Control API** for Stream Deck / Companion and a **backup recording with the stream**; Round 54 added **live button feedback** (WebSocket and event stream) and a **Companion module** (`tools/companion-module`, not yet in Companion's module store).
-12. **Timeline cues and DMX.** (MIDI triggers: done. Macros and slide cues exist.)
+11. ~~A second audience output.~~ Done (Screen 2, with three looks). **NDI/Syphon output** is still absent (needs the proprietary NDI SDK, a native library). Round 52 added a **Control API** for Stream Deck / Companion and a **backup recording with the stream**; Round 54 added **live button feedback** (WebSocket and event stream) and a **Companion module** (`tools/companion-module`). Round 57 made the module ready for Bitfocus (their template, checks pass, `docs/COMPANION-PUBLISHING.md`); it is in Companion's own list only once Bitfocus creates the repository and approves the version.
+12. ~~Timeline cues and DMX.~~ Done in Round 56 (timeline cues per service item, recorded or typed; DMX scenes over Art-Net or sACN from macros). MIDI triggers, macros and slide cues were already done.
 13. ~~A canvas editor for presentations.~~ Done (drag, resize, arrow-key nudging and typing on the slide).
-14. **Integrations** with Planning Center or other church-management software.
+14. ~~**Integrations** with Planning Center~~ Done in Round 55 (Planning Center Services import, Pro). Other church-management software is still absent: Elvanto's API could not be checked from here, and ChurchSuite has no public service-plan API, so neither was built on guesses.
 
 **Streaming and video**
-15. **Mixing sound for the stream.** The picture is sent from Shepherd; sound comes from an input you choose.
-16. ~~More than one stream destination, SRT.~~ Done (up to four destinations at once, RTMP/RTMPS/SRT), ~~scheduled streams~~ and ~~viewer chat (YouTube, Twitch)~~ done. **Viewer analytics and Facebook chat** are still absent. (The hosted-service side of Resi is not something an app can replace.)
-17. **Camera extras:** ~~switching between several cameras~~, ~~PTZ control~~ (VISCA over IP and USB), ~~chroma key~~ and ~~camera in the operator's live preview~~ are done. Still absent: camera sound, and putting a camera layout inside a Look (macros can set it). Name graphics are covered by lower-third props.
+15. ~~Mixing sound for the stream.~~ Done in Round 55 (microphone or desk, video sound and background music, each with a level and mute; a level meter and a silence warning).
+16. ~~More than one stream destination, SRT.~~ Done (up to four destinations at once, RTMP/RTMPS/SRT), ~~scheduled streams~~ and ~~viewer chat (YouTube, Twitch)~~ done. ~~Facebook chat and viewer counts~~ done in Round 56 (YouTube and Facebook counts). ~~Twitch viewer counts~~ done in Round 57 (with the church's own Twitch app). (The hosted-service side of Resi is not something an app can replace.)
+17. **Camera extras:** ~~switching between several cameras~~, ~~PTZ control~~ (VISCA over IP and USB), ~~chroma key~~ and ~~camera in the operator's live preview~~ are done. ~~Camera sound~~ is done (Round 56). ~~A camera layout inside a Look~~ is done (Round 57). Name graphics are covered by lower-third props.
 
 ## Not testable away from your equipment (unproven until you run `docs/hardware-checklist.md`)
 The hidden window that draws frames for ffmpeg (including the camera inside it), the audio-bin player, Windows audio-device listing, the folder picker, projectors and TVs, Stream Deck and PTZ cameras. (Encrypted key storage on Windows is checked by the Round 53 smoke test in CI, and the operator and audience windows by the Round 54 end-to-end tests.)
 
-## Next candidates (Round 54 review)
-- **Mixing sound for the stream** (item 15): microphone or desk feed with video sound and background music, with levels and mute.
-- **Planning Center Services import** (item 14): the service order and songs from a church's plan.
-- Facebook chat and viewer counts; camera sound; timeline cues and DMX; an online licence server; bundled public-domain Bibles.
-- Publishing the Companion module through Bitfocus, so churches can add it from Companion's own list.
+**Licensing and content (Round 56)**
+18. ~~Bundled public-domain Bibles.~~ Done (KJV, ASV, RVR 1909, LSG 1910 and WEB install without internet).
+19. ~~An online licence server.~~ Built (`tools/license-server`, activation keys, online seat release); it needs hosting and the shop's webhook, and the app's server address is empty until then. Round 57 added the deployment guide (`tools/license-server/README.md`, systemd and Caddy files) and `tools/license.mjs purchase`.
+20. ~~A plan list for the website.~~ Done (Round 57: `npm run website:plans` writes `docs/website/cuedeck-plans.{json,md,html}` from the features the app checks).
+
+**Design and show control (Round 58)**
+21. ~~A countdown designer.~~ Done (Pro: own designs with text, timer, shape and progress boxes; five starters).
+22. ~~Names for the screens.~~ Done (own names in the editors, the top bar and, with Identify, on the screen itself).
+23. ~~vMix control.~~ Done over vMix's Web API (add CueDeck as an input; overlay, cut, fade, fade to black, stream and recording from the app, phone, macros and the Control API). Written from vMix's published API without a real vMix here: try it with `docs/hardware-checklist.md` before relying on it. **OBS control** (OBS WebSocket: switch scenes, start OBS's stream) is still absent; OBS takes CueDeck as a Browser source only.
+
+## Next candidates (Round 58 review)
+- Try vMix control against a real vMix (Web Controller on, with and without a password) and note the vMix version.
+- OBS WebSocket control, to match vMix (scenes, the CueDeck source on or off, OBS's stream and recording).
+- vMix and OBS buttons in the Companion module.
+- Owner steps: ask Bitfocus for the module repository, push it and submit v1.0.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).

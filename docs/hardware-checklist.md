@@ -39,6 +39,9 @@ Most of this has been tested away from your equipment, but some things can only 
 ## 5. OBS or vMix (10 minutes, only if you use them)
 - [ ] Add a Browser source with **Full output**; it matches the projector, including a video and a transition.
 - [ ] Add **Lyrics only** over your camera; the words appear on a dark plate and vanish on black.
+- [ ] vMix (Round 58): in vMix turn on Settings › Web Controller. In CueDeck › Phone, OBS and vMix turn on **vMix control** and press **Test connection**: it names your vMix version. With a Web Controller password, a wrong one is refused and the right one connects.
+- [ ] **Add CueDeck to vMix**: a Web Browser input named CueDeck appears. **CueDeck overlay on/off** puts the words over the camera on the chosen overlay channel and the button lights up; **Cut**, **Fade** and **Fade to black** do the same as in vMix.
+- [ ] From a phone with the Camera permission, the vMix section works; Start vMix stream is refused until the stream switch is on.
 
 ## 6. Recording (10 minutes)
 - [ ] **Start recording**, put up a few slides and a video, speak into the mixer, wait two minutes, **Stop recording**.

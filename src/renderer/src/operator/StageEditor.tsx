@@ -7,7 +7,8 @@ import { useNow } from '../components/OverlayLayer'
 import { StageSurface } from '../stage/StageView'
 import { ColorInput, ed, EditorShell, Slider } from './EditorShell'
 import { useOverlays } from './overlayStore'
-import { ScreenPanel } from './ScreenPanel'
+import { ScreenEditorActions, ScreenEditorSubtitle, ScreenPanel } from './ScreenPanel'
+import { CanvasGuides, GuidesToggle } from './CanvasGuides'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 
@@ -28,6 +29,7 @@ export function StageEditor() {
   const { state, cmd } = useOverlays()
   const now = useNow(500)
   const [selId, setSelId] = useState<string | null>(null)
+  const [guides, setGuides] = useState(false)
   const [text, setText] = useState('')
   const [size, setSize] = useState(100)
   const area = useRef<HTMLDivElement>(null)
@@ -73,10 +75,11 @@ export function StageEditor() {
   const end = () => { drag.current = null }
 
   return (
-    <EditorShell title="Stage display" icon={<Tv size={17} />} onClose={() => setDialog(null)}
+    <EditorShell title="Stage display" icon={<Tv size={17} />} onClose={() => setDialog(null)} responsive
+      subtitle={<ScreenEditorSubtitle kind="stage" />} headerExtra={<ScreenEditorActions kind="stage" />}
       footer={<><span className="text-xs text-muted">Layout: <b className="text-ink">{layout.name}</b>{builtin ? ' (built in, read only)' : ''}</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
       {/* left: messages and layouts */}
-      <aside aria-label="Messages and layouts" className="flex w-[340px] shrink-0 flex-col gap-5 overflow-auto border-r border-line bg-panel p-4">
+      <aside aria-label="Messages and layouts" className="flex w-full shrink-0 flex-col gap-5 border-b border-line bg-panel p-4 lg:w-[340px] lg:overflow-auto lg:border-b-0 lg:border-r">
         <section className="flex flex-col gap-2">
           <h3 className={ed.section}>Custom text message</h3>
           <textarea aria-label="Custom text message" value={text} maxLength={200} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Enter text to show on stage (for example “Next song”, “Prayer time”, “Wrap up”)" className={`${ed.field} resize-none`} />
@@ -125,14 +128,16 @@ export function StageEditor() {
       </aside>
 
       {/* centre: the layout */}
-      <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-auto p-4">
+      <main className="flex min-w-0 flex-1 flex-col gap-3 p-4 lg:overflow-auto">
         <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Add to the layout">
           <span className={ed.section}>Add</span>
+          <span className="ml-auto order-last"><GuidesToggle on={guides} onChange={setGuides} /></span>
           {KINDS.map((k) => <button key={k} disabled={builtin} onClick={() => add(k)} className={ed.btn} title={STAGE_KIND_LABELS[k]}><Plus size={12} /> {STAGE_KIND_LABELS[k].replace(/ \(.*\)/, '').replace('Presenter notes', 'Notes').replace('Song or presentation title', 'Title').replace('Video or audio time left', 'Video time')}</button>)}
         </div>
         {builtin && <p className="rounded-lg border border-line bg-panel p-2.5 text-xs text-muted">This is a built-in layout. <button className="text-preview underline" onClick={duplicate}>Make an editable copy</button> to move, resize and restyle what appears.</p>}
         <div ref={area} aria-label="Stage layout canvas" className="relative aspect-video w-full select-none overflow-hidden rounded-xl border border-line" onPointerDown={() => setSelId(null)}>
           <StageSurface feed={SAMPLE_FEED} layout={layout} overlay={state} settings={settings} now={now} media={{ asset: { id: 0, kind: 'video', title: 'Video' }, positionMs: 45000, durationMs: 210000, status: 'playing' }} live={liveNow} />
+          {guides && <CanvasGuides />}
           {layout.elements.map((x) => {
             const sel = x.id === selId
             return (
@@ -157,13 +162,13 @@ export function StageEditor() {
           })}
         </div>
         <p className="text-xs text-muted">The preview uses sample lyrics. Drag a box to move it and its blue corner to resize it; with a box picked, the arrow keys nudge it (Shift for bigger steps, Alt to resize). The real stage shows what is live.</p>
-        <ScreenPanel kind="stage" />
+        <ScreenPanel kind="stage" variant="placement" />
       </main>
 
       {/* right: inspector */}
-      <aside aria-label="Inspector" className="flex w-[300px] shrink-0 flex-col gap-4 overflow-auto border-l border-line bg-panel p-4">
+      <aside aria-label="Inspector" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[300px] lg:overflow-auto lg:border-l lg:border-t-0">
         {el ? (
-          <fieldset disabled={builtin} className="flex flex-col gap-3">
+          <fieldset disabled={builtin} className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
             <h3 className="text-sm font-semibold text-ink">{STAGE_KIND_LABELS[el.kind]}</h3>
             <Slider label="Text size" value={el.fontScale} min={30} max={400} step={10} unit="%" onChange={(v) => patchEl(el.id, { fontScale: v })} />
             <ColorInput label="Color" value={el.color} onChange={(v) => patchEl(el.id, { color: v })} />
@@ -197,7 +202,7 @@ export function StageEditor() {
               <button className={`${ed.btn} hover:border-live`} onClick={() => { patchLayout({ elements: layout.elements.filter((e) => e.id !== el.id) }); setSelId(null) }}><Trash2 size={13} /></button>
             </div>
           </fieldset>
-        ) : <p className="text-xs text-muted">Click a box on the layout to change its size, color and position.</p>}
+        ) : <p className="rounded-xl border border-dashed border-line p-3 text-xs text-muted">Click a box on the layout to change its size, color and position.</p>}
         <fieldset disabled={builtin} className="flex flex-col gap-3 border-t border-line pt-4">
           <h3 className={ed.section}>Layout</h3>
           <label className={ed.label}>Name<input key={layout.id} className={ed.field} defaultValue={layout.name} maxLength={60} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== layout.name) patchLayout({ name: v }) }} /></label>

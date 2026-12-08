@@ -1,18 +1,28 @@
 {
-  "$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
-  "type": "connection",
-  "id": "cuedeck-presenter",
-  "name": "cuedeck-presenter",
-  "shortname": "cuedeck",
-  "description": "CueDeck church presentation software: slides, black, macros, timers, props, stage layouts, Bible passages and the stream, with live button feedback.",
-  "version": "1.0.0",
-  "license": "MIT",
-  "repository": "https://cuedeck.badua.uk/",
-  "bugs": "https://cuedeck.badua.uk/",
-  "maintainers": [{ "name": "Ruel Badua", "url": "https://ruel.badua.uk/" }],
-  "legacyIds": [],
-  "runtime": { "type": "node22", "api": "nodejs-ipc", "apiVersion": "2.1.3", "entrypoint": "../src/main.js" },
-  "manufacturer": "CueDeck",
-  "products": ["CueDeck"],
-  "keywords": ["presentation", "church", "lyrics", "worship", "slides"]
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "cuedeck-presenter",
+	"name": "cuedeck-presenter",
+	"shortname": "cuedeck",
+	"description": "CueDeck church presentation software: slides, black, macros, timers, props, stage layouts, Bible passages and the stream, with live button feedback.",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/bitfocus/companion-module-cuedeck-presenter.git",
+	"bugs": "https://github.com/bitfocus/companion-module-cuedeck-presenter/issues",
+	"maintainers": [
+		{
+			"name": "Ruel Badua",
+			"url": "https://ruel.badua.uk/"
+		}
+	],
+	"legacyIds": [],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"manufacturer": "CueDeck",
+	"products": ["CueDeck"],
+	"keywords": ["presentation", "church", "lyrics", "worship", "slides"]
 }

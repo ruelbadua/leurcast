@@ -1,3 +1,4 @@
+import { VMIX_ACTIONS, type VmixAction } from '@shared/vmix'
 import { create } from 'zustand'
 import { requireFeature } from './licenseStore'
 import { useEffect, useMemo, useState } from 'react'
@@ -20,7 +21,7 @@ import { allTimers } from '@shared/overlays'
 
 type Tab = 'macros' | 'looks' | 'audio' | 'camera' | 'stream' | 'network'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'macros', label: 'Macros' }, { id: 'looks', label: 'Looks' }, { id: 'audio', label: 'Audio' }, { id: 'camera', label: 'Camera' }, { id: 'stream', label: 'Streaming' }, { id: 'network', label: 'Phone and OBS' }
+  { id: 'macros', label: 'Macros' }, { id: 'looks', label: 'Looks' }, { id: 'audio', label: 'Audio' }, { id: 'camera', label: 'Camera' }, { id: 'stream', label: 'Streaming' }, { id: 'network', label: 'Phone, OBS and vMix' }
 ]
 
 /** Which tab is open (the top bar's stream button opens Streaming). */
@@ -52,11 +53,11 @@ export function ControlProperties() {
     <aside className="flex flex-col gap-3 border-l border-line bg-panel p-4 text-sm text-muted" aria-label="Help">
       <h2 className="font-semibold text-ink">Show control</h2>
       <p><b className="text-ink">Macros</b> run several things at once (black the screen, start a timer, play music). Attach one to a slide and it runs when that slide goes live.</p>
-      <p><b className="text-ink">Looks</b> are saved arrangements of props, stage layout and transition.</p>
+      <p><b className="text-ink">Looks</b> are saved arrangements of props, stage layout, camera layout and transition.</p>
       <p><b className="text-ink">Audio</b> plays background music in playlists with fade-out.</p>
       <p><b className="text-ink">Camera</b> shows a camera or capture card with the slides: in a corner, side by side, full screen, or with the words over it.</p>
       <p><b className="text-ink">Streaming</b> sends the audience output to YouTube, Facebook, Resi, any RTMP service or an SRT receiver, and to up to three more places at the same time.</p>
-      <p><b className="text-ink">Phone and OBS</b> turns on the phone remote and the browser-source addresses for OBS and vMix.</p>
+      <p><b className="text-ink">Phone, OBS and vMix</b> turns on the phone remote and the browser-source addresses for OBS and vMix.</p>
     </aside>
   )
 }
@@ -65,7 +66,7 @@ export function ControlProperties() {
 
 const ACTION_KINDS = [
   ['black', 'Black screen'], ['freeze', 'Freeze output'], ['clear', 'Clear'], ['timer', 'Timer'], ['message', 'Message'], ['prop', 'Prop'],
-  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['delay', 'Wait']
+  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['dmx', 'Lights (DMX scene)'], ['vmix', 'vMix'], ['delay', 'Wait']
 ] as const
 type Kind = (typeof ACTION_KINDS)[number][0]
 
@@ -76,7 +77,7 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
   const [b, setB] = useState('')
   const [n, setN] = useState(1)
   const layouts = allLayouts(settings.stageLayouts)
-  const choose = (k: Kind): void => { setKind(k); setA(''); setB('') }
+  const choose = (k: Kind): void => { setKind(k); setA(''); setB(''); if (k === 'dmx') setN(2) }
 
   const build = (): MacroAction | null => {
     switch (kind) {
@@ -99,6 +100,8 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
       case 'cameraSource': return b ? { type: 'cameraSource', sourceId: b } : null
       case 'cameraPosition': return b ? { type: 'cameraPosition', slot: Number(b) } : null
       case 'delay': return { type: 'delay', ms: Math.round(n * 1000) }
+      case 'dmx': return b ? { type: 'dmx', sceneId: b, fadeMs: Math.round(n * 1000) } : null
+      case 'vmix': return { type: 'vmix', action: (a || 'overlayToggle') as VmixAction }
     }
   }
   const action = build()
@@ -127,6 +130,9 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
       {kind === 'cameraSource' && sel(b, setB, (settings.camera.sources ?? []).map((c) => [c.id, c.name]), 'Camera', (settings.camera.sources ?? []).length ? 'Choose a camera…' : 'Name cameras in the Camera tab first')}
       {kind === 'cameraPosition' && sel(b, setB, (settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name]), 'Camera position', (settings.camera.ptz?.presets ?? []).length ? 'Choose a position…' : 'Save positions in the Camera tab first')}
       {kind === 'record' && sel(a || 'start', setA, [['start', 'start recording'], ['stop', 'stop recording']], 'Recording action')}
+      {kind === 'dmx' && <>{sel(b, setB, [['__blackout', 'Blackout (all off)'], ...(settings.dmx?.scenes ?? []).map((c): [string, string] => [c.id, c.name])], 'Lighting scene', (settings.dmx?.scenes ?? []).length ? 'Choose a scene…' : 'Choose (add scenes in Settings › Lighting)')}
+        <label className="flex items-center gap-1 text-xs text-muted">fade, seconds <input type="number" min={0} max={30} step={0.5} value={n} aria-label="Fade seconds" onChange={(e) => setN(Math.min(30, Math.max(0, Number(e.target.value) || 0)))} className={`${field} w-20`} /></label></>}
+      {kind === 'vmix' && <>{sel(a || 'overlayToggle', setA, VMIX_ACTIONS.map((x) => [x.id, x.label]), 'vMix action')}{!settings.vmix?.enabled && <span className="text-xs text-muted">Turn on vMix control under Phone, OBS and vMix.</span>}</>}
       {kind === 'delay' && <label className="flex items-center gap-1 text-xs text-muted">seconds <input type="number" min={0} max={60} step={0.5} value={n} onChange={(e) => setN(Math.min(60, Math.max(0, Number(e.target.value) || 0)))} className={`${field} w-20`} /></label>}
       <button className={btn} disabled={!ok} onClick={() => { if (action) onAdd(action) }}><Plus size={14} /> Add step</button>
     </div>
@@ -145,8 +151,9 @@ function MacrosTab() {
     props: Object.fromEntries(settings.props.map((p) => [p.id, p.name])), looks: Object.fromEntries(settings.looks.map((l) => [l.id, l.name])),
     playlists: Object.fromEntries(settings.audioPlaylists.map((p) => [p.id, p.name])), layouts: Object.fromEntries(allLayouts(settings.stageLayouts).map((l) => [l.id, l.name])),
     cameras: Object.fromEntries((settings.camera.sources ?? []).map((c) => [c.id, c.name])),
-    positions: Object.fromEntries((settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name]))
-  }), [settings.camera.sources, settings.camera.ptz, settings.timers, settings.countdown, settings.messages, settings.props, settings.looks, settings.audioPlaylists, settings.stageLayouts])
+    positions: Object.fromEntries((settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name])),
+    scenes: Object.fromEntries((settings.dmx?.scenes ?? []).map((c) => [c.id, c.name]))
+  }), [settings.dmx, settings.camera.sources, settings.camera.ptz, settings.timers, settings.countdown, settings.messages, settings.props, settings.looks, settings.audioPlaylists, settings.stageLayouts])
 
   const commit = (next: Macro[]): void => { void save('macros', next) }
   const patch = (p: Partial<Macro>): void => { if (m) commit(macros.map((x) => (x.id === m.id ? { ...x, ...p } : x))) }
@@ -234,7 +241,7 @@ function LooksTab() {
     <div className="grid grid-cols-[220px_1fr] gap-4">
       <div className="flex flex-col gap-2">
         <button className={btn} onClick={add}><Camera size={14} /> Save the current screen as a look</button>
-        {looks.length === 0 && <p className="text-xs text-muted">A look remembers which props are showing, the stage layout and the transition.</p>}
+        {looks.length === 0 && <p className="text-xs text-muted">A look remembers which props are showing, the stage layout, the camera layout and the transition.</p>}
         {looks.map((l) => (
           <div key={l.id} className="flex items-center gap-1">
             <button className={`${btn} min-w-0 flex-1 justify-start ${l.id === selected ? 'border-preview' : ''}`} onClick={() => setSelected(l.id)}><span className="truncate">{l.name}</span></button>
@@ -267,6 +274,23 @@ function LooksTab() {
               {layouts.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>
+          <div className="grid grid-cols-2 gap-3" data-look-camera>
+            <label className="flex flex-col gap-1">Camera layout
+              <select className={field} aria-label="Camera layout in this look" value={look.camera?.layout ?? ''}
+                onChange={(e) => patch({ camera: e.target.value ? { target: look.camera?.target ?? 'stream', layout: e.target.value as CameraLayout } : null })}>
+                <option value="">Leave as it is</option>
+                {CAMERA_LAYOUTS.map((l) => <option key={l.layout} value={l.layout}>{l.label}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">Camera on
+              <select className={field} aria-label="Where the look's camera layout applies" disabled={!look.camera} value={look.camera?.target ?? 'stream'}
+                onChange={(e) => { if (look.camera) patch({ camera: { ...look.camera, target: e.target.value as CameraTarget } }) }}>
+                <option value="stream">The stream</option>
+                <option value="screen">The projector</option>
+                <option value="both">Both</option>
+              </select>
+            </label>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1">Transition
               <select className={field} value={look.transition ?? ''} onChange={(e) => patch({ transition: (e.target.value || null) as TransitionType | null })}>

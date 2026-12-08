@@ -1,3 +1,4 @@
+import { ScreenIdentify } from '../components/ScreenIdentify'
 import { useEffect, useState } from 'react'
 import { clickerAction } from '@shared/clicker'
 import { initialOverlay } from '@shared/overlays'
@@ -40,6 +41,7 @@ export function StageWindow() {
     <div className="relative h-screen w-screen bg-black" style={{ cursor: 'none' }}>
       <StageSurface feed={feed} layout={layoutById(settings.stageLayouts, settings.stageLayoutId)} overlay={overlay} settings={settings} now={now} media={media} live={live} />
       {settings.watermark?.showOnStage && <Watermark cfg={settings.watermark} />}
+      <ScreenIdentify role="stage" names={settings.screenNames} />
     </div>
   )
 }

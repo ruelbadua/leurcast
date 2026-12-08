@@ -65,6 +65,7 @@ export function NewPlaylistDialog() {
         )}
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
+          <button className={`${btn} mr-auto`} onClick={() => setDialog('planningCenter')} title="Make this service from a plan in Planning Center Services, with its songs" data-from-pco>From Planning Center…</button>
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
           <button className={primary} disabled={busy} onClick={() => void submit()}>Create playlist</button>
         </div>

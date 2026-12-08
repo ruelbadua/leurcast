@@ -1,3 +1,4 @@
+import { FIRST_BIBLE } from '@shared/bibleCatalog'
 import { BibleCatalogDialog } from './BibleCatalog'
 import { useEffect, useMemo, useState } from 'react'
 import { Download, Trash2 } from 'lucide-react'
@@ -28,7 +29,7 @@ export function BibleSidebar() {
   return (
     <section aria-label="Bible translations" className="flex min-h-0 flex-1 flex-col border-t border-line">
       <div className="flex flex-col gap-2 p-2">
-        <button className="flex items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent disabled:opacity-45" disabled={busy !== null} onClick={() => setCatalog(true)}><Download size={13} aria-hidden /> Download a Bible…</button>
+        <button className="flex items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent disabled:opacity-45" disabled={busy !== null} onClick={() => setCatalog(true)}><Download size={13} aria-hidden /> Add a Bible…</button>
         <button className={btn} disabled={busy !== null} onClick={() => void importFile()}>Import translation…</button>
         {catalog && <BibleCatalogDialog onClose={() => setCatalog(false)} />}
       </div>
@@ -94,13 +95,13 @@ export function BibleStandardView() {
     return (
       <section className="flex flex-col gap-3 p-4 text-sm">
         <h2 className="text-[15px] font-semibold">Bible</h2>
-        <p className="text-muted">No Bible translation is installed. Download a free public-domain one (King James, Reina-Valera 1909, Louis Segond, Luther 1912 and more), or import one you are licensed to use (a .json file; an .xml file in Zefania, OSIS, USFX, OpenSong or Holy Bible XML format, which is how NIV, NKJV, ESV and other translations are usually shared; USFM book files (.usfm, choose all the books together); or a one-verse-per-line .txt file), or add the small King James sample to try everything out.</p>
+        <p className="text-muted">No Bible translation is installed yet. The King James Version, the World English Bible, the American Standard Version, Reina-Valera 1909 and Louis Segond come with CueDeck and are added in a moment, without the internet. More public-domain Bibles (Luther 1912, Almeida, Synodal and others) can be downloaded, or import one you are licensed to use (a .json file; an .xml file in Zefania, OSIS, USFX, OpenSong or Holy Bible XML format, which is how NIV, NKJV, ESV and other translations are usually shared; USFM book files (.usfm, choose all the books together); or a one-verse-per-line .txt file).</p>
         {b.message && <p className="text-ok">{b.message}</p>}
         {b.error && <p role="alert" className="text-live">{b.error}</p>}
         <div className="flex gap-2">
-          <button className={`${btn} border-preview bg-preview text-onaccent`} disabled={b.busy !== null} onClick={() => setCatalog(true)}><Download size={14} aria-hidden /> Download a Bible…</button>
+          <button className={`${btn} border-preview bg-preview text-onaccent`} disabled={b.busy !== null} onClick={() => void b.addIncluded(FIRST_BIBLE)} data-add-kjv>Add the King James Version</button>
+          <button className={btn} disabled={b.busy !== null} onClick={() => setCatalog(true)}><Download size={14} aria-hidden /> More Bibles…</button>
           <button className={btn} disabled={b.busy !== null} onClick={() => void b.importFile()}>Import translation…</button>
-          <button className={btn} disabled={b.busy !== null} onClick={() => void b.addSample()}>Add the King James sample</button>
         </div>
         {b.busy && <p role="status" className="text-preview">{b.busy}</p>}
         {catalog && <BibleCatalogDialog onClose={() => setCatalog(false)} />}

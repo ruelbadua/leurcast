@@ -273,8 +273,8 @@ export function BiblePage() {
         <Row label="Import translation" hint="Zefania XML and any other XML Bible (OSIS, USFX, OpenSong, Holy Bible XML / Beblia, and XML that marks books, chapters and verses), plus USFM, CueDeck .json and plain text with one verse per line. You check the name and copyright before it is installed.">
           <button className={primaryBtn} disabled={busy !== null} onClick={() => void importFile()}><Upload size={14} aria-hidden /> {busy ? busy : 'Import Bible…'}</button>
         </Row>
-        <Row label="Download a Bible" hint="Free translations from the internet, installed in one step.">
-          <button className={btn} disabled={busy !== null} onClick={() => setCatalog(true)}><Download size={14} aria-hidden /> Download…</button>
+        <Row label="Add a Bible" hint="Free public-domain translations: five come with CueDeck, the others are downloaded once.">
+          <button className={btn} disabled={busy !== null} onClick={() => setCatalog(true)}><Download size={14} aria-hidden /> Choose…</button>
         </Row>
         {error && <p className="text-xs text-live" role="alert">{error}</p>}
         {message && <p className="text-xs text-ok">{message}</p>}

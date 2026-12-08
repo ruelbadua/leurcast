@@ -1,4 +1,9 @@
-import { Check, RotateCcw } from 'lucide-react'
+import { Check, Pencil, Plus, RotateCcw, Wand2 } from 'lucide-react'
+import { CUSTOM_PREFIX, findCustomDesign, STARTER_DESIGNS } from '@shared/countdownCustom'
+import { Stage } from '../components/OutputView'
+import { CustomCountdownView } from '../components/CountdownView'
+import { useOperator } from './store'
+import { openCountdownDesigner } from './CountdownDesigner'
 import { FREE_COUNTDOWN_DESIGNS } from '@shared/license'
 import { requireFeature, useCan } from './licenseStore'
 import { ProMark } from './LicenseCard'
@@ -17,6 +22,10 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
   // Round 47: Free has the first three designs; the others carry a Pro mark and ask before use.
   const locked = (id: string | null): boolean => !allDesigns && id !== null && COUNTDOWN_DESIGNS.findIndex((d) => d.id === id) >= FREE_COUNTDOWN_DESIGNS
   const current = countdownDesign(cd.design)
+  const settings = useOperator((s) => s.settings)
+  const mine = settings.countdownDesigns ?? []
+  const custom = findCustomDesign(mine, cd.design)
+  const { outputWidth: W, outputHeight: H } = settings
   const look: DesignLook = cd.designLook ?? {}
   const setLook = (p: DesignLook) => set({ designLook: { ...look, ...p } })
   const card = (id: string | null, name: string) => {
@@ -38,6 +47,29 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
         <p className="text-xs text-muted">Ready-made animated countdowns. Each one works for any length; pick the minutes below.</p>
         <div role="radiogroup" aria-label="Countdown template" className="flex flex-col gap-3">
           <div className="grid grid-cols-3 gap-2">{card(null, 'Plain')}</div>
+          <div className="flex flex-col gap-1.5" data-my-designs>
+            <div className="flex items-center gap-2"><h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted">My designs</h4>{!allDesigns && <ProMark />}
+              <button className={`${ed.btn} ml-auto`} onClick={() => void openCountdownDesigner(null, mine.length ? undefined : STARTER_DESIGNS[0])}><Wand2 size={13} aria-hidden /> Countdown designer…</button>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {mine.map((d) => {
+                const on = cd.design === `${CUSTOM_PREFIX}${d.id}`
+                return (
+                  <div key={d.id} className={`group relative flex flex-col gap-1 rounded-xl border p-1.5 ${on ? 'border-preview bg-preview/10' : 'border-line bg-base hover:border-muted'}`}>
+                    <button role="radio" aria-checked={on} aria-label={`${d.name}, my countdown design`} className="flex flex-col gap-1 text-left"
+                      onClick={async () => { if (!allDesigns && !(await requireFeature('countdownDesigns'))) return; set({ design: `${CUSTOM_PREFIX}${d.id}` }) }}>
+                      <Stage w={W} h={H} className="pointer-events-none rounded-lg"><CustomCountdownView design={d} ms={299000} ended={false} clock={null} fraction={0.7} w={W} h={H} /></Stage>
+                      <span className="flex items-center gap-1 truncate px-0.5 text-xs text-ink">{on && <Check size={12} aria-hidden className="text-preview" />}{d.name}</span>
+                    </button>
+                    <button aria-label={`Edit ${d.name}`} title="Edit in the designer" onClick={() => void openCountdownDesigner(d.id)} className="absolute right-2.5 top-2.5 grid h-7 w-7 place-items-center rounded-md bg-black/60 text-white opacity-0 hover:bg-black/80 focus:opacity-100 group-hover:opacity-100"><Pencil size={13} /></button>
+                  </div>
+                )
+              })}
+              <button onClick={() => void openCountdownDesigner(null, STARTER_DESIGNS[0])} className="flex aspect-video flex-col items-center justify-center gap-1 self-start rounded-xl border border-dashed border-line text-xs text-muted hover:border-preview hover:text-ink" aria-label="New countdown design">
+                <Plus size={18} aria-hidden />New design
+              </button>
+            </div>
+          </div>
           {(['Modern', 'Scenes'] as const).map((g) => (
             <div key={g} className="flex flex-col gap-1.5">
               <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted">{g}</h4>
@@ -46,6 +78,19 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
           ))}
         </div>
       </div>
+      {custom && (
+        <div className="flex flex-col gap-2">
+          <h3 className={ed.section}>Length</h3>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Countdown length">
+            {DESIGN_LENGTHS.map((m) => {
+              const on = cd.mode === 'duration' && cd.durationSec === m * 60
+              return <button key={m} aria-pressed={on} onClick={() => set({ mode: 'duration', durationSec: m * 60 })} className={`rounded-lg px-3 py-1.5 text-sm ${on ? 'bg-preview font-semibold text-onaccent' : 'bg-raised text-muted hover:text-ink'}`}>{m} min</button>
+            })}
+          </div>
+          <button className={`${ed.primary} self-start`} onClick={() => void openCountdownDesigner(custom.id)}><Pencil size={13} /> Edit “{custom.name}” in the designer</button>
+          <p className="text-xs text-muted">Your design has its own words, fonts, colours and background; the Text, Design and Background tabs apply to the plain countdown.</p>
+        </div>
+      )}
       {current && (
         <>
           <div className="flex flex-col gap-2">

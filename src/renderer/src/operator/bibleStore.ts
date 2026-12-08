@@ -31,6 +31,8 @@ interface BibleStore {
   confirmImport: (meta: BibleImportMeta, confirmed: boolean) => Promise<string | null>
   cancelImport: () => Promise<void>
   addSample: () => Promise<void>
+  /** Round 56: a Bible that comes with CueDeck (no internet). */
+  addIncluded: (id: string) => Promise<void>
   removeTranslation: (t: BibleTranslation) => Promise<void>
   // ---- the Scripture browser ----
   view: 'browser' | 'standard'
@@ -284,6 +286,17 @@ export const useBible = create<BibleStore>((set, get) => {
       } catch (e) { set({ busy: null }); return (e as Error).message }
     },
     cancelImport: async () => { set({ importPreview: null }); await window.api.bible.cancel() },
+
+    addIncluded: async (id) => {
+      set({ busy: 'Adding the Bible…', error: null })
+      try {
+        const t = await window.api.bible.install(id)
+        await saveBible({ translation: t.abbreviation })
+        await get().load()
+        set({ message: `Added ${t.name}.` })
+      } catch (e) { set({ error: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }) }
+      set({ busy: null })
+    },
 
     addSample: async () => {
       set({ busy: 'Adding the sample…' })

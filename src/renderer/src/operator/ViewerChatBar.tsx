@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Radio } from 'lucide-react'
-import type { ViewerChatState } from '@shared/viewerChat'
+import { ChevronDown, ChevronUp, Eye, Radio } from 'lucide-react'
+import { totalViewers, viewerText, type ViewerChatState } from '@shared/viewerChat'
 import { MAX_QUICK_TEXT } from '@shared/chat'
 import { useOverlays } from './overlayStore'
 import { useOperator } from './store'
 
 const chip = 'rounded-sm border px-2 py-0.5 text-xs border-line bg-raised hover:border-muted'
 const time = (at: number): string => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-const BADGE = { youtube: { label: 'YouTube', cls: 'bg-[#ff0033] text-white' }, twitch: { label: 'Twitch', cls: 'bg-[#9146ff] text-white' } } as const
+const BADGE = { youtube: { label: 'YouTube', cls: 'bg-[#ff0033] text-white' }, twitch: { label: 'Twitch', cls: 'bg-[#9146ff] text-white' }, facebook: { label: 'Facebook', cls: 'bg-[#1877f2] text-white' } } as const
 const STATE = { off: 'off', connecting: 'connecting…', live: 'reading', error: 'problem' } as const
 
-/** Messages from people watching online (YouTube, Twitch). Read only; one click puts a question or prayer request on a screen. */
+/** Messages from people watching online (YouTube, Twitch, Facebook), and how many are watching. Read only; one click puts a question or prayer request on a screen. */
 export function ViewerChatBar({ floating = false }: { floating?: boolean } = {}) {
   const on = useOperator((s) => s.settings.viewerChat?.on)
   const quick = useOverlays((s) => s.quick)
@@ -29,6 +29,7 @@ export function ViewerChatBar({ floating = false }: { floating?: boolean } = {})
   const unread = Math.max(0, chat.messages.length - seen)
   const last = chat.messages[chat.messages.length - 1]
   const active = chat.sources.filter((s) => s.state !== 'off')
+  const total = totalViewers(chat.viewers)
   return (
     <section aria-label="Viewer chat" className={floating ? '' : 'border-t border-line bg-panel'}>
       <div className="flex items-center gap-3 px-4 py-1 text-xs text-muted">
@@ -36,7 +37,8 @@ export function ViewerChatBar({ floating = false }: { floating?: boolean } = {})
           {open ? <ChevronDown size={14} /> : <ChevronUp size={14} />} <Radio size={13} aria-hidden /> Viewer chat
           {unread > 0 && !open && <span className="ml-1 rounded-full bg-live px-1.5 text-[10px] font-bold text-white" role="status" aria-label={`${unread} new`}>{unread}</span>}
         </button>}
-        {active.map((s) => <span key={s.platform} className={s.state === 'error' ? 'text-warn' : ''} title={s.message ?? undefined}>{BADGE[s.platform].label}: {STATE[s.state]}{(s.state === 'error' || s.state === 'connecting') && s.message ? ` — ${s.message}` : ''}</span>)}
+        {total !== null && <span className="flex items-center gap-1 font-semibold text-ink" data-viewers={total} title={active.filter((s) => chat.viewers?.[s.platform] !== undefined).map((s) => `${BADGE[s.platform].label}: ${chat.viewers?.[s.platform]}`).join(', ')} aria-label={`${total} watching`}><Eye size={13} aria-hidden /> {viewerText(total)}</span>}
+        {active.map((s) => <span key={s.platform} className={s.state === 'error' ? 'text-warn' : ''} title={s.message ?? undefined}>{BADGE[s.platform].label}{chat.viewers?.[s.platform] !== undefined ? ` (${viewerText(chat.viewers[s.platform]!)})` : ''}: {STATE[s.state]}{(s.state === 'error' || s.state === 'connecting') && s.message ? ` — ${s.message}` : ''}</span>)}
         {!open && last && <span className="min-w-0 truncate">{last.author}: {last.text}</span>}
       </div>
       {open && (

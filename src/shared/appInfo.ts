@@ -22,6 +22,44 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Countdown designer, screen names, new screen editors, vMix control',
+    items: [
+      'Countdown designer (Pro): make your own countdown designs or start from five starters. Add text, timer, shape and progress boxes and set their font, size, colour, style, alignment and position; timers show the time in six formats with your own words around it.',
+      'Name your screens (Main projector, Band monitor, Lobby TV). The names show in the editors, on the top bar and, with Identify, big on the screen itself for five seconds.',
+      'The Audience Display, Stage Display and a new Second Screen editor share a cleaner layout: the screen\'s name and status at the top, guides for the safe area, and panels that stack on narrow windows.',
+      'vMix: Phone, OBS and vMix can add CueDeck to vMix as an input and run overlay, cut, fade, fade to black, stream and recording, from the app, the phone remote, macros and the Control API.'
+    ]
+  },
+  {
+    title: 'Twitch viewer counts, camera layouts in looks, Companion module',
+    items: [
+      'Twitch viewer counts: add a Twitch app\'s Client ID and Secret under Streaming › Viewer chat, and the count shows in the chat bar next to YouTube and Facebook.',
+      'Looks (Pro) can set the camera layout too, on the stream, the projector or both, so one click switches the camera with the props, stage layout and transition.',
+      'The Bitfocus Companion module is ready to be published in Companion\'s module list (Stream Deck buttons that light up as things change).',
+      'The licence server has a deployment guide, so activation keys can come straight from the shop.'
+    ]
+  },
+  {
+    title: 'Bibles included, Facebook chat, timelines and stage lighting',
+    items: [
+      'Five Bibles come with CueDeck (King James, ASV, Reina-Valera 1909, Louis Segond and the World English Bible): add one without internet from the Bible page.',
+      'Viewer chat shows Facebook Page comments next to YouTube and Twitch, and how many people are watching on each.',
+      'The stream mixer has a Camera sound row, for the microphone of the camera on the stream.',
+      'Timeline cues (Pro): record the timing of a song once, and its slides move on by themselves next time.',
+      'Stage lighting (Pro): send scenes to a DMX node or desk over Art-Net or sACN, from macros, slide cues and timelines.',
+      'Licences can be activated online with an activation key, when your copy of CueDeck offers it.'
+    ]
+  },
+  {
+    title: 'A sound mixer for the stream, and Planning Center import',
+    items: [
+      'Streaming has a sound mixer: set the level of the microphone or desk, the videos and the background music for the stream, each with its own mute, even while you are live.',
+      'A level meter shows what the stream is sending, and CueDeck warns you if the stream has had no sound for 20 seconds.',
+      'Background music can now go into the stream too (off until you turn it on; check your streaming licence).',
+      'Pro: import a service from Planning Center (New playlist › From Planning Center). Songs you already have are used; others are made from Planning Center\u2019s words; everything else gets a blank slide in the right place.'
+    ]
+  },
+  {
     title: 'Stream Deck buttons that light up',
     items: [
       'Pro: Stream Deck buttons now light up the moment something changes: black, frozen, stream live, recording, a timer running, a prop showing. CueDeck sends every change over one live connection.',
@@ -41,7 +79,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Stream Deck control, backup recording, a sturdier app',
     items: [
-      'Pro: a Control API for Stream Deck, Bitfocus Companion, hardware panels and scripts (Remote › Phone and OBS). Buttons run slides, black, macros, timers, props, stage layouts and Bible passages with a secret key.',
+      'Pro: a Control API for Stream Deck, Bitfocus Companion, hardware panels and scripts (Remote › Phone, OBS and vMix). Buttons run slides, black, macros, timers, props, stage layouts and Bible passages with a secret key.',
       'Studio: Record a backup whenever the stream is on (Streaming › Recording), so a dropped stream never loses the service.',
       'Built on Electron 45, React 19 and Vite 8: current security fixes, a much smaller install, and no native modules to rebuild.',
       'A fault on one part of the screen no longer blanks the whole window; the screens stay dark and recover, and errors are written to the log.',
@@ -146,7 +184,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
       'The phone remote keeps the screen and the time at the top of every tab; videos and motion loops play there in step.',
       'Slides on the phone show real thumbnails, and tapping a service item opens its slides.',
       'Bible on the phone: pick verses in the chapter, see what is live, send in one tap.',
-      'Remote in the top bar opens Phone and OBS at once.',
+      'Remote in the top bar opens Phone, OBS and vMix at once.',
       'Stage display QR code for tablets, with how many are connected.',
       'Motion loops play large as a preview before you use them.',
       'Resizing the sidebars is smooth: slides follow the edge without lag.'

@@ -100,7 +100,7 @@ function MessageView({ m, index, w, h }: { m: MessageDef; index: number; w: numb
  * and changing slides never affects them.
  */
 export function OverlayLayer({ overlay, settings, w, h, now, previewProps, still = true }: {
-  overlay: OverlayState; settings: Pick<Settings, 'props' | 'timers' | 'countdown'>; w: number; h: number; now: number; previewProps?: string[]; still?: boolean
+  overlay: OverlayState; settings: Pick<Settings, 'props' | 'timers' | 'countdown'> & Partial<Pick<Settings, 'countdownDesigns'>>; w: number; h: number; now: number; previewProps?: string[]; still?: boolean
 }) {
   const showing = previewProps ?? overlay.props
   const countdownOn = showing.includes(COUNTDOWN_PROP) && settings.countdown.showOn !== 'stage'
@@ -108,7 +108,7 @@ export function OverlayLayer({ overlay, settings, w, h, now, previewProps, still
   const msgs = activeMessages(overlay, now).filter((m) => m.def.target !== 'stage')
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h, pointerEvents: 'none' }}>
-      {countdownOn && <CountdownView cd={settings.countdown} overlay={overlay} now={now} w={w} h={h} still={still} />}
+      {countdownOn && <CountdownView cd={settings.countdown} overlay={overlay} now={now} w={w} h={h} still={still} designs={settings.countdownDesigns} />}
       {props.map((p) => <PropView key={p.id} p={p} overlay={overlay} timers={allTimers(settings)} now={now} w={w} h={h} />)}
       {msgs.map((m, i) => <MessageView key={m.key} m={m.def} index={i} w={w} h={h} />)}
     </div>

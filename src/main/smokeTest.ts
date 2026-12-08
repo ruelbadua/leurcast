@@ -72,6 +72,12 @@ export async function runSmokeTest(outFile: string): Promise<SmokeReport> {
       return `countdowns ${c} files, motion ${m} files`
     })
 
+    await check('Bibles that come with CueDeck', true, () => {
+      const b = readdirSync(builtinDir('bibles')).filter((f) => f.endsWith('.gz')).length
+      if (b < 5 || !existsSync(join(builtinDir('bibles'), 'manifest.json'))) throw new Error(`${b} Bible files`)
+      return `${b} Bibles`
+    })
+
     if (app.isPackaged) {
       // With the OnlyLoadAppFromAsar and integrity fuses, getting this far means the archive passed its check.
       await check('Packaged app archive', true, () => {

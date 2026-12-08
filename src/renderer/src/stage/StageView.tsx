@@ -48,7 +48,7 @@ function FitText({ text, maxPx, color, bold, align, boxKey, grow = false }: { te
  * It shows the live lyrics even when the audience text is cleared, plus what is next, timers, the clock and stage messages.
  */
 export function StageView({ feed, layout, overlay, settings, now, width, height, media, live }: {
-  feed: StageFeed; layout: StageLayout; overlay: OverlayState; settings: Pick<Settings, 'timers' | 'countdown'> & Partial<Pick<Settings, 'outputWidth' | 'outputHeight'>>; now: number; width: number; height: number; media?: Pick<MediaState, 'asset' | 'positionMs' | 'durationMs' | 'status'> | MediaState | null
+  feed: StageFeed; layout: StageLayout; overlay: OverlayState; settings: Pick<Settings, 'timers' | 'countdown'> & Partial<Pick<Settings, 'outputWidth' | 'outputHeight' | 'countdownDesigns'>>; now: number; width: number; height: number; media?: Pick<MediaState, 'asset' | 'positionMs' | 'durationMs' | 'status'> | MediaState | null
   /** What the audience sees, for "Live screen" boxes (the stage window has it; previews while editing a layout do not). */
   live?: LiveState | null
 }) {
@@ -193,7 +193,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
         )
       })}
       {overlay.props.includes(COUNTDOWN_PROP) && settings.countdown.showOn !== 'audience' && (
-        <div style={{ position: 'absolute', inset: 0, zIndex: 5 }}><CountdownView cd={settings.countdown} overlay={overlay} now={now} w={width} h={height} /></div>
+        <div style={{ position: 'absolute', inset: 0, zIndex: 5 }}><CountdownView cd={settings.countdown} overlay={overlay} now={now} w={width} h={height} designs={settings.countdownDesigns} /></div>
       )}
       {!feed.hasLive && <div style={{ position: 'absolute', left: 0, right: 0, bottom: '2%', textAlign: 'center', color: '#5c6680', fontSize: base * 0.5 }}>Nothing is live yet</div>}
     </div>

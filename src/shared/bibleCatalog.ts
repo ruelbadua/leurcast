@@ -6,16 +6,23 @@ export const BEBLIA_COMMIT = '61622da8959f66266a977e50effd9534e9093384'
 export const CATALOG_HOST = 'raw.githubusercontent.com'
 export const catalogUrl = (file: string): string => `https://${CATALOG_HOST}/Beblia/Holy-Bible-XML-Format/${BEBLIA_COMMIT}/${encodeURIComponent(file)}`
 
-export interface CatalogBible { id: string; file: string; abbreviation: string; name: string; language: string; languageName: string; year: string; testaments: 'both' | 'nt' }
+export interface CatalogBible {
+  id: string; file: string; abbreviation: string; name: string; language: string; languageName: string; year: string; testaments: 'both' | 'nt'
+  /** Round 56: comes with CueDeck (resources/bibles), so it installs without the internet. */
+  bundled?: boolean
+  /** Only in the copy that comes with CueDeck (there is no download for it). */
+  bundledOnly?: boolean
+}
 
 export const BIBLE_CATALOG: CatalogBible[] = [
-  { id: 'kjv', file: 'EnglishKJBible.xml', abbreviation: 'KJV', name: 'King James Version', language: 'en', languageName: 'English', year: '1769', testaments: 'both' },
-  { id: 'asv', file: 'EnglishASVBible.xml', abbreviation: 'ASV', name: 'American Standard Version', language: 'en', languageName: 'English', year: '1901', testaments: 'both' },
+  { id: 'kjv', file: 'EnglishKJBible.xml', abbreviation: 'KJV', name: 'King James Version', language: 'en', languageName: 'English', year: '1769', testaments: 'both' , bundled: true },
+  { id: 'web', file: 'web.json', abbreviation: 'WEB', name: 'World English Bible', language: 'en', languageName: 'English', year: '2020', testaments: 'both', bundled: true, bundledOnly: true },
+  { id: 'asv', file: 'EnglishASVBible.xml', abbreviation: 'ASV', name: 'American Standard Version', language: 'en', languageName: 'English', year: '1901', testaments: 'both' , bundled: true },
   { id: 'darby', file: 'EnglishDarbyBible.xml', abbreviation: 'DARBY', name: 'Darby Translation', language: 'en', languageName: 'English', year: '1890', testaments: 'both' },
   { id: 'ylt', file: 'EnglishYLTBible.xml', abbreviation: 'YLT', name: 'Young’s Literal Translation', language: 'en', languageName: 'English', year: '1898', testaments: 'both' },
-  { id: 'rvr1909', file: 'SpanishBible.xml', abbreviation: 'RVR1909', name: 'Reina-Valera 1909', language: 'es', languageName: 'Español', year: '1909', testaments: 'both' },
+  { id: 'rvr1909', file: 'SpanishBible.xml', abbreviation: 'RVR1909', name: 'Reina-Valera 1909', language: 'es', languageName: 'Español', year: '1909', testaments: 'both' , bundled: true },
   { id: 'rv1569', file: 'Spanish1569Bible.xml', abbreviation: 'RV1569', name: 'Biblia del Oso (Reina 1569)', language: 'es', languageName: 'Español', year: '1569', testaments: 'both' },
-  { id: 'lsg', file: 'FrenchBible.xml', abbreviation: 'LSG', name: 'Louis Segond 1910', language: 'fr', languageName: 'Français', year: '1910', testaments: 'both' },
+  { id: 'lsg', file: 'FrenchBible.xml', abbreviation: 'LSG', name: 'Louis Segond 1910', language: 'fr', languageName: 'Français', year: '1910', testaments: 'both' , bundled: true },
   { id: 'martin', file: 'FrenchMartinBible.xml', abbreviation: 'MARTIN', name: 'Bible Martin', language: 'fr', languageName: 'Français', year: '1744', testaments: 'both' },
   { id: 'lut1912', file: 'GermanLuther1912Bible.xml', abbreviation: 'LUT1912', name: 'Lutherbibel 1912', language: 'de', languageName: 'Deutsch', year: '1912', testaments: 'both' },
   { id: 'lut1545', file: 'German1545Bible.xml', abbreviation: 'LUT1545', name: 'Lutherbibel 1545', language: 'de', languageName: 'Deutsch', year: '1545', testaments: 'both' },
@@ -36,8 +43,21 @@ export const BIBLE_CATALOG: CatalogBible[] = [
 
 export const catalogMeta = (b: CatalogBible) => ({
   abbreviation: b.abbreviation, name: b.name, language: b.language,
-  copyright: `Public domain (${b.year})`, license: 'Public domain. Text from the Beblia Holy Bible XML collection.'
+  copyright: b.id === 'web' ? 'Public domain' : `Public domain (${b.year})`,
+  license: b.id === 'web' ? 'Public domain. “World English Bible” is a trademark of eBible.org.' : 'Public domain. Text from the Beblia Holy Bible XML collection.'
 })
+
+/** Round 56: the Bibles that come with CueDeck. Must match tools/bundle-bibles.mjs and resources/bibles/manifest.json. */
+export const BUNDLED_BIBLES = (): CatalogBible[] => BIBLE_CATALOG.filter((b) => b.bundled)
+/** The one added by "Add the King James Version" on an empty Bible page. */
+export const FIRST_BIBLE = 'kjv'
+
+export interface BundleManifest { format: 'cuedeck/bundled-bibles'; version: 1; bibles: { id: string; source: string; sha256: string; bytes: number }[] }
+export function isBundleManifest(x: unknown): x is BundleManifest {
+  const m = x as BundleManifest
+  return !!m && m.format === 'cuedeck/bundled-bibles' && m.version === 1 && Array.isArray(m.bibles) &&
+    m.bibles.every((b) => b && /^[a-z0-9]{2,12}$/.test(b.id) && typeof b.source === 'string' && /^[0-9a-f]{64}$/.test(b.sha256) && Number.isInteger(b.bytes) && b.bytes > 0 && b.bytes < 20_000_000)
+}
 
 /** The catalogue grouped by language, English first, then by language name. */
 export function catalogByLanguage(list: CatalogBible[] = BIBLE_CATALOG): { language: string; name: string; bibles: CatalogBible[] }[] {

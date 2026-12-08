@@ -287,6 +287,16 @@ export class WindowManager {
 
   sendOperator(channel: string, payload: unknown): void { this.send(this.operator, channel, payload) }
 
+  /** Round 58: flashes a screen's name on it ("all" = every open screen). Answers which screens were open to show it. */
+  identify(role: 'audience' | 'stage' | 'output2' | 'all'): string[] {
+    const wins: [string, BrowserWindow | null][] = [['audience', this.audience], ['stage', this.stage], ['output2', this.output2]]
+    const shown: string[] = []
+    for (const [r, w] of wins) {
+      if ((role === 'all' || role === r) && w && !w.isDestroyed()) { w.webContents.send('screens:identify', r); shown.push(r) }
+    }
+    return shown
+  }
+
   /** The screens the audience and the band can see (not the operator window). */
   sendOutputs(channel: string, payload: unknown): void {
     this.send(this.audience, channel, payload)

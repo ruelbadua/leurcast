@@ -45,6 +45,8 @@ export function commandFromPath(segments: readonly string[], query: URLSearchPar
       case 'zoom': return segments.length === 2 ? { type: 'zoom', step: b } : null
       case 'camera-source': return segments.length === 2 ? { type: 'cameraSource', id: b } : null
       case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
+      // Round 58: /do/vmix/cut, /do/vmix/overlay-toggle, /do/vmix/fade-to-black… (camelCase works too)
+      case 'vmix': return segments.length === 2 ? { type: 'vmix', action: b.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase()) } : null
       case 'audio': {
         if (segments.length !== 2) return null
         if (b === 'playlist') return null // needs an id: /audio/playlist is not a command
@@ -153,7 +155,8 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
   { path: 'stage-layout/<id>', what: 'Switch the stage display' },
   { path: 'audio/pause', what: 'Background audio: resume, pause, next, fade-out' },
   { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
-  { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' }
+  { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' },
+  { path: 'vmix/overlay-toggle', what: 'vMix: CueDeck overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' }
 ]
 
 /**

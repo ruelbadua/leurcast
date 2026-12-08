@@ -1,3 +1,4 @@
+import type { ScreenRole } from '@shared/screenNames'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ServiceModeSwitch, useServiceMode } from './serviceMode'
 import { FloatingMenu, MenuIcon, menuItem, type MenuAnchor } from './FloatingMenu'
@@ -242,7 +243,7 @@ function LiveBadge({ compact = false }: { compact?: boolean }) {
 }
 
 /**
- * Remote (round 41): one click opens Macros, audio, streaming on its Phone and OBS tab: the phone remote's QR code and
+ * Remote (round 41): one click opens Macros, audio, streaming on its Phone, OBS and vMix tab: the phone remote's QR code and
  * PIN, remote users, the stage display QR code for tablets and the OBS / vMix addresses. A dot shows phones or tablets
  * connected right now.
  */
@@ -332,6 +333,9 @@ export function TopBar() {
   const stageText = stage.open ? t('top.stageOn', { name: stage.mode === 'fullscreen' ? stage.displayLabel ?? '' : t('top.windowWord') }) : t('top.stageOff')
   const screenChip = fit >= 1 ? `${chip} px-2.5` : chip
   const appInfo = useAppInfo()
+  // Round 58: the operator's own names for the screens ("Main projector") on the chips and in their tooltips.
+  const own = (r: ScreenRole): string => settings.screenNames?.[r]?.trim() ?? ''
+  const named = (r: ScreenRole): string => (own(r) ? `${own(r)} · ` : '')
   return (
     <header ref={bar} className="col-span-full flex min-w-0 items-center gap-3 border-b border-line bg-panel px-4">
       <div data-fit="left" className="flex min-w-0 flex-1 items-center gap-3">
@@ -349,24 +353,24 @@ export function TopBar() {
         <PlaylistPicker compact={fit >= 7} />
       </div>
       <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Screens">
-        <button data-tour="audience" aria-pressed={audience.open} aria-label={t('mod.audience')} onClick={() => void toggleAudience()} title={`${audienceText}. Click to ${audience.open ? 'close' : 'open'} the audience screen.`}
+        <button data-tour="audience" aria-pressed={audience.open} aria-label={t('mod.audience')} onClick={() => void toggleAudience()} title={`${named('audience')}${audienceText}. Click to ${audience.open ? 'close' : 'open'} the audience screen.`}
           className={`${screenChip} ${audience.open ? 'border-ok bg-ok/15 text-ok' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
-          <Monitor size={14} aria-hidden />{fit < 1 && <span>{t('mod.audience')}</span>}
+          <Monitor size={14} aria-hidden />{fit < 1 && <span data-screen-label="audience">{own('audience') || t('mod.audience')}</span>}
         </button>
         {audience.open && displays.length > 1 && (
           <button onClick={() => void setAudienceFullscreen(audience.mode !== 'fullscreen')} title={audience.mode === 'fullscreen' ? t('top.exitFullscreen') : t('top.returnFullscreen')} className={icon} aria-label={audience.mode === 'fullscreen' ? t('top.exitFullscreen') : t('top.returnFullscreen')}><Tv size={15} /></button>
         )}
-        <button aria-pressed={stage.open} aria-label={t('mod.stage')} onClick={() => void toggleStage()} title={`${stageText}. Click to ${stage.open ? 'close' : 'open'} the stage screen.`}
+        <button aria-pressed={stage.open} aria-label={t('mod.stage')} onClick={() => void toggleStage()} title={`${named('stage')}${stageText}. Click to ${stage.open ? 'close' : 'open'} the stage screen.`}
           className={`${screenChip} ${stage.open ? 'border-ok bg-ok/15 text-ok' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
-          <Tv size={14} aria-hidden />{fit < 1 && <span>{t('mod.stage')}</span>}
+          <Tv size={14} aria-hidden />{fit < 1 && <span data-screen-label="stage">{own('stage') || t('mod.stage')}</span>}
         </button>
         {stage.open && displays.length > 1 && (
           <button onClick={() => void setStageFullscreen(stage.mode !== 'fullscreen')} title={stage.mode === 'fullscreen' ? t('top.stageExitFull') : t('top.stageFull')} className={icon} aria-label={stage.mode === 'fullscreen' ? t('top.stageExitFull') : t('top.stageFull')}><Monitor size={15} /></button>
         )}
         <button aria-pressed={output2.open} aria-label="Screen 2" onClick={() => void toggleOutput2()}
-          title={output2.open ? `Second screen: ${output2.mode === 'fullscreen' ? output2.displayLabel ?? '' : 'in a window'}${output2.warning ? ` — ${output2.warning}` : ''}. Click to close it.` : 'Second screen (another projector, lobby or overflow room). Click to open it. Choose its display and look in Settings → Displays & Output.'}
+          title={named('output2') + (output2.open ? `Second screen: ${output2.mode === 'fullscreen' ? output2.displayLabel ?? '' : 'in a window'}${output2.warning ? ` — ${output2.warning}` : ''}. Click to close it.` : 'Second screen (another projector, lobby or overflow room). Click to open it. Choose its display and look in Settings → Displays & Output.')}
           className={`${screenChip} ${output2.open ? (output2.warning ? 'border-warn bg-warn/15 text-warn' : 'border-ok bg-ok/15 text-ok') : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
-          <MonitorSmartphone size={14} aria-hidden />{fit < 1 && <span>Screen 2</span>}
+          <MonitorSmartphone size={14} aria-hidden />{fit < 1 && <span data-screen-label="output2">{own('output2') || 'Screen 2'}</span>}
         </button>
         {output2.open && displays.length > 1 && (
           <button onClick={() => void setOutput2Fullscreen(output2.mode !== 'fullscreen')} title={output2.mode === 'fullscreen' ? 'Take the second screen out of full screen' : 'Put the second screen back in full screen'} className={icon} aria-label={output2.mode === 'fullscreen' ? 'Second screen: leave full screen' : 'Second screen: full screen'}><Tv size={15} /></button>

@@ -156,7 +156,7 @@ export function CountdownEditor() {
         <h3 className={ed.section}>Countdown preview</h3>
         <div className="overflow-hidden rounded-xl border border-line">
           <Stage w={w} h={h}>
-            <CountdownView cd={cd} overlay={state} now={now} w={w} h={h} frozenMs={cd.mode === 'duration' && rt.status === 'stopped' ? cd.durationSec * 1000 : undefined} />
+            <CountdownView cd={cd} overlay={state} now={now} w={w} h={h} frozenMs={cd.mode === 'duration' && rt.status === 'stopped' ? cd.durationSec * 1000 : undefined} designs={settings.countdownDesigns} />
           </Stage>
         </div>
         <div className="flex gap-2">

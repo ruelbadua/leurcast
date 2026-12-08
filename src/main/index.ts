@@ -34,6 +34,8 @@ import { FontLibrary } from './fontLibrary'
 import { systemFonts } from './systemFonts'
 import { isFontFileName } from '@shared/fonts'
 import { ViewerChat } from './viewerChat'
+import { VmixLink } from './vmix'
+import { DmxOutput } from './dmxOutput'
 import { scheduleActions } from '@shared/streamSchedule'
 import { PexelsService } from './pexels'
 import { StreamController } from './streamController'
@@ -49,6 +51,7 @@ import { lanAddresses } from './network'
 import { installPermissionHandlers } from './permissions'
 import { withLayout, withSource, type CameraLayout, type CameraTarget } from '@shared/camera'
 import { startOffscreenCapture } from './streamCapture'
+import { mixOf } from '@shared/streamMix'
 import { findFfmpeg } from './ffmpegLocator'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
@@ -132,7 +135,7 @@ app.whenReady().then(async () => {
   engine.subscribeWorking(() => network?.pushOutput())
 
   const audio = new AudioController({
-    emit: (s) => windows.broadcast('audio:state', s),
+    emit: (s) => { windows.broadcast('audio:state', s); network?.onAudio(s) },
     playlists: () => settings.get('audioPlaylists'),
     asset: (id) => { const a = mediaRepo.getAsset(db, id); return a ? { id: a.id, name: a.name, type: a.type, deleted: a.deleted } : null }
   })
@@ -142,19 +145,24 @@ app.whenReady().then(async () => {
   const extraKeys = new SecretMap(new SecretStore(join(app.getPath('userData'), 'stream-extra.keys'), osCrypto))
   // Viewer chat: the YouTube API key is kept encrypted like the stream key; Twitch needs none.
   const youtubeKey = new SecretStore(join(app.getPath('userData'), 'youtube.key'), osCrypto)
+  // Round 56: the Facebook Page access token for its live comments, encrypted the same way.
+  const facebookToken = new SecretStore(join(app.getPath('userData'), 'facebook.key'), osCrypto)
+  const twitchApp = new SecretStore(join(app.getPath('userData'), 'twitch-app.key'), osCrypto) // Round 57: for the Twitch viewer count
   let youtubeEnded: (() => void) | null = null
   // net.fetch: Chromium's network stack, so the system proxy and certificates apply (Node's fetch fails behind some antivirus HTTPS scanning).
-  const viewerChat = new ViewerChat({ settings: () => settings.get('viewerChat'), youtubeKey: () => youtubeKey.get(), emit: (s) => {
+  const viewerChat = new ViewerChat({ settings: () => settings.get('viewerChat'), youtubeKey: () => youtubeKey.get(), facebookToken: () => facebookToken.get(), facebookBase: fbTestBase(), twitchApp: () => twitchApp.get(), twitchBase: twitchTestBase(), emit: (s) => {
     windows.sendOperator('viewerChat:update', s)
     // YouTube ended the broadcast while CueDeck is still sending: say so where the stream is controlled.
     const yt = s.sources.find((x) => x.platform === 'youtube')
     if (yt && /ended/i.test(yt.message ?? '')) youtubeEnded?.()
   }, log, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch })
-  await youtubeKey.ready // the saved YouTube key is read before chat first connects
+  await Promise.all([youtubeKey.ready, facebookToken.ready, twitchApp.ready]) // the saved keys are read before chat first connects
   viewerChat.apply()
   app.on('will-quit', () => viewerChat.dispose())
   const pexelsKey = new SecretStore(join(app.getPath('userData'), 'pexels.key'), osCrypto)
-  await Promise.all([secrets.ready, extraKeys.ready, pexelsKey.ready]) // the saved keys are in memory before anything can use them
+  // Round 55: the Planning Center Personal Access Token ("appId:secret"), encrypted the same way.
+  const pcoKey = new SecretStore(join(app.getPath('userData'), 'planningcenter.key'), osCrypto)
+  await Promise.all([secrets.ready, extraKeys.ready, pexelsKey.ready, pcoKey.ready]) // the saved keys are in memory before anything can use them
   // Round 53: say once where keys are kept; without a protected store (Linux with no keyring) they live in memory only.
   if (secrets.persistent) log('info', `Key store: ${osStoreName()}`)
   else log('warn', `Key store: ${osStoreName()} does not protect saved keys, so stream and API keys are kept until CueDeck closes`)
@@ -286,12 +294,36 @@ app.whenReady().then(async () => {
     return checking
   }
 
+  // Round 56: stage lighting (Art-Net / sACN), driven by macros.
+  const dmx = new DmxOutput({ settings: () => settings.get('dmx'), log: (level, message) => log(level, message) })
+  dmx.apply()
+  app.on('will-quit', () => dmx.dispose())
+  // Round 58: vMix over its Web API. The Web Controller password is kept encrypted like the other keys.
+  const vmixPassword = new SecretStore(join(app.getPath('userData'), 'vmix.key'), osCrypto)
+  await vmixPassword.ready
+  const vmix = new VmixLink({
+    settings: () => settings.get('vmix'), password: () => vmixPassword.get(),
+    pageUrl: () => {
+      if (!network?.serverRunning) return null
+      const s = settings.get('vmix'); const key = settings.get('outputKey'); const info = network.info()
+      if (!settings.get('network').outputEnabled || !key) return null
+      const local = s.host === '127.0.0.1' || s.host === 'localhost'
+      return local ? `http://127.0.0.1:${info.port}/output?key=${key}` : info.outputUrls[0] ?? null
+    },
+    allowStream: () => settings.get('network').allowStream === true,
+    emit: (st) => windows.sendOperator('vmix:state', st), // phones get it with their next state (checked four times a second)
+    log: (level, message) => log(level, message)
+  })
+  vmix.apply()
+  app.on('will-quit', () => vmix.dispose())
   const macros = new MacroRunner({
     settings, setSetting: (k, v) => { settings.set(k, v) }, live: engine, overlay,
     audio: (op, playlistId) => { audio.request(op === 'playPlaylist' ? { type: 'playPlaylist', playlistId: playlistId ?? '' } : { type: op }) },
     stream: (op) => (op === 'start' ? startStream() : stopStream()),
     record: (op) => (op === 'start' ? startRecord() : stopRecord()),
     setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) },
+    vmix: (action) => vmix.run(action),
+    dmx: (sceneId, fadeMs) => { try { dmx.run(sceneId, fadeMs) } catch (e) { log('warn', `A macro could not change the lights: ${(e as Error).message}`) } },
     onError: (message, e) => log('warn', message, e)
   })
 
@@ -307,7 +339,7 @@ app.whenReady().then(async () => {
   })
 
   network = new NetworkManager({
-    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
+    settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
     media,
@@ -338,7 +370,10 @@ app.whenReady().then(async () => {
   settings.onChange((key) => {
     if (key === 'network' || key === 'outputKey' || key === 'controlKey') void network.apply()
     if (key === 'viewerChat') viewerChat.apply()
+    if (key === 'dmx') dmx.apply()
+    if (key === 'vmix') vmix.apply()
     if (key === 'camera') network.pushOutput() // the stream and recording follow the camera scene
+    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream'))); network.pushOutput() } // round 55: the stream mixer
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
   })
   void network.apply()
@@ -346,7 +381,7 @@ app.whenReady().then(async () => {
   app.on('before-quit', () => { streamController.dispose(); recorder.dispose(); void network.dispose() })
 
   registerIpc(engine, settings, windows, db, {
-    license, dirs, media, overlay, chat, audio, macros, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey }, pexels: { service: pexels, key: pexelsKey }, stream: { controller: streamController, start: startStream, stop: stopStream },
+    license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() }
   })
@@ -388,3 +423,21 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => app.quit())
+
+/** End-to-end tests only (CUEDECK_E2E=1): a stand-in Planning Center on this computer. Never anything but a loopback address. */
+function pcoTestBase(): string | undefined {
+  const b = process.env.CUEDECK_PCO_BASE ?? ''
+  return process.env.CUEDECK_E2E === '1' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(b) ? b : undefined
+}
+
+/** Round 56: end-to-end tests point Facebook at a stand-in server on this computer; nothing else can. */
+function fbTestBase(): string | undefined {
+  const b = process.env.CUEDECK_FB_BASE
+  return process.env.CUEDECK_E2E === '1' && b && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(b) ? b : undefined
+}
+
+/** Round 57: end-to-end tests point Twitch at a stand-in server on this computer; nothing else can. */
+function twitchTestBase(): { id: string; api: string } | undefined {
+  const b = process.env.CUEDECK_TWITCH_BASE
+  return process.env.CUEDECK_E2E === '1' && b && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(b) ? { id: b, api: `${b}/helix` } : undefined
+}

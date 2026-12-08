@@ -97,7 +97,7 @@ describe('Round 47: the licence on this computer', () => {
       const device = new LicenseManager(() => undefined, appDir, now).get().device
       const out = execFileSync('node', ['tools/license.mjs', 'issue', '--device', device, '--plan', 'studio', '--name', 'Grace Church'], { cwd: root, env: { ...process.env, CUEDECK_LICENSE_DIR: kdir }, encoding: 'utf8' })
       const text = /CDLIC1\.[A-Za-z0-9_.-]+/.exec(out)![0]
-      const pem = /`(-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\r?\n?)`/.exec(readFileSync(keyFile, 'utf8'))![1]
+      const pem = /`(-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\n?)`/.exec(readFileSync(keyFile, 'utf8'))![1]
       const s = splitLicense(text)!
       expect(signatureValid(s.signed, s.signature, pem)).toBe(true)
       expect(s.payload).toMatchObject({ plan: 'studio', device, name: 'Grace Church', major: 1, expiresAt: null })

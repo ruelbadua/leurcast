@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { BadgeCheck, Check, Copy, ExternalLink, FileUp, Heart, KeyRound, Mail, ShoppingCart, Trash2 } from 'lucide-react'
-import { FEATURES, PLAN_NAMES, type Feature, type LicenseState, type PaidPlan } from '@shared/license'
+import { BadgeCheck, Check, Copy, ExternalLink, FileUp, Globe, Heart, KeyRound, Mail, ShoppingCart, Trash2 } from 'lucide-react'
+import { FEATURES, PLAN_NAMES, isActivationKey, type Feature, type LicenseState, type PaidPlan } from '@shared/license'
 import { CONTACT_EMAIL, PRICES, usd, type MailVia } from '@shared/contact'
+import { FREE_ITEMS } from '@shared/plans'
 import { Card, Page, Row } from './settingsUi'
 import { confirmAsk } from './confirm'
 import { useLicense } from './licenseStore'
@@ -18,7 +19,7 @@ export function ProMark({ tier = 'pro' }: { tier?: PaidPlan }) {
 }
 
 /** What each plan adds, for the comparison under the Licence card. */
-const FREE_LIST = ['Services, templates, run sheets and timing', 'Songs, chords, transposing, CCLI reports', 'Stage display, chords and presenter notes on stage', 'Presentations and PowerPoint/PDF import', 'Scripture in every Bible format', 'Media library, built-in motion loops, 3 countdown designs', 'One audience screen, phone remote, background music', 'Backup, restore and automatic updates']
+const FREE_LIST = FREE_ITEMS.map((i) => i.title)
 const tierList = (t: PaidPlan): Feature[] => (Object.keys(FEATURES) as Feature[]).filter((f) => FEATURES[f].tier === t)
 
 const tone = (s: LicenseState): string =>
@@ -42,7 +43,8 @@ export function LicenseCard() {
   const [name, setName] = useState(churchName || '')
   const [request, setRequest] = useState('')
   const [paste, setPaste] = useState('')
-  const [released, setReleased] = useState<string | null>(null)
+  const [released, setReleased] = useState<{ code: string; online: boolean } | null>(null)
+  const [actKey, setActKey] = useState('')
   const [busy, setBusy] = useState(false)
   const l = st.license
   const active = st.status === 'licensed' || st.status === 'grace'
@@ -67,7 +69,7 @@ export function LicenseCard() {
   }
   const remove = async () => {
     if (!(await confirmAsk(`Remove the ${l ? PLAN_NAMES[l.plan] : ''} licence from this computer? CueDeck goes back to Free here. You get a release code to send, so the licence can be used on another computer.`, { title: 'Remove licence', ok: 'Remove licence', danger: true }))) return
-    try { const r = await window.api.license.remove(); useLicense.getState().set(r.state); setReleased(r.code) } catch (e) { setNotice((e as Error).message) }
+    try { const r = await window.api.license.remove(); useLicense.getState().set(r.state); setReleased(r.code ? { code: r.code, online: r.releasedOnline } : null) } catch (e) { setNotice((e as Error).message) }
   }
 
   return (
@@ -97,6 +99,19 @@ export function LicenseCard() {
           <button className={`${btn} hover:border-live hover:text-live`} onClick={() => void remove()}><Trash2 size={14} aria-hidden /> Remove from this computer</button>
         </div>
       ) : (
+        <>
+        {st.online && (
+          <div className="flex flex-col gap-1.5 rounded-lg border border-preview/50 bg-preview/5 p-3" data-license-online>
+            <b className="text-sm text-ink">Have an activation key? Activate online</b>
+            <span>Type the key from your receipt. CueDeck sends only the key and this computer’s Hardware ID, and the licence arrives at once.</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <input aria-label="Activation key" placeholder="CDKEY-XXXXX-XXXXX-XXXXX-XXXXX" maxLength={60} spellCheck={false} value={actKey} onChange={(e) => setActKey(e.target.value)} className={`${field} w-80 font-mono`} data-license-key
+                onKeyDown={(e) => { if (e.key === 'Enter' && isActivationKey(actKey)) void run(window.api.license.activateOnline(actKey), 'Licence activated') }} />
+              <button className={primaryBtn} disabled={busy || !isActivationKey(actKey)} onClick={() => void run(window.api.license.activateOnline(actKey), 'Licence activated')} data-license-activate-online><Globe size={14} aria-hidden /> {busy ? 'Activating…' : 'Activate online'}</button>
+            </div>
+            <span className="text-xs">No key, or no internet on this computer? Use the steps below instead.</span>
+          </div>
+        )}
         <ol className="flex flex-col gap-3" aria-label="Activate a licence">
           <li className="flex flex-col gap-1.5">
             <b className="text-sm text-ink">1. Make your request code</b>
@@ -135,13 +150,14 @@ export function LicenseCard() {
             </div>
           </li>
         </ol>
+        </>
       )}
 
       {released && (
         <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-raised/40 p-3" role="status">
-          <b className="text-sm text-ink">Licence removed. Release code</b>
-          <span>Send this with a request code from the new computer, so the licence is moved there.</span>
-          <div className="flex items-center gap-1.5"><code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1.5 font-mono text-xs text-ink">{released}</code><button className={btn} onClick={() => copy(released, 'Release code')}><Copy size={14} aria-hidden /> Copy</button></div>
+          <b className="text-sm text-ink" data-license-released={released.online ? 'online' : 'code'}>{released.online ? 'Licence removed and its seat given back' : 'Licence removed. Release code'}</b>
+          <span>{released.online ? 'Activate the other computer with the same activation key. Keep this release code in case the seller asks for it.' : 'Send this with a request code from the new computer, so the licence is moved there.'}</span>
+          <div className="flex items-center gap-1.5"><code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1.5 font-mono text-xs text-ink">{released.code}</code><button className={btn} onClick={() => copy(released.code, 'Release code')}><Copy size={14} aria-hidden /> Copy</button></div>
         </div>
       )}
 

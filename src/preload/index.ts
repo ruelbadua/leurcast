@@ -13,6 +13,8 @@ import type {
 import type { AudioBinState, AudioPlayerReport, AudioRequest } from '@shared/audioBin'
 import type { RunResult } from '@shared/macros'
 import type { PptxImportOptions, PptxImportResult, PptxStartResult, SlideRenderer } from '@shared/importSlides'
+import type { PcoImportResult, PcoPlan, PcoPreview, PcoReply, PcoServiceType, PcoStatus } from '@shared/planningCenter'
+import type { VmixAction, VmixSettings, VmixState } from '@shared/vmix'
 import type { PexelsKind, PexelsPage, PexelsReply, PexelsSaveResult, PexelsStatus } from '@shared/pexels'
 import type { BackupModule, BackupPreview, BackupResult, RestoreResult } from '@shared/backup'
 import type { NetworkInfo, OutlineSlide } from '@shared/remote'
@@ -107,7 +109,8 @@ const api = {
     requestCode: (name: string): Promise<string> => ipcRenderer.invoke('license:requestCode', name),
     install: (text: string): Promise<LicenseState> => ipcRenderer.invoke('license:install', text),
     openFile: (): Promise<LicenseState | null> => ipcRenderer.invoke('license:openFile'),
-    remove: (): Promise<{ state: LicenseState; code: string | null }> => ipcRenderer.invoke('license:remove'),
+    remove: (): Promise<{ state: LicenseState; code: string | null; releasedOnline: boolean }> => ipcRenderer.invoke('license:remove'),
+    activateOnline: (key: string): Promise<LicenseState> => ipcRenderer.invoke('license:activateOnline', key),
     onState: (cb: (s: LicenseState) => void) => on<LicenseState>('license:state', cb)
   },
   perf: {
@@ -124,6 +127,15 @@ const api = {
     pdfData: (): Promise<Uint8Array> => ipcRenderer.invoke('slides:pdfData'),
     savePicture: (name: string, bytes: Uint8Array): Promise<{ asset: MediaAsset; duplicate: boolean }> => ipcRenderer.invoke('slides:savePicture', { name, bytes }),
     pictures: (): Promise<{ assets: (MediaAsset & { nameForSlide: string })[]; problems: string[] } | null> => ipcRenderer.invoke('slides:pictures')
+  },
+  // Round 55: Planning Center Services import (Pro). The token is checked and kept in the main process.
+  planningCenter: {
+    status: (): Promise<PcoStatus> => ipcRenderer.invoke('pco:status'),
+    setToken: (token: { appId: string; secret: string } | null): Promise<PcoReply<PcoStatus & { organisation: string }>> => ipcRenderer.invoke('pco:setToken', token),
+    serviceTypes: (): Promise<PcoReply<PcoServiceType[]>> => ipcRenderer.invoke('pco:serviceTypes'),
+    plans: (serviceTypeId: string): Promise<PcoReply<PcoPlan[]>> => ipcRenderer.invoke('pco:plans', serviceTypeId),
+    preview: (serviceTypeId: string, planId: string): Promise<PcoReply<PcoPreview>> => ipcRenderer.invoke('pco:preview', serviceTypeId, planId),
+    importPlan: (serviceTypeId: string, planId: string): Promise<PcoReply<PcoImportResult>> => ipcRenderer.invoke('pco:import', serviceTypeId, planId)
   },
   pexels: {
     status: (): Promise<PexelsStatus> => ipcRenderer.invoke('pexels:status'),
@@ -330,11 +342,33 @@ const api = {
   runSheet: {
     export: (playlistId: number, o: RunSheetOptions): Promise<TransferOutcome | null> => ipcRenderer.invoke('runSheet:export', playlistId, o)
   },
+  // Round 58: Identify shows a screen's name on the screen itself for a few seconds.
+  screens: {
+    identify: (role: 'audience' | 'stage' | 'output2' | 'all'): Promise<string[]> => ipcRenderer.invoke('screens:identify', role),
+    onIdentify: (cb: (role: string) => void): (() => void) => on<string>('screens:identify', cb)
+  },
+  vmix: {
+    state: (): Promise<VmixState | null> => ipcRenderer.invoke('vmix:state'),
+    onState: (cb: (s: VmixState) => void): (() => void) => on<VmixState>('vmix:state', cb),
+    run: (action: VmixAction): Promise<VmixState> => ipcRenderer.invoke('vmix:run', action),
+    addInput: (): Promise<VmixState> => ipcRenderer.invoke('vmix:addInput'),
+    check: (s: VmixSettings, password?: string): Promise<{ version: string; edition: string; inputs: number }> => ipcRenderer.invoke('vmix:check', s, password),
+    passwordInfo: (): Promise<{ hasPassword: boolean; canBeStored: boolean }> => ipcRenderer.invoke('vmix:passwordInfo'),
+    setPassword: (pw: string | null): Promise<{ hasPassword: boolean; canBeStored: boolean }> => ipcRenderer.invoke('vmix:setPassword', pw)
+  },
+  dmx: {
+    status: (): Promise<{ on: boolean; scene: string | null; fading: boolean; error: string | null }> => ipcRenderer.invoke('dmx:status'),
+    run: (sceneId: string, fadeMs: number): Promise<{ on: boolean; scene: string | null; fading: boolean; error: string | null }> => ipcRenderer.invoke('dmx:run', sceneId, fadeMs)
+  },
   viewerChat: {
     state: (): Promise<ViewerChatState> => ipcRenderer.invoke('viewerChat:state'),
     clear: (): Promise<void> => ipcRenderer.invoke('viewerChat:clear'),
     keyInfo: (): Promise<{ hasKey: boolean; persistent: boolean }> => ipcRenderer.invoke('viewerChat:keyInfo'),
     setKey: (key: string | null): Promise<{ hasKey: boolean; persistent: boolean }> => ipcRenderer.invoke('viewerChat:setKey', key),
+    facebookInfo: (): Promise<{ hasKey: boolean; persistent: boolean }> => ipcRenderer.invoke('viewerChat:facebookInfo'),
+    setFacebookToken: (token: string | null): Promise<{ hasKey: boolean; persistent: boolean; page: string }> => ipcRenderer.invoke('viewerChat:setFacebookToken', token),
+    twitchInfo: (): Promise<{ hasKey: boolean; persistent: boolean }> => ipcRenderer.invoke('viewerChat:twitchInfo'),
+    setTwitchApp: (app: string | null): Promise<{ hasKey: boolean; persistent: boolean }> => ipcRenderer.invoke('viewerChat:setTwitchApp', app),
     onUpdate: (cb: (s: ViewerChatState) => void) => on<ViewerChatState>('viewerChat:update', cb)
   },
   app: {

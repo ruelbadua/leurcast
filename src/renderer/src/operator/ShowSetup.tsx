@@ -12,6 +12,7 @@ import { useOperator } from './store'
 import { usePresentations } from './presentationStore'
 import { ScheduleTab } from './Scheduler'
 import { ScreenPanel } from './ScreenPanel'
+import { openOutput2Editor } from './openEditors'
 import { useShowView, type TimersTab } from './showView'
 import { RangeInput } from './RangeInput'
 import { confirmAsk } from './confirm'
@@ -69,6 +70,9 @@ export function ShowSetupBody() {
           <EditorCard title="Audience layout editor" blurb="Arrange the audience screen: where the lyrics go, where the song credit goes, and where the logo and props sit. Drag on a preview, like the stage editor." action="Edit the audience layout" onOpen={() => setDialog('editAudience')} />
           <EditorCard title="Slide designer" blurb="Build slides from text, shapes, pictures and the live camera. Fill and style each object, make backgrounds here, and apply a theme to every slide in one click." action="Open the slide designer" onOpen={() => setDialog('designSlide')} />
           <EditorCard title="Timers, messages and props" blurb="Messages over the slides, props such as a logo or lower third, and timers." action="Open timers and messages" onOpen={() => { useShowView.getState().setView('overlays'); useShowView.getState().setTab('messages') }} />
+          <h3 className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Second Screen</h3>
+          <ScreenPanel kind="output2" variant="compact" />
+          <EditorCard title="Second Screen editor" blurb="Another projector or TV: the same picture, slides only, big words for the back of the room, or fill and key for a vision mixer. Pick the look and its display." action="Edit the second screen" onOpen={() => void openOutput2Editor()} />
         </>
       )}
       {view === 'stage' && (<><ScreenPanel kind="stage" /><EditorCard title="Stage layout editor" blurb="Arrange what your band or speaker sees, send them a message only the stage can read, and keep quick messages ready." action="Edit the stage layout" onOpen={() => setDialog('editStage')} /><StageTab /></>)}

@@ -1,5 +1,5 @@
 /** How the phone and tablet remote looks: colours, sizes, its title, and which sections show in which order. */
-export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream'
+export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream' | 'vmix'
 export type RemoteTheme = 'dark' | 'midnight' | 'light'
 
 export interface RemoteDesign {
@@ -26,7 +26,8 @@ export const REMOTE_SECTIONS: { id: RemoteSectionId; label: string; hint: string
   { id: 'quick', label: 'Announce on screen', hint: 'Only when allowed in Network settings' },
   { id: 'chat', label: 'Chat with the operator', hint: 'Messages both ways' },
   { id: 'audio', label: 'Audio', hint: 'Background music player' },
-  { id: 'stream', label: 'Stream and recording', hint: 'Only when allowed in Network settings' }
+  { id: 'stream', label: 'Stream and recording', hint: 'Only when allowed in Network settings' },
+  { id: 'vmix', label: 'vMix', hint: 'Only when vMix control is on: overlay, cut, fade, fade to black' }
 ]
 
 export const DEFAULT_REMOTE_DESIGN: RemoteDesign = {

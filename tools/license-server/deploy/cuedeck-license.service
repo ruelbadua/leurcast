@@ -1,0 +1,31 @@
+# CueDeck licence server as a systemd service (Linux). Copy to /etc/systemd/system/, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now cuedeck-license
+[Unit]
+Description=CueDeck licence server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cuedeck
+Group=cuedeck
+WorkingDirectory=/opt/cuedeck-license
+# The signing key and ledger.json live here (owner cuedeck, mode 700). Back up this folder.
+Environment=CUEDECK_LICENSE_DIR=/var/lib/cuedeck-license
+# CUEDECK_ADMIN_TOKEN (at least 24 characters) is kept out of this file:
+EnvironmentFile=/etc/cuedeck-license.env
+ExecStart=/usr/bin/node tools/license-server/server.mjs --port 8787 --trust-proxy
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/cuedeck-license
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=true
+MemoryDenyWriteExecute=false
+
+[Install]
+WantedBy=multi-user.target

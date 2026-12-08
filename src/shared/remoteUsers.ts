@@ -1,3 +1,4 @@
+import { isVmixStreamAction } from './vmix'
 import type { RemoteCommand } from './remote'
 
 /**
@@ -71,6 +72,7 @@ export function commandPermission(cmd: RemoteCommand): RemotePermission {
     case 'audio': return 'audio'
     case 'camera': case 'cameraSource': case 'ptz': return 'camera'
     case 'stream': case 'record': return 'stream'
+    case 'vmix': return isVmixStreamAction(cmd.action) ? 'stream' : 'camera' // vMix's stream/recording like CueDeck's; the rest is camera switching
     case 'stageLayout': return 'stage'
   }
 }

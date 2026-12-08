@@ -1,5 +1,6 @@
 import { isTransitionType } from './animation'
 import { isCameraLayout, isCameraSourceId, isCameraTarget, layoutLabel, type CameraLayout, type CameraTarget } from './camera'
+import { isVmixAction, VMIX_ACTIONS, type VmixAction } from './vmix'
 import type { MessageDef, OverlayCommand, PropDef, TransitionType } from './types'
 
 export type Toggle = 'on' | 'off' | 'toggle'
@@ -22,6 +23,8 @@ export type MacroAction =
   | { type: 'stage'; layoutId: string }
   | { type: 'transition'; transition: TransitionType; ms: number | null }
   | { type: 'delay'; ms: number }
+  | { type: 'dmx'; sceneId: string; fadeMs: number } // round 56: a lighting scene (or '__blackout')
+  | { type: 'vmix'; action: VmixAction } // round 58: a vMix function (overlay, cut, fade, stream…)
 
 export interface Macro { id: string; name: string; color: string; actions: MacroAction[] }
 
@@ -34,6 +37,8 @@ export interface Look {
   stageLayoutId: string | null // null = leave the stage layout alone
   transition: TransitionType | null // null = leave the transition alone
   transitionMs: number | null
+  /** Round 57: the camera layout this look sets (missing or null = leave the camera alone). */
+  camera?: { target: CameraTarget; layout: CameraLayout } | null
 }
 
 /** slide key -> macro id. The macro runs whenever that slide goes live. */
@@ -71,6 +76,8 @@ export function isMacroAction(x: unknown): x is MacroAction {
     case 'stage': return str(a.layoutId, 80)
     case 'transition': return isTransitionType(a.transition) && (a.ms === null || (typeof a.ms === 'number' && Number.isInteger(a.ms) && a.ms >= 0 && a.ms <= 5000))
     case 'delay': return typeof a.ms === 'number' && Number.isInteger(a.ms) && a.ms >= 0 && a.ms <= MAX_DELAY_MS
+    case 'dmx': return typeof a.sceneId === 'string' && /^[a-z0-9_-]{1,40}$/.test(a.sceneId) && typeof a.fadeMs === 'number' && Number.isInteger(a.fadeMs) && a.fadeMs >= 0 && a.fadeMs <= 30_000
+    case 'vmix': return isVmixAction(a.action)
     default: return false
   }
 }
@@ -90,7 +97,8 @@ export function isLook(x: unknown): x is Look {
     Array.isArray(l.props) && l.props.length <= 60 && l.props.every((p) => str(p, 64)) && typeof l.hideMessages === 'boolean' &&
     (l.stageLayoutId === null || str(l.stageLayoutId, 80)) &&
     (l.transition === null || isTransitionType(l.transition)) &&
-    (l.transitionMs === null || (typeof l.transitionMs === 'number' && Number.isInteger(l.transitionMs) && l.transitionMs >= 0 && l.transitionMs <= 5000))
+    (l.transitionMs === null || (typeof l.transitionMs === 'number' && Number.isInteger(l.transitionMs) && l.transitionMs >= 0 && l.transitionMs <= 5000)) &&
+    (l.camera === undefined || l.camera === null || (typeof l.camera === 'object' && isCameraTarget((l.camera as Record<string, unknown>).target) && isCameraLayout((l.camera as Record<string, unknown>).layout) && Object.keys(l.camera).length === 2))
 }
 
 const uniqueIds = (list: { id: string }[]): boolean => new Set(list.map((x) => x.id)).size === list.length
@@ -124,6 +132,8 @@ export type Effect =
   | { kind: 'camera'; target: CameraTarget; layout: CameraLayout }
   | { kind: 'cameraSource'; sourceId: string }
   | { kind: 'cameraPosition'; slot: number }
+  | { kind: 'dmx'; sceneId: string; fadeMs: number }
+  | { kind: 'vmix'; action: VmixAction }
 export interface PlannedStep { atMs: number; effect: Effect }
 
 export interface PlanContext {
@@ -135,6 +145,7 @@ export interface PlanContext {
   audioPlaylistIds: ReadonlySet<string>
   cameraSourceIds?: ReadonlySet<string> // the named cameras; a step for one that was removed is skipped with a warning
   cameraPositions?: ReadonlySet<number> // saved PTZ positions (preset slots)
+  dmxSceneIds?: ReadonlySet<string> // round 56: saved lighting scenes
 }
 export interface RunResult { warnings: string[]; steps: number; totalMs: number }
 export interface Plan { steps: PlannedStep[]; warnings: string[]; totalMs: number }
@@ -146,6 +157,7 @@ export function lookEffects(look: Look, props: readonly PropDef[]): Effect[] {
   if (look.stageLayoutId) out.push({ kind: 'setting', key: 'stageLayoutId', value: look.stageLayoutId })
   if (look.transition) out.push({ kind: 'setting', key: 'transitionType', value: look.transition })
   if (look.transitionMs !== null) out.push({ kind: 'setting', key: 'transitionMs', value: look.transitionMs })
+  if (look.camera) out.push({ kind: 'camera', target: look.camera.target, layout: look.camera.layout })
   return out
 }
 
@@ -201,6 +213,11 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
         if (!ctx.stageLayoutIds.has(a.layoutId)) { skip('A stage layout'); break }
         push({ kind: 'setting', key: 'stageLayoutId', value: a.layoutId })
         break
+      case 'vmix': push({ kind: 'vmix', action: a.action }); break
+      case 'dmx':
+        if (a.sceneId !== '__blackout' && ctx.dmxSceneIds && !ctx.dmxSceneIds.has(a.sceneId)) { skip('A lighting scene'); break }
+        push({ kind: 'dmx', sceneId: a.sceneId, fadeMs: a.fadeMs })
+        break
       case 'transition':
         push({ kind: 'setting', key: 'transitionType', value: a.transition })
         if (a.ms !== null) push({ kind: 'setting', key: 'transitionMs', value: a.ms })
@@ -210,7 +227,7 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
   return { steps, warnings, totalMs: at }
 }
 
-export const describeAction = (a: MacroAction, names: { timers?: Record<string, string>; messages?: Record<string, string>; props?: Record<string, string>; looks?: Record<string, string>; playlists?: Record<string, string>; layouts?: Record<string, string>; cameras?: Record<string, string>; positions?: Record<string, string> } = {}): string => {
+export const describeAction = (a: MacroAction, names: { timers?: Record<string, string>; messages?: Record<string, string>; props?: Record<string, string>; looks?: Record<string, string>; playlists?: Record<string, string>; layouts?: Record<string, string>; cameras?: Record<string, string>; positions?: Record<string, string>; scenes?: Record<string, string> } = {}): string => {
   const n = (map: Record<string, string> | undefined, id: string): string => map?.[id] ?? 'missing item'
   switch (a.type) {
     case 'black': return a.state === 'toggle' ? 'Toggle black' : `Black ${a.state}`
@@ -230,5 +247,7 @@ export const describeAction = (a: MacroAction, names: { timers?: Record<string, 
     case 'stage': return `Stage layout “${n(names.layouts, a.layoutId)}”`
     case 'transition': return `Transition: ${a.transition}${a.ms === null ? '' : ` (${a.ms} ms)`}`
     case 'delay': return `Wait ${(a.ms / 1000).toFixed(a.ms % 1000 === 0 ? 0 : 1)} s`
+    case 'vmix': return `vMix: ${VMIX_ACTIONS.find((x) => x.id === a.action)?.label ?? a.action}`
+    case 'dmx': return `${a.sceneId === '__blackout' ? 'Lights: blackout' : `Lights: “${n(names.scenes, a.sceneId)}”`}${a.fadeMs ? ` (fade ${(a.fadeMs / 1000).toFixed(a.fadeMs % 1000 === 0 ? 0 : 1)} s)` : ''}`
   }
 }

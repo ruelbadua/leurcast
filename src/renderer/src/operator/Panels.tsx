@@ -10,6 +10,7 @@ import { MediaProperties } from './MediaViews'
 import { BibleProperties } from './BibleViews'
 import { ShowSetupProperties } from './ShowSetup'
 import { ControlProperties, CueControl } from './ControlViews'
+import { TimelineControl } from './TimelineControl'
 import { PresentationProperties } from './PresentationViews'
 import { ThemeProperties } from './ThemeViews'
 import { confirmAsk } from './confirm'
@@ -21,7 +22,7 @@ export function Properties() {
     return (
       <div className="flex min-h-0 flex-col [&>aside]:min-h-0 [&>aside]:flex-1">
         <ModeProperties />
-        <div className="border-l border-t border-line bg-panel p-3"><CueControl /></div>
+        <div className="border-l border-t border-line bg-panel p-3"><CueControl />{mode === 'playlists' && <TimelineControl />}</div>
       </div>
     )
   }

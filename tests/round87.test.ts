@@ -159,11 +159,13 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
     expect(await selfTest('127.0.0.1', port)).toBe(true)
     srv.close()
     expect(await selfTest('127.0.0.1', port)).toBe(false)
-    // The whole check on this (Linux) computer: no Windows parts, the phone at 127.0.0.1 answers.
+    // The whole check on the computer the tests run on: the Windows part only on Windows (the CI runner reads its real firewall
+    // profiles there), none elsewhere; the phone at 127.0.0.1 answers.
     const r = await new NetCheck({ firewall: new Firewall(), server: () => ({ running: true, host: '0.0.0.0', port }), address: () => null }).run('127.0.0.1')
-    expect(r.raw.win).toBeUndefined()
+    if (process.platform === 'win32') expect(r.raw.win?.profiles.map((p) => p.name).sort()).toEqual(['Domain', 'Private', 'Public'])
+    else expect(r.raw.win).toBeUndefined()
     expect(r.findings.find((f) => f.id === 'ping')?.level).toBe('ok')
-  }, 20_000)
+  }, 60_000) // about 14 s on GitHub's Windows runner (PowerShell starts twice)
 
   it('Remote has the check, wired to the main process (operator window only)', () => {
     expect(read('src/renderer/src/operator/StreamViews.tsx')).toContain('<FirewallCheck />\n          <ConnectionCheck />')

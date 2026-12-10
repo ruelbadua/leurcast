@@ -129,6 +129,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 87**
+111. ~~Bug: the new workstation cannot ping the phones and the phone remote cannot be reached.~~ Outgoing pings are not stopped by Windows Firewall, so the cause is the network between them or something on the workstation. Remote › Check the connection finds which (other network, Wi-Fi isolation, VPN, security program, organisation policy, “Block all incoming”, firewall rule, CueDeck’s server) and fixes what the PC can fix.
+112. ~~Firewall rule for any address.~~ Only the local subnet and private ranges; a ping rule for the same subnet; both removed on uninstall.
+113. ~~Main-process messages with “Error invoking remote method” in front in the firewall card.~~ Fixed.
+
 **Round 86**
 108. ~~Bug: phone remote “cannot be reached” on another PC.~~ Root cause: the per-user installer has no administrator rights, so its firewall rule silently failed, and Windows’ own prompt allows Private networks only (Cancel blocks). The installer now removes old rules and asks for administrator permission once; CueDeck shows a card with Let phones through Windows Firewall when phones are still blocked. Windows CI runs the real firewall check.
 109. ~~Control the audience screen from the phone for a live web page.~~ Done (Back/Next, mute, reload, scroll, play/pause, a tappable and swipeable picture of the page, keys; Move through the slides permission; mute in step with the operator).
@@ -189,6 +194,16 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 75**
 74. ~~Hide after for the Quick show lower third.~~ Done (10 s to 5 min, or until hidden).
 75. ~~Take it down during a service.~~ Checked in a playlist (back to the service slide); outside a service it now brings back the slide that was live.
+
+## Next candidates (Round 87 review)
+- On the new workstation: install this build, open Remote, type a phone’s address, press Check the connection, and send the list (or a screenshot). Do the same on the development PC and compare the first line (the subnet).
+- If the check says the Wi-Fi keeps devices apart: turn off client/AP isolation for that Wi-Fi in the router, or connect the workstation to the same Wi-Fi name as the PC that works.
+- Let a phone that cannot connect test the way itself: a tiny page the phone can open from the PC’s address once it does connect, and a QR code that shows the PC’s address so the phone’s own browser error can be read.
+- Keep phone sign-ins across a CueDeck restart.
+- Find CueDeck from the phone without the QR code (mDNS).
+- Stage tablets: picture-only choice for videos.
+- Try vMix and OBS control against the real programs (written from remembered documentation).
+- Owner steps: Companion module publishing and the licence server.
 
 ## Next candidates (Round 86 review)
 - On the church PC and the other workstation: install this build, answer Yes to the phone question and the Windows prompt, then scan the QR code from a phone on the same Wi-Fi. If a phone still cannot connect, check the card in the corner and Remote’s firewall line, and whether the Wi-Fi isolates guests.

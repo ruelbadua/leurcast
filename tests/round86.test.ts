@@ -31,10 +31,11 @@ describe('round 86: Windows Firewall on a computer where CueDeck was just instal
     expect(read('electron-builder.yml')).toMatch(/perMachine: false[\s\S]*include: build\/cuedeck-installer\.nsh/)
     const install = nsh.slice(nsh.indexOf('!macro customInstall'), nsh.indexOf('!macroend'))
     // First the direct way (works as administrator), and only when it failed: never during a silent (automatic) update.
-    expect(install).toMatch(/add rule name="CueDeck" dir=in action=allow program="\$INSTDIR\\\$\{APP_EXECUTABLE_FILENAME\}" enable=yes profile=any protocol=TCP'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" cuedeck_fw_done\s*\n\s*IfSilent cuedeck_fw_done/)
+    // (Round 87: with the local-network address list, then a plain rule as the fallback, before asking.)
+    expect(install).toMatch(/protocol=TCP \$\{CUEDECK_LAN\}'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" cuedeck_fw_ping\s*\n\s*nsExec::Exec '[^']*protocol=TCP'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" cuedeck_fw_ping\s*\n\s*IfSilent cuedeck_fw_done/)
     expect(install).toMatch(/MessageBox MB_YESNO[^\n]*\/SD IDNO IDNO cuedeck_fw_done/)
     // Then the same two commands with Windows' administrator prompt: old (block) rules out first, then one allow rule.
-    expect(install).toMatch(/ExecShellWait "runas" "\$SYSDIR\\cmd\.exe" '\/c netsh advfirewall firewall delete rule name=all dir=in program="[^"]+" & netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow [^']*profile=any protocol=TCP' SW_HIDE/)
+    expect(install).toMatch(/ExecShellWait "runas" "\$SYSDIR\\cmd\.exe" '\/c netsh advfirewall firewall delete rule name=all dir=in program="[^"]+" & \(netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow [^']*profile=any protocol=TCP[^']*\)[^']*' SW_HIDE/)
     expect(install).toMatch(/cuedeck_fw_done:\s*$/)
   })
   it('CueDeck itself says when phones are shut out, without anyone opening Remote', () => {
@@ -46,7 +47,7 @@ describe('round 86: Windows Firewall on a computer where CueDeck was just instal
     expect(firewallBlocksPhones(null)).toBe(false)
     const notice = read('src/renderer/src/operator/FirewallNotice.tsx')
     expect(notice).toMatch(/remoteEnabled \|\| s\.settings\.network\.outputEnabled/)
-    expect(notice).toContain('<FirewallCheck onFixed=')
+    expect(notice).toContain('<ConnectionCheck initial={report} onFixed=') // Round 87: the whole connection check, not only the rule
     expect(read('src/renderer/src/operator/Operator.tsx')).toContain('<FirewallNotice />')
   })
   it('the real PowerShell check and fix run on Windows in CI (tests/firewall.windows.test.ts)', () => {

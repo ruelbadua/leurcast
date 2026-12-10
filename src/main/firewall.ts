@@ -25,6 +25,9 @@ export const CHECK_SCRIPT = [
   `ConvertTo-Json -Compress -Depth 4 -InputObject ([pscustomobject]@{ rules = $rules; nets = $nets; on = $on })`
 ].join('\n')
 
+/** Round 87: where phones can be: the local subnet and the private ranges (RFC 1918, link-local, CGNAT, IPv6 unique/link-local). */
+export const LAN_REMOTE = ['LocalSubnet', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', 'fc00::/7', 'fe80::/10']
+
 /** Run as administrator: CueDeck's old inbound rules go (a block rule would win over the new one), then one allow rule for TCP. */
 export function allowScript(exe: string): string {
   return [
@@ -32,7 +35,13 @@ export function allowScript(exe: string): string {
     `try {`,
     `  $p = ${psQuote(exe)}`,
     `  ${MINE} | Where-Object { [string]$_.Direction -eq 'Inbound' } | Remove-NetFirewallRule`,
-    `  New-NetFirewallRule -DisplayName 'CueDeck' -Description 'Phone remote, stage tablets and OBS pages from CueDeck' -Direction Inbound -Action Allow -Program $p -Protocol TCP -Profile Any | Out-Null`,
+    `  Get-NetFirewallRule -DisplayName 'CueDeck (ping)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule`,
+    `  $d = 'Phone remote, stage tablets and OBS pages from CueDeck'`,
+    // Round 87: only devices on the local and private networks (every phone on a church Wi-Fi), never the internet.
+    `  try { New-NetFirewallRule -DisplayName 'CueDeck' -Description $d -Direction Inbound -Action Allow -Program $p -Protocol TCP -Profile Any -RemoteAddress ${LAN_REMOTE.map(psQuote).join(',')} -ErrorAction Stop | Out-Null }`,
+    `  catch { New-NetFirewallRule -DisplayName 'CueDeck' -Description $d -Direction Inbound -Action Allow -Program $p -Protocol TCP -Profile Any | Out-Null }`,
+    // Round 87: answer pings from the same network, so "can the phone reach this computer" can be tested from the phone.
+    `  try { New-NetFirewallRule -DisplayName 'CueDeck (ping)' -Description 'Answer pings from the same network (CueDeck connection test)' -Direction Inbound -Action Allow -Protocol ICMPv4 -IcmpType 8 -Profile Any -RemoteAddress LocalSubnet -ErrorAction Stop | Out-Null } catch { }`,
     `  exit 0`,
     `} catch { exit 1 }`
   ].join('\n')

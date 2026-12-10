@@ -10,20 +10,38 @@
 ; asks once whether phones should be let in, and runs the same two netsh commands with Windows' administrator prompt (runas).
 ; A silent install (the automatic update) never shows a prompt; CueDeck itself then checks the firewall and offers the fix.
 ; The old inbound rules for this program are removed first, because a block rule wins over any allow rule.
+;
+; Round 87: the rule lets in only the local network and the private address ranges (never the internet), with a plain rule as
+; the fallback if Windows does not take the address list, and a second rule, "CueDeck (ping)", answers pings from the same
+; network so a phone can test the way to this computer. The uninstaller removes both when it can (a rule left behind for a removed
+; program lets nothing in).
+
+!define CUEDECK_LAN "remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,fc00::/7,fe80::/10"
 
 !macro customInstall
   nsExec::Exec 'netsh advfirewall firewall delete rule name=all dir=in program="$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
   Pop $0
+  nsExec::Exec 'netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" enable=yes profile=any protocol=TCP ${CUEDECK_LAN}'
+  Pop $0
+  StrCmp $0 "0" cuedeck_fw_ping
   nsExec::Exec 'netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" enable=yes profile=any protocol=TCP'
   Pop $0
-  StrCmp $0 "0" cuedeck_fw_done
+  StrCmp $0 "0" cuedeck_fw_ping
   IfSilent cuedeck_fw_done
-  MessageBox MB_YESNO|MB_ICONQUESTION "Let phones and tablets on this network use the CueDeck phone remote?$\r$\n$\r$\nWindows Firewall needs an administrator's permission once (Windows asks next).$\r$\nChoose No to do it later in CueDeck (Remote)." /SD IDNO IDNO cuedeck_fw_done
-  ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c netsh advfirewall firewall delete rule name=all dir=in program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" & netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" enable=yes profile=any protocol=TCP' SW_HIDE
+  MessageBox MB_YESNO|MB_ICONQUESTION "Let phones and tablets on this network use the CueDeck phone remote?$\r$\n$\r$\nWindows Firewall needs an administrator's permission once (Windows asks next).$\r$\nOnly devices on your local network are let in.$\r$\nChoose No to do it later in CueDeck (Remote)." /SD IDNO IDNO cuedeck_fw_done
+  ExecShellWait "runas" "$SYSDIR\cmd.exe" '/c netsh advfirewall firewall delete rule name=all dir=in program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" & (netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" enable=yes profile=any protocol=TCP ${CUEDECK_LAN} || netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" enable=yes profile=any protocol=TCP) & netsh advfirewall firewall delete rule name="CueDeck (ping)" & netsh advfirewall firewall add rule name="CueDeck (ping)" dir=in action=allow protocol=icmpv4:8,any remoteip=localsubnet profile=any enable=yes' SW_HIDE
+  Goto cuedeck_fw_done
+  cuedeck_fw_ping:
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="CueDeck (ping)"'
+  Pop $0
+  nsExec::Exec 'netsh advfirewall firewall add rule name="CueDeck (ping)" dir=in action=allow protocol=icmpv4:8,any remoteip=localsubnet profile=any enable=yes'
+  Pop $0
   cuedeck_fw_done:
 !macroend
 
 !macro customUnInstall
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="CueDeck (ping)"'
+  Pop $0
   nsExec::Exec 'netsh advfirewall firewall delete rule name=all dir=in program="$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
   Pop $0
 !macroend

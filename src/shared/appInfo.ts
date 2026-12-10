@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Phone remote: Check the connection',
+    items: [
+      'Remote › Check the connection: type the phone’s address and CueDeck tells you what keeps it apart from this computer, worst first: another network, a Wi-Fi that keeps devices apart, a VPN, a security program such as Norton, an organisation policy, or the firewall.',
+      'Problems this computer can fix have a button: let phones through Windows Firewall, let allowed apps through again (when “Block all incoming connections” is on), and mark the church’s own Wi-Fi as private. Windows asks for permission once; the firewall stays on.',
+      'CueDeck only lets in devices on your local network, and this computer answers pings from the same network so a phone can test the way here.',
+      'The card in the corner now also reports an organisation policy or “Block all incoming connections” by itself.'
+    ]
+  },
+  {
     title: 'Phone remote: reachable on every PC, and control web pages on the screen',
     items: [
       'The phone remote could not be reached on a newly installed PC because Windows Firewall blocked CueDeck: the installer runs without administrator rights, so its firewall rule was never added. The installer now asks once and Windows asks for permission, and CueDeck allows phones on every network type.',

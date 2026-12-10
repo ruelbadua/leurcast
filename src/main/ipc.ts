@@ -77,6 +77,7 @@ import type { Feature } from '@shared/license'
 import { CATEGORIES, CONVERTIBLE, MEDIA_EXTENSIONS, MOTION_EXTENSIONS } from '@shared/media'
 import { convertForLibrary, probeVideo, smoothCopy } from './mediaConvert'
 import { Firewall } from './firewall'
+import { NetCheck, type NetCheckReport } from './netcheck'
 import { smoothReasons } from '@shared/smoothVideo'
 import { parseMediaCommand, parseMediaReport } from '@shared/mediaReducer'
 import { parseThemeData } from '@shared/themes'
@@ -1127,6 +1128,23 @@ export function registerIpc(
   // Round 85: whether Windows Firewall lets phones in, and the one-click fix (Windows asks for an administrator's permission).
   const firewall = new Firewall({ exe: process.execPath, port: () => network.info().port })
   ipcMain.handle('network:firewall', (e, fresh: unknown) => { operatorOnly(e); return firewall.check(fresh === true) })
+  // Round 87: Remote › Check the connection: why a phone cannot reach this computer, with the phone's address if typed.
+  const netCheck = new NetCheck({ firewall, server: () => network.serverStatus(), address: () => network.info().addresses[0] ?? null })
+  let lastCheck: NetCheckReport | null = null
+  ipcMain.handle('network:check', async (e, phone: unknown) => {
+    operatorOnly(e)
+    lastCheck = await netCheck.run(typeof phone === 'string' ? phone.slice(0, 40) : null)
+    log('info', `Connection check: ${lastCheck.findings.filter((f) => f.level === 'bad' || f.level === 'warn').map((f) => f.id).join(', ') || 'nothing wrong found'}${lastCheck.raw.phone ? ` (phone ${lastCheck.raw.phone.ping ? 'answers' : 'does not answer'})` : ''}`)
+    return lastCheck
+  })
+  ipcMain.handle('network:fix', async (e, id: unknown) => {
+    operatorOnly(e)
+    if (id !== 'firewall' && id !== 'inboundRules' && id !== 'private') throw new Error('Unknown fix.')
+    await netCheck.fix(id, lastCheck?.raw ?? null)
+    log('info', `Connection fix applied: ${id}`)
+    lastCheck = await netCheck.run(lastCheck?.raw.phone?.ip ?? null)
+    return lastCheck
+  })
   ipcMain.handle('network:allowFirewall', async (e) => {
     operatorOnly(e)
     const r = await firewall.allow()

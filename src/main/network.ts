@@ -322,6 +322,9 @@ export class NetworkManager {
   /** This computer's addresses on the network, the one phones can most likely reach first. */
   private addresses(): string[] { this.refreshRoute(); return lanAddresses(this.d.interfaces(), this.route) }
 
+  /** Round 87: the web server as it runs now (Remote › Check the connection). */
+  serverStatus(): { running: boolean; host: string; port: number } { const st = this.server.status; return { running: st.running, host: st.host, port: st.port } }
+
   info(): NetworkInfo {
     const n = this.d.settings.get('network')
     const key = this.d.settings.get('outputKey')

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { allowScript, Firewall, psQuote, runPowerShell } from '../src/main/firewall'
+import { NetCheck } from '../src/main/netcheck'
 
 /**
  * Round 86: the Windows Firewall scripts run for real on Windows (GitHub Actions' windows-latest runs `npm test`). Elsewhere these
@@ -33,4 +34,14 @@ describe.runIf(win)('Windows Firewall check on real Windows', () => {
       if (after.status !== 'off' && after.status !== 'unknown') expect(after.status).toBe('ok')
     } finally { await runPowerShell(removeAll, {}, 120_000) }
   }, 600_000)
+
+  // Round 87: the connection check's Windows script on real Windows: it parses, finds the network and the profiles, pings for real.
+  it('runs the connection check (profiles, networks, security programs, ping, address lookup) without an error', async () => {
+    const nc = new NetCheck({ firewall: fw, server: () => ({ running: true, host: '0.0.0.0', port: 7123 }), address: () => null })
+    const r = await nc.run('127.0.0.1')
+    expect(r.raw.win).toBeDefined()
+    expect(r.raw.win!.profiles.map((p) => p.name).sort()).toEqual(['Domain', 'Private', 'Public'])
+    expect(r.raw.phone?.ping).toBe(true)
+    expect(r.findings.length).toBeGreaterThan(0)
+  }, 120_000)
 })

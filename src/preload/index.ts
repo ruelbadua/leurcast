@@ -25,6 +25,7 @@ import type { AutoBackupFile, AutoBackupStatus } from '@shared/autoBackup'
 import type { CleanupStatus, CleanupSummary } from '@shared/storageCleanup'
 import type { NetworkInfo, OutlineSlide } from '@shared/remote'
 import type { FirewallReport } from '@shared/firewall'
+import type { FixId, NetCheckReport } from '@shared/netcheck'
 import type { ControlInfo } from '@shared/controlApi'
 import type { ChatMessage } from '@shared/chat'
 import type { RecordStatus } from '@shared/record'
@@ -251,6 +252,8 @@ const api = {
     regenerateKey: (): Promise<NetworkInfo> => ipcRenderer.invoke('network:regenerateKey'),
     firewall: (fresh?: boolean): Promise<FirewallReport> => ipcRenderer.invoke('network:firewall', fresh === true),
     allowFirewall: (): Promise<FirewallReport> => ipcRenderer.invoke('network:allowFirewall'),
+    check: (phone?: string): Promise<NetCheckReport> => ipcRenderer.invoke('network:check', phone ?? null),
+    fix: (id: FixId): Promise<NetCheckReport> => ipcRenderer.invoke('network:fix', id),
     control: (): Promise<ControlInfo> => ipcRenderer.invoke('network:control'),
     regenerateControlKey: (): Promise<ControlInfo> => ipcRenderer.invoke('network:regenerateControlKey')
   },

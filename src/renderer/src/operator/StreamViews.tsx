@@ -20,6 +20,7 @@ import { CONTROL_EXAMPLES, type ControlInfo } from '@shared/controlApi'
 import { requireFeature, useCan } from './licenseStore'
 import { ProMark } from './LicenseCard'
 import { VmixCard } from './VmixCard'
+import { ConnectionCheck, plainError } from './ConnectionCheck'
 import { ObsCard } from './ObsCard'
 
 /** A text box that saves when you leave it (so half-typed addresses are never rejected as you type). */
@@ -622,13 +623,13 @@ export function FirewallCheck({ onFixed }: { onFixed?: () => void } = {}) {
   const [r, setR] = useState<FirewallReport | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
-  const check = (fresh: boolean): void => { void window.api.network.firewall(fresh).then(setR, (e: Error) => setMsg(e.message)) }
+  const check = (fresh: boolean): void => { void window.api.network.firewall(fresh).then(setR, (e: Error) => setMsg(plainError(e))) }
   useEffect(() => { check(false) }, [])
   if (!r || !r.supported) return null
   const bad = r.status === 'blocked' || r.status === 'noRule'
   const allow = async (): Promise<void> => {
     setBusy(true); setMsg(null)
-    try { const n = await window.api.network.allowFirewall(); setR(n); const fixed = n.status === 'ok' || n.status === 'off'; setMsg(fixed ? 'Done: phones can connect now.' : null); if (fixed) onFixed?.() } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+    try { const n = await window.api.network.allowFirewall(); setR(n); const fixed = n.status === 'ok' || n.status === 'off'; setMsg(fixed ? 'Done: phones can connect now.' : null); if (fixed) onFixed?.() } catch (e) { setMsg(plainError(e)) } finally { setBusy(false) }
   }
   return (
     <div data-firewall={r.status} className={`flex flex-col gap-1.5 rounded-sm border p-2 text-xs ${bad ? 'border-warn text-warn' : 'border-line text-muted'}`}>
@@ -698,6 +699,7 @@ export function NetworkTab() {
             <span className="ml-auto">{info.sessions} signed in</span>
           </div>
           <FirewallCheck />
+          <ConnectionCheck />
           <p className="text-xs text-muted">The phone must be on the same Wi-Fi as this computer, not on mobile data. Guest Wi-Fi networks often keep their devices apart, so phones on one cannot reach any computer; use the main network then. Anyone on that network who learns the address and PIN can run the screen, so use a network you trust.</p>
         </section>
       )}

@@ -1,4 +1,7 @@
-/** Remote control of a web page that is live on a slide (Canva, Google Slides, YouTube…), from the operator window. */
+import type { OutputFrame } from './types'
+import { webLabel } from './web'
+
+/** Remote control of a web page that is live on a slide (Canva, Google Slides, YouTube…), from the operator window (and, Round 86, the phone remote). */
 export type WebControlCommand =
   | { type: 'click'; x: number; y: number; keepHover?: boolean } // 0..1 across and down the page; keepHover: leave the pointer there (menus that open on hover)
   | { type: 'wheel'; x: number; y: number; dy: number; keepHover?: boolean } // pixels, + scrolls down
@@ -56,3 +59,14 @@ export const mediaScript = (action: 'play' | 'pause' | 'restart'): string => `((
   for (const m of list) { if (${JSON.stringify(action)} === 'pause') m.pause(); else { if (${JSON.stringify(action)} === 'restart') m.currentTime = 0; m.play().catch(() => {}) } }
   return list.length
 })()`
+
+/** Round 86: the web page the audience screen shows now (nothing while the screen is black). */
+export function liveWebUrl(frame: Pick<OutputFrame, 'black' | 'elements'>): string | null {
+  if (frame.black) return null
+  const url = frame.elements?.find((e) => e.kind === 'web')?.text
+  return url ? url : null
+}
+
+/** Round 86: what the phone remote is told about a live web page, so it can offer Control the audience screen. */
+export interface RemoteWeb { label: string; muted: boolean }
+export const remoteWebOf = (url: string | null, muted: boolean): RemoteWeb | null => (url ? { label: webLabel(url), muted } : null)

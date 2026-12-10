@@ -64,7 +64,10 @@ const api = {
     /** A picture of that page as the audience sees it (null when no web page is live). */
     snapshot: (large = false): Promise<WebSnapshot | null> => ipcRenderer.invoke('web:snapshot', large ? 1600 : 960),
     /** Sound for web pages in this window's own previews (off unless turned on). */
-    previewSound: (on: boolean): Promise<void> => ipcRenderer.invoke('web:previewSound', on)
+    previewSound: (on: boolean): Promise<void> => ipcRenderer.invoke('web:previewSound', on),
+    // Round 86: the live page's sound state, shared with the phone remote.
+    muted: (): Promise<boolean> => ipcRenderer.invoke('web:muted'),
+    onMuted: (cb: (muted: boolean) => void): (() => void) => on<boolean>('web:mutedChanged', cb)
   },
   system: {
     /** Font families installed on this computer (Windows: from the registry; elsewhere: fontconfig). */

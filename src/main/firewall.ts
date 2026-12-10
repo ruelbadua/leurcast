@@ -43,8 +43,8 @@ export function elevateScript(): string {
   return `try { $x = Start-Process -FilePath ${psQuote(powershell())} -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',$env:CUEDECK_FIX; exit $x.ExitCode } catch { exit 5 }`
 }
 
-type Run = (script: string, env: Record<string, string>, timeoutMs: number) => Promise<{ code: number; out: string }>
-const runPowerShell: Run = (script, env, timeoutMs) => new Promise((resolve) => {
+export type Run = (script: string, env: Record<string, string>, timeoutMs: number) => Promise<{ code: number; out: string }>
+export const runPowerShell: Run = (script, env, timeoutMs) => new Promise((resolve) => {
   execFile(powershell(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encode(script)],
     { windowsHide: true, timeout: timeoutMs, maxBuffer: 1 << 20, env: { ...process.env, ...env } },
     (err, stdout) => resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, out: String(stdout ?? '') }))

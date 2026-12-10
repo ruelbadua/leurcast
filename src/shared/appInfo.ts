@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Phone remote: reachable on every PC, and control web pages on the screen',
+    items: [
+      'The phone remote could not be reached on a newly installed PC because Windows Firewall blocked CueDeck: the installer runs without administrator rights, so its firewall rule was never added. The installer now asks once and Windows asks for permission, and CueDeck allows phones on every network type.',
+      'If phones are still blocked, CueDeck notices it by itself while the phone remote is on and shows a card with Let phones through Windows Firewall.',
+      'While a web page such as Canva or Google Slides is live, the phone shows Web page on the screen: Back and Next change the slide on the audience screen, with mute, reload, scroll and play/pause.',
+      'Control the audience screen on the phone shows the page as the audience sees it: tap to click, swipe to scroll or change slides, with keys such as Space, Page up and Esc.',
+      'The phone and the operator stay in step: mute on one shows on the other. The first key sent to a web page is no longer lost.'
+    ]
+  },
+  {
     title: 'Phone remote: smooth video and reachable on every computer',
     items: [
       'Videos started from the phone stay smooth. A dialog left open on the operator (such as the first-service checklist on a new computer) blurred the whole window, and redrawing that blur while the video played cost the audience screen most of its frames. Dialogs now dim without blurring.',

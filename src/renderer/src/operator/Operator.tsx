@@ -48,6 +48,7 @@ import { useT } from './useT'
 import { isRtl, pickLanguage } from '@shared/i18n'
 import { Tour, tourSeen } from './Tour'
 import { SetupChecklist } from './SetupChecklist'
+import { FirewallNotice } from './FirewallNotice'
 import { WebLinkDialog } from './WebLinkDialog'
 import { MediaPickerDialog, MediaTransport } from './MediaViews'
 import { BibleImportDialog, BibleSidebar } from './BibleViews'
@@ -473,6 +474,7 @@ export function Operator() {
       {dialog === 'addWeb' && <WebContentDialog />}
       {dialog === 'addCountdown' && <AddCountdownDialog />}
       <UpdateNotice />
+      <FirewallNotice />
       {dialog === 'addCamera' && <AddCameraDialog />}
       {dialog === 'designSlide' && <SlideDesigner />}
       {dialog === 'editCountdown' && <CountdownEditor />}

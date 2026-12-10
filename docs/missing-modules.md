@@ -129,6 +129,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 86**
+108. ~~Bug: phone remote “cannot be reached” on another PC.~~ Root cause: the per-user installer has no administrator rights, so its firewall rule silently failed, and Windows’ own prompt allows Private networks only (Cancel blocks). The installer now removes old rules and asks for administrator permission once; CueDeck shows a card with Let phones through Windows Firewall when phones are still blocked. Windows CI runs the real firewall check.
+109. ~~Control the audience screen from the phone for a live web page.~~ Done (Back/Next, mute, reload, scroll, play/pause, a tappable and swipeable picture of the page, keys; Move through the slides permission; mute in step with the operator).
+110. ~~The first key sent to a live web page was lost.~~ Fixed (the page’s frame gets focus first).
+
 **Round 85**
 105. ~~Bug: videos freeze and drop frames when played from the phone remote.~~ Found by measuring the audience screen: a dialog left open on the operator (on a new computer, the first-service checklist opens by itself) blurred the whole window, and the blur was redrawn all the time under the LIVE pulse while a video played. Audience screen: about 57% of frames dropped with the old build, 1 of 600 now. Dialogs dim without blurring.
 106. ~~The phone downloaded the whole playing video (45 MB for a 45-second clip) and the audience screen was photographed for the phone under a covering video.~~ The phone gets the video’s picture; screen pictures stop while a video covers the screen; the slide under a full-screen video is hidden.
@@ -184,6 +189,17 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 75**
 74. ~~Hide after for the Quick show lower third.~~ Done (10 s to 5 min, or until hidden).
 75. ~~Take it down during a service.~~ Checked in a playlist (back to the service slide); outside a service it now brings back the slide that was live.
+
+## Next candidates (Round 86 review)
+- On the church PC and the other workstation: install this build, answer Yes to the phone question and the Windows prompt, then scan the QR code from a phone on the same Wi-Fi. If a phone still cannot connect, check the card in the corner and Remote’s firewall line, and whether the Wi-Fi isolates guests.
+- On a PC that already has CueDeck installed: install over it and check that the old Block rule is replaced.
+- Have the uninstaller remove the rule with administrator permission too (now it can fail silently like the old install step).
+- Try the phone’s Control the audience screen with a real Canva and Google Slides presentation.
+- Keep phone sign-ins across a CueDeck restart.
+- Find CueDeck from the phone without the QR code (mDNS).
+- Stage tablets: picture-only choice for videos.
+- Try vMix and OBS control against the real programs (written from remembered documentation).
+- Owner steps: Companion module publishing and the licence server.
 
 ## Next candidates (Round 85 review)
 - On the church computer and the other PC: open Remote and read the first address (adapter name) and the firewall line; scan the QR code and play a video from the phone with a dialog open and closed.

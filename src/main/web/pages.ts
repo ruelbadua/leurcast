@@ -753,6 +753,8 @@ const ICONS = {
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   send: svg('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),
   left: svg('<path d="m15 18-6-6 6-6"/>'),
+  globe: svg('<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'),
+  pointer: svg('<path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/>'),
   right: svg('<path d="m9 18 6-6-6-6"/>'),
   up: svg('<path d="m18 15-6-6-6 6"/>'),
   down: svg('<path d="m6 9 6 6 6-6"/>'),
@@ -819,7 +821,7 @@ function api(path,body){
   if(body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
   return fetch(path,o).then(function(r){if(r.status===401){logout();throw new Error('auth')}return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Failed');return j})});
 }
-function stopAll(){clearInterval(poll);clearInterval(picT);clearInterval(chatT);clearInterval(clockT);poll=picT=chatT=clockT=null;if(es){es.close();es=null}var fr=$('pic').querySelector('iframe');if(fr)fr.remove()}
+function stopAll(){clearInterval(webT);webT=null;clearInterval(poll);clearInterval(picT);clearInterval(chatT);clearInterval(clockT);poll=picT=chatT=clockT=null;if(es){es.close();es=null}var fr=$('pic').querySelector('iframe');if(fr)fr.remove()}
 function logout(){tok='';sessionStorage.removeItem('shepherd-token');stopAll();$('app').hidden=true;$('login').hidden=false;$('sheet').hidden=true}
 function login(code){
   if(PREVIEW){start();return}
@@ -897,6 +899,7 @@ function firstTab(presenter){
 }
 function show(t){
   tab=t;try{sessionStorage.setItem('cd-tab',t)}catch(e){}
+  if(t!=='actions'&&webUi&&webUi.pad)webPad(false); // round 86: no pictures of the page while its pad is out of sight
   var secs=document.querySelectorAll('[data-tab]');for(var i=0;i<secs.length;i++)secs[i].hidden=secs[i].getAttribute('data-tab')!==t;
   var bs=document.querySelectorAll('[data-tabbtn]');for(var j=0;j<bs.length;j++){var on=bs[j].getAttribute('data-tabbtn')===t;bs[j].classList.toggle('cur',on);bs[j].setAttribute('aria-current',on?'page':'false')}
   $('fpager').hidden=t!=='slides'||!can('slides');
@@ -1021,7 +1024,7 @@ function draw(s){
     var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
     $('zLabel').textContent=Math.round(zm.scale*100)+'%';
     $('zPad').hidden=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed;
-    drawAudio(s.audio);drawVideo(s.video);drawStream(s);drawVmix(s);drawObs(s);
+    drawAudio(s.audio);drawVideo(s.video);drawWeb(s.web);drawStream(s);drawVmix(s);drawObs(s);
   }
   if(tab==='stage')drawStageView(s);
   if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
@@ -1048,6 +1051,56 @@ function drawAudio(a){
 // Round 71: the video playing on the audience screen (from the operator, Quick show or this phone): play/pause, 10 s back, stop.
 // Round 72: sound on/off and volume. Built once per video and then updated in place, so the slider is not rebuilt under a finger.
 var vidUi=null;
+// Round 86: Control the audience screen. While a web page (Canva, Google Slides, a website) is live, the phone has the same controls
+// as the operator under Live, and they act on the audience screen's own page, not on the phone: previous and next (the arrow keys
+// presentation sites use), scrolling, play and pause, sound, reload, and a live picture of the page to tap and swipe on.
+var webUi=null,webT=null;
+function webSend(c){if(navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
+  return api('/api/web',c).then(function(r){if(r&&r.ok===false)flash(r.message||'That did not reach the page.');webPic()}).catch(function(e){if(e.message!=='auth')flash(e.message)})}
+function webPic(){if(!webUi||!webUi.pad||webUi.busy||document.hidden)return;webUi.busy=true;
+  var im=new Image();im.onload=function(){webUi&&(webUi.busy=false);if(!webUi||!webUi.pad)return;webUi.img.src=im.src;webUi.img.hidden=false;webUi.wait.hidden=true};
+  im.onerror=function(){webUi&&(webUi.busy=false);if(webUi&&webUi.pad){webUi.img.hidden=true;webUi.wait.hidden=false;webUi.wait.textContent='The audience screen is not showing the page right now.'}};
+  im.src='/api/web.jpg?t='+encodeURIComponent(tok)+'&n='+Date.now()}
+function webPad(on){if(!webUi)return;webUi.pad=on;webUi.box.hidden=!on;webUi.ctl.classList.toggle('on',on);webUi.ctl.lastChild.textContent=on?'Controlling the audience screen':'Control the audience screen';
+  clearInterval(webT);webT=null;if(on){webUi.wait.hidden=false;webUi.wait.textContent='Looking for the page…';webPic();webT=setInterval(webPic,500);setTimeout(function(){webUi&&webUi.box.scrollIntoView({behavior:'smooth',block:'center'})},60)}}
+function drawWeb(w){
+  var sec=$('webSec'),wc=$('web');sec.hidden=!w||PREVIEW;
+  if(!w){if(webUi){webPad(false);wc.textContent='';webUi=null}return}
+  $('webName').textContent='Web page on the screen: '+w.label;
+  if(!webUi){
+    wc.textContent='';webUi={pad:false,m:null};
+    var r=mk('div','g4',undefined,wc);
+    ibtn('left','Back','',function(){webSend({type:'key',key:'ArrowLeft'})},r).setAttribute('aria-label','Previous on the page');
+    ibtn('right','Next','go',function(){webSend({type:'key',key:'ArrowRight'})},r).setAttribute('aria-label','Next on the page');
+    webUi.mute=ibtn('sound','','',function(){webSend({type:'mute',muted:!webUi.m})},r);
+    ibtn('reset','','',function(){webSend({type:'reload'})},r).setAttribute('aria-label','Reload the page');
+    var r2=mk('div','g4 gap',undefined,wc);
+    ibtn('up','','',function(){webSend({type:'wheel',x:0.5,y:0.5,dy:-500})},r2).setAttribute('aria-label','Scroll up');
+    ibtn('down','','',function(){webSend({type:'wheel',x:0.5,y:0.5,dy:500})},r2).setAttribute('aria-label','Scroll down');
+    ibtn('play','','',function(){webSend({type:'media',action:'play'})},r2).setAttribute('aria-label','Play the video on the page');
+    ibtn('pause','','',function(){webSend({type:'media',action:'pause'})},r2).setAttribute('aria-label','Pause the video on the page');
+    webUi.ctl=ibtn('pointer','Control the audience screen','full gap',function(){webPad(!webUi.pad)},wc);webUi.ctl.id='webCtl';
+    var box=mk('div','gap',undefined,wc);box.hidden=true;webUi.box=box;
+    var frame=mk('div',undefined,undefined,box);frame.style.cssText='position:relative;border:2px solid var(--accent,#2a5db0);border-radius:10px;overflow:hidden;background:#000;min-height:80px';
+    var img=mk('img',undefined,undefined,frame);img.alt='The page on the audience screen';img.hidden=true;img.draggable=false;img.id='webImg';
+    img.style.cssText='display:block;width:100%;touch-action:none;user-select:none;-webkit-user-select:none';webUi.img=img;
+    webUi.wait=mk('div','muted','Looking for the page…',frame);webUi.wait.style.cssText='padding:24px;text-align:center';
+    // A tap clicks there; a swipe up or down scrolls the page (a finger moving up scrolls down, as on the phone itself).
+    var down=null;
+    img.onpointerdown=function(e){down={x:e.clientX,y:e.clientY};try{img.setPointerCapture(e.pointerId)}catch(x){}};
+    img.onpointerup=function(e){if(!down)return;var b=img.getBoundingClientRect(),dy=e.clientY-down.y,dx=e.clientX-down.x;
+      var at={x:Math.min(1,Math.max(0,(down.x-b.left)/b.width)),y:Math.min(1,Math.max(0,(down.y-b.top)/b.height))};down=null;
+      if(Math.abs(dy)>24&&Math.abs(dy)>Math.abs(dx))webSend({type:'wheel',x:at.x,y:at.y,dy:Math.max(-1200,Math.min(1200,-dy*3))});
+      else if(Math.abs(dx)>40)webSend({type:'key',key:dx<0?'ArrowRight':'ArrowLeft'});
+      else webSend({type:'click',x:at.x,y:at.y})};
+    img.onpointercancel=function(){down=null};
+    var keys=mk('div','g4 gap',undefined,box);
+    [['Space','Space'],['Enter','Enter'],['PageUp','Page up'],['PageDown','Page down'],['Home','Start'],['End','End'],['Escape','Esc'],['back','Page back']].forEach(function(k){
+      btn(k[1],'',function(){webSend(k[0]==='back'?{type:'back'}:{type:'key',key:k[0]})},keys)});
+    mk('div','muted gap','Tap the picture to click there, swipe up or down to scroll, swipe left or right for the previous or next slide. It all happens on the audience screen, without a mouse pointer showing there.',box);
+  }
+  if(webUi.m!==w.muted){webUi.m=w.muted;var mb=webUi.mute;mb.replaceChild(ic(w.muted?'soundOff':'sound'),mb.firstChild);mb.setAttribute('aria-label',w.muted?'Turn the page sound on':'Mute the page');mb.classList.toggle('warn',w.muted)}
+}
 function drawVideo(v){
   var sec=$('videoSec'),vc=$('video');sec.hidden=!v;
   if(!v){vc.textContent='';vidUi=null;return}
@@ -1423,7 +1476,8 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <main>
 <section data-tab="actions" id="actionsBody">
 <div data-sec="controls"><div class="g2"><button id="prev" class="act g">${I.left}<span>Previous</span></button><button id="next" class="act g">${I.right}<span>Next</span><small id="nextSub"></small></button></div>
-<div id="items" class="g2 gap"></div><div id="nextTxt" class="nx"></div></div>
+<div id="items" class="g2 gap"></div><div id="nextTxt" class="nx"></div>
+<div id="webSec" class="gap" hidden><div class="h">${I.globe}<span id="webName">Web page on the screen</span></div><div class="card" id="web"></div></div></div>
 <div data-sec="screen"><div class="h">${I.screen}Output</div><div id="ctl" class="g3"></div></div>
 <div data-sec="video"><div id="videoSec" hidden><div class="h">${I.screen}Video on the screen</div><div class="card" id="video"></div></div></div>
 <div id="zoomBox" data-sec="zoom"><div class="h">${I.zoomIn}Zoom</div><div class="zrow"><button id="zOut" aria-label="Zoom out">${I.zoomOut}</button><button id="zReset" aria-label="Reset zoom">${I.reset}<b id="zLabel">100%</b></button><button id="zIn" aria-label="Zoom in">${I.zoomIn}</button></div><div id="zPad" class="g4 gap" hidden><button id="zL" aria-label="Move left">${I.left}</button><button id="zU" aria-label="Move up">${I.up}</button><button id="zD" aria-label="Move down">${I.down}</button><button id="zR" aria-label="Move right">${I.right}</button></div></div>

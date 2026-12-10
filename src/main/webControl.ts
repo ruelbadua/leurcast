@@ -5,6 +5,8 @@ import { KEY_INFO, mediaScript, muteScript, type WebControlCommand, type WebCont
 interface Rect { x: number; y: number; width: number; height: number }
 const FIND = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height } })()`
 
+const FOCUS = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (f && document.activeElement !== f) f.focus(); return true })()`
+
 async function frameRect(wc: WebContents): Promise<Rect | null> {
   try {
     const r = (await wc.executeJavaScript(FIND, true)) as Rect | null
@@ -43,6 +45,9 @@ async function inputOn(win: BrowserWindow, c: WebControlCommand): Promise<boolea
   }
   if (c.type === 'key') {
     if (!(await frameRect(wc))) return false
+    // Round 86: keys go to the focused page, and nothing has focused the web page until someone clicks in it, so a first Next
+    // (from the phone, or under Live) was lost. Focus moves into the page first; this does not bring the window forward.
+    await wc.executeJavaScript(FOCUS, true).catch(() => undefined)
     const k = KEY_INFO[c.key]
     const base = { key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk }
     await cdp(wc, 'Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...base, ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}) })
@@ -62,12 +67,40 @@ async function inputOn(win: BrowserWindow, c: WebControlCommand): Promise<boolea
   return true
 }
 
+/**
+ * Round 86: whether the live web page's sound is off. The operator and the phone remote both control the same page, so the answer is
+ * kept here, for the page it was given for (a new page starts with sound on, and so does a reloaded one, whose frames lose the mute),
+ * and every change is announced, so the operator's button and the phone's show the same thing.
+ */
+export class WebMute {
+  private state: { url: string; on: boolean } | null = null
+  private listeners = new Set<(muted: boolean) => void>()
+  mutedFor(url: string | null): boolean { return !!url && this.state?.url === url && this.state.on }
+  /** Called after a control reached the page. */
+  note(c: WebControlCommand, url: string | null): void {
+    if (!url || (c.type !== 'mute' && c.type !== 'reload')) return
+    const on = c.type === 'mute' ? c.muted : false
+    const was = this.mutedFor(url)
+    this.state = { url, on }
+    if (was !== on) for (const l of this.listeners) l(on)
+  }
+  onChange(l: (muted: boolean) => void): () => void { this.listeners.add(l); return () => this.listeners.delete(l) }
+}
+export const webMute = new WebMute()
+
 /** Sends one control to the live web page on every audience screen that shows it. */
 export async function controlWeb(wins: BrowserWindow[], c: WebControlCommand): Promise<WebControlResult> {
   if (!wins.length) return { ok: false, message: 'Open the audience screen first: the controls act on the page the audience sees.' }
   let any = false
   for (const w of wins) { try { if (await inputOn(w, c)) any = true } catch { /* that window could not take it */ } }
   return any ? { ok: true } : { ok: false, message: 'No web page is live right now. Put a web content slide live first.' }
+}
+
+/** Round 86: one control from the operator window or a phone; the sound state is kept for both (see WebMute). */
+export async function controlLiveWeb(wins: BrowserWindow[], c: WebControlCommand, url: string | null): Promise<WebControlResult> {
+  const r = await controlWeb(wins, c)
+  if (r.ok) webMute.note(c, url)
+  return r
 }
 
 /** A picture of the live web page as the audience sees it, for the operator's control panel. */
@@ -111,4 +144,16 @@ export async function setOperatorWebSound(win: BrowserWindow | null, on: boolean
   operatorMuted = !on
   if (!win || win.isDestroyed()) return
   for (const f of pageFrames(win.webContents)) await f.executeJavaScript(muteScript(operatorMuted)).catch(() => undefined)
+}
+
+/**
+ * Round 86: the picture for phones' control pads. Several phones may ask at once; one capture of the audience window serves every
+ * request within a quarter of a second, so phones never add captures beyond about four a second.
+ */
+let phonePic: { at: number; jpg: Promise<Buffer | null> } | null = null
+export function phoneWebPicture(snap: () => Promise<WebSnapshot | null>, now = Date.now()): Promise<Buffer | null> {
+  if (phonePic && now - phonePic.at < 250) return phonePic.jpg
+  const jpg = snap().then((s) => (s ? Buffer.from(s.image.slice(s.image.indexOf(',') + 1), 'base64') : null), () => null)
+  phonePic = { at: now, jpg }
+  return jpg
 }

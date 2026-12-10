@@ -618,7 +618,7 @@ function adapterNote(info: NetworkInfo, url: string): string | undefined {
  * time allowed CueDeck on private networks only (or was closed, which blocks it): phones then cannot connect at all. This reads
  * CueDeck's firewall rules and fixes them with one click. Shows nothing away from Windows.
  */
-function FirewallCheck() {
+export function FirewallCheck({ onFixed }: { onFixed?: () => void } = {}) {
   const [r, setR] = useState<FirewallReport | null>(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
@@ -628,7 +628,7 @@ function FirewallCheck() {
   const bad = r.status === 'blocked' || r.status === 'noRule'
   const allow = async (): Promise<void> => {
     setBusy(true); setMsg(null)
-    try { const n = await window.api.network.allowFirewall(); setR(n); setMsg(n.status === 'ok' || n.status === 'off' ? 'Done: phones can connect now.' : null) } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+    try { const n = await window.api.network.allowFirewall(); setR(n); const fixed = n.status === 'ok' || n.status === 'off'; setMsg(fixed ? 'Done: phones can connect now.' : null); if (fixed) onFixed?.() } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <div data-firewall={r.status} className={`flex flex-col gap-1.5 rounded-sm border p-2 text-xs ${bad ? 'border-warn text-warn' : 'border-line text-muted'}`}>

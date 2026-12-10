@@ -24,7 +24,14 @@ export function WebControls() {
       setMsg(r.ok ? null : r.message ?? 'That did not reach the page.')
     } catch (e) { setMsg((e as Error).message) }
   }, [])
-  useEffect(() => { setMuted(false) }, [web?.text])
+  // Round 86: the sound state lives in CueDeck itself, so a phone that mutes the page changes this button too.
+  useEffect(() => {
+    setMuted(false)
+    let gone = false
+    void window.api.web.muted?.().then((m) => { if (!gone) setMuted(m) }, () => undefined)
+    const off = window.api.web.onMuted?.((m) => setMuted(m))
+    return () => { gone = true; off?.() }
+  }, [web?.text])
   if (!web || live.black) return null
   return (
     <section aria-label="Web page controls" className="flex flex-col gap-2 rounded-xl border border-line bg-panel p-2">

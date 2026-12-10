@@ -17,6 +17,7 @@ import { APP_ICON_PNG, NOSLEEP_MP4 } from './web/keepAwake'
 import { commandFromPath, controlKeyFrom, controlStatus, doSegments, KeyGuard, MAX_CONTROL_LIVE_CLIENTS, parseControlMessage } from '../shared/controlApi'
 import type { Duplex } from 'node:stream'
 import { acceptKey, ControlSocket } from './controlSocket'
+import { parseWebControl, type WebControlCommand, type WebControlResult } from '../shared/webControl'
 
 export interface MediaFile { path: string; mime: string }
 
@@ -51,6 +52,9 @@ export interface WebServerDeps {
   usersAllowed?(): boolean
   bible?: PhoneBible
   snapshot?(): Promise<Buffer | null>
+  /** Round 86: Control the audience screen from a phone: a control for the live web page, and a picture of that page. */
+  web?(c: WebControlCommand): Promise<WebControlResult>
+  webSnapshot?(): Promise<Buffer | null>
 }
 
 /** What a phone may read of the Bible: everything is read only, and a passage is limited to what one request can show. */
@@ -468,6 +472,30 @@ export class WebServer {
       const jpg = await this.snapshot()
       if (!jpg) { res.writeHead(204, this.baseHeaders()); return void res.end() }
       res.writeHead(200, this.baseHeaders({ 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length }))
+      return void res.end(jpg)
+    }
+    // Round 86: Control the audience screen (a live web page such as Canva or Google Slides), as the operator can under Live.
+    // The same validated commands, sent to the audience window as real input. Anyone who may change slides may do this.
+    if (path === '/api/web' && method === 'POST') {
+      if (!net.remoteEnabled || !this.deps.web) return this.fail(res, 404, 'Not found.')
+      const a = this.access(req)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'slides')) return this.fail(res, 403, 'Your access does not include changing slides. Ask the operator.')
+      let body: unknown
+      try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
+      const c = parseWebControl(body)
+      if (!c) return this.fail(res, 400, 'That control is not allowed.')
+      try { return this.json(res, 200, await this.deps.web(c)) } catch { return this.json(res, 200, { ok: false, message: 'That did not reach the page.' }) }
+    }
+    if (path === '/api/web.jpg' && method === 'GET') {
+      // The picture for the phone's control pad; an <img> sends no header, so the token may come in the address.
+      if (!net.remoteEnabled || !this.deps.webSnapshot) return this.fail(res, 404, 'Not found.')
+      const a = this.access(req) ?? this.accessFor((url.searchParams.get('t') ?? '').slice(0, 200))
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'slides')) return this.fail(res, 403, 'Your access does not include changing slides.')
+      const jpg = await this.deps.webSnapshot().catch(() => null)
+      if (!jpg) { res.writeHead(204, this.baseHeaders()); return void res.end() }
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length, 'Cache-Control': 'no-store' }))
       return void res.end(jpg)
     }
     if (path.startsWith('/api/bible') && method === 'GET') {

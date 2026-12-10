@@ -180,6 +180,7 @@ export interface RemoteState {
   obs?: ObsState // round 59: OBS's scenes, Studio Mode, CueDeck's source, stream and recording, when CueDeck is linked to OBS
   quickShown?: QuickOnScreen // round 74
   video?: RemoteVideo | null // round 71: the video on the audience screen, for the phone's play/pause/stop
+  web?: import('./webControl').RemoteWeb | null // round 86: the web page live on the audience screen, for the phone's web controls
 }
 
 export interface RemoteStateInput {

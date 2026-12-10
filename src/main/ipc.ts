@@ -88,8 +88,9 @@ import type { LiveEngine } from './liveEngine'
 import type { SettingsStore } from './settings'
 import type { WindowManager } from './windows'
 import { systemFonts } from './systemFonts'
-import { controlWeb, setOperatorWebSound, snapshotWeb } from './webControl'
-import { parseWebControl } from '@shared/webControl'
+import { controlLiveWeb, setOperatorWebSound, snapshotWeb, webMute } from './webControl'
+import { liveWebUrl, parseWebControl } from '@shared/webControl'
+import { computeView } from '@shared/liveReducer'
 
 export function registerIpc(
   engine: LiveEngine, settings: SettingsStore, windows: WindowManager, db: SqlDb, ctx: {
@@ -131,8 +132,10 @@ export function registerIpc(
     operatorOnly(e)
     const c = parseWebControl(raw)
     if (!c) throw new Error('Invalid web page control.')
-    return controlWeb(windows.outputWindows(), c)
+    return controlLiveWeb(windows.outputWindows(), c, liveWebUrl(computeView(engine.output())))
   })
+  // Round 86: the live page's sound state, shared with the phone remote (it can mute the page too).
+  ipcMain.handle('web:muted', () => webMute.mutedFor(liveWebUrl(computeView(engine.output()))))
   ipcMain.handle('web:snapshot', async (e, width: unknown) => { operatorOnly(e); return snapshotWeb(windows.outputWindows(), width === 1600 ? 1600 : 960) })
   ipcMain.handle('web:previewSound', async (e, on: unknown) => { operatorOnly(e); await setOperatorWebSound(windows.getOperator(), on === true) })
   ipcMain.handle('live:dispatch', (e, raw: unknown) => {

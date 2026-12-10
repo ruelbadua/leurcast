@@ -71,6 +71,9 @@ import { promises as dnsPromises } from 'dns'
 import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
 import { remoteVideo } from '@shared/remote'
+import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMute } from './webControl'
+import { liveWebUrl } from '@shared/webControl'
+import { computeView } from '@shared/liveReducer'
 import { routeAddress } from './lanRoute'
 import { LicenseManager, registerLicense } from './license'
 import { DEFAULT_UPDATES } from '@shared/updates'
@@ -409,8 +412,16 @@ app.whenReady().then(async () => {
     bible: phoneBible(db),
     // Round 85: no capture of the audience window while it plays a video (a capture there makes the video stutter).
     snapshot: () => (remoteVideo(media.get()) ? Promise.resolve(null) : windows.snapshot(640, 70)),
+    // Round 86: Control the audience screen from the phone: the same controls as the operator's, on the audience window itself.
+    web: {
+      control: (c) => controlLiveWeb(windows.outputWindows(), c, liveWebUrl(computeView(engine.output()))),
+      snapshot: () => phoneWebPicture(() => snapshotWeb(windows.outputWindows(), 960)),
+      muted: (url) => webMute.mutedFor(url)
+    },
     log: (level, message, e) => log(level, message, e)
   })
+  // Round 86: the page's sound button follows a phone's mute (and the phone follows the operator's, through its state).
+  webMute.onChange((muted) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('web:mutedChanged', muted) })
   licenseChanged = () => { void network.apply() }
   settings.onChange((key) => {
     if (key === 'network' || key === 'outputKey' || key === 'controlKey') void network.apply()

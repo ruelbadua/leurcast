@@ -74,3 +74,9 @@ export function firewallMessage(r: FirewallReport): string {
     default: return r.error ? `The Windows Firewall check did not work (${r.error}).` : 'This computer does not seem to be on a network right now.'
   }
 }
+
+/**
+ * Round 86: true when phones cannot get through on the network in use now, so CueDeck says so by itself (a card on the operator
+ * window) instead of waiting for someone to open Remote. A check that could not run says nothing.
+ */
+export const firewallBlocksPhones = (r: FirewallReport | null | undefined): boolean => !!r && r.supported && (r.status === 'blocked' || r.status === 'noRule')

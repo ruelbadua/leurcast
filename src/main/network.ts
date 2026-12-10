@@ -25,6 +25,7 @@ import { quickMessage, type QuickRequest } from '@shared/chat'
 import type { ChatService } from './chatService'
 import { RemoteAuth } from './remoteAuth'
 import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
+import { liveWebUrl, remoteWebOf, type WebControlCommand, type WebControlResult } from '@shared/webControl'
 import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
 
 /**
@@ -72,6 +73,12 @@ export interface NetworkDeps {
   bible?: PhoneBible
   /** A small JPEG of what the audience screen shows now, or null when it is not open. */
   snapshot?(): Promise<Buffer | null>
+  /**
+   * Round 86: the web page live on the audience screen, controlled from a phone exactly as from the operator window: `control` sends
+   * real clicks, keys and scrolling to the audience window, `snapshot` is a JPEG of the page as the audience sees it, `muted` is the
+   * shared sound state (see webControl.ts WebMute).
+   */
+  web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean }
   interfaces(): Ifaces
   /** Round 85: the address of the adapter this computer uses for its router (lanRoute.ts); phones are most likely on that one. */
   routeAddress?(): Promise<string | null>
@@ -132,6 +139,8 @@ export class NetworkManager {
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
       bible: d.bible,
       snapshot: d.snapshot ? () => d.snapshot!() : undefined,
+      web: d.web ? (c) => d.web!.control(c) : undefined,
+      webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
       auth: this.auth
     })
   }
@@ -157,7 +166,14 @@ export class NetworkManager {
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
     const vmix = this.d.vmix?.state()
     const obs = this.d.obs?.state()
-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
+  }
+
+  /** Round 86: the web page on the audience screen (what the audience sees, so not the operator's rehearsal), for the phone. */
+  private liveWeb(): RemoteState['web'] {
+    if (!this.d.web) return null
+    const url = liveWebUrl(computeView(this.d.live.output()))
+    return remoteWebOf(url, this.d.web.muted(url))
   }
 
   /** Signs out the phones of people whose code changed, who were removed, or who were turned off. */

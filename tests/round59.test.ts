@@ -144,6 +144,21 @@ describe('Round 59: talking to a stand-in OBS', () => {
     await expect(link!.run({ action: 'startStreaming' })).rejects.toThrow(/already streaming/)
   })
 
+  it('a status read asked for during another read waits for a fresh one (Round 84: Start stream showed off on a slow computer)', async () => {
+    srv = await startObsStandIn({ password: 'pw' })
+    makeLink({}, 'pw')
+    link!.apply()
+    await until(() => link!.state().connected)
+    for (let i = 0; i < 20; i++) {
+      const going = link!.refresh() // a read in progress (as the timer or an OBS event starts one)
+      srv.obs.streaming = !srv.obs.streaming // OBS changes while it is being read
+      const want = srv.obs.streaming
+      const st = await link!.refresh() // before: returned at once with the read from before the change
+      expect(st.streaming).toBe(want)
+      await going
+    }
+  })
+
   it('uses Studio Mode’s preview and transition', async () => {
     srv = await startObsStandIn({ studioMode: true })
     makeLink({})

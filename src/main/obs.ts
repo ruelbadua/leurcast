@@ -141,7 +141,8 @@ export class ObsLink {
   private poller: ReturnType<typeof setInterval> | null = null
   private retry: ReturnType<typeof setTimeout> | null = null
   private connecting: Promise<void> | null = null
-  private busy = false
+  private reading: Promise<void> | null = null // the read of OBS's status in progress
+  private queued: Promise<void> | null = null // one more read, after it: OBS changed (or an action ran) while it was being read
   private lastJson = ''
   private lastErrorLogged = ''
   private generation = 0
@@ -247,28 +248,34 @@ export class ObsLink {
   }
 
   private eventTimer: ReturnType<typeof setTimeout> | null = null
-  private again = false
   /** Reads OBS shortly after an event (one read for a burst of events). */
   private soon(): void {
     if (this.eventTimer) return
     this.eventTimer = setTimeout(() => { this.eventTimer = null; void this.poll() }, this.d.eventDelayMs ?? 60)
   }
 
-  private async poll(): Promise<void> {
-    const session = this.session
-    if (!session || session.closed) return
-    if (this.busy) { this.again = true; return } // read once more when this read ends: OBS changed while it was being read
-    this.busy = true
-    try {
-      this.status = await this.read(session)
-      this.error = null
-      this.publish()
-    } catch (e) {
-      if (!session.closed) this.fail((e as Error).message)
-    } finally {
-      this.busy = false
-      if (this.again) { this.again = false; void this.poll() }
+  /**
+   * Reads OBS's status. A call made while a read is in progress waits for one more read that starts after it, so a caller always
+   * gets a status read after its call (an action's result: before, a read already in progress was returned, from before the action,
+   * which on a slower computer showed the stream as off just after Start stream). A burst of calls shares that one extra read.
+   */
+  private poll(): Promise<void> {
+    if (this.reading) {
+      this.queued ??= this.reading.then(() => { this.queued = null; return this.poll() })
+      return this.queued
     }
+    const session = this.session
+    if (!session || session.closed) return Promise.resolve()
+    this.reading = (async () => {
+      try {
+        this.status = await this.read(session)
+        this.error = null
+        this.publish()
+      } catch (e) {
+        if (!session.closed) this.fail((e as Error).message)
+      }
+    })().finally(() => { this.reading = null })
+    return this.reading
   }
 
   /** Reads the status now (after an action, so the buttons light up at once). */

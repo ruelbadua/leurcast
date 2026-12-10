@@ -125,8 +125,9 @@ describe('the phone’s live screen and thumbnails over the network', () => {
   })
   it('media and video posters open with a phone token', async () => {
     expect((await fetch(`${base}/media/7`)).status).toBe(404)
+    // Round 85: a phone asking for the video itself gets its poster too (streaming videos to phones made the room's video stutter).
     const v = await fetch(`${base}/media/7?t=${token}`)
-    expect(v.headers.get('content-type')).toBe('video/mp4')
+    expect(v.headers.get('content-type')).toBe('image/jpeg')
     const p = await fetch(`${base}/media/7?t=${token}&thumb=1`)
     expect(p.headers.get('content-type')).toBe('image/jpeg')
     expect(await p.text()).toBe('JPEG')

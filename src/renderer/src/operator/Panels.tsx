@@ -89,9 +89,11 @@ export function Modal({ title, children, width = 460, onClose }: { title: string
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onClose, setDialog])
+  // Round 85: no backdrop blur behind dialogs. A blur over the whole window is redrawn whenever anything under it moves
+  // (the LIVE pulse while a video plays), and on this PC that cost the audience screen about 60% of its video frames.
   // Drawn at the top of the page (a portal), so a dialog opened from inside another dialog sits over it instead of inside its box.
   return createPortal((
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4 backdrop-blur-xs" style={{ animation: 'backdrop-in .15s ease both' }}
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" style={{ animation: 'backdrop-in .15s ease both' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
       {/* The header stays put and the content scrolls, so a long dialog is never cut off on a small window. */}
       <div ref={box} role="dialog" aria-modal="true" aria-label={title} style={{ width, animation: 'dialog-in .18s ease both' }}

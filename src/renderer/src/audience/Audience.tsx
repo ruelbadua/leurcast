@@ -292,7 +292,7 @@ export function Audience({ second = false }: { second?: boolean }) {
       : <KeyGraphics {...keyProps} w={w} h={h} matte={shown === 'key'} />)
     : shown === 'words'
       ? <WordsOnly frame={frame} w={w} h={h} scale={settings.output2.wordsScale} altColor={settings.secondLanguage?.color ?? '#ffe08a'} />
-      : <OutputView frame={frame} camera={camera} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={live.cut} zoom={live.zoom}
+      : <OutputView frame={frame} camera={camera} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={live.cut} zoom={live.zoom} covered={mediaKind === 'video'}
           watermark={shown === 'mirror' ? settings.watermark : undefined} creditScale={settings.ccli?.creditScale} altStyle={settings.secondLanguage}
           foreground={<>{fg}{shown === 'mirror' && <TimedOverlay overlay={overlay} settings={settings} w={w} h={h} />}</>} />
   const stage = <Stage w={w} h={h}>{picture}</Stage>

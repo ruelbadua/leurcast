@@ -44,7 +44,7 @@ export function ConfirmHost() {
   if (!ask) return null
   const Icon = ask.danger ? AlertTriangle : HelpCircle
   return (
-    <div className="fixed inset-0 z-70 grid place-items-center bg-black/55 p-4 backdrop-blur-xs" style={{ animation: 'backdrop-in .15s ease both' }}
+    <div className="fixed inset-0 z-70 grid place-items-center bg-black/55 p-4" style={{ animation: 'backdrop-in .15s ease both' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) done(false) }}>
       <div ref={box} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-detail"
         style={{ animation: 'dialog-in .18s cubic-bezier(.2,.8,.3,1) both' }}

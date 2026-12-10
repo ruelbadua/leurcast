@@ -70,6 +70,8 @@ import { Splash } from './splash'
 import { promises as dnsPromises } from 'dns'
 import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
+import { remoteVideo } from '@shared/remote'
+import { routeAddress } from './lanRoute'
 import { LicenseManager, registerLicense } from './license'
 import { DEFAULT_UPDATES } from '@shared/updates'
 import { profileTarget, smokeTarget } from '@shared/smokeTest'
@@ -403,8 +405,10 @@ app.whenReady().then(async () => {
       op.webContents.send('remote:command', cmd)
     },
     interfaces: () => networkInterfaces() as never,
+    routeAddress: () => routeAddress(),
     bible: phoneBible(db),
-    snapshot: () => windows.snapshot(640, 70),
+    // Round 85: no capture of the audience window while it plays a video (a capture there makes the video stutter).
+    snapshot: () => (remoteVideo(media.get()) ? Promise.resolve(null) : windows.snapshot(640, 70)),
     log: (level, message, e) => log(level, message, e)
   })
   licenseChanged = () => { void network.apply() }

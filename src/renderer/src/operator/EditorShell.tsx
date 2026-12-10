@@ -16,7 +16,7 @@ export function EditorShell({ title, icon, onClose, children, footer, subtitle, 
     return () => window.removeEventListener('keydown', esc)
   }, [onClose])
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/65 p-4 backdrop-blur-xs">
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/65 p-4">
       <div className="flex min-h-0 w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-line bg-base shadow-pop">
         <header className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3">
           <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-raised text-preview">{icon}</span>

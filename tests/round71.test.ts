@@ -56,7 +56,7 @@ describe('Round 71: a poster picture for a video that has none', () => {
     const idx = src('src/main/index.ts')
     expect(idx).toContain('return posters.get(id).then(')
     expect(idx).toContain("mediaRepo.setThumbnail(db, id, `thumbs/${name}`)")
-    expect(src('src/main/webServer.ts')).toContain('const file = await this.deps.media(')
+    expect(src('src/main/webServer.ts')).toMatch(/(const|let) file = await this\.deps\.media\(/)
   })
 })
 

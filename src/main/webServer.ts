@@ -62,7 +62,7 @@ export interface PhoneBible {
   search(version: string, query: string): { reference: string; text: string }[]
 }
 
-export interface WebServerStatus { running: boolean; host: string; port: number; error: string | null }
+export interface WebServerStatus { running: boolean; host: string; port: number; error: string | null; busy?: boolean /* round 85: the port is taken or reserved */ }
 
 const MAX_BODY = 4096
 const MAX_SSE_CLIENTS = 20
@@ -108,7 +108,7 @@ export class WebServer {
     server.maxConnections = 256 // Round 52: a backstop against one device opening sockets without end (live streams have their own cap)
     return new Promise((resolve) => {
       server.once('error', (e: NodeJS.ErrnoException) => {
-        this.status = { running: false, host, port, error: e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Choose another port.` : e.code === 'EACCES' ? `Not allowed to use port ${port}.` : `The web server could not start (${e.code ?? e.message}).` }
+        this.status = { running: false, host, port, busy: e.code === 'EADDRINUSE' || e.code === 'EACCES', error: e.code === 'EADDRINUSE' ? `Port ${port} is already in use. Choose another port.` : e.code === 'EACCES' ? `Not allowed to use port ${port}.` : `The web server could not start (${e.code ?? e.message}).` }
         resolve(this.status)
       })
       server.listen(port, host, () => {
@@ -610,8 +610,14 @@ export class WebServer {
     }
     const mm = /^\/media\/(\d{1,12})$/.exec(path)
     if (mm && method !== 'POST') {
-      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
-      const file = await this.deps.media(Number(mm[1]), url.searchParams.get('thumb') === '1')
+      const keyed = this.keyOk(url)
+      if (!keyed && !this.phoneOk(url)) return this.fail(res, 404, 'Not found.')
+      const thumb = url.searchParams.get('thumb') === '1'
+      let file = await this.deps.media(Number(mm[1]), thumb)
+      // Round 85: a phone (signed in with its token, not the browser-source key) gets a video's poster, never the video itself.
+      // Streaming whole videos to phones over Wi-Fi came out of the process that also feeds the audience screen its video, and
+      // made the room's video stutter while a phone was connected. OBS, vMix and the stream page (key=) still get the video.
+      if (file && !keyed && !thumb && file.mime.startsWith('video/')) file = await this.deps.media(Number(mm[1]), true)
       if (!file) return this.fail(res, 404, 'Not found.')
       let size: number
       try { size = statSync(file.path).size } catch { return this.fail(res, 404, 'Not found.') }

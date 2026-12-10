@@ -182,7 +182,10 @@ var parseRich=${parseRich.toString()};
 var startChromaKey=${startChromaKey.toString()};
 var q=new URLSearchParams(location.search), key=q.get('key')||'', tok=q.get('t')||'';
 // A phone's live screen signs in with the phone's own token (t=) instead of the browser-source key, and never opens a camera.
-var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=!!tok, THUMB=false;
+// Round 85: it also never streams a video file from this computer. Over Wi-Fi the phone pulled whole videos through CueDeck and
+// kept seeking to stay in step, and that work came out of the same process that feeds the audience screen its video, so the room's
+// video stuttered whenever a phone was connected. A phone shows each video's poster picture instead (its remote has the play bar).
+var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=!!tok, THUMB=phone;
 var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
 var transparent=q.get('bg')==='transparent'||mode==='lyrics';
 var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
@@ -197,7 +200,13 @@ ${SLIDE_JS}
 function syncMedia(m){
   // The full-screen video the operator plays from the media bar. Muted: browser sources carry no sound.
   if(transparent||!m){
-    if(fgVid){fgVid.pause();fgVid.removeAttribute('src');fgVid.load();fgEl.textContent='';fgVid=null;fgId=null}
+    if(fgVid){fgVid.pause();fgVid.removeAttribute('src');fgVid.load();fgVid=null}
+    if(fgId!==null){fgEl.textContent='';fgId=null}
+    return;
+  }
+  if(phone){
+    // Round 85: a phone's live screen shows the video's poster, not the video (see THUMB above).
+    if(fgId!==m.assetId){fgEl.textContent='';var pi=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);pi.alt='';pi.onerror=function(){pi.style.visibility='hidden'};pi.src=thumbUrl(m.assetId);fgId=m.assetId}
     return;
   }
   if(!fgVid||fgId!==m.assetId){
@@ -897,9 +906,10 @@ function show(t){
   window.scrollTo(0,0);
 }
 
-// ---- The pinned audience screen (round 41). Normally CueDeck's own output page in a frame: videos and motion loops move smoothly
-// and stay in step, because the page follows the computer as OBS does. A web page or a camera cannot be drawn there, so for those
-// (and while the frame cannot be used) a small picture of the real screen comes every half second instead.
+// ---- The pinned audience screen (round 41). Normally CueDeck's own output page in a frame, drawn on the phone from the slide data.
+// A web page or a camera cannot be drawn there, so for those (and while the frame cannot be used) a small picture of the real
+// screen comes every half second instead. Round 85: a video shows as its poster picture in both cases, so a phone never makes the
+// computer stream video files or capture the audience window while the room's video plays.
 var small=false;try{small=localStorage.getItem('cd-small')==='1'}catch(e){}
 var snapMode=true;
 function setSmall(v){small=v;try{localStorage.setItem('cd-small',v?'1':'0')}catch(e){}$('dock').classList.toggle('small',v);var b=$('shrink');b.textContent='';b.appendChild(ic(v?'down':'up'));b.setAttribute('aria-expanded',v?'false':'true');b.setAttribute('aria-label',v?'Show the screen picture':'Hide the screen picture');syncScreen()}

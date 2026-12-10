@@ -24,18 +24,19 @@ import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
 import type { ChatService } from './chatService'
 import { RemoteAuth } from './remoteAuth'
+import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
 import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
 
-/** IPv4 addresses that other devices on the same network can reach. */
-export function lanAddresses(ifaces: Record<string, { address: string; family: string | number; internal: boolean }[] | undefined>): string[] {
-  const out: string[] = []
-  for (const list of Object.values(ifaces)) {
-    for (const i of list ?? []) {
-      if ((i.family === 'IPv4' || i.family === 4) && !i.internal && !i.address.startsWith('169.254.')) out.push(i.address)
-    }
-  }
-  return [...new Set(out)]
+/**
+ * IPv4 addresses that other devices on the same network can reach, best first (round 85: the Wi-Fi or Ethernet adapter the
+ * computer uses for its router before virtual-machine and VPN adapters; see shared/lanRank).
+ */
+export function lanAddresses(ifaces: Ifaces, routeAddress?: string | null): string[] {
+  return rankLanAddresses(ifaces, routeAddress).map((a) => a.address)
 }
+
+/** Round 85: when the chosen port is taken (or reserved by Windows), the next free one of these is used instead. */
+export const PORT_TRIES = 10
 
 export interface NetworkDeps {
   /** Round 47: remote users with their own access codes need Pro; the shared PIN always works. */
@@ -71,7 +72,9 @@ export interface NetworkDeps {
   bible?: PhoneBible
   /** A small JPEG of what the audience screen shows now, or null when it is not open. */
   snapshot?(): Promise<Buffer | null>
-  interfaces(): Parameters<typeof lanAddresses>[0]
+  interfaces(): Ifaces
+  /** Round 85: the address of the adapter this computer uses for its router (lanRoute.ts); phones are most likely on that one. */
+  routeAddress?(): Promise<string | null>
   log?: (level: 'info' | 'warn' | 'error', message: string, e?: unknown) => void
 }
 
@@ -89,7 +92,10 @@ export type RelayCommand =
  * True when the phone's live screen should be pictures of the real screen rather than the output page: a web page or a camera is
  * on air (the output page shows a placeholder for those), or the test pattern.
  */
-export function needsSnapshot(frame: OutputFrame, camera: CameraSettings | null | undefined): boolean {
+export function needsSnapshot(frame: OutputFrame, camera: CameraSettings | null | undefined, media?: MediaState | null): boolean {
+  // Round 85: never while a video is on the screen. Each picture is a capture of the audience window, and taking two a second
+  // while it plays a video made that video stutter. The phone shows the video's poster and name instead.
+  if (media && remoteVideo(media)) return false
   if (frame.test) return true
   if (camera && camera.screen && camera.screen.layout !== 'off') return true
   return (frame.elements ?? []).some((e) => e.kind === 'web' || e.kind === 'camera' || e.fill?.type === 'camera')
@@ -101,6 +107,7 @@ export class NetworkManager {
   private needs = new Set<string>() // what needs the output page on this computer: 'stream', 'record'
   private last: WebServerStatus = { running: false, host: '127.0.0.1', port: 0, error: null }
   private applying: Promise<void> = Promise.resolve()
+  private wantedPort = -1 // the port in the settings the server was last started for (it may run on the next free one)
 
   constructor(private d: NetworkDeps) {
     this.server = new WebServer({
@@ -150,7 +157,7 @@ export class NetworkManager {
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
     const vmix = this.d.vmix?.state()
     const obs = this.d.obs?.state()
-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
   }
 
   /** Signs out the phones of people whose code changed, who were removed, or who were turned off. */
@@ -223,7 +230,7 @@ export class NetworkManager {
   controlInfo(): ControlInfo {
     const st = this.server.status
     const lan = st.running && st.host === '0.0.0.0'
-    return { on: this.controlOn(), allowed: this.d.controlAllowed?.() ?? false, key: this.d.settings.get('controlKey') ?? '', urls: lan && this.controlOn() ? lanAddresses(this.d.interfaces()).map((a) => `http://${a}:${st.port}/api/v1/`) : [], live: this.server.controlClients }
+    return { on: this.controlOn(), allowed: this.d.controlAllowed?.() ?? false, key: this.d.settings.get('controlKey') ?? '', urls: lan && this.controlOn() ? this.addresses().map((a) => `http://${a}:${st.port}/api/v1/`) : [], live: this.server.controlClients }
   }
 
   /** Creates the output key and PIN the first time they are needed. */
@@ -265,12 +272,21 @@ export class NetworkManager {
     if (needed) this.ensureSecrets() // the stream renderer needs the output key too, even when nothing is exposed to the network
     if (!n.remoteEnabled) this.auth.revokeAll()
     this.syncUsers(n.users ?? [])
-    if (!needed) { await this.server.stop(); this.last = { ...this.server.status }; return }
+    if (!needed) { await this.server.stop(); this.last = { ...this.server.status }; this.wantedPort = -1; return }
     const host = lan ? '0.0.0.0' : '127.0.0.1'
     const cur = this.server.status
-    if (cur.running && cur.host === host && cur.port === n.port) return
-    this.last = await this.server.start(host, n.port)
-    this.d.log?.(this.last.running ? 'info' : 'warn', this.last.running ? `Web server listening on ${host}:${this.last.port}` : (this.last.error ?? 'Web server did not start'))
+    if (cur.running && cur.host === host && this.wantedPort === n.port) return
+    this.wantedPort = n.port
+    // Round 85: on another computer the port may already be taken by another program, or reserved by Windows (Hyper-V, WSL and
+    // Docker reserve ranges of ports). Then the next free port is used rather than leaving the phone remote off.
+    let st = await this.server.start(host, n.port)
+    for (let i = 1; !st.running && st.busy && i <= PORT_TRIES && n.port + i <= 65535; i++) {
+      const next = await this.server.start(host, n.port + i)
+      if (next.running) st = next
+      else if (!next.busy) break
+    }
+    this.last = st
+    this.d.log?.(this.last.running ? 'info' : 'warn', this.last.running ? `Web server listening on ${host}:${this.last.port}${this.last.port !== n.port ? ` (port ${n.port} was taken)` : ''}` : (this.last.error ?? 'Web server did not start'))
   }
 
   /** Where the stream renderer loads the output page from. */
@@ -279,15 +295,30 @@ export class NetworkManager {
   }
   get serverRunning(): boolean { return this.server.status.running }
 
+  private route: string | null = null
+  private routeAt = 0
+  /** Looks the router's adapter up again at most every 10 seconds (Wi-Fi changes, a cable plugged in); never waits for it. */
+  private refreshRoute(): void {
+    if (!this.d.routeAddress || Date.now() - this.routeAt < 10_000) return
+    this.routeAt = Date.now()
+    void this.d.routeAddress().then((a) => { this.route = a }, () => { this.route = null })
+  }
+  /** This computer's addresses on the network, the one phones can most likely reach first. */
+  private addresses(): string[] { this.refreshRoute(); return lanAddresses(this.d.interfaces(), this.route) }
+
   info(): NetworkInfo {
     const n = this.d.settings.get('network')
     const key = this.d.settings.get('outputKey')
-    const addresses = lanAddresses(this.d.interfaces())
+    this.refreshRoute()
+    const ranked = rankLanAddresses(this.d.interfaces(), this.route)
+    const addresses = ranked.map((a) => a.address)
     const st = this.server.status
     const lan = st.running && st.host === '0.0.0.0'
     const urls = (path: string): string[] => (lan ? addresses : []).map((a) => `http://${a}:${st.port}${path}`)
     return {
       running: st.running, error: this.last.error, port: st.running ? st.port : n.port, addresses,
+      adapters: ranked.map(({ address, adapter, virtual }) => ({ address, adapter, virtual })),
+      ...(st.running && st.port !== n.port ? { portNote: `Port ${n.port} is used by another program on this computer (or Windows keeps it for itself), so CueDeck uses port ${st.port} instead. The addresses and QR codes here already have it.` } : {}),
       remoteUrls: n.remoteEnabled ? urls('/') : [],
       outputUrls: n.outputEnabled && key ? urls(`/output?key=${key}`) : [],
       lyricsUrls: n.outputEnabled && key ? urls(`/output?mode=lyrics&plate=1&key=${key}`) : [],

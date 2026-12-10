@@ -456,13 +456,20 @@ function TestPattern({ w, h }: { w: number; h: number }) {
 /** A live camera shown with the slides: where the slides go, the camera itself, and (for "words over the camera") a caption. */
 export interface CameraPlacement { slides: { x: number; y: number; w: number; h: number }; slidesVisible: boolean; slidesOnTop?: boolean; node: ReactNode; caption?: ReactNode }
 
-export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = false, foreground, camera, zoom, watermark, creditScale = 100, altStyle, playMedia = false, motion = true }: {
+export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = false, foreground, camera, zoom, watermark, creditScale = 100, altStyle, playMedia = false, motion = true, covered = false }: {
   frame: OutputFrame; w: number; h: number; fadeMs: number; mode: TransitionType; cut?: boolean; still?: boolean; foreground?: ReactNode; camera?: CameraPlacement
   zoom?: ZoomState; watermark?: WatermarkSettings; creditScale?: number; altStyle?: SecondLanguageSettings
   /** The operator's monitors: play background videos and motion loops while web pages and the camera stay as pictures. */
   playMedia?: boolean
   /** Round 79: whether motion loops move. The screens always; the operator's Live monitor only with moving previews on. */
   motion?: boolean
+  /**
+   * Round 85: a full-screen video covers the slide (it is opaque, black around the picture). The slide under it then rests: it is
+   * not drawn (hidden), so a web page there (Canva, YouTube…), a motion loop or a moving background stops painting and Chromium
+   * slows a hidden web page down, and the screen's effort goes to the video. Nothing is unloaded, so the slide is back at once, as
+   * it was, when the video is taken away. Videos started from the phone or Quick show play over whatever slide is live.
+   */
+  covered?: boolean
 }) {
   const box = camera?.slides ?? { x: 0, y: 0, w: 100, h: 100 }
   const sw = (w * box.w) / 100 // the slides are drawn for their own box, so side by side has the words laid out for the narrower area
@@ -489,7 +496,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
     <div style={{ position: 'relative', width: w, height: h, overflow: 'hidden' }}>
       {/* "Slides in a corner over the camera": the camera first, the small slides drawn over it. */}
       {camera?.slidesOnTop && camera.node}
-      <div style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: camera && !camera.slidesVisible ? 'hidden' : 'visible',
+      <div style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
         ...(camera?.slidesOnTop ? { borderRadius: Math.round(w * 0.008), boxShadow: '0 8px 30px rgba(0,0,0,.55)' } : {}),
         // Live zoom: only the slide is magnified. Messages, the logo and the camera stay where they are.
         ...(zoom && zoom.scale > 1 ? { transform: `scale(${zoom.scale})`, transformOrigin: `${zoom.x}% ${zoom.y}%` } : {}) }}>

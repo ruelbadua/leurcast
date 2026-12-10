@@ -129,6 +129,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 85**
+105. ~~Bug: videos freeze and drop frames when played from the phone remote.~~ Found by measuring the audience screen: a dialog left open on the operator (on a new computer, the first-service checklist opens by itself) blurred the whole window, and the blur was redrawn all the time under the LIVE pulse while a video played. Audience screen: about 57% of frames dropped with the old build, 1 of 600 now. Dialogs dim without blurring.
+106. ~~The phone downloaded the whole playing video (45 MB for a 45-second clip) and the audience screen was photographed for the phone under a covering video.~~ The phone gets the video’s picture; screen pictures stop while a video covers the screen; the slide under a full-screen video is hidden.
+107. ~~Bug: phone remote unreachable on another computer.~~ The address shown first is the adapter that reaches the network (Wi-Fi/Ethernet, named), ahead of virtual and VPN adapters. The installer adds a Windows Firewall rule for CueDeck on every network type; Remote checks the firewall and offers Let phones through Windows Firewall. A taken port moves to the next free one and Remote says so.
+
 **Round 84**
 101. ~~Bug: the video drops frames (the speed check said 78.6% skipped).~~ Heavy videos (bigger than 1920 × 1080, AV1/VP9/HEVC, 10-bit, above 60 frames a second) get a 1080p H.264 copy on import. Videos already in the library get it from a button in the Media library or the speed check. A video bigger than 1920 × 1080 plays only on the audience screen by default. Not yet measured on the church computer.
 102. ~~Bug: two LIVE items while a video plays.~~ While a video plays, only its own item is LIVE (service order and Up next), and the bottom line names the video.
@@ -179,6 +184,15 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 75**
 74. ~~Hide after for the Quick show lower third.~~ Done (10 s to 5 min, or until hidden).
 75. ~~Take it down during a service.~~ Checked in a playlist (back to the service slide); outside a service it now brings back the slide that was live.
+
+## Next candidates (Round 85 review)
+- On the church computer and the other PC: open Remote and read the first address (adapter name) and the firewall line; scan the QR code and play a video from the phone with a dialog open and closed.
+- Stage tablets still play the video over the network (the phone no longer does); give them the same picture-only choice.
+- Keep phone sign-ins across a CueDeck restart, so a phone does not ask for the PIN again after the computer restarts.
+- Find CueDeck from the phone without the QR code (a short name on the network, mDNS).
+- Pause background videos that a full-screen video covers.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
 
 ## Next candidates (Round 84 review)
 - On the church computer: open the trailer in the Media library and read its line (codec · size · frame rate). If it says heavy, press Make it play smoothly, then run the speed check again and compare the dropped frames (78.6% before).

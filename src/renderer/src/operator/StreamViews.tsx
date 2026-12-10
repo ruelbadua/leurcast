@@ -13,6 +13,7 @@ import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } fr
 import { useControl } from './controlStore'
 import { useOperator } from './store'
 import { phoneQuickSeconds, type NetworkInfo } from '@shared/remote'
+import { firewallMessage, type FirewallReport } from '@shared/firewall'
 import { QUICK_DURATIONS } from '@shared/chat'
 import { confirmAsk } from './confirm'
 import { CONTROL_EXAMPLES, type ControlInfo } from '@shared/controlApi'
@@ -548,12 +549,12 @@ export function QrImage({ text }: { text: string }) {
   )
 }
 
-function CopyRow({ label, url }: { label: string; url: string }) {
+function CopyRow({ label, url, note }: { label: string; url: string; note?: string }) {
   const [done, setDone] = useState(false)
   return (
     <div className="flex items-center gap-2">
       <span className="w-20 shrink-0 text-xs text-muted">{label}</span>
-      <code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1 text-xs text-ink" title={url}>{url}</code>
+      <code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1 text-xs text-ink" title={note ? `${url} · ${note}` : url}>{url}{note && <span className="ml-2 text-muted">{note}</span>}</code>
       <button className={btn} onClick={() => { void navigator.clipboard.writeText(url).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }) }}><Copy size={14} /> {done ? 'Copied' : 'Copy'}</button>
     </div>
   )
@@ -605,6 +606,43 @@ function StageQrCard({ on, info, turnOn }: { on: boolean; info: NetworkInfo | nu
   )
 }
 
+/** Round 85: the adapter's name after an address, and a warning for virtual-machine and VPN adapters. */
+function adapterNote(info: NetworkInfo, url: string): string | undefined {
+  const a = info.adapters?.find((x) => url.includes(`//${x.address}:`))
+  if (!a) return undefined
+  return a.virtual ? `${a.adapter} · virtual or VPN, phones usually cannot use it` : a.adapter
+}
+
+/**
+ * Round 85: Windows Firewall. On another computer the Wi-Fi is often a "public" network, and the question Windows asked the first
+ * time allowed CueDeck on private networks only (or was closed, which blocks it): phones then cannot connect at all. This reads
+ * CueDeck's firewall rules and fixes them with one click. Shows nothing away from Windows.
+ */
+function FirewallCheck() {
+  const [r, setR] = useState<FirewallReport | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const check = (fresh: boolean): void => { void window.api.network.firewall(fresh).then(setR, (e: Error) => setMsg(e.message)) }
+  useEffect(() => { check(false) }, [])
+  if (!r || !r.supported) return null
+  const bad = r.status === 'blocked' || r.status === 'noRule'
+  const allow = async (): Promise<void> => {
+    setBusy(true); setMsg(null)
+    try { const n = await window.api.network.allowFirewall(); setR(n); setMsg(n.status === 'ok' || n.status === 'off' ? 'Done: phones can connect now.' : null) } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <div data-firewall={r.status} className={`flex flex-col gap-1.5 rounded-sm border p-2 text-xs ${bad ? 'border-warn text-warn' : 'border-line text-muted'}`}>
+      <p className="flex items-start gap-1.5">{bad ? <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> : <CheckCircle2 size={14} className="mt-0.5 shrink-0" aria-hidden />}<span>{firewallMessage(r)}</span></p>
+      <div className="flex flex-wrap items-center gap-2">
+        {bad && <button className={btn} disabled={busy} onClick={() => void allow()} data-allow-firewall>{busy ? 'Waiting for Windows…' : 'Let phones through Windows Firewall'}</button>}
+        <button className={btn} disabled={busy} onClick={() => check(true)}><RefreshCw size={14} aria-hidden /> Check again</button>
+      </div>
+      {bad && <p className="text-muted">Windows asks for an administrator’s permission once. Another firewall or antivirus program (Norton, McAfee, Kaspersky…) has its own settings and must allow CueDeck there.</p>}
+      {msg && <p role="status" className="text-ink">{msg}</p>}
+    </div>
+  )
+}
+
 export function NetworkTab() {
   const net = useOperator((s) => s.settings.network)
   const size = useOperator((s) => `${s.settings.outputWidth}×${s.settings.outputHeight}`)
@@ -648,7 +686,8 @@ export function NetworkTab() {
             <QrImage text={info.remoteUrls[0]} />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <p className="text-xs text-muted">Point the phone’s camera at the code, or type the address. Then enter the PIN.</p>
-              {info.remoteUrls.map((u) => <CopyRow key={u} label="Address" url={u} />)}
+              {info.remoteUrls.map((u, i) => <CopyRow key={u} label={i === 0 ? 'Address' : 'Or'} url={u} note={adapterNote(info, u)} />)}
+              {info.remoteUrls.length > 1 && <p className="text-xs text-muted">The code uses the first address: the network this computer uses to reach its router. The others belong to other network adapters (virtual machines, VPNs); use one only if the phone is on that network.</p>}
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted">
@@ -658,9 +697,11 @@ export function NetworkTab() {
             <button className={btn} onClick={async () => { if (await confirmAsk('Make a new PIN? Every phone will have to sign in again.')) void regeneratePin() }}>New PIN</button>
             <span className="ml-auto">{info.sessions} signed in</span>
           </div>
-          <p className="text-xs text-muted">The phone must be on the same Wi-Fi as this computer. If Windows asks whether to allow CueDeck on the network, choose private networks. Anyone on that network who learns the address and PIN can run the screen, so use a network you trust.</p>
+          <FirewallCheck />
+          <p className="text-xs text-muted">The phone must be on the same Wi-Fi as this computer, not on mobile data. Guest Wi-Fi networks often keep their devices apart, so phones on one cannot reach any computer; use the main network then. Anyone on that network who learns the address and PIN can run the screen, so use a network you trust.</p>
         </section>
       )}
+      {info?.portNote && <p className="text-xs text-muted" data-port-note>{info.portNote}</p>}
       {net.remoteEnabled && <RemoteUsersCard remoteUrl={info?.remoteUrls[0] ?? null} />}
 
       <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />

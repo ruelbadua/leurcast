@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import net from 'node:net'
-import { NetworkManager, lanAddresses } from '../src/main/network'
+import { NetworkManager, PORT_TRIES, lanAddresses } from '../src/main/network'
 import { MacroRunner } from '../src/main/macroRunner'
 import { ChatService } from '../src/main/chatService'
 import { initialLive, reduceLive } from '../src/shared/liveReducer'
@@ -94,14 +94,15 @@ describe('network manager', () => {
     await h.m.setStreaming(false)
     expect(h.m.serverRunning).toBe(false)
   })
-  it('a busy port is reported in plain words', async () => {
-    const blocker = net.createServer(); const p = ++port
-    await new Promise<void>((r) => blocker.listen(p, '0.0.0.0', r))
+  it('a busy port is reported in plain words (round 85: when the next free ports are busy too)', async () => {
+    const p = ++port; port += PORT_TRIES
+    const blockers = Array.from({ length: PORT_TRIES + 1 }, () => net.createServer())
+    await Promise.all(blockers.map((b, i) => new Promise<void>((r) => b.listen(p + i, '0.0.0.0', r))))
     const h = make(); enable(h.settings, { remoteEnabled: true, port: p }); h.settings.network = { ...h.settings.network, port: p }
     await h.m.apply()
-    expect(h.m.info().error).toMatch(/already in use/)
+    expect(h.m.info().error).toMatch(new RegExp(`Port ${p} is already in use`))
     expect(h.m.info().running).toBe(false)
-    await new Promise((r) => blocker.close(r))
+    await Promise.all(blockers.map((b) => new Promise((r) => b.close(r))))
   })
   it('changing the port moves the server', async () => {
     const h = make(); enable(h.settings, { remoteEnabled: true })

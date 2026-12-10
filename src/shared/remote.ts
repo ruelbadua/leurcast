@@ -52,7 +52,11 @@ export interface NetworkInfo {
   running: boolean
   error: string | null
   port: number
-  addresses: string[] // this computer's addresses on the local network
+  addresses: string[] // this computer's addresses on the local network, the one phones can most likely reach first (round 85)
+  /** Round 85: each address with its adapter's name; virtual-machine and VPN adapters are marked (phones cannot use them). */
+  adapters?: { address: string; adapter: string; virtual: boolean }[]
+  /** Round 85: set when the chosen port was taken and the server runs on the next free one. */
+  portNote?: string
   remoteUrls: string[]
   outputUrls: string[]
   lyricsUrls: string[]

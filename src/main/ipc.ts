@@ -76,6 +76,7 @@ import type { BibleImportMeta, PresentationListQuery } from '@shared/types'
 import type { Feature } from '@shared/license'
 import { CATEGORIES, CONVERTIBLE, MEDIA_EXTENSIONS, MOTION_EXTENSIONS } from '@shared/media'
 import { convertForLibrary, probeVideo, smoothCopy } from './mediaConvert'
+import { Firewall } from './firewall'
 import { smoothReasons } from '@shared/smoothVideo'
 import { parseMediaCommand, parseMediaReport } from '@shared/mediaReducer'
 import { parseThemeData } from '@shared/themes'
@@ -1120,6 +1121,15 @@ export function registerIpc(
   // Round 52: the Control API (Pro). The key is shown only to the operator window.
   ipcMain.handle('network:control', (e) => { operatorOnly(e); return network.controlInfo() })
   ipcMain.handle('network:regenerateControlKey', async (e) => { operatorOnly(e); network.regenerateControlKey(); await network.apply(); return network.controlInfo() })
+  // Round 85: whether Windows Firewall lets phones in, and the one-click fix (Windows asks for an administrator's permission).
+  const firewall = new Firewall({ exe: process.execPath, port: () => network.info().port })
+  ipcMain.handle('network:firewall', (e, fresh: unknown) => { operatorOnly(e); return firewall.check(fresh === true) })
+  ipcMain.handle('network:allowFirewall', async (e) => {
+    operatorOnly(e)
+    const r = await firewall.allow()
+    log('info', `Windows Firewall rule for phones added (now: ${r.status})`)
+    return r
+  })
 }
 
 function unwrapSong<T>(r: { ok: true; song: T } | { ok: false; error: string }): T {

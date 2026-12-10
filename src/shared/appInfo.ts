@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Phone remote: smooth video and reachable on every computer',
+    items: [
+      'Videos started from the phone stay smooth. A dialog left open on the operator (such as the first-service checklist on a new computer) blurred the whole window, and redrawing that blur while the video played cost the audience screen most of its frames. Dialogs now dim without blurring.',
+      'The phone shows a playing video as its picture instead of downloading the whole file, and the audience screen is no longer photographed for the phone while a video covers it.',
+      'Remote shows the right address first: the Wi-Fi or Ethernet adapter, named, ahead of virtual and VPN adapters (Hyper-V, WSL, VirtualBox, VPNs) that phones cannot reach.',
+      'Windows Firewall: the installer allows CueDeck on every network type, and Remote checks the firewall and offers Let phones through Windows Firewall when something still blocks it.',
+      'When the port is taken by another program, CueDeck uses the next free one and says so in Remote, instead of the remote staying off.'
+    ]
+  },
+  {
     title: 'Smooth videos',
     items: [
       'Heavy videos (4K, AV1, VP9 or HEVC, 10-bit, above 60 frames a second) are kept as a 1080p H.264 copy when you import them, which the graphics card plays easily. Settings › Performance › Make heavy videos play smoothly when importing (on).',

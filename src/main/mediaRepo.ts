@@ -135,3 +135,8 @@ export function setMarkers(db: SqlDb, id: number, markers: MediaMarker[]): void 
   const list = parseMarkers(markers)
   db.prepare('UPDATE media_assets SET markers_json = ? WHERE id = ?').run(list.length ? JSON.stringify(list) : null, id)
 }
+
+/** Round 71: remembers a poster picture made later (thumbs/<id>.jpg), leaving the other details as they are. */
+export function setThumbnail(db: SqlDb, id: number, rel: string): void {
+  touch(db, 'UPDATE media_assets SET thumbnail_path = ? WHERE id = ?', rel, id)
+}

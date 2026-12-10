@@ -12,7 +12,8 @@ import { describeSchedule, isStreamSchedules, MAX_SCHEDULES, nextStart, type Str
 import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } from '@shared/viewerChat'
 import { useControl } from './controlStore'
 import { useOperator } from './store'
-import type { NetworkInfo } from '@shared/remote'
+import { phoneQuickSeconds, type NetworkInfo } from '@shared/remote'
+import { QUICK_DURATIONS } from '@shared/chat'
 import { confirmAsk } from './confirm'
 import { CONTROL_EXAMPLES, type ControlInfo } from '@shared/controlApi'
 import { requireFeature, useCan } from './licenseStore'
@@ -627,6 +628,11 @@ export function NetworkTab() {
           <span>Let the phone remote (and the Control API) start and stop the live stream and recordings<br /><span className="text-xs text-muted">Off by default, so a stray tap cannot put the service online.</span></span></label>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.allowOverlay === true} disabled={!net.remoteEnabled} onChange={(e) => set({ allowOverlay: e.target.checked })} />
           <span>Let the phone remote show announcements on the screens<br /><span className="text-xs text-muted">Off by default. Chat to the operator is always on; this lets a phone also put a short message over the audience or stage screen.</span></span></label>
+        <label className="ml-6 flex items-center gap-2 text-xs text-muted">Announcements from a phone stay for
+          <select aria-label="How long a phone announcement stays" data-phone-quick-seconds className={field} value={phoneQuickSeconds(net)} disabled={!net.remoteEnabled || net.allowOverlay !== true} onChange={(e) => set({ quickSeconds: Number(e.target.value) })}>
+            {QUICK_DURATIONS.map((n) => <option key={n} value={n}>{n >= 60 ? `${n / 60} minute${n === 60 ? '' : 's'}` : `${n} seconds`}</option>)}
+          </select>
+          (To audience and To stage; Full screen stays until the next slide)</label>
         <label className="flex items-center gap-2 text-xs text-muted">Port <DraftInput label="Port" value={String(net.port)} className={`${field} w-24`} onCommit={(v) => { const n = Number(v); if (Number.isInteger(n)) set({ port: n }) }} /> (1024–65535; change it only if something else uses {net.port})</label>
       </fieldset>
 

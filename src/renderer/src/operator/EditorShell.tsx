@@ -71,3 +71,19 @@ export function ColorInput({ label, value, onChange }: { label: string; value: s
     </label>
   )
 }
+
+/**
+ * Round 65: a live countdown's scene turned round the colour wheel (the ring keeps its own two colours). 0 is the design as made.
+ * Round 66: also a photo design's photos, and a brightness beside it (100% is as designed). A rainbow strip under the colour
+ * slider shows where each setting lands.
+ */
+export function SceneHue({ value, bright = 100, photo = false, drawn = false, onChange, onBright }: { value: number; bright?: number; photo?: boolean; drawn?: boolean; onChange: (v: number) => void; onBright?: (v: number) => void }) {
+  return (
+    <div className="flex flex-col gap-1" data-scene-hue>
+      <Slider label={photo ? 'Photo colour' : 'Scene colour'} value={value} min={-180} max={180} step={5} unit="°" onChange={onChange} />
+      <div aria-hidden className="h-1.5 rounded-full" style={{ background: 'linear-gradient(90deg,#00e5ff,#0060ff,#a000ff,#ff00a0,#ff3000,#ffb000,#80ff00,#00ff80,#00e5ff)' }} />
+      {onBright && <div data-scene-bright><Slider label={photo ? 'Photo brightness' : 'Scene brightness'} value={bright} min={40} max={160} step={5} unit="%" onChange={onBright} /></div>}
+      <span className="text-xs text-muted">{drawn ? 'Turns and brightens the whole picture; the digits and the words keep their colours.' : photo ? 'Turns and brightens the photos only; the colours above and the digits stay as they are.' : 'Turns and brightens the background scene; the ring keeps the two colours above.'}</span>
+    </div>
+  )
+}

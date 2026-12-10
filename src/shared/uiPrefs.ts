@@ -43,6 +43,7 @@ export const SCREEN_PARTS = [
   { id: 'properties', label: 'Details of the selected item', group: 'Right column' },
   { id: 'macros', label: 'Macros strip', group: 'Strips under the slides' },
   { id: 'sermon', label: 'Sermon notes strip', group: 'Strips under the slides' },
+  { id: 'quick', label: 'Quick show button (text, photo or video live at once)', group: 'Buttons beside Black screen' },
   { id: 'camera', label: 'Camera button', group: 'Buttons beside Black screen' },
   { id: 'overlays', label: 'Timers, messages and props button', group: 'Buttons beside Black screen' },
   { id: 'chat', label: 'Phone chat button', group: 'Buttons beside Black screen' },

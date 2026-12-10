@@ -288,7 +288,7 @@ describe('media library', () => {
     expect([ok.width, ok.height, ok.durationMs, ok.hasThumbnail]).toEqual([1920, 1080, 61234, true])
     await access(join(dirs.thumbs, `${asset.id}.jpg`))
     const bad = await saveMeta(db, dirs, asset.id, { width: null, height: null, durationMs: null, thumbnail: null, probeError: 'Unsupported codec' })
-    expect([bad.probeError, bad.hasThumbnail]).toEqual(['Unsupported codec', false])
+    expect([bad.probeError, bad.hasThumbnail]).toEqual(['Unsupported codec', true]) // Round 78: a poster made earlier is kept
     await expect_rejects(() => saveMeta(db, dirs, asset.id, { width: 1, height: 1, durationMs: 1, thumbnail: 'data:text/html;base64,AAAA', probeError: null }))
     await cleanup()
   })

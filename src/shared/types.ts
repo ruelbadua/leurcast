@@ -195,7 +195,7 @@ export interface Settings {
   messages: MessageDef[]
   props: PropDef[]
   bible: BibleSettings
-  videoAutoplay: boolean // a video or audio item starts when you Go Live on it
+  videoAutoplay: boolean // a file picked in the Media library starts at once (Go Live on a video item always starts it, Round 81)
   advanceAfterMedia: boolean // move to the next slide when a video or audio file finishes
   defaultThemeId: number | null // theme applied to newly created songs
   scratchSlides: Slide[] // Phase 1 only; replaced by songs/presentations in Phase 2+
@@ -233,6 +233,11 @@ export interface Settings {
   ducking: import('./ducking').DuckingSettings // background music gets quieter under videos and camera sound
   cameraAudioMuted: boolean // a camera object's own sound is off until the operator turns it on
   livePreviews: boolean // play videos and motion loops in the operator's previews and slide cards (off = still pictures, lighter)
+  /** Round 77: the playing video on the stage display and the operator's Live monitor. 'auto': plays, and turns to a still picture
+   *  when the audience screen struggles; 'always': always plays; 'still': only the audience screens play it. Older settings: 'auto'. */
+  videoCopies?: 'auto' | 'always' | 'still'
+  /** Round 84: heavy videos (bigger than 1920 × 1080, not H.264, 10-bit, above 60 frames a second) get a 1080p H.264 copy on import. */
+  smoothVideos?: boolean
   monitorDock: 'rail' | 'top' // where the Preview and Live monitors sit: the right column, or above the slides
   serviceStarts: import('./serviceStart').ServiceStarts // each service's start time (service id → "HH:MM"), for the automatic countdown
   autoCountdown: boolean // start the countdown by itself before a service's start time, and the service clock at it
@@ -240,6 +245,9 @@ export interface Settings {
   countdownDesigns: import('./countdownCustom').CustomCountdownDesign[] // round 58: countdown designs made in the Countdown designer
   screenNames: import('./screenNames').ScreenNames // round 58: the operator's names for the audience, stage and second screens
   vmix: import('./vmix').VmixSettings // round 58: the vMix connection (switching, overlays, stream and recording)
+  autoBackup: import('./autoBackup').AutoBackupSettings // round 69: automatic backups (how often, how many, folder)
+  storageCleanup: import('./storageCleanup').CleanupSettings // round 69: remove unused internal files after 30 days
+  liveCountdowns: 'auto' | 'full' | 'light' // round 65: how hard the premium live countdowns work (light: 30 fps, fewer sparks)
   obs: import('./obs').ObsSettings // round 59: the OBS connection over obs-websocket (scenes, CueDeck's source, stream and recording)
 }
 
@@ -469,6 +477,8 @@ export interface MediaAsset {
 export interface MediaListQuery { query: string; type: MediaType | null; category: MediaCategory | null; trashed: boolean }
 export interface MediaMeta { width: number | null; height: number | null; durationMs: number | null; thumbnail: string | null; probeError: string | null }
 export interface MediaUsage { songs: string[]; themes: string[]; playlists: string[]; total: number }
+/** Round 84: a video's smooth copy: why it was heavy (empty when it already played easily) and the library entry afterwards. */
+export interface MediaSmoothResult { asset: MediaAsset; reasons: string[]; changed: boolean }
 export interface MediaImportResult { added: MediaAsset[]; duplicates: { name: string; existing: string }[]; errors: string[] }
 
 export interface MediaState {
@@ -483,6 +493,10 @@ export interface MediaState {
   durationMs: number
   status: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
   error: string | null
+  // Round 77: how the audience screen copes. `heavy`: it dropped many frames two seconds in a row while playing this file, so the
+  // stage display and the operator's monitors show a still picture instead of decoding more copies (until the file is stopped or changed).
+  dropRate?: number
+  heavy?: boolean
 }
 export type MediaCommand =
   | { type: 'load'; asset: MediaRef; autoplay: boolean }
@@ -491,7 +505,7 @@ export type MediaCommand =
   | { type: 'volume'; value: number }
   | { type: 'mute'; muted: boolean }
   | { type: 'loop'; loop: boolean }
-export interface MediaReport { positionMs: number; durationMs: number; status: MediaState['status']; error: string | null }
+export interface MediaReport { positionMs: number; durationMs: number; status: MediaState['status']; error: string | null; dropRate?: number } // Round 77: share of frames the audience screen dropped in the last second (0–1)
 
 export interface ThemeData { background: string; media: BackgroundMedia | null; format: TextFormat }
 export interface Theme { id: number; name: string; category: string; builtin: boolean; data: ThemeData; updatedAt: string }
@@ -726,4 +740,12 @@ export interface StageFeed {
 }
 
 /** Where sound goes. '' = the computer's default output. Labels are kept to show the choice when the device is unplugged. */
-export interface AudioOutputSettings { media: string; mediaLabel: string; music: string; musicLabel: string }
+export interface AudioOutputSettings {
+  media: string; mediaLabel: string // videos on the screen (and, unless set apart, audio files and the camera)
+  music: string; musicLabel: string // background music (the Audio panel)
+  /** Round 67: their own outputs. Missing or '@videos' = same as videos (shared/audioRoutes). */
+  audio?: string; audioLabel?: string
+  camera?: string; cameraLabel?: string
+  /** Round 67: the operator's preview sound ('' or missing = the default output). */
+  preview?: string; previewLabel?: string
+}

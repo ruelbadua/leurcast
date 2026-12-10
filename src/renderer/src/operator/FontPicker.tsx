@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Plus, Search } from 'lucide-react'
+import { AddFontDialog } from './AddFontDialog'
 import { isFontName, LATIN_FONTS, SCRIPT_FONTS } from '@shared/format'
 
 /** The fonts installed on this computer, read once (Local Font Access). Empty where the system does not offer the list. */
@@ -34,6 +35,7 @@ export function FontPicker({ value, onChange, label = 'Font', className = '' }: 
   const list = useRef<HTMLUListElement>(null)
   const { fonts, state, load } = useInstalled()
   const [added, setAdded] = useState<string[]>([])
+  const [adding, setAdding] = useState(false)
   useEffect(() => {
     if (!open) return
     void window.api.fonts?.list().then((l) => setAdded([...new Set((l ?? []).map((f) => f.family))])).catch(() => undefined)
@@ -50,7 +52,7 @@ export function FontPicker({ value, onChange, label = 'Font', className = '' }: 
     const all: Entry[] = [
       ...LATIN_FONTS.map((name) => ({ name, group: 'Recommended' })),
       ...SCRIPT_FONTS.map((f) => ({ name: f.name, note: f.scripts, group: 'Other scripts' })),
-      ...added.filter((f) => !builtIn.has(f)).map((name) => ({ name, group: 'Added for imported presentations' })),
+      ...added.filter((f) => !builtIn.has(f)).map((name) => ({ name, group: 'Added to CueDeck' })),
       ...fonts.filter((f) => !builtIn.has(f) && !added.includes(f)).map((name) => ({ name, group: 'Installed on this computer' })),
       ...(!builtIn.has(value) && !fonts.includes(value) && !added.includes(value) && value ? [{ name: value, group: 'In use' }] : [])
     ]
@@ -96,8 +98,12 @@ export function FontPicker({ value, onChange, label = 'Font', className = '' }: 
             {entries.length === 0 && <li className="px-3 py-4 text-center text-xs text-muted">No font matches “{q}”.</li>}
             {state === 'loading' && <li className="px-3 py-2 text-xs text-muted">Reading the fonts on this computer…</li>}
           </ul>
+          <button type="button" data-add-font-file onClick={() => { setOpen(false); setAdding(true) }} className="flex items-center gap-2 border-t border-line px-3 py-2 text-left text-xs text-muted hover:bg-raised hover:text-ink">
+            <Plus size={13} aria-hidden /> Add a font file…
+          </button>
         </div>
       )}
+      {adding && <AddFontDialog onClose={() => setAdding(false)} onAdded={(f) => { setAdding(false); onChange(f) }} />}
     </div>
   )
 }

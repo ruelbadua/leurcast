@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, CheckCircle2, Cpu, Eye, EyeOff, Gauge, HardDrive, L
 import { PROFILE_INFO, profileEffects, recommendations, suggestedProfile, type PerfProfile, type RecAction } from '@shared/performance'
 import { DEFAULT_UI, SCREEN_PARTS, type ScreenPart, type StripId } from '@shared/uiPrefs'
 import { usePerf } from './perfStore'
+import { SpeedCheckCard } from './SpeedCheck'
 import { Card, Page, Row, Toggle } from './settingsUi'
 import { updateUi, useUi } from './uiPrefs'
 import { useOperator } from './store'
@@ -66,6 +67,7 @@ export function PerformancePage() {
         <Gauge2 label="Memory" icon={MemoryStick} value={last ? (last.memUsedMB / 1024).toFixed(1) : '–'} unit={last ? `of ${(last.memTotalMB / 1024).toFixed(0)} GB` : 'GB'} pct={last ? (100 * last.memUsedMB) / last.memTotalMB : 0} series={samples.map((s) => (100 * s.memUsedMB) / s.memTotalMB)} />
         <Gauge2 label="App memory" icon={HardDrive} value={last ? String(last.appMemMB) : '–'} unit="MB" pct={last ? Math.min(100, (100 * last.appMemMB) / Math.max(1, last.memTotalMB)) * 4 : 0} series={samples.map((s) => Math.min(100, (400 * s.appMemMB) / Math.max(1, s.memTotalMB)))} />
       </div>
+      <SpeedCheckCard />
       <Card title="Advice for this computer">
         <ul className="flex flex-col gap-2">
           {recs.map((r) => (
@@ -88,8 +90,19 @@ export function PerformancePage() {
             </button>
           ))}
         </div>
-        <Row label="Play videos and motion loops in previews" hint="Slide cards and monitors move like the audience screen. Off: still pictures, much lighter.">
+        <Row label="Play videos and motion loops in previews" hint="The Preview and Live monitors, and the slide card being previewed or pointed at, move like the audience screen. Off (recommended, the Balanced and Light profiles): still pictures, so the computer spends its effort on the audience screen.">
           <Toggle on={settings.livePreviews !== false} label="Play videos and motion loops in previews" onChange={(v) => void saveSetting('livePreviews', v)} />
+        </Row>
+        <Row label="The playing video on the stage display and the Live monitor" hint="The audience screens always play it. Each extra copy costs the computer as much as the audience screen itself; a still picture with the time left costs nothing.">
+          <select aria-label="The playing video on the stage display and the Live monitor" data-video-copies className="rounded-lg border border-line bg-base px-2 py-1 text-sm text-ink"
+            value={settings.videoCopies ?? 'auto'} onChange={(e) => void saveSetting('videoCopies', e.target.value as 'auto' | 'always' | 'still')}>
+            <option value="auto">Play it; a still picture if the audience screen struggles (recommended)</option>
+            <option value="still">Still picture with the time left</option>
+            <option value="always">Always play it</option>
+          </select>
+        </Row>
+        <Row label="Make heavy videos play smoothly when importing" hint="A video bigger than 1920 × 1080 (4K), not H.264 (AV1, VP9, HEVC), 10-bit, or above 60 frames a second is often decoded by the processor and drops frames. On: CueDeck keeps a 1080p H.264 MP4 of it instead, which the graphics card plays easily. The file on your computer is not changed. Needs ffmpeg.">
+          <Toggle on={settings.smoothVideos !== false} label="Make heavy videos play smoothly when importing" onChange={(v) => void saveSetting('smoothVideos', v)} />
         </Row>
         <Row label="Reduce window animations" hint="Sidebars, pop-ups and highlights change at once instead of gliding.">
           <Toggle on={perf.reduceMotion} label="Reduce window animations" onChange={(v) => setPerf({ reduceMotion: v })} />

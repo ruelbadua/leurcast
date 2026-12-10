@@ -1,3 +1,4 @@
+import { videoOnAir as isVideoOnAir } from '@shared/mediaReducer'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { StageQuickSwitch } from './StageQuickSwitch'
 import type { PagerPlace, PagerPos } from '@shared/uiPrefs'
@@ -5,6 +6,8 @@ import { updateUi, useUi } from './uiPrefs'
 import { create } from 'zustand'
 import { Captions, CaptionsOff, ChevronLeft, ChevronRight, EyeOff, GripHorizontal, PanelRightClose, PanelRightOpen, Radio } from 'lucide-react'
 import { useRail } from './layoutStore'
+import { useAudioOutput } from '../lib/audioOutput'
+import { soundSink } from '@shared/audioRoutes'
 import { computeView } from '@shared/liveReducer'
 import type { MediaState, Slide } from '@shared/types'
 import { mediaUrl, OutputView, SlideFrame, Stage } from '../components/OutputView'
@@ -17,6 +20,8 @@ import { useT } from './useT'
 import { WebControls } from './WebControls'
 import { useCameraPlacement } from '../components/CameraLayer'
 import { lyricsOf } from '@shared/browserOutput'
+import { VideoStill } from '../components/VideoStill'
+import { followStep, videoCopyStill } from '@shared/mediaFollow'
 
 /** The slide the Preview monitor shows: the selected slide, or the theme being edited, or the picked media file. */
 export function usePreviewSlide(): Slide | undefined {
@@ -43,20 +48,49 @@ export const usePreviewSound = create<{ on: boolean; set: (on: boolean) => void 
   set: (on) => { try { localStorage.setItem('shepherd.previewSound', on ? '1' : '0') } catch { /* not remembered */ } set({ on }) }
 }))
 
-/** `sound`: let this preview be heard. Ignored while the audience screen plays the same file (its sound is already in the room). */
-export function VideoPreview({ assetId, follow, fit = 'contain', className = '', sound = false }: { assetId: number; follow?: MediaState | null; fit?: 'contain' | 'cover'; className?: string; sound?: boolean }) {
+/**
+ * `sound`: let this preview be heard. Ignored while the audience screen plays the same file (its sound is already in the room).
+ * Round 77: while the audience screen plays this file, only the Live monitor (`primary`) plays a copy; slide cards, the item page and
+ * the Preview monitor show its still picture and the time left. Five copies of one video (audience, stage, card, Preview, Live) made
+ * it judder on every screen of a slower computer. The Live monitor also turns to a still picture when `still` says so (Settings ›
+ * Performance, or the audience screen struggling).
+ */
+export function VideoPreview(props: { assetId: number; follow?: MediaState | null; fit?: 'contain' | 'cover'; className?: string; sound?: boolean; primary?: boolean; still?: boolean }) {
+  const { assetId, follow } = props
+  const following = !!follow && follow.asset?.id === assetId
+  if (following && (!props.primary || props.still)) {
+    return <div className={props.className} style={{ position: 'relative', width: '100%', height: '100%' }}><VideoStill assetId={assetId} title={follow!.asset?.title} positionMs={follow!.positionMs} durationMs={follow!.durationMs} scale={1.6} /></div>
+  }
+  return <PlayingPreview {...props} />
+}
+
+function PlayingPreview({ assetId, follow, fit = 'contain', className = '', sound = false }: { assetId: number; follow?: MediaState | null; fit?: 'contain' | 'cover'; className?: string; sound?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null)
+  const lastJump = useRef(0)
   const following = !!follow && follow.asset?.id === assetId
   const audible = sound && !following
   useEffect(() => { if (ref.current) ref.current.muted = !audible }, [audible])
+  // Round 67: the preview sound goes to its own output (headphones on the operator's desk), set in Settings › Audio.
+  const previewSink = useOperator((s) => soundSink(s.settings.audioOutput, 'preview'))
+  useAudioOutput(ref, previewSink, undefined, [assetId])
   useEffect(() => {
     const el = ref.current
     if (!el) return
     if (!following) { el.loop = true; void el.play().catch(() => undefined); return }
     el.loop = follow!.loop
-    // Keep within half a second of the audience screen; nudging more often than that would make the preview stutter.
+    // Round 77: follow the audience screen gently, like the stage display (shared/mediaFollow.ts). Jumping at every 0.6 s
+    // difference made the preview itself stand still on a slower computer.
     const target = follow!.positionMs / 1000
-    if (Number.isFinite(target) && Math.abs(el.currentTime - target) > 0.6) el.currentTime = target
+    if (follow!.playing && follow!.status === 'playing' && Number.isFinite(target) && target > 0) {
+      const now = Date.now()
+      const step = followStep({ curSec: el.currentTime, wantSec: target, durationSec: Number.isFinite(el.duration) ? el.duration : 0, loop: el.loop, busy: el.seeking || el.readyState < 2, now, lastJumpAt: lastJump.current })
+      if (step.seekTo !== undefined) { lastJump.current = now; el.currentTime = step.seekTo }
+      if (el.playbackRate !== step.rate) el.playbackRate = step.rate
+    } else {
+      if (el.playbackRate !== 1) el.playbackRate = 1
+      // Paused or moved by the operator: show the same frame as the audience screen.
+      if (Number.isFinite(target) && Math.abs(el.currentTime - target) > 0.6 && !el.seeking) el.currentTime = target
+    }
     if (follow!.playing && follow!.status !== 'ended') void el.play().catch(() => undefined)
     else el.pause()
   }, [following, follow?.playing, follow?.positionMs, follow?.loop, follow?.status]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -78,7 +112,7 @@ export function PreviewMonitor() {
         {video && play
           ? <div style={{ width: w, height: h }}><VideoPreview assetId={video.id} follow={playback} sound={previewSound} /></div>
           : <SlideFrame text={selected?.text ?? ''} background={selected?.background ?? '#000000'} format={selected?.format} media={selected?.media ?? null} elements={selected?.elements} w={w} h={h}
-              alt={settings.secondLanguage.show ? selected?.alt : undefined} altStyle={settings.secondLanguage} play={play} motion still={!play} />}
+              alt={settings.secondLanguage.show ? selected?.alt : undefined} altStyle={settings.secondLanguage} play={play} motion={play} still={!play} />}
       </Stage>
     </div>
   )
@@ -113,9 +147,13 @@ export function LiveMonitor() {
   const camera = useCameraPlacement(settings.camera, settings.camera.preview !== false, w, h, lyricsOf(computeView(live)))
   // The operator window never decodes video: it shows the video's still frame and a label while the audience screen plays it.
   const videoOnAir = playback.asset?.kind === 'video' ? playback.asset : null
+  const videoAsset = useMedia((s) => (videoOnAir ? s.library.find((x) => x.id === videoOnAir.id) ?? null : null))
   const play = settings.livePreviews !== false
-  const monitorVideo = videoOnAir && play ? (
-    <div style={{ position: 'absolute', inset: 0 }}><VideoPreview assetId={videoOnAir.id} follow={playback} /></div>
+  // Round 83: the playing video on the Live monitor follows its own setting (Settings › Performance › The playing video on the
+  // stage display and the Live monitor: "auto" plays it and turns to a still when the audience screen struggles), not "moving
+  // previews", which also animates every slide card.
+  const monitorVideo = videoOnAir && (play || settings.videoCopies !== 'still') ? (
+    <div style={{ position: 'absolute', inset: 0 }}><VideoPreview assetId={videoOnAir.id} follow={playback} primary still={videoCopyStill(settings.videoCopies, playback, videoAsset)} /></div>
   ) : videoOnAir ? (
     <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'grid', placeItems: 'center' }}>
       <img src={mediaUrl('thumb', videoOnAir.id)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
@@ -139,7 +177,7 @@ export function LiveMonitor() {
     void window.api.live.dispatch({ type: 'zoom', scale: live.zoom.scale, x: Math.round(nx), y: Math.round(ny) })
   }
   const panEnd = () => { drag.current = null }
-  const onAir = !!live.current || live.black || !!live.frozen
+  const onAir = !!live.current || live.black || !!live.frozen || !!videoOnAir
   // A web page on air is shown as the audience screen really shows it (a second copy here would play out of step).
   const webOnAir = !!live.current?.elements?.some((e) => e.kind === 'web') && !live.black && audienceOpen
   return (
@@ -147,7 +185,7 @@ export function LiveMonitor() {
       onPointerDown={panStart} onPointerMove={panMove} onPointerUp={panEnd} onPointerCancel={panEnd} title={live.zoom.scale > 1 ? 'Drag to choose the part of the slide that shows' : undefined}>
       <Stage w={w} h={h}>
         <OutputView frame={computeView(live)} camera={camera} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={live.cut} zoom={live.zoom} watermark={settings.watermark}
-          creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={!play || webOnAir} playMedia={play}
+          creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={!play || webOnAir} playMedia={play} motion={play}
           foreground={<>{monitorVideo}{webOnAir && <AudienceMirror />}<OverlayLayer overlay={overlay} settings={settings} w={w} h={h} now={now} /></>} />
       </Stage>
     </div>
@@ -179,7 +217,8 @@ export function FoldRailButton() {
 export function FoldedRail() {
   const toggle = useRail((s) => s.toggle)
   const live = useOperator((s) => s.live)
-  const onAir = !!live.current || live.black || !!live.frozen
+  const video = useMedia((s) => isVideoOnAir(s.playback))
+  const onAir = !!live.current || live.black || !!live.frozen || video
   const label = live.rehearsal ? 'Rehearsal' : onAir ? 'Live' : 'Nothing live'
   return (
     <button onClick={toggle} aria-label={`Show the right column (${label})`} title="Show Live, Up next and the properties"
@@ -196,7 +235,8 @@ export function MonitorDock() {
   const t = useT()
   const hiddenParts = useUi().hidden
   const { live } = useOperator()
-  const onAir = !!live.current || live.black || !!live.frozen
+  const videoLive = useMedia((s) => isVideoOnAir(s.playback))
+  const onAir = !!live.current || live.black || !!live.frozen || videoLive
   return (
     <section aria-label="Live" className="flex shrink-0 flex-col gap-2.5 border-b border-line p-3">
       <div className="flex items-center gap-2">

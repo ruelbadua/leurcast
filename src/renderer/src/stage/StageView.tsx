@@ -10,6 +10,8 @@ import type { LiveState, MediaState, OverlayState, Settings, StageElement, Stage
 import { clockText, timerText } from '../components/OverlayLayer'
 import { CountdownView } from '../components/CountdownView'
 import { Foreground } from '../audience/Audience'
+import { VideoStill } from '../components/VideoStill'
+import { videoCopyStill } from '@shared/mediaFollow'
 
 /** Text that shrinks until it fits its box, so long lyrics never overflow and short ones stay as large as the layout allows. */
 function FitText({ text, maxPx, color, bold, align, boxKey, grow = false }: { text: string; maxPx: number; color: string; bold: boolean; align: StageElement['align']; boxKey: string; grow?: boolean }) {
@@ -48,7 +50,7 @@ function FitText({ text, maxPx, color, bold, align, boxKey, grow = false }: { te
  * It shows the live lyrics even when the audience text is cleared, plus what is next, timers, the clock and stage messages.
  */
 export function StageView({ feed, layout, overlay, settings, now, width, height, media, live }: {
-  feed: StageFeed; layout: StageLayout; overlay: OverlayState; settings: Pick<Settings, 'timers' | 'countdown'> & Partial<Pick<Settings, 'outputWidth' | 'outputHeight' | 'countdownDesigns'>>; now: number; width: number; height: number; media?: Pick<MediaState, 'asset' | 'positionMs' | 'durationMs' | 'status'> | MediaState | null
+  feed: StageFeed; layout: StageLayout; overlay: OverlayState; settings: Pick<Settings, 'timers' | 'countdown'> & Partial<Pick<Settings, 'outputWidth' | 'outputHeight' | 'countdownDesigns' | 'videoCopies'>>; now: number; width: number; height: number; media?: Pick<MediaState, 'asset' | 'positionMs' | 'durationMs' | 'status'> | MediaState | null
   /** What the audience sees, for "Live screen" boxes (the stage window has it; previews while editing a layout do not). */
   live?: LiveState | null
 }) {
@@ -56,6 +58,11 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
   const base = height / 13
   const msgs = activeMessages(overlay, now).filter((m) => m.def.target !== 'audience')
   const status = statusText(feed)
+  // Round 77: a still picture of the playing video instead of another copy, when chosen or when the audience screen struggles.
+  const stillVideo = videoCopyStill(settings.videoCopies, media && 'heavy' in media ? media : null)
+  const playingVideo = (h: number): ReactNode => media && 'playing' in media && media.asset
+    ? (stillVideo ? <VideoStill assetId={media.asset.id} title={media.asset.title} positionMs={media.positionMs} durationMs={media.durationMs} scale={Math.max(0.6, h / 1080 * 1.6)} /> : <Foreground state={media} black={false} follower />)
+    : null
   const render = (e: StageElement) => {
     const size = base * (e.fontScale / 100)
     const color = hc ? (e.kind === 'next' || e.kind === 'nextItem' || e.kind === 'notes' ? '#ffd400' : e.kind === 'status' ? '#ff4d4d' : '#ffffff') : e.color
@@ -82,9 +89,9 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
         <div data-stage-media={kind} style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
           <div style={{ width: ow * sc, height: oh * sc, position: 'relative', overflow: 'hidden', background: '#000' }}>
             {kind === 'video' && media && 'playing' in media
-              ? <Foreground state={media} black={false} follower />
+              ? playingVideo(oh * sc)
               : <div style={{ width: ow, height: oh, transform: `scale(${sc})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
-                  <SlideFrame text={f.text} background={f.background} format={f.format} media={f.media ?? null} elements={f.elements} w={ow} h={oh} still={false} play motion />
+                  <SlideFrame text={f.text} background={f.background} format={f.format} media={f.media ?? null} elements={f.elements} w={ow} h={oh} still={false} play motion stillBackdrop />
                 </div>}
           </div>
         </div>
@@ -152,8 +159,8 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
             <div style={{ width: ow * sc, height: oh * sc, position: 'relative', overflow: 'hidden', background: '#000' }}>
               <div style={{ width: ow, height: oh, transform: `scale(${sc})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
                 {/* Round 40: the live screen box plays what the audience sees: web pages, video backgrounds and a playing video item. */}
-                {!f.black && f.text !== undefined && <SlideFrame text={f.text} background={f.background} format={f.format} media={f.media ?? null} elements={f.elements} w={ow} h={oh} still={false} play motion />}
-                {!f.black && stageVisual(f, media) === 'video' && media && 'playing' in media && <div style={{ position: 'absolute', inset: 0, width: ow, height: oh }}><Foreground state={media} black={false} follower /></div>}
+                {!f.black && f.text !== undefined && <SlideFrame text={f.text} background={f.background} format={f.format} media={f.media ?? null} elements={f.elements} w={ow} h={oh} still={false} play motion stillBackdrop />}
+                {!f.black && stageVisual(f, media) === 'video' && media && 'playing' in media && <div style={{ position: 'absolute', inset: 0, width: ow, height: oh }}>{playingVideo(oh)}</div>}
               </div>
             </div>
           </div>

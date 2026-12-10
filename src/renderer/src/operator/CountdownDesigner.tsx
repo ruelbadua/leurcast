@@ -8,12 +8,12 @@ import {
   alignOnScreen, cdWindowLabel, parseTimeLeft, CD_ANIMS, CD_ENTERS, CD_TIMER_FORMATS, clampElementBox, copyDesign, CUSTOM_PREFIX, designFromBuiltin, MAX_CUSTOM_DESIGNS, MAX_ELEMENTS, newDesign, newElement, STARTER_DESIGNS,
   type CdBackground, type CdElement, type CdElementKind, type CustomCountdownDesign
 } from '@shared/countdownCustom'
-import { COUNTDOWN_DESIGNS, countdownDesign, type DesignLook } from '@shared/countdownDesigns'
+import { COUNTDOWN_DESIGNS, DESIGN_GROUPS, countdownDesign, designHasPhoto, designIsScene, type DesignLook } from '@shared/countdownDesigns'
 import { designThumbUrl } from '../components/CountdownDesign'
 import { Stage } from '../components/OutputView'
 import { CustomCountdownView } from '../components/CountdownView'
 import { useNow } from '../components/OverlayLayer'
-import { ColorInput, ed, EditorShell, Slider } from './EditorShell'
+import { ColorInput, ed, EditorShell, SceneHue, Slider } from './EditorShell'
 import { FontPicker } from './FontPicker'
 import { MotionLoopDialog, MotionThumb } from './BackgroundPicker'
 import { requireFeature } from './licenseStore'
@@ -151,23 +151,43 @@ export function CountdownDesigner() {
       if (r) useOperator.getState().setNotice(`Saved “${work.name}” to ${r.location}${r.note ? ` ${r.note}` : ''}`)
     } catch (e) { useOperator.getState().setNotice((e as Error).message) }
   }
+  // Round 63: export several designs in one file; pick them with the boxes next to their names.
+  const [picking, setPicking] = useState<string[] | null>(null)
+  const exportPicked = async (): Promise<void> => {
+    const chosen = designs.filter((d) => picking?.includes(d.id))
+    if (!chosen.length) return
+    try {
+      const r = chosen.length === 1 ? await window.api.countdownFile.export(chosen[0]) : await window.api.countdownFile.exportPack(chosen)
+      if (r) { useOperator.getState().setNotice(`Saved ${chosen.length === 1 ? `“${chosen[0].name}”` : `${chosen.length} designs`} to ${r.location}${r.note ? ` ${r.note}` : ''}`); setPicking(null) }
+    } catch (e) { useOperator.getState().setNotice((e as Error).message) }
+  }
   const importDesign = async (): Promise<void> => {
     try {
-      const r = await window.api.countdownFile.import()
-      if (!r) return
-      const list = useOperator.getState().settings.countdownDesigns ?? []
-      if (list.length >= MAX_CUSTOM_DESIGNS) { useOperator.getState().setNotice(`There can be up to ${MAX_CUSTOM_DESIGNS} countdown designs. Delete one first.`); return }
-      const md = r.motionDesign
-      if (md) {
-        // Round 62: the design's own motion background comes with it (one already here with the same look is reused).
-        const mine = useOperator.getState().settings.motionDesigns ?? []
-        const look = (m: typeof md): string => JSON.stringify({ ...m, id: '', name: '' })
-        const existing = mine.find((m) => look(m) === look(md))
-        if (existing) r.design.background.motion = existing.id
-        else await saveSetting('motionDesigns', [...mine, md])
+      const all = await window.api.countdownFile.import()
+      if (!all || !all.length) return
+      let list = [...(useOperator.getState().settings.countdownDesigns ?? [])]
+      let mine = [...(useOperator.getState().settings.motionDesigns ?? [])]
+      const room = MAX_CUSTOM_DESIGNS - list.length
+      if (room <= 0) { useOperator.getState().setNotice(`There can be up to ${MAX_CUSTOM_DESIGNS} countdown designs. Delete one first.`); return }
+      const take = all.slice(0, room)
+      const notes: string[] = []
+      const look = (m: (typeof mine)[number]): string => JSON.stringify({ ...m, id: '', name: '' })
+      for (const r of take) {
+        const md = r.motionDesign
+        if (md) {
+          // Round 62: the design's own motion background comes with it (one already here with the same look is reused).
+          const existing = mine.find((m) => look(m) === look(md))
+          if (existing) r.design.background.motion = existing.id
+          else mine = [...mine, md]
+        }
+        list = [...list, r.design]
+        notes.push(...r.notes.map((n) => (take.length > 1 ? `“${r.design.name}”: ${n}` : n)))
       }
-      await saveSetting('countdownDesigns', [...list, r.design]); setTarget(r.design.id); setSelId(null)
-      useOperator.getState().setNotice([`Imported “${r.design.name}”.`, ...r.notes].join(' '))
+      if (mine.length !== (useOperator.getState().settings.motionDesigns ?? []).length) await saveSetting('motionDesigns', mine)
+      await saveSetting('countdownDesigns', list); setTarget(take[take.length - 1].design.id); setSelId(null)
+      const head = take.length === 1 ? `Imported “${take[0].design.name}”.` : `Imported ${take.length} designs.`
+      const left = all.length > take.length ? ` ${all.length - take.length} did not fit (up to ${MAX_CUSTOM_DESIGNS} designs).` : ''
+      useOperator.getState().setNotice([head + left, ...notes].join(' '))
     } catch (e) { useOperator.getState().setNotice((e as Error).message) }
   }
   const use = (): void => { if (work) void saveSetting('countdown', { ...settings.countdown, design: `${CUSTOM_PREFIX}${work.id}` }) }
@@ -228,17 +248,27 @@ export function CountdownDesigner() {
         <Section title="My designs" right={<button className={ed.btn} onClick={() => void newOne()} disabled={designs.length >= MAX_CUSTOM_DESIGNS}><Plus size={13} /> New</button>}>
           <ul aria-label="Countdown designs" className="flex flex-col gap-1">
             {designs.map((d) => (
-              <li key={d.id}><button aria-current={d.id === work?.id} onClick={() => { setTarget(d.id); setSelId(null) }}
+              <li key={d.id} className="flex items-center gap-1.5">{picking && <input type="checkbox" aria-label={`Export “${d.name}”`} checked={picking.includes(d.id)} data-pick-design={d.name}
+                onChange={(e) => setPicking((p) => (e.target.checked ? [...(p ?? []), d.id] : (p ?? []).filter((x) => x !== d.id)))} />}<button aria-current={d.id === work?.id} onClick={() => { setTarget(d.id); setSelId(null) }}
                 className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm ${d.id === work?.id ? 'border-preview bg-preview/10 text-ink' : 'border-line bg-raised text-muted hover:text-ink'}`}>
                 <span className="min-w-0 flex-1 truncate">{d.name}</span>{settings.countdown.design === `${CUSTOM_PREFIX}${d.id}` && <span className="rounded-sm bg-ok/15 px-1.5 text-[10px] font-semibold uppercase text-ok">In use</span>}
               </button></li>
             ))}
           </ul>
           {work && <div className="flex gap-1.5"><button className={ed.btn} onClick={() => void newOne(work)}><Copy size={13} /> Duplicate</button><button className={`${ed.btn} hover:border-live`} onClick={() => void deleteDesign()}><Trash2 size={13} /> Delete</button></div>}
-          <div className="flex gap-1.5">
-            {work && <button className={ed.btn} onClick={() => void exportDesign()} title="Save this design as a file to share with another CueDeck" data-export-design><Upload size={13} /> Export</button>}
-            <button className={ed.btn} onClick={() => void importDesign()} disabled={designs.length >= MAX_CUSTOM_DESIGNS} title="Add a design from a file another CueDeck saved" data-import-design><Download size={13} /> Import…</button>
-          </div>
+          {picking ? (
+            <div className="flex flex-wrap gap-1.5" data-picking>
+              <button className={ed.btn} onClick={() => void exportPicked()} disabled={!picking.length} data-export-picked><Upload size={13} /> Export {picking.length || ''} {picking.length === 1 ? 'design' : 'designs'}</button>
+              <button className={ed.btn} onClick={() => setPicking(picking.length === designs.length ? [] : designs.map((d) => d.id))}>{picking.length === designs.length ? 'None' : 'All'}</button>
+              <button className={ed.btn} onClick={() => setPicking(null)}>Cancel</button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {work && <button className={ed.btn} onClick={() => void exportDesign()} title="Save this design as a file to share with another CueDeck" data-export-design><Upload size={13} /> Export</button>}
+              {designs.length > 1 && <button className={ed.btn} onClick={() => setPicking(work ? [work.id] : [])} title="Save several designs in one file" data-export-several><Upload size={13} /> Several…</button>}
+              <button className={ed.btn} onClick={() => void importDesign()} disabled={designs.length >= MAX_CUSTOM_DESIGNS} title="Add designs from a file another CueDeck saved" data-import-design><Download size={13} /> Import…</button>
+            </div>
+          )}
         </Section>
         <Section title="Start from">
           <div className="grid grid-cols-2 gap-1.5">
@@ -252,12 +282,19 @@ export function CountdownDesigner() {
         </Section>
         <Section title="Start from a built-in design">
           <p className="text-[11px] text-muted">Keep its animation and change its colours and words, add your own text boxes, or hide its digits and use a timer box of your own.</p>
-          <div className="grid grid-cols-3 gap-1.5" data-builtin-starters>
-            {COUNTDOWN_DESIGNS.map((d) => (
-              <button key={d.id} onClick={() => fromBuiltin(d.id)} title={`New design from the built-in “${d.name}”`} aria-label={`New design from the built-in ${d.name}`} className="flex flex-col gap-0.5 rounded-lg border border-line bg-raised p-1 text-left text-[10px] text-muted hover:border-muted hover:text-ink">
-                <img src={designThumbUrl(d.id)} alt="" loading="lazy" className="aspect-video w-full rounded bg-black object-cover" />
-                <span className="truncate px-0.5">{d.name}</span>
-              </button>
+          <div className="flex flex-col gap-1.5" data-builtin-starters>
+            {DESIGN_GROUPS.map((g) => (
+              <div key={g.id} className="flex flex-col gap-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">{g.label}</span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {COUNTDOWN_DESIGNS.filter((d) => d.group === g.id).map((d) => (
+                    <button key={d.id} onClick={() => fromBuiltin(d.id)} title={`New design from the built-in “${d.name}”`} aria-label={`New design from the built-in ${d.name}`} className="flex flex-col gap-0.5 rounded-lg border border-line bg-raised p-1 text-left text-[10px] text-muted hover:border-muted hover:text-ink">
+                      <img src={designThumbUrl(d.id)} alt="" loading="lazy" className="aspect-video w-full rounded bg-black object-cover" />
+                      <span className="truncate px-0.5">{d.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </Section>
@@ -340,8 +377,7 @@ export function CountdownDesigner() {
           {el ? <ElementInspector key={el.id} el={el} patch={(p) => patchEl(el.id, p)} remove={() => removeEl(el.id)} dup={() => dupEl(el.id)} up={() => moveLayer(el.id, 1)} down={() => moveLayer(el.id, -1)} /> : (
             <>
               <Section title="Design">
-                <label className={ed.label}>Name<input className={ed.field} key={work.id} defaultValue={work.name} maxLength={60} aria-label="Design name"
-                  onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== work.name) update({ name: v }) }} /></label>
+                <label className={ed.label}>Name<NameField key={work.id} name={work.name} onSave={(v) => update({ name: v })} /></label>
                 <label className={ed.label}>At zero the timer shows<input className={ed.field} value={work.endText} maxLength={100} onChange={(e) => update({ endText: e.target.value })} aria-label="Words at zero" /></label>
                 <p className="text-[11px] text-muted">When the countdown is set to keep counting past zero (overtime), the timer shows the time over instead.</p>
               </Section>
@@ -499,7 +535,7 @@ function ElementInspector({ el, patch, remove, dup, up, down }: { el: CdElement;
 function BuiltinBackground({ bg, set }: { bg: CdBackground; set: (p: Partial<CdBackground>) => void }) {
   const d = countdownDesign(bg.builtin)
   const look: DesignLook = bg.look ?? {}
-  const setLook = (p: DesignLook): void => { const n = { ...look, ...p }; set({ look: n.colors || n.words ? n : undefined }) }
+  const setLook = (p: DesignLook): void => { const n = { ...look, ...p }; set({ look: n.colors || n.words || n.hue || n.bright ? n : undefined }) }
   return (
     <div className="flex flex-col gap-2" data-builtin-bg>
       <div role="radiogroup" aria-label="Built-in design" className="grid grid-cols-3 gap-1">
@@ -514,7 +550,7 @@ function BuiltinBackground({ bg, set }: { bg: CdBackground; set: (p: Partial<CdB
       {d && (
         <>
           <div className="flex items-center"><span className="text-xs text-muted">Its colours</span>
-            {look.colors && <button className={`${ed.btn} ml-auto`} onClick={() => setLook({ colors: undefined })}><RotateCcw size={12} aria-hidden /> Original</button>}
+            {(look.colors || !!look.hue || !!look.bright) && <button className={`${ed.btn} ml-auto`} onClick={() => setLook({ colors: undefined, hue: undefined, bright: undefined })}><RotateCcw size={12} aria-hidden /> Original</button>}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {d.colors.map((c, i) => (
@@ -525,10 +561,11 @@ function BuiltinBackground({ bg, set }: { bg: CdBackground; set: (p: Partial<CdB
               }} />
             ))}
           </div>
+          {(d.live || designHasPhoto(d) || designIsScene(d)) && <SceneHue photo={designHasPhoto(d)} drawn={designIsScene(d)} value={look.hue ?? 0} bright={look.bright ?? 100} onChange={(v) => setLook({ hue: v || undefined })} onBright={(v) => setLook({ bright: v === 100 ? undefined : v })} />}
           {d.words.length > 0 && <span className="text-xs text-muted">Its words (leave one empty to hide it)</span>}
           {d.words.map((w, i) => (
-            <label key={i} className={ed.label}>{w}
-              <input className={ed.field} value={look.words?.[i] ?? w} maxLength={60} aria-label={`Built-in word ${w}`} onChange={(e) => {
+            <label key={i} className={ed.label}>{d.wordLabels?.[i] ?? w}
+              <input className={ed.field} value={look.words?.[i] ?? w} maxLength={60} aria-label={`Built-in word ${d.wordLabels?.[i] ?? w}`} onChange={(e) => {
                 const words = { ...look.words }
                 if (e.target.value === w) delete words[i]; else words[i] = e.target.value
                 setLook({ words: Object.keys(words).length ? words : undefined })
@@ -566,5 +603,20 @@ function TimeWindow({ el, patch }: { el: CdElement; patch: (p: Partial<CdElement
         {err ? <p className="text-[11px] text-live" role="alert">{err}</p> : <p className="text-[11px] text-muted">For example “Grab a coffee” from the start until 2:00, then “Please take your seats” from 2:00. Leave a side empty for the start or zero. Its entrance plays when it appears.</p>}
       </>}
     </div>
+  )
+}
+
+/**
+ * Round 64: the design's name. Typed freely and saved on leaving the field; a rename made elsewhere (the template list, another
+ * window, an import) shows here at once unless the operator is typing in it.
+ */
+function NameField({ name, onSave }: { name: string; onSave: (v: string) => void }) {
+  const [text, setText] = useState(name)
+  const typing = useRef(false)
+  useEffect(() => { if (!typing.current) setText(name) }, [name])
+  return (
+    <input className={ed.field} value={text} maxLength={60} aria-label="Design name" data-design-name
+      onFocus={() => { typing.current = true }} onChange={(e) => setText(e.target.value)}
+      onBlur={() => { typing.current = false; const v = text.trim(); if (v && v !== name) onSave(v); else setText(name) }} />
   )
 }

@@ -1,3 +1,4 @@
+import { fontMime } from '@shared/fonts'
 import type { RemoteDesign } from '../shared/remoteDesign'
 import { randomBytes } from 'node:crypto'
 import { createReadStream, statSync } from 'node:fs'
@@ -7,10 +8,10 @@ import { transitionAnimations } from '../shared/animation'
 import type { BrowserOutput } from '../shared/browserOutput'
 import { parseQuickRequest, type ChatMessage, type QuickRequest } from '../shared/chat'
 import type { PhoneChatResult } from './chatService'
-import { parseRemoteCommand, type NetworkSettings, type RemoteCommand, type RemoteOutline, type RemoteState } from '../shared/remote'
+import { parseRemoteCommand, phoneAskedSeconds, type NetworkSettings, type RemoteCommand, type RemoteOutline, type RemoteState } from '../shared/remote'
 import type { StagePayload } from '../shared/stagePayload'
 import { RemoteAuth, safeEqual } from './remoteAuth'
-import { ALL_PERMISSIONS, commandPermission, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
+import { ALL_PERMISSIONS, commandAllowed, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
 import { appManifest, outputPage, remotePage, stagePage } from './web/pages'
 import { APP_ICON_PNG, NOSLEEP_MP4 } from './web/keepAwake'
 import { commandFromPath, controlKeyFrom, controlStatus, doSegments, KeyGuard, MAX_CONTROL_LIVE_CLIENTS, parseControlMessage } from '../shared/controlApi'
@@ -32,12 +33,15 @@ export interface WebServerDeps {
   output(): BrowserOutput
   stage(): StagePayload
   outline(): RemoteOutline
-  execute(cmd: RemoteCommand): Promise<void>
+  /** `by` names who asked: the person's name (or role) on a phone, or the Control API. */
+  execute(cmd: RemoteCommand, by?: string): Promise<void>
   chatList(since: number): { messages: ChatMessage[]; lastId: number; epoch: number }
   chatPost(client: string, name: unknown, text: unknown): PhoneChatResult
   /** Shows a short announcement over the screens. May throw with a message the phone can show. */
   quick(req: QuickRequest, byPerson?: boolean): void
-  media(id: number, thumb?: boolean): MediaFile | null // thumb: a video's poster picture (phone thumbnails)
+  media(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null> // thumb: a video's poster picture (phone thumbnails)
+  /** Round 69: the media library's photos, for Quick show on the phone. */
+  photos?(): { id: number; name: string; kind?: 'image' | 'video' }[]
   /** Where an added font's file is (the stream and OBS pages load the fonts imported presentations use). */
   fontPath?(file: string): string | null
   /** Round 44: a built-in motion design file (svg-<name>.svg), for slides with one behind them. */
@@ -188,7 +192,7 @@ export class WebServer {
   /** The remote's state as one phone may see it. */
   private phoneState(st: RemoteState, a: RemoteAccess): RemoteState {
     // The page shows only what this person may use; the server checks every command again anyway.
-    return { ...st, access: a, quick: { allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') } }
+    return { ...st, access: a, quick: { ...st.quick, allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') } }
   }
 
   /** Sends each connected phone its state, only when it changed. A phone whose sign-in was taken away is told and let go. */
@@ -319,7 +323,7 @@ export class WebServer {
   private async controlRun(cmd: RemoteCommand | null): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
     if (!cmd) return { ok: false, status: 400, error: 'That command is not allowed.' }
     if ((cmd.type === 'stream' || cmd.type === 'record') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Starting the stream or a recording remotely is turned off in CueDeck → Phone, OBS and vMix.' }
-    try { await this.deps.execute(cmd); return { ok: true } } catch (e) { return { ok: false, status: 409, error: e instanceof Error ? e.message : 'Could not do that.' } }
+    try { await this.deps.execute(cmd, 'The Control API'); return { ok: true } } catch (e) { return { ok: false, status: 409, error: e instanceof Error ? e.message : 'Could not do that.' } }
   }
 
   /** Round 54: a WebSocket to /api/v1/ws, with the Control API key in a header or in ?key= (browsers cannot add headers). */
@@ -507,11 +511,11 @@ export class WebServer {
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const cmd = parseRemoteCommand(body)
       if (!cmd) return this.fail(res, 400, 'That command is not allowed.')
-      if (!WebServer.can(a, commandPermission(cmd))) {
+      if (!commandAllowed(cmd, a.permissions)) {
         if (a.who === null && (cmd.type === 'stream' || cmd.type === 'record')) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in CueDeck → Phone, OBS and vMix.')
         return this.fail(res, 403, 'Your access does not include that. Ask the operator.')
       }
-      try { await this.deps.execute(cmd); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
+      try { await this.deps.execute(cmd, a.name || (a.who === null ? 'A phone with the main PIN' : a.role)); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
     }
 
     if (path === '/api/chat' && method === 'GET') {
@@ -534,6 +538,13 @@ export class WebServer {
       const r = this.deps.chatPost(client, a.who === null ? b.name : a.name, b.text)
       return r.ok ? this.json(res, 200, { ok: true, message: r.message }) : this.fail(res, r.error.startsWith('You are') ? 429 : 400, r.error)
     }
+    if (path === '/api/photos' && method === 'GET') {
+      if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
+      const a = this.access(req)
+      if (!a) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'announce')) return this.fail(res, 403, 'Your access does not include announcements.')
+      return this.json(res, 200, { photos: (this.deps.photos?.() ?? []).slice(0, 120) })
+    }
     if (path === '/api/quick' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       const a = this.access(req)
@@ -543,6 +554,8 @@ export class WebServer {
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const q = parseQuickRequest(body)
       if (!q) return this.fail(res, 400, 'Type the announcement first.')
+      // Round 76: the operator chooses how long a phone announcement stays (Phone, OBS and vMix). Round 77: the phone may pick shorter.
+      if (!q.full) q.seconds = phoneAskedSeconds(q.seconds, net)
       try { this.deps.quick(q, a.who !== null); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
     }
 
@@ -587,18 +600,18 @@ export class WebServer {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
       return void createReadStream(p).on('error', () => res.destroy()).pipe(res)
     }
-    const fm = /^\/fonts\/([a-z0-9-]{1,80}\.woff2)$/.exec(path)
+    const fm = /^\/fonts\/([a-z0-9-]{1,80}\.(?:woff2|woff|ttf|otf))$/.exec(path)
     if (fm && method === 'GET') {
       if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
       const p = this.deps.fontPath?.(fm[1])
       if (!p) return this.fail(res, 404, 'Not found.')
-      res.writeHead(200, { 'Content-Type': 'font/woff2', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
+      res.writeHead(200, { 'Content-Type': fontMime(fm[1]), 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
       return void createReadStream(p).on('error', () => res.destroy()).pipe(res)
     }
     const mm = /^\/media\/(\d{1,12})$/.exec(path)
     if (mm && method !== 'POST') {
       if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
-      const file = this.deps.media(Number(mm[1]), url.searchParams.get('thumb') === '1')
+      const file = await this.deps.media(Number(mm[1]), url.searchParams.get('thumb') === '1')
       if (!file) return this.fail(res, 404, 'Not found.')
       let size: number
       try { size = statSync(file.path).size } catch { return this.fail(res, 404, 'Not found.') }

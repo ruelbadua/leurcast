@@ -1,3 +1,5 @@
+import { videoOnAir } from '@shared/mediaReducer'
+import { useMedia } from './mediaStore'
 import { useRef, useState } from 'react'
 import { useUi } from './uiPrefs'
 import { Plus, Radio, Eye } from 'lucide-react'
@@ -60,9 +62,10 @@ export function Workspace() {
   const pagerMode = mode === 'playlists' || mode === 'presentations' || mode === 'songs' || mode === 'scratch'
   const area = useRef<HTMLDivElement>(null)
   const hiddenParts = useUi().hidden
+  const video = useMedia((s) => videoOnAir(s.playback))
   const showPager = pagerMode && !hiddenParts.includes('pager')
   if (mode === 'bible') return <main className="flex min-h-0 flex-col overflow-hidden"><BibleBody /></main>
-  const onAir = !!live.current || live.black || !!live.frozen
+  const onAir = !!live.current || live.black || !!live.frozen || video
   // With the monitors on top, they shrink with the window's height (never below 110px tall) and stay pinned while the slides scroll.
   const monitor = { width: `min(100%, calc(clamp(110px, 30vh, 380px) * ${w / h}))`, justifySelf: 'center' } as const
   const docked = settings.monitorDock !== 'top'

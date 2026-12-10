@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs'
 import { join } from 'path'
-import { fontFileName, googleCssUrl, isFontFile, isSystemFont, parseGoogleCss, type FontFile } from '@shared/fonts'
+import { createHash } from 'crypto'
+import { fontFileName, googleCssUrl, isFontFile, isSystemFont, parseGoogleCss, sniffFontExt, type FontFile } from '@shared/fonts'
 
 // Google sends woff2 (the smallest files) to current browsers.
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
@@ -23,6 +24,76 @@ export class FontLibrary {
       try { const j = JSON.parse(await fs.readFile(join(this.dir, 'index.json'), 'utf8')) as unknown; this.fonts = Array.isArray(j) ? j.filter(isFontFile) : [] } catch { this.fonts = [] }
     }
     return this.fonts
+  }
+
+  /** Round 63: the faces of a family, with their bytes (for a countdown design file). Only fonts this library holds (Google Fonts). */
+  async faces(family: string): Promise<{ face: FontFile; bytes: Buffer }[]> {
+    const key = family.trim().toLowerCase()
+    const out: { face: FontFile; bytes: Buffer }[] = []
+    // Round 64: an operator's own font travels only when they ticked that its licence allows sharing.
+    for (const f of (await this.list()).filter((x) => x.family.toLowerCase() === key && (!x.own || x.share))) {
+      try { out.push({ face: f, bytes: await fs.readFile(join(this.dir, f.file)) }) } catch { /* a missing file is skipped */ }
+    }
+    return out
+  }
+
+  /**
+   * Round 63: adds font faces carried in a countdown design file. Each must be a woff2 file (checked by its first bytes) of a sane
+   * size; a face already here (same family, weight, style and characters) is skipped. Returns the families that were added.
+   */
+  async addFaces(faces: readonly { family: string; weight: number; style: 'normal' | 'italic'; range: string; bytes: Buffer }[]): Promise<string[]> {
+    const current = await this.list()
+    const added: FontFile[] = []
+    for (const f of faces.slice(0, 40)) {
+      const ext = sniffFontExt(f.bytes)
+      if (!/^[\p{L}\p{N} ._\-&()+]{1,80}$/u.test(f.family) || f.bytes.length < 100 || f.bytes.length > 5_000_000 || !ext) continue
+      const same = (x: FontFile): boolean => x.family.toLowerCase() === f.family.toLowerCase() && x.weight === f.weight && x.style === f.style && x.range === f.range
+      if (current.some(same) || added.some(same)) continue
+      const file = fontFileName(f.family, f.weight, f.style, `cd${createHash('sha1').update(f.range).digest('hex').slice(0, 8)}`, ext)
+      await fs.mkdir(this.dir, { recursive: true })
+      await fs.writeFile(join(this.dir, file), f.bytes)
+      added.push({ family: f.family, weight: f.weight, style: f.style, file, range: f.range })
+    }
+    if (added.length) { this.fonts = [...this.fonts, ...added]; await fs.writeFile(join(this.dir, 'index.json'), JSON.stringify(this.fonts)); this.onChange(this.fonts) }
+    return [...new Set(added.map((f) => f.family))]
+  }
+
+  /**
+   * Round 64: adds a font file the operator chose (woff2, woff, TrueType or OpenType, checked by its first bytes, up to 5 MB) under
+   * the family, weight and style they gave. `share` is their tick that the font's licence allows sharing: only then does it go
+   * inside exported countdown designs. Adding the same face again replaces it.
+   */
+  async addOwn(f: { family: string; weight: number; style: 'normal' | 'italic'; bytes: Buffer; share: boolean }): Promise<FontFile> {
+    const family = f.family.trim()
+    if (!/^[\p{L}\p{N} ._\-&()+]{1,80}$/u.test(family)) throw new Error('Give the font a name of letters, digits and spaces (up to 80).')
+    if (!Number.isInteger(f.weight) || f.weight < 100 || f.weight > 900 || f.weight % 100 !== 0) throw new Error('The weight must be 100 to 900.')
+    if (f.bytes.length > 5_000_000) throw new Error('This font file is larger than 5 MB.')
+    const ext = f.bytes.length >= 100 ? sniffFontExt(f.bytes) : null
+    if (!ext) throw new Error('This is not a font file CueDeck can use (TTF, OTF, WOFF or WOFF2).')
+    const current = await this.list()
+    const same = (x: FontFile): boolean => x.family.toLowerCase() === family.toLowerCase() && x.weight === f.weight && x.style === f.style && x.range === ''
+    const old = current.filter(same)
+    const file = fontFileName(family, f.weight, f.style, `own${createHash('sha1').update(f.bytes).digest('hex').slice(0, 8)}`, ext)
+    await fs.mkdir(this.dir, { recursive: true })
+    await fs.writeFile(join(this.dir, file), f.bytes)
+    for (const o of old) if (o.file !== file) await fs.rm(join(this.dir, o.file), { force: true })
+    const face: FontFile = { family, weight: f.weight, style: f.style, file, range: '', own: true, share: !!f.share }
+    this.fonts = [...current.filter((x) => !same(x)), face]
+    await fs.writeFile(join(this.dir, 'index.json'), JSON.stringify(this.fonts))
+    this.onChange(this.fonts)
+    return face
+  }
+
+  /** Round 64: removes a font the operator added (never the ones fetched for presentations). */
+  async removeOwn(file: string): Promise<boolean> {
+    const current = await this.list()
+    const f = current.find((x) => x.file === file && x.own)
+    if (!f) return false
+    await fs.rm(join(this.dir, f.file), { force: true })
+    this.fonts = current.filter((x) => x !== f)
+    await fs.writeFile(join(this.dir, 'index.json'), JSON.stringify(this.fonts))
+    this.onChange(this.fonts)
+    return true
   }
 
   /**

@@ -8,7 +8,8 @@ import type { SqlDb } from './migrate'
 import { importFile, type MediaDirs } from './mediaFiles'
 import { createPresentation } from './presentationRepo'
 import { readPptx, type ImportedDeck } from '@shared/pptx'
-import { pictureDeckInput, type PptxImportOptions, type PptxImportResult } from '@shared/importSlides'
+import { layeredDeckInput, pictureDeckInput, type LayeredSlides, type PptxImportOptions, type PptxImportResult } from '@shared/importSlides'
+import type { LayerPlan } from '@shared/pptxLayers'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { parsePresentationInput, MAX_SLIDE_ELEMENTS } from '@shared/validate'
 import type { PresentationInput, PresSlide, SlideElement } from '@shared/types'
@@ -25,7 +26,7 @@ export function unzipDeck(data: Uint8Array): Map<string, Uint8Array> {
   const out = unzipSync(data, {
     filter: (f) => {
       if (++count > MAX_ENTRIES) throw new Error('This file has too many parts to be a normal presentation.')
-      if (!/^(ppt\/.+|docProps\/core\.xml)$/.test(f.name) || f.name.endsWith('/')) return false
+      if (!/^(ppt\/.+|docProps\/.+|_rels\/\.rels|\[Content_Types\]\.xml)$/.test(f.name) || f.name.endsWith('/')) return false // the last ones only for the layer deck (Round 77)
       if (f.originalSize > MAX_ENTRY) throw new Error('This presentation holds a part that is too large to open.')
       total += f.originalSize
       if (total > MAX_TOTAL) throw new Error('This presentation is too large to open.')
@@ -67,6 +68,18 @@ export function createPictureDeck(db: SqlDb, deck: ImportedDeck, assetIds: numbe
   const warnings: string[] = []
   if (deck.slides.length !== assetIds.length) warnings.push(`The file has ${deck.slides.length} slides but ${assetIds.length} were drawn (hidden slides may have been left out), so speaker notes were not brought across.`)
   return { presentationId: made.id, title: made.title, slides: assetIds.length, pictures: added, picturesAlreadyHere: reused, warnings }
+}
+
+/** Round 77: the presentation from the layer deck's pictures: each slide's still picture with its animated objects on top. */
+export function createLayeredDeck(db: SqlDb, deck: ImportedDeck, drawn: LayeredSlides, plan: LayerPlan, screenAspect: number, o: PptxImportOptions): PptxImportResult {
+  if (drawn.slides.length === 0) throw new Error('No slides were drawn.')
+  const ok = parsePresentationInput(layeredDeckInput(deck.title, deck.slides, drawn, plan.slides.map((s) => s.units), plan.aspect, screenAspect, o, () => randomUUID().slice(0, 12)))
+  if (!ok.ok) throw new Error(`The slides could not be created: ${ok.error}`)
+  const made = createPresentation(db, ok.value)
+  const layers = drawn.slides.reduce((n, s) => n + s.layers.length, 0)
+  const warnings = [...deck.warnings.filter((w) => /animation/i.test(w))]
+  if (deck.slides.length !== drawn.slides.length) warnings.push(`The file has ${deck.slides.length} slides but ${drawn.slides.length} were drawn.`)
+  return { presentationId: made.id, title: made.title, slides: drawn.slides.length, pictures: drawn.slides.length + layers, picturesAlreadyHere: 0, warnings, animated: layers }
 }
 
 export async function importPptx(db: SqlDb, dirs: MediaDirs, path: string, tmpDir: string, fonts?: FontLibrary, o: PptxImportOptions = { look: 'editable', transitions: 'powerpoint' }): Promise<PptxImportResult> {

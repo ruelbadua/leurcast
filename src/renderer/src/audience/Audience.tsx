@@ -1,11 +1,15 @@
 import { OutputSoundContext } from '../components/LiveInput'
 import { clickerAction } from '@shared/clicker'
 import { useAudioOutput } from '../lib/audioOutput'
+import { soundSink } from '@shared/audioRoutes'
 import { DEFAULT_CAMERA } from '@shared/camera'
 import { lyricsOf } from '@shared/browserOutput'
 import { useCameraPlacement } from '../components/CameraLayer'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { create } from 'zustand'
 import { describeMediaError } from '@shared/media'
+import { followStep } from '@shared/mediaFollow'
+import { audienceReadyOnce, releaseIfGone } from '../lib/mediaLifecycle'
 import { computeView } from '@shared/liveReducer'
 import type { LiveState, MediaState, Settings } from '@shared/types'
 import { AudienceLayoutContext, mediaUrl, OutputView, Stage } from '../components/OutputView'
@@ -20,6 +24,9 @@ import { ScreenIdentify } from '../components/ScreenIdentify'
 
 /** Full-screen video, or background audio. The operator drives it; this component plays it and reports back. */
 /** `follower`: the second screen plays the same video in step, always muted (the sound comes from the main audience screen), and never reports back. */
+/** Round 81: seconds a playing file may take to open on the main screen before it counts as one the screen cannot play. */
+export const WATCH_OPEN_SECONDS = 15
+
 export function Foreground({ state, black, follower = false, sink = '', fit = 'contain' }: { state: MediaState; black: boolean; follower?: boolean; sink?: string; fit?: 'contain' | 'cover' }) {
   const ref = useRef<HTMLVideoElement>(null)
   // The room's videos and sounds go to the chosen output (a new element for each file, so it is set again for each).
@@ -27,11 +34,31 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
   const lastToken = useRef(0)
   const lastReport = useRef(0)
   const asset = state.asset
+  // Round 77: the share of frames dropped since the last measurement (about a second), so CueDeck can tell when this computer
+  // struggles with the file and stop decoding extra copies of it elsewhere.
+  const quality = useRef({ since: 0, at: 0, total: 0, dropped: 0, rate: undefined as number | undefined })
+  const dropRate = (el: HTMLVideoElement, status: MediaState['status']): number | undefined => {
+    const q = quality.current
+    if (status !== 'playing' || typeof el.getVideoPlaybackQuality !== 'function') { q.at = 0; q.since = 0; return undefined }
+    const pq = el.getVideoPlaybackQuality(), now = Date.now()
+    // The first seconds after a start or a jump are left out: every computer drops a few frames while the decoder warms up.
+    if (!q.since) q.since = now
+    if (now - q.since < 3000) { q.at = 0; return undefined }
+    if (!q.at || pq.totalVideoFrames < q.total) { Object.assign(q, { at: now, total: pq.totalVideoFrames, dropped: pq.droppedVideoFrames, rate: undefined }); return undefined }
+    if (now - q.at < 1000) return q.rate
+    const frames = pq.totalVideoFrames - q.total, dropped = pq.droppedVideoFrames - q.dropped
+    // No frames at all in a second while playing is the worst case (a frozen picture), not "nothing to say".
+    const rate = frames > 0 ? Math.min(1, Math.max(0, dropped / frames)) : 1
+    Object.assign(q, { at: now, total: pq.totalVideoFrames, dropped: pq.droppedVideoFrames, rate })
+    return rate
+  }
   const report = (status: MediaState['status'], error: string | null = null) => {
     const el = ref.current
     if (!el || follower) return
+    const rate = asset?.kind === 'video' ? dropRate(el, status) : undefined
     void window.api.media.report({
-      positionMs: Math.round(el.currentTime * 1000), durationMs: Number.isFinite(el.duration) ? Math.round(el.duration * 1000) : 0, status, error
+      positionMs: Math.round(el.currentTime * 1000), durationMs: Number.isFinite(el.duration) ? Math.round(el.duration * 1000) : 0, status, error,
+      ...(rate !== undefined ? { dropRate: Math.round(rate * 1000) / 1000 } : {})
     })
   }
 
@@ -57,6 +84,16 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
   // A fresh playback session starts its seek numbering again.
   useEffect(() => { if (!state.asset) lastToken.current = 0 }, [state.asset])
 
+  // Round 79: when a video leaves the screen, its decoder and buffered frames are let go at once (emptying the element's source
+  // and loading nothing), instead of whenever the page next tidies its memory: about 100 MB per screen for a 1080p file.
+  // Round 83: only a video that has really left the page is emptied. React's development mode (npm run dev) runs this clean-up once
+  // on a video that is still on screen, as a check; emptying that one removed its file for good, so the audience screen stayed
+  // black on "Loading" (Rounds 79 to 82). The check now waits a moment and leaves a video that is still on the page alone.
+  useEffect(() => {
+    const el = ref.current
+    return () => { if (el) releaseIfGone(el) }
+  }, [asset?.id])
+
   useEffect(() => {
     const el = ref.current
     if (!el || !state.seek || state.seek.token === lastToken.current) return
@@ -64,29 +101,67 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
     el.currentTime = state.seek.ms / 1000
   }, [state.seek])
 
-  // Round 40: a follower (second screen, stage display) stays in step with the main screen: when it has drifted more than half a
-  // second from where the main screen reported it was, it jumps there. The main screen reports four times a second.
+  // Round 40: a follower (second screen, stage display) stays in step with the main screen, which reports four times a second.
+  // Round 76: gently (see shared/mediaFollow.ts). Jumping at every half-second difference froze the stage picture on a slower
+  // computer and made the audience screen stutter.
+  const lastJump = useRef(0)
   useEffect(() => {
     const el = ref.current
-    if (!follower || !el || !state.playing || state.status !== 'playing' || !(state.positionMs > 0)) return
-    if (Math.abs(el.currentTime * 1000 - state.positionMs) > 500) el.currentTime = state.positionMs / 1000
+    if (!follower || !el) return
+    if (!state.playing || state.status !== 'playing' || !(state.positionMs > 0)) { if (el.playbackRate !== 1) el.playbackRate = 1; return }
+    const now = Date.now()
+    const step = followStep({ curSec: el.currentTime, wantSec: state.positionMs / 1000, durationSec: Number.isFinite(el.duration) ? el.duration : 0, loop: el.loop, busy: el.seeking || el.readyState < 2, now, lastJumpAt: lastJump.current })
+    if (step.seekTo !== undefined) { lastJump.current = now; el.currentTime = step.seekTo }
+    if (el.playbackRate !== step.rate) el.playbackRate = step.rate
   }, [follower, state.positionMs, state.playing, state.status])
 
+  // Round 81: the main screen keeps the video going. Once a second, a video that should be playing but sits paused (a refused or
+  // lost play request) is asked to play again; one that has not even opened after 15 seconds is reported as an error, so the
+  // operator sees a reason instead of a black, paused screen.
+  const wantPlay = useRef(state.playing)
+  wantPlay.current = state.playing
+  useEffect(() => {
+    if (follower || !asset) return
+    let stuck = 0, empty = 0, told = false
+    const t = setInterval(() => {
+      const el = ref.current
+      if (!el || !wantPlay.current || el.ended || el.error) { stuck = 0; empty = 0; return }
+      if (el.readyState === 0) {
+        if (++empty >= WATCH_OPEN_SECONDS && !told) { told = true; report('error', 'This screen could not open the file. Convert it to MP4 (H.264 video, AAC audio) in the Media library and try again.') }
+        return
+      }
+      empty = 0
+      if (!el.paused || el.readyState < 2) { stuck = 0; return }
+      if (++stuck >= 2) {
+        stuck = 0
+        el.play().catch((e: Error) => { if (e.name !== 'AbortError') report('error', e.name === 'NotSupportedError' ? describeMediaError(4) : describeMediaError(el.error?.code)) })
+      }
+    }, 1000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [follower, asset?.id])
+
   if (!asset) return null
+  // Round 81: events from a video that has already left the screen (it is emptied when the next one comes) are never reported
+  // as the new one's.
+  const mine = (e: SyntheticEvent<HTMLMediaElement>): boolean => e.currentTarget === ref.current
   const shared = {
     ref,
     src: mediaUrl('asset', asset.id),
     preload: 'auto' as const,
-    onLoadedMetadata: () => {
+    onLoadedMetadata: (e: SyntheticEvent<HTMLMediaElement>) => {
+      if (!mine(e)) return
       // Opened while the video is already playing: start where the main screen is.
       if (follower && ref.current && state.positionMs > 0) ref.current.currentTime = state.positionMs / 1000
       report(state.playing ? 'loading' : 'paused')
     },
-    onPlaying: () => report('playing'),
-    onPause: () => { const el = ref.current; if (el && !el.ended) report('paused') },
-    onEnded: () => report('ended'),
-    onError: () => report('error', describeMediaError(ref.current?.error?.code)),
-    onTimeUpdate: () => {
+    onPlaying: (e: SyntheticEvent<HTMLMediaElement>) => { if (mine(e)) report('playing') },
+    onSeeking: () => { quality.current.since = 0; quality.current.at = 0 },
+    onPause: (e: SyntheticEvent<HTMLMediaElement>) => { const el = ref.current; if (mine(e) && el && !el.ended) report('paused') },
+    onEnded: (e: SyntheticEvent<HTMLMediaElement>) => { if (mine(e)) report('ended') },
+    onError: (e: SyntheticEvent<HTMLMediaElement>) => { if (mine(e)) report('error', describeMediaError(ref.current?.error?.code)) },
+    onTimeUpdate: (e: SyntheticEvent<HTMLMediaElement>) => {
+      if (!mine(e)) return
       const now = Date.now()
       if (now - lastReport.current > 250) { lastReport.current = now; report(ref.current?.paused ? 'paused' : 'playing') }
     }
@@ -115,9 +190,10 @@ function WordsOnly({ frame, w, h, scale, altColor }: { frame: ReturnType<typeof 
  * video. Key: exactly the same shapes, turned white, on black: the matte that tells the mixer where the fill shows and how much
  * (a band at 70% gives a 70% grey key, so it stays see-through on the stream as it is here).
  */
-function KeyGraphics({ frame, w, h, ks, matte, overlay, settings, now }: {
-  frame: ReturnType<typeof computeView>; w: number; h: number; ks: KeyStyle; matte: boolean; overlay: OverlayState; settings: Settings; now: number
+function KeyGraphics({ frame, w, h, ks, matte, overlay, settings }: {
+  frame: ReturnType<typeof computeView>; w: number; h: number; ks: KeyStyle; matte: boolean; overlay: OverlayState; settings: Settings
 }) {
+  const now = useNow(250)
   const words = frame.black || frame.test ? '' : lyricsOf(frame)
   const size = Math.round((h / (ks.layout === 'lower' ? 16 : 11)) * (ks.size / 100))
   const lower = ks.layout === 'lower'
@@ -143,13 +219,30 @@ function KeyGraphics({ frame, w, h, ks, matte, overlay, settings, now }: {
   )
 }
 
+/**
+ * Round 79: the playing video's state changes four times a second (its position). Kept in its own small store, so only the video
+ * itself and what shows its time redraw, not the whole slide, its background and its words, eight times a second.
+ */
+const useAudienceMedia = create<{ media: MediaState | null }>(() => ({ media: null }))
+
+function AudienceForeground({ black, follower, sink }: { black: boolean; follower: boolean; sink: string }) {
+  const media = useAudienceMedia((s) => s.media)
+  return media?.asset ? <Foreground state={media} black={black} follower={follower} sink={sink} /> : null
+}
+
+/** The props, lower thirds and messages with their own clock (a timer on screen needs the time; the slide under it does not). */
+function TimedOverlay({ overlay, settings, w, h }: { overlay: OverlayState; settings: Settings; w: number; h: number }) {
+  const now = useNow(250)
+  return <OverlayLayer overlay={overlay} settings={settings} w={w} h={h} now={now} still={false} />
+}
+
 /** The main audience screen, or (with `second`) the second audience screen in the look chosen in Settings. */
 export function Audience({ second = false }: { second?: boolean }) {
   const [live, setLive] = useState<LiveState | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [media, setMedia] = useState<MediaState | null>(null)
+  const mediaKind = useAudienceMedia((s) => s.media?.asset?.kind ?? null)
+  const setMedia = (media: MediaState | null) => useAudienceMedia.setState({ media })
   const [overlay, setOverlay] = useState<OverlayState>(initialOverlay)
-  const now = useNow(250)
 
   useEffect(() => {
     // Ignore stale states: only accept a revision at least as new as what we hold.
@@ -163,7 +256,7 @@ export function Audience({ second = false }: { second?: boolean }) {
     void window.api.settings.get().then(setSettings)
     // The main screen owns playback (it comes back paused: nothing restarts by itself); the second screen only follows it.
     if (second) void window.api.media.state().then(setMedia)
-    else void window.api.media.audienceReady().then(setMedia)
+    else void audienceReadyOnce().then(setMedia)
     // Esc leaves full screen only. It never closes the screen or changes what is shown.
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { void (second ? window.api.output2.requestWindowed() : window.api.audience.requestWindowed()); return }
@@ -189,9 +282,9 @@ export function Audience({ second = false }: { second?: boolean }) {
   const part: Part = mapping.blend.on ? (second ? 'right' : 'left') : 'whole'
   const shown = mapping.blend.on ? 'mirror' : look
   const map = second ? mapping.screen2 : mapping.audience
-  const fg = media?.asset ? <Foreground state={media} black={live.black} follower={second} sink={settings.audioOutput?.media ?? ''} /> : null
+  const fg = mediaKind ? <AudienceForeground black={live.black} follower={second} sink={soundSink(settings.audioOutput, mediaKind === 'audio' ? 'audio' : 'video')} /> : null
   const ks = settings.output2.key ?? DEFAULT_KEY_STYLE
-  const keyProps = { frame, ks, overlay, settings, now }
+  const keyProps = { frame, ks, overlay, settings }
   const picture = isKeyLook(shown)
     ? (shown === 'keyFill'
       ? <><div style={{ position: 'absolute', left: 0, top: 0, width: w / 2, height: h }}><KeyGraphics {...keyProps} w={w / 2} h={h} matte={false} /></div>
@@ -201,11 +294,11 @@ export function Audience({ second = false }: { second?: boolean }) {
       ? <WordsOnly frame={frame} w={w} h={h} scale={settings.output2.wordsScale} altColor={settings.secondLanguage?.color ?? '#ffe08a'} />
       : <OutputView frame={frame} camera={camera} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={live.cut} zoom={live.zoom}
           watermark={shown === 'mirror' ? settings.watermark : undefined} creditScale={settings.ccli?.creditScale} altStyle={settings.secondLanguage}
-          foreground={<>{fg}{shown === 'mirror' && <OverlayLayer overlay={overlay} settings={settings} w={w} h={h} now={now} still={false} />}</>} />
+          foreground={<>{fg}{shown === 'mirror' && <TimedOverlay overlay={overlay} settings={settings} w={w} h={h} />}</>} />
   const stage = <Stage w={w} h={h}>{picture}</Stage>
   return (
     <AudienceLayoutContext.Provider value={settings.audienceLayout ?? DEFAULT_AUDIENCE_LAYOUT}>
-    <OutputSoundContext.Provider value={{ play: !second, muted: settings.cameraAudioMuted ?? true, sink: settings.audioOutput?.media ?? '' }}>
+    <OutputSoundContext.Provider value={{ play: !second, muted: settings.cameraAudioMuted ?? true, sink: soundSink(settings.audioOutput, 'camera') }}>
     {needsMapping(map, part)
       ? <div className="relative h-screen w-screen overflow-hidden bg-black" style={{ cursor: 'none' }} data-output-mapped={part}>
           <MappedOutput map={map} part={part} blend={mapping.blend} aspect={w / h} maskUrl={map.maskAssetId ? mediaUrl('asset', map.maskAssetId) : null}>{stage}</MappedOutput>

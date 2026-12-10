@@ -29,6 +29,7 @@ export interface Hardware {
   gpuVendor: GpuVendor
   gpuAccelerated: boolean // the graphics card draws the windows and decodes video
   gpuEnabled: boolean // the "Use the graphics card" setting (needs a restart to change)
+  devMode?: boolean // Round 84: running from the source code (npm run dev), which is slower than the built app
 }
 
 export interface PerfSample {
@@ -61,12 +62,13 @@ export function suggestedProfile(hw: Pick<Hardware, 'cores' | 'totalMemMB' | 'gp
 
 /** What each profile turns on and off in the operator window. */
 export function profileEffects(p: Exclude<PerfProfile, 'auto'>): { livePreviews: boolean; reduceMotion: boolean } {
-  return p === 'quality' ? { livePreviews: true, reduceMotion: false } : p === 'balanced' ? { livePreviews: true, reduceMotion: false } : { livePreviews: false, reduceMotion: true }
+  // Round 79: only Best quality moves the operator's previews; the screens always move.
+  return p === 'quality' ? { livePreviews: true, reduceMotion: false } : p === 'balanced' ? { livePreviews: false, reduceMotion: false } : { livePreviews: false, reduceMotion: true }
 }
 export const PROFILE_INFO: Record<PerfProfile, { name: string; blurb: string }> = {
   auto: { name: 'Auto', blurb: 'Chooses for this computer, and lightens the previews by itself if the computer stays very busy.' },
   quality: { name: 'Best quality', blurb: 'Videos and motion loops play in every preview, with every animation.' },
-  balanced: { name: 'Balanced', blurb: 'Moving previews and animations, for an ordinary computer.' },
+  balanced: { name: 'Balanced', blurb: 'Still pictures in the operator previews (the screens still move), with every animation. For an ordinary computer.' },
   saver: { name: 'Light', blurb: 'Still pictures in the previews and no window animations. For older laptops; the audience screen is unchanged.' }
 }
 

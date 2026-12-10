@@ -86,3 +86,36 @@ export async function renderWithLibreOffice(soffice: string, pptx: string, outDi
   if (!pdf) throw new Error(`LibreOffice could not draw the slides${r.failedToStart ? ' (it did not start)' : r.code === null ? ' (it took too long)' : ''}.`)
   return join(outDir, pdf)
 }
+
+/**
+ * Round 77: has PowerPoint save a deck as a PDF (used for the layer deck of an animated import; see shared/pptxLayers). Hidden slides
+ * are not in that deck, so every page lines up with the plan.
+ */
+export const POWERPOINT_PDF_PS1 = `param([string]$In, [string]$Out)
+$ErrorActionPreference = 'Stop'
+$app = New-Object -ComObject PowerPoint.Application
+$wasOpen = $app.Presentations.Count -gt 0
+try {
+  $p = $app.Presentations.Open($In, -1, 0, 0)
+  try {
+    $p.SaveAs($Out, 32)
+    Write-Output "PAGES $($p.Slides.Count)"
+  } finally { $p.Close() }
+} finally {
+  if (-not $wasOpen -and $app.Presentations.Count -eq 0) { $app.Quit() }
+  [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($app)
+}
+`
+
+export async function renderPdfWithPowerPoint(pptx: string, outDir: string): Promise<string> {
+  await fs.mkdir(outDir, { recursive: true })
+  const script = join(outDir, 'pdf.ps1')
+  const out = join(outDir, 'layers.pdf')
+  await fs.writeFile(script, '\ufeff' + POWERPOINT_PDF_PS1, 'utf8')
+  const r = await runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-In', pptx, '-Out', out], 15 * 60_000)
+  if (!isFile(out)) {
+    const why = (r.stderr || r.stdout).split(/\r?\n/).map((l) => l.trim()).find((l) => l && !/^(At |\+|CategoryInfo|FullyQualifiedErrorId)/.test(l)) ?? ''
+    throw new Error(`PowerPoint could not draw the animated objects${why ? `: ${why.slice(0, 200)}` : '.'}`)
+  }
+  return out
+}

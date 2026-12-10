@@ -157,7 +157,7 @@ function AppearancePage() {
             <option value="rail">Right column</option><option value="top">Above the slides</option>
           </select>
         </Row>
-        <Row label="Play videos and motion loops in previews" hint="Slide cards, the Preview and Live monitors and video items move like the audience screen (without sound). Turn off on a slower computer.">
+        <Row label="Play videos and motion loops in previews" hint="The Preview and Live monitors, video items and the slide card being previewed or pointed at move like the audience screen (without sound). Off is recommended: the computer then spends its effort on the audience screen.">
           <Toggle on={settings.livePreviews !== false} label="Play videos and motion loops in previews" onChange={(v) => void saveSetting('livePreviews', v)} />
         </Row>
       </Card>
@@ -463,6 +463,23 @@ export function SettingsDialog() {
                   </select>
                   <span>For the worship leader and musicians. Choose what appears on it in Stage Display.</span>
                 </label>
+                <label className="flex flex-col gap-1"><span className="text-sm font-medium text-ink">Second Screen display</span>
+                  <select data-second-screen-display className={field} value={settings.output2.displayId ?? ''} onChange={(e) => void saveSetting('output2', { ...settings.output2, displayId: e.target.value === '' ? null : Number(e.target.value) })}>
+                    <option value="">Automatic (a display that is not the main, audience or stage one)</option>
+                    {displays.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                  </select>
+                  <span>Another projector or TV: the lobby, an overflow room or the back wall. Open it with Screen 2 in the top bar; choose what it shows under Second screen.</span>
+                </label>
+              </Card>
+              <Card title="Live countdowns">
+                <label className="flex flex-col gap-1"><span className="text-sm font-medium text-ink">How hard the premium live countdowns work</span>
+                  <select data-live-countdowns className={field} value={settings.liveCountdowns ?? 'auto'} onChange={(e) => void saveSetting('liveCountdowns', e.target.value as 'auto' | 'full' | 'light')}>
+                    <option value="auto">Automatic (full, lighter by itself if this computer cannot keep up)</option>
+                    <option value="full">Full: every frame, every spark</option>
+                    <option value="light">Lighter: 30 frames a second, fewer sparks, no film grain</option>
+                  </select>
+                  <span>For Aurora Ribbons, Golden Bokeh, Nebula Swirl, Stage Beams and Deep Ocean. Lighter suits a modest projector computer that runs a countdown through a long pre-service. The digits stay exact either way.</span>
+                </label>
               </Card>
               <Card title="Set up the projector">
                 <div className="flex flex-wrap items-center gap-2">
@@ -580,7 +597,7 @@ export function SettingsDialog() {
                 </div>
               </Card>
               <Card title="Video and audio">
-                <Row label="Start a video or audio item when I press Go Live"><Toggle on={settings.videoAutoplay} label="Autoplay media" onChange={(v) => void saveSetting('videoAutoplay', v)} /></Row>
+                <Row label="Start a video or sound when I pick it in the Media library"><Toggle on={settings.videoAutoplay} label="Autoplay media" onChange={(v) => void saveSetting('videoAutoplay', v)} /></Row>
                 <Row label="Move to the next slide when a file finishes"><Toggle on={settings.advanceAfterMedia} label="Advance after media" onChange={(v) => void saveSetting('advanceAfterMedia', v)} /></Row>
                 <div className="flex items-center gap-2"><button className={secondary} onClick={() => void window.api.media.openFolder()}>Open media folder</button><span>Imported files are copied here. Sound plays through the Windows default output device.</span></div>
               </Card>

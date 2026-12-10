@@ -25,9 +25,9 @@ const meta = [
 
 describe('import options', () => {
   it('defaults to an exact copy with quick transitions', () => {
-    expect(parsePptxOptions(undefined)).toEqual({ look: 'exact', transitions: 'app' })
-    expect(parsePptxOptions({ look: 'editable', transitions: 'powerpoint' })).toEqual({ look: 'editable', transitions: 'powerpoint' })
-    expect(parsePptxOptions({ look: 'x', transitions: 7 })).toEqual({ look: 'exact', transitions: 'app' })
+    expect(parsePptxOptions(undefined)).toEqual({ look: 'exact', transitions: 'app', builds: 'powerpoint' })
+    expect(parsePptxOptions({ look: 'editable', transitions: 'powerpoint' })).toEqual({ look: 'editable', transitions: 'powerpoint', builds: 'powerpoint' })
+    expect(parsePptxOptions({ look: 'x', transitions: 7, builds: 'off' })).toEqual({ look: 'exact', transitions: 'app', builds: 'off' })
   })
 })
 

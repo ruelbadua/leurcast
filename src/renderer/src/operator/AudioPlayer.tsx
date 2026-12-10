@@ -3,6 +3,7 @@ import { currentTrack } from '@shared/audioBin'
 import { useControl } from './controlStore'
 import { useOperator } from './store'
 import { useAudioOutput } from '../lib/audioOutput'
+import { soundSink } from '@shared/audioRoutes'
 import { DEFAULT_DUCKING, musicVolume, soundOnAir } from '@shared/ducking'
 import { useMedia } from './mediaStore'
 
@@ -19,7 +20,7 @@ export function AudioPlayer() {
   const lastReport = useRef(0)
   const prevDuck = useRef(false)
   // Background music can go to its own output (for example a sound card feeding the mixer).
-  const sink = useOperator((s) => s.settings.audioOutput?.music ?? '')
+  const sink = useOperator((s) => soundSink(s.settings.audioOutput, 'music'))
   useAudioOutput(el, sink, (m) => useOperator.getState().setNotice(`Background music: ${m}`))
 
   // A new track (or the same one started again): load it and play from the start.

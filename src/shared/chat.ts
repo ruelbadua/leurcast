@@ -82,19 +82,30 @@ export const QUICK_DURATIONS = [5, 10, 20, 30, 60] as const
 export const DEFAULT_QUICK_SECONDS = 20
 export const MAX_QUICK_TEXT = 200
 
-export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition }
+/** Round 68: `full` puts the words on the audience screen as a full-screen slide (from the phone), instead of a strip over it. */
+export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition; full?: boolean; photo?: number }
+
+/** Round 69: like cleanText, but keeps up to six lines (for words shown full screen). */
+export function cleanLines(v: unknown, max: number): string {
+  if (typeof v !== 'string') return ''
+  return v.replace(/\r\n?/g, '\n').split('\n').map((l) => cleanText(l, max)).filter((l, i, all) => l || (i > 0 && i < all.length - 1 && all[i - 1] !== '')).slice(0, 6).join('\n').trim().slice(0, max)
+}
 
 /** Reads a quick-overlay request from untrusted input (a phone). Returns null if there is nothing to show. */
 export function parseQuickRequest(x: unknown): QuickRequest | null {
   if (typeof x !== 'object' || x === null) return null
   const o = x as Record<string, unknown>
-  const text = cleanText(o.text, MAX_QUICK_TEXT)
+  // Round 69: a photo from the media library, full screen on the audience (from the phone's photo list).
+  if (o.full === true && typeof o.photo === 'number' && Number.isInteger(o.photo) && o.photo > 0 && o.photo < 1e12) {
+    return { text: '', target: 'audience', seconds: DEFAULT_QUICK_SECONDS, position: 'lower', full: true, photo: o.photo }
+  }
+  const text = o.full === true ? cleanLines(o.text, MAX_QUICK_TEXT) : cleanText(o.text, MAX_QUICK_TEXT)
   if (!text) return null
   const target = QUICK_TARGETS.includes(o.target as QuickTarget) ? (o.target as QuickTarget) : 'audience'
   const position = QUICK_POSITIONS.includes(o.position as QuickPosition) ? (o.position as QuickPosition) : 'lower'
   const s = Number(o.seconds)
   const seconds = Number.isFinite(s) ? Math.min(120, Math.max(3, Math.round(s))) : DEFAULT_QUICK_SECONDS
-  return { text, target, seconds, position }
+  return { text, target, seconds, position, ...(o.full === true ? { full: true } : {}) }
 }
 
 let seq = 0

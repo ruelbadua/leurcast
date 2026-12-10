@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
 import { listAudioOutputs, type AudioOutputDevice } from '../lib/audioOutput'
+import { SAME_AS_VIDEOS, SOUND_ROUTES, routeLabel, routeValue, setRoute, type SoundRoute } from '@shared/audioRoutes'
 import { ArrowDown, ArrowUp, Pause, Play, Plus, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Square, Trash2, Volume2, VolumeX, Waves } from 'lucide-react'
 import { currentTrack, isAudioPlaylist, type AudioPlaylist, type LoopMode } from '@shared/audioBin'
 import { btn, field, fmtTime, uid } from './controlUi'
@@ -58,7 +59,7 @@ export function Transport() {
   )
 }
 
-/** Which speakers or sound card plays the room's videos and sounds, and which plays the background music. */
+/** Round 67: which speakers or sound card plays each kind of sound (videos, audio files, camera, music, preview). */
 function SoundOutputs() {
   const out = useOperator((s) => s.settings.audioOutput) ?? DEFAULT_SETTINGS.audioOutput
   const save = useOperator((s) => s.saveSetting)
@@ -69,18 +70,19 @@ function SoundOutputs() {
     navigator.mediaDevices?.addEventListener?.('devicechange', load)
     return () => navigator.mediaDevices?.removeEventListener?.('devicechange', load)
   }, [])
-  const pick = (which: 'media' | 'music', id: string) => {
+  const pick = (r: SoundRoute, id: string) => {
     const label = devices.find((d) => d.deviceId === id)?.label ?? ''
-    void save('audioOutput', { ...out, [which]: id, [`${which}Label`]: label })
+    void save('audioOutput', setRoute(out, r, id, label))
   }
-  const select = (which: 'media' | 'music', label: string) => {
-    const id = out[which]
-    const known = devices.some((d) => d.deviceId === id)
+  const select = (r: SoundRoute) => {
+    const id = routeValue(out, r)
+    const known = id === SAME_AS_VIDEOS || devices.some((d) => d.deviceId === id)
     return (
-      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted">{label}
-        <select aria-label={label} className={field} value={id} onChange={(e) => pick(which, e.target.value)}>
+      <label key={r.kind} className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs text-muted">{r.label}
+        <select aria-label={r.label} className={field} value={id} onChange={(e) => pick(r, e.target.value)} data-sound-route={r.kind}>
+          {r.follows && <option value={SAME_AS_VIDEOS}>Same as videos</option>}
           <option value="">This computer’s default output</option>
-          {id && !known && <option value={id}>{out[`${which}Label`] || 'Saved output'} (not connected)</option>}
+          {id && !known && <option value={id}>{routeLabel(out, r) || 'Saved output'} (not connected)</option>}
           {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Sound output ${i + 1}`}</option>)}
         </select>
       </label>
@@ -88,11 +90,8 @@ function SoundOutputs() {
   }
   return (
     <section aria-label="Sound outputs" className="flex flex-col gap-2 rounded-sm border border-line p-3">
-      <div className="flex flex-wrap gap-3">
-        {select('media', 'Videos and sounds for the room')}
-        {select('music', 'Background music')}
-      </div>
-      <p className="text-xs text-muted">Send sound to speakers, a USB sound card or the mixer. If a chosen output is unplugged, the sound plays on the computer’s default output instead of going silent. Preview sound in this window stays on the default output.</p>
+      <div className="flex flex-wrap gap-3">{SOUND_ROUTES.map(select)}</div>
+      <p className="text-xs text-muted">Each kind of sound can go to its own speakers, a USB sound card or the mixer. If a chosen output is unplugged, the sound plays on the computer’s default output instead of going silent. Test sounds are in Settings › Audio.</p>
     </section>
   )
 }

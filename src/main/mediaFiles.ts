@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 import { createReadStream, createWriteStream, promises as fs } from 'fs'
 import { basename, extname, join } from 'path'
 import type { SqlDb } from './migrate'
-import { extOf, MAX_MEDIA_BYTES, needsConversion, sniff } from '@shared/media'
+import { extOf, MAX_MEDIA_BYTES, MEDIA_EXTENSIONS, needsConversion, sniff } from '@shared/media'
 import { findBySha, getAsset, insertAsset, purgeRows, replaceFileRow, ownerOf, restoreAsset, setCategory, setMeta, setOwner, thumbnailPath, unusedAssets } from './mediaRepo'
 import type { MediaAsset, MediaImportResult, MediaMeta } from '@shared/types'
 
@@ -99,8 +99,10 @@ export async function importFile(db: SqlDb, dirs: MediaDirs, src: string, forSli
 
 /** Turns a file the screens cannot play (MOV, MKV, WMA…) into one they can; returns the converted copy's path. */
 export type Converter = (src: string) => Promise<string>
+/** Round 84: makes a heavy video's smooth copy (1080p H.264); null when the video already plays easily. */
+export type Smoother = (src: string) => Promise<string | null>
 
-export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], convert?: Converter): Promise<MediaImportResult> {
+export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], convert?: Converter, smooth?: Smoother): Promise<MediaImportResult> {
   const out: MediaImportResult = { added: [], duplicates: [], errors: [] }
   for (const p of paths.slice(0, 500)) {
     let converted: string | null = null
@@ -108,6 +110,9 @@ export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], c
       if (needsConversion(p)) {
         if (!convert) throw new Error('this kind of file has to be converted to MP4 first, which needs ffmpeg (see Settings > Streaming, or the README).')
         converted = await convert(p)
+      } else if (smooth && MEDIA_EXTENSIONS[extOf(p)]?.type === 'video') {
+        // Round 84: a heavy video (4K, AV1, VP9, HEVC, 10-bit, above 60 frames a second) goes in as its 1080p H.264 copy.
+        converted = await smooth(p).catch(() => null) // if the copy cannot be made, the original goes in as before
       }
       const r = await importFile(db, dirs, converted ?? p)
       if (r.duplicateOf) out.duplicates.push({ name: basename(p), existing: r.duplicateOf.name })
@@ -186,6 +191,8 @@ export async function saveMeta(db: SqlDb, dirs: MediaDirs, id: number, m: MediaM
     thumbRel = `thumbs/${id}.jpg`
     await fs.writeFile(join(dirs.thumbs, `${id}.jpg`), Buffer.from(m.thumbnail.slice(prefix.length), 'base64'))
   }
+  // Round 78: a poster made earlier with ffmpeg is kept when the operator window could not make one itself.
+  if (!thumbRel) { const had = thumbnailPath(db, id); if (had && await fs.stat(join(dirs.thumbs, basename(had))).catch(() => null)) thumbRel = had }
   setMeta(db, id, { width: m.width, height: m.height, durationMs: m.durationMs, thumbnailPath: thumbRel, probeError: m.probeError })
   return getAsset(db, id) as MediaAsset
 }

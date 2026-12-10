@@ -64,10 +64,379 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 31. ~~Motion backgrounds in exported countdown designs.~~ Done (an own motion design travels inside the `.cdcountdown` file, and so does an imported SVG or GIF loop, up to 40 MB, added to the media library on import; a built-in base needs nothing).
 32. ~~Companion v1.1.0 prepared.~~ Done (version 1.1.0 with the vMix/OBS buttons, built and checked; `cuedeck-module-repo-1.1.0.zip` holds tags v1.0.0 and v1.1.0). Submitting it is an owner step, after v1.0.0 is approved.
 
-## Next candidates (Round 62 review)
+**Round 63**
+33. ~~Several countdown designs in one file.~~ Done (Several… in the designer; a pack file holds up to 60 designs and 150 MB of pictures and loops; a damaged design in a pack is skipped with a note).
+34. ~~Fonts in countdown design files.~~ Done for fonts CueDeck added from Google Fonts (open licences; added to the font library on import, and a still-missing font is looked for on Google Fonts). Fonts installed on the computer are deliberately not carried: their licences cannot be checked.
+35. ~~Video loops in countdown design files.~~ Done (up to 40 MB each, checked as video on import). Shrinking a larger loop on export is not done.
+
+**Round 64**
+36. ~~Second Screen display in Settings › Screens.~~ Done (a third row under Audience and Stage, the same setting as the Second screen tab).
+37. ~~Premium countdowns.~~ Done (12 photo designs through the template builder and 5 live canvas designs driven by the timer; colours, words, any length and Customise in the designer; Pro).
+38. ~~Designer Name field follows the saved name.~~ Done.
+39. ~~Shrinking a picture or loop over 40 MB on export.~~ Done (asks once; ffmpeg makes an MP4 or JPEG copy; the original is untouched).
+40. ~~Own font files.~~ Done (TTF, OTF, WOFF, WOFF2 up to 5 MB, with a licence tick that decides whether it travels in design files).
+
+**Round 65**
+41. ~~Lighter mode for live countdowns.~~ Done (Settings › Screens › Live countdowns: Automatic, Full, Lighter at 30 fps with fewer sparks; Automatic turns light when frames stay under 40 fps). A soak test on a real projector PC is still to do.
+42. ~~More colour control for live designs.~~ Done (Scene colour: the scene turned round the colour wheel, beside the two ring colours).
+43. ~~Font name, weight and style read from the file.~~ Done (name and OS/2 tables of TTF, OTF, WOFF and WOFF2; the file-name guess is the fallback).
+44. ~~Progress while a large loop is made smaller on export.~~ Done (ffmpeg `-progress`, a progress card in the operator window).
+
+**Round 66**
+45. ~~Scene colour for the photo designs, brightness for live scenes.~~ Done (Photo colour and Photo brightness on the photos only; Scene brightness beside Scene colour).
+46. ~~Cancel a running export's smaller copy.~~ Done (Cancel on the progress card stops ffmpeg; that background is left out with a note).
+47. ~~Font collections (.ttc/.otc).~~ Done (pick one font from the list; it is added as a font of its own).
+
+**Round 67**
+48. ~~Each sound to its own speakers.~~ Done (videos, audio files, camera, background music and preview each have their own output in Settings › Audio, with a test chime; audio files and camera start as "Same as videos").
+49. ~~Text, photos and videos straight to the live screen.~~ Done (Quick show beside Black screen: type words or pick a photo or video and it is live at once; recent items shown again in one click).
+50. ~~Several fonts from one collection at once.~~ Done (tick the fonts wanted, or Tick all).
+51. ~~Colour for the original drawn Scenes.~~ Done (Scene colour and brightness over the whole picture except the digits and words).
+
+**Round 68**
+52. ~~Quick show: lower third and text size.~~ Done (Full screen or Lower third, Small to Huge, Scroll across for a ticker, Hide lower third).
+53. ~~Quick show from the phone remote.~~ Done for words (Full screen on the audience); photos from the phone are a next candidate.
+54. ~~Check how the computer handles speed and quality.~~ Done (Settings › Application › Performance › Speed and quality check: five tests at the output size, ratings, advice with apply buttons).
+
+**Round 69**
+55. ~~Put the second screen back in full screen did nothing.~~ Fixed (it fills a free display, or the main display with a warning when the others are in use; leaving full screen puts the window back).
+56. ~~Automatic backups.~~ Done (daily or weekly into a folder, newest 10 kept, media optional, Back up now, restore from the list).
+57. ~~Storage cleanup of unused internal files after 30 days.~~ Done (slide pictures, deleted media and stray files unused for 30 days; library files never removed; Clean up now).
+58. ~~Phone quick text keeps line breaks.~~ Done (up to six lines on full screen).
+59. ~~Quick show a photo from the phone.~~ Done (A photo… lists the library's photos with thumbnails; tap to show). Videos from the phone are still a candidate.
+
+**Round 70**
+60. ~~Quick show a video from the phone.~~ Done (A photo or video… lists videos with a play badge; a tap plays it with its sound).
+61. ~~Disk use in Storage cleanup.~~ Done (a bar by kind and the free space).
+62. ~~Backups to a cloud-synced folder.~~ Done (OneDrive, Google Drive, Dropbox and iCloud Drive found on the computer are offered with one click).
+63. ~~A display unplugged while the second screen is full screen.~~ Done (it becomes a window on the main display with a note, never full screen over the operator; it goes back when the display returns).
+
+**Round 71**
+64. ~~Video posters for the phone picker.~~ Done (made once with ffmpeg when a video has none, and kept in the library).
+65. ~~Pause or stop a video from the phone.~~ Done (Video on the screen under Output: 10 s back, play/pause, stop).
+
+**Round 72**
+66. ~~The video's name instead of "Nothing live" on the phone.~~ Done (live picture, title, Stage line and a Video badge, until the video is stopped).
+67. ~~Volume for the screen video on the phone.~~ Done (sound on/off button and a slider; the card is kept while the slider is held).
+
+**Round 73**
+68. ~~Video position on the phone.~~ Done (a slider; drag or tap to jump).
+69. ~~Tell the operator who changed the video.~~ Done (a short note with the person's name, the main PIN or the Control API).
+70. ~~Phone roles and the screen video.~~ Done (Screen or Announce may control it, so a Stage Manager can stop a video it started; Presenter and Band cannot; Black still needs Screen).
+
+**Round 74**
+71. ~~Bug: a phone announcement stayed on the phone remote picture.~~ Fixed (expired messages leave the state at their time and every output is pushed).
+72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+
+**Round 84**
+101. ~~Bug: the video drops frames (the speed check said 78.6% skipped).~~ Heavy videos (bigger than 1920 × 1080, AV1/VP9/HEVC, 10-bit, above 60 frames a second) get a 1080p H.264 copy on import. Videos already in the library get it from a button in the Media library or the speed check. A video bigger than 1920 × 1080 plays only on the audience screen by default. Not yet measured on the church computer.
+102. ~~Bug: two LIVE items while a video plays.~~ While a video plays, only its own item is LIVE (service order and Up next), and the bottom line names the video.
+103. ~~Font change and style emphasis as a pulse.~~ Italic and change font from PowerPoint are lasting effects.
+104. ~~No warning when CueDeck runs as npm run dev.~~ The speed check says the development version is slower.
+
+**Round 83**
+99. ~~Bug: video still not playing on the audience display (since Round 79).~~ Fixed the real cause: under npm run dev (React development mode), the audience screen emptied the video it was about to play (Round 79 memory clean-up) and then paused it as if it had reloaded (Round 80). Reproduced and checked under npm run dev.
+100. ~~Previews not playing.~~ The Live monitor and stage display play the video again by default, and turn to a still picture by themselves if the audience screen struggles.
+
+**Round 82**
+96. ~~Bug: video stays on “Loading” (length 0:00) on the audience display.~~ Fixed what most likely caused it (the video file is handed to the screens by a sturdier reader that lets go when the player cancels). Not yet confirmed on the church computer.
+97. ~~Previews not playing.~~ Explained: they show still pictures by default since Round 79; Settings › Look › Layout › Play videos and motion loops in previews turns them back on.
+98. ~~Video failures hidden.~~ Fixed: a file that cannot be served, and a video the screen cannot play, are written to the log with the reason.
+
+**Round 81**
+92. ~~Bug: video still blank on the audience screen, the item shows “last”, not playing (Windows, duplicate displays).~~ Fixed what could cause it: Go Live on a video item always starts it (the autoplay setting had left it paused on its first frame); its row shows LIVE; after a crash of the audience page the video carries on; a refused play is retried; and a file the screen cannot open is reported. Not yet confirmed on the church computer.
+93. ~~Theme colours in colour emphasis.~~ Done.
+94. ~~Arcs in motion paths.~~ Done (they follow the arc).
+95. ~~Remaining emphasis effects.~~ Partly done (an unknown preset is read from what it does; a font change still plays as a pulse).
+
+**Round 80**
+88. ~~Bug: videos not going live, not playing at all.~~ Fixed (the first video of a service stayed paused when its Go Live opened the audience screen: the new window was treated as a reloaded one, which never restarts playback; a video on screen now also counts as live for the top bar, End Live and the status line).
+89. ~~Curved motion paths.~~ Done (the curve is sampled at 8 even points and followed).
+90. ~~More emphasis effects.~~ Done (change colour, darken, lighten, desaturate, complementary, bold flash, underline, wave).
+91. ~~Show and change an object’s PowerPoint effects in the presentation editor.~~ Done (Animation › Then: each effect in words, its click, remove one or all).
+
+**Round 79**
+84. ~~Bug: Run the check (about 25 seconds) did nothing.~~ Fixed (each test always ends on time, even when the window draws nothing; each run has its own Stop; a Check finished line and the results appear at the end; the page says what the check is for).
+85. ~~Videos and motion loops stuck or hanging on the audience and stage displays.~~ Fixed (every slide card animated its motion loop, and the Preview and Live monitors animated theirs even with live previews off; now only the audience and second screens play them, the stage shows a still background, moving SVG backgrounds are drawn at half size and 30 frames a second).
+86. ~~High processor and memory use.~~ Reduced (lighter defaults: still operator previews and a still video copy on the stage; a stopped video frees its decoder at once). Plan for more in the Round 79 review below.
+87. ~~Video playing as the main thing in a service.~~ Checked: a 1080p video played 271 frames in 9 s with none dropped while the audience and stage were open.
+
+**Round 78**
+82. ~~Play emphasis and motion-path animations, and more than one animation on the same object.~~ Done (spin, grow, see-through, pulse, teeter, flash, motion paths; an object can come in, change and go out, each on its own click; up to 13 effects per object).
+83. ~~Video posters right after import.~~ Done (ffmpeg makes one a few seconds after import, or on the spot when a screen asks for a missing one).
+
+**Round 77**
+79. ~~Video still hanging, stopping or playing like a slideshow on the audience, stage and previews.~~ Fixed (the operator window no longer plays up to three extra full copies; the stage display and Live monitor turn into a still picture with the time left when the audience screen drops frames, or always, by choice).
+80. ~~PowerPoint import with click animations.~~ Done (an exact copy keeps the builds: each animated object is drawn by PowerPoint or LibreOffice as its own see-through picture with its animation).
+81. ~~Let the phone pick a shorter announcement time.~~ Done.
+
+**Round 76**
+76. ~~Video hanging on the audience and stage display.~~ Fixed: the stage display and the second screen follow the video gently (they jumped at every half second, which froze them on a slower computer and starved the audience screen).
+77. ~~Seconds left on Hide lower third.~~ Done.
+78. ~~Phone announcement time in Phone settings.~~ Done (5 s to 1 min; 20 s default).
+
+**Round 75**
+74. ~~Hide after for the Quick show lower third.~~ Done (10 s to 5 min, or until hidden).
+75. ~~Take it down during a service.~~ Checked in a playlist (back to the service slide); outside a service it now brings back the slide that was live.
+
+## Next candidates (Round 84 review)
+- On the church computer: open the trailer in the Media library and read its line (codec · size · frame rate). If it says heavy, press Make it play smoothly, then run the speed check again and compare the dropped frames (78.6% before).
+- Run the speed check on the installed app, not under npm run dev.
+- The speed check plays its video in a scaled-down stage inside the operator window. Also measure the dropped frames on the audience screen itself, which is what the congregation sees.
+- Keep the original 4K file next to the smooth copy (for a 4K projector or a recording), with a switch per video.
+- With a single display in duplicate mode, offer a clear choice: a preview-only mode, or the audience full screen with a keyboard shortcut back.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 83 review)
+- On the church computer: start CueDeck as usual, Go Live on the trailer, and check the audience screen, the Live monitor and the media bar (Playing, the time moving).
+- Run the real-app checks under `npm run dev` as well as the production build every round, so a development-mode-only fault cannot pass again.
+- For the church computer, use the installer (or `npm run build` and start the built app) rather than `npm run dev`: development mode is slower and checks everything twice.
+- With a single display in duplicate mode, offer a clear choice: a preview-only mode, or the audience full screen with a keyboard shortcut back.
+- Font change and style emphasis as real effects instead of a pulse.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 82 review)
+- On the church computer: Go Live on the trailer. If the media bar still says *Loading* with 0:00 after 15 seconds, send the lines from Settings › Application › Logs that start with *Media file could not be served* or *Audience screen could not play*, and the trailer's file type (Media library › the file's details).
+- A *Test this video* button in the Media library: open the file in a hidden player and say whether this computer can play it (and convert it if not).
+- If a stall is still seen on Windows: serve media from the app's local web server (plain HTTP with ranges) as a fallback for the custom protocol.
+- With a single display in duplicate mode, offer a clear choice: a preview-only mode, or the audience full screen with a keyboard shortcut back.
+- Font change and style emphasis as real effects instead of a pulse.
+- Memory: close the stage and second-screen windows when no display is connected for them.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 81 review)
+- On the church computer (Windows, duplicate displays): turn on a second display or extend the desktop if possible, then Go Live on the video item. Check that it plays, that the row shows LIVE, and that the media bar shows *Playing*. If it still shows *Paused*, press Play once and report any error line in the media bar. Settings › Application › Logs will show an *Audience renderer gone* line if the screen crashed.
+- With a single display in duplicate mode, the audience screen opens as a window over the operator window. Offer a clear choice there: a preview-only mode, or the audience full screen with a keyboard shortcut back.
+- Font change and style emphasis (bold or italic, font family) as real effects instead of a pulse.
+- Memory: close the stage and second-screen windows when no display is connected for them; turn heavy motion loops into short videos; limit each screen window’s memory.
+- Click builds on the browser output page.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 80 review)
+- On the church computer: open a service whose first item is a video, with the audience screen closed, press Go Live once, and say whether it plays straight away. Also try End Live during a video.
+- Import a real church deck with curved paths and colour emphasis on the church computer with PowerPoint, and compare with PowerPoint’s slide show. The emphasis preset numbers were written from memory of the file format and checked only with hand-made timing XML here.
+- Theme colours in colour emphasis (today only an exact colour in the file is used).
+- Arcs in motion paths (drawn straight today) and the remaining emphasis effects (font change, style emphasis, shimmer).
+- Memory: close the stage and second-screen windows when no display is connected for them; turn heavy motion loops into short videos; limit each screen window’s memory.
+- Click builds on the browser output page.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 79 review)
+- On the church computer: open the audience screen and the stage display, play the usual service video and a motion loop, and read the processor and memory in Settings › Application › Performance. Run the Speed and quality check there with the projector connected, and send the result. (Here there was no graphics card; everything was drawn by the processor.)
+- Plan to lower memory further, by the app itself: close the stage display and second screen windows when no stage or second display is connected (each window is about 115–150 MB); turn the heaviest motion loops into short video files once, so the screens play a video instead of redrawing a picture; limit each screen window’s memory.
+- Curved motion paths: follow the curve instead of moving straight to its end.
+- More emphasis effects (colour changes, bold flash, underline, wave) instead of playing them as a pulse.
+- In the presentation editor, show an object’s effects from PowerPoint and let the operator remove or change them.
+- Click builds on the browser output page.
+- Import real church decks with several effects per object on the church computer with PowerPoint.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 78 review)
+- Import real church decks with several effects per object (spin, grow, motion paths, in and out) on the church computer with PowerPoint, and compare with PowerPoint's own slide show. PowerPoint's PDF route could not be run here; only LibreOffice was used.
+- Curved motion paths: follow the curve instead of moving straight to its end.
+- More emphasis effects (colour changes, bold flash, underline, wave) instead of playing them as a pulse.
+- In the presentation editor, show an object's effects from PowerPoint ("then spins, then goes out") and let the operator remove or change them.
+- Click builds on the browser output page (OBS and the phone picture show a slide's final look today).
+- Play a 4K or phone-recorded video on the real church computer on the default video setting, and say whether it still judders and when the still picture takes over.
+- Try the phone's shorter announcement time on a real phone during a service.
+- Try the second screen on a real computer with two and three displays, the sound routes with real sound cards, and a day-long backup to a real cloud folder.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 77 review)
+- Import real church decks with animations (bullets, pictures, groups, SmartArt that builds) on the church computer with PowerPoint, and compare with PowerPoint's own slide show. PowerPoint's PDF route (`SaveAs` 32) could not be run here; only LibreOffice was used.
+- Play emphasis and motion-path animations (today those objects show from the start), and a second animation on the same object (today only the first is kept).
+- Play a 4K or phone-recorded video on the real church computer with the audience screen, the stage display and the Live monitor open, on the default video setting, and say whether it still judders and when the still picture takes over.
+- Make video posters right after import for files that have none, so the stage still is never plain black.
+- Try the phone's shorter announcement time on a real phone during a service.
+- Try the second screen on a real computer with two and three displays, the sound routes with real sound cards, and a day-long backup to a real cloud folder.
+- Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Owner steps: Companion module publishing and the licence server.
+
+## Next candidates (Round 76 review)
+- Play a large video (4K, or a phone recording) on the real church computer with the audience screen, the stage display and the second screen open, and say whether any of them still stutters. (Here a slow computer was imitated with one processor core.)
+- If the stage display still costs the audience screen too much on that computer, add a choice to show the video on the stage as a still picture with the time left, instead of playing a second copy.
+- Let the phone choose between the operator's time and shorter for each announcement (today it always uses the operator's time).
+- Try the phone's announcements and Take it down on a real phone over Wi-Fi during a service, and each role's own phone with its QR code.
+- Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service.
+- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, and restore it on a second computer.
+- Try the sound routes with real sound cards on the church computer.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: Companion module publishing and the licence server (`docs/COMPANION-PUBLISHING.md`, `tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free.
+- Elvanto import once its API can be checked against a real account.
+
+## Next candidates (Round 75 review)
+- Show the seconds left on the operator's *Hide lower third* button while a timed lower third is on.
+- A phone with Announce can only send 20-second announcements; let the operator choose that time in Phone settings.
+- Try the phone's announcements and Take it down on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used), and each role's own phone with its QR code.
+- Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
+- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 74 review)
+- Take it down after a full-screen text while a service was live was not tried here (it should go back to the service); try it during a rehearsal.
+- The operator's own quick lower third (Quick show › Lower third) has no time limit; offer "hide after" seconds like the phone's 20.
+- Try the phone's announcements and Take it down on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used), and each role's own phone with its QR code.
+- Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
+- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 73 review)
+- The operator's note toast covers the right end of the media bar (the volume) for a few seconds; move toasts up while the media bar is open.
+- A Stage Manager can put a full-screen text or photo on screen from Announce on screen but cannot clear it (Clear needs Screen); offer "Remove what I put on screen" on the phone, the same way the video card now works.
+- Try the phone's video controls on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used), and each role's own phone with its QR code.
+- Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
+- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 72 review)
+- Show the video's position as a thin progress bar on the phone card, and let a tap on it jump there.
+- The operator window's media bar does not say that the phone changed the volume; a small toast or the slider moving there would make it clear who changed it.
+- Try the phone's video sound controls on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used).
+- Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
+- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 71 review)
+- The phone's live picture says "Nothing live" while a Quick show video plays (the video is not a slide); show the video's name there instead.
+- A volume slider for the screen video on the phone, like the background music card.
+- Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
+- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 70 review)
+- Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
+- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Video posters for the phone picker when ffmpeg made none (today such a video shows a grey tile with its name).
+- From the phone: pause or stop a video it started (today the operator's playback bar does that).
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 69 review)
+- Try the second screen on a real computer with two and with three displays: the button, Esc, and unplugging a display while it is full screen. (Here Xvfb has one monitor, so the displays were faked inside the app.)
+- Leave CueDeck running over a day and check the automatic backup appears on its own; point the folder at a cloud-synced folder (OneDrive, Google Drive) and restore from it on a second computer.
+- Quick show a video from the phone (the photo list could show videos with a play badge).
+- Show how much disk the media folder uses in Storage cleanup, beside what can be freed.
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 68 review)
+- Run the Speed and quality check on the real projector computer with the projector connected (and once while streaming), and send the table; adjust the Smooth/Acceptable thresholds or Automatic's 40 fps switch from real numbers. (This container draws with software, so every test was Slow here, as expected.)
+- Quick show from the phone: pick a photo or video from the media library on the phone (needs thumbnails served to the phone).
+- Phone quick text keeps line breaks (the phone's text is one line today).
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 67 review)
+- Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent. (Here the container has no sound cards; the routes were checked by the sink id each element was given.)
+- Quick show: a "lower third" option (the words in a strip at the bottom over the current slide) and a font size, if the plain full-screen text is not enough.
+- Quick show from the phone remote (type words or pick a photo on the phone).
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: run a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC, and note the frame rate (`data-fps` on the canvas) and the CPU; adjust Automatic's 40 fps threshold if needed.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 66 review)
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: run a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC, and note the frame rate (`data-fps` on the canvas) and the CPU; adjust Automatic's 40 fps threshold if needed.
+- Add several fonts from one collection at once (tick the ones wanted instead of adding the file again).
+- Photo colour for the original Scenes designs (Christmas, Forest…): they are drawn shapes, not photos, so it would need a filter over the whole design except the digits.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 65 review)
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Soak test: run a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC, and note the frame rate (the canvas shows it as `data-fps`) and the CPU; adjust Automatic's 40 fps threshold if it turns light too soon or too late.
+- Scene colour for the photo designs too (a hue turn on the SVG), and a brightness control for live scenes.
+- Let a running export be cancelled from the progress card (stop ffmpeg and leave the loop out).
+- Font collections (.ttc): offer each font in the file.
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 64 review)
 - Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment.
-- Countdown designs: export several designs at once as one pack, and let a font file travel with a design when its licence allows (today fonts travel by name only).
-- Imported video loops (and loop files over 40 MB) in countdown designs: let them travel too, perhaps shrunk on export.
+- Run a premium live countdown for a whole pre-service (15–20 minutes) on the real projector PC and watch the frame rate and CPU; if a modest PC struggles, offer a lighter mode (fewer sparks, 30 frames a second).
+- Live designs: let the operator change more than the two ring colours (the scene's own sky and light colours are drawn in code, so they stay as designed).
+- Read a font file's own name, weight and style from its name table (TTF/OTF, and WOFF/WOFF2 after unpacking) instead of guessing from the file name.
+- Show a progress bar while a large loop is made smaller on export (a long video can take minutes).
+- Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
+- Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
+- Elvanto import once its API can be checked against a real account.
+- NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Next candidates (Round 63 review)
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment.
+- Countdown designs: offer to shrink a picture or video loop over 40 MB (ffmpeg) so it can travel.
+- Countdown designer: the Name field keeps what it showed when a design is renamed from elsewhere (another window, an import of settings); make it follow the saved name.
+- Let the operator add a font file of their own to CueDeck's font library (with a tick to confirm its licence allows sharing), so it can travel with designs.
 - Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
 - Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
 - Elvanto import once its API can be checked against a real account.

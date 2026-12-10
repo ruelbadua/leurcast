@@ -361,7 +361,9 @@ export const useOperator = create<OperatorState>((set, get) => {
     }
     if (slide.action) {
       // Video and audio items start playback; the slide on screen does not change.
-      window.api.media.command({ type: 'load', asset: slide.action.asset, autoplay: get().settings.videoAutoplay })
+      // Round 81: Go Live always starts it. "Go Live" that left the video stopped on a black first frame read as broken; the
+      // autoplay setting now only covers picking a file in the Media library.
+      window.api.media.command({ type: 'load', asset: slide.action.asset, autoplay: true })
         .catch((e: Error) => set({ notice: `Could not start the media: ${e.message}` }))
       markActive(slide.id)
       runCue(slide)

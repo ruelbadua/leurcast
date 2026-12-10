@@ -12,7 +12,7 @@ import { kids, parseXml, textOf, type XNode } from './xml'
 import type { TextFormat, TransitionType } from './types'
 import type { ShapeKind } from './design'
 import { isFontName, MAX_FONT_SCALE } from './format'
-import { MAX_BUILD_STEPS, type ElementAnimation, type ElementAnimType, type SlideTransition } from './animation'
+import { MAX_BUILD_STEPS, MAX_FOLLOW, PATH_POINTS, type AnimFollow, type ElementAnimation, type ElementAnimType, type EmphasisType, type FollowKind, type SlideTransition } from './animation'
 
 export type Files = ReadonlyMap<string, Uint8Array>
 
@@ -513,13 +513,145 @@ export function parseTransition(root: XNode): { transition: SlideTransition | nu
   }
 }
 
-interface AnimEntry { shapeId: string; para: [number, number] | null; anim: ElementAnimation }
+/** One effect PowerPoint gives a shape (or some of its paragraphs). `anim` is the entrance or exit form, `follow` the general one. */
+export interface AnimEntry { shapeId: string; para: [number, number] | null; kind: FollowKind; anim: ElementAnimation; follow: AnimFollow }
+
+const EMPHASIS_OF: Record<string, EmphasisType> = {
+  '6': 'grow', '8': 'spin', '9': 'transparency', '26': 'pulse', '32': 'teeter', '35': 'flash', '27': 'flash',
+  // Round 80 (PowerPoint preset numbers as remembered from the file format; each was tried with a hand-made deck, not PowerPoint):
+  // change fill / font / line colour, colour blend and grow with colour change to a colour; complementary and contrasting colour,
+  // darken, desaturate and lighten leave a filter; bold flash, bold reveal, brush-on underline and wave.
+  '1': 'color', '3': 'color', '7': 'color', '19': 'color', '28': 'color', '21': 'complementary', '22': 'complementary', '23': 'complementary',
+  '24': 'darken', '25': 'desaturate', '30': 'lighten', '10': 'boldflash', '15': 'boldflash', '18': 'underline', '34': 'wave'
+}
+
+/** Round 81: what an emphasis effect does, read from the animation steps inside it, for preset numbers not listed above. */
+export function emphasisFromBehaviour(c: XNode): EmphasisType | null {
+  if (desc(c, 'animClr').length) return 'color'
+  if (desc(c, 'animRot').length) return 'spin'
+  if (desc(c, 'animScale').length) return 'grow'
+  const attrs = desc(c, 'attrName').map((n) => textOf(n).trim())
+  if (attrs.includes('style.opacity')) return 'transparency'
+  if (attrs.includes('style.fontWeight')) return 'boldflash'
+  if (attrs.includes('style.textDecorationUnderline')) return 'underline'
+  // Round 84: style emphasis: italic, and a change of font (both stay after their click)
+  if (attrs.includes('style.fontStyle')) return 'italic'
+  if (attrs.includes('style.fontFamily')) return 'font'
+  if (attrs.some((a) => a === 'fillcolor' || a === 'style.color' || a === 'stroke.color' || a === 'fill.color')) return 'color'
+  if (attrs.some((a) => a === 'style.rotation' || a === 'r')) return 'spin'
+  return null
+}
+
+/**
+ * Round 81: points along an elliptical arc (SVG rules: radii, x-axis turn in degrees, large-arc and sweep flags), ending at its end
+ * point. Radii that are zero make a straight line; radii too small to reach the end are scaled up, as browsers do.
+ */
+export function arcPoints(x1: number, y1: number, rx: number, ry: number, rotDeg: number, large: boolean, sweep: boolean, x2: number, y2: number, steps = 16): [number, number][] {
+  if ((x1 === x2 && y1 === y2)) return []
+  rx = Math.abs(rx); ry = Math.abs(ry)
+  if (!(rx > 0) || !(ry > 0)) return [[x2, y2]]
+  const phi = (rotDeg * Math.PI) / 180, cos = Math.cos(phi), sin = Math.sin(phi)
+  const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2
+  const xp = cos * dx + sin * dy, yp = -sin * dx + cos * dy
+  const lam = (xp * xp) / (rx * rx) + (yp * yp) / (ry * ry)
+  if (lam > 1) { const k = Math.sqrt(lam); rx *= k; ry *= k }
+  const num = rx * rx * ry * ry - rx * rx * yp * yp - ry * ry * xp * xp
+  const den = rx * rx * yp * yp + ry * ry * xp * xp
+  const co = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / den))
+  const cxp = (co * rx * yp) / ry, cyp = (-co * ry * xp) / rx
+  const cx = cos * cxp - sin * cyp + (x1 + x2) / 2, cy = sin * cxp + cos * cyp + (y1 + y2) / 2
+  const ang = (ux: number, uy: number, vx: number, vy: number): number => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+  const t1 = ang(1, 0, (xp - cxp) / rx, (yp - cyp) / ry)
+  let dt = ang((xp - cxp) / rx, (yp - cyp) / ry, (-xp - cxp) / rx, (-yp - cyp) / ry)
+  if (!sweep && dt > 0) dt -= 2 * Math.PI
+  else if (sweep && dt < 0) dt += 2 * Math.PI
+  const out: [number, number][] = []
+  for (let k = 1; k <= steps; k++) {
+    const t = t1 + (dt * k) / steps
+    const ex = rx * Math.cos(t), ey = ry * Math.sin(t)
+    out.push(k === steps ? [x2, y2] : [cos * ex - sin * ey + cx, sin * ex + cos * ey + cy])
+  }
+  return out
+}
+
+/**
+ * Round 80: a motion path (PowerPoint's `animMotion path`, in fractions of the slide: M, L, C, Q, Z and E, upper or lower case) as
+ * PATH_POINTS points spaced evenly along it, after its start, in percent of the slide. Null when it has no length or cannot be read.
+ */
+export function samplePath(path: string): { points: number[]; curved: boolean } | null {
+  const tokens = path.match(/[MmLlCcQqZzEeHhVvAa]|-?\d*\.?\d+(?:[eE][-+]?\d+)?/g) ?? []
+  const pts: [number, number][] = [[0, 0]]
+  let i = 0, cmd = 'M', x = 0, y = 0, sx = 0, sy = 0, curved = false, first = true
+  const n = (): number => { const v = Number(tokens[i++]); return Number.isFinite(v) ? v : 0 }
+  const isNum = (): boolean => i < tokens.length && !/^[A-Za-z]$/.test(tokens[i])
+  const line = (nx: number, ny: number): void => { pts.push([nx, ny]); x = nx; y = ny }
+  while (i < tokens.length) {
+    if (!isNum()) { cmd = tokens[i++]; if (cmd === 'Z' || cmd === 'z') { line(sx, sy); continue } if (cmd === 'E' || cmd === 'e') break; if (!isNum()) continue }
+    const rel = cmd === cmd.toLowerCase()
+    const ox = rel ? x : 0, oy = rel ? y : 0
+    switch (cmd.toUpperCase()) {
+      case 'M': { const nx = ox + n(), ny = oy + n(); if (first) { pts[0] = [nx, ny] } else pts.push([nx, ny]); x = sx = nx; y = sy = ny; cmd = rel ? 'l' : 'L'; break }
+      case 'L': line(ox + n(), oy + n()); break
+      case 'H': line(ox + n(), y); break
+      case 'V': line(x, oy + n()); break
+      case 'C': {
+        const c = [ox + n(), oy + n(), ox + n(), oy + n(), ox + n(), oy + n()], x0 = x, y0 = y
+        for (let k = 1; k <= 16; k++) { const t = k / 16, u = 1 - t; pts.push([u * u * u * x0 + 3 * u * u * t * c[0] + 3 * u * t * t * c[2] + t * t * t * c[4], u * u * u * y0 + 3 * u * u * t * c[1] + 3 * u * t * t * c[3] + t * t * t * c[5]]) }
+        x = c[4]; y = c[5]; curved = true; break
+      }
+      case 'Q': {
+        const c = [ox + n(), oy + n(), ox + n(), oy + n()], x0 = x, y0 = y
+        for (let k = 1; k <= 16; k++) { const t = k / 16, u = 1 - t; pts.push([u * u * x0 + 2 * u * t * c[0] + t * t * c[2], u * u * y0 + 2 * u * t * c[1] + t * t * c[3]]) }
+        x = c[2]; y = c[3]; curved = true; break
+      }
+      case 'A': {
+        // Round 81: an arc follows its curve (an ellipse part, as in SVG), instead of a straight line to its end.
+        const rx = n(), ry = n(), rot = n(), large = n() !== 0, sweep = n() !== 0, ex = ox + n(), ey = oy + n()
+        const arc = arcPoints(x, y, rx, ry, rot, large, sweep, ex, ey)
+        if (arc.length > 1) curved = true
+        for (const [px, py] of arc) pts.push([px, py])
+        x = ex; y = ey; break
+      }
+      default: i++
+    }
+    first = false
+  }
+  const [x0, y0] = pts[0]
+  const rel = pts.map(([px, py]) => [px - x0, py - y0] as [number, number])
+  const cum = [0]
+  for (let k = 1; k < rel.length; k++) cum.push(cum[k - 1] + Math.hypot(rel[k][0] - rel[k - 1][0], rel[k][1] - rel[k - 1][1]))
+  const total = cum[cum.length - 1]
+  if (!(total > 0)) return null
+  const out: number[] = []
+  const r2 = (v: number): number => Math.round(Math.max(-3, Math.min(3, v)) * 10000) / 100
+  for (let k = 1; k <= PATH_POINTS; k++) {
+    const want = (total * k) / PATH_POINTS
+    let j = 1
+    while (j < cum.length - 1 && cum[j] < want) j++
+    const seg = cum[j] - cum[j - 1], t = seg > 0 ? (want - cum[j - 1]) / seg : 1
+    out.push(r2(rel[j - 1][0] + (rel[j][0] - rel[j - 1][0]) * t), r2(rel[j - 1][1] + (rel[j][1] - rel[j - 1][1]) * t))
+  }
+  return { points: out, curved }
+}
+
+/**
+ * Round 78: every effect on one object as one timeline: its first entrance or exit is the object's own animation, and the rest
+ * (a later exit, an entrance back, emphasis, motion paths) play on their own clicks after it. Null when there is nothing.
+ */
+export function combineEffects(entries: readonly AnimEntry[]): ElementAnimation | null {
+  if (entries.length === 0) return null
+  const sorted = [...entries].sort((a, b) => (a.follow.step - b.follow.step) || (a.follow.delayMs - b.follow.delayMs))
+  const firstVis = sorted.find((e) => e.kind === 'enter' || e.kind === 'exit')
+  const rest = sorted.filter((e) => e !== firstVis).slice(0, MAX_FOLLOW).map((e) => e.follow)
+  const base: ElementAnimation = firstVis ? { ...firstVis.anim } : { type: 'none', delayMs: 0, durationMs: 500, step: 0 }
+  return rest.length ? { ...base, then: rest } : base
+}
 
 const FLY_FROM: Record<string, ElementAnimType> = { '1': 'slide-down', '2': 'slide-left', '4': 'slide-up', '8': 'slide-right' }
 const WIPE_FROM: Record<string, ElementAnimType> = { '1': 'wipe-from-top', '2': 'wipe-from-right', '4': 'wipe-from-bottom', '8': 'wipe-from-left' }
 
 /** Reads the main click sequence: each outer step is a click (or plays by itself when it begins "after previous" at the start). */
-export function parseTiming(root: XNode, tally: Tally = { unsupported: 0, extra: 0, approximated: 0 }): AnimEntry[] {
+export function parseTiming(root: XNode, tally: Tally = { unsupported: 0, extra: 0, approximated: 0 }, theme: Theme = {}): AnimEntry[] {
   const seq = desc(root, 'cTn').find((c) => c.attrs.nodeType === 'mainSeq')
   const list = seq ? kids(seq, 'childTnLst')[0] : undefined
   if (!list) return []
@@ -551,12 +683,63 @@ export function parseTiming(root: XNode, tally: Tally = { unsupported: 0, extra:
   }
   function effect(c: XNode, delay: number, step: number): void {
     const cls = c.attrs.presetClass
-    if (cls !== 'entr' && cls !== 'exit') { tally.unsupported++; return }
+    if (cls !== 'entr' && cls !== 'exit' && cls !== 'emph' && cls !== 'path') { tally.unsupported++; return }
     const tgt = desc(c, 'spTgt')[0]
     if (!tgt?.attrs.spid) return
     const rg = desc(tgt, 'pRg')[0]
     const para: [number, number] | null = rg ? [num(rg.attrs.st), num(rg.attrs.end, num(rg.attrs.st))] : null
     const id = c.attrs.presetID ?? ''
+    const durs0 = desc(c, 'cTn').concat(c).map((x) => Number(x.attrs.dur)).filter((d) => Number.isFinite(d) && d > 0)
+    const dur0 = clamp(Math.round(Math.max(0, ...durs0)) || 500, 50, 5000)
+    const at = clamp(Math.round(delay), 0, 20000)
+    // Round 78: emphasis (grow, spin, transparency, pulse, teeter, flash) and motion paths play on their own click.
+    if (cls === 'emph' || cls === 'path') {
+      let follow: AnimFollow
+      if (cls === 'path') {
+        const motion = desc(c, 'animMotion')[0]
+        const path = motion?.attrs.path ?? ''
+        // Round 80: a curved path follows its curve (sampled evenly along it); before, it moved straight to where the curve ends.
+        const sampled = samplePath(path)
+        if (!sampled) { tally.unsupported++; return }
+        const pts = sampled.points
+        follow = { kind: 'move', type: 'move', step, delayMs: at, durationMs: dur0, dx: pts[pts.length - 2], dy: pts[pts.length - 1], ...(sampled.curved ? { path: pts } : {}) }
+      } else {
+        // Round 81: an effect whose number is not known here is read from what it does in the file (a colour change, a turn, a
+        // size change, a see-through change, bold or underline); only one that still says nothing becomes a pulse.
+        const inferred = EMPHASIS_OF[id] ? null : emphasisFromBehaviour(c)
+        let type: EmphasisType = EMPHASIS_OF[id] ?? inferred ?? 'pulse'
+        if (!EMPHASIS_OF[id] && !inferred) tally.approximated++
+        const autoRev = desc(c, 'cTn').concat(c).some((x) => x.attrs.autoRev === '1')
+        follow = { kind: 'emphasis', type, step, delayMs: at, durationMs: dur0 }
+        if (type === 'grow') {
+          const by = desc(c, 'by')[0]
+          const sc = by ? (num(by.attrs.x, 150000) + num(by.attrs.y, 150000)) / 200000 : 1.5
+          if (autoRev) type = 'pulse'
+          follow = autoRev ? { ...follow, type } : { ...follow, scale: Math.round(clamp(sc, 0.05, 10) * 1000) / 1000 }
+        } else if (type === 'spin') {
+          const rot = desc(c, 'animRot')[0]
+          follow = { ...follow, turn: Math.round(clamp(num(rot?.attrs.by, 21600000) / 60000, -3600, 3600)) }
+        } else if (type === 'color') {
+          // The colour it changes to: an exact colour, or (Round 81) a theme colour read through the deck's theme, with its
+          // lighter/darker changes; a colour that still cannot be read leaves the object as it was.
+          const toNode = desc(c, 'animClr').map((a) => colorNode(kids(a, 'to')[0])).find(Boolean)
+          const to = (toNode ? colorOf(toNode, theme) : null)
+            ?? desc(c, 'strVal').map((v) => v.attrs.val ?? '').find((v) => /^#?[0-9a-f]{6}$/i.test(v))
+          if (to && /^#?[0-9a-f]{6}$/i.test(to)) follow = { ...follow, color: `#${to.replace('#', '').toLowerCase()}` }
+          else tally.approximated++
+        } else if (type === 'font') {
+          // Round 84: the font it changes to; a name that cannot be read leaves the object as it was.
+          const name = desc(c, 'strVal').map((v) => (v.attrs.val ?? '').trim()).find((v) => v.length > 0 && v.length <= 100 && !/[;{}<>"\\]/.test(v))
+          if (name) follow = { ...follow, font: name }
+          else tally.approximated++
+        } else if (type === 'transparency') {
+          const v = desc(c, 'strVal').concat(desc(c, 'fltVal')).map((n) => Number(n.attrs.val)).find((n) => Number.isFinite(n))
+          follow = { ...follow, opacity: Math.round(clamp(v ?? 0.5, 0, 1) * 100) / 100 }
+        }
+      }
+      out.push({ shapeId: tgt.attrs.spid, para, kind: follow.kind, anim: { type: 'none', delayMs: at, durationMs: dur0, step }, follow })
+      return
+    }
     const sub = c.attrs.presetSubtype ?? ''
     let type: ElementAnimType
     let exact = true
@@ -570,9 +753,10 @@ export function parseTiming(root: XNode, tally: Tally = { unsupported: 0, extra:
     if (cls === 'entr' && !exact) tally.approximated++
     const durs = desc(c, 'cTn').concat(c).map((x) => Number(x.attrs.dur)).filter((d) => Number.isFinite(d) && d > 0)
     const durationMs = clamp(Math.round(Math.max(0, ...durs)) || 500, 50, 5000)
+    const anim: ElementAnimation = { type: cls === 'exit' && type === 'appear' ? 'fade' : type, delayMs: at, durationMs: type === 'appear' ? 50 : durationMs, step, ...(cls === 'exit' ? { exit: true } : {}) }
     out.push({
-      shapeId: tgt.attrs.spid, para,
-      anim: { type: cls === 'exit' && type === 'appear' ? 'fade' : type, delayMs: clamp(Math.round(delay), 0, 20000), durationMs: type === 'appear' ? 50 : durationMs, step, ...(cls === 'exit' ? { exit: true } : {}) }
+      shapeId: tgt.attrs.spid, para, kind: cls === 'exit' ? 'exit' : 'enter', anim,
+      follow: { kind: cls === 'exit' ? 'exit' : 'enter', type: cls === 'exit' ? 'fade' : anim.type, step, delayMs: anim.delayMs, durationMs: anim.durationMs }
     })
   }
   return out
@@ -591,9 +775,9 @@ export function applyAnimations(elements: ImportedElement[], entries: AnimEntry[
     const perPara = el.kind === 'text' && el.paragraphs && mine.some((e) => e.para)
     if (!perPara) {
       const whole = mine.filter((e) => !e.para || el.kind === 'image')
-      const first = (whole.length ? whole : mine)[0]
-      tally.extra += Math.max(0, mine.length - 1)
-      out.push({ ...el, anim: first.anim })
+      const use = whole.length ? whole : mine
+      tally.extra += Math.max(0, use.length - 1 - MAX_FOLLOW)
+      out.push({ ...el, anim: combineEffects(use) })
       continue
     }
     const paras = el.paragraphs!
@@ -603,7 +787,8 @@ export function applyAnimations(elements: ImportedElement[], entries: AnimEntry[
     paras.forEach((text, i) => {
       const h = (el.h * weight[i]) / total
       if (text.trim()) {
-        const anim = mine.find((e) => e.para && i >= e.para[0] && i <= e.para[1])?.anim ?? mine.find((e) => !e.para)?.anim ?? null
+        const own = mine.filter((e) => e.para && i >= e.para[0] && i <= e.para[1])
+        const anim = combineEffects(own.length ? own : mine.filter((e) => !e.para))
         out.push({ ...el, y: round(y), h: Math.max(4, round(h)), text, anim, paragraphs: undefined, shapeId: undefined })
       }
       y += h
@@ -671,7 +856,7 @@ export function readPptx(files: Files, fallbackTitle = 'Imported presentation'):
         .filter(Boolean).join('\n')
     }
     const trans = parseTransition(root)
-    const anims = parseTiming(root, tally)
+    const anims = parseTiming(root, tally, ctx.theme)
     slides.push({
       name: `Slide ${n + 1}`, background: bgSlide?.color ?? null, backgroundMedia: pic(bgSlide?.image),
       elements: applyAnimations(elements, anims, tally), notes, transition: trans.transition, advanceSec: trans.advanceSec
@@ -681,8 +866,8 @@ export function readPptx(files: Files, fallbackTitle = 'Imported presentation'):
   if (ctx.counts.offSlide) ctx.warnings.add(`${ctx.counts.offSlide} shape${ctx.counts.offSlide === 1 ? ' sits' : 's sit'} outside the slide (as Morph decks do between slides) and ${ctx.counts.offSlide === 1 ? 'was' : 'were'} left out, as PowerPoint never shows ${ctx.counts.offSlide === 1 ? 'it' : 'them'}.`)
   if (ctx.counts.skipped) ctx.warnings.add(`${ctx.counts.skipped} table, chart or diagram${ctx.counts.skipped === 1 ? ' was' : 's were'} left out. Put them in as pictures if you need them.`)
   if (ctx.counts.badPictures.size) ctx.warnings.add(`Pictures in ${[...ctx.counts.badPictures].join(', ')} format were left out. Only PNG, JPEG, GIF and WebP pictures can be used.`)
-  if (tally.unsupported) ctx.warnings.add(`${tally.unsupported} emphasis or motion-path effect${tally.unsupported === 1 ? ' was' : 's were'} left out. Entrances and exits are kept.`)
-  if (tally.extra) ctx.warnings.add(`${tally.extra} box${tally.extra === 1 ? ' has' : 'es have'} more than one animation; only the first is kept.`)
+  if (tally.unsupported) ctx.warnings.add(`${tally.unsupported} effect${tally.unsupported === 1 ? ' was' : 's were'} left out (media and other actions). Entrances, exits, emphasis and motion paths are kept.`)
+  if (tally.extra) ctx.warnings.add(`${tally.extra} effect${tally.extra === 1 ? '' : 's'} beyond ${MAX_FOLLOW + 1} on one object ${tally.extra === 1 ? 'was' : 'were'} left out.`)
   if (tally.approximated) ctx.warnings.add(`${tally.approximated} animation${tally.approximated === 1 ? ' has' : 's have'} no exact match here and play${tally.approximated === 1 ? 's' : ''} as a fade.`)
 
   const core = xmlOf(files, 'docProps/core.xml')

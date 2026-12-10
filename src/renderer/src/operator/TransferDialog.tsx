@@ -10,6 +10,12 @@ import { useOperator } from './store'
 const btn = 'rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
 const primary = 'rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45'
 
+/** Round 69: Restore… on an automatic backup opens this dialog with that backup already read. */
+let handoff: BackupPreview | null = null
+export const openWithBackup = (p: BackupPreview): void => { handoff = p }
+const takeHandoff = (): BackupPreview | null => { const p = handoff; handoff = null; return p }
+const allIn = (p: BackupPreview | null): Set<BackupModule> => new Set(p ? BACKUP_MODULES.map((m) => m.id).filter((id) => (id === 'media' ? p.mediaWithFiles > 0 : p.modules.includes(id))) : [])
+
 export function TransferDialog() {
   const { song, playlist, setDialog, saveNow, loadSongs, loadPlaylists, openPlaylist, showInfo } = useOperator()
   const [busy, setBusy] = useState(false)
@@ -18,8 +24,8 @@ export function TransferDialog() {
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [pl, setPl] = useState<PlaylistImportPreview | null>(null)
   const [bkMods, setBkMods] = useState<Set<BackupModule>>(new Set(BACKUP_MODULES.map((m) => m.id)))
-  const [bk, setBk] = useState<BackupPreview | null>(null)
-  const [bkPick, setBkPick] = useState<Set<BackupModule>>(new Set())
+  const [bk, setBk] = useState<BackupPreview | null>(takeHandoff)
+  const [bkPick, setBkPick] = useState<Set<BackupModule>>(() => allIn(bk))
   const toggle = (set: Set<BackupModule>, id: BackupModule, on: boolean): Set<BackupModule> => { const n = new Set(set); if (on) n.add(id); else n.delete(id); return n }
   const size = (n: number): string => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
   const plural = (n: number, w: string): string => `${n} ${w}${n === 1 ? '' : 's'}`

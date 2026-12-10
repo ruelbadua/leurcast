@@ -7,6 +7,7 @@ import { TEXT_MOTION_CSS } from '../../shared/textMotion'
 import { DEFAULT_FORMAT } from '../../shared/format'
 import { fullDesign, remoteDesignCss, type RemoteDesign } from '../../shared/remoteDesign'
 import { KEEP_AWAKE_JS } from './keepAwake'
+import { QUICK_DURATIONS } from '../../shared/chat'
 
 /** Built-in motion loops as style strings, applied through the CSSOM (inline style attributes are blocked by the page's policy). */
 const MOTION_JSON = JSON.stringify(Object.fromEntries(MOTION_LOOPS.map((m) => [m.id, motionLayers(m.id)])))
@@ -390,7 +391,7 @@ var fontSig='';
 function loadFonts(list){
   var sig=JSON.stringify(list||[]);if(sig===fontSig||!window.FontFace||!document.fonts)return;fontSig=sig;
   (list||[]).forEach(function(f){
-    if(!/^[a-z0-9-]{1,80}\.woff2$/.test(f.file))return;
+    if(!/^[a-z0-9-]{1,80}\.(woff2|woff|ttf|otf)$/.test(f.file))return;
     try{var ff=new FontFace(f.family,'url(/fonts/'+f.file+'?'+cred+')',{weight:String(f.weight),style:f.style,unicodeRange:f.range||'U+0-10FFFF'});document.fonts.add(ff);ff.load().then(function(){lastSig='';if(lastO)render(lastO)}).catch(function(){})}catch(e){}
   });
 }
@@ -615,8 +616,8 @@ const REMOTE_CSS = `
 button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--btn,#243040);padding:8px 10px;min-height:44px;touch-action:manipulation;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:active{filter:brightness(1.25);transform:scale(.98)}button:disabled{opacity:.4}
 button.on{background:#2f6f4f;color:#fff}button.pre{box-shadow:inset 0 0 0 2px #2f6f4f}button.warn{background:#7a2b2b;color:#fff}button.go{background:var(--accent,#2a5db0);color:#fff;font-weight:700}
-input,select{font:inherit;font-size:16px;color:var(--text);background:var(--card,#171e27);border:1px solid var(--border,#243040);border-radius:10px;padding:9px 10px;width:100%;min-width:0}
-select{padding:8px 6px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--card,#171e27);border:1px solid var(--border,#243040);border-radius:10px;padding:9px 10px;width:100%;min-width:0}
+select{padding:8px 6px}select.inline{width:auto;display:inline-block;padding:2px 6px;font-size:15px}
 h1{font-size:15px;margin:14px 0 8px;color:var(--head);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 #login{max-width:340px;margin:16vh auto 0;text-align:center;padding:0 16px}#login img{border-radius:14px}
 #pin{font-size:28px;letter-spacing:.3em;text-align:center;border-width:2px;padding:14px}#err{color:#ff8a8a;min-height:1.4em;margin:8px 0}
@@ -664,7 +665,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .ttl{margin:8px 2px 0;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nx{margin:2px 2px 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .h{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--head);margin:12px 2px 6px;display:flex;align-items:center;gap:6px}.h .ico{width:14px;height:14px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px}
-.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.g5 button{padding:0}
+.g1{display:grid;grid-template-columns:minmax(0,1fr)}textarea{resize:vertical}.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-height:50vh;overflow:auto}.photos button{padding:0;aspect-ratio:16/9;overflow:hidden;position:relative}.photos img{width:100%;height:100%;object-fit:cover;display:block}.photos .play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:13px;line-height:30px;text-align:center}.photos .nm{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;font-size:10px;background:rgba(0,0,0,.55);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.g5 button{padding:0}
 .row{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.row.two{grid-template-columns:1fr 1fr}.row.three{grid-template-columns:1fr 1fr 1fr}.row.four{grid-template-columns:repeat(4,1fr)}
 .row button{min-height:40px;font-size:13px;padding:6px 8px}
 .act{min-height:58px;font-size:15px;font-weight:800;flex-direction:column;gap:2px;color:#fff;border-radius:14px;padding:6px 8px;text-align:center;line-height:1.15}
@@ -759,6 +760,8 @@ const ICONS = {
   play: svg('<path d="M6 3 20 12 6 21z"/>'),
   pause: svg('<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>'),
   stop: svg('<rect x="5" y="5" width="14" height="14" rx="2"/>'),
+  sound: svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>'),
+  soundOff: svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>'),
   fade: svg('<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>'),
   stream: svg('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.5m-8.4 0a6 6 0 0 1 0-8.5m11.3-2.8a10 10 0 0 1 0 14.1m-14.2 0a10 10 0 0 1 0-14.1"/>'),
   record: svg('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'),
@@ -823,6 +826,14 @@ function send(cmd){
   queue=queue.then(function(){return api('/api/command',cmd).then(function(){if(!es||es.readyState!==1)return refresh()}).catch(function(e){if(e.message!=='auth')flash(e.message)})});
 }
 // ok: a confirmation (green); otherwise a problem (red).
+// Round 76: how long To audience / To stage stays, as the operator chose it (Phone, OBS and vMix).
+// Round 77: the phone may pick a shorter time (remembered on this phone); never longer than the operator's.
+var quickSecs=20,quickMax=0,QUICK_DURS=${JSON.stringify(QUICK_DURATIONS)};
+function secsText(n){return n>=60&&n%60===0?(n===60?'1 minute':(n/60)+' minutes'):n+' seconds'}
+function quickPick(){var v=0;try{v=Number(localStorage.getItem('cd.quickSecs'))||0}catch(e){}return v}
+function quickTimes(max){if(max===quickMax)return;quickMax=max;var sel=$('qSecSel'),want=quickPick()||max;sel.textContent='';
+  QUICK_DURS.forEach(function(n){if(n>max)return;var o=document.createElement('option');o.value=String(n);o.textContent=secsText(n)+(n===max?' (longest)':'');sel.appendChild(o)});
+  quickSecs=want<=max&&QUICK_DURS.indexOf(want)>=0?want:max;sel.value=String(quickSecs);$('qSecs').textContent=secsText(max)}
 function flash(m,ok){var f=$('flash');f.textContent=m;f.className='card'+(ok?' ok':'');f.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(function(){f.hidden=true},ok?2200:3500)}
 function btn(label,cls,fn,parent){var b=mk('button',cls,label,parent);b.onclick=fn;return b}
 function act(label,sub,cls,fn,parent,icon){var b=mk('button','act '+cls,undefined,parent);if(icon)b.appendChild(ic(icon));var w=icon&&cls.indexOf('short')>=0?mk('span','lw',undefined,b):b;mk('span',undefined,label,w);if(sub)mk('small',undefined,sub,w);b.onclick=fn;return b}
@@ -854,11 +865,12 @@ function buildPtz(c){
 }
 
 // ---- Who may do what. A part this person may not use is hidden (the server refuses it anyway).
-var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera'};
+var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',video:['screen','announce'],camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera'};
 var can=function(p){var a=state&&state.access;return !a||(a.permissions||[]).indexOf(p)>=0};
 function applyAccess(a){
   var p=(a&&a.permissions)||[];
-  Object.keys(NEED).forEach(function(k){var els=document.querySelectorAll('[data-sec="'+k+'"]');for(var i=0;i<els.length;i++)els[i].classList.toggle('deny',p.indexOf(NEED[k])<0)});
+  // Round 73: a part may need one of several permissions (the screen video: Screen, or Announce that can start one).
+  Object.keys(NEED).forEach(function(k){var need=[].concat(NEED[k]),ok=need.some(function(n){return p.indexOf(n)>=0});var els=document.querySelectorAll('[data-sec="'+k+'"]');for(var i=0;i<els.length;i++)els[i].classList.toggle('deny',!ok)});
   $('sermon').classList.toggle('deny',p.indexOf('slides')<0);
   // A presenter gets their own view first and no Bible or Actions clutter; everyone else starts on Actions.
   var presenter=a&&a.roleId==='presenter';
@@ -938,11 +950,13 @@ function tickPic(){
 }
 function drawPic(host,s){
   var L=s.live, fb=host.querySelector('.fb');
-  fb.textContent=L.black?'Blank output':L.hasLive?(L.textCleared?'(lyrics hidden)':(L.current||L.title||'')):'Nothing on screen';
+  // Round 72: a video playing with no slide live (Quick show, the media bar, the phone) is named instead of "Nothing live".
+  var vid=!L.hasLive&&s.video?s.video:null;
+  fb.textContent=L.black?'Blank output':L.hasLive?(L.textCleared?'(lyrics hidden)':(L.current||L.title||'')):vid?vid.title:'Nothing on screen';
   var m=/^(\\d+)/.exec(L.position||'');var sb=host.querySelector('.sb');sb.hidden=!m||!L.hasLive;if(m)sb.textContent='SLIDE '+m[1];
   var st=host.querySelector('.st');st.textContent='';
   if(L.black)mk('span','red','BLANK',st);if(L.textCleared&&!L.black)mk('span','','LYRICS HIDDEN',st);if(L.frozen)mk('span','','FROZEN',st);
-  $('title').textContent=L.hasLive?(L.title+(L.section?' · '+L.section:'')+(L.position?'  ('+L.position+')':'')):'Nothing live';
+  $('title').textContent=L.hasLive?(L.title+(L.section?' · '+L.section:'')+(L.position?'  ('+L.position+')':'')):vid?('Video: '+vid.title+(vid.ended?' (ended)':vid.playing?'':' (paused)')):'Nothing live';
   syncScreen();
 }
 function drawTimebar(s){
@@ -961,8 +975,10 @@ function liveGroup(gs,active){for(var i=0;i<gs.length;i++)if(gs[i].ids.indexOf(a
 function draw(s){
   var L=s.live;
   applyAccess(s.access);drawStage(s.stage);drawPic($('pic'),s);drawTimebar(s);
-  var lb=$('livebadge');lb.className='badge'+(L.black?' black':L.hasLive?' live':'');
-  lb.lastChild.textContent=L.black?'Blank':L.hasLive?'Live':(s.stream.state==='live'?'Streaming':'Off air');
+  var lb=$('livebadge');
+  var vidOn=!L.hasLive&&s.video&&s.video.playing;
+  lb.className='badge'+(L.black?' black':(L.hasLive||vidOn)?' live':'');
+  lb.lastChild.textContent=L.black?'Blank':L.hasLive?'Live':vidOn?'Video':(s.stream.state==='live'?'Streaming':'Off air');
   var gs=groups(), gi=liveGroup(gs,L.liveSlideId);
   var prevName=gi>0?gs[gi-1].name:'', nextName=gi>=0&&gi<gs.length-1?gs[gi+1].name:(L.nextItem||'');
   // Actions
@@ -988,10 +1004,14 @@ function draw(s){
     section('messages',s.messages,function(m,p){btn(m.name,m.showing?'on':'',function(){send({type:'message',op:m.showing?'hide':'show',id:m.id})},p)});
     section('props',s.props,function(m,p){btn(m.name,m.showing?'on':'',function(){send({type:'prop',op:'toggle',id:m.id})},p)});
     $('quickBox').hidden=!(s.quick&&s.quick.allowed);
+    if(s.quick&&s.quick.seconds)quickTimes(s.quick.seconds);
+    // Round 74: take down what Announce on screen put up (the announcements over the screen, a full-screen text or photo).
+    var qs=s.quickShown||{slide:false,announcements:0},qt=$('qTake');qt.hidden=!(qs.slide||qs.announcements>0);
+    qt.lastChild.textContent=qs.slide&&qs.announcements?'Take down the announcement and the full screen':qs.slide?'Take down the full screen':(qs.announcements>1?'Take down the announcements':'Take down the announcement');
     var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
     $('zLabel').textContent=Math.round(zm.scale*100)+'%';
     $('zPad').hidden=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed;
-    drawAudio(s.audio);drawStream(s);drawVmix(s);drawObs(s);
+    drawAudio(s.audio);drawVideo(s.video);drawStream(s);drawVmix(s);drawObs(s);
   }
   if(tab==='stage')drawStageView(s);
   if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
@@ -1014,6 +1034,41 @@ function drawAudio(a){
   ibtn('stop','','',function(){send({type:'audio',request:{type:'stop'}})},r).setAttribute('aria-label','Stop');
   var v=mk('input',undefined,undefined,ac);v.type='range';v.min=0;v.max=100;v.value=Math.round(a.volume*100);v.setAttribute('aria-label','Volume');
   v.onchange=function(){send({type:'audio',request:{type:'volume',value:Number(v.value)/100}})};
+}
+// Round 71: the video playing on the audience screen (from the operator, Quick show or this phone): play/pause, 10 s back, stop.
+// Round 72: sound on/off and volume. Built once per video and then updated in place, so the slider is not rebuilt under a finger.
+var vidUi=null;
+function drawVideo(v){
+  var sec=$('videoSec'),vc=$('video');sec.hidden=!v;
+  if(!v){vc.textContent='';vidUi=null;return}
+  if(!vidUi||vidUi.title!==v.title){
+    vc.textContent='';vidUi={title:v.title,drag:false};
+    vidUi.info=mk('div','muted','',vc);vidUi.info.id='videoInfo';
+    // Round 73: the position as a slider; a tap or a drag (on release) jumps there.
+    var pos=mk('input',undefined,undefined,vc);pos.type='range';pos.min=0;pos.max=1000;pos.id='videoPos';pos.className='tight full';pos.setAttribute('aria-label','Video position');
+    pos.oninput=function(){vidUi.seeking=true;if(vidUi.dur)vidUi.info.textContent=vidUi.title+'  '+fmt(Number(pos.value)/1000*vidUi.dur)+' / '+fmt(vidUi.dur)};
+    pos.onchange=function(){vidUi.seeking=false;if(vidUi.dur)send({type:'video',op:'seek',value:Math.round(Number(pos.value)/1000*vidUi.dur)})};
+    // A drag that ends where it began fires no change: let updates move it again after the finger lifts.
+    pos.onpointerup=pos.onblur=function(){setTimeout(function(){vidUi&&(vidUi.seeking=false)},300)};
+    vidUi.pos=pos;
+    var r=mk('div','g4 gap',undefined,vc);
+    ibtn('skipBack','10 s','',function(){send({type:'video',op:'back'})},r).setAttribute('aria-label','Back 10 seconds');
+    vidUi.play=ibtn('play','','go',function(){send({type:'video',op:'toggle'})},r);
+    ibtn('stop','','',function(){if(confirm('Stop the video on the screen?'))send({type:'video',op:'stop'})},r).setAttribute('aria-label','Stop the video');
+    vidUi.mute=ibtn('sound','','',function(){send({type:'video',op:'mute'})},r);
+    mk('div','muted gap','Volume',vc);
+    var vol=mk('input',undefined,undefined,vc);vol.type='range';vol.min=0;vol.max=100;vol.id='videoVol';vol.className='full';vol.setAttribute('aria-label','Video volume');
+    vol.oninput=function(){vidUi.drag=true};
+    vol.onchange=function(){vidUi.drag=false;send({type:'video',op:'volume',value:Number(vol.value)/100})};
+    vidUi.vol=vol;vidUi.p=null;vidUi.m=null;
+  }
+  vidUi.dur=v.durationMs;
+  if(!vidUi.seeking)vidUi.pos.value=v.durationMs>0?Math.round(v.positionMs/v.durationMs*1000):0;
+  vidUi.pos.disabled=!(v.durationMs>0);
+  if(!vidUi.seeking)vidUi.info.textContent=v.title+'  '+fmt(v.positionMs)+' / '+fmt(v.durationMs)+(v.ended?' · ended':'')+(v.muted?' · sound off':'');
+  if(vidUi.p!==v.playing){vidUi.p=v.playing;var pb=vidUi.play;pb.replaceChild(ic(v.playing?'pause':'play'),pb.firstChild);pb.setAttribute('aria-label',v.playing?'Pause the video':'Play the video')}
+  if(vidUi.m!==v.muted){vidUi.m=v.muted;var mb=vidUi.mute;mb.replaceChild(ic(v.muted?'soundOff':'sound'),mb.firstChild);mb.setAttribute('aria-label',v.muted?'Sound on':'Sound off');mb.classList.toggle('warn',v.muted)}
+  if(!vidUi.drag&&document.activeElement!==vidUi.vol)vidUi.vol.value=Math.round(v.volume*100);
 }
 function drawStream(s){
   var sc=$('stream');sc.textContent='';sc.parentNode.hidden=!s.stream.allowed;
@@ -1065,7 +1120,7 @@ function section(id,items,make){var box=$(id);box.parentNode.hidden=items.length
 // ---- Stage: what a presenter needs on the phone (the stage display, in the hand) and a clicker
 function drawStageView(s){
   var L=s.live;
-  $('ssec').textContent=L.hasLive?((L.title||'')+(L.section?' · '+L.section:'')+(L.position?'  '+L.position:'')):'Nothing live';
+  $('ssec').textContent=L.hasLive?((L.title||'')+(L.section?' · '+L.section:'')+(L.position?'  '+L.position:'')):(!L.hasLive&&s.video)?('Video: '+s.video.title):'Nothing live';
   $('snow').textContent=L.black?'(blank output)':L.textCleared?'(lyrics hidden)':(L.current||'');
   $('snext').textContent=L.next||(L.nextItem?('Next item: '+L.nextItem):'—');
   $('snotesBox').hidden=!L.notes;$('snotes').textContent=L.notes||'';
@@ -1250,9 +1305,20 @@ function sendChat(text){
   var name=$('cname').value.trim();try{localStorage.setItem('shepherd-name',name)}catch(e){}
   api('/api/chat',{name:name,text:t}).then(function(){if(typeof text!=='string')$('ctext').value='';pollChat()}).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
-function sendQuick(target){
+function loadPhotos(){
+  var box=$('qPhotos');if(!box.hidden){box.hidden=true;return}
+  api('/api/photos').then(function(r){
+    box.textContent='';var list=(r&&r.photos)||[];
+    if(!list.length){var m=document.createElement('div');m.className='muted';m.textContent='No photos or videos in the media library yet.';box.appendChild(m)}
+    list.forEach(function(p){var vid=p.kind==='video';var b=document.createElement('button');b.title=p.name;b.setAttribute('aria-label',(vid?'Play ':'Show ')+p.name);var im=document.createElement('img');im.alt='';im.loading='lazy';im.src='/media/'+p.id+'?t='+encodeURIComponent(tok)+'&thumb=1';im.onerror=function(){im.remove();b.classList.add('nothumb')};b.appendChild(im);
+      if(vid){b.classList.add('vid');var pl=document.createElement('span');pl.className='play';pl.textContent='\u25B6';b.appendChild(pl);var nm=document.createElement('span');nm.className='nm';nm.textContent=p.name;b.appendChild(nm)}
+      b.onclick=function(){api('/api/quick',{photo:p.id,full:true,target:'audience'}).then(function(){box.hidden=true;flash(vid?'Playing on the screen':'On the screen until the next slide',true)}).catch(function(e){if(e.message!=='auth')flash(e.message)})};box.appendChild(b)});
+    box.hidden=false
+  }).catch(function(e){if(e.message!=='auth')flash(e.message)});
+}
+function sendQuick(target,full){
   var t=$('qtext').value.trim();if(!t)return;
-  api('/api/quick',{text:t,target:target,seconds:20,position:'lower'}).then(function(){$('qtext').value='';flash('Shown for 20 seconds',true)}).catch(function(e){if(e.message!=='auth')flash(e.message)});
+  api('/api/quick',{text:t,target:target,seconds:quickSecs,position:'lower',full:!!full}).then(function(){$('qtext').value='';flash(full?'On the screen until the next slide':'Shown for '+secsText(quickSecs),true)}).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
 
 // ---- Keeping up with CueDeck: pushed state (a change shows within a quarter of a second), with polling as the fallback
@@ -1290,7 +1356,7 @@ $('fullbtn').onclick=function(){toggleFull()};
 $('wake').onclick=function(){awakeNow();setTimeout(function(){flash(awake.on?'The screen stays on while CueDeck is open.':'Tap anywhere once more; the phone needs a tap before it keeps the screen on.',awake.on)},400)};
 $('csend').onclick=function(){sendChat()};$('ctext').onkeydown=function(e){if(e.key==='Enter')sendChat()};
 var chips=$('chips');['Repeat the chorus','Go to the next song','Hold this slide','Back one slide','Show the lyrics','Blank the screen'].forEach(function(t){btn(t,'',function(){sendChat(t)},chips)});
-$('qAud').onclick=function(){sendQuick('audience')};$('qStage').onclick=function(){sendQuick('stage')};
+$('qSecSel').onchange=function(){quickSecs=Number(this.value)||quickMax;try{localStorage.setItem('cd.quickSecs',String(quickSecs))}catch(e){}};$('qTake').onclick=function(){send({type:'quickClear'})};$('qAud').onclick=function(){sendQuick('audience')};$('qFull').onclick=function(){sendQuick('audience',true)};$('qPhoto').onclick=loadPhotos;$('qStage').onclick=function(){sendQuick('stage')};
 $('bver').onchange=function(){try{localStorage.setItem('cd-bible-v',ver())}catch(e){}loadBooks();$('bres').textContent=''};
 $('bbook').onchange=function(){loadChapters();pickRef()};$('bch').onchange=loadVerses;$('bvs').onchange=pickRef;
 $('bgo').onclick=preview;$('bq').onkeydown=function(e){if(e.key==='Enter')preview()};$('bprev').onclick=preview;$('bsend').onclick=sendBible;
@@ -1349,6 +1415,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div data-sec="controls"><div class="g2"><button id="prev" class="act g">${I.left}<span>Previous</span></button><button id="next" class="act g">${I.right}<span>Next</span><small id="nextSub"></small></button></div>
 <div id="items" class="g2 gap"></div><div id="nextTxt" class="nx"></div></div>
 <div data-sec="screen"><div class="h">${I.screen}Output</div><div id="ctl" class="g3"></div></div>
+<div data-sec="video"><div id="videoSec" hidden><div class="h">${I.screen}Video on the screen</div><div class="card" id="video"></div></div></div>
 <div id="zoomBox" data-sec="zoom"><div class="h">${I.zoomIn}Zoom</div><div class="zrow"><button id="zOut" aria-label="Zoom out">${I.zoomOut}</button><button id="zReset" aria-label="Reset zoom">${I.reset}<b id="zLabel">100%</b></button><button id="zIn" aria-label="Zoom in">${I.zoomIn}</button></div><div id="zPad" class="g4 gap" hidden><button id="zL" aria-label="Move left">${I.left}</button><button id="zU" aria-label="Move up">${I.up}</button><button id="zD" aria-label="Move down">${I.down}</button><button id="zR" aria-label="Move right">${I.right}</button></div></div>
 <div id="sermon" hidden><div class="h">${I.notes}Sermon notes</div><div id="sermonpage" class="muted"></div><div id="sermontext"></div>
 <div class="g2 gap"><button id="sermonprev">${I.left}Page</button><button id="sermonnext">Page${I.right}</button></div></div>
@@ -1359,7 +1426,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div data-sec="timers" hidden><div class="h">${I.timer}Timers</div><div id="timers" class="row"></div></div>
 <div data-sec="messages" hidden><div class="h">${I.message}Messages</div><div id="messages" class="row"></div></div>
 <div data-sec="props" hidden><div class="h">${I.layers}Props</div><div id="props" class="row"></div></div>
-<div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><input id="qtext" maxlength="200" placeholder="Short announcement" autocomplete="off"><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="muted gap">Shows for 20 seconds, then hides itself.</div></div></div>
+<div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><textarea id="qtext" maxlength="200" rows="2" placeholder="Short announcement (a new line stays a new line in Full screen)" autocomplete="off"></textarea><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="g2 gap"><button id="qFull">${I.screen}Full screen on the audience</button><button id="qPhoto">${I.screen}A photo or video…</button></div><div id="qPhotos" class="photos gap" hidden></div><button id="qTake" class="warn full gap" hidden>${I.clear}<span>Take it down</span></button><div class="muted gap">To audience and To stage show it over the screen for <select id="qSecSel" class="inline" aria-label="How long it stays" data-phone-quick-time><option value="20">20 seconds</option></select> (the longest the operator allows is <span id="qSecs">20 seconds</span>). Full screen puts the words on the whole audience screen until the next slide. A photo or video… lists the media library: tap a photo to show it, or a video (▶) to play it with its sound.</div></div></div>
 <div data-sec="audio"><div class="h">${I.music}Background music</div><div class="card" id="audio"></div></div>
 <div data-sec="stream" hidden><div class="h">${I.stream}Stream and recording</div><div id="stream"></div></div>
 <div data-sec="obs" hidden><div class="h">${I.camera}OBS</div><div id="obsst" class="muted"></div><div id="obs" class="row"></div><div id="obsscenes" class="row"></div><div id="obsrec" class="row gap"></div></div>

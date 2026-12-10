@@ -47,6 +47,8 @@ import { DEFAULT_VMIX, isVmixSettings } from './vmix'
 import { DEFAULT_OBS, isObsSettings } from './obs'
 import type { CountdownAnimation, CountdownScreen, MessageDef, OverlayCommand, PropDef, StageElement, StageFeed, StageLayout, TimerDef } from './types'
 import type { SecondLanguageSettings } from './types'
+import { DEFAULT_AUTO_BACKUP, isAutoBackupSettings } from './autoBackup'
+import { DEFAULT_CLEANUP, isCleanupSettings } from './storageCleanup'
 import type { BibleOptions, BibleSettings, ItemPatch, LiveCommand, NewItem, PlaylistMeta, PresentationInput, PresSlide, Settings, Slide, SlideElement, SongInput, SongSection } from './types'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
@@ -166,7 +168,9 @@ const deviceText = (v: unknown, max: number): boolean => typeof v === 'string' &
 export function isAudioOutput(x: unknown): boolean {
   if (typeof x !== 'object' || x === null) return false
   const o = x as Record<string, unknown>
-  return deviceText(o.media, 300) && deviceText(o.music, 300) && deviceText(o.mediaLabel, 200) && deviceText(o.musicLabel, 200)
+  const opt = (k: string, max: number): boolean => o[k] === undefined || deviceText(o[k], max)
+  return deviceText(o.media, 300) && deviceText(o.music, 300) && deviceText(o.mediaLabel, 200) && deviceText(o.musicLabel, 200) &&
+    opt('audio', 300) && opt('audioLabel', 200) && opt('camera', 300) && opt('cameraLabel', 200) && opt('preview', 300) && opt('previewLabel', 200)
 }
 
 /** The most boxes one slide can hold (imported PowerPoint slides with their layout's decorations included). */
@@ -228,9 +232,14 @@ export const DEFAULT_SETTINGS: Settings = {
   output2: DEFAULT_OUTPUT2,
   monitorDock: 'rail',
   audienceLayout: DEFAULT_AUDIENCE_LAYOUT,
-  livePreviews: true,
+  livePreviews: false, // Round 79: the operator's previews show still pictures unless Best quality is chosen
+  smoothVideos: true, // Round 84: heavy videos become 1080p H.264 MP4 on import, which the graphics card plays easily
+  videoCopies: 'auto', // Round 83: the stage display and Live monitor play the video, and turn to a still if the audience screen struggles
   serviceStarts: {},
   autoCountdown: true,
+  liveCountdowns: 'auto',
+  autoBackup: DEFAULT_AUTO_BACKUP,
+  storageCleanup: DEFAULT_CLEANUP,
   motionDesigns: [],
   cameraAudioMuted: true,
   ui: DEFAULT_UI,
@@ -303,8 +312,13 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'performance': return isPerformanceSettings(value) ? { ok: true } : bad('Invalid performance settings.')
     case 'ui': return isUiPrefs(value) ? { ok: true } : bad('Invalid layout preferences.')
     case 'livePreviews': case 'cameraAudioMuted': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
+    case 'smoothVideos': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
+    case 'videoCopies': return value === 'auto' || value === 'always' || value === 'still' ? { ok: true } : bad('Invalid setting.')
     case 'audienceLayout': return isAudienceLayout(value) ? { ok: true } : bad('Invalid audience layout.')
     case 'serviceStarts': return isServiceStarts(value) ? { ok: true } : bad('Start times must be like 10:00.')
+    case 'autoBackup': return isAutoBackupSettings(value) ? { ok: true } : bad('Invalid automatic backup settings.')
+    case 'storageCleanup': return isCleanupSettings(value) ? { ok: true } : bad('Invalid storage cleanup settings.')
+    case 'liveCountdowns': return value === 'auto' || value === 'full' || value === 'light' ? { ok: true } : bad('Invalid setting.')
     case 'autoCountdown': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
     case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')

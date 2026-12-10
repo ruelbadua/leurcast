@@ -1,8 +1,13 @@
+import { log } from './log'
 import { isRemoteServiceInput } from '@shared/serviceStart'
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { promises as fs } from 'fs'
 import { existsSync } from 'node:fs'
 import { basename, extname, isAbsolute, join } from 'path'
+import { randomUUID } from 'crypto'
+import { guessFontFace } from '@shared/fonts'
+import { CLOUD_SUBFOLDER, cloudCandidates, dropboxFromInfo, type CloudFolder } from '@shared/autoBackup'
+import { extractFromCollection, readCollectionMeta, readFontMeta } from './fontMeta'
 import { parseCommand, parseItemPatch, parseNewItem, parsePlaylistMeta, parseSongInput } from '@shared/validate'
 import type { DuplicateQuery, SongListQuery } from '@shared/types'
 import type { SqlDb } from './migrate'
@@ -16,15 +21,19 @@ import { builtinDir } from './builtinFiles'
 import { isMarkers } from '@shared/markers'
 import { gpuEnabled, hardware, sample, setGpuEnabled } from './perfMonitor'
 import { normalizeUiPrefs } from '@shared/uiPrefs'
-import { createPictureDeck, importPptx, importSlidePictures, readDeckFile } from './pptxImport'
-import { availableRenderer, findSoffice, renderWithLibreOffice, renderWithPowerPoint } from './slideRender'
-import { parsePptxOptions, type PptxImportOptions, type PptxImportResult, type PptxStartResult, type SlideRenderer } from '@shared/importSlides'
+import { createLayeredDeck, createPictureDeck, importPptx, importSlidePictures, readDeckFile } from './pptxImport'
+import { buildLayerDeck, type LayerPlan } from '@shared/pptxLayers'
+import { zipSync } from 'fflate'
+import { availableRenderer, findSoffice, renderPdfWithPowerPoint, renderWithLibreOffice, renderWithPowerPoint } from './slideRender'
+import { parseLayeredSlides, parsePptxOptions, type PptxImportOptions, type PptxImportResult, type PptxStartResult, type SlideRenderer } from '@shared/importSlides'
 import type { ImportedDeck } from '@shared/pptx'
 import { PexelsError, type PexelsService } from './pexels'
 import { registerPlanningCenter } from './planningCenterIpc'
 import { PEXELS_API_PAGE, isPexelsUrl, isPlausibleKey, parseSearchRequest, type PexelsReply } from '@shared/pexels'
 import { importFile } from './mediaFiles'
 import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './backup'
+import type { AutoBackup } from './autoBackup'
+import type { StorageCleanup } from './storageCleanup'
 import { parseBackupModules, type BackupModule } from '@shared/backup'
 import { importPlaylist, importSongsYielding } from './transferRepo'
 import { addSampleContent } from './sampleRepo'
@@ -55,7 +64,7 @@ import { parseOutline } from '@shared/remote'
 import { isSlideLook } from '@shared/slideLook'
 import { EMPTY_FEED } from '@shared/stage'
 import type { StageFeed } from '@shared/types'
-import { assetPath, findMissing, importFiles, importMotionFiles, previewUnused, purgeAssets, replaceFile, saveMeta, type Converter, type MediaDirs } from './mediaFiles'
+import { assetPath, findMissing, importFiles, importMotionFiles, previewUnused, purgeAssets, replaceFile, saveMeta, type Converter, type MediaDirs, type Smoother } from './mediaFiles'
 import * as mediaRepo from './mediaRepo'
 import * as themeRepo from './themeRepo'
 import * as bible from './bibleRepo'
@@ -66,10 +75,12 @@ import { parseOverlayCommand, parsePresentationInput, parseStageFeed } from '@sh
 import type { BibleImportMeta, PresentationListQuery } from '@shared/types'
 import type { Feature } from '@shared/license'
 import { CATEGORIES, CONVERTIBLE, MEDIA_EXTENSIONS, MOTION_EXTENSIONS } from '@shared/media'
-import { convertForLibrary } from './mediaConvert'
+import { convertForLibrary, probeVideo, smoothCopy } from './mediaConvert'
+import { smoothReasons } from '@shared/smoothVideo'
 import { parseMediaCommand, parseMediaReport } from '@shared/mediaReducer'
 import { parseThemeData } from '@shared/themes'
-import type { MediaCategory, MediaListQuery, MediaMeta, MediaType } from '@shared/types'
+import { postersAfterImport } from './videoPoster'
+import type { MediaCategory, MediaImportResult, MediaSmoothResult, MediaListQuery, MediaMeta, MediaType } from '@shared/types'
 import { listRecent, recordActivity } from './activityRepo'
 import { validatePlaylistExport } from '@shared/nativeFormat'
 import type { LiveEngine } from './liveEngine'
@@ -82,6 +93,9 @@ import { parseWebControl } from '@shared/webControl'
 export function registerIpc(
   engine: LiveEngine, settings: SettingsStore, windows: WindowManager, db: SqlDb, ctx: {
     license: { require(f: Feature): void }
+    autoBackup?: AutoBackup; cleanup?: StorageCleanup
+    /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
+    posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
     pexels: { service: PexelsService; key: SecretStore }
@@ -273,6 +287,49 @@ export function registerIpc(
     pendingBackup = r.filePaths[0]
     return preview
   })
+  // Round 69: automatic backups (Settings › Backup & import).
+  ipcMain.handle('autoBackup:status', (e) => { operatorOnly(e); if (!ctx.autoBackup) throw new Error('Not available'); return ctx.autoBackup.status() })
+  ipcMain.handle('autoBackup:runNow', async (e) => { operatorOnly(e); if (!ctx.autoBackup) throw new Error('Not available'); return ctx.autoBackup.runNow() })
+  ipcMain.handle('autoBackup:openFolder', async (e) => {
+    operatorOnly(e); if (!ctx.autoBackup) throw new Error('Not available')
+    const dir = ctx.autoBackup.folder(); await fs.mkdir(dir, { recursive: true }); const err = await shell.openPath(dir); if (err) throw new Error(err)
+  })
+  ipcMain.handle('autoBackup:chooseFolder', async (e) => {
+    operatorOnly(e)
+    const r = await dialog.showOpenDialog(win(), { title: 'Folder for automatic backups', properties: ['openDirectory', 'createDirectory'], defaultPath: ctx.autoBackup?.folder() })
+    return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0]
+  })
+  // Round 70: cloud drive folders on this computer, offered as one-click backup folders.
+  ipcMain.handle('autoBackup:cloudFolders', async (e) => {
+    operatorOnly(e)
+    const home = app.getPath('home')
+    const isDir = async (p: string): Promise<boolean> => (await fs.stat(p).catch(() => null))?.isDirectory() === true
+    const dropboxPaths: string[] = []
+    for (const base of [process.env.APPDATA, process.env.LOCALAPPDATA, join(home, '.dropbox')]) {
+      if (!base) continue
+      const t = await fs.readFile(join(base, base.endsWith('.dropbox') ? '' : 'Dropbox', 'info.json'), 'utf8').catch(() => '')
+      if (t) dropboxPaths.push(...dropboxFromInfo(t))
+    }
+    const cs = join(home, 'Library', 'CloudStorage')
+    const macCloudStorage = process.platform === 'darwin' ? (await fs.readdir(cs).catch(() => [])).map((n) => join(cs, n)) : []
+    const out: CloudFolder[] = []
+    for (const c of cloudCandidates(process.platform, home, process.env, { dropboxPaths, macCloudStorage })) {
+      if (out.some((o) => o.path === c.path) || !(await isDir(c.path))) continue
+      out.push({ label: c.label, path: join(c.path, CLOUD_SUBFOLDER) })
+    }
+    return out
+  })
+  /** Restore from an automatic backup: by its exact name in the backups folder, then the usual restore. */
+  ipcMain.handle('autoBackup:preview', async (e, name: unknown) => {
+    operatorOnly(e); if (!ctx.autoBackup) throw new Error('Not available')
+    const path = await ctx.autoBackup.pathOf(name as string)
+    const preview = await previewBackup(path)
+    pendingBackup = path
+    return preview
+  })
+  // Round 69: storage cleanup.
+  ipcMain.handle('cleanup:status', (e) => { operatorOnly(e); if (!ctx.cleanup) throw new Error('Not available'); return ctx.cleanup.status() })
+  ipcMain.handle('cleanup:run', (e) => { operatorOnly(e); if (!ctx.cleanup) throw new Error('Not available'); return ctx.cleanup.run() })
   ipcMain.handle('backup:restore', async (e, raw: unknown) => {
     operatorOnly(e)
     if (!pendingBackup) throw new Error('Choose a backup file first.')
@@ -333,7 +390,7 @@ export function registerIpc(
       title: 'Import media', properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Images, video and audio', extensions: [...Object.keys(MEDIA_EXTENSIONS), ...Object.keys(CONVERTIBLE)] }, { name: 'All files', extensions: ['*'] }]
     })
-    return r.canceled || r.filePaths.length === 0 ? null : importFiles(db, dirs, r.filePaths, converter())
+    return r.canceled || r.filePaths.length === 0 ? null : withPosters(await importFiles(db, dirs, r.filePaths, converter(), smoother()))
   })
   // Round 43b: a separate import for motion loops (SVG, GIF), filed under Motion loops. Import media above is unchanged.
   ipcMain.handle('media:importMotion', async (e) => {
@@ -344,6 +401,8 @@ export function registerIpc(
     })
     return r.canceled || r.filePaths.length === 0 ? null : importMotionFiles(db, dirs, r.filePaths, MOTION_EXTENSIONS)
   })
+  // Round 78: videos without a poster get one made with ffmpeg shortly after import.
+  const withPosters = (r: MediaImportResult): MediaImportResult => { if (ctx.posters) postersAfterImport(r.added, ctx.posters); return r }
   // MOV, MKV, AVI, WMA… are converted to MP4 / M4A on import with ffmpeg (the same one streaming uses), with progress for the operator.
   const convertTmp = join(app.getPath('temp'), 'shepherd-convert')
   const converter = (): Converter | undefined => {
@@ -357,6 +416,36 @@ export function registerIpc(
       try { return await convertForLibrary(ff, src, convertTmp, send) } finally { windows.sendOperator('media:convertProgress', null) }
     }
   }
+  // Round 84: heavy videos get a 1080p H.264 copy as they are imported (Settings > Media and screens, on by default).
+  const progressTo = (name: string) => { let last = -1; return (p: number) => { const pct = Math.round(p * 100); if (pct !== last) { last = pct; windows.sendOperator('media:convertProgress', { name, pct }) } } }
+  const smoother = (): Smoother | undefined => {
+    const ff = findFfmpeg(settings.get('stream').ffmpegPath)
+    if (!ff || settings.get('smoothVideos') === false) return undefined
+    return async (src) => {
+      try { return (await smoothCopy(ff, src, convertTmp, progressTo(basename(src))))?.out ?? null } finally { windows.sendOperator('media:convertProgress', null) }
+    }
+  }
+  // Round 84: what a library video is (codec, size, frame rate) and why it may stutter; null without ffmpeg.
+  ipcMain.handle('media:videoInfo', async (e, v: unknown) => {
+    operatorOnly(e)
+    const a = mediaRepo.getAsset(db, id(v))
+    const ff = findFfmpeg(settings.get('stream').ffmpegPath)
+    if (!a || a.type !== 'video' || !ff) return null
+    const info = await probeVideo(ff, assetPath(dirs, a.fileName))
+    return info ? { info, reasons: smoothReasons(info) } : null
+  })
+  // Round 84: makes a library video play smoothly: the same id (so every slide and playlist keeps it), now at most 1080p H.264.
+  ipcMain.handle('media:smooth', async (e, v: unknown): Promise<MediaSmoothResult> => {
+    operatorOnly(e)
+    const a = mediaRepo.getAsset(db, id(v))
+    if (!a || a.type !== 'video') throw new Error('Only videos can be made smoother.')
+    const ff = findFfmpeg(settings.get('stream').ffmpegPath)
+    if (!ff) throw new Error('This needs ffmpeg. Put ffmpeg.exe next to CueDeck or set its place in Settings > Streaming.')
+    let made: Awaited<ReturnType<typeof smoothCopy>> = null
+    try { made = await smoothCopy(ff, assetPath(dirs, a.fileName), convertTmp, progressTo(a.name)) } finally { windows.sendOperator('media:convertProgress', null) }
+    if (!made) return { asset: a, reasons: [], changed: false }
+    try { return { asset: await replaceFile(db, dirs, a.id, made.out), reasons: made.reasons, changed: true } } finally { await fs.rm(made.out, { force: true }) }
+  })
   // Converts a file already in the library that the screens cannot play (for example an HEVC video): the same file id, now an MP4.
   ipcMain.handle('media:convert', async (e, v: unknown) => {
     operatorOnly(e)
@@ -383,7 +472,7 @@ export function registerIpc(
   ipcMain.handle('media:importPaths', (e, paths: unknown) => {
     operatorOnly(e)
     if (!Array.isArray(paths) || paths.length > 500 || !paths.every((p) => typeof p === 'string' && p.length < 1000 && isAbsolute(p))) throw new Error('Invalid request')
-    return importFiles(db, dirs, paths as string[], converter()) // every file is checked by its contents, not its name
+    return importFiles(db, dirs, paths as string[], converter(), smoother()).then(withPosters) // every file is checked by its contents, not its name
   })
   ipcMain.handle('media:setMeta', (e, v: unknown, m: MediaMeta) => {
     operatorOnly(e)
@@ -446,7 +535,7 @@ export function registerIpc(
     return { kind: 'ppt', name } // the old binary format cannot be read
   })
   // A PowerPoint is drawn as exact pictures when PowerPoint (Windows) or LibreOffice is installed; otherwise rebuilt as boxes.
-  let pendingDeck: { deck: ImportedDeck; options: PptxImportOptions } | null = null
+  let pendingDeck: { deck: ImportedDeck; options: PptxImportOptions; plan?: LayerPlan } | null = null
   ipcMain.handle('slides:renderer', () => availableRenderer())
   ipcMain.handle('slides:pptx', async (e, raw: unknown): Promise<PptxStartResult> => {
     operatorOnly(e)
@@ -460,13 +549,36 @@ export function registerIpc(
     if (o.look === 'editable') return editable('none')
     const renderer = await availableRenderer()
     if (renderer === 'none') return editable('none', 'For an exact copy of every slide, install Microsoft PowerPoint or the free LibreOffice (libreoffice.org) and import again. These slides were rebuilt from the file, so some designs may differ.')
-    const { deck } = await readDeckFile(path)
+    const { deck, files } = await readDeckFile(path)
     const job = join(slidesTmp, `render-${Date.now().toString(36)}`)
+    // Round 77: slides with click animations are drawn as layers (the still slide, and each animated object alone on black and on
+    // white), so the copy is exact and still builds on Next as in PowerPoint. Without animations, or if that fails, as before.
+    let layerProblem = ''
+    const layered = o.builds !== 'off' ? (() => { try { return buildLayerDeck(files) } catch (err) { layerProblem = (err as Error).message; return null } })() : null
+    if (layered) {
+      try {
+        await fs.mkdir(job, { recursive: true })
+        const layersFile = join(job, 'layers.pptx')
+        await fs.writeFile(layersFile, zipSync(Object.fromEntries(layered.files), { level: 0 }))
+        const soffice = renderer === 'powerpoint' ? null : findSoffice()
+        const pdf = renderer === 'powerpoint' ? await renderPdfWithPowerPoint(layersFile, join(job, 'out')) : soffice ? await renderWithLibreOffice(soffice, layersFile, join(job, 'out')) : null
+        if (pdf) {
+          const kept = join(slidesTmp, `${job.split(/[\\/]/).pop()}.pdf`)
+          await fs.rename(pdf, kept)
+          pendingSlides = { path: kept, kind: 'pdf' }
+          pendingDeck = { deck, options: o, plan: layered.plan }
+          if (layered.plan.leftStill) deck.warnings.push(`${layered.plan.leftStill} animation${layered.plan.leftStill === 1 ? '' : 's'} could not be kept (too many on one slide, or on something that is not drawn); ${layered.plan.leftStill === 1 ? 'that object shows' : 'those objects show'} from the start.`)
+          return { done: false, renderer: renderer === 'powerpoint' ? 'powerpoint' : 'libreoffice', title: deck.title, slides: deck.slides.length, layers: layered.plan.slides.map((x) => x.units.length) }
+        }
+      } catch (err) { layerProblem = (err as Error).message } finally { await fs.rm(job, { recursive: true, force: true }) }
+    }
+    if (layerProblem) deck.warnings.push(`The click animations could not be kept (${layerProblem.slice(0, 160)}), so each slide shows whole.`)
     let powerPointProblem = ''
     if (renderer === 'powerpoint') {
       try {
         const pics = await renderWithPowerPoint(path, job, Math.min(Math.max(settings.get('outputWidth'), 1280), 3840))
-        return { done: true, renderer, ...(await importSlidePictures(db, dirs, deck, pics, o)) }
+        const r = await importSlidePictures(db, dirs, deck, pics, o)
+        return { done: true, renderer, ...r, warnings: [...deck.warnings, ...r.warnings] }
       } catch (err) { powerPointProblem = (err as Error).message } finally { await fs.rm(job, { recursive: true, force: true }) }
     }
     const soffice = findSoffice()
@@ -486,10 +598,12 @@ export function registerIpc(
   ipcMain.handle('slides:pptxFinish', async (e, raw: unknown): Promise<PptxImportResult> => {
     operatorOnly(e)
     const p = pendingDeck
-    if (!p || !Array.isArray(raw) || !raw.every((n) => Number.isInteger(n) && n > 0) || raw.length > 600) throw new Error('Import the PowerPoint file again.')
+    const drawn = p?.plan ? parseLayeredSlides(raw, p.plan.slides.map((x) => x.units.length)) : null
+    if (!p || (p.plan ? !drawn : !Array.isArray(raw) || !raw.every((n) => Number.isInteger(n) && n > 0) || raw.length > 600)) throw new Error('Import the PowerPoint file again.')
     const pdf = pendingSlides?.kind === 'pdf' ? pendingSlides.path : null
     pendingDeck = null; pendingSlides = null
     if (pdf?.startsWith(slidesTmp)) await fs.rm(pdf, { force: true })
+    if (drawn && p.plan) return createLayeredDeck(db, p.deck, drawn, p.plan, settings.get('outputWidth') / Math.max(1, settings.get('outputHeight')), p.options)
     return createPictureDeck(db, p.deck, raw as number[], p.options)
   })
   ipcMain.handle('slides:pdfData', async (e) => {
@@ -584,11 +698,14 @@ export function registerIpc(
   ipcMain.handle('media:report', (e, raw: unknown) => {
     if (!windows.isAudience(e.sender)) throw new Error('Not permitted')
     const r = parseMediaReport(raw)
-    if (r) media.report(r)
+    if (!r) return
+    // Round 82: a video the audience screen cannot play is written to the log with its reason (Settings › Application › Logs).
+    if (r.status === 'error' && r.error && media.get().status !== 'error') log('error', `Audience screen could not play "${media.get().asset?.title ?? '?'}": ${r.error}`)
+    media.report(r)
   })
   ipcMain.handle('media:audienceReady', (e) => {
     if (!windows.isAudience(e.sender)) throw new Error('Not permitted')
-    return media.onAudienceReload()
+    return media.onAudienceReady(e.sender.id)
   })
 
   // ---- Themes ----
@@ -757,8 +874,10 @@ export function registerIpc(
   // Round 58: vMix over its Web API. The password stays in the main process; the screen only learns whether one is saved.
   const vmixLink = (): VmixLink => { if (!ctx.vmix) throw new Error('vMix is not available.'); return ctx.vmix.link }
   // Round 61: countdown designs as files.
-  ipcMain.handle('countdownFile:export', (e, design: unknown) => { operatorOnly(e); return exchange.exportCountdownDesign(db, dirs, win(), design, settings.get('motionDesigns') ?? []) })
-  ipcMain.handle('countdownFile:import', (e) => { operatorOnly(e); return exchange.importCountdownDesign(db, dirs, win(), converter()) })
+  ipcMain.handle('countdownFile:export', (e, design: unknown) => { operatorOnly(e); return exchange.exportCountdownDesign(db, dirs, win(), design, settings.get('motionDesigns') ?? [], ctx.fonts, exchange.askingShrinker(win(), findFfmpeg(settings.get('stream').ffmpegPath))) })
+  ipcMain.handle('export:cancelShrink', (e) => { operatorOnly(e); return exchange.cancelShrink() })
+  ipcMain.handle('countdownFile:exportPack', (e, designs: unknown) => { operatorOnly(e); return exchange.exportCountdownPack(db, dirs, win(), Array.isArray(designs) ? designs : [], settings.get('motionDesigns') ?? [], ctx.fonts, exchange.askingShrinker(win(), findFfmpeg(settings.get('stream').ffmpegPath))) })
+  ipcMain.handle('countdownFile:import', (e) => { operatorOnly(e); return exchange.importCountdownDesign(db, dirs, win(), converter(), ctx.fonts) })
   ipcMain.handle('vmix:state', () => ctx.vmix?.link.state() ?? null)
   ipcMain.handle('vmix:passwordInfo', () => ({ hasPassword: ctx.vmix?.password.has() ?? false, canBeStored: ctx.vmix?.password.persistent ?? false }))
   ipcMain.handle('vmix:setPassword', (e, pw: unknown) => {
@@ -869,6 +988,54 @@ export function registerIpc(
     return { hasKey: store.has(), persistent: store.persistent }
   })
   ipcMain.handle('fonts:list', () => ctx.fonts.list())
+  // Round 64: the operator's own font files. The file is chosen here (its path never goes to the page); the page then gives its
+  // name, weight, style and the licence tick.
+  const ownFontPicks = new Map<string, string>()
+  /** Round 66: a font collection may be larger than one font; the font taken out of it must still fit in 5 MB. */
+  const COLLECTION_MAX = 40_000_000
+  ipcMain.handle('fonts:pickOwn', async (e) => {
+    operatorOnly(e)
+    const r = await dialog.showOpenDialog(win(), { title: 'Add a font file', properties: ['openFile'], filters: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2', 'ttc', 'otc'] }] })
+    if (r.canceled || !r.filePaths[0]) return null
+    const path = r.filePaths[0]
+    const st = await fs.stat(path)
+    const token = randomUUID()
+    ownFontPicks.clear(); ownFontPicks.set(token, path)
+    // Round 65: the name, weight and style written in the font itself; the file name is only the fallback.
+    const clean = (f: string): string => f.replace(/[^\p{L}\p{N} ._\-&()+]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 80)
+    const bytes = st.size <= COLLECTION_MAX ? await fs.readFile(path) : null
+    // Round 66: a collection (.ttc / .otc) holds several fonts: the operator picks one, which is then added as a font of its own.
+    const faces = bytes ? readCollectionMeta(bytes).map((m) => ({ index: m.index, family: clean(m.family), weight: m.weight, style: m.style, fullName: m.fullName })).filter((f) => f.family) : []
+    if (faces.length) return { token, fileName: basename(path), size: st.size, guess: { family: faces[0].family, weight: faces[0].weight, style: faces[0].style }, from: 'file' as const, faces }
+    const meta = bytes && st.size <= 5_000_000 ? readFontMeta(bytes) : null
+    const family = meta ? clean(meta.family) : ''
+    const guess = meta && family ? { family, weight: meta.weight, style: meta.style } : guessFontFace(basename(path))
+    return { token, fileName: basename(path), size: st.size, guess, from: meta && family ? 'file' as const : 'name' as const }
+  })
+  ipcMain.handle('fonts:addOwn', async (e, token: unknown, o: unknown) => {
+    operatorOnly(e)
+    const path = typeof token === 'string' ? ownFontPicks.get(token) : undefined
+    if (!path) throw new Error('Choose the font file again.')
+    const f = (typeof o === 'object' && o !== null ? o : {}) as Record<string, unknown>
+    const st = await fs.stat(path)
+    let bytes: Buffer
+    if (typeof f.index === 'number') {
+      // Round 66: one font out of a collection.
+      if (st.size > COLLECTION_MAX) throw new Error(`This font collection is larger than ${COLLECTION_MAX / 1_000_000} MB.`)
+      const one = Number.isInteger(f.index) ? extractFromCollection(await fs.readFile(path), f.index) : null
+      if (!one) throw new Error('That font could not be taken out of the collection.')
+      bytes = one.bytes
+    } else {
+      if (st.size > 5_000_000) throw new Error('This font file is larger than 5 MB.')
+      bytes = await fs.readFile(path)
+    }
+    if (bytes.length > 5_000_000) throw new Error('This font is larger than 5 MB.')
+    const face = await ctx.fonts.addOwn({ family: String(f.family ?? ''), weight: Number(f.weight), style: f.style === 'italic' ? 'italic' : 'normal', bytes, share: f.share === true })
+    // Round 67: several fonts can be taken out of one collection, one call each, so a collection keeps its pick until the next file.
+    if (typeof f.index !== 'number') ownFontPicks.delete(token as string)
+    return face
+  })
+  ipcMain.handle('fonts:removeOwn', (e, file: unknown) => { operatorOnly(e); return typeof file === 'string' ? ctx.fonts.removeOwn(file) : false })
   ipcMain.handle('ptz:command', async (e, raw: unknown) => {
     operatorOnly(e)
     ctx.license.require('ptz')

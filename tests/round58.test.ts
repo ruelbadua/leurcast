@@ -245,6 +245,8 @@ describe('Round 58: vMix', () => {
     expect(DEFAULT_REMOTE_DESIGN.sections.some((s) => s.id === 'vmix')).toBe(true)
     const old = { ...DEFAULT_REMOTE_DESIGN, sections: DEFAULT_REMOTE_DESIGN.sections.filter((s) => s.id !== 'vmix') }
     expect(isRemoteDesign(old)).toBe(true)
-    expect(fullDesign(old).sections.at(-1)).toEqual({ id: 'vmix', show: true })
+    // Round 73: a missing section joins after the one before it in the default order (here Stream), not always at the end.
+    const ids = fullDesign(old).sections.map((s) => s.id)
+    expect(ids.indexOf('vmix')).toBe(ids.indexOf('stream') + 1)
   })
 })

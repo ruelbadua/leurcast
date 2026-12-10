@@ -12,6 +12,7 @@ import { askName } from './prompt'
 import type { MediaSort } from '@shared/uiPrefs'
 import { updateUi, useUi } from './uiPrefs'
 import { describeMediaError, formatBytes, formatDuration } from '@shared/media'
+import { codecName } from '@shared/smoothVideo'
 import type { MediaAsset, MediaCategory, MediaType, MediaUsage } from '@shared/types'
 import { mediaUrl } from '../components/OutputView'
 import { MediaThumb } from './BackgroundPicker'
@@ -472,6 +473,7 @@ export function MediaProperties() {
           Convert to MP4
         </button>
       )}
+      {a.type === 'video' && !a.probeError && !playError && <SmoothVideoRow asset={a} busy={m.busy !== null} reload={() => m.load()} />}
       <label className="flex flex-col gap-1 text-xs">Name
         <input key={`${a.id}:${a.name}`} defaultValue={a.name} maxLength={120} className={field}
           onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== a.name) void m.update(a.id, { name: v }) }} />
@@ -643,6 +645,43 @@ function MarkerList({ asset }: { asset: MediaAsset }) {
         <input value={at} onChange={(e) => setAt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} placeholder="m:ss" aria-label="Time for a new marker" className={`${field} w-20 px-2 py-1 text-xs`} />
         <button className={btn} disabled={parseTime(at) === null} onClick={add}><Plus size={13} aria-hidden /> Add marker</button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Round 84: what this video is (codec, size, frame rate) and, when it is heavy for the screens, a button that keeps a 1080p H.264
+ * copy in its place. Everything that uses the video keeps working (same library entry).
+ */
+function SmoothVideoRow({ asset, busy, reload }: { asset: MediaAsset; busy: boolean; reload: () => Promise<void> }) {
+  const [info, setInfo] = useState<{ text: string; reasons: string[] } | null>(null)
+  const [working, setWorking] = useState(false)
+  useEffect(() => {
+    let alive = true
+    setInfo(null)
+    window.api.media.videoInfo(asset.id).then((r) => {
+      if (alive && r) setInfo({ text: `${codecName(r.info.codec)} · ${r.info.width} × ${r.info.height}${r.info.fps ? ` · ${Math.round(r.info.fps * 100) / 100} frames a second` : ''}${r.info.tenBit ? ' · 10-bit' : ''}`, reasons: r.reasons })
+    }).catch(() => undefined)
+    return () => { alive = false }
+  }, [asset.id, asset.sha256])
+  if (!info) return null
+  const heavy = info.reasons.length > 0
+  return (
+    <div className={`flex flex-col gap-1.5 rounded-sm border p-2 text-xs ${heavy ? 'border-warn bg-warn/10' : 'border-line'}`} data-smooth-info={heavy ? 'heavy' : 'easy'}>
+      <span>{info.text}</span>
+      {heavy
+        ? <><span className="text-warn">May drop frames on the screens: {info.reasons.join('; ')}.</span>
+          <button className="self-start rounded-lg border border-preview px-2.5 py-1 font-semibold text-preview disabled:opacity-50" disabled={busy || working} data-smooth-make
+            title="Makes a 1080p H.264 MP4 of this video in its place, which the graphics card plays easily; everything that uses it keeps working. The file on your computer is not changed."
+            onClick={async () => {
+              setWorking(true)
+              try {
+                const r = await window.api.media.smooth(asset.id)
+                await reload()
+                useOperator.getState().showInfo(r.changed ? `“${r.asset.name}” now plays smoothly (1080p H.264)` : `“${r.asset.name}” already plays easily`)
+              } catch (e) { useOperator.getState().setNotice((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) } finally { setWorking(false) }
+            }}>{working ? 'Making it smooth…' : 'Make it play smoothly (1080p H.264)'}</button></>
+        : <span className="text-ok">Plays easily on the screens (H.264, 1920 × 1080 or smaller).</span>}
     </div>
   )
 }

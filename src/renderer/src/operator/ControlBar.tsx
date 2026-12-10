@@ -1,3 +1,5 @@
+import { videoOnAir } from '@shared/mediaReducer'
+import { useMedia } from './mediaStore'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { FloatingMenu, type MenuAnchor } from './FloatingMenu'
 import { FloatingToolButtons } from './FloatingTools'
@@ -28,7 +30,9 @@ export function ControlBar() {
   const { live, goLive, step, stepItem, cmd, selectedId, mode, settings, saveSetting, slides, song, playlist, extraSlides, returnTo, detour } = useOperator()
   const playable = useMemo(() => computePlayable(mode, slides, song, playlist, extraSlides), [mode, slides, song, playlist, extraSlides])
   const liveIndex = live.current ? playable.findIndex((p) => p.id === live.current?.id) : -1
-  const base = liveIndex >= 0 ? t('ctl.onAir', { n: liveIndex + 1, total: playable.length }) : live.current ? t('ctl.onAirOther') : t('ctl.nothingOnAir')
+  const videoTitle = useMedia((s) => (videoOnAir(s.playback) ? s.playback.asset?.title ?? '' : ''))
+  // Round 84: a playing video covers the slide underneath, so the line names the video, not that slide.
+  const base = videoTitle ? `${t('live.live')}: ${videoTitle}` : liveIndex >= 0 ? t('ctl.onAir', { n: liveIndex + 1, total: playable.length }) : live.current ? t('ctl.onAirOther') : t('ctl.nothingOnAir')
   const builds = maxBuildStep(live.current?.elements)
   const progress = builds > 0 ? `${base} · ${live.build}/${builds}` : base
   const btn = (extra = '') => `flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-raised ${fit >= 3 ? 'px-2.5' : 'px-3'} py-2 text-sm text-ink transition-colors hover:border-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line ${extra}`
@@ -37,7 +41,8 @@ export function ControlBar() {
   const label = (text: string): ReactNode => named(text, 1)
   const nothingLive = !live.current
   const [lookAt, setLookAt] = useState<MenuAnchor | null>(null)
-  const onAir = !!live.current || live.black
+  const video = useMedia((s) => videoOnAir(s.playback))
+  const onAir = !!live.current || live.black || video
   return (
     <footer ref={bar} className={`col-span-full flex min-w-0 items-center gap-2 border-t ${fit >= 3 ? 'overflow-x-auto' : ''} border-line bg-panel px-4" `} aria-label="Playback controls" data-tour="controls">
       <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Navigation">

@@ -1,3 +1,5 @@
+import { videoOnAir } from '@shared/mediaReducer'
+import { useMedia } from './mediaStore'
 import { BookOpen, ChevronsRight, Film, Image as ImageIcon, ListOrdered, Music, Presentation, Type, X } from 'lucide-react'
 import { SlideFrame, Stage } from '../components/OutputView'
 import { FoldRailButton, LiveControls, LiveMonitor } from './Monitors'
@@ -15,7 +17,8 @@ const ITEM_ICON: Record<PlaylistItem['type'], typeof Music> = { song: Music, sli
 export function ScriptureRail() {
   const { live, settings, extraSlides, goLiveSlide, playlist, selectItem } = useOperator()
   const { outputWidth: w, outputHeight: h } = settings
-  const onAir = !!live.current || live.black
+  const video = useMedia((s) => videoOnAir(s.playback))
+  const onAir = !!live.current || live.black || video
   const i = live.current ? extraSlides.findIndex((s) => s.id === live.current!.id) : -1
   const next = i >= 0 ? extraSlides[i + 1] : undefined
   return (

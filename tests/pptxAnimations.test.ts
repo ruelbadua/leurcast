@@ -59,16 +59,17 @@ describe('click animations', () => {
     expect(e.map((x) => x.anim.step)).toEqual([0, 1])
   })
 
-  it('reads exits, and leaves out emphasis and motion paths with a count', () => {
+  it('reads exits and emphasis (Round 78); a motion path with no path at all is counted as left out', () => {
     const tally = { unsupported: 0, extra: 0, approximated: 0 }
     const e = parseTiming(root(timing(click(effect('4', 10, 'exit', 0)) + click(effect('5', 6, 'emph', 0)) + click(effect('6', 0, 'path', 0)))), tally)
-    expect(e).toHaveLength(1)
+    expect(e).toHaveLength(2)
     expect(e[0].anim).toMatchObject({ exit: true, step: 1 })
-    expect(tally.unsupported).toBe(2)
+    expect(e[1].follow).toMatchObject({ kind: 'emphasis', type: 'grow', step: 2, scale: 1.5 })
+    expect(tally.unsupported).toBe(1)
   })
 
   it('a click with only an unsupported effect still counts as a click (so numbering stays aligned with PowerPoint)', () => {
-    const e = parseTiming(root(timing(click(effect('5', 6, 'emph', 0)) + click(effect('6', 10, 'entr', 0)))))
+    const e = parseTiming(root(timing(click(effect('5', 6, 'mediacall', 0)) + click(effect('6', 10, 'entr', 0)))))
     expect(e[0].anim.step).toBe(2)
   })
 
@@ -87,16 +88,18 @@ describe('click animations', () => {
 describe('applying animations to boxes', () => {
   const box = (shapeId: string, paragraphs: string[] = []) => ({ kind: 'text' as const, x: 10, y: 20, w: 80, h: 60, text: paragraphs.join('\n'), format: null, media: null, shapeId, paragraphs })
   const anim = (step: number) => ({ type: 'fade' as const, delayMs: 0, durationMs: 500, step })
+  type A = { type: 'fade'; delayMs: number; durationMs: number; step: number; exit?: boolean }
+  const ent = (shapeId: string, para: [number, number] | null, a: A) => ({ shapeId, para, kind: (a.exit ? 'exit' : 'enter') as 'exit' | 'enter', anim: a, follow: { kind: (a.exit ? 'exit' : 'enter') as 'exit' | 'enter', type: 'fade' as const, step: a.step, delayMs: a.delayMs, durationMs: a.durationMs } })
 
   it('puts a whole-box animation on the box', () => {
-    const out = applyAnimations([box('4', ['Hi']), box('5', ['Yo'])], [{ shapeId: '5', para: null, anim: anim(1) }])
+    const out = applyAnimations([box('4', ['Hi']), box('5', ['Yo'])], [ent('5', null, anim(1))])
     expect(out[0].anim).toBeUndefined()
     expect(out[1].anim).toEqual(anim(1))
   })
 
   it('splits bullets that come in one at a time into a box each, top to bottom', () => {
     const out = applyAnimations([box('4', ['One', 'Two', 'Three'])], [
-      { shapeId: '4', para: [0, 0], anim: anim(1) }, { shapeId: '4', para: [1, 1], anim: anim(2) }, { shapeId: '4', para: [2, 2], anim: anim(3) }
+      ent('4', [0, 0], anim(1)), ent('4', [1, 1], anim(2)), ent('4', [2, 2], anim(3))
     ])
     expect(out.map((o) => [o.text, o.anim?.step])).toEqual([['One', 1], ['Two', 2], ['Three', 3]])
     expect(out[0].y).toBe(20)
@@ -106,15 +109,16 @@ describe('applying animations to boxes', () => {
   })
 
   it('a paragraph with no animation of its own stays in view', () => {
-    const out = applyAnimations([box('4', ['Title', 'A', 'B'])], [{ shapeId: '4', para: [1, 1], anim: anim(1) }, { shapeId: '4', para: [2, 2], anim: anim(2) }])
+    const out = applyAnimations([box('4', ['Title', 'A', 'B'])], [ent('4', [1, 1], anim(1)), ent('4', [2, 2], anim(2))])
     expect(out.map((o) => o.anim?.step ?? 0)).toEqual([0, 1, 2])
   })
 
-  it('keeps only the first of several animations on one box and counts the rest', () => {
+  it('Round 78: keeps every effect on one box: in on the first click, out on the second', () => {
     const tally = { unsupported: 0, extra: 0, approximated: 0 }
-    const out = applyAnimations([box('4', ['Hi'])], [{ shapeId: '4', para: null, anim: anim(1) }, { shapeId: '4', para: null, anim: { ...anim(2), exit: true } }], tally)
+    const out = applyAnimations([box('4', ['Hi'])], [ent('4', null, anim(1)), ent('4', null, { ...anim(2), exit: true })], tally)
     expect(out[0].anim?.step).toBe(1)
-    expect(tally.extra).toBe(1)
+    expect(out[0].anim?.then).toEqual([{ kind: 'exit', type: 'fade', step: 2, delayMs: 0, durationMs: 500 }])
+    expect(tally.extra).toBe(0)
   })
 })
 
@@ -136,6 +140,7 @@ describe('a whole deck', () => {
     expect(s.transition).toEqual({ type: 'push', durationMs: 750 })
     expect(s.advanceSec).toBe(8)
     expect(s.elements.map((e) => [e.text, e.anim?.step ?? 0])).toEqual([['Today', 0], ['Love', 1], ['Joy', 2], ['Peace', 3]])
-    expect(d.warnings.join(' ')).toMatch(/1 emphasis or motion-path effect was left out/)
+    expect(d.warnings.join(' ')).not.toMatch(/left out/) // Round 78: the title's emphasis is kept
+    expect(s.elements[0].anim?.then).toHaveLength(1)
   })
 })

@@ -276,7 +276,7 @@ describe('phone chat and quick overlay', () => {
     expect(quickShown).toHaveLength(0)
     net = { ...net, allowOverlay: true }
     expect((await post('/api/quick', { text: 'Parents: room 3', target: 'audience', seconds: 5000 }, h)).status).toBe(200)
-    expect(quickShown[0]).toMatchObject({ text: 'Parents: room 3', target: 'audience', seconds: 120, position: 'lower' })
+    expect(quickShown[0]).toMatchObject({ text: 'Parents: room 3', target: 'audience', seconds: 20, position: 'lower' }) // Round 76: the operator's time (20 s by default), not the phone's
     expect((await post('/api/quick', { text: '  ' }, h)).status).toBe(400)
     expect((await fetch(base + '/api/state', { headers: h }).then((r) => r.json()) as { quick: { allowed: boolean } }).quick.allowed).toBe(true)
     net = { ...net, allowOverlay: false }

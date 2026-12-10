@@ -5,6 +5,8 @@ import { SlideFrame, Stage } from '../components/OutputView'
 import { dropMark, useReorder } from './dnd'
 import { usePresentations } from './presentationStore'
 import { computePlayable, useOperator } from './store'
+import { useMedia } from './mediaStore'
+import { itemShowsVideo } from '@shared/mediaReducer'
 
 const KEY = 'shepherd.upNextOpen'
 const read = (): boolean => { try { return localStorage.getItem(KEY) !== '0' } catch { return true } }
@@ -32,7 +34,10 @@ export function UpNext() {
     return playable.map((p, i) => ({ key: p.id, slide: p, title: p.label || `Slide ${i + 1}`, detail: (p.text || '').replace(/\s+/g, ' ').slice(0, 60) }))
   }, [inService, playlist, playable])
 
-  const liveKey: string | number | null = live.current ? (inService ? itemOf(live.current.id) : live.current.id) : null
+  // Round 84: a playing video covers the slide underneath, so in a service its own item is the live one (and the one after it next).
+  const videoAssetId = useMedia((m) => (m.playback.asset?.kind === 'video' ? m.playback.asset.id : null))
+  const videoItem = inService && videoAssetId != null ? playlist!.items.find((i) => itemShowsVideo(i, videoAssetId))?.id ?? null : null
+  const liveKey: string | number | null = videoItem !== null ? videoItem : inService && videoAssetId != null ? null : live.current ? (inService ? itemOf(live.current.id) : live.current.id) : null
   const selKey: string | number | null = inService ? (selectedItemId ?? itemOf(selectedId)) : selectedId
   const liveIdx = liveKey === null ? -1 : rows.findIndex((r) => r.key === liveKey)
   const curIdx = liveIdx >= 0 ? liveIdx : rows.findIndex((r) => r.key === selKey)

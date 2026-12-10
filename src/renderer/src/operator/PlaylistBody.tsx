@@ -14,6 +14,7 @@ import { AlarmClock, ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIco
 import { mediaUrl } from '../components/OutputView'
 import { usePreviewSound, VideoPreview } from './Monitors'
 import { useMedia } from './mediaStore'
+import { itemLive } from '@shared/mediaReducer'
 import { autoSlideColor, colorVar, itemColor } from '@shared/slideColors'
 import { GroupedList, menuItem, type ListEntry } from './GroupedList'
 import { MenuIcon } from './FloatingMenu'
@@ -121,6 +122,8 @@ export function ItemIcon({ item, size = 16 }: { item: PlaylistItem; size?: numbe
 export function ServiceOrderList() {
   const { playlist: p, playlistTrash, selectedId, selectedItemId, live, selectItem, goLive, moveItem, removeItem, groupItems, arrangeItems } = useOperator()
   const service = useServiceMode()
+  // Round 81: a video item never puts a slide on the screen, so its row is "live" while its video is on the audience screen.
+  const videoAssetId = useMedia((s) => (s.playback.asset?.kind === 'video' ? s.playback.asset.id : null))
   if (!p) return <p className="p-4 text-sm text-muted">Choose a service at the top, or switch to Services to plan one.</p>
   const items = p.items
   const sel = selectedItemOf(p, selectedId, selectedItemId)
@@ -153,11 +156,11 @@ export function ServiceOrderList() {
       rowId={(e) => `item-${e.id}`} onKeyDown={onKeyDown}
       icon={(e) => { const it = byId.get(e.id); return it ? <ItemIcon item={it} /> : null }}
       color={(e) => { const it = byId.get(e.id); return it ? itemColor(it) : null }}
-      rowTone={(e) => (live.current?.id.startsWith(`${e.id}:`) ? 'live' : null)}
+      rowTone={(e) => (itemLive(byId.get(e.id), live.current?.id, videoAssetId) ? 'live' : null)}
       badge={(e) => {
         const it = byId.get(e.id)
         if (!it) return null
-        if (live.current?.id.startsWith(`${e.id}:`)) return <span className="shrink-0 rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>
+        if (itemLive(it, live.current?.id, videoAssetId)) return <span className="shrink-0 rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>
         if (it.missing) return <span className="shrink-0 text-[10px] font-bold text-warn">MISSING</span>
         if (it.inTrash) return <span className="shrink-0 text-[10px] font-bold text-warn">DELETED</span>
         const chips = <>

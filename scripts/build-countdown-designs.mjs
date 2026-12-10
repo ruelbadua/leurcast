@@ -32,7 +32,14 @@ const NAMES = {
   'Countdown Hex': ['hex', 'Hex Neon', 'Modern'], 'Countdown Liquid': ['liquid', 'Liquid', 'Modern'], 'Countdown Orbit': ['orbit', 'Orbit', 'Modern'],
   'Countdown Ring': ['ring', 'Ring', 'Modern'], 'Countdown Synthwave': ['synthwave', 'Synthwave', 'Modern'],
   'Countdown Forest': ['forest', 'Forest', 'Scenes'], 'Countdown Night': ['night', 'Night Lake', 'Scenes'], 'Countdown Sunrise': ['sunrise', 'Sunrise', 'Scenes'],
-  'Countdown Storm': ['storm', 'Storm', 'Scenes'], 'Countdown Christmas': ['christmas', 'Christmas', 'Scenes']
+  'Countdown Storm': ['storm', 'Storm', 'Scenes'], 'Countdown Christmas': ['christmas', 'Christmas', 'Scenes'],
+  // Round 64: the premium photo designs (one 10-minute file each; New Year is a 1-minute file).
+  'countdown-aurora-10min-1920x1080': ['p-aurora', 'Aurora Sky', 'Premium'], 'countdown-bokehcity-10min-1920x1080': ['p-bokeh-city', 'City Bokeh', 'Premium'],
+  'countdown-embers-10min-1920x1080': ['p-embers', 'Embers', 'Premium'], 'countdown-golddust-10min-1920x1080': ['p-gold-dust', 'Gold Dust', 'Premium'],
+  'countdown-milkyway-10min-1920x1080': ['p-milky-way', 'Milky Way', 'Premium'], 'countdown-mistmountains-10min-1920x1080': ['p-mist-mountains', 'Misty Mountains', 'Premium'],
+  'countdown-newyear-1min-1920x1080': ['p-new-year', 'New Year', 'Premium'], 'countdown-photo-nebula-10min-1920x1080': ['p-nebula', 'Nebula', 'Premium'],
+  'countdown-planetrise-10min-1920x1080': ['p-planetrise', 'Planetrise', 'Premium'], 'countdown-prism-10min-1920x1080': ['p-prism', 'Prism', 'Premium'],
+  'countdown-stormclouds-10min-1920x1080': ['p-storm-clouds', 'Storm Clouds', 'Premium'], 'countdown-underwater-10min-1920x1080': ['p-underwater', 'Underwater', 'Premium']
 }
 
 const clean = (s) => s.replace(/<c2pa:manifest>[\s\S]*?<\/c2pa:manifest>/g, '').replace(/\s+xmlns:c2pa="[^"]*"/g, '')

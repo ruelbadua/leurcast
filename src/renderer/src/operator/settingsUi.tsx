@@ -23,7 +23,7 @@ export const Card = ({ children, title, anchor }: { children: ReactNode; title?:
 /** A setting: its name and what it does on the left, the control on the right. */
 export const Row = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
   <div className="flex items-center justify-between gap-4">
-    <div className="min-w-0"><div className="text-sm font-medium text-ink">{label}</div>{hint && <div className="mt-0.5 text-xs text-muted">{hint}</div>}</div>
+    <div className="min-w-0"><div className="text-sm font-medium text-ink">{label}</div>{hint && <div className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{hint}</div>}</div>
     <div className="shrink-0">{children}</div>
   </div>
 )

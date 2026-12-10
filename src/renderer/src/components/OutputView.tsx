@@ -8,7 +8,7 @@ import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLa
 import { DEFAULT_FORMAT, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
 import { parseRich } from '@shared/richText'
 import { motionCss, TEXT_MOTION_CSS, unitOf, type MotionFx, type TextMotion, hasMotion, outDurationMs } from '@shared/textMotion'
-import { buildState, elementAnimationCss, transitionAnimations } from '@shared/animation'
+import { timelineState, transitionAnimations } from '@shared/animation'
 import type { BackgroundMedia, OutputFrame, SecondLanguageSettings, SlideElement, TextFormat, TransitionType, WatermarkSettings, ZoomState } from '@shared/types'
 import { DEFAULT_SECOND_LANGUAGE } from '@shared/validate'
 
@@ -272,16 +272,29 @@ export function SlideElementsView({ elements, format, w, h, animate = false, bui
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h }}>
       {elements.map((e) => {
-        const f = resolveFormat(format, e.format)
-        const bs = buildState(e.animation, build)
+        const f0 = resolveFormat(format, e.format)
+        // Round 78: the object's whole timeline (its first effect and any later ones: leave, come back, emphasis, motion path).
+        const ts = timelineState(e.animation, build, { w: e.w, h: e.h }, animate)
+        const f = ts.color && e.kind === 'text' ? { ...f0, color: ts.color } : f0
+        const shown: SlideElement = ts.color && e.kind === 'shape' ? { ...e, fill: { type: 'solid', color: ts.color } } : e
+        const fx = fxCss(e.kind === 'text' ? { ...e.fx, shadow: 0, glow: 0 } : e.fx, e.kind === 'shape' && (e.shape === 'triangle' || e.shape === 'diamond')) as CSSProperties
+        // Round 80: a colour emphasis recolours text and shapes; darken, lighten, grey and complementary are a filter on anything.
+        const baseFilter = typeof fx.filter === 'string' ? fx.filter : ''
+        const vars = { ...ts.vars }
+        if (vars['--f0'] !== undefined) { vars['--f0'] = `${baseFilter} ${vars['--f0'] === 'none' ? '' : vars['--f0']}`.trim() || 'none'; vars['--f1'] = `${baseFilter} ${vars['--f1']}`.trim() }
+        const later: CSSProperties = {
+          ...(ts.filter ? { filter: `${baseFilter} ${ts.filter}`.trim() } : {}), ...(ts.underline ? { textDecoration: 'underline', textDecorationThickness: '0.08em', textUnderlineOffset: '0.12em' } : {}),
+          ...(ts.translate ? { translate: ts.translate } : {}), ...(ts.scale !== undefined ? { scale: String(ts.scale) } : {}), ...(ts.rotate !== undefined ? { rotate: `${ts.rotate}deg` } : {}),
+          ...(ts.opacity !== undefined ? { opacity: (typeof fx.opacity === 'number' ? fx.opacity : 1) * ts.opacity } : {}), ...(vars as CSSProperties)
+        }
         return (
-          <div key={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, boxSizing: 'border-box', display: 'flex', alignItems: vAlign(f), justifyContent: 'center', visibility: bs.hidden && !(e.animation?.exit && bs.play) ? 'hidden' : 'visible', animation: animate && bs.play ? elementAnimationCss(e.animation) : undefined, ...fxCss(e.kind === 'text' ? { ...e.fx, shadow: 0, glow: 0 } : e.fx, e.kind === 'shape' && (e.shape === 'triangle' || e.shape === 'diamond')), ...(e.kind === 'image' && e.fx?.radius ? { borderRadius: `${e.fx.radius}%`, overflow: 'hidden' } : {}) }}>
+          <div key={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, boxSizing: 'border-box', display: 'flex', alignItems: vAlign(f), justifyContent: 'center', visibility: ts.hidden ? 'hidden' : 'visible', animation: ts.animation, ...fx, ...later, ...(e.kind === 'image' && e.fx?.radius ? { borderRadius: `${e.fx.radius}%`, overflow: 'hidden' } : {}) }}>
             {e.kind === 'web'
               ? (still
                 ? <div style={{ width: '100%', height: '100%', background: '#0b1220', color: '#cbd5e1', display: 'grid', placeItems: 'center', fontSize: Math.max(14, h * 0.05), textAlign: 'center', padding: '4%', boxSizing: 'border-box', border: '2px dashed #475569' }}>{`Web page · ${webLabel(e.text)}`}</div>
                 : <WebFrame url={e.text} h={h} />)
               : e.kind === 'shape'
-              ? <ShapeBox e={e} still={still} h={h} />
+              ? <ShapeBox e={shown} still={still} h={h} />
               : e.kind === 'camera'
               ? <div style={{ width: '100%', height: '100%', overflow: 'hidden', ...(e.shape ? shapeCss(e.shape, e.fx) : {}) }}><LiveInput still={still} h={h} input={e.input} /></div>
               : e.kind === 'image'
@@ -289,7 +302,7 @@ export function SlideElementsView({ elements, format, w, h, animate = false, bui
                 // Cropped as in PowerPoint: the part kept is stretched over the box, the rest is cut away.
                 ? <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}><img src={mediaUrl('asset', e.assetId)} alt="" draggable={false} style={cropCss(e.crop)} /></div>
                 : <img src={mediaUrl('asset', e.assetId)} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: e.fit }} />) : null)
-              : <FormattedText rich motion={textMotion} text={e.text} f={f} style={{ width: '100%', ...textStyle(f, h), ...textFxCss(e.fx, f.shadow, f) }} />}
+              : <FormattedText rich motion={textMotion} text={e.text} f={f} style={{ width: '100%', ...textStyle(f, h), ...textFxCss(e.fx, f.shadow, f), ...(ts.italic ? { fontStyle: 'italic' } : {}), ...(ts.font ? { fontFamily: `"${ts.font}", ${textStyle(f, h).fontFamily ?? 'sans-serif'}` } : {}) }} />}  {/* Round 84: italic / font emphasis stays */}
           </div>
         )
       })}
@@ -330,12 +343,14 @@ export function SlideText({ text, format = DEFAULT_FORMAT, elements, w, h, anima
 
 /** One complete slide (background and text), for thumbnails and previews. */
 /** `play`: the background video plays (web pages and the camera stay as pictures); `motion`: motion loops move. */
-export function SlideFrame({ text, background, format, media = null, elements, w, h, still = true, alt, altStyle, play = false, motion = false }: {
+export function SlideFrame({ text, background, format, media = null, elements, w, h, still = true, alt, altStyle, play = false, motion = false, stillBackdrop = false }: {
   text: string; background: string; format?: TextFormat; media?: BackgroundMedia | null; elements?: SlideElement[] | null; w: number; h: number; still?: boolean; alt?: string; altStyle?: SecondLanguageSettings; play?: boolean; motion?: boolean
+  /** Round 79: the background as a still picture (a video's poster, a motion loop's still) while the words still move: the stage display. */
+  stillBackdrop?: boolean
 }) {
   return (
     <div style={{ position: 'relative', width: w, height: h }}>
-      <Backdrop color={background} media={media} w={w} h={h} still={still && !play} motion={motion || play} />
+      <Backdrop color={background} media={media} w={w} h={h} still={stillBackdrop || (still && !play)} motion={!stillBackdrop && (motion || play)} />
       <SlideText text={text} format={format} elements={elements} w={w} h={h} still={still} alt={alt} altStyle={altStyle} />
     </div>
   )
@@ -441,11 +456,13 @@ function TestPattern({ w, h }: { w: number; h: number }) {
 /** A live camera shown with the slides: where the slides go, the camera itself, and (for "words over the camera") a caption. */
 export interface CameraPlacement { slides: { x: number; y: number; w: number; h: number }; slidesVisible: boolean; slidesOnTop?: boolean; node: ReactNode; caption?: ReactNode }
 
-export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = false, foreground, camera, zoom, watermark, creditScale = 100, altStyle, playMedia = false }: {
+export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = false, foreground, camera, zoom, watermark, creditScale = 100, altStyle, playMedia = false, motion = true }: {
   frame: OutputFrame; w: number; h: number; fadeMs: number; mode: TransitionType; cut?: boolean; still?: boolean; foreground?: ReactNode; camera?: CameraPlacement
   zoom?: ZoomState; watermark?: WatermarkSettings; creditScale?: number; altStyle?: SecondLanguageSettings
   /** The operator's monitors: play background videos and motion loops while web pages and the camera stay as pictures. */
   playMedia?: boolean
+  /** Round 79: whether motion loops move. The screens always; the operator's Live monitor only with moving previews on. */
+  motion?: boolean
 }) {
   const box = camera?.slides ?? { x: 0, y: 0, w: 100, h: 100 }
   const sw = (w * box.w) / 100 // the slides are drawn for their own box, so side by side has the words laid out for the narrower area
@@ -478,7 +495,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
         ...(zoom && zoom.scale > 1 ? { transform: `scale(${zoom.scale})`, transformOrigin: `${zoom.x}% ${zoom.y}%` } : {}) }}>
         {back.layers.map((l, i) => (
           <div key={l.id} style={{ position: 'absolute', inset: 0, ...back.styleFor(i) }}>
-            <Backdrop color={l.value.color} media={l.value.media} w={sw} h={sh} still={still && !playMedia} motion />
+            <Backdrop color={l.value.color} media={l.value.media} w={sw} h={sh} still={still && !playMedia} motion={motion} />
           </div>
         ))}
         {moving && <style>{TEXT_MOTION_CSS}</style>}

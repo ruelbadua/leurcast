@@ -8,9 +8,9 @@ import { FREE_COUNTDOWN_DESIGNS } from '@shared/license'
 import { requireFeature, useCan } from './licenseStore'
 import { ProMark } from './LicenseCard'
 import { designFromBuiltin } from '@shared/countdownCustom'
-import { COUNTDOWN_DESIGNS, countdownDesign, DESIGN_LENGTHS, type DesignLook } from '@shared/countdownDesigns'
+import { COUNTDOWN_DESIGNS, DESIGN_GROUPS, countdownDesign, designHasPhoto, designIsScene, DESIGN_LENGTHS, type DesignLook } from '@shared/countdownDesigns'
 import type { CountdownScreen } from '@shared/types'
-import { ColorInput, ed } from './EditorShell'
+import { ColorInput, ed, SceneHue } from './EditorShell'
 
 export { designThumbUrl } from '../components/CountdownDesign'
 import { designThumbUrl } from '../components/CountdownDesign'
@@ -72,10 +72,10 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
               </button>
             </div>
           </div>
-          {(['Modern', 'Scenes'] as const).map((g) => (
-            <div key={g} className="flex flex-col gap-1.5">
-              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted">{g}</h4>
-              <div className="grid grid-cols-3 gap-2">{COUNTDOWN_DESIGNS.filter((d) => d.group === g).map((d) => card(d.id, d.name))}</div>
+          {DESIGN_GROUPS.map((g) => (
+            <div key={g.id} className="flex flex-col gap-1.5" data-design-group={g.id}>
+              <h4 className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.label}{(g.id === 'Premium' || g.id === 'Live') && !allDesigns && <ProMark />}</h4>
+              <div className="grid grid-cols-3 gap-2">{COUNTDOWN_DESIGNS.filter((d) => d.group === g.id).map((d) => card(d.id, d.name))}</div>
             </div>
           ))}
         </div>
@@ -112,7 +112,7 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-center"><h3 className={ed.section}>Colours</h3>
-              {look.colors && Object.keys(look.colors).length > 0 && <button className={`${ed.btn} ml-auto`} onClick={() => setLook({ colors: undefined })}><RotateCcw size={13} aria-hidden /> Original colours</button>}
+              {((look.colors && Object.keys(look.colors).length > 0) || !!look.hue || !!look.bright) && <button className={`${ed.btn} ml-auto`} onClick={() => setLook({ colors: undefined, hue: undefined, bright: undefined })}><RotateCcw size={13} aria-hidden /> Original colours</button>}
             </div>
             {current.colors.map((c, i) => (
               <ColorInput key={c} label={`Colour ${i + 1}`} value={look.colors?.[c] ?? c} onChange={(v) => {
@@ -121,12 +121,13 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
                 setLook({ colors: Object.keys(colors).length ? colors : undefined })
               }} />
             ))}
+            {(current.live || designHasPhoto(current) || designIsScene(current)) && <SceneHue photo={designHasPhoto(current)} drawn={designIsScene(current)} value={look.hue ?? 0} bright={look.bright ?? 100} onChange={(v) => setLook({ hue: v || undefined })} onBright={(v) => setLook({ bright: v === 100 ? undefined : v })} />}
           </div>
           {current.words.length > 0 && (
             <div className="flex flex-col gap-2">
               <h3 className={ed.section}>Words</h3>
               {current.words.map((w, i) => (
-                <label key={i} className={ed.label}>{w}
+                <label key={i} className={ed.label}>{current.wordLabels?.[i] ?? w}
                   <input className={ed.field} value={look.words?.[i] ?? w} maxLength={60} onChange={(e) => {
                     const words = { ...look.words }
                     if (e.target.value === w) delete words[i]; else words[i] = e.target.value

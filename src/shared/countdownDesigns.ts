@@ -8,14 +8,23 @@
 export interface CountdownDesign {
   id: string
   name: string
-  group: 'Modern' | 'Scenes'
+  group: 'Modern' | 'Scenes' | 'Premium' | 'Live'
   /** Short countdowns (under 10 minutes) use a second layout, <id>-short.svg, with one digit for the minutes. */
   short: boolean
   /** Words in the design besides the digits (STARTING SOON, MIN, SEC…), in order; the operator can change each. */
   words: string[]
   /** The colours worth changing, most used first. */
   colors: string[]
+  /** Round 64: what each word is for, when the word itself says nothing (a live design's words start empty). */
+  wordLabels?: string[]
+  /** Round 64: a live design (drawn on a canvas each frame by components/liveCountdowns) instead of an SVG template: its scene. */
+  live?: 'aurora' | 'goldenBokeh' | 'nebula' | 'stageBeams' | 'deepOcean'
 }
+
+/** The groups of built-in designs, in the order they are offered. */
+export const DESIGN_GROUPS: { id: CountdownDesign['group']; label: string }[] = [
+  { id: 'Modern', label: 'Modern' }, { id: 'Scenes', label: 'Scenes' }, { id: 'Premium', label: 'Premium scenes' }, { id: 'Live', label: 'Premium live' }
+]
 
 export const COUNTDOWN_DESIGNS: CountdownDesign[] = [
   { id: "classic", name: "Classic Tiles", group: "Modern", short: false, words: ["MINUTES", "SECONDS"], colors: ["#00e676", "#ff1744", "#2979ff", "#8e86a8", "#ffb347", "#ff3b5c", "#8b5cf6", "#ff7a18"] },
@@ -29,7 +38,25 @@ export const COUNTDOWN_DESIGNS: CountdownDesign[] = [
   { id: "forest", name: "Forest", group: "Scenes", short: false, words: [], colors: ["#fff8d8", "#2979ff", "#ff1744", "#00e676", "#fff3a0", "#e4ff7a", "#c9ff8a", "#cfeee0"] },
   { id: "night", name: "Night Lake", group: "Scenes", short: false, words: [], colors: ["#e6efff", "#eaf2ff", "#dfe9ff", "#ffffff", "#cfe0ff", "#fff3df", "#00e676", "#ff1744"] },
   { id: "storm", name: "Storm", group: "Scenes", short: false, words: [], colors: ["#e6f3ff", "#ff1744", "#2979ff", "#00e676", "#8fb0f0", "#d6ebf7", "#12161c", "#cfe0ff"] },
-  { id: "sunrise", name: "Sunrise", group: "Scenes", short: false, words: [], colors: ["#fff4cf", "#00e676", "#2979ff", "#ff1744", "#ffd27a", "#1d1740", "#7dffb0", "#fff1c0"] }
+  { id: "sunrise", name: "Sunrise", group: "Scenes", short: false, words: [], colors: ["#fff4cf", "#00e676", "#2979ff", "#ff1744", "#ffd27a", "#1d1740", "#7dffb0", "#fff1c0"] },
+  // Round 64: the premium designs: photo scenes (SVG templates like the others) and live ones drawn on a canvas every frame.
+  { id: "p-aurora", name: "Aurora Sky", group: "Premium", short: false, words: [], colors: ["#2979ff", "#ff1744", "#5dffb0", "#8fd8ff", "#00e676", "#b06cff", "#f0fff8", "#ff4d5e"] },
+  { id: "p-bokeh-city", name: "City Bokeh", group: "Premium", short: false, words: [], colors: ["#ffe9c0", "#ff9a5a", "#fff1d0", "#ffd27a", "#ff1744", "#2979ff", "#00e676", "#ffb454"] },
+  { id: "p-embers", name: "Embers", group: "Premium", short: false, words: [], colors: ["#ffd27a", "#ff6a1a", "#ffb04a", "#ff8a2a", "#ff1744", "#2979ff", "#00e676", "#ff9a3c"] },
+  { id: "p-gold-dust", name: "Gold Dust", group: "Premium", short: false, words: [], colors: ["#fff0c0", "#ffd27a", "#ffb347", "#ffe9b0", "#ff1744", "#2979ff", "#00e676", "#ff4d5e"] },
+  { id: "p-milky-way", name: "Milky Way", group: "Premium", short: false, words: [], colors: ["#2979ff", "#ff1744", "#00e676", "#ffd9a0", "#9fc8ff", "#fff8ee", "#ff4d5e", "#000208"] },
+  { id: "p-mist-mountains", name: "Misty Mountains", group: "Premium", short: false, words: [], colors: ["#8fb0ff", "#cfe0ff", "#ffc08a", "#ff1744", "#00e676", "#2979ff", "#e4ff7a", "#fff3a0"] },
+  { id: "p-new-year", name: "New Year", group: "Premium", short: false, words: [], colors: ["#ffe9b0", "#ffd27a", "#f5d56a", "#ffd45a", "#cfe8ff", "#ffb347", "#ff8a3d", "#fff4d6"] },
+  { id: "p-nebula", name: "Nebula", group: "Premium", short: false, words: [], colors: ["#dff4ff", "#2979ff", "#00e676", "#ff1744", "#c9a6ff", "#ffb27a", "#ffffff", "#ff4d5e"] },
+  { id: "p-planetrise", name: "Planetrise", group: "Premium", short: false, words: [], colors: ["#9fe0ff", "#bfe8ff", "#ff1744", "#00e676", "#2979ff", "#ffffff", "#f4f9ff", "#ff4d5e"] },
+  { id: "p-prism", name: "Prism", group: "Premium", short: false, words: [], colors: ["#ffb27a", "#ff1744", "#00e676", "#ff6ad0", "#7ae0ff", "#2979ff", "#ff4d5e", "#9fd8ff"] },
+  { id: "p-storm-clouds", name: "Storm Clouds", group: "Premium", short: false, words: [], colors: ["#9fc8ff", "#ff4d5e", "#2979ff", "#ff1744", "#00e676", "#8fb0f0", "#ffffff", "#cfe0ff"] },
+  { id: "p-underwater", name: "Underwater", group: "Premium", short: false, words: [], colors: ["#bdf6ff", "#cfffff", "#e8ffff", "#2979ff", "#01141c", "#5ff0ff", "#ff1744", "#8fffff"] },
+  { id: "live-aurora", name: "Aurora Ribbons", group: "Live", short: false, words: [""], wordLabels: ["Words above the time"], colors: ["#5dffb0", "#4cc9ff"], live: "aurora" },
+  { id: "live-golden-bokeh", name: "Golden Bokeh", group: "Live", short: false, words: [""], wordLabels: ["Words above the time"], colors: ["#ffd36b", "#ff9a3c"], live: "goldenBokeh" },
+  { id: "live-nebula", name: "Nebula Swirl", group: "Live", short: false, words: [""], wordLabels: ["Words above the time"], colors: ["#b58cff", "#ff5fb0"], live: "nebula" },
+  { id: "live-stage-beams", name: "Stage Beams", group: "Live", short: false, words: [""], wordLabels: ["Words above the time"], colors: ["#7fd0ff", "#c46bff"], live: "stageBeams" },
+  { id: "live-deep-ocean", name: "Deep Ocean", group: "Live", short: false, words: [""], wordLabels: ["Words above the time"], colors: ["#62f0ff", "#3f86ff"], live: "deepOcean" }
 ]
 
 /** The lengths offered as quick buttons. Any other length can be typed. */
@@ -41,7 +68,13 @@ export const countdownDesign = (id: unknown): CountdownDesign | undefined => (ty
 export const designFile = (d: CountdownDesign, lengthSec: number): string => (d.short && lengthSec < 600 ? `${d.id}-short` : d.id)
 
 /** A countdown's own changes to a design: colours swapped (from → to) and words replaced (by index). */
-export interface DesignLook { colors?: Record<string, string>; words?: Record<string, string> }
+export interface DesignLook {
+  colors?: Record<string, string>; words?: Record<string, string>
+  /** Round 65: a live design's scene turned round the colour wheel, in degrees (−180…180). Round 66: also a photo design's photos. */
+  hue?: number
+  /** Round 66: the scene's (or the photos') brightness in percent (40…160; 100 is as designed). */
+  bright?: number
+}
 
 const HEX = /^#[0-9a-f]{6}$/
 export function isDesignLook(x: unknown): x is DesignLook {
@@ -51,7 +84,9 @@ export function isDesignLook(x: unknown): x is DesignLook {
     Object.entries(o.colors).every(([k, v]) => HEX.test(k) && typeof v === 'string' && HEX.test(v)))
   const words = o.words === undefined || (typeof o.words === 'object' && o.words !== null && Object.entries(o.words).length <= 20 &&
     Object.entries(o.words).every(([k, v]) => /^\d{1,2}$/.test(k) && typeof v === 'string' && v.length <= 80))
-  return colors && words
+  const hue = o.hue === undefined || (typeof o.hue === 'number' && Number.isInteger(o.hue) && o.hue >= -180 && o.hue <= 180)
+  const bright = o.bright === undefined || (typeof o.bright === 'number' && Number.isInteger(o.bright) && o.bright >= 40 && o.bright <= 160)
+  return colors && words && hue && bright
 }
 
 const xmlText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -80,7 +115,7 @@ export function inertSvg(svg: string): string {
  * The template as SVG for a countdown of `lengthSec` seconds: timings filled in, colours and words changed, ids prefixed. The SVG
  * fills its box (it keeps its 16:9 shape and covers). Digits start hidden; the view shows them.
  */
-export function instantiateDesign(template: string, lengthSec: number, look: DesignLook | undefined, prefix: string): string {
+export function instantiateDesign(template: string, lengthSec: number, look: DesignLook | undefined, prefix: string, wholeScene = false): string {
   const T = Math.max(1, Math.round(lengthSec))
   let s = template
     .replace(/\{\{D0\}\}/g, num(T)).replace(/\{\{D1\}\}/g, num(T + 1))
@@ -100,8 +135,75 @@ export function instantiateDesign(template: string, lengthSec: number, look: Des
     .replace(/\{\{B:(-?[\d.]+)\}\}/g, (_m, n) => num(T - Number(n)))
   if (look?.words) s = s.replace(/(data-cdt="(\d+)"[^>]*>)[^<]*</g, (m, open, i) => (look.words?.[i] !== undefined ? `${open}${xmlText(look.words[i])}<` : m))
   s = recolor(s, look?.colors)
+  const pf = photoFilter(look)
+  // Round 67: the drawn Scenes have no photo: the whole picture turns, except the digits and the words.
+  if (pf && wholeScene) s = filterScene(s, pf)
+  else if (pf) s = s.replace(/<image\b/g, `<image style="filter:${pf}"`)
   s = s.replace(/<svg\b([^>]*)>/, (_m, a) => `<svg${a.replace(/\s(width|height|preserveAspectRatio)="[^"]*"/g, '')} width="100%" height="100%" preserveAspectRatio="xMidYMid slice">`)
   return prefixIds(inertSvg(s), prefix)
+}
+
+/** Round 66: the photo designs (the Premium scenes with photos inside); their photos can be turned and brightened. */
+const NO_PHOTO = new Set(['p-new-year'])
+export const designHasPhoto = (d: CountdownDesign): boolean => d.group === 'Premium' && !NO_PHOTO.has(d.id)
+
+/** Round 67: the original drawn Scenes (Christmas, Forest, Night Lake, Storm, Sunrise): their whole picture can be turned and brightened. */
+export const designIsScene = (d: CountdownDesign): boolean => d.group === 'Scenes' && !d.live
+
+/**
+ * Round 67: puts `filter` on everything the SVG draws except the digits (data-cd, and the glow that copies them with href="#digits")
+ * and the words (data-cdt), which keep their own colours. Top-level parts in a row share one group, in the same order, so what
+ * is drawn over what does not change. <defs>, <style> and <metadata> are left alone.
+ */
+export function filterScene(svg: string, filter: string): string {
+  const open = svg.match(/<svg\b[^>]*>/)
+  if (!open || open.index === undefined) return svg
+  const start = open.index + open[0].length
+  const end = svg.lastIndexOf('</svg>')
+  if (end < start) return svg
+  const body = svg.slice(start, end)
+  type Part = { text: string; keep: boolean }
+  const parts: Part[] = []
+  const tag = /<(\/?)([A-Za-z][\w:-]*)\b[^>]*?(\/?)>|<!--[\s\S]*?-->/g
+  let depth = 0, from = 0, last = 0
+  let m: RegExpExecArray | null
+  const push = (text: string, name: string): void => {
+    const keep = /^(defs|style|metadata|title|desc)$/i.test(name) || /\sdata-cdt?="/.test(text) || /href="#digits"/.test(text)
+    parts.push({ text, keep })
+  }
+  while ((m = tag.exec(body))) {
+    if (m[0].startsWith('<!--')) continue
+    const [, close, name, self] = m
+    if (close) {
+      depth--
+      if (depth === 0) { push(body.slice(from, tag.lastIndex), name); last = tag.lastIndex }
+      continue
+    }
+    if (depth === 0) { if (body.slice(last, m.index).trim()) parts.push({ text: body.slice(last, m.index), keep: true }); from = m.index }
+    if (self) { if (depth === 0) { push(body.slice(from, tag.lastIndex), name); last = tag.lastIndex } }
+    else depth++
+  }
+  if (depth !== 0) return svg // not well formed: leave it as it is
+  parts.push({ text: body.slice(last), keep: true })
+  let out = ''
+  let inGroup = false
+  for (const p of parts) {
+    const wrap = !p.keep && p.text.trim() !== ''
+    if (wrap && !inGroup) { out += `<g data-scene-filter="1" style="filter:${filter}">`; inGroup = true }
+    if (!wrap && inGroup && p.text.trim() !== '') { out += '</g>'; inGroup = false }
+    out += p.text
+  }
+  if (inGroup) out += '</g>'
+  return svg.slice(0, start) + out + svg.slice(end)
+}
+
+/** Round 66: the CSS filter for a look's hue and brightness ('' when neither is changed). */
+export function photoFilter(look: DesignLook | undefined): string {
+  const hue = Math.round(Number(look?.hue) || 0), bright = Math.round(Number(look?.bright) || 100)
+  const parts: string[] = []
+  if (hue && hue >= -180 && hue <= 180) parts.push(`hue-rotate(${hue}deg)`)
+  if (bright !== 100 && bright >= 40 && bright <= 160) parts.push(`brightness(${bright}%)`)
+  return parts.join(' ')
 }
 
 export type DigitPlace = 's1' | 's10' | 'm1' | 'm10'
@@ -116,4 +218,10 @@ export function digitsFor(sec: number): Record<DigitPlace, number> {
 export function parseDigitTag(v: string | null): { place: DigitPlace; digits: number[] } | null {
   const m = v?.match(/^(s1|s10|m1|m10):([\d,]+)$/)
   return m ? { place: m[1] as DigitPlace, digits: m[2].split(',').map(Number) } : null
+}
+
+/** Round 64: a live design's two colours and its words above the time, with the countdown's own changes. */
+export function liveLook(d: CountdownDesign, look: DesignLook | undefined): { c1: string; c2: string; label: string; hue: number; bright: number } {
+  const [a, b] = d.colors
+  return { c1: look?.colors?.[a] ?? a, c2: look?.colors?.[b] ?? b, label: (look?.words?.['0'] ?? d.words[0] ?? '').slice(0, 80), hue: look?.hue ?? 0, bright: look?.bright ?? 100 }
 }

@@ -13,7 +13,7 @@ import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './
 import { normalizeWebUrl } from '@shared/web'
 import { colorVar } from '@shared/slideColors'
 import { ArrowDown, ArrowUp, Globe, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Shapes } from 'lucide-react'
-import { buildDurationMs, buildInOrder, clearAnimations, DEFAULT_ELEMENT_ANIMATION, ELEMENT_ANIMATIONS, TRANSITIONS, maxBuildStep, type ElementAnimType } from '@shared/animation'
+import { buildDurationMs, buildInOrder, clearAnimations, DEFAULT_ELEMENT_ANIMATION, describeFollow, ELEMENT_ANIMATIONS, TRANSITIONS, maxBuildStep, withoutFollow, type ElementAnimType } from '@shared/animation'
 import { resolveFormat } from '@shared/format'
 import { SLIDE_KINDS, type SlideKind } from '@shared/slideElements'
 import type { PresCategory, TransitionType } from '@shared/types'
@@ -343,7 +343,7 @@ export function PresentationProperties() {
             <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-2">
               <legend className="px-1">Animation</legend>
               <select aria-label="Animation" value={el.animation?.type ?? 'none'} className={field}
-                onChange={(e) => { const t = e.target.value as ElementAnimType; P.patchElement(slide.id, el.id, { animation: t === 'none' ? null : { ...(el.animation ?? DEFAULT_ELEMENT_ANIMATION), type: t } }) }}>
+                onChange={(e) => { const t = e.target.value as ElementAnimType; P.patchElement(slide.id, el.id, { animation: t === 'none' ? (el.animation?.then?.length ? { ...el.animation, type: 'none' } : null) : { ...(el.animation ?? DEFAULT_ELEMENT_ANIMATION), type: t } }) }}>
                 {ELEMENT_ANIMATIONS.map((a) => <option key={a.type} value={a.type}>{a.label}</option>)}
               </select>
               {el.animation && el.animation.type !== 'none' && (
@@ -375,6 +375,27 @@ export function PresentationProperties() {
                     <input type="number" min={50} max={5000} step={50} value={el.animation.durationMs} className={field}
                       onChange={(e) => { const v = Math.round(Number(e.target.value)); if (Number.isFinite(v)) P.patchElement(slide.id, el.id, { animation: { ...el.animation!, durationMs: Math.min(5000, Math.max(50, v)) } }) }} />
                   </label>
+                </div>
+              )}
+              {(el.animation?.then?.length ?? 0) > 0 && (
+                // Round 80: the later effects an object brought from PowerPoint (spins, motion paths, colour changes, going out…).
+                <div className="flex flex-col gap-1.5" data-effects-list>
+                  <div className="flex items-center justify-between"><span className="font-semibold text-ink">Then</span>
+                    <button className="text-xs text-muted underline hover:text-ink" onClick={() => P.patchElement(slide.id, el.id, { animation: el.animation!.type === 'none' ? null : { ...el.animation!, then: undefined } })}>Remove all</button>
+                  </div>
+                  <ol className="flex flex-col gap-1">
+                    {el.animation!.then!.map((f, i) => (
+                      <li key={i} className="flex items-center gap-2 rounded-sm border border-line px-2 py-1" data-effect={f.kind === 'emphasis' ? f.type : f.kind}>
+                        <label className="flex shrink-0 items-center gap-1 text-xs" title="The click this effect plays on">Click
+                          <input type="number" min={0} max={60} step={1} value={f.step} className={`${field} w-14`} aria-label={`Click number for ${describeFollow(f)}`}
+                            onChange={(e) => { const v = Math.round(Number(e.target.value)); if (!Number.isFinite(v)) return; const then = el.animation!.then!.map((x, j) => (j === i ? { ...x, step: Math.min(60, Math.max(0, v)) } : x)); P.patchElement(slide.id, el.id, { animation: { ...el.animation!, then } }) }} />
+                        </label>
+                        <span className="min-w-0 flex-1 truncate text-ink" title={describeFollow(f)}>{describeFollow(f)}</span>
+                        <button aria-label={`Remove ${describeFollow(f)}`} title="Remove this effect" className="shrink-0 rounded p-1 text-muted hover:bg-raised hover:text-live"
+                          onClick={() => P.patchElement(slide.id, el.id, { animation: withoutFollow(el.animation!, i) })}><Trash2 size={13} aria-hidden /></button>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               )}
               <p>Animations play on the audience screen and the stream, not in these previews. With click animations, Next plays one click before moving on.</p>

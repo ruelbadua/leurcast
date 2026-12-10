@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
 import { useOperator } from './store'
@@ -72,6 +72,27 @@ const STYLE: Record<ToastKind, { strip: string; icon: typeof CheckCircle2; color
   warn: { strip: 'bg-warn', icon: AlertTriangle, color: 'text-warn', tint: 'bg-warn/15', bar: 'bg-warn/70' }
 }
 
+/** Clear of the bottom bar, and (Round 74) of the media bar while a video or audio file is loaded, so a note never hides its controls. */
+export const TOAST_BOTTOM = 92
+export function toastBottom(barTop: number | null, viewportHeight: number): number {
+  return barTop === null ? TOAST_BOTTOM : Math.max(TOAST_BOTTOM, Math.round(viewportHeight - barTop) + 8)
+}
+function useToastBottom(active: boolean): number {
+  const [bottom, setBottom] = useState(TOAST_BOTTOM)
+  useEffect(() => {
+    if (!active) return
+    const measure = (): void => {
+      const bar = document.querySelector('section[aria-label="Media playback"]')
+      setBottom(toastBottom(bar ? bar.getBoundingClientRect().top : null, window.innerHeight))
+    }
+    measure()
+    const t = setInterval(measure, 500) // the bar comes and goes, and wraps on narrow windows
+    window.addEventListener('resize', measure)
+    return () => { clearInterval(t); window.removeEventListener('resize', measure) }
+  }, [active])
+  return bottom
+}
+
 /**
  * The toasts: stacked in the bottom-right corner above the control bar, newest at the bottom, each with a thin bar that shows how long
  * it stays. They never push the workspace around; × closes one at once.
@@ -79,10 +100,11 @@ const STYLE: Record<ToastKind, { strip: string; icon: typeof CheckCircle2; color
 export function Toasts() {
   useFeeds()
   const toasts = useToastStore((s) => s.toasts)
+  const bottom = useToastBottom(toasts.length > 0)
   const setNotice = useOperator((s) => s.setNotice)
   if (!toasts.length) return null
   return (
-    <div className="pointer-events-none fixed bottom-[92px] right-4 z-65 flex flex-col items-end gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed right-4 z-65 flex flex-col items-end gap-2" style={{ bottom }} aria-live="polite">
       {toasts.map((t) => {
         const st = STYLE[t.kind]
         const Icon = st.icon

@@ -9,13 +9,13 @@ import type { RemoteCommand } from './remote'
  */
 export const REMOTE_PERMISSIONS = [
   { id: 'slides', label: 'Move through the slides', hint: 'Next, Back, pick any slide, zoom, turn sermon pages' },
-  { id: 'screen', label: 'Clear and black the screen', hint: 'Black, Clear text, Clear all' },
+  { id: 'screen', label: 'Clear and black the screen', hint: 'Black, Clear text, Clear all, and the video on the screen (pause, stop, sound)' },
   { id: 'overlays', label: 'Timers, messages and props', hint: 'Start and pause timers, show messages and props' },
   { id: 'macros', label: 'Run macros', hint: 'The macro buttons' },
   { id: 'audio', label: 'Background music', hint: 'Play, pause, skip, volume' },
   { id: 'camera', label: 'Cameras', hint: 'Camera layout, switch camera, move PTZ cameras' },
   { id: 'stream', label: 'Stream and recording', hint: 'Start and stop the live stream and the recording' },
-  { id: 'announce', label: 'Announce on screen', hint: 'A short line over the audience or stage screen' },
+  { id: 'announce', label: 'Announce on screen', hint: 'A short line, a photo or a video on the audience screen (and pause, stop or the sound of that video)' },
   { id: 'stage', label: 'Stage display layout', hint: 'Switch the stage screen between lyrics, chords, sermon…' },
   { id: 'chat', label: 'Chat with the operator', hint: 'Send and read messages' }
 ] as const
@@ -63,11 +63,20 @@ export function areRemoteUsers(x: unknown, pin: string): x is RemoteUser[] {
   return new Set(x.map((u) => u.id)).size === x.length && codes.size === x.length && !codes.has(pin)
 }
 
+/**
+ * Round 73: whether these permissions allow the command. The screen video may also be controlled with Announce: that permission
+ * can start a video from the phone's Quick show, so it can pause and stop it too (a Stage Manager could start one and not stop it).
+ */
+export function commandAllowed(cmd: RemoteCommand, permissions: readonly RemotePermission[]): boolean {
+  if (permissions.includes(commandPermission(cmd))) return true
+  return cmd.type === 'video' && permissions.includes('announce')
+}
+
 /** The permission a phone command needs. */
 export function commandPermission(cmd: RemoteCommand): RemotePermission {
   switch (cmd.type) {
     case 'next': case 'previous': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
-    case 'black': case 'freeze': case 'clear': case 'hideOverlays': return 'screen'
+    case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': return 'screen'
     case 'timer': case 'message': case 'prop': return 'overlays'
     case 'macro': return 'macros'
     case 'audio': return 'audio'
@@ -76,6 +85,7 @@ export function commandPermission(cmd: RemoteCommand): RemotePermission {
     case 'vmix': return isVmixStreamAction(cmd.action) ? 'stream' : 'camera' // vMix's stream/recording like CueDeck's; the rest is camera switching
     case 'obs': return isObsStreamAction(cmd.action) ? 'stream' : 'camera' // the same for OBS
     case 'stageLayout': return 'stage'
+    case 'quickClear': return 'announce'
   }
 }
 

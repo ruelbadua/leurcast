@@ -31,7 +31,8 @@ export async function hardware(): Promise<Hardware> {
   const accelerated = gpuEnabled() && /^enabled/.test(status.gpu_compositing ?? '') && !/software/.test(status.video_decode ?? '')
   return {
     platform: process.platform, cpuModel: (list[0]?.model ?? 'Unknown processor').replace(/\s+/g, ' ').trim(), cores: list.length || 1,
-    totalMemMB: Math.round(totalmem() / 1048576), gpuName, gpuVendor: gpuVendorOf(vendorId, gpuName), gpuAccelerated: accelerated, gpuEnabled: gpuEnabled()
+    totalMemMB: Math.round(totalmem() / 1048576), gpuName, gpuVendor: gpuVendorOf(vendorId, gpuName), gpuAccelerated: accelerated, gpuEnabled: gpuEnabled(),
+    devMode: !app.isPackaged && !!process.env['ELECTRON_RENDERER_URL']
   }
 }
 

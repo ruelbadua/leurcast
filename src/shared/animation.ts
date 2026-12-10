@@ -66,7 +66,45 @@ export interface ElementAnimation {
   step?: number
   /** Leaves instead of arriving: it is visible until its click, then fades away. */
   exit?: boolean
+  /** Round 78: what the same object does on later clicks (as PowerPoint allows): leave, come back, an emphasis, or a motion path. */
+  then?: AnimFollow[]
 }
+
+/** Round 78: one more effect on an object after (or instead of) its first one. */
+export type FollowKind = 'enter' | 'exit' | 'emphasis' | 'move'
+export type EmphasisType = 'pulse' | 'spin' | 'grow' | 'teeter' | 'flash' | 'transparency'
+  // Round 80: more of PowerPoint's emphasis effects
+  | 'color' | 'darken' | 'lighten' | 'desaturate' | 'complementary' | 'boldflash' | 'underline' | 'wave'
+  // Round 84: style emphasis that stays (italic, a different font)
+  | 'italic' | 'font'
+export const EMPHASIS_TYPES: readonly EmphasisType[] = ['pulse', 'spin', 'grow', 'teeter', 'flash', 'transparency', 'color', 'darken', 'lighten', 'desaturate', 'complementary', 'boldflash', 'underline', 'wave', 'italic', 'font']
+/** Round 80: the names the editor shows for each effect. */
+export const EFFECT_NAMES: Record<string, string> = {
+  pulse: 'Pulse', spin: 'Spin', grow: 'Grow or shrink', teeter: 'Teeter', flash: 'Flash', transparency: 'See-through', color: 'Change colour', darken: 'Darken',
+  lighten: 'Lighten', desaturate: 'Grey (desaturate)', complementary: 'Complementary colour', boldflash: 'Bold flash', underline: 'Underline', wave: 'Wave', italic: 'Italic', font: 'Change font', move: 'Motion path'
+}
+/** Round 80: how many points a curved motion path keeps (after its start), sampled evenly along the curve. */
+export const PATH_POINTS = 8
+/** Round 80: the persistent look a colour emphasis leaves on a picture or anything else (CSS filter). */
+export const EMPHASIS_FILTER: Partial<Record<EmphasisType, string>> = { darken: 'brightness(0.55)', lighten: 'brightness(1.5)', desaturate: 'grayscale(1)', complementary: 'hue-rotate(180deg)' }
+export interface AnimFollow {
+  kind: FollowKind
+  type: ElementAnimType | EmphasisType | 'move' // enter: an entrance; exit: 'fade'; emphasis: one of EMPHASIS_TYPES; move: 'move'
+  step: number
+  delayMs: number
+  durationMs: number
+  dx?: number; dy?: number // move: how far, in percent of the slide's width and height
+  scale?: number // grow: the size it ends at (1 = as it was)
+  turn?: number // spin: degrees it turns
+  opacity?: number // transparency: how much shows afterwards (0 to 1)
+  /** Round 80, move: a curved path as PATH_POINTS points after its start (x, y pairs in percent of the slide), the last one = dx, dy. */
+  path?: number[]
+  /** Round 80, color: the colour it changes to (#rrggbb). */
+  color?: string
+  /** Round 84, font: the font family it changes to. */
+  font?: string
+}
+export const MAX_FOLLOW = 12
 
 export const MAX_BUILD_STEPS = 60
 
@@ -90,14 +128,32 @@ export const MAX_ANIM_DELAY_MS = 20000
 export const MAX_ANIM_DURATION_MS = 5000
 export const DEFAULT_ELEMENT_ANIMATION: ElementAnimation = { type: 'fade', delayMs: 0, durationMs: 500 }
 
+const intIn = (v: unknown, lo: number, hi: number): boolean => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi
+const numIn = (v: unknown, lo: number, hi: number): boolean => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
+
+export function isAnimFollow(x: unknown): x is AnimFollow {
+  if (typeof x !== 'object' || x === null) return false
+  const f = x as Record<string, unknown>
+  const typeOk = f.kind === 'enter' ? ELEMENT_ANIMATIONS.some((t) => t.type === f.type && t.type !== 'none')
+    : f.kind === 'exit' ? f.type === 'fade'
+      : f.kind === 'emphasis' ? (EMPHASIS_TYPES as readonly unknown[]).includes(f.type)
+        : f.kind === 'move' ? f.type === 'move' : false
+  return typeOk && intIn(f.step, 0, MAX_BUILD_STEPS) && intIn(f.delayMs, 0, MAX_ANIM_DELAY_MS) && intIn(f.durationMs, 50, MAX_ANIM_DURATION_MS) &&
+    (f.dx === undefined || numIn(f.dx, -300, 300)) && (f.dy === undefined || numIn(f.dy, -300, 300)) &&
+    (f.scale === undefined || numIn(f.scale, 0.05, 10)) && (f.turn === undefined || numIn(f.turn, -3600, 3600)) && (f.opacity === undefined || numIn(f.opacity, 0, 1)) &&
+    (f.path === undefined || (f.kind === 'move' && Array.isArray(f.path) && f.path.length === PATH_POINTS * 2 && f.path.every((n) => numIn(n, -300, 300)))) &&
+    (f.color === undefined || (typeof f.color === 'string' && /^#[0-9a-f]{6}$/i.test(f.color))) &&
+    (f.font === undefined || (typeof f.font === 'string' && f.font.length > 0 && f.font.length <= 100 && !/[;{}<>"\\]/.test(f.font)))
+}
+
 export function isElementAnimation(x: unknown): x is ElementAnimation {
   if (typeof x !== 'object' || x === null) return false
   const a = x as Record<string, unknown>
   return ELEMENT_ANIMATIONS.some((t) => t.type === a.type) &&
-    typeof a.delayMs === 'number' && Number.isInteger(a.delayMs) && a.delayMs >= 0 && a.delayMs <= MAX_ANIM_DELAY_MS &&
-    typeof a.durationMs === 'number' && Number.isInteger(a.durationMs) && a.durationMs >= 50 && a.durationMs <= MAX_ANIM_DURATION_MS &&
-    (a.step === undefined || (typeof a.step === 'number' && Number.isInteger(a.step) && a.step >= 0 && a.step <= MAX_BUILD_STEPS)) &&
-    (a.exit === undefined || typeof a.exit === 'boolean')
+    intIn(a.delayMs, 0, MAX_ANIM_DELAY_MS) && intIn(a.durationMs, 50, MAX_ANIM_DURATION_MS) &&
+    (a.step === undefined || intIn(a.step, 0, MAX_BUILD_STEPS)) &&
+    (a.exit === undefined || typeof a.exit === 'boolean') &&
+    (a.then === undefined || (Array.isArray(a.then) && a.then.length <= MAX_FOLLOW && a.then.every(isAnimFollow)))
 }
 
 /** The `animation` CSS value for one element, or undefined when it should simply appear. */
@@ -108,9 +164,40 @@ export function elementAnimationCss(a: ElementAnimation | null | undefined): str
   return `el-${a.type} ${a.durationMs}ms cubic-bezier(.2,.7,.2,1) ${a.delayMs}ms both`
 }
 
+/** Round 80: one later effect in words, for the presentation editor ("Spin 90°", "Motion path (curved), 40% right"). */
+export function describeFollow(f: AnimFollow): string {
+  if (f.kind === 'enter') return `Comes in (${ELEMENT_ANIMATIONS.find((t) => t.type === f.type)?.label.toLowerCase() ?? f.type})`
+  if (f.kind === 'exit') return 'Goes out (fade)'
+  if (f.kind === 'move') {
+    const dir = (v: number | undefined, pos: string, neg: string): string => (v ? `${Math.abs(Math.round(v))}% ${v > 0 ? pos : neg}` : '')
+    const where = [dir(f.dx, 'right', 'left'), dir(f.dy, 'down', 'up')].filter(Boolean).join(', ')
+    return `${EFFECT_NAMES.move}${f.path ? ' (curved)' : ''}${where ? `, ${where}` : ''}`
+  }
+  const name = EFFECT_NAMES[f.type] ?? f.type
+  if (f.type === 'spin') return `${name} ${Math.round(f.turn ?? 360)}°`
+  if (f.type === 'grow') return `${name} to ${Math.round((f.scale ?? 1.5) * 100)}%`
+  if (f.type === 'transparency') return `${name} (${Math.round((f.opacity ?? 0.5) * 100)}% shows)`
+  if (f.type === 'color') return f.color ? `${name} to ${f.color}` : `${name} (theme colour, not shown)`
+  if (f.type === 'font') return f.font ? `${name} to ${f.font}` : name
+  return name
+}
+
+/** Round 80: the animation after removing later effect `index` (an object with nothing left has no animation at all). */
+export function withoutFollow(a: ElementAnimation, index: number): ElementAnimation | null {
+  const then = (a.then ?? []).filter((_, i) => i !== index)
+  const next: ElementAnimation = { ...a }
+  if (then.length) next.then = then; else delete next.then
+  return next.type === 'none' && !next.then ? null : next
+}
+
 /** How many clicks a slide has: the highest click number among its animations. 0 when it builds by itself or not at all. */
 export function maxBuildStep(elements: readonly SlideElement[] | null | undefined): number {
-  return (elements ?? []).reduce((m, e) => (e.animation && e.animation.type !== 'none' ? Math.max(m, e.animation.step ?? 0) : m), 0)
+  return (elements ?? []).reduce((m, e) => {
+    const a = e.animation
+    if (!a) return m
+    const own = a.type !== 'none' ? a.step ?? 0 : 0
+    return Math.max(m, own, ...(a.then ?? []).map((f) => f.step))
+  }, 0)
 }
 
 /**
@@ -122,6 +209,105 @@ export function buildState(a: ElementAnimation | null | undefined, build: number
   const step = a.step ?? 0
   if (a.exit) return { hidden: build > step, play: build === step && step > 0 }
   return { hidden: step > build, play: step === build }
+}
+
+/** What one object looks like at click number `build`, with everything its effects did on earlier clicks. */
+export interface TimelineState {
+  hidden: boolean
+  animation?: string // CSS animations playing at this click
+  vars: Record<string, string> // CSS variables those animations read
+  translate?: string; scale?: number; rotate?: number; opacity?: number // where earlier clicks left it (unset = untouched)
+  /** Round 80: a colour, filter or underline that an emphasis left on it. */
+  color?: string; filter?: string; underline?: boolean
+  /** Round 84: italic or a font that a style emphasis left on it. */
+  italic?: boolean; font?: string
+}
+
+/**
+ * Round 78: an object's whole timeline: its first effect (`animation` itself) and the ones after it (`then`), click by click.
+ * `size` is the object's own width and height in percent of the slide, to turn a motion path into a move of the object.
+ */
+export function timelineState(a: ElementAnimation | null | undefined, build: number, size: { w: number; h: number }, animate = true): TimelineState {
+  const none: TimelineState = { hidden: false, vars: {} }
+  if (!a) return none
+  const first: AnimFollow[] = a.type === 'none' ? [] : [{ kind: a.exit ? 'exit' : 'enter', type: a.exit ? 'fade' : a.type, step: a.step ?? 0, delayMs: a.delayMs, durationMs: a.durationMs }]
+  const all = [...first, ...(a.then ?? [])].sort((x, y) => x.step - y.step || x.delayMs - y.delayMs)
+  if (all.length === 0) return none
+  const vis = all.filter((f) => f.kind === 'enter' || f.kind === 'exit')
+  let visible = vis.length === 0 || vis[0].kind !== 'enter'
+  let tx = 0, ty = 0, sc = 1, rot = 0, op = 1
+  const anims: string[] = []
+  const vars: Record<string, string> = {}
+  const pct = (d: number, of: number) => `${Math.round((d / Math.max(0.1, of)) * 10000) / 100}%`
+  let moved = false, grown = false, turned = false, faded = false, tinted = false
+  let color: string | undefined, filter: string | undefined, underline = false, italic = false, font: string | undefined
+  for (const f of all) {
+    if (f.step > build) break
+    const now = f.step === build && animate
+    const ease = `${f.durationMs}ms cubic-bezier(.2,.7,.2,1) ${f.delayMs}ms both`
+    if (f.kind === 'enter') {
+      if (f.step < build) visible = true
+      else { visible = true; if (now) anims.push(f.type === 'appear' ? `el-appear 50ms linear ${f.delayMs}ms both` : `el-${f.type} ${ease}`) }
+    } else if (f.kind === 'exit') {
+      // As before Round 78: an exit on step 0 never plays by itself (the object would vanish as the slide appears).
+      if (f.step < build) visible = false
+      else if (f.step > 0) { if (now) { visible = true; anims.push(`el-exit ${f.durationMs}ms ease ${f.delayMs}ms both`) } else visible = false }
+    } else if (f.kind === 'move') {
+      const nx = tx + (f.dx ?? 0), ny = ty + (f.dy ?? 0)
+      if (now && !moved && f.path && f.path.length === PATH_POINTS * 2) {
+        // Round 80: a curved path follows its curve, through points sampled evenly along it.
+        vars['--p0x'] = pct(tx, size.w); vars['--p0y'] = pct(ty, size.h)
+        for (let k = 1; k <= PATH_POINTS; k++) { vars[`--p${k}x`] = pct(tx + f.path[k * 2 - 2], size.w); vars[`--p${k}y`] = pct(ty + f.path[k * 2 - 1], size.h) }
+        anims.push(`el-path ${f.durationMs}ms ease-in-out ${f.delayMs}ms both`); moved = true
+      }
+      if (now && !moved) { vars['--tx0'] = pct(tx, size.w); vars['--ty0'] = pct(ty, size.h); anims.push(`el-move ${f.durationMs}ms ease-in-out ${f.delayMs}ms both`); moved = true }
+      tx = nx; ty = ny
+      if (now) { vars['--tx1'] = pct(tx, size.w); vars['--ty1'] = pct(ty, size.h) }
+    } else if (f.type === 'grow' || f.type === 'spin' || f.type === 'transparency') {
+      if (f.type === 'grow') {
+        if (now && !grown) { vars['--s0'] = String(sc); anims.push(`el-grow ${ease}`); grown = true }
+        sc *= f.scale ?? 1.5
+        if (now) vars['--s1'] = String(Math.round(sc * 1000) / 1000)
+      } else if (f.type === 'spin') {
+        if (now && !turned) { vars['--r0'] = `${rot}deg`; anims.push(`el-spin ${f.durationMs}ms ease-in-out ${f.delayMs}ms both`); turned = true }
+        rot += f.turn ?? 360
+        if (now) vars['--r1'] = `${rot}deg`
+      } else {
+        if (now && !faded) { vars['--o0'] = String(op); anims.push(`el-transparency ${ease}`); faded = true }
+        op = f.opacity ?? 0.5
+        if (now) vars['--o1'] = String(op)
+      }
+    } else if (f.type === 'color' || EMPHASIS_FILTER[f.type as EmphasisType]) {
+      // Round 80: colour emphasis stays after its click. A new colour recolours text and shapes; the others are a filter.
+      const before = filter
+      if (f.type === 'color') color = f.color ?? color
+      else filter = [filter, EMPHASIS_FILTER[f.type as EmphasisType]].filter(Boolean).join(' ')
+      if (now && !tinted && filter !== before) { vars['--f0'] = before ?? 'none'; vars['--f1'] = filter ?? 'none'; anims.push(`el-tint ${ease}`); tinted = true }
+    } else if (f.type === 'underline') {
+      underline = true
+    } else if (f.type === 'italic') {
+      italic = true
+    } else if (f.type === 'font') {
+      font = f.font ?? font
+    } else if (now) {
+      // Pulse, teeter, flash, bold flash and wave play and end where they started.
+      vars['--s1'] ??= String(sc); vars['--r1'] ??= `${rot}deg`
+      anims.push(`el-${f.type} ${f.durationMs}ms ease-in-out ${f.delayMs}ms ${f.type === 'flash' ? '' : 'both'}`.trim())
+    }
+  }
+  if (!moved) { vars['--tx1'] = pct(tx, size.w); vars['--ty1'] = pct(ty, size.h) }
+  vars['--s1'] ??= String(sc); vars['--r1'] ??= `${rot}deg`
+  const out: TimelineState = { hidden: !visible, vars, ...(anims.length ? { animation: anims.join(', ') } : {}) }
+  if (tx !== 0 || ty !== 0) out.translate = `${pct(tx, size.w)} ${pct(ty, size.h)}`
+  if (sc !== 1) out.scale = sc
+  if (rot !== 0) out.rotate = rot
+  if (op !== 1) out.opacity = op
+  if (color) out.color = color
+  if (filter) out.filter = filter
+  if (underline) out.underline = true
+  if (italic) out.italic = true
+  if (font) out.font = font
+  return out
 }
 
 // ---------- One slide's own transition (from a PowerPoint slide, or chosen in the editor) ----------
@@ -169,6 +355,17 @@ export const ANIMATION_KEYFRAMES_CSS = `
 @keyframes el-pop { 0% { opacity: 0; transform: scale(.7) } 70% { opacity: 1; transform: scale(1.06) } 100% { opacity: 1; transform: scale(1) } }
 @keyframes el-appear { from { opacity: 0 } to { opacity: 1 } }
 @keyframes el-exit { from { opacity: 1 } to { opacity: 0 } }
+@keyframes el-move { from { translate: var(--tx0) var(--ty0) } to { translate: var(--tx1) var(--ty1) } }
+@keyframes el-grow { from { scale: var(--s0) } to { scale: var(--s1) } }
+@keyframes el-spin { from { rotate: var(--r0) } to { rotate: var(--r1) } }
+@keyframes el-transparency { from { opacity: var(--o0) } to { opacity: var(--o1) } }
+@keyframes el-pulse { 0%, 100% { scale: var(--s1) } 50% { scale: calc(var(--s1) * 1.12) } }
+@keyframes el-teeter { 0%, 100% { rotate: var(--r1) } 20%, 60% { rotate: calc(var(--r1) + 5deg) } 40%, 80% { rotate: calc(var(--r1) - 5deg) } }
+@keyframes el-flash { 0%, 50%, 100% { opacity: 1 } 25%, 75% { opacity: .1 } }
+@keyframes el-path { 0% { translate: var(--p0x) var(--p0y) } 12.5% { translate: var(--p1x) var(--p1y) } 25% { translate: var(--p2x) var(--p2y) } 37.5% { translate: var(--p3x) var(--p3y) } 50% { translate: var(--p4x) var(--p4y) } 62.5% { translate: var(--p5x) var(--p5y) } 75% { translate: var(--p6x) var(--p6y) } 87.5% { translate: var(--p7x) var(--p7y) } 100% { translate: var(--p8x) var(--p8y) } }
+@keyframes el-boldflash { 0%, 100% { scale: var(--s1) } 30%, 60% { scale: calc(var(--s1) * 1.05); filter: brightness(1.35) contrast(1.2) } }
+@keyframes el-wave { 0%, 100% { translate: var(--tx1) var(--ty1) } 25% { translate: var(--tx1) calc(var(--ty1) - 6%) } 75% { translate: var(--tx1) calc(var(--ty1) + 6%) } }
+@keyframes el-tint { from { filter: var(--f0) } to { filter: var(--f1) } }
 @keyframes el-wipe-from-left { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
 @keyframes el-wipe-from-right { from { clip-path: inset(0 0 0 100%) } to { clip-path: inset(0 0 0 0) } }
 @keyframes el-wipe-from-top { from { clip-path: inset(0 0 100% 0) } to { clip-path: inset(0 0 0 0) } }

@@ -1,8 +1,11 @@
 import { Output2Editor } from './Output2Editor'
+import { ShrinkProgress } from './ShrinkProgress'
 import { CountdownDesigner } from './CountdownDesigner'
 import { PlanningCenterDialog } from './PlanningCenterDialog'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SermonStrip } from './SermonNotes'
+import { quickPhotoSlide, quickTextSlide } from './QuickShow'
+import type { Slide } from '@shared/types'
 import { FLOATING_STRIPS, FloatingToolPanel } from './FloatingTools'
 import { confirmAsk } from './confirm'
 import { useSermon } from './sermonStore'
@@ -307,8 +310,27 @@ async function sendScriptureFromPhone(version: string, reference: string): Promi
   } catch (e) { toast((e as Error).message, 'warn') }
 }
 
+/** Round 75: the slide that was live when a phone put a full-screen text or photo up, so Take it down can bring it back. */
+let beforePhoneQuick: Slide | null = null
+function rememberBeforeQuick(cur: Slide | null | undefined): void { if (cur && !cur.id.startsWith('quick-')) beforePhoneQuick = cur }
+
+/**
+ * Round 77: when the audience screen struggles with the playing video, the stage display and the Live monitor turn to a still
+ * picture by themselves (Settings › Performance); the operator is told once per video, so nobody wonders why they stopped moving.
+ */
+function useHeavyVideoNote(): void {
+  const heavy = useMedia((s) => !!s.playback.heavy)
+  const title = useMedia((s) => s.playback.asset?.title ?? '')
+  const setting = useOperator((s) => s.settings.videoCopies ?? 'auto')
+  useEffect(() => {
+    if (!heavy || setting !== 'auto') return
+    toast(`“${title}” is heavy for this computer, so the stage display and the Live monitor now show a still picture and the audience screen gets all the power. (Settings › Performance)`, 'info', { key: 'heavy-video' })
+  }, [heavy, title, setting])
+}
+
 export function Operator() {
   useAppearance()
+  useHeavyVideoNote()
   useEffect(() => startLicense(), [])
   usePtzUsb()
   useAppMessages()
@@ -354,6 +376,24 @@ export function Operator() {
       if (c.type === 'black') { s.cmd({ type: 'black' }); return }
       if (c.type === 'item') { s.stepItem(c.op === 'next' ? 1 : -1); return }
       if (c.type === 'scripture') { void sendScriptureFromPhone(c.version, c.reference); return }
+      if (c.type === 'quickShow') { rememberBeforeQuick(s.live.current); s.goLiveSlide(quickTextSlide(c.text, '#101828')); s.ensureAudience(); return }
+      if (c.type === 'quickPhoto') { rememberBeforeQuick(s.live.current); s.goLiveSlide(quickPhotoSlide({ id: c.assetId, name: c.name }, 'contain')); s.ensureAudience(); return }
+      // Round 70: a video picked on the phone plays at once with its sound, like Quick show › Video here.
+      // Round 74: a phone took down its full-screen text or photo: back to the service, or a clear screen when there was none.
+      // Round 75: also outside a service (a song opened from Songs), the slide that was live before comes back.
+      if (c.type === 'quickClear') {
+        if (!s.live.current?.id.startsWith('quick-')) return
+        const before = beforePhoneQuick; beforePhoneQuick = null
+        if (s.returnTo) void returnToFlow(); else if (before) s.goLiveSlide(before); else s.cmd({ type: 'clearAll' })
+        return
+      }
+      if (c.type === 'note') { toast(c.text, 'info', { key: 'phone-note' }); return } // one line, replaced by the next change
+      if (c.type === 'quickVideo') {
+        s.ensureAudience()
+        void window.api.media.command({ type: 'load', asset: { id: c.assetId, kind: 'video', title: c.name }, autoplay: true })
+          .catch((e: Error) => toast(`Could not start the video from the phone: ${e.message}`, 'warn'))
+        return
+      }
       if (c.type === 'next' && !s.live.current) s.goLive()
       else s.step(c.type === 'next' ? 1 : -1)
     })
@@ -457,6 +497,7 @@ export function Operator() {
       <StickyNotes />
       <MusicMiniPlayer />
       <Toasts />
+      <ShrinkProgress />
     </div>
     </AudienceLayoutContext.Provider>
     </ShowTransparencyContext.Provider>

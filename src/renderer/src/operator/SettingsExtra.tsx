@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS } from '@shared/validate'
 import { MOTION_LOOPS } from '@shared/motionLoops'
 import type { MediaType, PresentationSummary, TransferOutcome } from '@shared/types'
 import { listAudioOutputs, type AudioOutputDevice } from '../lib/audioOutput'
+import { SAME_AS_VIDEOS, SOUND_ROUTES, routeLabel, routeValue, setRoute, soundSink, type SoundRoute } from '@shared/audioRoutes'
 import { Card, Page, Row } from './settingsUi'
 import { useOperator } from './store'
 import { useBible } from './bibleStore'
@@ -206,9 +207,9 @@ export function AudioPage() {
     navigator.mediaDevices?.addEventListener?.('devicechange', load)
     return () => navigator.mediaDevices?.removeEventListener?.('devicechange', load)
   }, [])
-  const pick = (which: 'media' | 'music', id: string) => {
+  const pick = (r: SoundRoute, id: string) => {
     const label = devices.find((d) => d.deviceId === id)?.label ?? ''
-    void save('audioOutput', { ...out, [which]: id, [`${which}Label`]: label })
+    void save('audioOutput', setRoute(out, r, id, label))
   }
   const test = async (key: string, id: string, side: Side) => {
     if (testing) return
@@ -220,20 +221,23 @@ export function AudioPage() {
     try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach((t) => t.stop()) } catch { setNotice('Windows did not allow the microphone, so the outputs keep their numbers instead of names.') }
     load()
   }
-  const output = (which: 'media' | 'music', label: string, hint: string) => {
-    const id = out[which]
-    const known = !id || devices.some((d) => d.deviceId === id)
+  const output = (r: SoundRoute) => {
+    const which = r.key
+    const id = routeValue(out, r)
+    const real = soundSink(out, r.kind) // what the test plays on (a "same as videos" route tests the videos' output)
+    const known = !id || id === SAME_AS_VIDEOS || devices.some((d) => d.deviceId === id)
     return (
-      <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
-        <div><div className="text-sm font-medium text-ink">{label}</div><div className="mt-0.5 text-xs text-muted">{hint}</div></div>
+      <div key={r.kind} className="flex flex-col gap-2 rounded-lg border border-line p-3" data-sound-route={r.kind}>
+        <div><div className="text-sm font-medium text-ink">{r.label}</div><div className="mt-0.5 text-xs text-muted">{r.hint}</div></div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label={label} className={`${field} min-w-0 flex-1`} value={id} onChange={(e) => pick(which, e.target.value)}>
+          <select aria-label={r.label} className={`${field} min-w-0 flex-1`} value={id} onChange={(e) => pick(r, e.target.value)}>
+            {r.follows && <option value={SAME_AS_VIDEOS}>Same as videos</option>}
             <option value="">This computer’s default output</option>
-            {id && !known && <option value={id}>{out[`${which}Label`] || 'Saved output'} (not connected)</option>}
+            {id && id !== SAME_AS_VIDEOS && !known && <option value={id}>{routeLabel(out, r) || 'Saved output'} (not connected)</option>}
             {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Sound output ${i + 1}`}</option>)}
           </select>
           {(['left', 'both', 'right'] as Side[]).map((side) => (
-            <button key={side} className={btn} disabled={!!testing} aria-label={`Test ${label}${side === 'both' ? '' : `, ${side} speaker`}`} onClick={() => void test(`${which}:${side}`, id, side)}>
+            <button key={side} className={btn} disabled={!!testing} aria-label={`Test ${r.label}${side === 'both' ? '' : `, ${side} speaker`}`} onClick={() => void test(`${which}:${side}`, real, side)}>
               {testing === `${which}:${side}` ? <Square size={13} aria-hidden /> : side === 'both' ? <Play size={13} aria-hidden /> : null}
               {side === 'both' ? 'Test' : side === 'left' ? 'L' : 'R'}
             </button>
@@ -248,10 +252,9 @@ export function AudioPage() {
   }
   return (
     <Page title="Audio" blurb="Choose the speakers or sound card for each kind of sound, and play a test sound to check it.">
-      <Card title="Outputs">
-        {output('music', 'Audio output', 'Background music, audio files and playlists (the Audio panel).')}
-        {output('media', 'Audience output', 'The sound of videos and audio slides on the audience screen, and the camera sound when it is on.')}
-        <p>Send sound to the speakers, a USB sound card or the mixing desk. Test plays a short chime; L and R play it on one side only, to check the speakers are the right way round. If a chosen output is unplugged, the sound plays on the computer’s default output instead of going silent.</p>
+      <Card title="Where each sound goes">
+        {SOUND_ROUTES.map(output)}
+        <p>Each kind of sound can go to its own speakers: videos to the main speakers, background music to the foyer, the camera to the stream desk, the preview to the operator’s headphones. Send sound to the speakers, a USB sound card or the mixing desk. Test plays a short chime; L and R play it on one side only, to check the speakers are the right way round. If a chosen output is unplugged, the sound plays on the computer’s default output instead of going silent.</p>
         <div className="flex flex-wrap gap-2">
           <button className={btn} onClick={load}><Volume2 size={14} aria-hidden /> Look for outputs again</button>
           {!named && devices.length > 0 && <button className={btn} onClick={() => void showNames()}>Show output names</button>}

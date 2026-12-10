@@ -1,14 +1,14 @@
-import { isFontFileName } from '@shared/fonts'
+import { fontMime, isFontFileName } from '@shared/fonts'
 import { protocol } from 'electron'
-import { createReadStream, promises as fs } from 'fs'
+import { promises as fs } from 'fs'
 import { basename, join } from 'path'
-import { Readable } from 'stream'
 import type { SqlDb } from './migrate'
 import { getAsset, thumbnailPath } from './mediaRepo'
 import { assetPath, type MediaDirs } from './mediaFiles'
 import { MEDIA_EXTENSIONS, parseRange } from '@shared/media'
 import { localFileFor } from './localFiles'
 import { builtinDir, isBuiltinFileName } from './builtinFiles'
+import { log } from './log'
 
 /** Must run before the app is ready. */
 export function registerMediaScheme(): void {
@@ -25,7 +25,7 @@ const notFound = () => new Response('Not found', { status: 404 })
  * Serves media://asset/<id> and media://thumb/<id> from the managed media folder only (lookups go through the database,
  * so no path from the page is ever used). Supports Range requests so videos can seek.
  */
-export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => []): void {
+export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>): void {
   protocol.handle('media', async (request) => {
     try {
       const url = new URL(request.url)
@@ -34,7 +34,7 @@ export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: ()
         const file = url.pathname.replace(/^\//, '')
         if (!isFontFileName(file)) return new Response('Bad request', { status: 400 })
         const bytes = await fs.readFile(join(dirs.root, 'fonts', file))
-        return new Response(bytes, { status: 200, headers: { 'Content-Type': 'font/woff2', 'Cache-Control': 'max-age=31536000', 'Access-Control-Allow-Origin': '*' } })
+        return new Response(bytes, { status: 200, headers: { 'Content-Type': fontMime(file), 'Cache-Control': 'max-age=31536000', 'Access-Control-Allow-Origin': '*' } })
       }
       // Round 44: built-in countdown and motion designs: media://countdown/<name>.svg, media://motion/<name>.svg (or .jpg thumbnails)
       if (url.host === 'countdown' || url.host === 'builtin-motion') {
@@ -61,15 +61,73 @@ export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: ()
         mime = a.mime || 'application/octet-stream'
       } else if (url.host === 'thumb') {
         const rel = thumbnailPath(db, id)
-        if (!rel) return notFound()
-        path = join(dirs.thumbs, basename(rel))
+        path = rel ? join(dirs.thumbs, basename(rel)) : ''
         mime = 'image/jpeg'
+        // Round 78: a video with no poster yet (or whose file is gone) gets one made with ffmpeg now, so the stage display and
+        // the previews show a picture instead of plain black.
+        if (!rel || !(await fs.stat(path).catch(() => null))) {
+          const a = poster ? getAsset(db, id) : null
+          const name = a && a.type === 'video' ? await poster!(id) : null
+          if (!name) return notFound()
+          path = join(dirs.thumbs, name)
+        }
       } else return notFound()
       return serveFile(request, path, mime)
-    } catch {
+    } catch (e) {
+      // Round 82: a file that cannot be served is written to the log (once per kind of failure), not hidden.
+      const why = `${new URL(request.url).host}: ${(e as Error)?.message ?? e}`
+      if (!logged.has(why) && logged.size < 50) { logged.add(why); log('error', `Media file could not be served (${why})`) }
       return notFound()
     }
   })
+}
+const logged = new Set<string>()
+
+/** Round 82: files this size or smaller (pictures, fonts, short sounds) are read whole and sent in one piece. */
+export const SMALL_FILE = 4 * 1024 * 1024
+const CHUNK = 256 * 1024
+
+/**
+ * Round 82: a file (or part of one) as a web stream that reads 256 KB at a time only when the player asks for more, and closes
+ * the file at once when the player cancels. It replaces Node's stream bridge (`Readable.toWeb`), whose handling of a cancelled
+ * answer (a video player cancels and asks again all the time) is the part most likely to leave a video on "Loading" for good.
+ */
+export function fileStream(path: string, start: number, end: number): ReadableStream<Uint8Array> {
+  let fh: Awaited<ReturnType<typeof fs.open>> | null = null
+  let pos = start
+  const close = async (): Promise<void> => { const h = fh; fh = null; if (h) await h.close().catch(() => undefined) }
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        if (!fh) fh = await fs.open(path, 'r')
+        const want = Math.min(CHUNK, end - pos + 1)
+        if (want <= 0) { await close(); controller.close(); return }
+        const buf = Buffer.alloc(want)
+        const { bytesRead } = await fh.read(buf, 0, want, pos)
+        if (bytesRead === 0) { await close(); controller.close(); return }
+        pos += bytesRead
+        controller.enqueue(new Uint8Array(buf.buffer, buf.byteOffset, bytesRead))
+        if (pos > end) { await close(); controller.close() }
+      } catch (e) { await close(); controller.error(e) }
+    },
+    async cancel() { await close() }
+  }, { highWaterMark: 4 })
+}
+
+const bodyOf = (b: Buffer): ArrayBuffer => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer
+
+async function readPart(path: string, start: number, end: number): Promise<Buffer> {
+  const fh = await fs.open(path, 'r')
+  try {
+    const buf = Buffer.alloc(end - start + 1)
+    let got = 0
+    while (got < buf.length) {
+      const { bytesRead } = await fh.read(buf, got, buf.length - got, start + got)
+      if (bytesRead === 0) break
+      got += bytesRead
+    }
+    return got === buf.length ? buf : buf.subarray(0, got)
+  } finally { await fh.close() }
 }
 
 async function serveFile(request: Request, path: string, mime: string): Promise<Response> {
@@ -82,11 +140,15 @@ async function serveFile(request: Request, path: string, mime: string): Promise<
 
   if (range === 'invalid') return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${st.size}` } })
   if (range) {
-    const body = Readable.toWeb(createReadStream(path, { start: range.start, end: range.end })) as unknown as ReadableStream
-    return new Response(body, {
+    return new Response(fileStream(path, range.start, range.end), {
       status: 206,
       headers: { ...base, 'Content-Range': `bytes ${range.start}-${range.end}/${st.size}`, 'Content-Length': String(range.end - range.start + 1) }
     })
   }
-  return new Response(Readable.toWeb(createReadStream(path)) as unknown as ReadableStream, { status: 200, headers: { ...base, 'Content-Length': String(st.size) } })
+  // A small file (a picture, a font, a short sound) is read whole; a large one is streamed.
+  if (st.size <= SMALL_FILE) {
+    const body = await readPart(path, 0, Math.max(0, st.size - 1))
+    return new Response(st.size ? bodyOf(body) : null, { status: 200, headers: { ...base, 'Content-Length': String(st.size) } })
+  }
+  return new Response(fileStream(path, 0, st.size - 1), { status: 200, headers: { ...base, 'Content-Length': String(st.size) } })
 }

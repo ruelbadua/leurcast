@@ -1,5 +1,5 @@
 /** How the phone and tablet remote looks: colours, sizes, its title, and which sections show in which order. */
-export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream' | 'vmix' | 'obs'
+export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'video' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream' | 'vmix' | 'obs'
 export type RemoteTheme = 'dark' | 'midnight' | 'light'
 
 export interface RemoteDesign {
@@ -15,6 +15,7 @@ export const REMOTE_SECTIONS: { id: RemoteSectionId; label: string; hint: string
   { id: 'live', label: 'What is live', hint: 'The words on screen now, and what comes next' },
   { id: 'controls', label: 'Back and Next', hint: 'The two big buttons' },
   { id: 'screen', label: 'Screen', hint: 'Black, Clear text, Clear all' },
+  { id: 'video', label: 'Video on the screen', hint: 'Only while a video plays: position, pause, stop, sound' },
   { id: 'zoom', label: 'Zoom', hint: 'Zoom into the live slide' },
   { id: 'stage', label: 'Stage display', hint: 'Switch the stage screen layout (lyrics, chords, sermon…)' },
   { id: 'camera', label: 'Camera on the stream', hint: 'Only when a camera is set up' },
@@ -49,11 +50,19 @@ export function isRemoteDesign(x: unknown): x is RemoteDesign {
     new Set((d.sections as { id: string }[]).map((s) => s.id)).size === d.sections.length
 }
 
-/** A design with every section present: sections added in later versions join at the end, shown. */
+/**
+ * A design with every section present: sections added in later versions join, shown, right after the section before them in the
+ * default order (Round 73: so the new Video card sits under Screen, not at the bottom), or at the end when that one is missing too.
+ */
 export function fullDesign(d: RemoteDesign | null | undefined): RemoteDesign {
   const base = d && isRemoteDesign(d) ? d : DEFAULT_REMOTE_DESIGN
-  const have = new Set(base.sections.map((s) => s.id))
-  return { ...base, sections: [...base.sections, ...REMOTE_SECTIONS.filter((s) => !have.has(s.id)).map((s) => ({ id: s.id, show: true }))] }
+  const out = [...base.sections]
+  REMOTE_SECTIONS.forEach((s, i) => {
+    if (out.some((x) => x.id === s.id)) return
+    const prev = i > 0 ? out.findIndex((x) => x.id === REMOTE_SECTIONS[i - 1].id) : -1
+    out.splice(prev >= 0 ? prev + 1 : out.length, 0, { id: s.id, show: true })
+  })
+  return { ...base, sections: out }
 }
 
 const THEMES: Record<RemoteTheme, { bg: string; card: string; btn: string; text: string; muted: string; head: string; border: string }> = {

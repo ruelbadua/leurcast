@@ -39,6 +39,20 @@ export class SettingsStore {
       if (has('bible')) this.write('bible', this.cache.bible)
       this.setInternal('migrated.bibleTransparent', true)
     }
+    // Round 79: moving previews in the operator window and a second copy of the playing video on the stage display cost the
+    // audience screen its smoothness on ordinary church computers. Once, both are turned to the lighter choice (the operator can
+    // turn them back on in Settings › Performance); Best quality keeps its moving previews.
+    if (this.getInternal('migrated.r79Lighter') !== true) {
+      if (this.cache.livePreviews && this.cache.performance?.profile !== 'quality') { this.cache.livePreviews = false; this.write('livePreviews', false) }
+      if (this.cache.videoCopies !== 'always' && this.cache.videoCopies !== 'still') { this.cache.videoCopies = 'still'; this.write('videoCopies', 'still') }
+      this.setInternal('migrated.r79Lighter', true)
+    }
+    // Round 83: the operator asked for the Live monitor and stage display to show the playing video moving again. Once, the still
+    // picture becomes "play it; a still picture if the audience screen struggles", which steps back by itself when needed.
+    if (this.getInternal('migrated.r83VideoCopies') !== true) {
+      if (this.cache.videoCopies === 'still') { this.cache.videoCopies = 'auto'; this.write('videoCopies', 'auto') }
+      this.setInternal('migrated.r83VideoCopies', true)
+    }
   }
 
   all(): Settings { return this.cache }

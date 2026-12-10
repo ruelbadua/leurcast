@@ -10,7 +10,7 @@ const load = (f: string): string => readFileSync(join(dir, `${f}.svg`), 'utf8')
 
 describe('built-in countdown designs', () => {
   it('ships a template and a thumbnail for every design', () => {
-    for (const d of COUNTDOWN_DESIGNS) {
+    for (const d of COUNTDOWN_DESIGNS.filter((x) => !x.live)) {
       expect(existsSync(join(dir, `${d.id}.svg`)), d.id).toBe(true)
       expect(existsSync(join(dir, 'thumbs', `${d.id}.jpg`)), d.id).toBe(true)
       if (d.short) expect(existsSync(join(dir, `${d.id}-short.svg`)), d.id).toBe(true)
@@ -18,7 +18,7 @@ describe('built-in countdown designs', () => {
   })
 
   it('templates carry nothing that runs and no outside links', () => {
-    for (const d of COUNTDOWN_DESIGNS) for (const f of d.short ? [d.id, `${d.id}-short`] : [d.id]) {
+    for (const d of COUNTDOWN_DESIGNS.filter((x) => !x.live)) for (const f of d.short ? [d.id, `${d.id}-short`] : [d.id]) {
       const s = load(f)
       expect(s).not.toMatch(/<script|<foreignObject|\son\w+\s*=|javascript:|<style/i)
       expect(s).not.toMatch(/href="(?!#|data:image\/)/)
@@ -26,7 +26,7 @@ describe('built-in countdown designs', () => {
   })
 
   it('every template can show every digit for 1, 3, 5, 10 and 15 minutes', () => {
-    for (const d of COUNTDOWN_DESIGNS) for (const len of [60, 180, 300, 600, 900]) {
+    for (const d of COUNTDOWN_DESIGNS.filter((x) => !x.live)) for (const len of [60, 180, 300, 600, 900]) {
       const s = load(designFile(d, len))
       const tags = [...s.matchAll(/data-cd="([^"]+)"/g)].map((m) => parseDigitTag(m[1])!)
       const has = (place: string, n: number): boolean => tags.some((t) => t.place === place && t.digits.includes(n))

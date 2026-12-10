@@ -5,12 +5,12 @@ import type { PtzCommand } from '@shared/ptz'
 import type { VmixAction, VmixState } from '@shared/vmix'
 import type { ObsCommand, ObsState } from '@shared/obs'
 import { randomBytes, randomInt } from 'node:crypto'
-import { allTimers, hiddenFromAudience } from '@shared/overlays'
+import { activeMessages, allTimers, hiddenFromAudience } from '@shared/overlays'
 import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
 import { browserMusicOf, gainOf, mixOf, musicSignature } from '@shared/streamMix'
 import type { AudioBinState as AudioBinStateR55 } from '@shared/audioBin'
 import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
-import { buildRemoteState, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteOutline, type RemoteState } from '@shared/remote'
+import { buildRemoteState, isPhoneAnnouncement, phoneQuickSeconds, quickOnScreen, remoteVideo, videoCommands, videoNote, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteOutline, type RemoteState } from '@shared/remote'
 import { buildStagePayload, stageMediaOf, type StagePayload } from '@shared/stagePayload'
 import { allLayouts, layoutById, quickLayouts, stageShortName } from '@shared/stage'
 import type { MacroAction } from '@shared/macros'
@@ -19,7 +19,7 @@ import type { CameraLayout, CameraSettings, CameraTarget } from '@shared/camera'
 import type { RecordStatus } from '@shared/record'
 import type { StreamStatus } from '@shared/stream'
 import { stepZoom } from '@shared/liveReducer'
-import type { LiveCommand, LiveState, MediaState, OutputFrame, OverlayCommand, OverlayState, Settings, StageFeed } from '@shared/types'
+import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, OverlayCommand, OverlayState, Settings, StageFeed } from '@shared/types'
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
 import type { ChatService } from './chatService'
@@ -46,7 +46,7 @@ export interface NetworkDeps {
   live: { get(): LiveState; output(): LiveState; dispatch(c: LiveCommand): unknown }
   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
   chat: ChatService
-  media: { get(): MediaState }
+  media: { get(): MediaState; dispatch?(c: MediaCommand): unknown }
   setCameraLayout(target: CameraTarget, layout: CameraLayout): void
   setCameraSource?(id: string): void
   ptz?(cmd: PtzCommand): Promise<void>
@@ -59,7 +59,9 @@ export interface NetworkDeps {
   record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void }
   macros: MacroRunner
   feed(): StageFeed
-  mediaFile(id: number, thumb?: boolean): MediaFile | null
+  mediaFile(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null>
+  /** Round 69: the photos in the media library (newest first), for Quick show on the phone. */
+  photos?(): { id: number; name: string; kind?: 'image' | 'video' }[]
   fonts?(): FontFile[]
   fontPath?(file: string): string | null
   builtinMotionPath?(file: string): string | null
@@ -76,6 +78,11 @@ export interface NetworkDeps {
 export type RelayCommand =
   | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
   | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
+  | { type: 'quickShow'; text: string }
+  | { type: 'quickPhoto'; assetId: number; name: string }
+  | { type: 'quickVideo'; assetId: number; name: string }
+  | { type: 'quickClear' } // round 74
+  | { type: 'note'; text: string } // round 73: a short line for the operator (e.g. a phone changed the video volume)
 
 /** Owns the built-in web server: starts it when a feature needs it, builds what it serves, and runs what phones ask for. */
 /**
@@ -108,11 +115,12 @@ export class NetworkManager {
       output: () => this.output(),
       stage: () => this.stage(),
       outline: () => this.outline(),
-      execute: (c) => this.execute(c),
+      execute: (c, by) => this.execute(c, by),
       chatList: (since) => d.chat.list(since),
       chatPost: (client, name, text) => d.chat.fromPhone(client, name, text),
       quick: (q, byPerson) => this.quick(q, byPerson),
       media: (id, thumb) => d.mediaFile(id, thumb),
+      photos: d.photos ? () => d.photos!() : undefined,
       fontPath: (f) => d.fontPath?.(f) ?? null,
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
       bible: d.bible,
@@ -142,7 +150,7 @@ export class NetworkManager {
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
     const vmix = this.d.vmix?.state()
     const obs = this.d.obs?.state()
-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera')) } }
   }
 
   /** Signs out the phones of people whose code changed, who were removed, or who were turned off. */
@@ -158,7 +166,7 @@ export class NetworkManager {
     const s = this.d.settings
     return buildRemoteState({
       feed: this.d.feed(), macros: s.get('macros'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), messages: s.get('messages'), props: s.get('props'),
-      overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, zoom: this.d.live.get().zoom,
+      overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), zoom: this.d.live.get().zoom,
       liveSlideId: this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
     })
   }
@@ -292,10 +300,17 @@ export class NetworkManager {
   quick(q: QuickRequest, byPerson = false): void {
     // The main PIN follows the "announcements" switch; a person with the Announce permission was allowed by the operator.
     if (!byPerson && this.d.settings.get('network').allowOverlay !== true) throw new Error('Announcements from a phone are turned off.')
+    // Round 68: full screen goes through the operator window like Quick show there (off the service flow, Back to the service returns).
+    if (q.photo !== undefined) {
+      const p = this.d.photos?.().find((x) => x.id === q.photo)
+      if (!p) throw new Error('That photo or video is no longer in the media library.')
+      this.d.relay({ type: p.kind === 'video' ? 'quickVideo' : 'quickPhoto', assetId: p.id, name: p.name }); return
+    }
+    if (q.full) { this.d.relay({ type: 'quickShow', text: q.text }); return }
     this.d.overlay.dispatch({ type: 'showMessage', message: quickMessage(q, Date.now()) })
   }
 
-  async execute(cmd: RemoteCommand): Promise<void> {
+  async execute(cmd: RemoteCommand, by?: string): Promise<void> {
     const run = (a: MacroAction): void => {
       const r = this.d.macros.runActions([a])
       if (r.warnings.length > 0) throw new Error(r.warnings[0])
@@ -310,6 +325,14 @@ export class NetworkManager {
       case 'goto': return this.d.relay({ type: 'goto', slideId: cmd.slideId })
       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })
       case 'item': return this.d.relay({ type: 'item', op: cmd.op })
+      case 'video': {
+        // Round 71: play, pause, stop or 10 s back on the video the audience screen plays (the same player as the operator's bar).
+        if (!this.d.media.dispatch) throw new Error('Video control is not available.')
+        for (const c of videoCommands(cmd.op, this.d.media.get(), cmd.value)) this.d.media.dispatch(c)
+        // Round 73: the operator sees who changed it (the media bar moves by itself, this says why).
+        if (by !== undefined) this.d.relay({ type: 'note', text: videoNote(cmd.op, by, this.d.media.get(), cmd.value) })
+        return
+      }
       case 'scripture': {
         if (this.d.bible && !this.d.bible.versions().some((v) => v.abbr === cmd.version)) throw new Error('That Bible translation is not in CueDeck.')
         return this.d.relay({ type: 'scripture', version: cmd.version, reference: cmd.reference })
@@ -326,6 +349,17 @@ export class NetworkManager {
       case 'macro': { const r = this.d.macros.run(cmd.id); if (r.warnings.length > 0) throw new Error(r.warnings[0]); return }
       case 'timer': return run({ type: 'timer', op: cmd.op, timerId: cmd.id })
       case 'message': return run({ type: 'message', op: cmd.op, messageId: cmd.id })
+      case 'quickClear': {
+        // Round 74: takes down what Announce on screen put up: the announcements over the screen, and a full-screen text or photo
+        // (the operator window goes back to the service, or clears the screen when nothing was live before).
+        const now = Date.now()
+        const q = quickOnScreen(this.d.live.get().current?.id, this.d.overlay.get(), now)
+        if (!q.slide && q.announcements === 0) throw new Error('Nothing from Announce on screen is showing.')
+        for (const m of activeMessages(this.d.overlay.get(), now)) if (isPhoneAnnouncement(m.key)) this.d.overlay.dispatch({ type: 'hideMessage', id: m.key })
+        if (q.slide) this.d.relay({ type: 'quickClear' })
+        if (by !== undefined) this.d.relay({ type: 'note', text: `${by.trim() || 'A phone'} took down what Announce on screen put up.` })
+        return
+      }
       case 'prop': return run({ type: 'prop', op: cmd.op, propId: cmd.id })
       case 'hideOverlays': return run({ type: 'hideOverlays' })
       case 'audio': this.d.audio.request(cmd.request); return

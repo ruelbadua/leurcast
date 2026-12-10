@@ -53,21 +53,51 @@ export function isOutput2Settings(x: unknown): x is Output2Settings {
  * - A chosen display that is connected and free: full screen there.
  * - Automatic: the first display that is none of those three.
  * - Nothing free, or the chosen one is missing or taken: a window on the main display, with a warning that says why.
+ * - Round 69: when the operator asks for full screen (the screen button, Go full screen) and the only display left is the main
+ *   one, it goes full screen there, as asked, with a warning (Esc on it brings the window back). Before, the button did nothing.
+ *   It still never covers the audience screen or the stage display.
  */
+export const OUTPUT2_ON_MAIN = 'The second screen is full screen on the main display, because the other displays are in use. Press Esc on it (or the button again) to get the window back.'
 export function chooseOutput2Target(
-  displays: { id: number }[], primaryId: number, audienceId: number | null, stageId: number | null, wantedId: number | null, forceWindowed: boolean
+  displays: { id: number }[], primaryId: number, audienceId: number | null, stageId: number | null, wantedId: number | null, forceWindowed: boolean, asked = false
 ): TargetResult {
   const windowed = (warning: string | null): TargetResult => ({ displayId: primaryId, fullscreen: false, warning })
+  const mainAsked = asked && !forceWindowed && primaryId !== audienceId && primaryId !== stageId
   const taken = (id: number) => id === audienceId || id === stageId
   if (wantedId !== null) {
     const d = displays.find((x) => x.id === wantedId)
     if (!d) return windowed('The chosen display for the second screen is not connected. It is in a window on the main display.')
     if (d.id === audienceId) return windowed('The second screen is set to the same display as the audience screen, so it is in a window on the main display. Choose another display in Settings.')
     if (d.id === stageId) return windowed('The second screen is set to the same display as the stage display, so it is in a window on the main display. Choose another display in Settings.')
-    if (d.id === primaryId) return windowed(null)
+    if (d.id === primaryId) return mainAsked ? { displayId: primaryId, fullscreen: true, warning: null } : windowed(null)
     return { displayId: d.id, fullscreen: !forceWindowed, warning: null }
   }
   const free = displays.find((x) => x.id !== primaryId && !taken(x.id))
   if (free) return { displayId: free.id, fullscreen: !forceWindowed, warning: null }
+  if (mainAsked) return { displayId: primaryId, fullscreen: true, warning: OUTPUT2_ON_MAIN }
   return windowed(displays.length > 1 ? 'There is no free display for the second screen (the others are used by the audience screen and the stage display), so it is in a window on the main display.' : null)
+}
+
+/**
+ * Round 70: when may the second screen cover the main display? Only when the operator has just asked for it (the button), or
+ * when it is already full screen there. A display unplugged or added, or a setting changed, never moves it full screen onto
+ * the operator's own screen in the middle of a service: it becomes a window there with OUTPUT2_FELL_BACK, and the button
+ * puts it back in full screen.
+ */
+export const OUTPUT2_FELL_BACK = 'A display changed, so the second screen is now a window on the main display. Press Put back in full screen to fill the main display, or connect the display again.'
+export function output2MainAllowed(asked: boolean, explicit: boolean, onMainNow: boolean): boolean {
+  return asked && (explicit || onMainNow)
+}
+export function placeOutput2Target(
+  displays: { id: number }[], primaryId: number, audienceId: number | null, stageId: number | null, wantedId: number | null, forceWindowed: boolean,
+  state: { asked: boolean; explicit: boolean; onMainNow: boolean }
+): TargetResult {
+  const allowed = output2MainAllowed(state.asked, state.explicit, state.onMainNow)
+  const r = chooseOutput2Target(displays, primaryId, audienceId, stageId, wantedId, forceWindowed, allowed)
+  if (state.asked && !allowed && !forceWindowed && !r.fullscreen) {
+    // It would have gone on the main display had the operator just asked: say so, instead of covering their screen.
+    const could = chooseOutput2Target(displays, primaryId, audienceId, stageId, wantedId, forceWindowed, true)
+    if (could.fullscreen && could.displayId === primaryId) return { ...r, warning: OUTPUT2_FELL_BACK }
+  }
+  return r
 }

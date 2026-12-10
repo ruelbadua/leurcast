@@ -35,18 +35,55 @@ export function reduceMedia(s: MediaState, c: MediaCommand): MediaState {
   }
 }
 
+/** Round 77: a second in which the audience screen dropped this share of its frames or more counts as struggling. */
+export const HEAVY_DROP_RATE = 0.25
+
 export function applyReport(s: MediaState, r: MediaReport): MediaState {
   if (!s.asset) return s
   const failed = r.status === 'error'
+  const rate = typeof r.dropRate === 'number' ? r.dropRate : undefined
+  const heavy = !!s.heavy || (rate !== undefined && r.status === 'playing' && rate >= HEAVY_DROP_RATE && (s.dropRate ?? 0) >= HEAVY_DROP_RATE)
   return {
-    ...s, positionMs: r.positionMs, durationMs: r.durationMs > 0 ? r.durationMs : s.durationMs, status: r.status, error: failed ? r.error : null,
+    ...s, ...(rate !== undefined ? { dropRate: rate } : {}), ...(heavy ? { heavy: true } : {}), positionMs: r.positionMs, durationMs: r.durationMs > 0 ? r.durationMs : s.durationMs, status: r.status, error: failed ? r.error : null,
     playing: failed || r.status === 'ended' ? false : s.playing
   }
 }
 
 /** If the audience screen reloads, media never restarts by itself: it comes back paused at the same place. */
+/** Round 80: a video on the audience screen counts as on air (the top bar, End Live, the Live monitor), like a slide. Music does not. */
+/** Round 81: a service item whose video is on the audience screen now: it is live (a video item puts no slide up), not "last". */
+export function itemShowsVideo(it: { type: string; refId: number | null } | undefined, videoAssetId: number | null): boolean {
+  return !!it && videoAssetId != null && it.type === 'media' && it.refId === videoAssetId
+}
+
+/**
+ * Round 84: which service item reads LIVE. A playing video covers the whole screen, so while one is on air only the video's own
+ * item is live: the slide underneath (from an earlier item) is hidden and no longer marked, which showed two LIVE items.
+ */
+export function itemLive(it: { id: number; type: string; refId: number | null } | undefined, liveSlideId: string | null | undefined, videoAssetId: number | null): boolean {
+  if (!it) return false
+  if (videoAssetId != null) return itemShowsVideo(it, videoAssetId)
+  return !!liveSlideId && liveSlideId.startsWith(`${it.id}:`)
+}
+
+export function videoOnAir(m: MediaState | null | undefined): boolean {
+  return m?.asset?.kind === 'video'
+}
+
 export function pauseForReload(s: MediaState): MediaState {
-  return s.asset ? { ...s, playing: false, status: s.status === 'error' ? 'error' : 'paused' } : s
+  // Round 81: the reloaded screen opens the file where it was (a fresh seek), not at an older jump the new page would replay.
+  return s.asset ? { ...s, playing: false, status: s.status === 'error' ? 'error' : 'paused', seek: { ms: Math.max(0, s.positionMs || 0), token: (s.seek?.token ?? 0) + 1 } } : s
+}
+
+/**
+ * Round 81: the audience screen's page crashed and was reloaded by CueDeck (not by someone pressing Ctrl+R). A video that was
+ * playing carries on from where it was, instead of leaving the projector black and paused in the middle of a service.
+ */
+export function resumeAfterCrash(s: MediaState): MediaState {
+  if (!s.asset) return s
+  if (!s.playing || s.status === 'error' || s.status === 'ended') return pauseForReload(s)
+  const ms = Math.max(0, s.positionMs || 0)
+  return { ...s, status: 'loading', seek: { ms, token: (s.seek?.token ?? 0) + 1 } }
 }
 
 export function parseMediaCommand(x: unknown): MediaCommand | null {
@@ -76,5 +113,6 @@ export function parseMediaReport(x: unknown): MediaReport | null {
   const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < 1e10
   if (!num(r.positionMs) || !num(r.durationMs) || typeof r.status !== 'string' || !statuses.includes(r.status)) return null
   if (r.error !== null && !(typeof r.error === 'string' && r.error.length <= 300)) return null
+  if (r.dropRate !== undefined && !(typeof r.dropRate === 'number' && Number.isFinite(r.dropRate) && r.dropRate >= 0 && r.dropRate <= 1)) return null
   return r as unknown as MediaReport
 }

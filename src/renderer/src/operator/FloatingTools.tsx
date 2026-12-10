@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
-import { MessageSquare, Radio, Timer, Video, X } from 'lucide-react'
+import { MessageSquare, Radio, Timer, Video, X, Zap } from 'lucide-react'
 import { activeMessages } from '@shared/overlays'
 import { sceneUsesCamera } from '@shared/camera'
 import { OverlayBar } from './OverlayBar'
 import { ChatBar } from './ChatBar'
 import { ViewerChatBar } from './ViewerChatBar'
 import { CameraStrip } from './CameraViews'
+import { QuickShow } from './QuickShow'
 import { useOverlays } from './overlayStore'
 import { useChat } from './chatStore'
 import { useOperator } from './store'
 import { useUi } from './uiPrefs'
 
-/** The tools that float above the control bar instead of stacking under the slides. */
-export const FLOATING_STRIPS = ['overlays', 'chat', 'viewerChat', 'camera'] as const
+/** The tools that float above the control bar instead of stacking under the slides. Round 67: Quick show first. */
+export const FLOATING_STRIPS = ['quick', 'overlays', 'chat', 'viewerChat', 'camera'] as const
 export type FloatingTool = (typeof FLOATING_STRIPS)[number]
 
 export const useFloating = create<{ open: FloatingTool | null; toggle: (t: FloatingTool) => void; close: () => void }>((set, get) => ({
@@ -22,7 +23,7 @@ export const useFloating = create<{ open: FloatingTool | null; toggle: (t: Float
   close: () => set({ open: null })
 }))
 
-const TITLE: Record<FloatingTool, string> = { overlays: 'Timers, messages and props', chat: 'Chat', viewerChat: 'Viewer chat', camera: 'Camera on' }
+const TITLE: Record<FloatingTool, string> = { quick: 'Quick show: text, photo or video', overlays: 'Timers, messages and props', chat: 'Chat', viewerChat: 'Viewer chat', camera: 'Camera on' }
 
 /** Which tools are available now (set up and not hidden in Settings > Screen layout). */
 function useAvailable(): FloatingTool[] {
@@ -71,6 +72,7 @@ export function FloatingToolButtons({ compact }: { compact: boolean }) {
   const showing = activeMessages(ov, Date.now()).length + ov.props.length
   if (available.length === 0) return null
   const meta: Record<FloatingTool, { icon: ReactNode; short: string; badge: number }> = {
+    quick: { icon: <Zap size={16} aria-hidden />, short: 'Quick', badge: 0 },
     overlays: { icon: <Timer size={16} aria-hidden />, short: 'Timers', badge: showing },
     chat: { icon: <MessageSquare size={16} aria-hidden />, short: 'Chat', badge: unread },
     viewerChat: { icon: <Radio size={16} aria-hidden />, short: 'Viewers', badge: 0 },
@@ -114,6 +116,7 @@ export function FloatingToolPanel() {
         <button aria-label={`Close ${TITLE[shown]}`} title="Close (Esc)" onClick={close} className="ml-auto rounded-lg p-1 text-muted hover:bg-raised hover:text-ink"><X size={16} /></button>
       </div>
       <div className="min-h-0 overflow-auto py-1">
+        {shown === 'quick' && <QuickShow />}
         {shown === 'overlays' && <OverlayBar floating />}
         {shown === 'chat' && <ChatTabs />}
         {shown === 'camera' && <CameraStrip />}

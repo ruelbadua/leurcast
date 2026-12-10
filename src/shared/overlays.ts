@@ -42,6 +42,17 @@ export function reduceOverlay(s: OverlayState, c: OverlayCommand, now: number): 
   }
 }
 
+/**
+ * Round 74: drops messages whose "hide after" time has passed. The windows in the app hid them by the clock, but the state kept
+ * them, so the phone's live picture and the browser output (which only redraw on a change) showed a phone announcement for ever.
+ */
+export function dropExpired(s: OverlayState, now: number): OverlayState {
+  const keep = s.messages.filter((m) => m.hideAt === null || now < m.hideAt)
+  return keep.length === s.messages.length ? s : { ...s, messages: keep, revision: s.revision + 1 }
+}
+/** When the next message hides by itself (null when none will). */
+export const nextExpiry = (s: OverlayState): number | null => s.messages.reduce<number | null>((t, m) => (m.hideAt !== null && (t === null || m.hideAt < t) ? m.hideAt : t), null)
+
 /** Messages that are still on screen (an auto-hide message disappears by itself). */
 export const activeMessages = (s: OverlayState, now: number): ShownMessage[] => s.messages.filter((m) => m.hideAt === null || now < m.hideAt)
 

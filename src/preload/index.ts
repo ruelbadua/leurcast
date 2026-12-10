@@ -1,6 +1,7 @@
 import type { CustomCountdownDesign } from '@shared/countdownCustom'
 import type { MotionDesign } from '@shared/motionDesigns'
 import type { MediaMarker } from '@shared/markers'
+import type { VideoInfo } from '@shared/smoothVideo'
 import type { ContactRequest } from '@shared/contact'
 import type { Hardware, PerfSample } from '@shared/performance'
 import type { UpdateState } from '@shared/updates'
@@ -10,16 +11,18 @@ import type { LocalListing } from '@shared/localFiles'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AudienceStatus, DisplayEvent, DisplayInfo, DuplicateMatch, DuplicateQuery, LiveCommand, LiveState, Settings,
-  OverlayCommand, OverlayState, StageFeed, BibleHit, BibleImportMeta, BibleImportPreview, BiblePassage, BibleTranslation, ImportPreview, ImportResult, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, MediaAsset, MediaCommand, MediaType, MediaImportResult, MediaListQuery, MediaMeta, MediaReport, MediaState, MediaUsage, Theme, ThemeData, ItemPatch, NewItem, PlaylistFull, PlaylistImportPreview, PlaylistImportResult, RecentItem, SampleResult, TransferOutcome, PlaylistMeta, PlaylistSummary, SongFull, SongInput, SongListQuery, SongSummary
+  OverlayCommand, OverlayState, StageFeed, BibleHit, BibleImportMeta, BibleImportPreview, BiblePassage, BibleTranslation, ImportPreview, ImportResult, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, MediaAsset, MediaCommand, MediaType, MediaImportResult, MediaSmoothResult, MediaListQuery, MediaMeta, MediaReport, MediaState, MediaUsage, Theme, ThemeData, ItemPatch, NewItem, PlaylistFull, PlaylistImportPreview, PlaylistImportResult, RecentItem, SampleResult, TransferOutcome, PlaylistMeta, PlaylistSummary, SongFull, SongInput, SongListQuery, SongSummary
 } from '@shared/types'
 import type { AudioBinState, AudioPlayerReport, AudioRequest } from '@shared/audioBin'
 import type { RunResult } from '@shared/macros'
-import type { PptxImportOptions, PptxImportResult, PptxStartResult, SlideRenderer } from '@shared/importSlides'
+import type { LayeredSlides, PptxImportOptions, PptxImportResult, PptxStartResult, SlideRenderer } from '@shared/importSlides'
 import type { PcoImportResult, PcoPlan, PcoPreview, PcoReply, PcoServiceType, PcoStatus } from '@shared/planningCenter'
 import type { VmixAction, VmixSettings, VmixState } from '@shared/vmix'
 import type { ObsCommand, ObsSettings, ObsState } from '@shared/obs'
 import type { PexelsKind, PexelsPage, PexelsReply, PexelsSaveResult, PexelsStatus } from '@shared/pexels'
 import type { BackupModule, BackupPreview, BackupResult, RestoreResult } from '@shared/backup'
+import type { AutoBackupFile, AutoBackupStatus } from '@shared/autoBackup'
+import type { CleanupStatus, CleanupSummary } from '@shared/storageCleanup'
 import type { NetworkInfo, OutlineSlide } from '@shared/remote'
 import type { ControlInfo } from '@shared/controlApi'
 import type { ChatMessage } from '@shared/chat'
@@ -126,7 +129,7 @@ const api = {
     choose: (): Promise<{ kind: 'pptx' | 'pdf' | 'ppt'; name: string } | null> => ipcRenderer.invoke('slides:choose'),
     renderer: (): Promise<SlideRenderer> => ipcRenderer.invoke('slides:renderer'),
     pptx: (o: PptxImportOptions): Promise<PptxStartResult> => ipcRenderer.invoke('slides:pptx', o),
-    pptxFinish: (assetIds: number[]): Promise<PptxImportResult> => ipcRenderer.invoke('slides:pptxFinish', assetIds),
+    pptxFinish: (drawn: number[] | LayeredSlides): Promise<PptxImportResult> => ipcRenderer.invoke('slides:pptxFinish', drawn),
     pdfData: (): Promise<Uint8Array> => ipcRenderer.invoke('slides:pdfData'),
     savePicture: (name: string, bytes: Uint8Array): Promise<{ asset: MediaAsset; duplicate: boolean }> => ipcRenderer.invoke('slides:savePicture', { name, bytes }),
     pictures: (): Promise<{ assets: (MediaAsset & { nameForSlide: string })[]; problems: string[] } | null> => ipcRenderer.invoke('slides:pictures')
@@ -150,7 +153,19 @@ const api = {
   backup: {
     create: (modules: BackupModule[]): Promise<BackupResult | null> => ipcRenderer.invoke('backup:create', modules),
     preview: (): Promise<BackupPreview | null> => ipcRenderer.invoke('backup:preview'),
-    restore: (modules: BackupModule[]): Promise<RestoreResult> => ipcRenderer.invoke('backup:restore', modules)
+    restore: (modules: BackupModule[]): Promise<RestoreResult> => ipcRenderer.invoke('backup:restore', modules),
+    // Round 69: automatic backups
+    autoStatus: (): Promise<AutoBackupStatus> => ipcRenderer.invoke('autoBackup:status'),
+    autoRunNow: (): Promise<AutoBackupFile | null> => ipcRenderer.invoke('autoBackup:runNow'),
+    autoOpenFolder: (): Promise<void> => ipcRenderer.invoke('autoBackup:openFolder'),
+    autoChooseFolder: (): Promise<string | null> => ipcRenderer.invoke('autoBackup:chooseFolder'),
+    autoCloudFolders: (): Promise<{ label: string; path: string }[]> => ipcRenderer.invoke('autoBackup:cloudFolders'),
+    autoPreview: (name: string): Promise<BackupPreview> => ipcRenderer.invoke('autoBackup:preview', name),
+    onAutoChanged: (cb: () => void): (() => void) => { const h = (): void => cb(); ipcRenderer.on('autoBackup:changed', h); return () => ipcRenderer.removeListener('autoBackup:changed', h) }
+  },
+  cleanup: {
+    status: (): Promise<CleanupStatus> => ipcRenderer.invoke('cleanup:status'),
+    run: (): Promise<CleanupSummary> => ipcRenderer.invoke('cleanup:run')
   },
   transfer: {
     previewSongs: (): Promise<ImportPreview | null> => ipcRenderer.invoke('transfer:previewSongs'),
@@ -277,6 +292,8 @@ const api = {
     importPaths: (paths: string[]): Promise<MediaImportResult> => ipcRenderer.invoke('media:importPaths', paths),
     importMotion: (): Promise<MediaImportResult | null> => ipcRenderer.invoke('media:importMotion'),
     convert: (id: number): Promise<MediaAsset> => ipcRenderer.invoke('media:convert', id),
+    smooth: (id: number): Promise<MediaSmoothResult> => ipcRenderer.invoke('media:smooth', id),
+    videoInfo: (id: number): Promise<{ info: VideoInfo; reasons: string[] } | null> => ipcRenderer.invoke('media:videoInfo', id),
     setMarkers: (id: number, markers: MediaMarker[]): Promise<MediaAsset> => ipcRenderer.invoke('media:setMarkers', id, markers),
     onConvertProgress: (cb: (p: { name: string; pct: number } | null) => void) => on<{ name: string; pct: number } | null>('media:convertProgress', cb),
     /** Real file paths for files dropped onto the window (the page itself cannot read them). */
@@ -353,7 +370,14 @@ const api = {
   // Round 61: share countdown designs as files (with their background inside).
   countdownFile: {
     export: (design: CustomCountdownDesign): Promise<(TransferOutcome & { note?: string }) | null> => ipcRenderer.invoke('countdownFile:export', design),
-    import: (): Promise<{ design: CustomCountdownDesign; notes: string[]; motionDesign: MotionDesign | null } | null> => ipcRenderer.invoke('countdownFile:import')
+    /** Round 63: several designs in one file. */
+    exportPack: (designs: CustomCountdownDesign[]): Promise<(TransferOutcome & { note?: string }) | null> => ipcRenderer.invoke('countdownFile:exportPack', designs),
+    /** One design, or every design in a pack. */
+    import: (): Promise<{ design: CustomCountdownDesign; notes: string[]; motionDesign: MotionDesign | null }[] | null> => ipcRenderer.invoke('countdownFile:import'),
+    /** Round 65: how far the smaller copy of a large background has come while a design is exported. */
+    /** Round 66: stops the smaller copy being made (the background is then left out). */
+    cancelShrink: (): Promise<boolean> => ipcRenderer.invoke('export:cancelShrink'),
+    onShrinkProgress: (cb: (p: { label: string; attempt: number; percent: number; done: boolean }) => void) => on<{ label: string; attempt: number; percent: number; done: boolean }>('export:shrinkProgress', cb)
   },
   vmix: {
     state: (): Promise<VmixState | null> => ipcRenderer.invoke('vmix:state'),
@@ -394,6 +418,9 @@ const api = {
   },
   fonts: {
     list: (): Promise<FontFile[]> => ipcRenderer.invoke('fonts:list'),
+    pickOwn: (): Promise<{ token: string; fileName: string; size: number; guess: { family: string; weight: number; style: 'normal' | 'italic' }; from?: 'file' | 'name'; faces?: { index: number; family: string; weight: number; style: 'normal' | 'italic'; fullName?: string }[] } | null> => ipcRenderer.invoke('fonts:pickOwn'),
+    addOwn: (token: string, o: { family: string; weight: number; style: 'normal' | 'italic'; share: boolean; index?: number }): Promise<FontFile> => ipcRenderer.invoke('fonts:addOwn', token, o),
+    removeOwn: (file: string): Promise<boolean> => ipcRenderer.invoke('fonts:removeOwn', file),
     onChanged: (cb: (f: FontFile[]) => void) => on<FontFile[]>('fonts:changed', cb)
   },
   ptz: {
@@ -432,5 +459,5 @@ const api = {
 }
 
 contextBridge.exposeInMainWorld('api', api)
-type RemoteNav = { type: 'next' | 'previous' | 'black' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
+type RemoteNav = { type: 'next' | 'previous' | 'black' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
 export type Api = typeof api

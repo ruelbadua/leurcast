@@ -8,8 +8,9 @@ import type { Macro } from './macros'
 import type { RecordStatus } from './record'
 import type { StreamStatus } from './stream'
 import { NO_ZOOM, ZOOM_STEPS, type ZoomStep } from './liveReducer'
-import { timerText } from './overlays'
-import type { MessageDef, OverlayState, PropDef, StageFeed, TimerDef, ZoomState } from './types'
+import { activeMessages, timerText } from './overlays'
+import { DEFAULT_QUICK_SECONDS, QUICK_DURATIONS } from './chat'
+import type { MediaCommand, MediaState, MessageDef, OverlayState, PropDef, StageFeed, TimerDef, ZoomState } from './types'
 
 // ---------- Settings ----------
 
@@ -22,6 +23,7 @@ export interface NetworkSettings {
   pin: string // 4–8 digits
   users?: import('./remoteUsers').RemoteUser[] // people with their own access code and permissions (older settings have none)
   controlApi?: boolean // Round 52 (Pro): the Control API for Stream Deck / Companion is on (older settings: off)
+  quickSeconds?: number // Round 76: how long a phone's To audience / To stage announcement stays (older settings: 20)
 }
 export const DEFAULT_NETWORK: NetworkSettings = { remoteEnabled: false, outputEnabled: false, allowStream: false, allowOverlay: false, port: 8686, pin: '' }
 
@@ -32,7 +34,16 @@ export function isNetworkSettings(x: unknown): x is NetworkSettings {
     (n.allowOverlay === undefined || typeof n.allowOverlay === 'boolean') && // older saved settings do not have it yet: they stay valid and mean "off"
     typeof n.port === 'number' && Number.isInteger(n.port) && n.port >= 1024 && n.port <= 65535 &&
     typeof n.pin === 'string' && (n.pin === '' || /^\d{4,8}$/.test(n.pin)) && (n.users === undefined || areRemoteUsers(n.users, n.pin)) &&
-    (n.controlApi === undefined || typeof n.controlApi === 'boolean')
+    (n.controlApi === undefined || typeof n.controlApi === 'boolean') &&
+    (n.quickSeconds === undefined || (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number))
+}
+/** Round 76: how long a phone announcement stays (the operator chooses it; a phone cannot ask for longer). */
+export const phoneQuickSeconds = (n: Pick<NetworkSettings, 'quickSeconds'> | null | undefined): number =>
+  n && (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number) ? (n.quickSeconds as number) : DEFAULT_QUICK_SECONDS
+/** Round 77: a phone may pick a shorter time than the operator's (never longer); anything else gets the operator's time. */
+export const phoneAskedSeconds = (asked: unknown, n: Pick<NetworkSettings, 'quickSeconds'> | null | undefined): number => {
+  const max = phoneQuickSeconds(n)
+  return typeof asked === 'number' && (QUICK_DURATIONS as readonly number[]).includes(asked) && asked <= max ? asked : max
 }
 /** The output key goes in browser-source addresses. 32 hex characters (128 bits), or empty until first created. */
 export const isOutputKey = (v: unknown): v is string => typeof v === 'string' && (v === '' || /^[0-9a-f]{32}$/.test(v))
@@ -99,6 +110,8 @@ export type RemoteCommand =
   | { type: 'stageLayout'; id: string } // switch what the stage display shows
   | { type: 'item'; op: 'next' | 'previous' } // the next or previous service item (song, reading…)
   | { type: 'scripture'; version: string; reference: string } // put a Bible passage on the audience screen
+  | { type: 'quickClear' } // round 74: take down what Announce on screen put up (announcements, a full-screen text or photo)
+  | { type: 'video'; op: VideoOp; value?: number } // round 71: the video playing on the audience screen (round 72: value 0..1 for op 'volume')
 
 const idOk = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64
 const oneOf = <T extends string>(v: unknown, list: readonly T[]): v is T => typeof v === 'string' && (list as readonly string[]).includes(v)
@@ -114,6 +127,7 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
     case 'macro': return idOk(c.id) ? { type: 'macro', id: c.id } : null
     case 'stageLayout': return typeof c.id === 'string' && c.id.length > 0 && c.id.length <= 80 ? { type: 'stageLayout', id: c.id } : null
     case 'timer': return oneOf(c.op, ['start', 'pause', 'reset'] as const) && idOk(c.id) ? { type: 'timer', op: c.op, id: c.id } : null
+    case 'quickClear': return { type: 'quickClear' }
     case 'message': return oneOf(c.op, ['show', 'hide'] as const) && idOk(c.id) ? { type: 'message', op: c.op, id: c.id } : null
     case 'prop': return oneOf(c.op, ['show', 'hide', 'toggle'] as const) && idOk(c.id) ? { type: 'prop', op: c.op, id: c.id } : null
     case 'audio': { const r = parseAudioRequest(c.request); return r ? { type: 'audio', request: r } : null }
@@ -126,6 +140,11 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
     // `step` is the current name; `op` is what older phone pages sent. Both mean the same, and both come out as `step`.
     case 'zoom': { const z = c.step ?? c.op; return oneOf(z, ZOOM_STEPS) ? { type: 'zoom', step: z } : null }
     case 'item': return c.op === 'next' || c.op === 'previous' ? { type: 'item', op: c.op } : null
+    case 'video':
+      if (c.op === 'volume') return typeof c.value === 'number' && Number.isFinite(c.value) && c.value >= 0 && c.value <= 1 ? { type: 'video', op: 'volume', value: c.value } : null
+      // Round 73: jump to a position (milliseconds, at most 24 hours).
+      if (c.op === 'seek') return typeof c.value === 'number' && Number.isFinite(c.value) && c.value >= 0 && c.value <= 86_400_000 ? { type: 'video', op: 'seek', value: Math.round(c.value) } : null
+      return oneOf(c.op, VIDEO_OPS) ? { type: 'video', op: c.op } : null
     case 'scripture': return typeof c.version === 'string' && /^[\w .()-]{1,20}$/.test(c.version) && typeof c.reference === 'string' && c.reference.trim().length > 0 && c.reference.length <= 100 ? { type: 'scripture', version: c.version, reference: c.reference.trim() } : null
     case 'goto': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'goto', slideId: c.slideId } : null
     case 'stream': case 'record': return oneOf(c.op, ['start', 'stop'] as const) ? { type: c.type, op: c.op } : null
@@ -144,7 +163,7 @@ export interface RemoteState {
   props: { id: string; name: string; showing: boolean }[]
   audio: { status: AudioBinState['status']; track: string; playlist: string; volume: number; positionMs: number; durationMs: number; loop: AudioBinState['loop']; shuffle: boolean; error: string | null }
   zoom: ZoomState
-  quick: { allowed: boolean }
+  quick: { allowed: boolean; seconds?: number }
   stream: { state: StreamStatus['state']; message: string | null; allowed: boolean }
   record: { state: RecordStatus['state']; message: string | null; allowed: boolean }
   sermon: { on: boolean; page: string; text: string }
@@ -155,6 +174,8 @@ export interface RemoteState {
   camera: { configured: boolean; stream: CameraLayout; screen: CameraLayout; sources: { id: string; name: string }[]; active: string | null; ptz: boolean; presets: { name: string; slot: number }[] }
   vmix?: VmixState // round 58: vMix's program, preview, overlay, stream and recording, when CueDeck is linked to vMix
   obs?: ObsState // round 59: OBS's scenes, Studio Mode, CueDeck's source, stream and recording, when CueDeck is linked to OBS
+  quickShown?: QuickOnScreen // round 74
+  video?: RemoteVideo | null // round 71: the video on the audience screen, for the phone's play/pause/stop
 }
 
 export interface RemoteStateInput {
@@ -170,6 +191,7 @@ export interface RemoteStateInput {
   camera: CameraSettings
   allowStream: boolean
   allowOverlay: boolean
+  quickSeconds?: number // Round 76: how long a phone announcement stays
   zoom?: ZoomState // the live slide's zoom; absent means whole slide
   liveSlideId: string | null
   outlineRev: number
@@ -177,6 +199,14 @@ export interface RemoteStateInput {
 }
 
 const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
+
+/** Round 74: what came from a phone's Announce on screen and is still showing. */
+export interface QuickOnScreen { slide: boolean; announcements: number }
+/** Phone announcements are `quick-…` messages (the operator's own quick lower third, `quick-lower`, is not one); quick slides are `quick-…` slides. */
+export const isPhoneAnnouncement = (key: string): boolean => key.startsWith('quick-') && key !== 'quick-lower'
+export function quickOnScreen(liveSlideId: string | null | undefined, overlay: OverlayState, now: number): QuickOnScreen {
+  return { slide: !!liveSlideId && liveSlideId.startsWith('quick-'), announcements: activeMessages(overlay, now).filter((m) => isPhoneAnnouncement(m.key)).length }
+}
 
 export function buildRemoteState(i: RemoteStateInput): RemoteState {
   const track = i.audio.index >= 0 ? i.audio.queue[i.audio.index]?.title ?? '' : ''
@@ -189,14 +219,16 @@ export function buildRemoteState(i: RemoteStateInput): RemoteState {
     },
     macros: i.macros.map((m) => ({ id: m.id, name: m.name, color: m.color })),
     timers: i.timers.filter((t) => t.kind !== 'clock').map((t) => ({ id: t.id, name: t.name, running: i.overlay.timers[t.id]?.status === 'running', text: timerText(t, i.overlay, i.now ?? Date.now()) })),
-    messages: i.messages.map((m) => ({ id: m.id, name: m.name, showing: i.overlay.messages.some((s) => s.def.id === m.id) })),
+    messages: i.messages.map((m) => ({ id: m.id, name: m.name, showing: activeMessages(i.overlay, i.now ?? Date.now()).some((s) => s.def.id === m.id) })),
+    // Round 74: what this phone's Announce on screen put up, so it can take it down again.
+    quickShown: quickOnScreen(i.liveSlideId, i.overlay, i.now ?? Date.now()),
     props: i.props.map((p) => ({ id: p.id, name: p.name, showing: i.overlay.props.includes(p.id) })),
     audio: {
       status: i.audio.status, track, playlist: i.audio.playlistName, volume: i.audio.volume, positionMs: i.audio.positionMs, durationMs: i.audio.durationMs,
       loop: i.audio.loop, shuffle: i.audio.shuffle, error: i.audio.error
     },
     zoom: i.zoom ?? NO_ZOOM,
-    quick: { allowed: i.allowOverlay },
+    quick: { allowed: i.allowOverlay, seconds: i.quickSeconds ?? DEFAULT_QUICK_SECONDS },
     stream: { state: i.stream.state, message: i.stream.message, allowed: i.allowStream },
     record: { state: i.record.state, message: i.record.message, allowed: i.allowStream },
     sermon: { on: !!i.feed.sermon, page: i.feed.sermonPage ?? '', text: i.feed.sermon ?? '' },
@@ -204,6 +236,60 @@ export function buildRemoteState(i: RemoteStateInput): RemoteState {
       configured: i.camera.deviceId !== '' || (i.camera.sources ?? []).length > 0, stream: i.camera.stream.layout, screen: i.camera.screen.layout,
       sources: (i.camera.sources ?? []).map((s) => ({ id: s.id, name: s.name })), active: activeSource(i.camera)?.id ?? null,
       ptz: !!i.camera.ptz && i.camera.ptz.mode !== 'off', presets: (i.camera.ptz?.presets ?? []).map((p) => ({ name: p.name, slot: p.slot }))
+    }
+  }
+}
+
+/**
+ * Round 71: the video on the audience screen, as the phone shows it, and what each phone button asks the player to do.
+ * Only a video (not background music, which has its own controls) is shown.
+ */
+export const VIDEO_OPS = ['play', 'pause', 'toggle', 'stop', 'back', 'mute', 'volume', 'seek'] as const
+export type VideoOp = (typeof VIDEO_OPS)[number]
+export interface RemoteVideo { title: string; playing: boolean; positionMs: number; durationMs: number; ended: boolean; volume: number; muted: boolean }
+export function remoteVideo(m: Pick<MediaState, 'asset' | 'playing' | 'positionMs' | 'durationMs' | 'status' | 'volume' | 'muted'>): RemoteVideo | null {
+  if (!m.asset || m.asset.kind !== 'video' || m.status === 'idle') return null
+  const ended = m.status === 'ended'
+  return { title: m.asset.title, playing: m.playing && !ended && m.status !== 'error', positionMs: Math.max(0, Math.round(m.positionMs)), durationMs: Math.max(0, Math.round(m.durationMs)), ended, volume: Math.round((m.volume ?? 1) * 100) / 100, muted: !!m.muted }
+}
+/** The player commands for one phone button. `back` goes 10 seconds back (to the start when nearer); play after the end starts over. */
+/** Round 73: `seek` jumps to `value` milliseconds. */
+/** Round 72: `mute` turns the sound off or back on; `volume` sets it (0..1) and turns muting off, as moving a volume slider does. */
+/** Round 73: a short line for the operator window saying what a phone (or the Control API) did to the screen video. */
+export function videoNote(op: VideoOp, by: string, m: Pick<MediaState, 'muted'>, value?: number): string {
+  const who = by.trim() || 'A phone'
+  const what = op === 'volume' ? `set the video volume to ${Math.round((value ?? 0) * 100)}%`
+    : op === 'mute' ? (m.muted ? 'turned the video sound off' : 'turned the video sound on')
+    : op === 'seek' ? `moved the video to ${clock(value ?? 0)}`
+    : op === 'back' ? 'went 10 seconds back in the video'
+    : op === 'stop' ? 'stopped the video'
+    : op === 'pause' ? 'paused the video'
+    : op === 'play' ? 'played the video'
+    : 'paused or played the video'
+  return `${who} ${what}.`
+}
+const clock = (ms: number): string => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+export function videoCommands(op: VideoOp, m: Pick<MediaState, 'asset' | 'playing' | 'positionMs' | 'status' | 'muted'> & { durationMs?: number }, value?: number): MediaCommand[] {
+  if (!m.asset || m.asset.kind !== 'video' || m.status === 'idle') throw new Error('No video is playing on the screen.')
+  const ended = m.status === 'ended'
+  const play: MediaCommand[] = ended ? [{ type: 'seek', ms: 0 }, { type: 'play' }] : [{ type: 'play' }]
+  switch (op) {
+    case 'play': return play
+    case 'pause': return [{ type: 'pause' }]
+    case 'toggle': return m.playing && !ended ? [{ type: 'pause' }] : play
+    case 'stop': return [{ type: 'stop' }]
+    case 'back': return [{ type: 'seek', ms: Math.max(0, Math.round(m.positionMs) - 10_000) }]
+    case 'mute': return [{ type: 'mute', muted: !m.muted }]
+    case 'seek': {
+      // Round 73: a tap on the phone's position bar. Kept just inside the end so the video does not finish by itself.
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('The position is missing.')
+      const end = m.durationMs && m.durationMs > 0 ? Math.max(0, Math.round(m.durationMs) - 250) : Infinity
+      return [{ type: 'seek', ms: Math.max(0, Math.min(end, Math.round(value))) }]
+    }
+    case 'volume': {
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('The volume is missing.')
+      const v = Math.min(1, Math.max(0, value))
+      return m.muted && v > 0 ? [{ type: 'volume', value: v }, { type: 'mute', muted: false }] : [{ type: 'volume', value: v }]
     }
   }
 }

@@ -54,11 +54,16 @@ import { withLayout, withSource, type CameraLayout, type CameraTarget } from '@s
 import { startOffscreenCapture } from './streamCapture'
 import { mixOf } from '@shared/streamMix'
 import { findFfmpeg } from './ffmpegLocator'
+import { PosterMaker, makePoster } from './videoPoster'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
 import { isActive } from '@shared/stream'
 import { backupStep, isRecording } from '@shared/record'
+import { AutoBackup } from './autoBackup'
+import { StorageCleanup } from './storageCleanup'
+import { DEFAULT_AUTO_BACKUP } from '@shared/autoBackup'
+import { DEFAULT_CLEANUP } from '@shared/storageCleanup'
 import type { StageFeed } from '@shared/types'
 import { Updater } from './updater'
 import { Splash } from './splash'
@@ -96,7 +101,15 @@ app.whenReady().then(async () => {
   }
   const db = openDb(join(app.getPath('userData'), 'library.db'))
   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
-  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders)
+  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id))
+  // Round 71: a poster picture for a video that has none, made with ffmpeg when the phone first asks for it.
+  const posters = new PosterMaker(async (id) => {
+    const a = mediaRepo.getAsset(db, id)
+    if (!a || a.type !== 'video') return null
+    const name = await makePoster({ ffmpeg: findFfmpeg(settings.get('stream').ffmpegPath ?? ''), input: assetPath(dirs, a.fileName), thumbsDir: dirs.thumbs, id, run: runProcess })
+    if (name) mediaRepo.setThumbnail(db, id, `thumbs/${name}`)
+    return name
+  })
   // Fonts added for imported presentations; every window (and the stream and OBS pages) is told when the list changes.
   const fonts = new FontLibrary(join(dirs.root, 'fonts'), (list) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('fonts:changed', list); network?.pushOutput() }, fetch, async () => new Set((await systemFonts()).map((f) => f.toLowerCase())))
   void fonts.list() // read the saved list once, so screens and the stream page know the fonts from the start
@@ -123,6 +136,7 @@ app.whenReady().then(async () => {
   const licenseTimer = setInterval(() => license.refresh(), 60 * 60 * 1000)
   licenseTimer.unref?.()
   const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s) })
+  windows.onAudienceCrash = () => media.markCrash()
   let feed: StageFeed = EMPTY_FEED
   let network!: NetworkManager // created below; the pieces that need each other are connected through these closures
   // While rehearsing, the audience and stage screens get overlays with no messages or props.
@@ -367,13 +381,19 @@ app.whenReady().then(async () => {
     fonts: () => fonts.cached(),
     builtinMotionPath: (f) => { const p = join(builtinDir('motion'), f); return isBuiltinFileName(f) && existsSync(p) ? p : null },
     fontPath: (f) => (isFontFileName(f) && fonts.cached().some((x) => x.file === f) ? join(fonts.dir, f) : null),
+    // Round 70: videos too, so the phone can play one on the screen.
+    photos: () => (db.prepare(`SELECT id, display_name AS name, mime FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND (mime LIKE 'image/%' OR mime LIKE 'video/%') ORDER BY id DESC LIMIT 120`).all() as { id: number; name: string; mime: string }[])
+      .map((r) => ({ id: Number(r.id), name: String(r.name), kind: String(r.mime).startsWith('video/') ? 'video' as const : 'image' as const })),
     mediaFile: (id, thumb) => {
       const a = mediaRepo.getAsset(db, id)
       if (!a || a.deleted || !['image', 'video'].includes(a.type)) return null
       if (thumb && a.type === 'video') {
         // A video's poster picture (made when it was imported), for the phone's slide thumbnails.
         const t = mediaRepo.thumbnailPath(db, id)
-        return t ? { path: join(dirs.root, basename(t) === t ? t : join('thumbs', basename(t))), mime: 'image/jpeg' } : null
+        const p = t ? join(dirs.root, basename(t) === t ? t : join('thumbs', basename(t))) : null
+        if (p && existsSync(p)) return { path: p, mime: 'image/jpeg' }
+        // Round 71: none yet (or its file is gone): made with ffmpeg once, then kept like the others.
+        return posters.get(id).then((name) => (name ? { path: join(dirs.thumbs, name), mime: 'image/jpeg' } : null))
       }
       return { path: assetPath(dirs, a.fileName), mime: a.mime || 'application/octet-stream' }
     },
@@ -402,7 +422,19 @@ app.whenReady().then(async () => {
   handleRemotePreview({ churchName: () => settings.get('churchName'), design: () => settings.get('remoteDesign'), state: () => network.remoteState(), outline: () => network.outline() })
   app.on('before-quit', () => { streamController.dispose(); recorder.dispose(); void network.dispose() })
 
+  // Round 69: automatic backups and storage cleanup.
+  const autoBackup = new AutoBackup({
+    db, dirs, stateFile: join(app.getPath('userData'), 'auto-backup.json'), defaultFolder: join(app.getPath('userData'), 'Backups'),
+    settings: () => settings.get('autoBackup') ?? DEFAULT_AUTO_BACKUP, appSettings: () => settings.all() as unknown as Record<string, unknown>,
+    busy: () => streamWasActive || isRecording(recorder.get()),
+    onChange: () => windows.sendOperator('autoBackup:changed', null)
+  })
+  const cleanup = new StorageCleanup(db, dirs, join(app.getPath('userData'), 'storage-cleanup.json'), () => settings.get('storageCleanup') ?? DEFAULT_CLEANUP)
+  if (!smokeFile) { autoBackup.start(); cleanup.start() }
+  app.on('will-quit', () => { autoBackup.dispose(); cleanup.dispose() })
   registerIpc(engine, settings, windows, db, {
+    autoBackup, cleanup,
+    posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() }

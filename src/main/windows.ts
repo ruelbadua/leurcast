@@ -6,15 +6,30 @@ import type { LiveEngine } from './liveEngine'
 import type { SettingsStore } from './settings'
 import { chooseAudienceTarget } from '@shared/audienceTarget'
 import { chooseStageTarget } from '@shared/stagePlacement'
-import { chooseOutput2Target } from '@shared/output2'
+import { placeOutput2Target } from '@shared/output2'
 import { log } from './log'
 import { hideCursorInFrames, muteOperatorFrames } from './webControl'
 
 interface Target { display: Display; fullscreen: boolean; warning: string | null }
 
+/**
+ * Takes a window out of full screen, then gives it these bounds. Leaving full screen finishes later on some systems (Linux,
+ * macOS) and bounds set before that are lost, so the window stayed on the projector instead of coming back to the main display.
+ */
+function toWindow(win: BrowserWindow, bounds: Electron.Rectangle): void {
+  if (!win.isFullScreen()) { win.setBounds(bounds); return }
+  let done = false
+  const set = (): void => { if (done || win.isDestroyed()) return; done = true; win.setBounds(bounds) }
+  win.once('leave-full-screen', () => setTimeout(set, 50))
+  setTimeout(set, 700)
+  win.setFullScreen(false)
+}
+
 export class WindowManager {
   private operator: BrowserWindow | null = null
   private audience: BrowserWindow | null = null
+  /** Round 81: called when the audience page crashes, just before CueDeck reloads it. */
+  onAudienceCrash: (() => void) | null = null
   private mode: AudienceStatus['mode'] = 'closed'
   private warning: string | null = null
   private label: string | null = null
@@ -31,6 +46,11 @@ export class WindowManager {
   private output2Warning: string | null = null
   private output2Label: string | null = null
   private output2ForceWindowed = false
+  /** Round 69: the operator asked for full screen (so the main display may be used when nothing else is free). */
+  private output2Asked = false
+  private output2Placing = false
+  /** Round 70: full screen on the main display now (only an explicit request puts it there). */
+  private output2OnMain = false
 
   constructor(engine: LiveEngine, private settings: SettingsStore) {
     // Audience and stage follow the published state; the operator follows its own (they differ only in rehearsal).
@@ -202,9 +222,8 @@ export class WindowManager {
       win.setAlwaysOnTop(true, 'screen-saver')
     } else {
       win.setAlwaysOnTop(false)
-      win.setFullScreen(false)
       const wa = t.display.workArea
-      win.setBounds({ x: wa.x + Math.max(0, wa.width - 980), y: wa.y + 60, width: 960, height: 540 })
+      toWindow(win, { x: wa.x + Math.max(0, wa.width - 980), y: wa.y + 60, width: 960, height: 540 })
     }
     this.mode = t.fullscreen ? 'fullscreen' : 'windowed'
     this.label = t.fullscreen ? this.labelFor(t.display) : 'Window on main display'
@@ -250,6 +269,7 @@ export class WindowManager {
     win.once('ready-to-show', () => win.show())
     win.webContents.on('render-process-gone', (_e, d) => {
       log('error', `Audience renderer gone: ${d.reason}`)
+      this.onAudienceCrash?.() // Round 81: a playing video carries on after the reload instead of stopping
       win.reload() // audience re-pulls live state on load
     })
     win.on('closed', () => {
@@ -336,9 +356,8 @@ export class WindowManager {
       win.setAlwaysOnTop(true, 'screen-saver')
     } else {
       win.setAlwaysOnTop(false)
-      win.setFullScreen(false)
       const wa = display.workArea
-      win.setBounds({ x: wa.x + 40, y: wa.y + Math.max(0, wa.height - 420), width: 640, height: 360 })
+      toWindow(win, { x: wa.x + 40, y: wa.y + Math.max(0, wa.height - 420), width: 640, height: 360 })
     }
     this.stageMode = r.fullscreen ? 'fullscreen' : 'windowed'
     this.stageLabel = r.fullscreen ? this.labelFor(display) : 'Window on main display'
@@ -396,30 +415,35 @@ export class WindowManager {
 
   setOutput2Fullscreen(on: boolean): AudienceStatus {
     this.output2ForceWindowed = !on
-    if (this.output2) this.placeOutput2()
+    this.output2Asked = on
+    if (this.output2) this.placeOutput2(true)
     return this.output2Status()
   }
 
-  private placeOutput2(): void {
+  private placeOutput2(explicit = false): void {
     const win = this.output2
     if (!win || win.isDestroyed()) return
     const all = screen.getAllDisplays()
     const primary = screen.getPrimaryDisplay()
-    const r = chooseOutput2Target(all, primary.id, this.audienceDisplayId, this.stageDisplayId, this.settings.get('output2').displayId, this.output2ForceWindowed)
+    const r = placeOutput2Target(all, primary.id, this.audienceDisplayId, this.stageDisplayId, this.settings.get('output2').displayId, this.output2ForceWindowed,
+      { asked: this.output2Asked, explicit, onMainNow: this.output2OnMain })
     const display = all.find((d) => d.id === r.displayId) ?? primary
+    this.output2Placing = true
     if (r.fullscreen) {
       win.setFullScreen(false)
       win.setBounds(display.bounds)
       win.setFullScreen(true)
-      win.setAlwaysOnTop(true, 'screen-saver')
+      // Never above everything on the operator's own main display: Esc or the button brings the window back.
+      if (display.id !== primary.id) win.setAlwaysOnTop(true, 'screen-saver'); else win.setAlwaysOnTop(false)
     } else {
       win.setAlwaysOnTop(false)
-      win.setFullScreen(false)
       const wa = display.workArea
-      win.setBounds({ x: wa.x + 60, y: wa.y + 80, width: 800, height: 450 })
+      toWindow(win, { x: wa.x + 60, y: wa.y + 80, width: 800, height: 450 })
     }
+    setTimeout(() => { this.output2Placing = false }, 900)
     this.output2Mode = r.fullscreen ? 'fullscreen' : 'windowed'
-    this.output2Label = r.fullscreen ? this.labelFor(display) : 'Window on main display'
+    this.output2OnMain = r.fullscreen && display.id === primary.id
+    this.output2Label = r.fullscreen ? this.labelFor(display) : display.id === primary.id ? 'Window on main display' : `Window on ${this.labelFor(display)}`
     this.output2Warning = r.warning
     this.send(this.operator, 'output2:status', this.output2Status())
   }
@@ -442,8 +466,23 @@ export class WindowManager {
       log('error', `Second screen renderer gone: ${d.reason}`)
       win.reload()
     })
+    // Full screen left or entered by the system (a key, the window manager): the buttons follow what the window really is.
+    const follow = (): void => {
+      if (this.output2Placing || win.isDestroyed()) return
+      const fs = win.isFullScreen()
+      if (fs === (this.output2Mode === 'fullscreen')) return
+      this.output2Mode = fs ? 'fullscreen' : 'windowed'
+      this.output2ForceWindowed = !fs
+      this.output2Asked = fs
+      if (!fs) { this.output2Label = 'Window on main display'; this.output2OnMain = false }
+      this.send(this.operator, 'output2:status', this.output2Status())
+    }
+    win.on('leave-full-screen', follow)
+    win.on('enter-full-screen', follow)
     win.on('closed', () => {
       this.output2 = null
+      this.output2Asked = false
+      this.output2OnMain = false
       this.output2Mode = 'closed'
       this.output2Label = null
       this.output2Warning = null

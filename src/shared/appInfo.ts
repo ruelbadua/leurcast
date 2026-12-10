@@ -22,6 +22,183 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Smooth videos',
+    items: [
+      'Heavy videos (4K, AV1, VP9 or HEVC, 10-bit, above 60 frames a second) are kept as a 1080p H.264 copy when you import them, which the graphics card plays easily. Settings › Performance › Make heavy videos play smoothly when importing (on).',
+      'Videos already in the library: the Media library details say what the video is, and Make it play smoothly (1080p H.264) makes the copy in its place. The speed check has the same button when a video drops frames.',
+      'While a video plays, only its own item is LIVE (the slide underneath it no longer shows LIVE too).',
+      'PowerPoint italic and change font effects stay on the object after their click.'
+    ]
+  },
+  {
+    title: 'Videos play again',
+    items: [
+      'Fixed: videos stayed black on the audience screen (Loading, then Paused) when CueDeck was started with npm run dev. The audience screen emptied the video it was about to play, then paused it as if it had reloaded. Found by running the app the way it is started on the church computer.',
+      'The Live monitor and the stage display show the playing video moving again, and turn to a still picture by themselves if the audience screen struggles.'
+    ]
+  },
+  {
+    title: 'Video files reach the screens in a sturdier way',
+    items: [
+      'Fixed what most likely left a video on “Loading” with a length of 0:00 on some computers: the video file now reaches the screens through a simpler, sturdier reader.',
+      'A video the audience screen cannot play, or a file CueDeck cannot serve, is written to the log with the reason (Settings › Application › Logs).',
+      'Previews show still pictures by default to keep the computer cool: turn on Settings › Look › Layout › Play videos and motion loops in previews to see them move.'
+    ]
+  },
+  {
+    title: 'Go Live on a video always plays it',
+    items: [
+      'Fixed: Go Live on a video item could leave it paused on a black first frame when the Media library autoplay setting was off. Go Live now always starts the video; the setting only covers picking a file in the Media library.',
+      'The video item in the service order shows LIVE while its video plays, not “last”.',
+      'The audience screen keeps a video going: a refused play is tried again, a file it cannot open is reported with what to do, and after a crash of the screen’s page the video carries on from where it was.',
+      'Import PowerPoint (exact copy): theme colours in colour changes, arcs in motion paths, and more emphasis effects read from what they do.'
+    ]
+  },
+  {
+    title: 'The first video plays at once, and more PowerPoint effects',
+    items: [
+      'Fixed: the first video of a service could stay paused when its Go Live was what opened the audience screen. It now plays straight away.',
+      'A video on screen now counts as live: the top bar says LIVE, Go Live turns into End Live, and the line next to it names the video.',
+      'Import PowerPoint (exact copy): curved motion paths follow their curve, and colour changes, darken, lighten, grey, complementary colour, bold flash, underline and wave play too.',
+      'Presentation editor: select an object to see its later effects (Animation › Then), change the click each plays on, or remove them.'
+    ]
+  },
+  {
+    title: 'Smoother videos and motion loops, and a lighter app',
+    items: [
+      'Videos and motion loops on the audience screen no longer stutter while the operator window is open: the slide cards and the Preview and Live monitors now show still pictures unless you press Play on one (or choose Best quality), and the stage display shows a still background and a still picture of the video with the time left.',
+      'Moving SVG backgrounds are drawn at half size and 30 frames a second on the screens. On a one-core test they went from 8 to 59 frames a second.',
+      'A video that stops gives its memory back at once. The app used about 15% less memory and half the processor while a 1080p video played, in the test here.',
+      'Speed and quality check: Run the check now always finishes, shows Check finished with the results, and says what it is for. A test in a minimised or covered window is marked Not tested instead of hanging.'
+    ]
+  },
+  {
+    title: 'More PowerPoint effects, and video posters right away',
+    items: [
+      'Import PowerPoint (exact copy): an object can now have several effects, as in PowerPoint. It can come in, spin, grow, turn see-through, pulse, teeter or flash, follow a motion path and go out again, each on its own click, and it stays where the last effect left it.',
+      'A video without a poster (for example an HEVC video) gets one made with ffmpeg a few seconds after import, so the stage display and the previews show a picture instead of plain black.'
+    ]
+  },
+  {
+    title: 'PowerPoint animations, and smoother video',
+    items: [
+      'Import PowerPoint: an exact copy now keeps the click animations. Each object that comes in or goes out on a click (bullets one by one, pictures, shapes) becomes its own exact picture, and Next plays them in PowerPoint’s order, as if PowerPoint were running inside CueDeck.',
+      'Fixed: video could judder, stop or play like a slideshow on the audience screen, the stage display and the previews. The operator window no longer plays extra full copies of the live video, and when the audience screen struggles, the stage display and Live monitor show a still picture with the time left (Settings › Performance).',
+      'Phone remote: an announcement can be given a shorter time than the operator’s.'
+    ]
+  },
+  {
+    title: 'Smooth video on the stage display',
+    items: [
+      'Fixed: a video could freeze on the stage display (and stutter on the audience screen) on a slower computer or with a large file. The stage display and the second screen now keep in step gently instead of jumping all the time.',
+      'Phone, OBS and vMix: choose how long announcements from a phone stay on screen (5 seconds to 1 minute; 20 seconds as before).',
+      'Quick show: Hide lower third shows the time left while a timed lower third is on.'
+    ]
+  },
+  {
+    title: 'A lower third that hides itself',
+    items: [
+      'Quick show › Lower third: Hide after 10 seconds, 20 seconds, 30 seconds, 1, 2 or 5 minutes (or Until I hide it, as before).',
+      'Phone remote: Take it down also brings back the slide that was live when a song was open outside a service (in a service it goes back to the service, as before).'
+    ]
+  },
+  {
+    title: 'Phone announcements leave the screen on time',
+    items: [
+      'Fixed: an announcement sent from the phone (To audience, 20 seconds) stayed on the phone remote picture and on browser outputs after it had left the audience screen.',
+      'Phone remote: Take it down under Announce on screen removes an announcement early, or a full-screen text or photo sent from there (also for a Stage Manager).',
+      'Notes from phones now appear above the media bar, so they never cover its controls.'
+    ]
+  },
+  {
+    title: 'Video position on the phone, and who changed it',
+    items: [
+      'Phone remote: a position slider on Video on the screen; drag it or tap to jump to a place in the video.',
+      'Operator window: a short note says which phone (by name) paused, stopped, moved or changed the sound of the video.',
+      'Phone roles: a Stage Manager, who can start a video from Announce on screen, can now also pause and stop it.'
+    ]
+  },
+  {
+    title: 'Video sound and name on the phone',
+    items: [
+      'Phone remote: Video on the screen has a sound on/off button and a volume slider for the video on the audience screen.',
+      'Phone remote: while a video is on screen with no slide live, the live picture and the badge name the video instead of Nothing live.'
+    ]
+  },
+  {
+    title: 'Video pictures and video controls on the phone',
+    items: [
+      'Phone remote: videos in A photo or video… show a picture, made once with ffmpeg when the video had none.',
+      'Phone remote: Video on the screen (under Output) pauses, plays, goes 10 seconds back or stops the video on the audience screen.'
+    ]
+  },
+  {
+    title: 'Backups to a cloud drive, disk use, videos from the phone',
+    items: [
+      'Automatic backups: OneDrive, Google Drive, Dropbox or iCloud Drive on this computer is offered with one click, so the backups are copied off the computer.',
+      'Storage cleanup shows how much disk the media folder uses, by kind, and the free space.',
+      'Phone remote: A photo or video… plays a video from the media library on the audience screen.',
+      'Second screen: unplugging a display while it is full screen no longer covers the main display.'
+    ]
+  },
+  {
+    title: 'Automatic backups, storage cleanup, second screen full screen fixed',
+    items: [
+      'Automatic backups: every day (or week) a backup file goes into a folder you choose, keeping the newest 10. Restore any of them from Backup & import.',
+      'Storage cleanup: pictures and videos no longer used by songs, slides, presentations, templates or the media library are removed after 30 days.',
+      'Put the second screen back in full screen works again, also when the other displays are in use (it then fills the main display and says so).',
+      'Phone remote: full-screen words keep their line breaks, and A photo… puts a photo from the media library live.'
+    ]
+  },
+  {
+    title: 'Speed and quality check, lower thirds in Quick show, Quick show from the phone',
+    items: [
+      'Settings › Application › Performance › Speed and quality check: in about 25 seconds CueDeck measures how smoothly this computer draws slides, countdowns, live countdowns and videos, and tells you what to change, with a button.',
+      'Quick show: choose Lower third to put the words in a strip over the current slide until you hide them (Scroll across makes it a ticker), and a text size from Small to Huge.',
+      'Phone remote: Full screen on the audience puts the typed words on the screen as a slide.'
+    ]
+  },
+  {
+    title: 'Each sound to its own speakers, Quick show, colour for the Scenes',
+    items: [
+      'Settings › Audio: videos, audio files, camera sound, background music and the preview can each go to their own speakers or sound card, with a test chime on each.',
+      'Quick show (the Quick button beside Black screen): type some words, or pick a photo or a video, and it is on the live screen at once.',
+      'Add a font file: tick several fonts in a TTC or OTC collection and add them in one go.',
+      'The drawn Scenes countdowns (Christmas, Forest, Night Lake, Storm, Sunrise) get Scene colour and Scene brightness; the digits keep their colours.'
+    ]
+  },
+  {
+    title: 'Photo colour, scene brightness, font collections',
+    items: [
+      'Premium photo countdowns get Photo colour and Photo brightness; live countdowns get Scene brightness beside Scene colour.',
+      'Cancel on the progress card stops making a smaller copy during an export, and leaves that background out of the file.',
+      'Add a font file now accepts font collections (TTC and OTC): choose the font you want from the list.'
+    ]
+  },
+  {
+    title: 'Live countdowns that suit any computer, and a scene colour of your own',
+    items: [
+      'Settings › Screens › Live countdowns: Automatic, Full or Lighter (30 frames a second, fewer sparks). Automatic turns lighter by itself when the projector computer cannot keep up.',
+      'Premium live countdowns get a Scene colour slider that turns the scene’s own colours, besides the two ring colours.',
+      'Add a font file now reads the font’s real name, weight and style from the file. Exporting a design with a large loop shows a progress bar while the smaller copy is made.'
+    ]
+  },
+  {
+    title: 'Seventeen premium countdowns, and the Second Screen in Settings › Screens',
+    items: [
+      'Countdown templates: Premium scenes (twelve photo designs such as Aurora Sky, Milky Way and New Year) and Premium live (five designs drawn fresh every moment, such as Stage Beams and Deep Ocean). Change their colours and words, pick any length, or customise them in the designer.',
+      'Settings › Screens now has a Second Screen display row next to Audience and Stage.',
+      'Add a font file of your own from any font list; tick that its licence allows sharing and it travels with exported countdown designs. A background over 40 MB can now go along as a smaller copy.'
+    ]
+  },
+  {
+    title: 'Share several countdown designs at once, with their fonts',
+    items: [
+      'Countdown designer: Several… saves the designs you tick in one file; Import… adds them all on the other computer.',
+      'Fonts CueDeck added from Google Fonts now travel inside the file, and video loops do too. Fonts installed on your computer stay behind (their licences may not allow sharing); CueDeck tells you which.'
+    ]
+  },
+  {
     title: 'Countdown designs share their motion backgrounds',
     items: [
       'An exported countdown design now takes its motion background with it: your own motion design (colours, speed, effects) and an imported SVG or GIF loop are added on the other computer, instead of falling back to a gradient.',

@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { countdownDesign, designFile, digitsFor, instantiateDesign, parseDigitTag, type DesignLook, type DigitPlace } from '@shared/countdownDesigns'
+import { countdownDesign, designFile, digitsFor, instantiateDesign, designIsScene, liveLook, parseDigitTag, type CountdownDesign, type DesignLook, type DigitPlace } from '@shared/countdownDesigns'
+import { setLiveCountdownQuality, startLiveCountdown, type LiveFrameState } from './liveCountdowns/engine'
+import * as scenes from './liveCountdowns/themes'
 
 /**
  * Round 44: a built-in countdown design (shared/countdownDesigns). The template is fetched once per window, filled in for the
@@ -33,6 +35,50 @@ export function CountdownDesignView({ id, lengthSec, look, secLeft, elapsedSec, 
   hideDigits?: boolean
 }) {
   const design = countdownDesign(id)
+  if (design?.live) return <LiveDesignView design={design} lengthSec={lengthSec} look={look} secLeft={secLeft} elapsedSec={elapsedSec} running={running} hideDigits={hideDigits} />
+  return <SvgDesignView id={id} design={design} lengthSec={lengthSec} look={look} secLeft={secLeft} elapsedSec={elapsedSec} running={running} hideDigits={hideDigits} />
+}
+
+/**
+ * Round 64: a premium live design, drawn on a canvas every frame from the timer (see liveCountdowns/engine). A change of colours
+ * or of the scene's hue starts the scene again; the time, words and hidden digits are read each frame.
+ */
+/** Round 65: every window follows Settings › Screens › Live countdowns (read once per window, then on each change). */
+let followingQuality = false
+function followQuality(): void {
+  if (followingQuality) return
+  followingQuality = true
+  const api = (window as unknown as { api?: { settings?: { get?: () => Promise<{ liveCountdowns?: string }>; onChanged?: (f: (s: { liveCountdowns?: string }) => void) => unknown } } }).api?.settings
+  const use = (s: { liveCountdowns?: string } | null | undefined): void => setLiveCountdownQuality((s?.liveCountdowns ?? 'auto') as 'auto')
+  try {
+    if (typeof api?.get === 'function') void api.get().then(use, () => {})
+    if (typeof api?.onChanged === 'function') api.onChanged(use)
+  } catch { /* a page without the app's bridge keeps Auto */ }
+}
+
+function LiveDesignView({ design, lengthSec, look, secLeft, elapsedSec, running, hideDigits }: {
+  design: CountdownDesign; lengthSec: number; look?: DesignLook; secLeft: number; elapsedSec: number; running: boolean; hideDigits: boolean
+}) {
+  const cv = useRef<HTMLCanvasElement>(null)
+  const { c1, c2, label, hue, bright } = liveLook(design, look)
+  const state = useRef<LiveFrameState>({ secLeft, lengthSec, elapsedSec, running, label, hideDigits })
+  state.current = { secLeft, lengthSec, elapsedSec, running, label, hideDigits }
+  useEffect(() => {
+    const make = design.live ? (scenes as Record<string, () => unknown>)[design.live] : undefined
+    if (!cv.current || !make) return
+    followQuality()
+    return startLiveCountdown(cv.current, make() as Parameters<typeof startLiveCountdown>[1], { c1, c2 }, () => state.current, { hue, bright })
+  }, [design.live, c1, c2, hue, bright])
+  return (
+    <div data-countdown-design={design.id} data-live-design style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#000' }}>
+      <canvas ref={cv} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+    </div>
+  )
+}
+
+function SvgDesignView({ id, design, lengthSec, look, secLeft, elapsedSec, running, hideDigits }: {
+  id: string; design: CountdownDesign | undefined; lengthSec: number; look?: DesignLook; secLeft: number; elapsedSec: number; running: boolean; hideDigits: boolean
+}) {
   const file = design ? designFile(design, lengthSec) : null
   const [template, setTemplate] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -47,7 +93,7 @@ export function CountdownDesignView({ id, lengthSec, look, secLeft, elapsedSec, 
     return () => { live = false }
   }, [file])
 
-  const html = useMemo(() => (template ? instantiateDesign(template, lengthSec, look, prefix) : ''), [template, lengthSec, look, prefix])
+  const html = useMemo(() => (template ? instantiateDesign(template, lengthSec, look, prefix, !!design && designIsScene(design)) : ''), [template, lengthSec, look, prefix, design])
 
   // The digits by place, with a copy made for a digit the template never drew (a design made for 5 minutes shown for 15).
   const digits = useRef<{ el: Element; place: DigitPlace; shows: number[] }[]>([])

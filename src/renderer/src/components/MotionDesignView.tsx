@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { create } from 'zustand'
 import { isLayerLoopId, motionLayers, effectLayers } from '@shared/motionLoops'
 import { designFilter, motionAssetId, retime, svgMotion, svgMotionThumbUrl, svgMotionUrl, swapColors, USER_ID, type MotionDesign } from '@shared/motionDesigns'
@@ -35,11 +35,72 @@ function svgText(url: string): Promise<string | null> {
   return p
 }
 
+/**
+ * Round 79: how a moving SVG is drawn on a screen. Chromium redraws an animated SVG picture in full on every frame of the
+ * display (at 1920 × 1080 that took 42 ms a frame here, so the audience screen managed 8 frames a second on one core). Instead the
+ * picture's current frame is painted into a canvas at half the size, at most 30 times a second, and the graphics card scales it
+ * up. The loops are soft gradients and slow movement, so half size looks the same from the room. 16 ms a frame here.
+ */
+export const SVG_LOOP_SCALE = 0.5
+export const SVG_LOOP_FPS = 30
+
+function SvgCanvasLoop({ src, style }: { src: string; style: CSSProperties }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const c = canvas.current
+    const g = c?.getContext('2d', { alpha: false })
+    if (!c || !g) { setFailed(true); return }
+    // The picture stays in the page as one invisible pixel: Chromium only moves an SVG picture's animation while it is on screen
+    // (detached or moved off screen, it froze), and one pixel costs nothing to draw.
+    const img = new Image()
+    img.decoding = 'async'
+    img.alt = ''
+    img.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'
+    let raf = 0, last = 0, stop = false
+    const size = (): void => {
+      const r = c.getBoundingClientRect()
+      const w = Math.max(64, Math.round((r.width || 1920) * window.devicePixelRatio * SVG_LOOP_SCALE))
+      const h = Math.max(36, Math.round((r.height || 1080) * window.devicePixelRatio * SVG_LOOP_SCALE))
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h }
+    }
+    const tick = (now: number): void => {
+      if (stop) return
+      raf = requestAnimationFrame(tick)
+      if (now - last < 1000 / SVG_LOOP_FPS - 2 || document.hidden) return
+      last = now
+      try {
+        // Cover: fill the canvas, cutting off what does not fit (like object-fit: cover).
+        const iw = img.naturalWidth || 1920, ih = img.naturalHeight || 1080
+        const k = Math.max(c.width / iw, c.height / ih), dw = iw * k, dh = ih * k
+        g.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh)
+      } catch { stop = true; setFailed(true) }
+    }
+    img.onload = () => { if (stop) return; size(); raf = requestAnimationFrame(tick) }
+    img.onerror = () => { if (!stop) setFailed(true) }
+    document.body.appendChild(img)
+    img.src = src
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(size) : null
+    ro?.observe(c)
+    return () => { stop = true; cancelAnimationFrame(raf); ro?.disconnect(); img.onload = null; img.onerror = null; img.remove() }
+  }, [src])
+  if (failed) return <img src={src} alt="" draggable={false} style={style} />
+  return <canvas ref={canvas} data-svg-loop style={{ ...style, objectFit: undefined, display: 'block' }} />
+}
+
 /** An SVG (or picture) with a design's colours and speed. Only an SVG can change; anything else is shown as it is. */
-function PictureLoop({ url, still, stillUrl, colors, speed }: { url: string; still: boolean; stillUrl?: string; colors?: Record<string, string>; speed: number }) {
+function PictureLoop({ url, still, stillUrl, colors, speed, svg = false }: { url: string; still: boolean; stillUrl?: string; colors?: Record<string, string>; speed: number; svg?: boolean }) {
   const changed = !!(colors && Object.keys(colors).length) || speed !== 100
   const [src, setSrc] = useState<string | null>(changed ? null : url)
   const [video, setVideo] = useState(false)
+  // Whether the file is an SVG (built-in loops are; an imported loop is found out from the file itself).
+  const [isSvg, setIsSvg] = useState(svg)
+  useEffect(() => {
+    if (svg || still) { setIsSvg(svg); return }
+    let live = true
+    void svgText(url).then((t) => { if (live) setIsSvg(t !== null) })
+    return () => { live = false }
+  }, [url, svg, still])
   useEffect(() => {
     if (!changed) { setSrc(url); return }
     let live = true, made: string | null = null
@@ -55,7 +116,9 @@ function PictureLoop({ url, still, stillUrl, colors, speed }: { url: string; sti
   if (still && stillUrl && !changed) return <img src={stillUrl} alt="" draggable={false} style={style} />
   // An imported background video has the same kind of id; when the file is not a picture, it plays as a video instead.
   if (video) return <video src={url} autoPlay={!still} muted loop playsInline style={style} />
-  return src ? <img src={src} alt="" draggable={false} style={style} onError={() => { if (!changed) setVideo(true) }} /> : null
+  if (!src) return null
+  if (!still && (isSvg || changed)) return <SvgCanvasLoop key={src} src={src} style={style} />
+  return <img src={src} alt="" draggable={false} style={style} onError={() => { if (!changed) setVideo(true) }} />
 }
 
 /** The layered loops as HTML, with a design's colours and speed. Built only from the app's presets and #rrggbb colours. */
@@ -70,7 +133,7 @@ function layerHtml(id: string, still: boolean, colors?: Record<string, string>, 
 function BaseLoop({ id, still, colors, speed = 100 }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number }) {
   const html = useMemo(() => (isLayerLoopId(id) ? layerHtml(id, still, colors, speed) : ''), [id, still, colors, speed])
   if (html) return <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} />
-  if (svgMotion(id)) return <PictureLoop url={svgMotionUrl(id)} stillUrl={svgMotionThumbUrl(id)} still={still} colors={colors} speed={speed} />
+  if (svgMotion(id)) return <PictureLoop url={svgMotionUrl(id)} stillUrl={svgMotionThumbUrl(id)} still={still} colors={colors} speed={speed} svg />
   const asset = motionAssetId(id)
   if (asset !== null) return <PictureLoop url={`media://asset/${asset}`} still={still} colors={colors} speed={speed} />
   return null

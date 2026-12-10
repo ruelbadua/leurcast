@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { outputsInUse } from '@shared/audioRoutes'
 import { CheckCircle2, Circle, AlertTriangle, Monitor, Radio, Volume2, MessageSquare, Archive } from 'lucide-react'
 import { DEFAULT_VIEWER_CHAT } from '@shared/viewerChat'
 import { Modal } from './Panels'
@@ -50,8 +51,8 @@ export function SetupChecklist() {
     },
     {
       id: 'sound', icon: Volume2, title: 'Sound',
-      state: out?.media || out?.music ? 'ok' : 'optional',
-      text: `Videos play through ${out?.mediaLabel || 'the computer’s default speakers'}; background music through ${out?.musicLabel || 'the default speakers'}.`,
+      state: outputsInUse(out) > 1 || out?.media || out?.music ? 'ok' : 'optional',
+      text: `Videos play through ${out?.mediaLabel || 'the computer’s default speakers'}; background music through ${out?.musicLabel || 'the default speakers'}.${outputsInUse(out) > 2 ? ` ${outputsInUse(out)} outputs in use (Settings › Audio shows each sound).` : ''}`,
       action: <button className={btn} onClick={control('audio')}>Sound output…</button>
     },
     {

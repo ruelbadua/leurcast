@@ -177,7 +177,7 @@ export function SlideCollection(props: Props) {
   const livePreviews = useOperator((st) => st.settings.livePreviews !== false)
   const playback = useMedia((st) => st.playback)
   const [hovered, setHovered] = useState<string | null>(null)
-  /** A card's picture. Motion loops move on every card; a video plays on the card being previewed or pointed at (each playing video costs real work). */
+  /** A card's picture. A motion loop moves and a video plays only on the card being previewed or pointed at, with moving previews on (Round 79: every card's loop used to move, which could mean dozens of full-size animations in the operator window). */
   const visual = (s: CollectionSlide, active: boolean) => {
     const play = livePreviews && active
     const vid = s.action?.asset
@@ -192,7 +192,7 @@ export function SlideCollection(props: Props) {
         </Stage>
       )
     }
-    return <Stage w={p.w} h={p.h}><SlideFrame text={s.text} background={s.background} format={s.format} media={s.media ?? null} elements={s.elements} w={p.w} h={p.h} alt={lang.show ? s.alt : undefined} altStyle={lang} play={play} motion={livePreviews || active} /></Stage>
+    return <Stage w={p.w} h={p.h}><SlideFrame text={s.text} background={s.background} format={s.format} media={s.media ?? null} elements={s.elements} w={p.w} h={p.h} alt={lang.show ? s.alt : undefined} altStyle={lang} play={play} motion={play} /></Stage>
   }
   const setReorderMode = usePresentations((s) => s.setReorderMode)
   const cols = usePresentations((s) => s.cardsPerRow)

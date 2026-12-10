@@ -5,7 +5,7 @@ import { cameraRects, sceneUsesCamera, type CameraRects, type CameraSettings } f
 import { computeView } from './liveReducer'
 import type { AudienceLayout } from './audienceLayout'
 import type { LiveState, MediaState, OutputFrame, OverlayState, PropDef, SecondLanguageSettings, TimerDef, TransitionType, ZoomState } from './types'
-import { clockText, timerText } from './overlays'
+import { activeMessages, clockText, timerText } from './overlays'
 import { motionCss, outDurationMs, type TextMotion } from './textMotion'
 
 /**
@@ -83,7 +83,7 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     revision: live.revision * 100000 + overlay.revision,
     width: o.width, height: o.height, frame, ...(live.zoom.scale > 1 && !frame.test ? { zoom: live.zoom } : {}),
     transition: { type: o.transitionType, ms: o.transitionMs, cut: live.cut },
-    messages: overlay.messages.filter((m) => m.def.target !== 'stage').map((m) => ({
+    messages: activeMessages(overlay, o.now ?? Date.now()).filter((m) => m.def.target !== 'stage').map((m) => ({
       key: m.key, text: m.def.text.slice(0, 500), position: m.def.position, color: m.def.color, background: m.def.background, opacity: m.def.opacity, fontScale: m.def.fontScale, scroll: m.def.scroll
     })),
     lyrics: lyricsOf(frame),

@@ -1,7 +1,7 @@
 import { useAddTarget } from './addTarget'
 import { useEffect, useRef, useState } from 'react'
 import { FileUp, Images } from 'lucide-react'
-import { DEFAULT_PPTX_OPTIONS, parsePptxOptions, slidesFromPictures, type PptxImportOptions, type SlideRenderer } from '@shared/importSlides'
+import { DEFAULT_PPTX_OPTIONS, parsePptxOptions, slidesFromPictures, type LayeredSlides, type PptxImportOptions, type SlideRenderer } from '@shared/importSlides'
 import { Modal } from './Panels'
 import { usePresentations } from './presentationStore'
 import { useMedia } from './mediaStore'
@@ -65,9 +65,29 @@ export function ImportSlidesDialog() {
           await finish(r.presentationId, `Imported “${r.title}”: ${r.slides} slide${r.slides === 1 ? '' : 's'}${exact ? `, each an exact picture drawn by ${r.renderer === 'powerpoint' ? 'PowerPoint' : 'LibreOffice'}.` : `${r.pictures ? `, ${r.pictures} new picture${r.pictures === 1 ? '' : 's'}` : ''}. The text and pictures can be edited.`}${moves}`, r.warnings)
           return
         }
+        const by = r.renderer === 'powerpoint' ? 'PowerPoint' : 'LibreOffice'
+        if (r.layers) {
+          // Round 77: the still part of each slide, then each animated object as its own see-through picture.
+          const layers = r.layers
+          const data = await window.api.slides.pdfData()
+          const { renderLayeredPdf } = await import('./pdfRender')
+          const drawn: LayeredSlides = { slides: [] }
+          await renderLayeredPdf(data, Math.min(Math.max(width, 1280), 2560), layers, async (i, jpeg) => {
+            const saved = await window.api.slides.savePicture(`${chosen.name} slide ${i + 1}`, jpeg)
+            drawn.slides[i] = { still: saved.asset.id, layers: [] }
+          }, async (i, unit, png, box) => {
+            const saved = await window.api.slides.savePicture(`${chosen.name} slide ${i + 1} object ${unit + 1}`, png)
+            drawn.slides[i].layers.push({ unit, assetId: saved.asset.id, ...box })
+          }, (n, total) => setBusy(`Slide ${n} of ${total}…`), () => cancelled.current)
+          if (drawn.slides.length === 0) throw new Error('Nothing was imported.')
+          const done = await window.api.slides.pptxFinish(drawn)
+          const anim = done.animated ? ` ${done.animated} animated object${done.animated === 1 ? '' : 's'} build${done.animated === 1 ? 's' : ''} on Next, as in PowerPoint.` : ''
+          await finish(done.presentationId, `Imported “${done.title}”: ${done.slides} slide${done.slides === 1 ? '' : 's'}, each an exact picture drawn by ${by}.${anim}${moves}`, done.warnings)
+          return
+        }
         const pics = await drawPdf('Slide')
         const done = await window.api.slides.pptxFinish(pics.map((p) => p.assetId))
-        await finish(done.presentationId, `Imported “${done.title}”: ${done.slides} slide${done.slides === 1 ? '' : 's'}, each an exact picture drawn by LibreOffice.${moves}`, done.warnings)
+        await finish(done.presentationId, `Imported “${done.title}”: ${done.slides} slide${done.slides === 1 ? '' : 's'}, each an exact picture drawn by ${by}.${moves}`, done.warnings)
         return
       }
       setBusy('Opening the PDF…')
@@ -103,6 +123,12 @@ export function ImportSlidesDialog() {
                   : renderer === 'none' ? 'Needs Microsoft PowerPoint or the free LibreOffice (libreoffice.org) on this computer. Neither was found, so the slides would be rebuilt as below.' : 'Checking for PowerPoint or LibreOffice…'} />
             <Choice name="look" checked={opts.look === 'editable'} onChange={() => pick({ look: 'editable' })} title="Editable"
               text="Rebuilds text boxes and pictures so you can change the words. Tables, charts, SmartArt and some effects are not brought across, so a slide may look different." />
+          </fieldset>
+          <fieldset className="flex flex-col gap-1.5 rounded-lg border border-line p-2.5" disabled={opts.look !== 'exact'} data-pptx-builds>
+            <legend className="px-1 text-ink">Click animations (exact copy)</legend>
+            <Choice name="builds" checked={opts.builds === 'powerpoint'} onChange={() => pick({ builds: 'powerpoint' })} title="Build on Next, as in PowerPoint (recommended)"
+              text="Each object that comes in or goes out on a click becomes its own exact picture with that animation, so Next plays the slide as PowerPoint does. Takes a little longer to import." />
+            <Choice name="builds" checked={opts.builds === 'off'} onChange={() => pick({ builds: 'off' })} title="Whole slide at once" text="Each slide is one picture with everything on it." />
           </fieldset>
           <fieldset className="flex flex-col gap-1.5 rounded-lg border border-line p-2.5">
             <legend className="px-1 text-ink">Transitions</legend>

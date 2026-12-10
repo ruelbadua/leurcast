@@ -1,3 +1,4 @@
+import { videoOnAir } from '@shared/mediaReducer'
 import type { ScreenRole } from '@shared/screenNames'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ServiceModeSwitch, useServiceMode } from './serviceMode'
@@ -225,7 +226,8 @@ const chip = 'flex items-center gap-2 whitespace-nowrap rounded-full border px-3
 function LiveBadge({ compact = false }: { compact?: boolean }) {
   const t = useT()
   const live = useOperator((s) => s.live)
-  const onAir = !!live.current && (!live.textCleared || !live.bgCleared)
+  const video = useMedia((s) => videoOnAir(s.playback))
+  const onAir = (!!live.current && (!live.textCleared || !live.bgCleared)) || video
   let label = t('live.clear'), cls = 'border-line text-muted', pulse = false
   if (live.black) { label = t('live.black'); cls = 'border-live bg-live/15 text-live' }
   else if (live.testPattern) { label = t('live.test'); cls = 'border-warn bg-warn/15 text-warn' }

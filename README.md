@@ -705,6 +705,31 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 96: the stream's sound played ahead of its picture
+
+- **Bug: in the stream, the sound came before the picture** (user's fifth recording, a film trailer: the video itself was smooth).
+- **Cause.** The encoder gives frame n the time n / fps and lines it up with the sound at that time. So frame n has to show the picture from the moment the sound timeline began plus n / fps. The video clock started its count from its own start instead:
+  - **ffmpeg 7+:** Round 95 let 0.8 s of frames wait in the connection for the sound. The clock's start-up rule then kept its count about 0.8 s behind the encoder, while the sound arrived only about 0.3 s late. Each picture was about half a second older than the sound with it. Round 95's "no extra delay" was wrong for the sound: the picture did get later.
+  - **ffmpeg 6.1 (here):** the picture timeline began when the drawing process connected, and the sound timeline began about 80 ms later, when ffmpeg connected to the sound port. The page also hands its sound over about 85 ms late: its sound processor works in 2048-sample blocks and Chromium hands each block over one block late. Here the two errors happened to cancel out.
+- **Fix:**
+  - CueDeck tells the drawing process when the stream's sound timeline began: the first sound sent, minus the sound still waiting in CueDeck (40–60 ms measured) and the page's 85 ms.
+  - The drawing process's video clock counts from that moment. Frame n gets the picture from then plus n / fps, however long frames wait for the encoder.
+  - The start-up and "stuck backlog" adjustments of Round 94 no longer move the clock once it is lined up.
+  - The same applies when CueDeck draws the stream itself (the fallback). New log line: "Stream picture lined up with its sound".
+- **Checked:**
+  - **Model of ffmpeg 7+** (tests/round96.test.ts): sound starting 0.5 s after the picture and arriving 0.3 s late, with a 24-frame connection. The picture was **505 ms** older than its sound before and **5 ms** after. It stays within one frame with the sound 0.6 s late or starting 1.5 s later.
+  - **Real app**, ffmpeg 6.1: a test video with a white flash and a beep at the same moment every second, played on the audience screen and streamed 720p30 to a local RTMP server. The recording was measured as flash time minus beep time (median of about 28):
+    - Round 95: −19 ms.
+    - This round before the 85 ms allowance: −72 to −107 ms.
+    - Final: **+4 and +26 ms** in two runs; ±25 ms within a run.
+  - Smoothness unchanged: 29.1 new pictures a second (Round 95 on the same run: 22.2; this measure varies between runs); log `repeats 0–3, waits 0, resynced 0`.
+  - **Automated checks:** tsc; vitest (1524); build; e2e 8/0.
+- **Not tested:**
+  - ffmpeg 7 or 8 itself (only modelled), Windows, the user's PC, YouTube.
+  - The 85 ms is Chromium's behaviour as measured here; the Windows audio stack is not involved, but it was not measured on Windows.
+  - Microphone and camera sound against the picture: their delay is the device's own, and this round does not change it.
+  - With CueDeck's own sound turned off, nothing marks the sound's start, and the clock works as before.
+
 ## Round 95: about 8 new pictures a second remained
 
 - **Bug: the stream showed about 7–8 new pictures a second during a video** (counted in the user's fourth recording, 44 s: 323 picture changes, 6–10 each second). Round 94 had removed the 2 s start-up debt: the log showed `resynced 20` once and `maxLateMs` 333 instead of 2200. But every 5 s it still showed `painted 150, sent 150, repeats ~110, waits ~318, converted ~40`. The pictures reached the encoder in about 8 batches a second, and each batch was filled with copies of one picture.

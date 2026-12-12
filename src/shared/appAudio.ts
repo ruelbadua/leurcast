@@ -29,6 +29,8 @@ export class PcmPump {
   }
 
   get bufferedMs(): number { return (this.queued * 1000) / APP_AUDIO_RATE }
+  /** Round 96: the wall-clock moment the first sample went out (the start of the sound's timeline in the stream), or -1. */
+  get startedAt(): number { return this.t0 }
 
   /** The sound due since the last call (by the wall clock), as 16-bit little-endian stereo. */
   pull(): Buffer {

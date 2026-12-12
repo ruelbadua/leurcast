@@ -547,7 +547,7 @@ export function reduceStream(s: StreamStatus, e: StreamEvent): StreamStatus {
 /** What the stream needs from whatever hands pictures to the encoder (FrameClock, or a test's stand-in). */
 /** Round 93: a picture, or a way to get its bytes once it is really sent (turning a painted picture into bytes is the costly part). */
 export type FrameSource = Uint8Array | (() => Uint8Array)
-export interface Pacer { push(frame: FrameSource): void; start(): void; pause(): void; stop(): void; readonly running: boolean; sent: number; skipped: number }
+export interface Pacer { push(frame: FrameSource): void; start(): void; pause(): void; stop(): void; readonly running: boolean; sent: number; skipped: number; /** Round 96: see FrameClock.align. */ align?(origin: number): void }
 
 /**
  * Round 92: the stream's video clock, as OBS runs one. Exactly `fps` frames go to the encoder every second, counted from the
@@ -571,6 +571,8 @@ export class FrameClock implements Pacer {
   private winStart = 0
   private winMin = Infinity
   private winSent = 0
+  /** Round 96: the timeline was given by the sound (see align); the guesses below are then not needed. */
+  private aligned = false
   sent = 0
   /** Times the encoder could not take a frame at once (it was sent on a later tick). */
   skipped = 0
@@ -614,7 +616,7 @@ export class FrameClock implements Pacer {
   get running(): boolean { return this.timer !== null }
   start(): void {
     if (this.timer) return
-    this.t0 = this.now(); this.count = 0; this.flowing = false; this.winStart = this.t0; this.winMin = Infinity; this.winSent = this.sent
+    this.t0 = this.now(); this.count = 0; this.flowing = false; this.aligned = false; this.winStart = this.t0; this.winMin = Infinity; this.winSent = this.sent
     this.timer = this.schedule(() => this.tick(), Math.max(4, Math.round(this.period / 3)))
     this.tick()
   }
@@ -622,17 +624,18 @@ export class FrameClock implements Pacer {
   tick(): void {
     if (!this.timer) return
     const t = this.now()
+    if (!this.latest && this.aligned) return
     if (!this.latest) { this.t0 = t; this.count = 0; this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; return } // the timeline starts with the first picture
     let owed = Math.floor((t - this.t0) / this.period) + 1 - this.count
     // Round 94: until the encoder reads past the frames waiting in the connection, its timeline has not started: nothing is owed.
-    if (!this.flowing && this.count >= this.prefill && owed > 1) { this.resync(owed - 1); owed = 1 }
+    if (!this.aligned && !this.flowing && this.count >= this.prefill && owed > 1) { this.resync(owed - 1); owed = 1 }
     // A backlog that never clears for `stuckMs` while the encoder takes frames at the normal rate is not one it will ever ask for:
     // ffmpeg 7+ reads the picture in step with the live sound (fftools/ffmpeg_sched.c pauses an input that is ahead). An encoder
     // that was frozen takes fewer frames meanwhile, and more afterwards: its backlog is real and is still repaid (round 92).
     this.winMin = Math.min(this.winMin, owed)
     if (t - this.winStart >= this.stuckMs) {
       const steady = this.sent - this.winSent >= 0.85 * ((t - this.winStart) / this.period)
-      if (this.winMin >= this.stuckFrames && steady) { this.resync(this.winMin - 1); owed -= this.winMin - 1 }
+      if (!this.aligned && this.winMin >= this.stuckFrames && steady) { this.resync(this.winMin - 1); owed -= this.winMin - 1 }
       this.winStart = t; this.winMin = Infinity; this.winSent = this.sent
     }
     const cap = Math.max(2, Math.ceil(this.maxBehindSec * this.fps))
@@ -647,6 +650,15 @@ export class FrameClock implements Pacer {
       if (this.count >= this.prefill) this.flowing = true
       this.count++; this.sent++; owed--
     }
+  }
+  /**
+   * Round 96: frame n is due at `origin` + n / fps, where `origin` is the moment the stream's sound timeline began (in this clock's
+   * time). The encoder stamps frame n with n / fps and lines it up with the sound at that time, so the picture matches the sound
+   * however long frames wait for the encoder. Frames already sent ahead of it make the clock wait; frames behind are sent now.
+   */
+  align(origin: number): void {
+    this.aligned = true
+    this.t0 = origin
   }
   private resync(frames: number): void { this.t0 += frames * this.period; this.resynced += frames }
   /** Stops the clock but keeps the last picture: a new encoder gets it at once (a still slide paints nothing new). */

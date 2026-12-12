@@ -16,7 +16,16 @@ export interface ChildLike {
   kill(signal?: NodeJS.Signals): boolean
 }
 /** `refresh`: draw the picture again now (after a restart, so the encoder gets a frame even on a still slide). */
-export interface CaptureHandle { stop(): void; refresh?(): void }
+export interface CaptureHandle {
+  stop(): void
+  refresh?(): void
+  /**
+   * Round 96: the wall-clock moment (Date.now) whose page picture belongs at the start of the stream's sound timeline: when the
+   * sound pump started, less how long the page's sound waits in it. The drawing process times every frame from it, so a frame
+   * that waits for the encoder (ffmpeg 7+ reads the picture in step with the sound) no longer falls behind the sound.
+   */
+  timeline?(originMs: number): void
+}
 /**
  * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
  * `frames` the pictures painted and the pictures offered to the encoder so far; `gone` that the process ended or could not start.
@@ -69,6 +78,12 @@ const TAIL = 4000
 const SENDER_STALL_MS = 15_000
 /** Round 88: a start still not on air after this long says why on the screen. */
 export const START_SLOW_MS = 30_000
+/**
+ * Round 96: how late the stream page hands its sound over. It goes through a sound processor of 2048-sample blocks, and Chromium
+ * hands each block over one block after it was played (2 × 2048 / 48 kHz = 85 ms). Measured here, the picture was 72–107 ms
+ * ahead of its sound without this allowance.
+ */
+export const PAGE_SOUND_DELAY_MS = 85
 /** A new encoder that takes pictures but gives nothing for this long is stuck from the start (round 43). */
 const START_MS = 10_000
 /**
@@ -350,6 +365,7 @@ export class StreamController {
       this.audioSocket?.destroy()
       this.audioSocket = sock
       this.pump = new PcmPump()
+      this.lagMs = -1; this.sharedOrigin = NaN; this.sharedAt = 0
       sock.on('error', () => { /* the encoder closed it */ })
       sock.on('close', () => { if (this.audioSocket === sock) this.audioSocket = null })
     })
@@ -361,9 +377,38 @@ export class StreamController {
         const sock = this.audioSocket
         const pcm = this.pump.pull()
         if (sock && pcm.length && !sock.destroyed && sock.writableLength < 1_000_000) sock.write(pcm)
+        if (sock && !sock.destroyed) this.shareTimeline()
       }, 20)
       then()
     })
+  }
+
+  private lagMs = -1
+  private sharedOrigin = NaN
+  private sharedAt = 0
+  /**
+   * Round 96 (user: "the audio of the video plays ahead of the video"): the encoder stamps frame n with n / fps, however long it
+   * waited in the connection, and since round 95 up to 0.8 s of frames wait for ffmpeg 7+. The drawing process is told when the
+   * sound's timeline began, so frame n shows the picture of that moment plus n / fps. The page's sound waits in the pump for
+   * `lagMs` (60–300 ms), and before that in the page's sound processor (PAGE_SOUND_DELAY_MS), so the picture is taken that much
+   * earlier too. Sent at once, then when it moves by more than 15 ms.
+   */
+  private shareTimeline(): void {
+    const start = this.pump.startedAt
+    const cap = this.capture
+    // Drawn by its own process: that process is told. Drawn here (the fallback): this process's clock, in its own time base.
+    const tell = cap?.timeline ? (o: number) => cap.timeline!(o)
+      : !this.direct && this.pacer?.align ? (o: number) => this.pacer?.align?.(performance.now() - (Date.now() - o)) : null
+    if (start < 0 || !tell) return
+    const b = this.pump.bufferedMs
+    this.lagMs = this.lagMs < 0 ? b : this.lagMs * 0.97 + b * 0.03
+    const t = this.now()
+    const origin = Math.round(start - this.lagMs - PAGE_SOUND_DELAY_MS)
+    if (Number.isNaN(this.sharedOrigin) || (Math.abs(origin - this.sharedOrigin) > 15 && t - this.sharedAt >= 1000)) {
+      if (Number.isNaN(this.sharedOrigin)) this.d.log?.('info', `Stream picture lined up with its sound (sound waiting ${Math.round(this.lagMs)} ms here, ${PAGE_SOUND_DELAY_MS} ms in the page)`)
+      this.sharedOrigin = origin; this.sharedAt = t
+      tell(origin)
+    }
   }
 
   private closeAudio(): void {

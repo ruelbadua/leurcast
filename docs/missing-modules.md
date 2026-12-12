@@ -129,6 +129,9 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 96**
+122. ~~Bug: the stream's sound played ahead of its picture (smooth video, user's fifth recording).~~ Fixed (the stream's video clock counts from the moment the sound timeline began, minus the sound still waiting in CueDeck and in the page; measured +4 to +26 ms here with a flash-and-beep video). Still open: a real check with ffmpeg 7+ on Windows; microphone/camera delay against the picture.
+
 **Round 95**
 121. ~~Bug: with a microphone and ffmpeg 7+ the stream still showed about 8 new pictures a second (log: repeats 110 of 150, maxLateMs 333).~~ Fixed (the meter groups the stream's sound into 21 ms pieces instead of 100 ms; the connection to the encoder holds 0.8 s of frames instead of 0.2 s). Still open: a real check with ffmpeg 7+ on Windows.
 

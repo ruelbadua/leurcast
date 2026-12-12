@@ -100,6 +100,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
     }
     const reader = new MessageReader((type, body) => {
       if (type === 'U') begin(body.toString('utf8'))
+      // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
+      else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
       else if (type === 'r') capture?.refresh?.()
     })
     ctl.on('data', (chunk) => { if (!reader.push(chunk)) quit() })

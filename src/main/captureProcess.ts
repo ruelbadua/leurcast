@@ -69,6 +69,11 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   }
   return {
     stop,
-    refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) }
+    refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
+    timeline: (originMs: number) => {
+      if (!ctl || ctl.destroyed) return
+      const b = Buffer.alloc(8); b.writeDoubleLE(originMs, 0)
+      ctl.write(message('T', b))
+    }
   }
 }

@@ -22,6 +22,12 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Stream sound and picture in step',
+    items: [
+      'Fixed: in the stream, the sound of a video played ahead of its picture. The stream’s pictures are now timed from the moment its sound began, so each frame shows the picture of its own sound.',
+    ],
+  },
+  {
     title: 'Stream video now as smooth as the room',
     items: [
       'Fixed: with a microphone and ffmpeg 7 or later the stream still showed only about 8 new pictures a second. The stream’s sound now goes to the encoder in 21 ms pieces instead of 100 ms, and the pictures wait up to 0.8 s for it instead of being replaced by copies.',

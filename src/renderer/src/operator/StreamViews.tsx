@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, QrCode, Circle, Copy, FolderOpen, Info, Ra
 import { encodeQr, qrSvgPath } from '@shared/qr'
 import { overall, type CheckItem } from '@shared/selfCheck'
 import { isRecording, megabytesPerMinute, QUALITY_LABEL, type RecordQuality, type RecordSettings } from '@shared/record'
-import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type VideoEncoder } from '@shared/stream'
+import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type StreamEncoder, type VideoEncoder } from '@shared/stream'
 import { btn, field } from './controlUi'
 import { describeSchedule, isStreamSchedules, MAX_SCHEDULES, nextStart, type StreamSchedule } from '@shared/streamSchedule'
 import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } from '@shared/viewerChat'
@@ -36,6 +36,8 @@ function DraftInput({ value, onCommit, label, placeholder, type = 'text', classN
 const STATE_TEXT: Record<string, string> = { idle: 'Not streaming', starting: 'Starting…', live: 'Live', reconnecting: 'Reconnecting…', stopping: 'Stopping…', error: 'Stopped: problem' }
 const RESOLUTIONS: [number, number][] = [[854, 480], [1280, 720], [1920, 1080]]
 const ENCODERS: [VideoEncoder, string][] = [['libx264', 'Software (works everywhere, uses more CPU)'], ['h264_nvenc', 'NVIDIA graphics card (NVENC)'], ['h264_qsv', 'Intel graphics (Quick Sync)'], ['h264_amf', 'AMD graphics (AMF)']]
+// Round 93: the stream also offers “Automatic” (a graphics-card encoder that really works here, else software), as OBS does.
+const STREAM_ENCODERS: [StreamEncoder, string][] = [['auto', 'Automatic: graphics card if it works here (recommended)'], ...ENCODERS]
 
 function useSecondTick(on: boolean): number {
   const [now, setNow] = useState(Date.now())
@@ -349,7 +351,7 @@ export function StreamTab() {
               <select className={field} value={st.audioKbps} onChange={(e) => update({ audioKbps: Number(e.target.value) })}>{[64, 96, 128, 192, 256].map((b) => <option key={b} value={b}>{b}</option>)}</select>
             </label>
             <label className="col-span-4 flex flex-col gap-1">Video encoder
-              <select className={field} value={st.encoder} onChange={(e) => update({ encoder: e.target.value as VideoEncoder })}>{ENCODERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              <select className={field} value={st.encoder} onChange={(e) => update({ encoder: e.target.value as StreamEncoder })}>{STREAM_ENCODERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             </label>
             <div className="col-span-4 flex flex-col gap-1">
               <span>Encoder program (ffmpeg)</span>

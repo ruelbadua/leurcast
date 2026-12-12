@@ -22,6 +22,61 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Stream video now as smooth as the room',
+    items: [
+      'Fixed: with a microphone and ffmpeg 7 or later the stream still showed only about 8 new pictures a second. The stream’s sound now goes to the encoder in 21 ms pieces instead of 100 ms, and the pictures wait up to 0.8 s for it instead of being replaced by copies.',
+    ],
+  },
+  {
+    title: 'Smooth stream video with newer ffmpeg and a microphone',
+    items: [
+      'Fixed: with a microphone and ffmpeg 7 or later, the stream showed only about 6 new pictures a second during a video. The stream’s video clock now follows the encoder: it no longer tries to make up the 2 seconds the encoder spends opening the microphone, and every frame is a new picture again.',
+      'Windows microphone sound now goes to the encoder in 50 ms pieces instead of the usual 500 ms, so the picture flows evenly.',
+      'Fixed: “Encoding overloaded” could switch the software encoder to a faster setting just because the microphone took a moment to open. It now judges from the frames encoded in the last few seconds.',
+    ],
+  },
+  {
+    title: 'Smoother stream picture',
+    items: [
+      'Fixed: with Windows display scaling at 125% or 150%, the stream was drawn at a smaller size and then enlarged for every picture. That made it blurry and cost the computer so much that the stream showed fewer new pictures a second. It is now drawn at its real size.',
+      'New “Automatic” stream encoder (the default for new set-ups): CueDeck tests this computer’s graphics-card encoders when the stream starts and uses one that works, or the software encoder if none does.',
+      'When the software encoder cannot keep up, CueDeck says “Encoding overloaded” and switches to a faster setting without stopping the stream.',
+    ],
+  },
+  {
+    title: 'Smooth stream picture on busy computers',
+    items: [
+      'Fixed: on a busy computer the stream’s picture could freeze and move only every few seconds while the sound played on. The stream now runs at normal priority and keeps its own steady 30-frames-a-second clock, as OBS does, so a short hold-up no longer freezes the picture.',
+      'A short burst of data is no longer mistaken for a slow internet connection.',
+      'The log now has a “Stream health” line every 30 seconds, to help find the cause if the stream is ever not smooth.',
+    ],
+  },
+  {
+    title: 'Smooth stream picture with new ffmpeg',
+    items: [
+      'Fixed: with ffmpeg 7 or newer, the stream’s picture could freeze for seconds at a time (only a few frames every 2–3 seconds) after a short slow moment on the internet. The picture now comes back at the next keyframe.',
+    ],
+  },
+  {
+    title: 'Streaming no longer slows the screens',
+    items: [
+      'The stream is now drawn by its own process at a lower priority, so videos on the audience and stage screens keep playing smoothly while you stream. If the computer is short of power, the stream skips a frame instead of the room.',
+    ],
+  },
+  {
+    title: 'Streaming works with the newest ffmpeg',
+    items: [
+      'Fixed: with ffmpeg 8 no stream started (“Option not found”), whatever video encoder was chosen. CueDeck now uses the option ffmpeg 8 expects and still works with older ffmpeg.',
+    ],
+  },
+  {
+    title: 'Streaming: no more endless “Starting…”',
+    items: [
+      'If the stream cannot start, CueDeck now stops and says why (with ffmpeg’s own words) instead of staying on Starting… for ever.',
+      'A start that takes longer than 30 seconds says what it is waiting for: the picture, the encoder, or the streaming service.'
+    ]
+  },
+  {
     title: 'Phone remote: Check the connection',
     items: [
       'Remote › Check the connection: type the phone’s address and CueDeck tells you what keeps it apart from this computer, worst first: another network, a Wi-Fi that keeps devices apart, a VPN, a security program such as Norton, an organisation policy, or the firewall.',

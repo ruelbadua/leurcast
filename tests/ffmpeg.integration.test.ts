@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { RecordController } from '../src/main/recordController'
-import { StreamController, type ChildLike } from '../src/main/streamController'
+import { StreamController, START_SLOW_MS, type ChildLike } from '../src/main/streamController'
 import { DEFAULT_RECORD } from '../src/shared/record'
 import { DEFAULT_STREAM, STALL_MS, buildFfmpegArgs, classifyFailure, type StreamSettings } from '../src/shared/stream'
 
@@ -217,7 +217,7 @@ describe.skipIf(!HAS)('real ffmpeg', () => {
     sc.start()
     await waitFor(() => status === 'reconnecting', 20000, 'a failed connection')
     expect(message).toMatch(/Could not reach/)
-    expect(timers.filter((t) => ![STALL_MS, 15000, 10000, 1500, 2000].includes(t.ms))[0].ms).toBe(1000) // the first reconnect (the others are the stall watchdogs and, from round 43, the start and first-picture watches)
+    expect(timers.filter((t) => ![STALL_MS, 15000, 10000, 1500, 2000, START_SLOW_MS].includes(t.ms))[0].ms).toBe(1000) // the first reconnect (the others are the stall watchdogs and, from round 43, the start and first-picture watches; round 88: the slow-start note)
     expect(message).not.toContain('SECRETKEY')
     sc.stop()
     await waitFor(() => sc.get().state === 'idle', 10000, 'stop')

@@ -705,6 +705,122 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 95: about 8 new pictures a second remained
+
+- **Bug: the stream showed about 7–8 new pictures a second during a video** (counted in the user's fourth recording, 44 s: 323 picture changes, 6–10 each second). Round 94 had removed the 2 s start-up debt: the log showed `resynced 20` once and `maxLateMs` 333 instead of 2200. But every 5 s it still showed `painted 150, sent 150, repeats ~110, waits ~318, converted ~40`. The pictures reached the encoder in about 8 batches a second, and each batch was filled with copies of one picture.
+- **Cause.** Two things together:
+  - **The sound was grouped into 100 ms pieces.** The level meter needed that (`asetnsamples=n=4800`), but it sat on the stream's own sound path. ffmpeg 7+ lets the picture run at most 100 ms ahead of the sound (Round 94), so it took pictures 3–4 at a time, about 8–10 times a second.
+  - **The connection to the encoder held only 6 frames (0.2 s).** The sound reaches ffmpeg a few hundred ms after it was heard (the log: the clock 333 ms ahead of the encoder). So the clock was held up for most of each batch, then filled the next batch with copies.
+- **Fix:**
+  - The meter groups the sound into 1024-sample pieces (21 ms, one AAC frame). Putting the meter on a side branch instead (`asplit` … `anullsink`) kept ffmpeg 6.1 running after its output ended, so it was not used. The level on screen still updates 4 times a second.
+  - The connection holds 0.8 s of frames (24 at 30 fps, about 90 MB at 720p). Each frame is written on time with its own picture and waits there until ffmpeg wants it. That costs no extra delay to the viewer, because ffmpeg is waiting for the sound anyway.
+- **Checked:**
+  - **Model of ffmpeg 7+** (tests/round95.test.ts): sound reaching ffmpeg 300 ms late; the picture at most 100 ms ahead of it. Share of frames that show a new picture:
+    - Round 94 (100 ms pieces, 6 frames): **33%**. The user's recording had about 27%.
+    - 21 ms pieces alone: 85%. 0.8 s connection alone: 100%. Both: **100%**, also with the sound 600 ms late.
+  - **Real app**, 1080p video on the audience screen, streaming 720p30 to a local RTMP server: 29.6 new pictures a second; log `sent 150, repeats 0–2, waits 0`.
+  - **Automated checks:** tsc; vitest (1517); build; e2e 8/0.
+- **Not tested:** ffmpeg 7 or 8 itself (only modelled), Windows, a dshow microphone, Intel QSV, the user's PC, YouTube.
+  - The next log should show `repeats` near 0, `converted` near `sent`, and `waits` near 0.
+
+## Round 94: the stream's video was still not smooth with a microphone and ffmpeg 7+
+
+- **Bug: about 6 new pictures a second in the stream during a video**, although Intel's graphics-card encoder worked. The user's log showed it: every 5 s `painted 150, sent 149, repeats 121, waits 321, maxLateMs 2200`, and the encoder at `speed 0.996x` with nothing dropped. The page drew 30 pictures a second and the encoder kept up, but 121 of every 150 frames sent were copies, and the video clock stayed 2.2 s behind.
+- **Cause.** I found it, and a separate streaming-programmer review confirmed it by reading ffmpeg 7.1's `fftools/ffmpeg_sched.c` and modelling it:
+  - **ffmpeg 7 and later read an input only while it is not ahead of the others.** A stream 100 ms ahead is paused. With a microphone, the picture is read exactly as fast as the live sound arrives, and a Windows microphone usually delivers it in 500 ms pieces.
+  - The encoder connects to the picture first, then spends about 2 s opening the microphone and the graphics-card encoder. The video clock had already started, so it owed about 66 frames that the encoder would never ask for. Every batch the encoder took was filled with copies of the newest picture.
+  - The review's model of that rule gave 4 new pictures a second with the old clock and 30 with the fix.
+  - ffmpeg 6.1 (the one here) reads the picture ahead of the sound, so no test here showed the problem. The user's ffmpeg is 7 or later (Round 91).
+- **Fix:**
+  - The clock's timeline starts when the encoder really reads past the frames waiting in the connection.
+  - A backlog that does not clear for 3 s, while the encoder takes frames at the normal rate, is dropped instead of repaid.
+  - An encoder that was frozen takes fewer frames meanwhile, so it still gets its backlog (Round 92).
+  - The log counts the dropped frames as "resynced".
+  - Windows microphone sound comes in 50 ms pieces (`-audio_buffer_size 50`). A driver that refuses keeps its own size; ffmpeg says so and goes on (dshow.c, per the review).
+  - The connection to the encoder holds 6 frames (200 ms) instead of 3.
+  - A picture is converted to bytes only when the connection has room. A first version converted one on every attempt (191 conversions for 30 frames) and slowed the encoder.
+  - **"Encoding overloaded"** (Round 93) is now judged from the frames encoded in the last 5 s, twice in a row. Before, it used ffmpeg's `speed`, which (from memory of ffmpeg's code) is an average since the encoder started. A microphone that took 2 s to open kept it under 0.9 and could step the software encoder down for nothing.
+- **Tried and dropped:** keeping the last 0.4 s of paints, so frames sent late could show the picture of their own moment. With it the real app sent 21–22 new pictures a second instead of 28–29: each paint holds a 3.7 MB image. The review advised against it too.
+- **Checked:**
+  - **Model of ffmpeg 7+** (tests/round94.test.ts): an encoder that reads nothing for 2.2 s and then reads in step with sound in 0.5 s pieces.
+    - Round 93 clock: under 30% of frames are new pictures.
+    - This clock: over 90% are new; about 60 frames resynced; less than 0.3 s late.
+    - A backlog that never clears is dropped. An encoder frozen 2.5 s at a time keeps its backlog (0 resynced, 0 lost).
+  - **Real ffmpeg 6.1:** sound that starts 2 s late, arriving live in 0.5 s pieces; over 25 new pictures a second.
+  - **Real app**, 1080p video on the audience screen, streaming 720p30 x264 to a local RTMP server:
+    - this build: 28.9 new pictures a second; log `sent 150, repeats 0–3, waits 0`;
+    - Round 93 build, measured the same afternoon: 29.1 and 27.8.
+  - **The same with the encoder frozen 2.5 s / running 0.4 s:** this build 6.9 new pictures a second, Round 93 build 8.8, both with one gap of about 6 s.
+    - This machine's x264 encoded only 52% of real time while frozen like that, so both stepped down to "superfast" and restarted the encoder.
+    - The clock's new rules did not act in these runs ("resynced 0"), so I count the difference as noise.
+    - Round 92 measured 13 a second in this test on a less busy run.
+  - **Automated checks:** tsc; vitest (1512); build; e2e 8/0.
+- **Not tested:** ffmpeg 7 or 8 itself (only modelled; the downloaded 9.0 build may not be run here), Windows, a microphone through dshow, Intel QSV, the user's PC, YouTube.
+  - After this update the log should show `repeats` near 0 and `maxLateMs` well under 1000. A large `resynced` once at the start is expected.
+
+## Round 93: the stream showed too few new pictures a second
+
+- **Bug: no more long freezes after Round 92, but during a video the stream showed only about 6–8 new pictures a second** (measured on the user's third recording: the picture changed every 3–5 frames; the countdown ticked every second). A video engineer, a streaming engineer and a programmer looked at it separately; a simulation of the encoder showed the pattern matches pictures *arriving* about 7 times a second, not a slow encoder.
+- **Cause 1, display scaling.** Electron's hidden (offscreen) windows draw at scale 1 unless told otherwise, but the stream window was made `1280 / scale` wide. At Windows display scaling of 125% or 150% the page was laid out at 1024 × 576 or 854 × 480 and **every picture was enlarged** to 1280 × 720 (`image.resize`): about 9 ms instead of 2.6 ms a picture, a blurry stream, and roughly double the processor time for drawing. The window is now the stream's own size with `offscreen.deviceScaleFactor: 1`.
+- **Cause 2, work for pictures nobody sends.** The page paints about 44–60 times a second but the stream sends 30. Each paint was converted to bytes (`toBitmap`, 3.7 MB at 720p). Now a paint only keeps a reference and the video clock converts the newest one when it sends a frame.
+- **Cause 3, software encoding on a busy computer.** New streams default to **“Automatic”**: when the stream starts CueDeck runs a 0.3 s test encode with each graphics-card encoder this computer's ffmpeg has (NVIDIA NVENC, Intel Quick Sync, AMD AMF on Windows) and uses the first that works, otherwise x264. A graphics-card encoder that fails once the stream runs is replaced by x264 instead of stopping. Saved settings keep their chosen encoder.
+- **“Encoding overloaded”, as OBS calls it.** With x264, five progress reports in a row slower than 0.9× real time restart the encoder one speed step faster (veryfast → superfast → ultrafast, at most every 15 s) on the same timeline, and the operator is told to choose Automatic or the graphics card.
+- **Diagnostics:** "Stream health" now names the encoder and setting, and the drawing process reports how many pictures it converted. A new help topic, "Stream picture not smooth".
+- **Checked:**
+  - **Real app at 150% display scaling** (`--force-device-scale-factor=1.5`, passed to the drawing process for this test only), 1080p30 video on the audience screen, streaming 720p30 x264 to a local RTMP server, new pictures a second in the recording (8–26 s):
+    - Round 92 build: **20.4**;
+    - this build: **28.1** (the video has 30); no gap over 0.1 s.
+  - **Tests** (tests/round93.test.ts): Automatic tries NVIDIA, Intel, AMD in that order and remembers the answer; x264 when none works; a failing graphics-card encoder is replaced by x264; a chosen encoder is not tested; five slow reports step down to superfast with the warning and the same timeline; a computer that keeps up, or a graphics-card encoder, is never stepped down; three paints between two clock ticks make one conversion.
+  - **Automated checks:** tsc; vitest (1504); build; e2e 8/0.
+- **Not tested:** Windows itself and its display scaling, any graphics-card encoder (this machine has none: the test encodes were run only with fakes), the user's PC, YouTube. The slowness in the user's recording may have more causes on that PC; the "Stream drawing" and "Stream health" log lines will show them.
+
+## Round 92: the stream's picture still froze every 3 seconds on YouTube
+
+- **Bug: the stream's picture still moved only every 2.8–2.9 s (79 picture changes in 33.5 s of the user's second recording); the sound was continuous.** Two engineering reviews (video/audio, streaming) and a reproduction found the cause upstream of the internet. Round 90 ran the stream's drawing process, its graphics process and the video encoder **below normal priority**; on a busy Windows PC (a 1080p video on the audience screen) Windows then lets them run only in short bursts every few seconds. And the encoder stamped each picture with **the moment it read it** (`-use_wallclock_as_timestamps 1`): after every hold-up the queued pictures were read in one go, the gap was filled with copies of the last one, and viewers saw a frozen picture with a few frames moving every 3 seconds. The 2.9 s spacing did not match the 2 s keyframes, and the countdown jumped 3 seconds per burst: the stream's time ran normally, only the pictures were missing.
+- **Fix, the way OBS does it:**
+  - Every part of the stream runs at **normal priority** (OBS's default); being a separate process is what keeps the audience screens smooth.
+  - A **video clock** (`FrameClock`) sends exactly 30 frames a second, each the newest picture; frame n has the time n / 30. A late tick sends the frames it owes at once, so the timeline has no holes, and an encoder that was held up just catches up. Owed frames are not piled up in memory: at most three wait in the connection. Beyond 5 s behind, the extra frames are given up and counted.
+  - The drawing process also asks Chromium not to slow its timers or drawing down for a hidden window.
+  - **A burst is not a slow connection.** An encoder that was held up hands over seconds of stream at once. The streaming review measured that the pipe backlog this leaves for an instant was taken for a slow connection, and 30–50% of the frames were skipped until the next keyframe, even on a fast network. A backlog now has to last 1 s (two progress reports for "lagging") before the picture is skipped.
+  - **Diagnostics:**
+    - every 30 s while live, a "Stream health" line in the log: pictures painted, sent, encoder speed, repeated and dropped frames, and frames skipped for the network;
+    - every 5 s, the drawing process's figures: pictures painted, frames sent, repeats, waits, the longest gap between paints and how late the clock got.
+
+  So the next report shows which stage held the stream up.
+- **Checked:**
+  - **Real ffmpeg, encoder reading its pictures in bursts every 2.9 s** (tests/round92.test.ts):
+    - before: 177 frames out, of which 163 were copies (248 dropped);
+    - now: all 261, no copies.
+  - **Real app, 1080p video on the audience screen, streaming 720p30 to a local RTMP server; the encoder process frozen 2.5 s / running 0.4 s, six times (an imitation of Windows starving it):**
+    - previous build: 31 picture changes in 18 s, freezes up to 5.8 s;
+    - this build: 234 picture changes in 18 s, longest freeze 0.37 s.
+  - **The same without freezing:** 27.9 picture changes a second from a 30 fps video, longest gap 0.07 s. Picture and sound end within 0.03 s of each other in every run, so the video clock does not drift from the sound.
+  - **Burst test:** 3 s of stream handed over at once every 3 s skips no picture; a connection that stays behind is still held back.
+  - **Automated checks:** tsc; vitest (1495); build; e2e 8/0.
+- **Not tested:** Windows itself (its scheduler, the priority change in the packaged app), the user's PC, YouTube. If the drawing process itself is starved, the pictures it could not paint cannot be streamed; the log now says so ("maxPaintGapMs").
+
+## Round 91: the stream's picture froze between keyframes with ffmpeg 7 and later
+
+- **Bug: on YouTube the picture moved for a few frames every 2–3 seconds and stood still in between (the sound was fine).** Measured on the user's recording: 89 picture changes in 53 s, in bursts of 4–6 frames every 2.2–2.5 s. CueDeck skips video (not sound) for a connection that is behind, the way OBS does, and judged "behind" from the sender's `out_time`. ffmpeg 6 reports there the newest of picture and sound; **ffmpeg 7 and later report the one furthest behind** (`trailing_dts` in fftools/ffmpeg_sched.c, checked in the 8.0 source). While the picture is skipped its time stands still, so after any short slow moment the connection looked further and further behind and the picture was skipped for good, except a few frames after each keyframe. Now that measure is only taken while the connection gets the picture: a skip lasts until the next keyframe and the measuring starts afresh. A line that really is too slow is still held back by the backlog in the pipe to the sender (OBS's signal) and by the lower bitrate.
+- **Checked** — new tests/round91.test.ts runs the real controller with a real encoded stream and a sender that reports progress the ffmpeg 7+ way and the ffmpeg 6 way, with a 1.5 s slow spell: before the fix (ffmpeg 7+ way) **0** pictures went out in the following 10 s; now all of them in both ways. Real app streaming to a local server: 631 picture changes in 23.7 s. tsc; vitest (1489); build; e2e 8/0. **Not tested:** ffmpeg 8 itself (a downloaded 9.0 build could not be run here), Windows, YouTube.
+
+## Round 90: streaming no longer makes the audience screens stutter
+
+- **Bug: once streaming started, videos on the audience screen dropped frames, stuttered or stopped.** The stream was drawn inside CueDeck's main process: every picture (about 110 MB a second at 720p30) was copied there and written to the encoder, by the same process that hands the audience and stage screens their video files. Now the stream is drawn by **its own process** (CueDeck started again with `--cuedeck-capture`, its own empty profile, no library): it hands each picture straight to the encoder over a local port (`-i tcp://127.0.0.1:…`, with `-nostdin`), and CueDeck's main process only gets the sound and a picture count. That process, its drawing and graphics processes, and the video encoder run **below normal priority**, so when the computer is short of power the stream skips a frame and the room keeps playing. The senders (which only pass data on) keep normal priority.
+- **Safe fallback.** If the drawing process is not ready within 15 s, or ends while streaming, CueDeck draws the stream itself as before and restarts the encoder; the stream stays on air (tested by killing the process mid-stream). `CUEDECK_STREAM_IN_PROCESS=1` keeps the old way (for comparison and support). The backup recorder still draws in CueDeck.
+- **Measured** (real app, a 1080p video playing on the audience screen, streaming 720p30 x264 to a local RTMP server; xvfb, no graphics card). Two cores: CueDeck main-process delay while streaming avg 2.4 → 0.7 ms, worst 28 → 7–12 ms; main-process CPU 11–14% → 3–5%; audience video 1–4 dropped frames per 5 s → 0. One core, steady state: dropped 7 → 2 over 15 s, main delay avg 2.8 → 0.8 ms, worst 41 → 18 ms. The received stream had the moving video and the sound.
+- **Checked** — tsc; vitest (new tests/round90.test.ts: command line, message framing, encoder input, ready/timeout/crash fallback, stop); build; e2e. **Not tested:** Windows (process priority classes, the packaged .exe started a second time, graphics-card drawing), the user's PCs, YouTube.
+
+## Round 89: streaming with ffmpeg 8 — “Option not found”
+
+- **Bug: no stream started with any encoder — ffmpeg said “Error splitting the argument list: Option not found”.** ffmpeg 8 removed the `-vsync` option that CueDeck passed to the encoder. CueDeck now uses `-fps_mode cfr` (ffmpeg 5.1 and newer); with an ffmpeg older than 5.1 that refuses `-fps_mode` it starts the encoder again once with `-vsync`. Every other option CueDeck gives ffmpeg (encoder for all 4 encoders, with and without a sound device, and the RTMP/RTMPS/SRT senders) was checked against the current ffmpeg source: all still exist.
+- **Checked** — tsc; vitest (new tests/round89.test.ts; round40 updated); the real-ffmpeg streaming tests (11, ffmpeg 6.1) pass; build; e2e. **Not tested:** ffmpeg 8 itself (no ffmpeg 8 binary could be downloaded here), Windows, YouTube.
+
+## Round 88: streaming stuck on “Starting…”
+
+- **Bug: Start streaming stayed on “Starting…” for ever, with no message.** When the encoder (ffmpeg) ended at start with an error CueDeck did not recognise, it was started again every second without end, and nothing on the screen said so. Now, after 3 failed starts that produced nothing, the stream stops with ffmpeg’s own last line and what to change (graphics-card encoder → Software (x264), or the audio device). And a start still not on air after 30 seconds says what it waits for: no picture, the encoder, or the service not accepting the connection (with ffmpeg’s line).
+- **Checked** — tsc; vitest (new tests/round88.test.ts reproduces both cases with ffmpeg stand-ins); the real-ffmpeg streaming tests (11) pass; build. **Not tested:** the two Windows PCs and YouTube itself (not reachable from here).
+
 ## Round 87: why the new workstation cannot reach the phone — the connection check
 
 - **What the ping test shows.** The development PC can ping the phones and the new workstation cannot. A ping *from* the PC to a phone is outgoing, and Windows Firewall lets outgoing pings and their answers through by default, so **CueDeck’s firewall rule cannot be the cause on that PC**: the traffic does not get between the workstation and the phones at all. CueDeck’s server was checked too: it listens on every adapter (`0.0.0.0`) and answers on its own network address. On a workstation the usual causes are, in order:

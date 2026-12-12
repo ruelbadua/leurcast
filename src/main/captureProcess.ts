@@ -1,0 +1,74 @@
+import { app } from 'electron'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { createServer, type Server, type Socket } from 'node:net'
+import { randomBytes } from 'node:crypto'
+import { MessageReader, captureArg, floats, message } from '@shared/captureLink'
+import type { CaptureHandle, DirectCaptureEvents } from './streamController'
+
+/**
+ * Round 90: starts the helper process that draws the stream (see shared/captureLink.ts and captureHelper.ts) and listens to it.
+ * `url` is the output page (with its key); it is sent over the local connection, never put on the command line.
+ */
+export function startCaptureProcess(url: string, width: number, height: number, fps: number, sound: boolean, ev: DirectCaptureEvents, log?: (m: string) => void): CaptureHandle {
+  const token = randomBytes(18).toString('base64url')
+  let child: ChildProcess | null = null
+  let ctl: Socket | null = null
+  let stopped = false
+  let gone = false
+  const end = (why: string): void => {
+    if (gone) return
+    gone = true
+    if (!stopped) ev.gone(why)
+    stop()
+  }
+  const server: Server = createServer((s) => {
+    if (ctl || stopped) { s.destroy(); return }
+    let trusted = false
+    const reader = new MessageReader((type, body) => {
+      if (!trusted) {
+        if (type === 'H' && body.toString('latin1') === token) { trusted = true; ctl = s; server.close(); s.write(message('U', Buffer.from(url, 'utf8'))) }
+        else s.destroy()
+        return
+      }
+      if (type === 'R' && body.length === 2) ev.ready(`tcp://127.0.0.1:${body.readUInt16LE(0)}`)
+      else if (type === 'F' && body.length === 8) ev.frames(body.readUInt32LE(0), body.readUInt32LE(4))
+      else if (type === 'A' && ev.audio) { const f = floats(body); if (f) ev.audio(f) }
+      else if (type === 'S' && body.length < 1000) {
+        // Round 92: the drawing process's figures for the last 5 s (pictures painted, frames sent, repeats, waits for the encoder).
+        try { const st = JSON.parse(body.toString('utf8')) as Record<string, number>; log?.(`Stream drawing, last 5 s: ${Object.entries(st).map(([k, v]) => `${k} ${Number(v)}`).join(', ')}`) } catch { /* not ours */ }
+      }
+    })
+    s.setNoDelay(true)
+    s.on('data', (chunk) => { if (!reader.push(chunk)) s.destroy() })
+    s.on('error', () => { /* reported by close */ })
+    s.on('close', () => { if (ctl === s) end('the stream drawing process closed its connection') })
+  })
+  server.on('error', (e) => end(`no local port for the stream drawing process (${e.message})`))
+  server.listen(0, '127.0.0.1', () => {
+    if (stopped) return
+    const port = (server.address() as { port: number }).port
+    // A packaged CueDeck is started again as it is; `electron .` (development, tests) needs the app folder first.
+    const args = [...(app.isPackaged ? [] : [app.getAppPath()]), captureArg({ port, token, width, height, fps, sound })]
+    if (process.argv.includes('--no-sandbox')) args.push('--no-sandbox')
+    try {
+      const env = { ...process.env }
+      delete env.ELECTRON_RUN_AS_NODE
+      child = spawn(process.execPath, args, { stdio: 'ignore', windowsHide: true, env })
+    } catch (e) { end(`the stream drawing process could not be started (${(e as Error).message})`); return }
+    child.on('error', (e) => end(`the stream drawing process could not be started (${e.message})`))
+    child.on('exit', (code, signal) => end(`the stream drawing process ended (${signal ?? `code ${code}`})`))
+    log?.(`Stream drawing process started (${width}x${height} @ ${fps} fps)`)
+  })
+  function stop(): void {
+    if (stopped) return
+    stopped = true
+    server.close()
+    ctl?.destroy(); ctl = null
+    if (child && child.exitCode === null && !child.killed) child.kill()
+    child = null
+  }
+  return {
+    stop,
+    refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) }
+  }
+}

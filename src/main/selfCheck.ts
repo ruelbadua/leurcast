@@ -1,6 +1,6 @@
 import { ENCODER_NAME, buildEncodeTestArgs, judgeSpeed, parseEncoders, parseFfmpegVersion, parseFinalSpeed, type CheckItem } from '@shared/selfCheck'
 import { MIN_FREE_BYTES } from '@shared/record'
-import { isValidIngestUrl, parseDshowAudioDevices, listAudioDevicesArgs, type Platform, type StreamSettings } from '@shared/stream'
+import { concreteEncoder, encoderProbeArgs, hardwareEncoders, isValidIngestUrl, parseDshowAudioDevices, listAudioDevicesArgs, type Platform, type StreamSettings, type VideoEncoder } from '@shared/stream'
 import type { RecordSettings } from '@shared/record'
 import type { NetworkSettings } from '@shared/remote'
 
@@ -51,9 +51,17 @@ export async function runSelfCheck(d: SelfCheckDeps): Promise<CheckItem[]> {
 
   // ---- encoding speed, for stream and (if different) recording
   if (ffmpeg && items.find((i) => i.id === 'ffmpeg')?.status === 'ok') {
-    const tests: { what: string; cfg: Pick<StreamSettings, 'width' | 'height' | 'fps' | 'videoKbps' | 'encoder'> }[] = [{ what: `streaming ${d.stream.height}p${d.stream.fps}, ${ENCODER_NAME[d.stream.encoder]}`, cfg: d.stream }]
+    // Round 93: "Automatic" is tested as the stream would use it: the first graphics-card encoder that works, else x264.
+    let streamEnc: VideoEncoder = concreteEncoder(d.stream.encoder)
+    if (d.stream.encoder === 'auto') {
+      for (const e of hardwareEncoders(d.platform)) {
+        if (encoders.size > 0 && !encoders.has(e)) continue
+        if ((await d.run(ffmpeg, encoderProbeArgs(e), 15_000)).code === 0) { streamEnc = e; break }
+      }
+    }
+    const tests: { what: string; cfg: Pick<StreamSettings, 'width' | 'height' | 'fps' | 'videoKbps'> & { encoder: VideoEncoder } }[] = [{ what: `streaming ${d.stream.height}p${d.stream.fps}, ${d.stream.encoder === 'auto' ? 'automatic: ' : ''}${ENCODER_NAME[streamEnc]}`, cfg: { ...d.stream, encoder: streamEnc } }]
     const r = d.recording
-    if (r.width !== d.stream.width || r.height !== d.stream.height || r.fps !== d.stream.fps || r.encoder !== d.stream.encoder) {
+    if (r.width !== d.stream.width || r.height !== d.stream.height || r.fps !== d.stream.fps || r.encoder !== streamEnc) {
       tests.push({ what: `recording ${r.height}p${r.fps}, ${ENCODER_NAME[r.encoder]}`, cfg: { width: r.width, height: r.height, fps: r.fps, videoKbps: 6000, encoder: r.encoder } })
     }
     for (const t of tests) {

@@ -1,6 +1,6 @@
 import {
-  FramePacer, ProgressBlocks, encoderBlock, senderBlock, buildEncoderArgs, buildSenderArgs, initialStream, isActive, parseProgress, parseSenderProgress, reduceStream, redactKey, backoffMs, congestionBitrate,
-  type Platform, type StreamEvent, type StreamSettings, type StreamStatus, isSrt, isValidIngestUrl, STALL_MS, classifyFailure
+  FrameClock, type Pacer, type VideoEncoder, type X264Preset, concreteEncoder, encoderProbeArgs, fasterX264, hardwareEncoders, ProgressBlocks, encoderBlock, senderBlock, buildEncoderArgs, buildSenderArgs, initialStream, isActive, parseProgress, parseSenderProgress, reduceStream, redactKey, backoffMs, congestionBitrate,
+  type Platform, type StreamEvent, type StreamSettings, type StreamStatus, isSrt, isValidIngestUrl, STALL_MS, classifyFailure, noFpsMode
 } from '@shared/stream'
 import { createServer, type Server, type Socket } from 'node:net'
 import { PcmPump } from '@shared/appAudio'
@@ -17,6 +17,13 @@ export interface ChildLike {
 }
 /** `refresh`: draw the picture again now (after a restart, so the encoder gets a frame even on a still slide). */
 export interface CaptureHandle { stop(): void; refresh?(): void }
+/**
+ * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
+ * `frames` the pictures painted and the pictures offered to the encoder so far; `gone` that the process ended or could not start.
+ */
+export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void }
+/** Round 90: how long the drawing process may take to be ready before CueDeck draws the stream itself, as before. */
+export const DIRECT_READY_MS = 15_000
 
 export interface StreamDeps {
   settings(): StreamSettings
@@ -29,6 +36,14 @@ export interface StreamDeps {
   spawn(command: string, args: string[]): ChildLike
   /** Starts drawing the live output as raw BGRA frames of the given size. */
   startCapture(width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void): CaptureHandle
+  /**
+   * Round 90: draws the stream in a separate, lower-priority process that hands the pictures straight to the encoder, so they
+   * never pass through CueDeck's main process (which also feeds the audience screens their videos). Without it, or when it fails,
+   * `startCapture` is used.
+   */
+  startDirectCapture?(width: number, height: number, fps: number, sound: boolean, ev: DirectCaptureEvents): CaptureHandle
+  /** Round 93: runs a short test encode (encoderProbeArgs) and says whether it worked; without it 'auto' means software x264. */
+  probeEncoder?: (ffmpeg: string, args: string[]) => Promise<boolean>
   /** Put CueDeck's own sound (from the page that draws the stream) into the stream, through a local port. */
   appAudio?: boolean
   emit(s: StreamStatus): void
@@ -36,7 +51,7 @@ export interface StreamDeps {
   schedule?: (fn: () => void, ms: number) => unknown // returns a handle that cancel understands
   cancel?: (handle: unknown) => void
   log?: (level: 'info' | 'warn' | 'error', message: string) => void
-  pacer?: (fps: number, write: (f: Uint8Array) => boolean) => FramePacer
+  pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
   /** Looks up a host name before a sender connects; rejects when it cannot be found (the internet or DNS is down for a moment). */
   /** Resolves `host` (rejects when it cannot be found). The IPv4 address, when there is one, lets classic RTMP avoid IPv6. */
   lookup?: (host: string) => Promise<string | void>
@@ -52,6 +67,8 @@ const GRACE_MS = 3000
 const TAIL = 4000
 /** A sender with no progress for this long is restarted (a connection can hang without an error). */
 const SENDER_STALL_MS = 15_000
+/** Round 88: a start still not on air after this long says why on the screen. */
+export const START_SLOW_MS = 30_000
 /** A new encoder that takes pictures but gives nothing for this long is stuck from the start (round 43). */
 const START_MS = 10_000
 /**
@@ -61,6 +78,8 @@ const START_MS = 10_000
  */
 const HIGH_SEC = 1.5
 const LOW_SEC = 0.5
+/** Round 92: how long a backlog must last before the connection counts as too slow (a burst from the encoder does not). */
+const HELD_MS = 1000
 const HARD_CAP = 64 * 1024 * 1024
 /** Seconds between bitrate changes, and how far back the skipped frames are counted. */
 const BITRATE_SETTLE_MS = 10_000
@@ -84,6 +103,8 @@ interface Sender {
   last: { at: number; sizeKb: number } | null // the previous progress report, to measure what actually went out
   congested: boolean // its own queue is too long
   lagging: boolean // what it has sent trails what it was given (its connection cannot keep up)
+  behindSince?: number // round 92: when its backlog first went over HIGH_SEC
+  lagReports?: number // round 92: progress reports in a row that were behind
   base: { fed: number; out: number } | null // stream time given and sent when it started reporting
   dropped: number // video frames skipped for this connection
   quiet: boolean // ended on purpose (a new bitrate): reconnect at once, without reporting a drop
@@ -106,13 +127,26 @@ export class StreamController {
   private senders: Sender[] = []
   private relay = new TsRelay()
   private capture: CaptureHandle | null = null
-  private pacer: FramePacer | null = null
+  private pacer: Pacer | null = null
+  /** Round 93: the encoder really used ('auto' resolved), the x264 speed step, and how many encoder reports in a row were slow. */
+  private encoderNow: VideoEncoder = 'libx264'
+  private x264Preset: X264Preset = 'veryfast'
+  private slowReports = 0
+  private ovAt = 0 // round 94: start of the window the encoder's own frame rate is measured over
+  private ovFrame = 0
+  private lastOverload = -Infinity
+  private autoFound = new Map<string, VideoEncoder>() // per ffmpeg: the test encode is done once
   private encRetry: unknown = null
+  // A stream stuck on "Starting…": the encoder failing at start with an error not in classifyFailure was started again every second
+  // for ever, with nothing on the screen. Now it stops after a few failed starts with ffmpeg's own words, and a start that takes
+  // too long says what it is waiting for.
+  private encFails = 0
+  private legacyVsync = false // Round 89: this ffmpeg is older than 5.1 (no -fps_mode)
+  private startTimer: unknown = null
   private encWatchdog: unknown = null
   private killTimer: unknown = null
   private stopping = false
   private encTail = ''
-  private needDrain = false
   private cfg: StreamSettings | null = null
   private ffmpeg = ''
   private key = ''
@@ -129,10 +163,16 @@ export class StreamController {
   private pumpTimer: ReturnType<typeof setInterval> | null = null
   private restarting = false
   private reconnectAfterRestart = false // a new bitrate: the connections start afresh too, so the service gets a clean start
-  private enc: { frame: number; fps: number; dropped: number } = { frame: 0, fps: 0, dropped: 0 } // the encoder's own progress
+  private enc: { frame: number; fps: number; dropped: number; dup?: number; speed?: number } = { frame: 0, fps: 0, dropped: 0 } // the encoder's own progress
   // Round 43: what has moved at each stage, so a stop says where the stream stopped, and a stage that is only waiting for the one
   // before it is not blamed (a sender with nothing to send is not "stalled").
   private framesIn = 0 // pictures the page painted
+  // Round 90: the pictures come from the drawing process over a local port (`videoInput`) instead of through this process.
+  private videoInput: string | null = null
+  private direct = false
+  private directOffered = 0
+  private directFailed = false // the drawing process did not work on this computer: CueDeck draws the stream itself until restarted
+  private readyTimer: unknown = null
   private framesOut = 0 // pictures written to the encoder
   private encBytes = 0 // encoded bytes out of the encoder
   private encLine = ''
@@ -183,17 +223,99 @@ export class StreamController {
     this.senders = [{ label: 'Main', url: cfg.url, key }, ...extras].map((x, i) => ({
       main: i === 0, label: x.label, url: x.url, key: x.key, child: null, sink: null, tail: '', up: false, timer: null, watchdog: null, token: 0, attempt: 0, warned: false, last: null, congested: false, lagging: false, base: null, dropped: 0, quiet: false
     }))
-    this.pacer = (this.d.pacer ?? ((fps, write) => new FramePacer(fps, write)))(cfg.fps, (f) => this.writeFrame(f))
+    this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(cfg.fps, (f) => this.writeFrame(f))
     const wantSound = this.d.appAudio === true // levels and mutes are applied in the page, so they can change while live
-    this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false
-    this.capture = this.d.startCapture(cfg.width, cfg.height, cfg.fps, (f) => { this.framesIn++; this.pacer?.push(f) }, wantSound ? (a) => this.pump.push(a) : undefined)
+    this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false; this.diagAt = 0
+    // Everything that must be ready before the encoder starts: the sound port, the drawing process, and this function itself.
+    let waiting = 1 + (wantSound ? 1 : 0)
+    const ready = (): void => { if (--waiting === 0) go() }
+    this.x264Preset = 'veryfast'; this.slowReports = 0; this.lastOverload = -Infinity; this.ovAt = 0
+    this.encoderNow = concreteEncoder(cfg.encoder)
+    if (cfg.encoder === 'auto') {
+      // Tested once per ffmpeg (a second start is immediate); without a way to test, software.
+      const known = this.autoFound.get(ffmpeg) ?? (this.d.probeEncoder ? undefined : 'libx264')
+      if (known) this.encoderNow = known
+      else { waiting++; void this.pickEncoder(ffmpeg).then((e) => { this.encoderNow = e; ready() }) }
+    }
+    if (this.d.startDirectCapture && !this.directFailed) { waiting++; this.startDirect(cfg, wantSound, ready) }
+    else this.startOwnCapture(cfg, wantSound)
     this.watchFirstFrame(cfg.width, cfg.height)
+    this.encFails = 0
+    this.cancelTimer(this.startTimer)
+    this.startTimer = this.later(() => {
+      this.startTimer = null
+      if (this.status.state !== 'starting' || this.stopping) return
+      const main = this.senders[0]
+      const why = this.encBytes === 0
+        ? (this.framesIn === 0 ? 'no picture from CueDeck yet' : `the video encoder has produced nothing yet${this.lastLine(this.encTail)}`)
+        : main && !main.up ? `the stream service has not accepted the connection yet${this.lastLine(main.tail)}` : 'waiting for the first data to go out'
+      this.d.log?.('warn', `Still starting after ${START_SLOW_MS / 1000} s: ${why}. ${this.diag()}`)
+      this.set({ type: 'warn', message: `Still not on air after ${START_SLOW_MS / 1000} seconds: ${why}. Check the stream key and the encoder in the streaming settings, or stop and start again.` })
+    }, START_SLOW_MS)
     const go = () => {
       if (!isActive(this.status) || this.stopping) return
       this.startEncoder()
       for (const s of this.senders) this.connect(s)
     }
-    if (wantSound) this.openAudio(go); else go()
+    if (wantSound) this.openAudio(ready)
+    ready()
+  }
+
+  /**
+   * Round 93: "Automatic": the first graphics-card encoder that encodes a short test on this computer, else software x264, as
+   * OBS's "Hardware (if available)". With the graphics card encoding, the processor is free to draw the stream's pictures.
+   */
+  private async pickEncoder(ffmpeg: string): Promise<VideoEncoder> {
+    const known = this.autoFound.get(ffmpeg)
+    if (known) return known
+    let found: VideoEncoder = 'libx264'
+    if (this.d.probeEncoder) {
+      for (const e of hardwareEncoders(this.d.platform)) {
+        let ok = false
+        try { ok = await this.d.probeEncoder(ffmpeg, encoderProbeArgs(e)) } catch { ok = false }
+        if (ok) { found = e; break }
+      }
+    }
+    this.autoFound.set(ffmpeg, found)
+    this.d.log?.('info', `Automatic encoder: ${found === 'libx264' ? 'software x264 (no graphics-card encoder worked here)' : found}`)
+    return found
+  }
+
+  /** The stream drawn in this process (before round 90, and whenever the drawing process does not work). */
+  private startOwnCapture(cfg: StreamSettings, wantSound: boolean): void {
+    this.direct = false
+    this.videoInput = null
+    this.capture = this.d.startCapture(cfg.width, cfg.height, cfg.fps, (f) => { this.framesIn++; this.pacer?.push(f) }, wantSound ? (a) => this.pump.push(a) : undefined)
+  }
+
+  /** Round 90: the stream drawn by its own process. `then` is called once, when it is ready or when CueDeck draws it itself instead. */
+  private startDirect(cfg: StreamSettings, wantSound: boolean, then: () => void): void {
+    let done = false
+    const once = (): void => { if (!done) { done = true; this.cancelTimer(this.readyTimer); this.readyTimer = null; then() } }
+    const fallBack = (why: string): void => {
+      if (!this.direct || this.stopping || !isActive(this.status)) return
+      this.directFailed = true
+      this.d.log?.('warn', `Stream drawing process: ${why}; CueDeck draws the stream itself instead`)
+      const old = this.capture
+      this.capture = null
+      old?.stop()
+      this.startOwnCapture(cfg, wantSound)
+      this.pacer?.start()
+      if (!done) { once(); return }
+      // While streaming: the encoder read its pictures from the process that ended; a new one reads them from CueDeck.
+      const enc = this.encoder
+      if (enc) { this.restarting = true; try { enc.kill('SIGTERM') } catch { /* gone */ } }
+    }
+    this.direct = true
+    this.directOffered = 0
+    const handle = this.d.startDirectCapture!(cfg.width, cfg.height, cfg.fps, wantSound, {
+      ready: (input) => { if (this.capture === handle && !done) { this.videoInput = input; once() } },
+      frames: (painted, offered) => { if (this.capture === handle) { this.framesIn = painted; this.directOffered = offered } },
+      audio: wantSound ? (a) => { if (this.capture === handle) this.pump.push(a) } : undefined,
+      gone: (why) => { if (this.capture === handle) fallBack(why) }
+    })
+    this.capture = handle
+    this.readyTimer = this.later(() => { this.readyTimer = null; if (!done) fallBack(`not ready after ${DIRECT_READY_MS / 1000} s`) }, DIRECT_READY_MS)
   }
 
   private now(): number { return (this.d.now ?? Date.now)() }
@@ -208,7 +330,7 @@ export class StreamController {
     this.firstFrameTimer = this.later(() => {
       this.firstFrameTimer = null
       if (!isActive(this.status) || this.stopping || this.framesIn > 0) return
-      if (tries === 0) {
+      if (tries === 0 && !this.direct) {
         this.d.log?.('warn', 'The stream page has not drawn a picture yet; sending black until it does')
         const black = new Uint8Array(w * h * 4)
         for (let i = 3; i < black.length; i += 4) black[i] = 255
@@ -272,7 +394,7 @@ export class StreamController {
     const cfg = { ...this.cfg!, videoKbps: this.kbps || this.cfg!.videoKbps, ...(this.noDevice ? { audioDevice: '' } : {}) }
     this.encTail = ''
     this.encBlocks = new ProgressBlocks()
-    this.needDrain = false
+    
     this.relay = new TsRelay(() => this.now())
     this.encLine = ''
     for (const s of this.senders) if (s.sink) this.relay.add(s.sink) // connected senders rejoin at the new stream's first keyframe
@@ -280,7 +402,7 @@ export class StreamController {
     try {
       const t = this.now()
       if (this.encEpoch < 0) this.encEpoch = t
-      child = this.d.spawn(this.ffmpeg, buildEncoderArgs(cfg, this.d.platform, { appAudioPort: this.audioPort, tsOffsetSec: (t - this.encEpoch) / 1000 }))
+      child = this.d.spawn(this.ffmpeg, buildEncoderArgs(cfg, this.d.platform, { appAudioPort: this.audioPort, tsOffsetSec: (t - this.encEpoch) / 1000, legacyVsync: this.legacyVsync, videoInput: this.direct ? this.videoInput ?? undefined : undefined, encoder: this.encoderNow, x264Preset: this.x264Preset }))
     } catch (e) {
       this.fatal(`ffmpeg could not be started: ${this.redact(e instanceof Error ? e.message : String(e))}`)
       return
@@ -300,8 +422,10 @@ export class StreamController {
 
   private writeFrame(frame: Uint8Array): boolean {
     const c = this.encoder
-    if (!c || this.needDrain) return false
-    if (!c.stdin.write(frame)) { this.needDrain = true; c.stdin.once('drain', () => { this.needDrain = false }) }
+    if (!c || this.direct) return false
+    // Round 92: up to three frames may wait in the pipe (the video clock sends the frames a late tick owes in one go).
+    if ((c.stdin.writableLength ?? 0) >= frame.length * 3) return false
+    c.stdin.write(frame)
     this.framesOut++
     return true
   }
@@ -317,7 +441,7 @@ export class StreamController {
       if (db !== null) { this.onMeter(db); continue }
       const b = this.encBlocks.feed(line)
       const p = b ? encoderBlock(b) : parseProgress(line)
-      if (p) { this.enc = { frame: p.frame, fps: p.fps, dropped: p.dropped }; this.armEncoderWatchdog(child) }
+      if (p) { this.enc = { frame: p.frame, fps: p.fps, dropped: p.dropped, dup: p.dup ?? 0, speed: p.speed }; this.armEncoderWatchdog(child); this.periodicDiag(); this.overload(p.frame) }
     }
   }
 
@@ -439,10 +563,26 @@ export class StreamController {
       }
       this.startEncoder(); return
     }
+    if (!this.legacyVsync && noFpsMode(this.encTail)) {
+      this.legacyVsync = true
+      this.d.log?.('info', 'This ffmpeg is older than 5.1 (no -fps_mode); starting the encoder again with -vsync')
+      this.startEncoder(); return
+    }
     const f = classifyFailure(this.encTail)
     this.d.log?.('warn', `Encoder exited (code ${code ?? 'none'}): ${this.encTail.trim().split(/\r?\n/).slice(-3).join(' | ')}`)
+    // Round 93: "Automatic" chose a graphics-card encoder that passed the test but failed here: carry on with software x264.
+    if (this.cfg?.encoder === 'auto' && this.encoderNow !== 'libx264' && (f.fatal || this.encBytes === 0)) {
+      this.d.log?.('warn', `The ${this.encoderNow} encoder failed; continuing with software x264`)
+      this.encoderNow = 'libx264'; this.autoFound.set(this.ffmpeg, 'libx264')
+      this.startEncoder(); return
+    }
     if (f.fatal) { this.set({ type: 'exit', stderr: this.encTail, stopping: false }); this.teardown(); return }
-    // An encoder that ends for no clear reason is started again after a moment; the senders stay connected and wait for it.
+    // An encoder that ends for no clear reason is started again after a moment; the senders stay connected and wait for it. One
+    // that keeps ending before it produced anything will not start on this computer: stop and say what ffmpeg said.
+    if (this.encBytes === 0 && ++this.encFails >= 3) {
+      this.fatal(`The video encoder stopped ${this.encFails} times while starting, so the stream did not start${this.lastLine(this.encTail)}. If you chose a graphics-card encoder (NVIDIA, Intel or AMD), switch it to “Software (x264)” in the streaming settings; otherwise check the audio device there.`)
+      return
+    }
     this.encRetry = this.later(() => { this.encRetry = null; if (isActive(this.status) && !this.stopping) this.startEncoder() }, 1000)
   }
 
@@ -492,9 +632,16 @@ export class StreamController {
         if ((child.stdin.writableLength ?? 0) < rate) { const t = this.now(); if (t - (s.movedAt ?? 0) > 1000) { s.movedAt = t; this.armSenderWatchdog(s, child) } }
       },
       congested: () => {
+        // Round 92: a backlog counts only when it lasts. An encoder that was held up for a moment hands over seconds of stream
+        // at once; that burst sat in the pipe for an instant and was taken for a slow connection, and the picture was skipped
+        // until the next keyframe (the streaming review measured 30 to 50% of the frames lost that way, on a fast network). A
+        // connection that really cannot keep up stays behind, and is held back after HELD_MS.
         const behind = (child.stdin.writableLength ?? 0) / rate
-        if (!s.congested && behind > HIGH_SEC) s.congested = true
-        else if (s.congested && behind < LOW_SEC) s.congested = false
+        const t = this.now()
+        if (!s.congested) {
+          if (behind > HIGH_SEC) { s.behindSince ??= t; if (t - s.behindSince >= HELD_MS) { s.congested = true; this.d.log?.('info', `${s.main ? 'The stream' : s.label}: the connection is ${behind.toFixed(1)} s behind; skipping the picture until it catches up`) } }
+          else s.behindSince = undefined
+        } else if (behind < LOW_SEC) { s.congested = false; s.behindSince = undefined }
         return s.congested || s.lagging
       },
       dropped: (n) => { s.dropped += n; if (s.main) this.lastDropAt = this.now() }
@@ -527,12 +674,22 @@ export class StreamController {
       s.last = { at: now, sizeKb: sp.sizeKb }
       // How far behind this connection is: stream time handed to it minus stream time it has sent. Both are the stream's own
       // timestamps, so a computer that encodes a little slower than real time is never mistaken for a slow internet.
-      const fed = s.sink ? this.relay.fedSeconds(s.sink) : 0
-      if (!s.base) s.base = { fed, out: sp.timeSec }
-      const lag = (fed - s.base.fed) - (sp.timeSec - s.base.out)
-      if (lag < 0) s.base = { fed, out: sp.timeSec }
-      if (!s.lagging && lag > HIGH_SEC) s.lagging = true
-      else if (s.lagging && lag < LOW_SEC) s.lagging = false
+      // Round 91: only while this connection gets the picture. ffmpeg 7 and later report as "sent" the stream furthest behind;
+      // while the picture is skipped its time stands still, so a connection that had caught up still looked further and further
+      // behind, and with ffmpeg 8 the picture was skipped for good (a few frames after each keyframe, as viewers saw on YouTube).
+      // So a skip started here lasts until the next keyframe, and the measuring starts afresh once the picture flows again. A
+      // connection that really is too slow is held back by the pipe backlog (as OBS does it) and by the lower bitrate.
+      if (s.sink && !this.relay.videoFlowing(s.sink)) { s.lagging = false; s.base = null }
+      else {
+        const fed = s.sink ? this.relay.fedSeconds(s.sink) : 0
+        if (!s.base) s.base = { fed, out: sp.timeSec }
+        const lag = (fed - s.base.fed) - (sp.timeSec - s.base.out)
+        if (lag < 0) s.base = { fed, out: sp.timeSec }
+        // Round 92: two reports in a row (a second or more), so one burst from the encoder is not taken for a slow connection.
+        s.lagReports = lag > HIGH_SEC ? (s.lagReports ?? 0) + 1 : 0
+        if (!s.lagging && s.lagReports >= 2) s.lagging = true
+        else if (s.lagging && lag < LOW_SEC) s.lagging = false
+      }
       if (!s.up) {
         s.up = true
         if (s.attempt > 0 || !s.main) this.d.log?.('info', `${s.main ? 'The stream' : s.label} is connected${s.attempt ? ' again' : ''}`)
@@ -668,17 +825,62 @@ export class StreamController {
     this.teardown()
   }
 
+  /** ffmpeg's last meaningful line, for a message on the screen (keys are already removed from the tails). */
+  private lastLine(tail: string): string {
+    const l = tail.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !/^[a-z_]+=/.test(x) && !/^CUEDECK_/.test(x)).pop()
+    return l ? ` (ffmpeg: “${l.slice(0, 160)}”)` : ''
+  }
+
   private fatal(message: string): void {
     this.endAll()
     this.set({ type: 'fail', message })
   }
 
   /** Pictures offered to the encoder, taken or not (a stuck encoder stops taking them, but they are still there to take). */
-  private offered(): number { return this.framesOut + (this.pacer?.skipped ?? 0) }
+  private offered(): number { return this.direct ? this.directOffered : this.framesOut + (this.pacer?.skipped ?? 0) }
 
   /** One line for the log: what moved at each stage. */
   private diag(): string {
-    return `Page pictures ${this.framesIn}, to encoder ${this.framesOut} (skipped ${this.pacer?.skipped ?? 0}), encoded ${Math.round(this.encBytes / 1024)} KB, keyframes ${this.relay.keyframes}.`
+    const net = this.senders.map((s) => `${s.main ? 'stream' : s.label} skipped ${s.dropped}${s.congested ? ' (behind)' : ''}${s.lagging ? ' (lagging)' : ''}`).join(', ')
+    return `${this.direct ? 'Drawn by its own process. ' : ''}Encoder ${this.encoderNow}${this.encoderNow === 'libx264' ? ` ${this.x264Preset}` : ''}. Page pictures ${this.framesIn}, to encoder ${this.direct ? this.directOffered : this.framesOut} (waits ${this.pacer?.skipped ?? 0}), encoded ${Math.round(this.encBytes / 1024)} KB, keyframes ${this.relay.keyframes}; encoder frame ${this.enc.frame}, speed ${this.enc.speed ?? 0}x, repeated ${this.enc.dup ?? 0}, dropped ${this.enc.dropped}; frames skipped for the network: ${net || 'none'}.`
+  }
+  /**
+   * Round 93: "Encoding overloaded", as OBS calls it. When software x264 keeps encoding fewer frames than real time needs, the
+   * encoder restarts one speed step faster (veryfast, superfast, ultrafast) on the same timeline: a little less detail, but
+   * every picture goes out on time. The operator is told, with the graphics-card encoder as the real cure.
+   * Round 94: measured from the frames encoded in the last 5 s, not ffmpeg's "speed", which is an average since the encoder
+   * started: a microphone that took 2 s to open, or one short hold-up, kept it under 0.9 long after the encoder had caught up.
+   */
+  private overload(frame: number): void {
+    if (this.encoderNow !== 'libx264' || this.status.state !== 'live' || this.restarting || !this.encoder || !(frame >= 0)) return
+    const t = this.now()
+    if (!this.ovAt || frame < this.ovFrame) { this.ovAt = t; this.ovFrame = frame; return }
+    if (t - this.ovAt < 5000) return
+    const rate = (frame - this.ovFrame) / ((t - this.ovAt) / 1000) / (this.cfg?.fps ?? 30)
+    this.ovAt = t; this.ovFrame = frame
+    this.slowReports = rate < 0.9 ? this.slowReports + 1 : 0
+    if (this.slowReports < 2 || t - this.lastOverload < 15_000) return
+    const next = fasterX264(this.x264Preset)
+    this.slowReports = 0
+    if (!next) return
+    this.lastOverload = t
+    this.x264Preset = next
+    this.ovAt = 0
+    const m = `Encoding overloaded: this computer encoded ${Math.round(rate * 100)}% of the frames real time needs, so CueDeck switched the software encoder to its faster "${next}" setting. For the smoothest stream choose “Automatic” or your graphics card as the encoder.`
+    this.d.log?.('warn', m)
+    this.set({ type: 'warn', message: m })
+    this.restarting = true
+    try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
+  }
+
+  /** Round 92: the same line every 30 s while live, so a support log shows which stage held the stream up, warning or not. */
+  private diagAt = 0
+  private periodicDiag(): void {
+    const t = this.now()
+    if (!this.diagAt) { this.diagAt = t; return }
+    if (t - this.diagAt < 30_000) return
+    this.diagAt = t
+    this.d.log?.('info', `Stream health: ${this.diag()}`)
   }
 
   private teardown(): void {
@@ -687,12 +889,17 @@ export class StreamController {
     if (this.status.level !== undefined) { this.status = { ...this.status, level: undefined, silentSec: undefined }; this.d.emit(this.status) }
     this.cancelTimer(this.firstFrameTimer); this.firstFrameTimer = null
     this.cancelTimer(this.encStartTimer); this.encStartTimer = null
+    this.cancelTimer(this.startTimer); this.startTimer = null
+    this.cancelTimer(this.readyTimer); this.readyTimer = null
     this.closeAudio()
     this.cancelTimer(this.encWatchdog); this.encWatchdog = null
     this.cancelTimer(this.encRetry); this.encRetry = null
     this.cancelTimer(this.killTimer); this.killTimer = null
     for (const s of this.senders) { this.cancelTimer(s.timer); this.cancelTimer(s.watchdog); s.timer = null; s.watchdog = null }
-    this.capture?.stop(); this.capture = null
+    const cap = this.capture
+    this.capture = null
+    cap?.stop()
+    this.direct = false; this.videoInput = null
     this.pacer?.stop(); this.pacer = null
     this.relay = new TsRelay()
     this.senders = []

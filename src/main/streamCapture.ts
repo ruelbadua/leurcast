@@ -1,4 +1,4 @@
-import { BrowserWindow, screen } from 'electron'
+import { BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import type { CaptureHandle } from './streamController'
 
@@ -6,15 +6,16 @@ import type { CaptureHandle } from './streamController'
  * Draws the output page in a hidden window and hands every painted frame (raw BGRA) to the encoder.
  * The page is the same one OBS and vMix use, so the stream always matches what those would show.
  */
-export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void): CaptureHandle {
-  // The hidden window paints at the display's scale (125% or 150% on many Windows laptops), and turning a bigger picture into the
-  // stream's size on every frame used a whole processor core (measured: 97% of CueDeck's main process at 150%, 21% at 100%).
-  // So the window is made smaller by the scale: it then paints exactly width x height, and no frame needs resizing.
-  const sf = (() => { try { return screen.getPrimaryDisplay().scaleFactor || 1 } catch { return 1 } })()
+export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void, onLazyFrame?: (bytes: () => Uint8Array) => void): CaptureHandle {
+  // Round 93: the hidden window is laid out at exactly width x height and paints at a scale of 1, whatever the display's scale.
+  // Earlier Electron painted offscreen windows at the display's scale, so the window was made smaller by it (round 3x); Electron
+  // now paints them at 1 (offscreen.deviceScaleFactor), so at 125% or 150% (most Windows laptops) the page was laid out at
+  // 1024x576 or 854x480 and every frame was enlarged on the processor: measured 3 to 4 times the work per frame (9 ms instead of
+  // 2.6 ms), a blurry stream, and on a busy PC far fewer pictures a second.
   const win = new BrowserWindow({
-    show: false, width: Math.ceil(width / sf), height: Math.ceil(height / sf), useContentSize: true, frame: false, transparent: false, backgroundColor: '#000000',
+    show: false, width, height, useContentSize: true, frame: false, transparent: false, backgroundColor: '#000000',
     webPreferences: {
-      offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, webSecurity: true,
+      offscreen: { deviceScaleFactor: 1 }, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, webSecurity: true,
       // Videos play with their sound here (it goes to the stream, not the speakers), without waiting for a click.
       autoplayPolicy: 'no-user-gesture-required', preload: join(__dirname, '../preload/capture.js')
     }
@@ -46,10 +47,16 @@ export function startOffscreenCapture(url: string, width: number, height: number
     const s = image.getSize()
     // Rounding at an uneven scale leaves a pixel or two over (1281 for 1280 at 150%): those are cut off, which is a plain copy.
     // Only a really different size (the display changed while streaming) is scaled.
-    const img = s.width === width && s.height === height ? image
-      : s.width >= width && s.height >= height && s.width - width <= 8 && s.height - height <= 8 ? image.crop({ x: 0, y: 0, width, height })
-        : image.resize({ width, height })
-    onFrame(img.toBitmap())
+    const bytes = (): Uint8Array => {
+      const img = s.width === width && s.height === height ? image
+        : s.width >= width && s.height >= height && s.width - width <= 8 && s.height - height <= 8 ? image.crop({ x: 0, y: 0, width, height })
+          : image.resize({ width, height })
+      return img.toBitmap()
+    }
+    // Round 93: the stream's video clock turns the picture into bytes only when it really sends it (about 43 paints a second
+    // were measured for 30 sent: every one was copied out before).
+    if (onLazyFrame) onLazyFrame(bytes)
+    else onFrame(bytes())
   }
   wc.on('paint', (_e, _dirty, image) => {
     const wait = slot - (Date.now() - lastAt)

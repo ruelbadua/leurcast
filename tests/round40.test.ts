@@ -14,10 +14,12 @@ const at = (h: number, m: number, s = 0) => new Date(2026, 11, 6, h, m, s).getTi
 describe('round 40: streaming pipeline', () => {
   it('the encoder makes an even frame rate from the painted frames, keeps a one-second buffer like OBS and sends each packet at once', () => {
     const a = buildEncoderArgs(DEFAULT_STREAM, 'linux').join(' ')
-    expect(a).toMatch(/-r 30 -vsync cfr -g 60/)
+    expect(a).toMatch(/-r 30 -fps_mode cfr -g 60/)
     expect(a).toContain(`-bufsize ${DEFAULT_STREAM.videoKbps}k`)
     expect(a).toContain('-flush_packets 1')
-    expect(a).toMatch(/-thread_queue_size 8 -use_wallclock_as_timestamps 1 -f rawvideo/) // a short queue: a late frame is dropped, not queued up as delay
+    // Round 92: frame n has the time n / fps (the video clock sends exactly fps frames a second); no wall-clock stamps.
+    expect(a).toMatch(/-thread_queue_size 16 -f rawvideo/)
+    expect(a).not.toContain('use_wallclock_as_timestamps')
     expect(buildSenderArgs('rtmp://a.rtmp.youtube.com/live2', 'K').join(' ')).toContain('-c copy -flush_packets 1')
   })
   it('the pacer sends frames as they are painted, never two inside one frame slot, and holds 60 fps evenly', () => {

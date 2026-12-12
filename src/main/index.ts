@@ -80,6 +80,17 @@ import { DEFAULT_UPDATES } from '@shared/updates'
 import { profileTarget, smokeTarget } from '@shared/smokeTest'
 import { runSmokeTest } from './smokeTest'
 import { osCrypto, osStoreName } from './osCrypto'
+import { parseCaptureArg } from '@shared/captureLink'
+import { runCaptureHelper } from './captureHelper'
+import { startCaptureProcess } from './captureProcess'
+
+// Round 90: started with --cuedeck-capture=…, this process only draws the stream for the CueDeck that started it (see
+// shared/captureLink.ts): no library, no windows, no single-instance lock.
+const captureOptions = parseCaptureArg(process.argv)
+if (captureOptions) runCaptureHelper(captureOptions)
+else startCueDeck()
+
+function startCueDeck(): void {
 
 registerMediaScheme() // must happen before the app is ready
 applyGpuChoice() // the graphics card can be turned off in Settings > Performance (after a restart)
@@ -200,8 +211,23 @@ app.whenReady().then(async () => {
     extras: () => (settings.get('stream').extras ?? []).filter((d) => d.enabled && d.url).map((d) => ({ id: d.id, label: d.label, url: d.url, key: extraKeys.get(d.id) })),
     platform: process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux',
     findFfmpeg,
-    spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }) as never,
+    spawn: (cmd, args) => {
+      // Round 92: every part of the stream runs at normal priority, as in OBS. Round 90 ran the video encoder below normal, and on
+      // a busy Windows PC it then only ran in short bursts every 2 to 3 seconds (a frozen stream picture).
+      return spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }) as never
+    },
+    // Round 93: a short test encode for "Automatic" (exits with 0 only when the graphics-card encoder really works here).
+    probeEncoder: (cmd, args) => new Promise<boolean>((done) => {
+      try {
+        const c = spawn(cmd, args, { windowsHide: true, stdio: 'ignore' })
+        const t = setTimeout(() => { try { c.kill() } catch { /* gone */ } done(false) }, 10_000)
+        c.on('error', () => { clearTimeout(t); done(false) })
+        c.on('exit', (code) => { clearTimeout(t); done(code === 0) })
+      } catch { done(false) }
+    }),
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
+    // CUEDECK_STREAM_IN_PROCESS=1 draws the stream inside CueDeck as before round 90 (for comparison and support).
+    startDirectCapture: process.env.CUEDECK_STREAM_IN_PROCESS === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(), w, h, fps, sound, ev, (m) => log('info', m)),
     appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)
@@ -492,6 +518,7 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => app.quit())
+}
 
 /** End-to-end tests only (CUEDECK_E2E=1): a stand-in Planning Center on this computer. Never anything but a loopback address. */
 function pcoTestBase(): string | undefined {

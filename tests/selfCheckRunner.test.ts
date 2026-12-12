@@ -38,7 +38,7 @@ describe('system check', () => {
     expect(byId(noEnc, 'speed')[0].detail).toMatch(/does not include/)
   })
   it('recording is tested separately only when its settings differ', async () => {
-    expect(byId(await runSelfCheck(base({ recording: { ...DEFAULT_RECORD, width: DEFAULT_STREAM.width, height: DEFAULT_STREAM.height, fps: DEFAULT_STREAM.fps } })), 'speed')).toHaveLength(1)
+    expect(byId(await runSelfCheck(base({ stream: { ...DEFAULT_STREAM, encoder: 'libx264', audioDevice: '' }, recording: { ...DEFAULT_RECORD, width: DEFAULT_STREAM.width, height: DEFAULT_STREAM.height, fps: DEFAULT_STREAM.fps } })), 'speed')).toHaveLength(1)
     expect(byId(await runSelfCheck(base()), 'speed')).toHaveLength(2)
   })
   it('a hardware encoder that cannot start is reported with the way out', async () => {

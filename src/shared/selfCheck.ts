@@ -21,7 +21,7 @@ export function parseEncoders(output: string): Set<string> {
 }
 
 /** A few seconds of a moving test picture encoded with the chosen settings, thrown away. How fast it goes says whether a live stream would keep up. */
-export function buildEncodeTestArgs(cfg: Pick<StreamSettings, 'width' | 'height' | 'fps' | 'videoKbps' | 'encoder'>, seconds = 5): string[] {
+export function buildEncodeTestArgs(cfg: Pick<StreamSettings, 'width' | 'height' | 'fps' | 'videoKbps'> & { encoder: VideoEncoder }, seconds = 5): string[] {
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '1',
     '-f', 'lavfi', '-i', `testsrc2=size=${cfg.width}x${cfg.height}:rate=${cfg.fps}`,

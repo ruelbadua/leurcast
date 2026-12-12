@@ -129,6 +129,30 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 95**
+121. ~~Bug: with a microphone and ffmpeg 7+ the stream still showed about 8 new pictures a second (log: repeats 110 of 150, maxLateMs 333).~~ Fixed (the meter groups the stream's sound into 21 ms pieces instead of 100 ms; the connection to the encoder holds 0.8 s of frames instead of 0.2 s). Still open: a real check with ffmpeg 7+ on Windows.
+
+**Round 94**
+120. ~~Bug: with a microphone and ffmpeg 7+, the stream showed about 6 new pictures a second (log: sent 149, repeats 121, maxLateMs 2200).~~ Fixed (the video clock starts its timeline when the encoder really reads and stops owing a backlog the encoder never asks for; a picture is converted only when the encoder can take it; Windows microphone in 50 ms pieces; the connection to the encoder holds 6 frames; “Encoding overloaded” measured from the frames encoded in the last 5 s). Still open: a real check with ffmpeg 7+ on Windows.
+
+**Round 93**
+119. ~~Bug: the stream showed only 6–8 new pictures a second during a video (the countdown and sound were fine).~~ Fixed (the stream page was laid out at 1/scale and enlarged per picture at 125%/150% display scaling; it is now drawn at its real size; pictures become bytes only when the video clock sends them; “Automatic” encoder that tests the graphics-card encoders; “Encoding overloaded” step-down to a faster x264 setting). Still open: capturing the stream on the graphics card (as OBS does) and a smaller copy of 1080p videos for the stream page.
+
+**Round 92**
+118. ~~Bug: the stream's picture still froze, with a few frames every ~3 s, on a busy Windows PC.~~ Fixed (normal priority for the stream as in OBS; a video clock with frame-count timestamps instead of read-time stamps; a backlog must last 1 s before the picture is skipped; stream health in the log).
+
+**Round 91**
+117. ~~Bug: with ffmpeg 7 or later the stream's picture froze between keyframes (bursts of a few frames every 2–3 s).~~ Fixed (the "connection is behind" measure is taken only while the picture flows; ffmpeg 7+ reports the trailing stream as sent).
+
+**Round 90**
+116. ~~Bug: streaming made the audience screen’s video drop frames, stutter or stop.~~ Fixed (the stream is drawn by its own lower-priority process that feeds the encoder directly; the encoder runs below normal priority; CueDeck draws it itself if that process fails).
+
+**Round 89**
+115. ~~Bug: with ffmpeg 8 every stream stopped at start with “Option not found”.~~ Fixed (`-fps_mode cfr` instead of the removed `-vsync`; falls back to `-vsync` for ffmpeg older than 5.1).
+
+**Round 88**
+114. ~~Bug: Start streaming stuck on “Starting…” with no message.~~ Fixed (stops after 3 failed encoder starts with ffmpeg’s words; says what it waits for after 30 s).
+
 **Round 87**
 111. ~~Bug: the new workstation cannot ping the phones and the phone remote cannot be reached.~~ Outgoing pings are not stopped by Windows Firewall, so the cause is the network between them or something on the workstation. Remote › Check the connection finds which (other network, Wi-Fi isolation, VPN, security program, organisation policy, “Block all incoming”, firewall rule, CueDeck’s server) and fixes what the PC can fix.
 112. ~~Firewall rule for any address.~~ Only the local subnet and private ranges; a ping rule for the same subnet; both removed on uninstall.

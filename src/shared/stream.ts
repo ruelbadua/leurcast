@@ -3,6 +3,24 @@
 
 export type StreamPresetId = 'youtube' | 'facebook' | 'twitch' | 'resi' | 'srt' | 'custom'
 export type VideoEncoder = 'libx264' | 'h264_nvenc' | 'h264_qsv' | 'h264_amf'
+/**
+ * Round 93: 'auto' picks a graphics-card encoder that really works on this computer (tested with a short encode at the start of
+ * the stream), as OBS's "Hardware (if available)": the processor is then free to draw the stream. Otherwise software x264.
+ */
+export type StreamEncoder = VideoEncoder | 'auto'
+/** The encoder a setting means when nothing has been tested ('auto' falls back to software). */
+export const concreteEncoder = (e: StreamEncoder): VideoEncoder => (e === 'auto' ? 'libx264' : e)
+/** Graphics-card encoders worth trying on this system, most capable first. */
+export function hardwareEncoders(platform: Platform): VideoEncoder[] {
+  return platform === 'win32' ? ['h264_nvenc', 'h264_qsv', 'h264_amf'] : platform === 'linux' ? ['h264_nvenc', 'h264_qsv'] : []
+}
+/** A short test encode: exits with 0 only when the encoder really works on this computer (driver and card included). */
+export function encoderProbeArgs(encoder: VideoEncoder): string[] {
+  return ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=640x360:r=30', '-t', '0.3', '-pix_fmt', 'yuv420p', ...videoEncoderArgs(encoder), '-b:v', '1000k', '-f', 'null', '-']
+}
+/** x264 speed steps used when the computer cannot encode fast enough (OBS shows "Encoding overloaded" there). */
+export type X264Preset = 'veryfast' | 'superfast' | 'ultrafast'
+export const fasterX264 = (p: X264Preset): X264Preset | null => (p === 'veryfast' ? 'superfast' : p === 'superfast' ? 'ultrafast' : null)
 
 /** YouTube's two ingest addresses: the secure one (port 443, as OBS uses, passes most firewalls) and the classic one (port 1935). */
 export const YOUTUBE_SECURE = 'rtmps://a.rtmps.youtube.com:443/live2'
@@ -28,7 +46,7 @@ export interface StreamSettings {
   videoKbps: number
   audioKbps: number
   audioDevice: string // '' = send silence (the stream still works, but the congregation online hears nothing)
-  encoder: VideoEncoder
+  encoder: StreamEncoder
   ffmpegPath: string // '' = use the copy that ships with the app, then the one on PATH
   adapt?: boolean // no longer used (round 34–36: on unless switched off); see dynamicBitrate
   ipv4?: boolean // classic RTMP connects over IPv4 (missing = yes)
@@ -57,7 +75,7 @@ export function isStreamDestination(x: unknown): x is StreamDestination {
 
 export const DEFAULT_STREAM: StreamSettings = {
   preset: 'youtube', url: 'rtmps://a.rtmps.youtube.com:443/live2', width: 1280, height: 720, fps: 30, videoKbps: 3000, audioKbps: 128,
-  audioDevice: '', encoder: 'libx264', ffmpegPath: ''
+  audioDevice: '', encoder: 'auto', ffmpegPath: ''
 }
 
 const int = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
@@ -89,7 +107,7 @@ export function isStreamSettings(x: unknown): x is StreamSettings {
     int(s.width, 320, 3840) && int(s.height, 180, 2160) && (s.width as number) % 2 === 0 && (s.height as number) % 2 === 0 &&
     int(s.fps, 10, 60) && int(s.videoKbps, 300, 20000) && int(s.audioKbps, 32, 320) &&
     typeof s.audioDevice === 'string' && s.audioDevice.length <= 200 && !/[\u0000-\u001f\u007f"]/.test(s.audioDevice) &&
-    ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(s.encoder as string) &&
+    ['auto', 'libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(s.encoder as string) &&
     typeof s.ffmpegPath === 'string' && s.ffmpegPath.length <= 400 && !/[\u0000-\u001f\u007f]/.test(s.ffmpegPath) && (s.adapt === undefined || typeof s.adapt === 'boolean') && (s.dynamicBitrate === undefined || typeof s.dynamicBitrate === 'boolean') && (s.ipv4 === undefined || typeof s.ipv4 === 'boolean') && (s.appAudio === undefined || typeof s.appAudio === 'boolean') && (s.mix === undefined || isStreamMix(s.mix)) &&
     (s.extras === undefined || (Array.isArray(s.extras) && s.extras.length <= MAX_EXTRA_DESTINATIONS && s.extras.every(isStreamDestination) &&
       new Set(s.extras.map((d) => (d as StreamDestination).id)).size === s.extras.length))
@@ -113,7 +131,9 @@ export function audioInputArgs(device: string, platform: Platform): string[] {
   if (!device) return ['-re', '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=48000']
   const common = ['-thread_queue_size', '512']
   // A bigger capture buffer, so a busy moment on the computer does not drop sound ("real-time buffer too full").
-  if (platform === 'win32') return [...common, '-rtbufsize', '64M', '-f', 'dshow', '-i', `audio=${device}`]
+  // Round 94: sound in 50 ms pieces instead of the device's usual 500 ms. ffmpeg 7+ reads the picture in step with the sound, so
+  // big pieces made the picture go to the encoder in bursts. A driver that refuses the size keeps its own (ffmpeg says so and goes on).
+  if (platform === 'win32') return [...common, '-rtbufsize', '64M', '-audio_buffer_size', '50', '-f', 'dshow', '-i', `audio=${device}`]
   if (platform === 'darwin') return [...common, '-f', 'avfoundation', '-i', `:${device}`]
   return [...common, '-f', 'pulse', '-i', device]
 }
@@ -124,7 +144,8 @@ export function audioInputArgs(device: string, platform: Platform): string[] {
  */
 export function buildFfmpegArgs(cfg: StreamSettings, key: string, platform: Platform, extra: { url: string; key: string }[] = []): string[] {
   const gop = String(cfg.fps * 2) // a keyframe every two seconds, as YouTube and Facebook ask
-  const video = [...videoEncoderArgs(cfg.encoder), ...lowDelayArgs(cfg.encoder)]
+  const enc = concreteEncoder(cfg.encoder)
+  const video = [...videoEncoderArgs(enc), ...lowDelayArgs(enc)]
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '2',
     '-thread_queue_size', '64', '-use_wallclock_as_timestamps', '1',
@@ -132,8 +153,8 @@ export function buildFfmpegArgs(cfg: StreamSettings, key: string, platform: Plat
     ...audioInputArgs(cfg.audioDevice, platform),
     '-map', '0:v:0', '-map', '1:a:0',
     ...video,
-    '-pix_fmt', 'yuv420p', '-r', String(cfg.fps), '-g', gop, '-keyint_min', gop, ...(cfg.encoder === 'libx264' ? ['-sc_threshold', '0'] : []),
-    ...constantBitrateArgs(cfg.encoder, cfg.videoKbps),
+    '-pix_fmt', 'yuv420p', '-r', String(cfg.fps), '-g', gop, '-keyint_min', gop, ...(enc === 'libx264' ? ['-sc_threshold', '0'] : []),
+    ...constantBitrateArgs(enc, cfg.videoKbps),
     '-c:a', 'aac', '-b:a', `${cfg.audioKbps}k`, '-ar', '48000', '-ac', '2',
     '-flvflags', 'no_duration_filesize',
     ...outputArgs([{ url: cfg.url, key }, ...extra])
@@ -152,10 +173,22 @@ export interface EncoderOptions {
   tsOffsetSec?: number
   /** Round 55: add the level meter (default yes). */
   meter?: boolean
+  /**
+   * Round 89: ffmpeg before 5.1 has no -fps_mode, only -vsync; ffmpeg 8 has no -vsync ("Error splitting the argument list: Option
+   * not found", the stream never started). -fps_mode is used, and -vsync only after an old ffmpeg did not know -fps_mode.
+   */
+  legacyVsync?: boolean
+  /** Round 90: where the encoder reads its pictures (the stream's drawing process, tcp://127.0.0.1:port); stdin when absent. */
+  videoInput?: string
+  /** Round 93: the encoder really used ('auto' resolved by a test encode); the setting's own when absent. */
+  encoder?: VideoEncoder
+  /** Round 93: a faster x264 setting after the computer could not keep up. */
+  x264Preset?: X264Preset
 }
 
 export function buildEncoderArgs(cfg: StreamSettings, platform: Platform, o: EncoderOptions = {}): string[] {
   const gop = String(cfg.fps * 2)
+  const enc = o.encoder ?? concreteEncoder(cfg.encoder)
   const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
   // Sound (round 55): the audio device at its mix level, CueDeck's own sound (already at its levels), or silence; always metered.
   const mix = mixOf(cfg)
@@ -164,13 +197,15 @@ export function buildEncoderArgs(cfg: StreamSettings, platform: Platform, o: Enc
   const inputs = device ? [...audioInputArgs(cfg.audioDevice, platform), ...app] : o.appAudioPort ? app : audioInputArgs('', platform)
   const audio = [...inputs, ...(plan.filter ? ['-filter_complex', plan.filter] : []), '-map', '0:v:0', '-map', plan.map]
   return [
-    '-hide_banner', '-loglevel', 'info', '-stats_period', '1', '-progress', 'pipe:2',
-    '-thread_queue_size', '8', '-use_wallclock_as_timestamps', '1',
-    '-f', 'rawvideo', '-pix_fmt', 'bgra', '-video_size', `${cfg.width}x${cfg.height}`, '-framerate', String(cfg.fps), '-i', 'pipe:0',
+    '-hide_banner', '-loglevel', 'info', '-stats_period', '1', '-progress', 'pipe:2', ...(o.videoInput ? ['-nostdin'] : []),
+    // Round 92: frame n has the time n / fps (the stream's video clock, FrameClock, sends exactly fps frames a second). Stamping
+    // each picture with the moment ffmpeg read it (-use_wallclock_as_timestamps) turned every short hold-up into a frozen picture.
+    '-thread_queue_size', '16',
+    '-f', 'rawvideo', '-pix_fmt', 'bgra', '-video_size', `${cfg.width}x${cfg.height}`, '-framerate', String(cfg.fps), '-i', o.videoInput ?? 'pipe:0',
     ...audio,
-    ...videoEncoderArgs(cfg.encoder), ...lowDelayArgs(cfg.encoder),
-    '-pix_fmt', 'yuv420p', '-r', String(cfg.fps), '-vsync', 'cfr', '-g', gop, '-keyint_min', gop, ...(cfg.encoder === 'libx264' ? ['-sc_threshold', '0'] : []),
-    ...constantBitrateArgs(cfg.encoder, cfg.videoKbps),
+    ...videoEncoderArgs(enc, o.x264Preset), ...lowDelayArgs(enc),
+    '-pix_fmt', 'yuv420p', '-r', String(cfg.fps), o.legacyVsync ? '-vsync' : '-fps_mode', 'cfr', '-g', gop, '-keyint_min', gop, ...(enc === 'libx264' ? ['-sc_threshold', '0'] : []),
+    ...constantBitrateArgs(enc, cfg.videoKbps),
     '-c:a', 'aac', '-b:a', `${cfg.audioKbps}k`, '-ar', '48000', '-ac', '2',
     '-flags', '+global_header', '-bsf:v', 'dump_extra=freq=keyframe', '-flush_packets', '1',
     ...(o.tsOffsetSec ? ['-output_ts_offset', o.tsOffsetSec.toFixed(3)] : []),
@@ -259,9 +294,9 @@ export function lowDelayArgs(encoder: VideoEncoder): string[] {
 }
 
 /** Encoder name and its speed/quality options, shared by streaming and the system check. */
-export function videoEncoderArgs(encoder: VideoEncoder): string[] {
+export function videoEncoderArgs(encoder: VideoEncoder, x264Preset: X264Preset = 'veryfast'): string[] {
   return encoder === 'libx264'
-    ? ['-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high']
+    ? ['-c:v', 'libx264', '-preset', x264Preset, '-profile:v', 'high']
     : encoder === 'h264_nvenc' ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'cbr']
       : encoder === 'h264_qsv' ? ['-c:v', 'h264_qsv', '-preset', 'veryfast']
         : ['-c:v', 'h264_amf', '-quality', 'speed', '-rc', 'cbr']
@@ -286,7 +321,7 @@ export function parseDshowAudioDevices(stderr: string): string[] {
 }
 
 // ---------- Progress and errors ----------
-export interface Progress { frame: number; fps: number; bitrateKbps: number; speed: number; dropped: number; sizeKb: number }
+export interface Progress { frame: number; fps: number; bitrateKbps: number; speed: number; dropped: number; sizeKb: number; /** Round 92: frames ffmpeg repeated to fill gaps. */ dup?: number }
 
 export function parseProgress(line: string): Progress | null {
   if (!/\bframe=\s*\d+/.test(line) || ONE_KEY.test(line.trim())) return null // `frame=12` alone is part of a -progress block
@@ -329,7 +364,7 @@ export class ProgressBlocks {
 const numOf = (v: string | undefined): number => { const n = parseFloat(v ?? ''); return Number.isFinite(n) ? n : 0 }
 /** The encoder's figures from a -progress block. */
 export function encoderBlock(b: Record<string, string>): Progress {
-  return { frame: numOf(b.frame), fps: numOf(b.fps), bitrateKbps: numOf(b.bitrate), speed: numOf(b.speed), dropped: numOf(b.drop_frames), sizeKb: numOf(b.total_size) / 1024 }
+  return { frame: numOf(b.frame), fps: numOf(b.fps), bitrateKbps: numOf(b.bitrate), speed: numOf(b.speed), dropped: numOf(b.drop_frames), dup: numOf(b.dup_frames), sizeKb: numOf(b.total_size) / 1024 }
 }
 /** A sender's figures from a -progress block (out_time_us is the stream time sent so far). */
 export function senderBlock(b: Record<string, string>): { sizeKb: number; speed: number; timeSec: number } {
@@ -508,12 +543,132 @@ export function reduceStream(s: StreamStatus, e: StreamEvent): StreamStatus {
   }
 }
 
+// ---------- Frame clock (round 92) ----------
+/** What the stream needs from whatever hands pictures to the encoder (FrameClock, or a test's stand-in). */
+/** Round 93: a picture, or a way to get its bytes once it is really sent (turning a painted picture into bytes is the costly part). */
+export type FrameSource = Uint8Array | (() => Uint8Array)
+export interface Pacer { push(frame: FrameSource): void; start(): void; pause(): void; stop(): void; readonly running: boolean; sent: number; skipped: number }
+
+/**
+ * Round 92: the stream's video clock, as OBS runs one. Exactly `fps` frames go to the encoder every second, counted from the
+ * start, each the newest picture; the encoder gives frame n the time n / fps (no wall-clock timestamps). Before, ffmpeg stamped
+ * every picture with the moment it read it: whenever the drawing or the encoder was held up for a moment (on a busy Windows
+ * PC, every 2 to 3 seconds), the queued pictures were read in one go, the gap was filled with copies of the last one, and
+ * viewers saw a frozen picture with a few frames moving every 3 seconds. Now a late tick sends the frames it owes at once (the
+ * newest picture each time), so the timeline never has a hole, and an encoder that was held up simply catches up.
+ * `maxBehindSec`: an encoder further behind than this cannot catch up; the owed frames beyond it are given up (counted). Owed
+ * frames are not piled up in memory: at most three wait in the connection, the rest are sent as the encoder takes them.
+ */
+export class FrameClock implements Pacer {
+  private latest: { src: FrameSource; id: number } | null = null
+  private nextId = 1
+  private lastSentId = 0
+  private timer: ReturnType<typeof setInterval> | null = null
+  private t0 = 0
+  private count = 0 // frames handed over since t0
+  /** Round 94: the encoder has taken a frame beyond the ones the connection holds, so it is really reading. */
+  private flowing = false
+  private winStart = 0
+  private winMin = Infinity
+  private winSent = 0
+  sent = 0
+  /** Times the encoder could not take a frame at once (it was sent on a later tick). */
+  skipped = 0
+  /** Frames that repeated the picture before (nothing new was painted in time). */
+  repeats = 0
+  /** Frames given up because the encoder was more than `maxBehindSec` behind. */
+  lost = 0
+  /**
+   * Round 94: frames the clock stopped owing because the encoder was not asking for them: it was still opening the sound device
+   * and the graphics-card encoder, or it reads the pictures in step with live sound that started later. Repaying them only filled
+   * every batch the encoder took with copies of one picture (user log: 121 of 150 frames repeated, 2.2 s behind).
+   */
+  resynced = 0
+  /** The longest the clock was late (a tick that came late or an encoder that could not take the frames), in ms. */
+  maxLateMs = 0
+  private readonly period: number
+  constructor(
+    private fps: number,
+    private write: (frame: Uint8Array) => boolean, // false: the encoder cannot take more right now
+    private now: () => number = () => performance.now(),
+    private schedule: (fn: () => void, ms: number) => ReturnType<typeof setInterval> = setInterval,
+    private cancel: (t: ReturnType<typeof setInterval>) => void = clearInterval,
+    private maxBehindSec = 5,
+    /** Frames the connection to the encoder holds before the encoder reads any (the drawing process allows 3). */
+    private prefill = 3,
+    /** How long a backlog has to last, never smaller than `stuckFrames`, before the clock stops owing it. */
+    private stuckMs = 3000,
+    private stuckFrames = 6,
+    /** Round 94: whether the encoder can take a frame now; asked before a picture is turned into bytes, so none is made in vain. */
+    private ready?: () => boolean
+  ) { this.period = 1000 / fps }
+  // Round 94: only the newest picture is kept. Keeping the last 0.4 s of paints, so that frames sent late could show the picture
+  // of their own moment, slowed the page's drawing (29 new pictures a second fell to 21 here): each paint holds a 3.7 MB image.
+  push(frame: FrameSource): void { this.latest = { src: frame, id: this.nextId++ } }
+  /** Frames turned into bytes (a picture painted but replaced before its turn never is). */
+  converted = 0
+  private bytes(e: { src: FrameSource }): Uint8Array {
+    if (typeof e.src === 'function') { e.src = e.src(); this.converted++ }
+    return e.src
+  }
+  get running(): boolean { return this.timer !== null }
+  start(): void {
+    if (this.timer) return
+    this.t0 = this.now(); this.count = 0; this.flowing = false; this.winStart = this.t0; this.winMin = Infinity; this.winSent = this.sent
+    this.timer = this.schedule(() => this.tick(), Math.max(4, Math.round(this.period / 3)))
+    this.tick()
+  }
+  /** Runs one tick (the timer calls it; exposed for tests). */
+  tick(): void {
+    if (!this.timer) return
+    const t = this.now()
+    if (!this.latest) { this.t0 = t; this.count = 0; this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; return } // the timeline starts with the first picture
+    let owed = Math.floor((t - this.t0) / this.period) + 1 - this.count
+    // Round 94: until the encoder reads past the frames waiting in the connection, its timeline has not started: nothing is owed.
+    if (!this.flowing && this.count >= this.prefill && owed > 1) { this.resync(owed - 1); owed = 1 }
+    // A backlog that never clears for `stuckMs` while the encoder takes frames at the normal rate is not one it will ever ask for:
+    // ffmpeg 7+ reads the picture in step with the live sound (fftools/ffmpeg_sched.c pauses an input that is ahead). An encoder
+    // that was frozen takes fewer frames meanwhile, and more afterwards: its backlog is real and is still repaid (round 92).
+    this.winMin = Math.min(this.winMin, owed)
+    if (t - this.winStart >= this.stuckMs) {
+      const steady = this.sent - this.winSent >= 0.85 * ((t - this.winStart) / this.period)
+      if (this.winMin >= this.stuckFrames && steady) { this.resync(this.winMin - 1); owed -= this.winMin - 1 }
+      this.winStart = t; this.winMin = Infinity; this.winSent = this.sent
+    }
+    const cap = Math.max(2, Math.ceil(this.maxBehindSec * this.fps))
+    if (owed > cap) { const give = owed - cap; this.lost += give; this.count += give; owed = cap }
+    if (owed > 1) this.maxLateMs = Math.max(this.maxLateMs, Math.round((owed - 1) * this.period))
+    while (owed > 0) {
+      if (this.ready && !this.ready()) { this.skipped++; return }
+      const e = this.latest
+      if (!this.write(this.bytes(e))) { this.skipped++; return }
+      if (e.id === this.lastSentId) this.repeats++
+      this.lastSentId = e.id
+      if (this.count >= this.prefill) this.flowing = true
+      this.count++; this.sent++; owed--
+    }
+  }
+  private resync(frames: number): void { this.t0 += frames * this.period; this.resynced += frames }
+  /** Stops the clock but keeps the last picture: a new encoder gets it at once (a still slide paints nothing new). */
+  pause(): void {
+    if (this.timer) this.cancel(this.timer)
+    this.timer = null
+  }
+  stop(): void { this.pause(); this.latest = null; this.lastSentId = 0 }
+  /** The figures since the last call (for the log), then starts counting afresh. */
+  takeStats(): { sent: number; repeats: number; skipped: number; lost: number; resynced: number; maxLateMs: number } {
+    const r = { sent: this.sent, repeats: this.repeats, skipped: this.skipped, lost: this.lost, resynced: this.resynced, maxLateMs: this.maxLateMs }
+    this.maxLateMs = 0
+    return r
+  }
+}
+
 // ---------- Frame pacer ----------
 /**
  * Hands the page's pictures to the encoder. Round 40: each new picture goes on as it arrives, once, instead of being sampled
  * again on a timer of its own. Two clocks of the same rate that are not in step (the page's paints and a fixed tick) repeat one
  * picture and skip the next whenever a paint lands near a tick: measured 32% of frames repeated or skipped at 60 fps, 10% at
- * 30 fps with a busy computer. ffmpeg then gives the frames even timestamps (-vsync cfr), which absorbs a frame of jitter.
+ * 30 fps with a busy computer. ffmpeg then gives the frames even timestamps (-fps_mode cfr), which absorbs a frame of jitter.
  *
  * Pictures closer together than `minGap` of a frame (the page painting faster than the stream) wait for their turn, and only the
  * newest is sent, so the last change is never lost. A still picture is sent again every `idleMs` so the encoder keeps going.
@@ -583,3 +738,6 @@ export class FramePacer {
     this.fresh = false
   }
 }
+
+/** Round 89: an ffmpeg older than 5.1 refusing -fps_mode (CueDeck then uses -vsync, which it knows). */
+export const noFpsMode = (stderr: string): boolean => /Unrecognized option '?fps_mode|Option '?fps_mode'? not found/i.test(stderr)

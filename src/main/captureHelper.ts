@@ -1,0 +1,110 @@
+import { app } from 'electron'
+import { connect, createServer, type Socket } from 'node:net'
+import { join } from 'node:path'
+import { FrameClock } from '@shared/stream'
+import { MessageReader, message, u16, u32, type CaptureOptions } from '@shared/captureLink'
+import { startOffscreenCapture } from './streamCapture'
+
+/**
+ * Round 90: the helper process that draws the stream (see shared/captureLink.ts). It never touches CueDeck's library: it has its
+ * own empty profile and only draws the output page CueDeck gives it.
+ *
+ * Round 92: it runs at normal priority, as OBS does. Round 90 ran it, its drawing processes and the encoder below normal: on a
+ * busy Windows PC (a 1080p video on the audience screen) Windows then let them run only in short bursts every 2 to 3 seconds,
+ * and viewers saw a frozen picture with a few moving frames every 3 seconds. Being a separate process is what keeps the
+ * audience screens smooth; a lower priority starved the stream.
+ */
+export function runCaptureHelper(o: CaptureOptions): void {
+  app.setPath('userData', join(app.getPath('temp'), 'cuedeck-capture-profile'))
+  app.commandLine.appendSwitch('disable-renderer-backgrounding')
+  // The window is never shown: without these, Chromium may treat it as hidden and slow its timers and drawing down.
+  app.commandLine.appendSwitch('disable-background-timer-throttling')
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+  app.on('window-all-closed', () => { /* the hidden window is all there is; CueDeck ends the helper */ })
+  const quit = (): void => { app.exit(0) }
+  void app.whenReady().then(() => {
+    const ctl = connect(o.port, '127.0.0.1')
+    ctl.setNoDelay(true)
+    ctl.on('error', quit)
+    ctl.on('close', quit)
+    const send = (type: string, body?: Uint8Array): void => { if (!ctl.destroyed && ctl.writableLength < 2_000_000) ctl.write(message(type, body)) }
+    ctl.write(message('H', Buffer.from(o.token, 'latin1'))) // first, before anything else is queued on the connection
+
+    // The encoder connects here and reads raw pictures. A new encoder (after a restart) takes over from the old one.
+    let sock: Socket | null = null
+    const frameBytes = o.width * o.height * 4
+    // Frames the connection to the encoder may hold. Round 95: 0.8 s (24 frames, about 90 MB at 720p). ffmpeg 7+ reads the picture
+    // in step with the sound, which reaches it a few hundred ms after it was heard (user log: the clock 333 ms ahead of the encoder
+    // with 6 frames). Each frame is written on time with its own picture and waits here, instead of the clock being held up and
+    // then filling the encoder's next batch with copies of one picture.
+    const DEPTH = Math.max(6, Math.round(o.fps * 0.8))
+    let painted = 0
+    // The stream's video clock (round 92): exactly fps frames a second, so the encoder's timeline has no holes. Up to 0.8 s of frames
+    // (round 95; three, then six before) may wait in the connection; beyond that the encoder is behind and the clock sends the owed frames
+    // once it has caught up. Round 94: the timeline starts when the encoder really reads (after opening the sound device and the
+    // graphics-card encoder), and a backlog the encoder never asks for is dropped instead of repaid with copies.
+    const pacer = new FrameClock(o.fps, (f) => {
+      const s = sock
+      if (!s || s.destroyed || s.writableLength >= frameBytes * DEPTH) return false
+      s.write(f)
+      return true
+    }, undefined, undefined, undefined, 5, DEPTH, undefined, undefined, () => {
+      const s = sock
+      return !!s && !s.destroyed && s.writableLength < frameBytes * DEPTH
+    })
+    const video = createServer((s) => {
+      sock?.destroy()
+      sock = s
+      // A new encoder starts its own timeline at frame 0.
+      pacer.pause(); pacer.start()
+      s.setNoDelay(true)
+      s.on('error', () => { /* the encoder closed it */ })
+      s.on('close', () => { if (sock === s) sock = null })
+      capture?.refresh?.()
+    })
+    // Round 92: how smoothly the pictures came and went, every 5 s, for CueDeck's log (the next report then shows which stage
+    // held the stream up: the drawing, or the encoder taking the pictures).
+    let paintGapMs = 0
+    let lastPaint = 0
+    let stats: ReturnType<typeof setInterval> | null = null
+    let capture: ReturnType<typeof startOffscreenCapture> | null = null
+    let counter: ReturnType<typeof setInterval> | null = null
+    const begin = (url: string): void => {
+      if (capture) return
+      const onPicture = (f: Uint8Array | (() => Uint8Array)): void => {
+        const t = performance.now()
+        if (lastPaint) paintGapMs = Math.max(paintGapMs, t - lastPaint)
+        lastPaint = t
+        painted++; pacer.push(f)
+      }
+      capture = startOffscreenCapture(url, o.width, o.height, o.fps, onPicture, o.sound ? (a) => send('A', new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) : undefined, onPicture)
+      pacer.start()
+      counter = setInterval(() => send('F', Buffer.concat([u32(painted), u32(pacer.sent + pacer.skipped)])), 500)
+      let before = { painted: 0, sent: 0, repeats: 0, skipped: 0, lost: 0, resynced: 0, converted: 0 }
+      stats = setInterval(() => {
+        const st = pacer.takeStats()
+        const now = { painted, sent: st.sent, repeats: st.repeats, skipped: st.skipped, lost: st.lost, resynced: st.resynced, converted: pacer.converted }
+        const d = (k: keyof typeof now) => now[k] - before[k]
+        send('S', Buffer.from(JSON.stringify({ painted: d('painted'), sent: d('sent'), repeats: d('repeats'), waits: d('skipped'), lost: d('lost'), resynced: d('resynced'), converted: d('converted'), maxLateMs: st.maxLateMs, maxPaintGapMs: Math.round(paintGapMs) }), 'utf8'))
+        before = now; paintGapMs = 0
+      }, 5000)
+      // Until the page paints, the encoder gets black, so the stream can start.
+      setTimeout(() => {
+        if (painted > 0) return
+        const black = new Uint8Array(frameBytes)
+        for (let i = 3; i < black.length; i += 4) black[i] = 255
+        pacer.push(black)
+        capture?.refresh?.()
+      }, 1500)
+    }
+    const reader = new MessageReader((type, body) => {
+      if (type === 'U') begin(body.toString('utf8'))
+      else if (type === 'r') capture?.refresh?.()
+    })
+    ctl.on('data', (chunk) => { if (!reader.push(chunk)) quit() })
+    video.on('error', quit)
+    video.listen(0, '127.0.0.1', () => send('R', u16((video.address() as { port: number }).port)))
+    app.on('before-quit', () => { if (stats) clearInterval(stats); if (counter) clearInterval(counter); pacer.stop(); capture?.stop(); sock?.destroy(); video.close() })
+  })
+}

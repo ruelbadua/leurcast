@@ -83,7 +83,7 @@ describe('streaming keeps going', () => {
     const silent = buildFfmpegArgs(DEFAULT_STREAM, 'k', 'win32')
     expect(silent.slice(silent.indexOf('lavfi') - 2, silent.indexOf('lavfi') + 1)).toEqual(['-re', '-f', 'lavfi'])
     const mixer = buildFfmpegArgs({ ...DEFAULT_STREAM, audioDevice: 'Line In (USB Audio)' }, 'k', 'win32').join(' ')
-    expect(mixer).toContain('-rtbufsize 64M -f dshow -i audio=Line In (USB Audio)')
+    expect(mixer).toContain('-rtbufsize 64M -audio_buffer_size 50 -f dshow -i audio=Line In (USB Audio)')
   })
   it('explains an old ffmpeg, and gives up only after about ten minutes', () => {
     expect(classifyFailure("Unrecognized option 'stats_period'.")).toMatchObject({ fatal: true })

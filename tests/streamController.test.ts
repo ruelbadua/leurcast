@@ -83,16 +83,18 @@ describe('stream controller: one encoder, one sender per destination (as OBS doe
     expect(() => h.c.start()).toThrow(/ffmpeg was not found/)
     expect(h.capture.starts).toBe(0)
   })
-  it('frames go to the encoder; when it falls behind they are skipped until it drains', () => {
+  it('frames go to the encoder; up to three may wait, beyond that the clock sends them later (round 92)', () => {
     let write: (f: Uint8Array) => boolean = () => false
     const h = make({ pacer: (_fps, w) => { write = w; return { push() {}, start() {}, stop() {}, pause() {}, running: true, sent: 0, skipped: 0 } as never } })
     h.c.start()
+    let waiting = 0
+    Object.defineProperty(h.children[0].stdin, 'writableLength', { get: () => waiting })
     expect(write(new Uint8Array([1]))).toBe(true)
-    h.children[0].backpressure = true
+    waiting = 2
     expect(write(new Uint8Array([2]))).toBe(true)
+    waiting = 3
     expect(write(new Uint8Array([3]))).toBe(false)
-    h.children[0].backpressure = false
-    h.children[0].stdinEvents.emit('drain')
+    waiting = 0
     expect(write(new Uint8Array([4]))).toBe(true)
     expect(h.children[0].written.map((f) => f[0])).toEqual([1, 2, 4])
   })

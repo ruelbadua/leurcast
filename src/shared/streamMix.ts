@@ -122,7 +122,10 @@ export function audioPlan(o: { device: boolean; page: boolean; micGain: number; 
   return { filter: `[1:a]anull${meter}[aout]`, map: '[aout]' }
 }
 
-const METER_FILTER = 'asetnsamples=n=4800:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level'
+// Round 95: the meter groups the stream's sound into 1024-sample pieces (21 ms, one AAC frame), not 4800 (100 ms). ffmpeg 7+ lets the
+// picture run at most 100 ms ahead of the sound, so 100 ms pieces made it take the pictures in batches 8–10 times a second, and the
+// stream showed about 8 new pictures a second. (A side branch for the meter kept ffmpeg from ending when its output did.)
+const METER_FILTER = 'asetnsamples=n=1024:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level'
 
 /** A meter reading from one line of ffmpeg's log, in dBFS (-Infinity for digital silence), or null for any other line. */
 export function parseMeter(line: string): number | null {

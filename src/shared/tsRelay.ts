@@ -53,6 +53,8 @@ export class TsRelay {
   }
   remove(sink: RelaySink): void { this.slots = this.slots.filter((s) => s.sink !== sink) }
   get size(): number { return this.slots.length }
+  /** Round 91: true while this sender gets the picture (false while it is skipped for congestion, or before it has joined). */
+  videoFlowing(sink: RelaySink): boolean { const s = this.slots.find((x) => x.sink === sink); return !!s && !s.waiting && s.videoOn }
   /** True while this sender is still waiting for its first keyframe. */
   waiting(sink: RelaySink): boolean { return this.slots.find((s) => s.sink === sink)?.waiting ?? false }
 

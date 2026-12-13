@@ -212,7 +212,7 @@ export async function readBackupIndex(path: string): Promise<BackupIndex> {
   try {
     const size = (await fh.stat()).size
     const head = await readLine(fh, 0)
-    if (head.line !== BACKUP_MAGIC) throw new Error('This is not a CueDeck backup file.')
+    if (head.line !== BACKUP_MAGIC) throw new Error('This is not a LeurCast backup file.')
     const m = await readLine(fh, head.next)
     const len = /^M (\d+)$/.exec(m.line)
     if (!len || Number(len[1]) > MAX_MANIFEST_BYTES || m.next + Number(len[1]) > size) throw new Error('This backup is damaged.')

@@ -83,7 +83,7 @@ export class DmxOutput {
     if (!s.on) return
     const dest = dmxDestination(s)
     this.seq = (this.seq % 255) + 1 // 1–255; 0 means "no sequencing" in both protocols
-    const packet = s.protocol === 'artnet' ? artDmxPacket(s.universe, this.seq, this.levels) : sacnPacket(s.universe, this.seq, this.levels, this.cid, 'CueDeck')
+    const packet = s.protocol === 'artnet' ? artDmxPacket(s.universe, this.seq, this.levels) : sacnPacket(s.universe, this.seq, this.levels, this.cid, 'LeurCast')
     this.lastSent = this.now()
     try {
       if (this.d.send) this.d.send(packet, dest.address, dest.port, dest.broadcast)

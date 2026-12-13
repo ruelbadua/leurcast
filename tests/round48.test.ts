@@ -14,7 +14,7 @@ describe('Round 48: ordering and support links', () => {
   })
   it('fills the order e-mail with plan, price and request code', () => {
     const m = orderMail('studio', 'CDREQ1.abcdefghij', 'Grace Church')
-    expect(m.subject).toBe('Order CueDeck Studio licence')
+    expect(m.subject).toBe('Order LeurCast Studio licence')
     expect(m.body).toContain('$25, discounted from $30')
     expect(m.body).toContain('CDREQ1.abcdefghij'); expect(m.body).toContain('Grace Church')
     expect(orderMail('pro', 'junk', '').body).not.toContain('junk')
@@ -29,7 +29,7 @@ describe('Round 48: ordering and support links', () => {
     expect(contactUrl({ kind: 'site', site: 'buy' })).toBe(PROJECT_URL)
     expect(contactUrl({ kind: 'site', site: 'developer' })).toBe(DEVELOPER_URL)
     expect(DEVELOPER_URL).toBe('https://ruel.badua.uk/')
-    expect(supportMail().subject).toBe('Supporting CueDeck')
+    expect(supportMail().subject).toBe('Supporting LeurCast')
     for (const bad of [null, 'x', { kind: 'open', url: 'https://evil' }, { kind: 'paypal', amount: 5 }, { kind: 'site', site: 'https://evil' }, { kind: 'site', url: PROJECT_URL }, { kind: 'order', plan: 'gold', via: 'app', requestCode: '', name: '' }, { kind: 'support', via: 'web', amount: null }])
       expect(contactUrl(bad)).toBeNull()
   })
@@ -60,7 +60,7 @@ describe('Round 48: licence maker core', () => {
       const [row] = core.list(dir)
       expect(row).toMatchObject({ lid: a.payload.lid, inUse: 1, note: 'Paid $20' })
       expect(core.issuedText(dir, b.payload.lid, b.payload.device)).toBe(b.text)
-      // signed with this folder's key, not CueDeck's built-in key
+      // signed with this folder's key, not LeurCast's built-in key
       const { createPublicKey, createPrivateKey } = await import('crypto')
       const { readFileSync } = await import('fs')
       const pub = createPublicKey(createPrivateKey(readFileSync(pem.file))).export({ type: 'spki', format: 'pem' }) as string
@@ -75,7 +75,7 @@ describe('Round 48: licence maker core', () => {
 })
 
 describe('Round 49: signing key IDs', () => {
-  it('CueDeck and the Licence Maker give the same key ID, and a licence from another key is named as such', async () => {
+  it('LeurCast and the Licence Maker give the same key ID, and a licence from another key is named as such', async () => {
     const { generateKeyPairSync, sign } = await import('crypto')
     const { keyIdOf: appKeyId } = await import('../src/main/license')
     // @ts-expect-error plain JS module
@@ -93,7 +93,7 @@ describe('Round 49: signing key IDs', () => {
   })
 })
 
-describe('Round 49: CueDeck names the key a refused licence was made with', () => {
+describe('Round 49: LeurCast names the key a refused licence was made with', () => {
   it('explains a licence from another signing key', async () => {
     const { mkdtempSync } = await import('fs')
     const { LicenseManager, KEY_ID } = await import('../src/main/license')
@@ -105,7 +105,7 @@ describe('Round 49: CueDeck names the key a refused licence was made with', () =
       const lic = core.issue(kd, { device: '7KQ3-M9XP-4RTW-2HNB', plan: 'studio', name: 'YFAN' })
       const lm = new LicenseManager(() => undefined, ud)
       expect(lm.refresh().keyId).toBe(KEY_ID)
-      expect(() => lm.install(lic.text)).toThrow(new RegExp(`made with signing key ${k.keyId}, but this copy of CueDeck accepts licences from key ${KEY_ID}`))
+      expect(() => lm.install(lic.text)).toThrow(new RegExp(`made with signing key ${k.keyId}, but this copy of LeurCast accepts licences from key ${KEY_ID}`))
       const old = lic.text.replace(/^CDLIC1\.([^.]+)/, (_: string, b: string) => `CDLIC1.${Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(b, 'base64url').toString()), kid: undefined })).toString('base64url')}`)
       expect(() => lm.install(old)).toThrow(new RegExp(`does not match key ${KEY_ID}`))
     } finally { rmSync(kd, { recursive: true, force: true }); rmSync(ud, { recursive: true, force: true }) }

@@ -29,7 +29,7 @@ export const REMOTE_SECTIONS: { id: RemoteSectionId; label: string; hint: string
   { id: 'audio', label: 'Audio', hint: 'Background music player' },
   { id: 'stream', label: 'Stream and recording', hint: 'Only when allowed in Network settings' },
   { id: 'vmix', label: 'vMix', hint: 'Only when vMix control is on: overlay, cut, fade, fade to black' },
-  { id: 'obs', label: 'OBS', hint: 'Only when OBS control is on: scenes, CueDeck’s source, transition' }
+  { id: 'obs', label: 'OBS', hint: 'Only when OBS control is on: scenes, LeurCast’s source, transition' }
 ]
 
 export const DEFAULT_REMOTE_DESIGN: RemoteDesign = {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * CueDeck licence tool (for the issuer, not shipped in the app). No dependencies; Node 18+.
+ * LeurCast licence tool (for the issuer, not shipped in the app). No dependencies; Node 18+.
  *
  *   node tools/license.mjs keygen [--force]                 new signing key: keys/license-private.pem + src/main/licenseKey.ts
  *   node tools/license.mjs issue --request CDREQ1.… --plan pro|studio --name "Grace Church" [--major 1] [--expires 2027-12-31] [--seats 1] [--lid L-XXXX-XXXX]

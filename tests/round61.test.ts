@@ -65,7 +65,7 @@ describe('Round 61: sharing countdown designs as files', () => {
     const d = designFromBuiltin('storm', { colors: { '#ff1744': '#00ff00' } }, 'Storm for Easter')!
     d.elements.push(newElement('text', { text: 'He is risen', enter: 'zoom', leftTo: 60 }), newElement('timer', { alert: true }))
     const text = packDesign(d)
-    expect(JSON.parse(text)).toMatchObject({ format: CD_FILE_FORMAT, version: 1, app: 'CueDeck' })
+    expect(JSON.parse(text)).toMatchObject({ format: CD_FILE_FORMAT, version: 1, app: 'LeurCast' })
     const { design, picture, notes } = unpackDesign(text)
     expect(picture).toBeNull(); expect(notes).toEqual([])
     expect(isCustomDesign(design)).toBe(true)
@@ -77,10 +77,10 @@ describe('Round 61: sharing countdown designs as files', () => {
     expect(validateSetting('countdownDesigns', [design]).ok).toBe(true)
   })
 
-  it('refuses files that are not designs, from a newer CueDeck, or damaged', () => {
-    expect(() => unpackDesign('hello')).toThrow(/not a CueDeck countdown design/)
-    expect(() => unpackDesign(JSON.stringify({ format: 'something-else' }))).toThrow(/not a CueDeck countdown design/)
-    expect(() => unpackDesign(JSON.stringify({ format: CD_FILE_FORMAT, version: 2 }))).toThrow(/newer CueDeck/)
+  it('refuses files that are not designs, from a newer LeurCast, or damaged', () => {
+    expect(() => unpackDesign('hello')).toThrow(/not a LeurCast countdown design/)
+    expect(() => unpackDesign(JSON.stringify({ format: 'something-else' }))).toThrow(/not a LeurCast countdown design/)
+    expect(() => unpackDesign(JSON.stringify({ format: CD_FILE_FORMAT, version: 2 }))).toThrow(/newer LeurCast/)
     const bad = JSON.parse(packDesign(newDesign('X')))
     bad.design.elements[0].size = 900
     expect(() => unpackDesign(JSON.stringify(bad))).toThrow(/damaged/)

@@ -1,5 +1,5 @@
 /**
- * Round 53: checks a packaged CueDeck the way a church's computer would run it. Used by the Windows workflows after the
+ * Round 53: checks a packaged LeurCast the way a church's computer would run it. Used by the Windows workflows after the
  * installer is built; the parts that do not need Windows also run on Linux and macOS.
  *
  *   node scripts/check-packaged.mjs [--dist dist] [--signed] [--out reports]
@@ -11,7 +11,7 @@
  *    uninstaller removes it.
  * 3. Windows only: a copy whose app.asar was changed by one byte refuses to start (ASAR integrity is enforced on Windows and
  *    macOS).
- * 4. With --signed (Windows only): the installer, CueDeck.exe and the uninstaller carry a valid Authenticode signature.
+ * 4. With --signed (Windows only): the installer, LeurCast.exe and the uninstaller carry a valid Authenticode signature.
  *
  * Exits 1 when a check fails. Reports go to --out (default: the system temp folder).
  */
@@ -41,8 +41,8 @@ function run(file, args, ms = 120_000) {
 }
 
 const exeIn = (dir) => {
-  if (win) return join(dir, 'CueDeck.exe')
-  if (process.platform === 'darwin') return join(dir, 'CueDeck.app', 'Contents', 'MacOS', 'CueDeck')
+  if (win) return join(dir, 'LeurCast.exe')
+  if (process.platform === 'darwin') return join(dir, 'LeurCast.app', 'Contents', 'MacOS', 'LeurCast')
   return join(dir, 'worship-presenter')
 }
 const unpacked = join(dist, win ? 'win-unpacked' : process.platform === 'darwin' ? 'mac' : 'linux-unpacked')
@@ -83,15 +83,15 @@ await smoke('unpacked', exe)
 
 if (win) {
   // ---------- 2. Install, run the installed copy, uninstall
-  const setup = readdirSync(dist).find((f) => /^CueDeck Setup .*\.exe$/i.test(f))
-  if (!setup) record('installer', false, 'no "CueDeck Setup *.exe" in dist')
+  const setup = readdirSync(dist).find((f) => /^LeurCast Setup .*\.exe$/i.test(f))
+  if (!setup) record('installer', false, 'no "LeurCast Setup *.exe" in dist')
   else {
     if (wantSigned) authenticode(join(dist, setup))
     const target = join(out, 'installed')
     rmSync(target, { recursive: true, force: true })
     // NSIS: /S silent; /D= must be the last argument and is not quoted.
     const code = await run(join(dist, setup), ['/S', `/D=${target}`], 300_000)
-    const installedExe = join(target, 'CueDeck.exe')
+    const installedExe = join(target, 'LeurCast.exe')
     record('silent install', code === 0 && existsSync(installedExe), `exit ${code}`)
     if (existsSync(installedExe)) {
       if (wantSigned) authenticode(installedExe)
@@ -115,7 +115,7 @@ if (win) {
   writeFileSync(asar, bytes)
   const report = join(out, 'smoke-tampered.json')
   rmSync(report, { force: true })
-  const code = await run(join(copy, 'CueDeck.exe'), [`--smoke-test=${report}`], 60_000)
+  const code = await run(join(copy, 'LeurCast.exe'), [`--smoke-test=${report}`], 60_000)
   record('changed archive is refused', !existsSync(report), existsSync(report) ? 'it started and ran' : `did not run (exit ${code})`)
   rmSync(copy, { recursive: true, force: true })
 

@@ -1,5 +1,5 @@
 /**
- * What Settings > Application shows about CueDeck itself: what is new, who makes it, the terms and the privacy policy.
+ * What Settings > Application shows about LeurCast itself: what is new, who makes it, the terms and the privacy policy.
  * Kept in one place so the wording is easy to review and change.
  */
 
@@ -21,6 +21,25 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  {
+    title: 'CueDeck is now LeurCast',
+    items: [
+      'New name, logo, icons and splash screen. Your songs, services, media, settings, licence, phone remote links and Companion buttons carry on as they were.',
+      'On Windows the program is now LeurCast.exe. If phones cannot reach the remote after the update, Settings › Remote offers the firewall fix once for the new program.',
+    ],
+  },
+  {
+    title: 'The stream follows the web page on the audience screen',
+    items: [
+      'Fixed: the stream stayed on the first slide of a Canva design while the audience screen moved on. The stream (and OBS or vMix) now shows a live picture of the page on the audience screen itself, so every slide change shows, however it was made. Keep the audience screen open while a web page is live.',
+    ],
+  },
+  {
+    title: 'Web pages in the stream',
+    items: [
+      'Fixed: a live Canva, Google Slides or other web page showed as a card with the site’s name in LeurCast’s own stream. The stream now shows the page itself and follows the same controls as the audience screen (next and previous slide, scrolling).',
+    ],
+  },
   {
     title: 'Stream sound and picture in step',
     items: [
@@ -45,8 +64,8 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     title: 'Smoother stream picture',
     items: [
       'Fixed: with Windows display scaling at 125% or 150%, the stream was drawn at a smaller size and then enlarged for every picture. That made it blurry and cost the computer so much that the stream showed fewer new pictures a second. It is now drawn at its real size.',
-      'New “Automatic” stream encoder (the default for new set-ups): CueDeck tests this computer’s graphics-card encoders when the stream starts and uses one that works, or the software encoder if none does.',
-      'When the software encoder cannot keep up, CueDeck says “Encoding overloaded” and switches to a faster setting without stopping the stream.',
+      'New “Automatic” stream encoder (the default for new set-ups): LeurCast tests this computer’s graphics-card encoders when the stream starts and uses one that works, or the software encoder if none does.',
+      'When the software encoder cannot keep up, LeurCast says “Encoding overloaded” and switches to a faster setting without stopping the stream.',
     ],
   },
   {
@@ -72,30 +91,30 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Streaming works with the newest ffmpeg',
     items: [
-      'Fixed: with ffmpeg 8 no stream started (“Option not found”), whatever video encoder was chosen. CueDeck now uses the option ffmpeg 8 expects and still works with older ffmpeg.',
+      'Fixed: with ffmpeg 8 no stream started (“Option not found”), whatever video encoder was chosen. LeurCast now uses the option ffmpeg 8 expects and still works with older ffmpeg.',
     ],
   },
   {
     title: 'Streaming: no more endless “Starting…”',
     items: [
-      'If the stream cannot start, CueDeck now stops and says why (with ffmpeg’s own words) instead of staying on Starting… for ever.',
+      'If the stream cannot start, LeurCast now stops and says why (with ffmpeg’s own words) instead of staying on Starting… for ever.',
       'A start that takes longer than 30 seconds says what it is waiting for: the picture, the encoder, or the streaming service.'
     ]
   },
   {
     title: 'Phone remote: Check the connection',
     items: [
-      'Remote › Check the connection: type the phone’s address and CueDeck tells you what keeps it apart from this computer, worst first: another network, a Wi-Fi that keeps devices apart, a VPN, a security program such as Norton, an organisation policy, or the firewall.',
+      'Remote › Check the connection: type the phone’s address and LeurCast tells you what keeps it apart from this computer, worst first: another network, a Wi-Fi that keeps devices apart, a VPN, a security program such as Norton, an organisation policy, or the firewall.',
       'Problems this computer can fix have a button: let phones through Windows Firewall, let allowed apps through again (when “Block all incoming connections” is on), and mark the church’s own Wi-Fi as private. Windows asks for permission once; the firewall stays on.',
-      'CueDeck only lets in devices on your local network, and this computer answers pings from the same network so a phone can test the way here.',
+      'LeurCast only lets in devices on your local network, and this computer answers pings from the same network so a phone can test the way here.',
       'The card in the corner now also reports an organisation policy or “Block all incoming connections” by itself.'
     ]
   },
   {
     title: 'Phone remote: reachable on every PC, and control web pages on the screen',
     items: [
-      'The phone remote could not be reached on a newly installed PC because Windows Firewall blocked CueDeck: the installer runs without administrator rights, so its firewall rule was never added. The installer now asks once and Windows asks for permission, and CueDeck allows phones on every network type.',
-      'If phones are still blocked, CueDeck notices it by itself while the phone remote is on and shows a card with Let phones through Windows Firewall.',
+      'The phone remote could not be reached on a newly installed PC because Windows Firewall blocked LeurCast: the installer runs without administrator rights, so its firewall rule was never added. The installer now asks once and Windows asks for permission, and LeurCast allows phones on every network type.',
+      'If phones are still blocked, LeurCast notices it by itself while the phone remote is on and shows a card with Let phones through Windows Firewall.',
       'While a web page such as Canva or Google Slides is live, the phone shows Web page on the screen: Back and Next change the slide on the audience screen, with mute, reload, scroll and play/pause.',
       'Control the audience screen on the phone shows the page as the audience sees it: tap to click, swipe to scroll or change slides, with keys such as Space, Page up and Esc.',
       'The phone and the operator stay in step: mute on one shows on the other. The first key sent to a web page is no longer lost.'
@@ -107,8 +126,8 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
       'Videos started from the phone stay smooth. A dialog left open on the operator (such as the first-service checklist on a new computer) blurred the whole window, and redrawing that blur while the video played cost the audience screen most of its frames. Dialogs now dim without blurring.',
       'The phone shows a playing video as its picture instead of downloading the whole file, and the audience screen is no longer photographed for the phone while a video covers it.',
       'Remote shows the right address first: the Wi-Fi or Ethernet adapter, named, ahead of virtual and VPN adapters (Hyper-V, WSL, VirtualBox, VPNs) that phones cannot reach.',
-      'Windows Firewall: the installer allows CueDeck on every network type, and Remote checks the firewall and offers Let phones through Windows Firewall when something still blocks it.',
-      'When the port is taken by another program, CueDeck uses the next free one and says so in Remote, instead of the remote staying off.'
+      'Windows Firewall: the installer allows LeurCast on every network type, and Remote checks the firewall and offers Let phones through Windows Firewall when something still blocks it.',
+      'When the port is taken by another program, LeurCast uses the next free one and says so in Remote, instead of the remote staying off.'
     ]
   },
   {
@@ -123,7 +142,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Videos play again',
     items: [
-      'Fixed: videos stayed black on the audience screen (Loading, then Paused) when CueDeck was started with npm run dev. The audience screen emptied the video it was about to play, then paused it as if it had reloaded. Found by running the app the way it is started on the church computer.',
+      'Fixed: videos stayed black on the audience screen (Loading, then Paused) when LeurCast was started with npm run dev. The audience screen emptied the video it was about to play, then paused it as if it had reloaded. Found by running the app the way it is started on the church computer.',
       'The Live monitor and the stage display show the playing video moving again, and turn to a still picture by themselves if the audience screen struggles.'
     ]
   },
@@ -131,7 +150,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     title: 'Video files reach the screens in a sturdier way',
     items: [
       'Fixed what most likely left a video on “Loading” with a length of 0:00 on some computers: the video file now reaches the screens through a simpler, sturdier reader.',
-      'A video the audience screen cannot play, or a file CueDeck cannot serve, is written to the log with the reason (Settings › Application › Logs).',
+      'A video the audience screen cannot play, or a file LeurCast cannot serve, is written to the log with the reason (Settings › Application › Logs).',
       'Previews show still pictures by default to keep the computer cool: turn on Settings › Look › Layout › Play videos and motion loops in previews to see them move.'
     ]
   },
@@ -172,7 +191,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'PowerPoint animations, and smoother video',
     items: [
-      'Import PowerPoint: an exact copy now keeps the click animations. Each object that comes in or goes out on a click (bullets one by one, pictures, shapes) becomes its own exact picture, and Next plays them in PowerPoint’s order, as if PowerPoint were running inside CueDeck.',
+      'Import PowerPoint: an exact copy now keeps the click animations. Each object that comes in or goes out on a click (bullets one by one, pictures, shapes) becomes its own exact picture, and Next plays them in PowerPoint’s order, as if PowerPoint were running inside LeurCast.',
       'Fixed: video could judder, stop or play like a slideshow on the audience screen, the stage display and the previews. The operator window no longer plays extra full copies of the live video, and when the audience screen struggles, the stage display and Live monitor show a still picture with the time left (Settings › Performance).',
       'Phone remote: an announcement can be given a shorter time than the operator’s.'
     ]
@@ -243,7 +262,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Speed and quality check, lower thirds in Quick show, Quick show from the phone',
     items: [
-      'Settings › Application › Performance › Speed and quality check: in about 25 seconds CueDeck measures how smoothly this computer draws slides, countdowns, live countdowns and videos, and tells you what to change, with a button.',
+      'Settings › Application › Performance › Speed and quality check: in about 25 seconds LeurCast measures how smoothly this computer draws slides, countdowns, live countdowns and videos, and tells you what to change, with a button.',
       'Quick show: choose Lower third to put the words in a strip over the current slide until you hide them (Scroll across makes it a ticker), and a text size from Small to Huge.',
       'Phone remote: Full screen on the audience puts the typed words on the screen as a slide.'
     ]
@@ -285,7 +304,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     title: 'Share several countdown designs at once, with their fonts',
     items: [
       'Countdown designer: Several… saves the designs you tick in one file; Import… adds them all on the other computer.',
-      'Fonts CueDeck added from Google Fonts now travel inside the file, and video loops do too. Fonts installed on your computer stay behind (their licences may not allow sharing); CueDeck tells you which.'
+      'Fonts LeurCast added from Google Fonts now travel inside the file, and video loops do too. Fonts installed on your computer stay behind (their licences may not allow sharing); LeurCast tells you which.'
     ]
   },
   {
@@ -307,14 +326,14 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     items: [
       'Countdown designer: every box can come in with an animation (fade, rise, slide, zoom, pop, focus, flip) after a delay you choose, and move while it is shown (glow, pulse, flip on each second, float…). A timer box can turn red and beat in the last ten seconds. Replay and Last seconds show it in the preview.',
       'Built-in countdowns can now be customised: press Customise in the designer on any built-in design to add your own text boxes, shapes and progress bar over it, change its colours and words, darken it, or hide its digits for a timer box of your own. Add text box sits right above the preview.',
-      'OBS control follows OBS’s own events, so a scene switched in OBS lights up in CueDeck and on the Stream Deck at once.'
+      'OBS control follows OBS’s own events, so a scene switched in OBS lights up in LeurCast and on the Stream Deck at once.'
     ]
   },
   {
     title: 'OBS control, vMix and OBS on Stream Deck',
     items: [
-      'OBS control (OBS 28 or later, over its WebSocket server): switch scenes, use Studio Mode’s preview and transition, show or hide CueDeck’s source over the camera, add CueDeck to a scene in one click, and start OBS’s stream and recording, from the Network tab, the phone remote, macros and the Control API.',
-      'The Stream Deck (Companion) module gets vMix and OBS buttons that light up: CueDeck overlay, cut, fade, fade to black, OBS scenes (red on program, green in preview), the CueDeck source, and their stream and recording.'
+      'OBS control (OBS 28 or later, over its WebSocket server): switch scenes, use Studio Mode’s preview and transition, show or hide LeurCast’s source over the camera, add LeurCast to a scene in one click, and start OBS’s stream and recording, from the Network tab, the phone remote, macros and the Control API.',
+      'The Stream Deck (Companion) module gets vMix and OBS buttons that light up: LeurCast overlay, cut, fade, fade to black, OBS scenes (red on program, green in preview), the LeurCast source, and their stream and recording.'
     ]
   },
   {
@@ -323,7 +342,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
       'Countdown designer (Pro): make your own countdown designs or start from five starters. Add text, timer, shape and progress boxes and set their font, size, colour, style, alignment and position; timers show the time in six formats with your own words around it.',
       'Name your screens (Main projector, Band monitor, Lobby TV). The names show in the editors, on the top bar and, with Identify, big on the screen itself for five seconds.',
       'The Audience Display, Stage Display and a new Second Screen editor share a cleaner layout: the screen\'s name and status at the top, guides for the safe area, and panels that stack on narrow windows.',
-      'vMix: Phone, OBS and vMix can add CueDeck to vMix as an input and run overlay, cut, fade, fade to black, stream and recording, from the app, the phone remote, macros and the Control API.'
+      'vMix: Phone, OBS and vMix can add LeurCast to vMix as an input and run overlay, cut, fade, fade to black, stream and recording, from the app, the phone remote, macros and the Control API.'
     ]
   },
   {
@@ -338,19 +357,19 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Bibles included, Facebook chat, timelines and stage lighting',
     items: [
-      'Five Bibles come with CueDeck (King James, ASV, Reina-Valera 1909, Louis Segond and the World English Bible): add one without internet from the Bible page.',
+      'Five Bibles come with LeurCast (King James, ASV, Reina-Valera 1909, Louis Segond and the World English Bible): add one without internet from the Bible page.',
       'Viewer chat shows Facebook Page comments next to YouTube and Twitch, and how many people are watching on each.',
       'The stream mixer has a Camera sound row, for the microphone of the camera on the stream.',
       'Timeline cues (Pro): record the timing of a song once, and its slides move on by themselves next time.',
       'Stage lighting (Pro): send scenes to a DMX node or desk over Art-Net or sACN, from macros, slide cues and timelines.',
-      'Licences can be activated online with an activation key, when your copy of CueDeck offers it.'
+      'Licences can be activated online with an activation key, when your copy of LeurCast offers it.'
     ]
   },
   {
     title: 'A sound mixer for the stream, and Planning Center import',
     items: [
       'Streaming has a sound mixer: set the level of the microphone or desk, the videos and the background music for the stream, each with its own mute, even while you are live.',
-      'A level meter shows what the stream is sending, and CueDeck warns you if the stream has had no sound for 20 seconds.',
+      'A level meter shows what the stream is sending, and LeurCast warns you if the stream has had no sound for 20 seconds.',
       'Background music can now go into the stream too (off until you turn it on; check your streaming licence).',
       'Pro: import a service from Planning Center (New playlist › From Planning Center). Songs you already have are used; others are made from Planning Center\u2019s words; everything else gets a blank slide in the right place.'
     ]
@@ -358,18 +377,18 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Stream Deck buttons that light up',
     items: [
-      'Pro: Stream Deck buttons now light up the moment something changes: black, frozen, stream live, recording, a timer running, a prop showing. CueDeck sends every change over one live connection.',
-      'A CueDeck module for Bitfocus Companion, with ready-made buttons for slides, the screen, the stream, macros, timers, props and stage layouts, and variables such as the section and slide number.',
-      'Every change to CueDeck is now tested by a robot that runs the real app on Windows and Linux: it makes a song, goes live, blacks the screen, searches Help and restarts, before anything is released.'
+      'Pro: Stream Deck buttons now light up the moment something changes: black, frozen, stream live, recording, a timer running, a prop showing. LeurCast sends every change over one live connection.',
+      'A LeurCast module for Bitfocus Companion, with ready-made buttons for slides, the screen, the stream, macros, timers, props and stage layouts, and variables such as the section and slide number.',
+      'Every change to LeurCast is now tested by a robot that runs the real app on Windows and Linux: it makes a song, goes live, blacks the screen, searches Help and restarts, before anything is released.'
     ]
   },
   {
     title: 'Safer installs and keys',
     items: [
       'Every Windows build is now installed, checked and uninstalled on a real Windows computer before release, and a copy whose files were changed refuses to start.',
-      'Ready for signed installers: once a signing certificate is set up, Windows shows CueDeck’s publisher instead of an unknown-app warning, and updates must come from the same publisher.',
-      'On Linux without a keyring, stream keys are no longer saved with weak protection: they stay in memory until CueDeck closes.',
-      'The Licence Maker is sealed like CueDeck, and the build tools have no known security advisories.'
+      'Ready for signed installers: once a signing certificate is set up, Windows shows LeurCast’s publisher instead of an unknown-app warning, and updates must come from the same publisher.',
+      'On Linux without a keyring, stream keys are no longer saved with weak protection: they stay in memory until LeurCast closes.',
+      'The Licence Maker is sealed like LeurCast, and the build tools have no known security advisories.'
     ]
   },
   {
@@ -392,13 +411,13 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     title: 'Licence tab, website, GCash',
     items: [
       'Licence has its own tab in Settings, with Get Pro or Studio licence opening cuedeck.badua.uk.',
-      'Support this project takes gifts by GCash QR code. About links to the CueDeck website and to the developer, Ruel Badua.'
+      'Support this project takes gifts by GCash QR code. About links to the LeurCast website and to the developer, Ruel Badua.'
     ]
   },
   {
     title: 'Clearer licence checks',
     items: [
-      'The Licence card shows the ID of the signing key this copy of CueDeck accepts (K-XXXX-XXXX).',
+      'The Licence card shows the ID of the signing key this copy of LeurCast accepts (K-XXXX-XXXX).',
       'A licence made with a different key is refused with both key IDs named, so it is clear which key to use.'
     ]
   },
@@ -412,7 +431,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Free, Pro and Studio',
     items: [
-      'CueDeck Free keeps everything a service needs. Pro adds a second screen, automation, remote users, stock media, the motion loop editor and all countdowns; Studio adds streaming and PTZ cameras.',
+      'LeurCast Free keeps everything a service needs. Pro adds a second screen, automation, remote users, stock media, the motion loop editor and all countdowns; Studio adds streaming and PTZ cameras.',
       'Every computer starts with a 30-day trial of everything. Activate a one-time licence in Settings › Licence, without internet.',
       'Your songs, services and media are never locked, and a running service is never stopped.'
     ]
@@ -455,7 +474,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     items: [
       'Motion loops move on the audience screen, in Preview and Live and on the active slide, even with the light performance profile.',
       'Phone remote: double-tap any empty spot to make the whole remote full screen (iPhone: Add to Home Screen). The phone stays awake more reliably.',
-      'Streaming: a stream whose picture or audio device stops no longer reconnects forever. CueDeck finds the stage that stopped, fixes it and says so.',
+      'Streaming: a stream whose picture or audio device stops no longer reconnects forever. LeurCast finds the stage that stopped, fixes it and says so.',
       'Settings › Backup & import: export and import presentations, save a presentation as PDF, songs as text or JSON, media files, and motion designs as SVG.',
       'Settings › Audio: choose the audio output and the audience output, with a test sound (left, right or both).',
       'Settings › Bible: import Zefania and any XML Bible file, download Bibles, and manage installed translations.'
@@ -464,7 +483,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Streaming fix, full-screen phone remote and bigger screens',
     items: [
-      'Streaming no longer reconnects with "stopped moving" while data is going out: CueDeck reads ffmpeg\'s progress report and counts the bytes itself.',
+      'Streaming no longer reconnects with "stopped moving" while data is going out: LeurCast reads ffmpeg\'s progress report and counts the bytes itself.',
       'Double-tap the screen picture on the phone remote to fill the phone or tablet; double-tap again to return.',
       'Phones and tablets stay awake while the remote or the stage display is open.',
       'The top bar shows the full logo and the button labels whenever there is room, and shrinks one step at a time.',
@@ -491,9 +510,9 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     items: [
       'Set a start time next to the service date: the countdown starts by itself and the service clock starts on time.',
       'End Live ends the service clock (Resume if it was a mistake); the next service starts from 0:00.',
-      'Phones show the service time next to the computer\'s clock, always in step with CueDeck.',
+      'Phones show the service time next to the computer\'s clock, always in step with LeurCast.',
       'The stage display shows pictures, videos and web pages from the live slide in every layout.',
-      'Smoother stream at 60 fps, and less delay inside CueDeck (about 0.3 s). See Help: Why the stream is 10+ seconds behind.',
+      'Smoother stream at 60 fps, and less delay inside LeurCast (about 0.3 s). See Help: Why the stream is 10+ seconds behind.',
       'The column resize grips are fully visible and easier to grab.'
     ]
   },
@@ -532,20 +551,20 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   }
 ]
 
-/** The privacy policy: what CueDeck stores and every connection it can make, in plain words. */
+/** The privacy policy: what LeurCast stores and every connection it can make, in plain words. */
 export const PRIVACY: { title: string; text: string }[] = [
-  { title: 'Everything stays on this computer', text: 'Songs, services, presentations, media, Bibles, settings and logs are kept in CueDeck’s data folder on this computer. CueDeck has no account, sends no usage statistics and shows no advertising.' },
+  { title: 'Everything stays on this computer', text: 'Songs, services, presentations, media, Bibles, settings and logs are kept in LeurCast’s data folder on this computer. LeurCast has no account, sends no usage statistics and shows no advertising.' },
   { title: 'Keys and passwords', text: 'Stream keys and API keys are stored encrypted with this computer’s own protection (Windows: DPAPI) and are never shown again or written to the logs.' },
-  { title: 'Connections CueDeck makes', text: 'Only for features you turn on: your streaming service (YouTube, Facebook, Twitch or the address you enter), GitHub to check for updates, YouTube and Twitch to read the viewer chat, Pexels for stock pictures, and the Bible download library. The phone remote and browser sources listen on your local network only, behind a PIN or key.' },
-  { title: 'Logs', text: 'The diagnostic log records what CueDeck did and any errors, to help solve problems. It never contains keys, and it stays on this computer unless you send it to someone.' }
+  { title: 'Connections LeurCast makes', text: 'Only for features you turn on: your streaming service (YouTube, Facebook, Twitch or the address you enter), GitHub to check for updates, YouTube and Twitch to read the viewer chat, Pexels for stock pictures, and the Bible download library. The phone remote and browser sources listen on your local network only, behind a PIN or key.' },
+  { title: 'Logs', text: 'The diagnostic log records what LeurCast did and any errors, to help solve problems. It never contains keys, and it stays on this computer unless you send it to someone.' }
 ]
 
 /** Terms of use and copyright. */
 export const TERMS: string[] = [
-  `CueDeck © ${COPYRIGHT_YEAR} ${APP_DEVELOPER}. All rights reserved.`,
-  'CueDeck is provided “as is”, without any warranty. Test your service, stream and screens before you rely on them.',
+  `LeurCast © ${COPYRIGHT_YEAR} ${APP_DEVELOPER}. All rights reserved.`,
+  'LeurCast is provided “as is”, without any warranty. Test your service, stream and screens before you rely on them.',
   'You are responsible for having the rights to the songs, Bible translations, pictures, videos and other material you show or stream (for example a CCLI licence for song lyrics and a streaming licence for live streams).',
-  'CueDeck is built with open-source software, including Electron, Chromium, React and SQLite, each under its own licence. ffmpeg, used for streaming and recording, is a separate program under its own licence.'
+  'LeurCast is built with open-source software, including Electron, Chromium, React and SQLite, each under its own licence. ffmpeg, used for streaming and recording, is a separate program under its own licence.'
 ]
 
 /** "1.2 GB", "340 MB", "12 KB" */

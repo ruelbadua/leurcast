@@ -111,7 +111,7 @@ describe('Round 59: talking to a stand-in OBS', () => {
     await expect(s.connect({ host: '127.0.0.1', port: 1 }, '')).rejects.toThrow(/OBS did not answer|Could not reach OBS/)
   })
 
-  it('follows OBS, adds CueDeck to the scene, toggles it, switches scenes and keeps the stream switch', async () => {
+  it('follows OBS, adds LeurCast to the scene, toggles it, switches scenes and keeps the stream switch', async () => {
     srv = await startObsStandIn({ password: 'pw' })
     makeLink({}, 'pw')
     link!.apply()
@@ -121,13 +121,13 @@ describe('Round 59: talking to a stand-in OBS', () => {
 
     let st = await link!.addSource()
     expect(st).toMatchObject({ inScene: true, sourceOn: true, sourceExists: true })
-    expect(srv.obs.created[0]).toMatchObject({ sceneName: 'Camera', inputName: 'CueDeck', inputKind: 'browser_source', inputSettings: { url: 'http://127.0.0.1:8686/output?key=abc', width: 1920, height: 1080 } })
+    expect(srv.obs.created[0]).toMatchObject({ sceneName: 'Camera', inputName: 'LeurCast', inputKind: 'browser_source', inputSettings: { url: 'http://127.0.0.1:8686/output?key=abc', width: 1920, height: 1080 } })
     st = await link!.run({ action: 'sourceToggle' })
     expect(st.sourceOn).toBe(false)
     st = await link!.run({ action: 'sourceToggle' })
     expect(st.sourceOn).toBe(true)
 
-    // another scene: CueDeck is not in it yet; adding reuses the source already in OBS
+    // another scene: LeurCast is not in it yet; adding reuses the source already in OBS
     st = await link!.run({ action: 'programScene', scene: 'Slides' })
     expect(st).toMatchObject({ program: 'Slides', inScene: false, sourceExists: true })
     st = await link!.addSource()
@@ -231,9 +231,9 @@ describe('Round 59: phones, Control API, macros and Companion status', () => {
     const linked = controlStatus({
       ...base,
       obs: { enabled: true, connected: true, error: null, version: '31', scenes: ['A'], program: 'A', preview: '', studioMode: false, streaming: false, recording: true, inScene: true, sourceOn: true, sourceExists: true },
-      vmix: { enabled: true, connected: true, error: null, version: '27', edition: '', streaming: true, recording: false, fadeToBlack: false, input: null, onProgram: false, onPreview: true, overlayOn: true, program: 'Cam', previewTitle: 'CueDeck', overlay: 1 }
+      vmix: { enabled: true, connected: true, error: null, version: '27', edition: '', streaming: true, recording: false, fadeToBlack: false, input: null, onProgram: false, onPreview: true, overlayOn: true, program: 'Cam', previewTitle: 'LeurCast', overlay: 1 }
     } as never)
     expect(linked.obs).toEqual({ connected: true, program: 'A', preview: '', scenes: ['A'], studioMode: false, sourceOn: true, streaming: false, recording: true })
-    expect(linked.vmix).toMatchObject({ connected: true, program: 'Cam', preview: 'CueDeck', overlayOn: true, onPreview: true, streaming: true })
+    expect(linked.vmix).toMatchObject({ connected: true, program: 'Cam', preview: 'LeurCast', overlayOn: true, onPreview: true, streaming: true })
   })
 })

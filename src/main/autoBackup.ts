@@ -1,5 +1,5 @@
 /**
- * Round 69: automatic backups. Every day or week (while CueDeck runs, and at the next start when it was closed) a backup
+ * Round 69: automatic backups. Every day or week (while LeurCast runs, and at the next start when it was closed) a backup
  * file is written to the backups folder; only the newest few made this way are kept. Rules: src/shared/autoBackup.ts.
  */
 import { promises as fs } from 'node:fs'
@@ -29,7 +29,7 @@ export class AutoBackup {
   }) {}
 
   private now(): number { return this.o.now?.() ?? Date.now() }
-  /** The chosen folder when it is a full path, otherwise CueDeck's own Backups folder. */
+  /** The chosen folder when it is a full path, otherwise LeurCast's own Backups folder. */
   folder(): string { const f = this.o.settings().folder; return f && isAbsolute(f) ? f : this.o.defaultFolder }
 
   private async load(): Promise<void> {
@@ -103,7 +103,7 @@ export class AutoBackup {
       } catch (e) {
         this.state.lastError = `The automatic backup could not be saved: ${(e as Error).message}`
         log('warn', this.state.lastError)
-        for (const n of await fs.readdir(dir).catch(() => [] as string[])) if (n.endsWith('.part') && n.startsWith('.CueDeck auto backup')) await fs.rm(join(dir, n), { force: true }).catch(() => undefined)
+        for (const n of await fs.readdir(dir).catch(() => [] as string[])) if (n.endsWith('.part') && n.startsWith('.LeurCast auto backup')) await fs.rm(join(dir, n), { force: true }).catch(() => undefined)
         throw new Error(this.state.lastError)
       } finally {
         await this.save().catch(() => undefined)
@@ -119,7 +119,7 @@ export class AutoBackup {
     void this.runNow().catch(() => undefined)
   }
 
-  /** The first check 3 minutes after CueDeck starts, then every 15 minutes. */
+  /** The first check 3 minutes after LeurCast starts, then every 15 minutes. */
   start(): void {
     void this.load().then(() => { setTimeout(this.tick, 3 * 60 * 1000).unref?.() })
     this.timer = setInterval(this.tick, 15 * 60 * 1000)

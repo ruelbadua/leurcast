@@ -14,14 +14,14 @@ secrets. Until then the builds work exactly as before, just unsigned.
 
 `scripts/check-packaged.mjs` on Windows:
 
-1. The fuses are set and the archive hash embedded in `CueDeck.exe` matches `resources\app.asar` (`scripts/verify-package.mjs`).
-2. The unpacked app passes its smoke test (`CueDeck.exe --smoke-test=report.json`): the key store must be **DPAPI**, the
+1. The fuses are set and the archive hash embedded in `LeurCast.exe` matches `resources\app.asar` (`scripts/verify-package.mjs`).
+2. The unpacked app passes its smoke test (`LeurCast.exe --smoke-test=report.json`): the key store must be **DPAPI**, the
    library database opens with WAL and its migrations, the licence key and machine id work, the built-in designs are there,
    and the app runs from `app.asar`. The smoke test uses a throw-away profile, never the real library.
 3. The installer installs silently for the current user (`/S /D=…`), the installed copy passes the same smoke test, and the
    uninstaller removes it.
 4. A copy whose `app.asar` was changed by one bit **refuses to start**.
-5. When signed: the installer, `CueDeck.exe` and the uninstaller have a *Valid* Authenticode signature.
+5. When signed: the installer, `LeurCast.exe` and the uninstaller have a *Valid* Authenticode signature.
 
 Run it by hand after `npm run dist` with `npm run check:package` (Linux and macOS run steps 1–2 only).
 

@@ -10,7 +10,7 @@ const secondary = 'rounded-lg border border-line bg-raised px-3 py-2 text-sm tex
 type Status = { on: boolean; scene: string | null; fading: boolean; error: string | null }
 
 /**
- * Round 56: stage lighting. CueDeck sends one DMX universe to a lighting node over the network (Art-Net or sACN); scenes are
+ * Round 56: stage lighting. LeurCast sends one DMX universe to a lighting node over the network (Art-Net or sACN); scenes are
  * saved here and run from macros (so from slide cues, timeline cues, Stream Deck, MIDI or the phone).
  */
 export function LightingPage({ title }: { title: string }) {
@@ -41,7 +41,7 @@ export function LightingPage({ title }: { title: string }) {
   }
   const patchScene = (id: string, p: Partial<DmxScene>) => save({ scenes: dmx.scenes.map((c) => (c.id === id ? { ...c, ...p } : c)) })
   return (
-    <Page title={title} blurb="Change the stage lights with the service: CueDeck talks to a lighting node or desk over the network (Art-Net or sACN). Save scenes here, then add them to macros, slide cues or timeline cues.">
+    <Page title={title} blurb="Change the stage lights with the service: LeurCast talks to a lighting node or desk over the network (Art-Net or sACN). Save scenes here, then add them to macros, slide cues or timeline cues.">
       <Card>
         <Row label="Send DMX lighting" hint={status?.error ?? (dmx.on ? (status?.scene ? `Now: ${status.scene}${status.fading ? ' (fading)' : ''}` : 'Sending, no scene run yet.') : 'Off: nothing is sent.')}>
           <Toggle on={dmx.on} label="Send DMX lighting" onChange={(v) => save({ on: v })} />

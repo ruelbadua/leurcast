@@ -1,8 +1,8 @@
 {
   "name": "worship-presenter",
-  "productName": "CueDeck",
-  "version": "0.3.6",
-  "description": "CueDeck: offline worship presentation for churches",
+  "productName": "LeurCast",
+  "version": "0.3.7",
+  "description": "LeurCast: offline worship presentation for churches",
   "main": "./out/main/index.js",
   "author": "Ruel Badua",
   "private": true,

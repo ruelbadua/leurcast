@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Round 57: rewrites docs/website/cuedeck-plans.{json,md,html} (the Free, Pro and Studio list for CueDeck's website) from
+ * Round 57: rewrites docs/website/cuedeck-plans.{json,md,html} (the Free, Pro and Studio list for LeurCast's website) from
  * src/shared/plans.ts. The work is done by tests/websitePlans.test.ts, which also fails in CI when the files are out of date.
  */
 import { spawnSync } from 'node:child_process'

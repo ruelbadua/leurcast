@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CueDeck Licence Maker</title>
+<title>LeurCast Licence Maker</title>
 <link rel="stylesheet" href="maker.css">
 </head>
 <body>
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M12.65 10A6 6 0 1 0 12.65 14H17v4h4v-4h2v-4H12.65zM7 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg></span>
-    <div><b>CueDeck Licence Maker</b><small>Make, move and check licences. Works offline.</small></div></div>
+    <div><b>LeurCast Licence Maker</b><small>Make, move and check licences. Works offline.</small></div></div>
   <div class="keybox" id="keybox" aria-live="polite"></div>
 </header>
 
@@ -26,14 +26,14 @@
   <section data-panel="make" class="grid2">
     <div class="card">
       <h2>1. Paste the request code</h2>
-      <p class="hint">The customer copies it from CueDeck: Settings › Licence. It is in the order e-mail.</p>
+      <p class="hint">The customer copies it from LeurCast: Settings › Licence. It is in the order e-mail.</p>
       <textarea id="req" rows="3" placeholder="CDREQ1.…" spellcheck="false" aria-label="Request code"></textarea>
       <div class="parsed" id="reqInfo" aria-live="polite"></div>
 
       <h2>2. Choose the plan</h2>
       <div class="plans" role="radiogroup" aria-label="Plan">
-        <button class="plan on" role="radio" aria-checked="true" data-plan="pro"><b>CueDeck Pro</b><span class="price">$20 <s>$25</s></span><small>Second screen, automation, remote users, Stream Deck control, stock media, motion editor, all countdowns</small></button>
-        <button class="plan" role="radio" aria-checked="false" data-plan="studio"><b>CueDeck Studio</b><span class="price">$25 <s>$30</s></span><small>Everything in Pro, plus built-in streaming, backup recording and PTZ cameras</small></button>
+        <button class="plan on" role="radio" aria-checked="true" data-plan="pro"><b>LeurCast Pro</b><span class="price">$20 <s>$25</s></span><small>Second screen, automation, remote users, Stream Deck control, stock media, motion editor, all countdowns</small></button>
+        <button class="plan" role="radio" aria-checked="false" data-plan="studio"><b>LeurCast Studio</b><span class="price">$25 <s>$30</s></span><small>Everything in Pro, plus built-in streaming, backup recording and PTZ cameras</small></button>
       </div>
 
       <h2>3. Details</h2>
@@ -90,7 +90,7 @@
   <section data-panel="check" hidden>
     <div class="card narrow">
       <h2>Check a licence</h2>
-      <p class="hint">See what a licence says and whether it was made with CueDeck’s key.</p>
+      <p class="hint">See what a licence says and whether it was made with LeurCast’s key.</p>
       <textarea id="chk" rows="4" placeholder="CDLIC1.…" spellcheck="false" aria-label="Licence to check"></textarea>
       <div class="row"><button class="primary" id="check">Check</button><button id="openLic">Open a licence file…</button><span class="err" id="chkErr" role="alert"></span></div>
       <dl class="facts" id="chkOut"></dl>

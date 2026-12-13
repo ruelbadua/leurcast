@@ -22,7 +22,7 @@ export function HelpPanel() {
         <div role="tablist" className="flex items-center gap-1 border-b border-line">
           <button role="tab" aria-selected={tab === 'topics'} className={tabCls(tab === 'topics')} onClick={() => setTab('topics')}>Help topics</button>
           <button role="tab" aria-selected={tab === 'keys'} className={tabCls(tab === 'keys')} onClick={() => setTab('keys')}>Keyboard shortcuts</button>
-          <span className="mb-1 ml-auto hidden sm:inline-flex" title="CueDeck"><BrandLockup height={22} /></span>
+          <span className="mb-1 ml-auto hidden sm:inline-flex" title="LeurCast"><BrandLockup height={22} /></span>
         </div>
         {tab === 'keys' ? <div className="overflow-auto pr-1"><ShortcutList /></div> : (
           <div className="flex min-h-0 flex-1 flex-col gap-3">

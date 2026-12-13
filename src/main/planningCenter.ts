@@ -32,7 +32,7 @@ export class PlanningCenter {
     let res: Response
     try {
       res = await this.fetchFn(url, {
-        headers: { Authorization: `Basic ${Buffer.from(`${c.appId}:${c.secret}`).toString('base64')}`, Accept: 'application/json', 'User-Agent': 'CueDeck' },
+        headers: { Authorization: `Basic ${Buffer.from(`${c.appId}:${c.secret}`).toString('base64')}`, Accept: 'application/json', 'User-Agent': 'LeurCast' },
         redirect: 'manual', signal: ctl.signal
       })
     } catch (e) {
@@ -42,13 +42,13 @@ export class PlanningCenter {
     try {
       if (res.status === 401 || res.status === 403) throw new PcoError('Planning Center did not accept the Personal Access Token. Check the application ID and secret (and that the account can see Services).')
       if (res.status === 404) throw new PcoError('Planning Center could not find that service or plan. It may have been deleted.')
-      if (res.status === 429) throw new PcoError('Planning Center asks CueDeck to slow down. Wait twenty seconds and try again.')
+      if (res.status === 429) throw new PcoError('Planning Center asks LeurCast to slow down. Wait twenty seconds and try again.')
       if (res.status < 200 || res.status >= 300) throw new PcoError(`Planning Center answered with an error (${res.status}). Try again in a moment.`)
       const len = Number(res.headers.get('content-length') ?? 0)
-      if (len > MAX_BODY) throw new PcoError('Planning Center sent more than CueDeck can read at once.')
+      if (len > MAX_BODY) throw new PcoError('Planning Center sent more than LeurCast can read at once.')
       const text = await res.text()
-      if (text.length > MAX_BODY) throw new PcoError('Planning Center sent more than CueDeck can read at once.')
-      try { return JSON.parse(text) } catch { throw new PcoError('Planning Center sent an answer CueDeck could not read.') }
+      if (text.length > MAX_BODY) throw new PcoError('Planning Center sent more than LeurCast can read at once.')
+      try { return JSON.parse(text) } catch { throw new PcoError('Planning Center sent an answer LeurCast could not read.') }
     } finally { clearTimeout(timer) }
   }
 

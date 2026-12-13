@@ -1,11 +1,11 @@
 /**
  * Packages the Licence Maker as a Windows app: npm run license-maker:dist
- * Output: dist-licence-maker/CueDeck Licence Maker <version>.exe (one portable file, nothing to install), plus an installer when built on Windows.
- * The app carries CueDeck's PUBLIC key (to check licences), never the private key: that stays in the folder you choose in the app
- * (by default Documents\CueDeck Licences). Build it on Windows for the CueDeck icon on the .exe; on Linux or macOS the .exe
- * gets Electron's default icon (the window still shows CueDeck's).
+ * Output: dist-licence-maker/LeurCast Licence Maker <version>.exe (one portable file, nothing to install), plus an installer when built on Windows.
+ * The app carries LeurCast's PUBLIC key (to check licences), never the private key: that stays in the folder you choose in the app
+ * (by default Documents\LeurCast Licences). Build it on Windows for the LeurCast icon on the .exe; on Linux or macOS the .exe
+ * gets Electron's default icon (the window still shows LeurCast's).
  *
- * Round 53: the app is sealed with Electron fuses, like CueDeck itself: it cannot be started as plain Node
+ * Round 53: the app is sealed with Electron fuses, like LeurCast itself: it cannot be started as plain Node
  * (ELECTRON_RUN_AS_NODE), NODE_OPTIONS and --inspect are ignored, and it loads only its own checked app.asar. The Licence
  * Maker holds the signing key's folder, so nothing else may run code inside it.
  * `npm run license-maker:dist -- --dir` builds an unpacked copy for this computer instead (to check it).
@@ -26,21 +26,21 @@ for (const f of ['preload.cjs', 'index.html', 'maker.css', 'maker.js']) cpSync(j
 cpSync(join(root, 'tools', 'licenseCore.mjs'), join(stage, 'lib', 'licenseCore.mjs'))
 writeFileSync(join(stage, 'main.mjs'), readFileSync(join(here, 'main.mjs'), 'utf8').replace("from '../licenseCore.mjs'", "from './lib/licenseCore.mjs'"))
 writeFileSync(join(stage, 'package.json'), JSON.stringify({
-  name: 'cuedeck-licence-maker', productName: 'CueDeck Licence Maker', version: pkg.version, description: 'Make, move and check CueDeck licences',
+  name: 'cuedeck-licence-maker', productName: 'LeurCast Licence Maker', version: pkg.version, description: 'Make, move and check LeurCast licences',
   author: pkg.author, main: 'main.mjs', type: 'module'
 }, null, 2))
 
 const onWindows = process.platform === 'win32'
 const dirOnly = process.argv.includes('--dir')
 const config = {
-  appId: 'org.church.cuedeck.licencemaker', productName: 'CueDeck Licence Maker', copyright: `© ${new Date().getFullYear()} ${pkg.author ?? ''}`.trim(),
+  appId: 'org.church.cuedeck.licencemaker', productName: 'LeurCast Licence Maker', copyright: `© ${new Date().getFullYear()} ${pkg.author ?? ''}`.trim(),
   electronVersion: pkg.devDependencies.electron.replace(/^[^\d]*/, ''),
   directories: { app: stage, output: join(root, 'dist-licence-maker'), buildResources: join(root, 'build') },
   files: ['**/*'],
   extraResources: [{ from: join(root, 'src/main/licenseKey.ts'), to: 'licenseKey.ts' }, { from: join(root, 'build/icon.png'), to: 'icon.png' }],
   win: { icon: join(root, 'build/icon.ico'), target: [{ target: 'portable', arch: ['x64'] }, ...(onWindows ? [{ target: 'nsis', arch: ['x64'] }] : [])], signAndEditExecutable: onWindows },
-  portable: { artifactName: 'CueDeck Licence Maker ${version}.exe' },
-  nsis: { artifactName: 'CueDeck Licence Maker Setup ${version}.exe', oneClick: false, allowToChangeInstallationDirectory: true, shortcutName: 'CueDeck Licence Maker' },
+  portable: { artifactName: 'LeurCast Licence Maker ${version}.exe' },
+  nsis: { artifactName: 'LeurCast Licence Maker Setup ${version}.exe', oneClick: false, allowToChangeInstallationDirectory: true, shortcutName: 'LeurCast Licence Maker' },
   asar: true,
   electronFuses: {
     runAsNode: false,

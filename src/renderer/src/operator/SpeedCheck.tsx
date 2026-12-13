@@ -140,13 +140,13 @@ export function SpeedCheckCard() {
       } catch (e) { setDone((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) }
       return
     }
-    setDone(`${label}: done.${a.kind === 'gpu' ? ' Restart CueDeck for it to take effect.' : ''}`)
+    setDone(`${label}: done.${a.kind === 'gpu' ? ' Restart LeurCast for it to take effect.' : ''}`)
   }
   const verdict = run ? overall(run.results) : null
   return (
     <Card title="Speed and quality check">
-      <p>What it is for: it measures whether this computer can draw CueDeck smoothly at the projector’s size, and tells you which settings to change if not (each piece of advice has a button that changes it for you). It does not change anything by itself.</p>
-      <p>It draws the heavy parts of CueDeck on this computer for a few seconds each (slides on a moving background, an animated countdown, a premium live countdown in Full and in Lighter, and a video from your library), at the audience screen’s size, and measures how smoothly they run. Run it on the computer that drives the projector, with the projector connected, before the first service and after changing the computer or its graphics driver.</p>
+      <p>What it is for: it measures whether this computer can draw LeurCast smoothly at the projector’s size, and tells you which settings to change if not (each piece of advice has a button that changes it for you). It does not change anything by itself.</p>
+      <p>It draws the heavy parts of LeurCast on this computer for a few seconds each (slides on a moving background, an animated countdown, a premium live countdown in Full and in Lighter, and a video from your library), at the audience screen’s size, and measures how smoothly they run. Run it on the computer that drives the projector, with the projector connected, before the first service and after changing the computer or its graphics driver.</p>
       <div className="flex flex-wrap items-center gap-2">
         <button className="flex items-center gap-1.5 rounded-lg bg-preview px-3 py-1.5 text-xs font-semibold text-onaccent disabled:opacity-50" disabled={running} onClick={() => { setDone(null); setRunning(true) }} data-speed-run>
           <Play size={13} aria-hidden /> {run ? 'Run the check again' : 'Run the check'} (about 25 seconds)

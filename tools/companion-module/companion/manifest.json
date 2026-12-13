@@ -4,7 +4,7 @@
 	"id": "cuedeck-presenter",
 	"name": "cuedeck-presenter",
 	"shortname": "cuedeck",
-	"description": "CueDeck church presentation software: slides, black, macros, timers, props, stage layouts, Bible passages and the stream, with live button feedback.",
+	"description": "LeurCast church presentation software: slides, black, macros, timers, props, stage layouts, Bible passages and the stream, with live button feedback.",
 	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-cuedeck-presenter.git",
@@ -22,7 +22,7 @@
 		"apiVersion": "0.0.0",
 		"entrypoint": "../src/main.js"
 	},
-	"manufacturer": "CueDeck",
-	"products": ["CueDeck"],
+	"manufacturer": "LeurCast",
+	"products": ["LeurCast"],
 	"keywords": ["presentation", "church", "lyrics", "worship", "slides"]
 }

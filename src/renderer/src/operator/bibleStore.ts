@@ -31,7 +31,7 @@ interface BibleStore {
   confirmImport: (meta: BibleImportMeta, confirmed: boolean) => Promise<string | null>
   cancelImport: () => Promise<void>
   addSample: () => Promise<void>
-  /** Round 56: a Bible that comes with CueDeck (no internet). */
+  /** Round 56: a Bible that comes with LeurCast (no internet). */
   addIncluded: (id: string) => Promise<void>
   removeTranslation: (t: BibleTranslation) => Promise<void>
   // ---- the Scripture browser ----

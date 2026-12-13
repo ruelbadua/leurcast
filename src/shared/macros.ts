@@ -26,7 +26,7 @@ export type MacroAction =
   | { type: 'delay'; ms: number }
   | { type: 'dmx'; sceneId: string; fadeMs: number } // round 56: a lighting scene (or '__blackout')
   | { type: 'vmix'; action: VmixAction } // round 58: a vMix function (overlay, cut, fade, stream…)
-  | { type: 'obs'; action: ObsAction; scene?: string } // round 59: an OBS scene, CueDeck's source, transition, stream…
+  | { type: 'obs'; action: ObsAction; scene?: string } // round 59: an OBS scene, LeurCast's source, transition, stream…
 
 export interface Macro { id: string; name: string; color: string; actions: MacroAction[] }
 

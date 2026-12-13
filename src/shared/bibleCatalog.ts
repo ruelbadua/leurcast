@@ -8,9 +8,9 @@ export const catalogUrl = (file: string): string => `https://${CATALOG_HOST}/Beb
 
 export interface CatalogBible {
   id: string; file: string; abbreviation: string; name: string; language: string; languageName: string; year: string; testaments: 'both' | 'nt'
-  /** Round 56: comes with CueDeck (resources/bibles), so it installs without the internet. */
+  /** Round 56: comes with LeurCast (resources/bibles), so it installs without the internet. */
   bundled?: boolean
-  /** Only in the copy that comes with CueDeck (there is no download for it). */
+  /** Only in the copy that comes with LeurCast (there is no download for it). */
   bundledOnly?: boolean
 }
 
@@ -47,7 +47,7 @@ export const catalogMeta = (b: CatalogBible) => ({
   license: b.id === 'web' ? 'Public domain. “World English Bible” is a trademark of eBible.org.' : 'Public domain. Text from the Beblia Holy Bible XML collection.'
 })
 
-/** Round 56: the Bibles that come with CueDeck. Must match tools/bundle-bibles.mjs and resources/bibles/manifest.json. */
+/** Round 56: the Bibles that come with LeurCast. Must match tools/bundle-bibles.mjs and resources/bibles/manifest.json. */
 export const BUNDLED_BIBLES = (): CatalogBible[] => BIBLE_CATALOG.filter((b) => b.bundled)
 /** The one added by "Add the King James Version" on an empty Bible page. */
 export const FIRST_BIBLE = 'kjv'

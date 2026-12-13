@@ -129,6 +129,15 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 99**
+125. ~~Rename CueDeck to LeurCast with the new brand kit (logo, icons, favicon, splash).~~ Done (every name people see; ids, file formats, the data folder, licences, the update source, the Companion module id and the licence-server addresses kept so nothing breaks). Still open: a real Windows install over CueDeck (taskbar icon, Start menu name, firewall rule for the new program), the Companion module republished under the new name, and the website/update repository names.
+
+**Round 98**
+124. ~~Bug: the stream stayed on a Canva design's first slide (10 slides; user's seventh recording).~~ Fixed (the stream, OBS and vMix show a live picture of the page on the audience screen itself, cut from that window's own paints, at most 12 a second; the stream's own copy or the card only when no audience screen shows the page). Still open: the page's own sound in the stream; a check with Canva itself, a real second display and the CPU cost on Windows.
+
+**Round 97**
+123. ~~Bug: a live web page (Canva) showed as a card with the site's name in the stream.~~ Fixed (CueDeck's own stream window shows the page in a sandboxed frame with the framing rules relaxed, as the audience screen does, and follows the same controls; OBS/vMix browser sources keep the card). Still open: the page's own sound in the stream; copying mouse actions made directly on the audience screen; a check with Canva itself on Windows.
+
 **Round 96**
 122. ~~Bug: the stream's sound played ahead of its picture (smooth video, user's fifth recording).~~ Fixed (the stream's video clock counts from the moment the sound timeline began, minus the sound still waiting in CueDeck and in the page; measured +4 to +26 ms here with a flash-and-beep video). Still open: a real check with ffmpeg 7+ on Windows; microphone/camera delay against the picture.
 

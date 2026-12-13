@@ -1,5 +1,5 @@
 /**
- * Round 54: end-to-end tests that drive the real CueDeck app (the built `out/` folder) the way an operator would, with a fresh
+ * Round 54: end-to-end tests that drive the real LeurCast app (the built `out/` folder) the way an operator would, with a fresh
  * library each run (`--profile-dir`). Run with `npm run e2e` after `npm run build`; on Linux without a screen, under xvfb-run.
  *
  * They use Node's own test runner and playwright-core's Electron driver (no browser download). Screenshots of failures go to
@@ -72,9 +72,9 @@ before(async () => { await launch() })
 after(async () => { await quit(); rmSync(profile, { recursive: true, force: true }) })
 
 step('starts with an empty library and the welcome tour, which can be skipped', async () => {
-  await op.getByText('Welcome to CueDeck').waitFor()
+  await op.getByText('Welcome to LeurCast').waitFor()
   await op.getByRole('button', { name: 'Skip tour' }).click()
-  await op.getByText('Welcome to CueDeck').waitFor({ state: 'hidden' })
+  await op.getByText('Welcome to LeurCast').waitFor({ state: 'hidden' })
   await op.getByText('No songs yet').waitFor()
 })
 
@@ -96,7 +96,7 @@ step('previews a slide, puts it live on the audience screen, and moves to the ne
   await op.getByText('First line of the song').first().click()
   await op.getByRole('button', { name: 'Go Live', exact: true }).click()
   await audience().getByText('First line of the song').waitFor({ timeout: 10_000 })
-  // The first time something goes live, CueDeck shows its "Before your first service" checklist once.
+  // The first time something goes live, LeurCast shows its "Before your first service" checklist once.
   const checklist = op.getByText('Before your first service')
   await checklist.waitFor({ timeout: 5_000 })
   await op.getByRole('button', { name: 'Close', exact: true }).last().click()
@@ -138,7 +138,7 @@ step('keeps the library after a restart, without the tour', async () => {
   await quit()
   await launch()
   await op.getByText('Morning Hymn').first().waitFor()
-  assert.equal(await op.getByText('Welcome to CueDeck').count(), 0)
+  assert.equal(await op.getByText('Welcome to LeurCast').count(), 0)
   await shot('after-restart')
 })
 

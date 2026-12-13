@@ -2,7 +2,7 @@
 /**
  * Round 64: the engine behind the premium live countdowns (a ring that empties around the time, sparks, shock waves in the last ten
  * seconds, a burst at zero and animated digits), ported from the supplied designs. The original ran on its own clock with keyboard
- * controls; here CueDeck's timer drives it (`get()` is read every frame), so every screen shows the same time, pausing and joining
+ * controls; here LeurCast's timer drives it (`get()` is read every frame), so every screen shows the same time, pausing and joining
  * late included. It draws in 1920×1080 units scaled to the canvas, so small previews cost little.
  *
  * Returns a function that stops it.

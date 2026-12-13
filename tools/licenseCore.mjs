@@ -1,5 +1,5 @@
 /**
- * CueDeck licence issuing, shared by the command line (tools/license.mjs) and the Licence Maker app (tools/license-maker).
+ * LeurCast licence issuing, shared by the command line (tools/license.mjs) and the Licence Maker app (tools/license-maker).
  * No dependencies; Node 18+. Every function takes the folder that holds the private key and the ledger, and throws an Error
  * with a plain message when something is wrong.
  */
@@ -12,10 +12,10 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const DEFAULT_DIR = process.env.CUEDECK_LICENSE_DIR ? resolve(process.env.CUEDECK_LICENSE_DIR) : join(ROOT, 'keys')
 export const APP_KEY_FILE = join(ROOT, 'src/main/licenseKey.ts')
 export const HWID = /^[2-9A-HJKMNP-Z]{4}(-[2-9A-HJKMNP-Z]{4}){3}$/
-export const PLAN_TITLES = { pro: 'CueDeck Pro', studio: 'CueDeck Studio' }
+export const PLAN_TITLES = { pro: 'LeurCast Pro', studio: 'LeurCast Studio' }
 
 const ID_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
-/** The same "K-XXXX-XXXX" key ID CueDeck shows (src/shared/license.ts keyIdFrom): SHA-256 of the public key's SPKI DER. */
+/** The same "K-XXXX-XXXX" key ID LeurCast shows (src/shared/license.ts keyIdFrom): SHA-256 of the public key's SPKI DER. */
 export function keyIdOf(publicKey) {
   const key = publicKey instanceof KeyObject && publicKey.type === 'public' ? publicKey : createPublicKey(publicKey)
   const der = key.export({ type: 'spki', format: 'der' })
@@ -36,14 +36,14 @@ const saveLedger = (dir, l) => { mkdirSync(dir, { recursive: true }); writeFileS
 export const packageMajor = () => { try { return parseInt(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version.split('.')[0], 10) || 0 } catch { return 0 } }
 export const newLid = () => { const a = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; const r = randomBytes(8); let s = 'L-'; for (let i = 0; i < 8; i++) s += a[r[i] % 31] + (i === 3 ? '-' : ''); return s }
 
-/** The public key built into CueDeck (from src/main/licenseKey.ts, or another copy of that file), or null when it cannot be read. */
+/** The public key built into LeurCast (from src/main/licenseKey.ts, or another copy of that file), or null when it cannot be read. */
 export function appPublicPem(file = APP_KEY_FILE) {
   if (!existsSync(file)) return null
   const m = /`(-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\n?)`/.exec(readFileSync(file, 'utf8'))
   return m ? m[1] : null
 }
 
-/** Whether the folder has a private key, and whether it matches the key built into CueDeck. */
+/** Whether the folder has a private key, and whether it matches the key built into LeurCast. */
 export function keyStatus(dir, appPem = appPublicPem()) {
   const f = paths(dir).key
   if (!existsSync(f)) return { hasKey: false, matchesApp: null, file: f, keyId: null, appKeyId: appPem ? keyIdOf(appPem) : null }
@@ -130,7 +130,7 @@ export function release(dir, code) {
   return { lid: r.lid, device: r.device, inUse, seats: rec.seats, summary: `Released ${r.device} from ${r.lid}. ${inUse} of ${rec.seats} seat(s) in use.` }
 }
 
-/** What a licence says, and whether it was signed with the key built into CueDeck. */
+/** What a licence says, and whether it was signed with the key built into LeurCast. */
 export function check(raw, appPem = appPublicPem()) {
   const m = /CDLIC1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{86})/.exec(String(raw ?? '').replace(/\s+/g, ''))
   if (!m) fail('No licence found (it starts with CDLIC1.)')

@@ -51,7 +51,7 @@ describe('reading Planning Center', () => {
     expect(nextPage({ links: { next: 'https://user:pw@api.planningcenteronline.com/x' } })).toBeNull()
     expect(nextPage({})).toBeNull()
   })
-  it('turns its section names into headings CueDeck knows', () => {
+  it('turns its section names into headings LeurCast knows', () => {
     expect(pcoLyrics(LYRICS)).toBe('[Verse 1]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n\n[Chorus]\nMy chains are gone\nI\'ve been set free\n\n[Misc 1]\nOh oh oh')
   })
   it('accepts only plausible tokens', () => {

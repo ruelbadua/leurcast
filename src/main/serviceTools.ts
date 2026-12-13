@@ -23,7 +23,7 @@ export function trackSession(settings: SettingsStore): RecoveryOffer | null {
   const offer = recoveryOffer(settings.getInternal('session.lastLive'), settings.getInternal('session.cleanExit'), Date.now())
   settings.setInternal('session.cleanExit', false)
   app.on('will-quit', () => { try { settings.setInternal('session.cleanExit', true) } catch { /* closing anyway */ } })
-  if (offer) log('warn', `CueDeck did not close normally last time; offering to restore "${offer.title}"`)
+  if (offer) log('warn', `LeurCast did not close normally last time; offering to restore "${offer.title}"`)
   return offer
 }
 
@@ -172,7 +172,7 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
   }
   ipcMain.handle('diagnostics:get', (e) => { operatorOnly(e); return diagnostics() })
   ipcMain.handle('diagnostics:copy', async (e) => { operatorOnly(e); clipboard.writeText(await diagnostics()) })
-  // Round 52: errors in CueDeck's own windows are written to the log (rate-limited, one tidy line each).
+  // Round 52: errors in LeurCast's own windows are written to the log (rate-limited, one tidy line each).
   const reports = new ReportLimiter()
   ipcMain.on('diagnostics:report', (e, raw: unknown) => {
     const w: ErrorWindow | null = windows.isOperator(e.sender) ? 'operator' : windows.isAudience(e.sender) ? 'audience'

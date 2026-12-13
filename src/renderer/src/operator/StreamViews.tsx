@@ -122,7 +122,7 @@ function RecordCard() {
         <div className="col-span-4 flex flex-col gap-1 text-xs text-muted">
           <span>Save to</span>
           <div className="flex items-center gap-2">
-            <code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1.5 text-ink" title={rec.folder || defaultFolder}>{rec.folder || defaultFolder || 'Videos / CueDeck Recordings'}</code>
+            <code className="min-w-0 flex-1 truncate rounded-sm bg-base px-2 py-1.5 text-ink" title={rec.folder || defaultFolder}>{rec.folder || defaultFolder || 'Videos / LeurCast Recordings'}</code>
             <button className={btn} onClick={() => { void chooseRecordFolder().then((f) => { if (f) update({ folder: f }) }) }}>Choose folder…</button>
             {rec.folder && <button className={btn} onClick={() => update({ folder: '' })}>Use default</button>}
           </div>
@@ -193,7 +193,7 @@ function StreamStatusCard({ st }: { st: StreamSettings }) {
       {health && health.level !== 'good' && <p className={`rounded-lg px-3 py-2 text-xs ${health.level === 'bad' ? 'bg-live/10 text-live' : 'bg-warn/10 text-warn'}`}><AlertTriangle size={13} className="mr-1 inline" aria-hidden />{health.text}</p>}
       {health?.level === 'good' && <p className="text-xs text-ok"><CheckCircle2 size={13} className="mr-1 inline" aria-hidden />Healthy: the picture and sound are going out at full speed.</p>}
       {stream.state === 'reconnecting' && (
-        <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">{stream.message} CueDeck keeps trying by itself for about ten minutes; you do not need to press anything. Viewers see the stream pause and then carry on.</p>
+        <p className="rounded-lg bg-warn/10 px-3 py-2 text-xs text-warn">{stream.message} LeurCast keeps trying by itself for about ten minutes; you do not need to press anything. Viewers see the stream pause and then carry on.</p>
       )}
       {stream.state === 'live' && stream.recovered && (
         <p className="text-xs text-muted">The connection dropped {stream.recovered.times === 1 ? 'once' : `${stream.recovered.times} times`} and came back by itself (last at {new Date(stream.recovered.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}: {stream.recovered.message.replace(/\.$/, '').toLowerCase()}).</p>
@@ -294,7 +294,7 @@ export function StreamTab() {
             <button className={btn} disabled={key === ''} onClick={() => { const k = key.trim(); if (!isValidStreamKey(k)) { setNotice('A stream key cannot contain spaces or quotes.'); return } void setStreamKey(k); setKey('') }}>Save key</button>
             {keyInfo.hasKey && <button className={btn} onClick={() => void setStreamKey(null)}>Remove</button>}
           </div>
-          <p>{keyInfo.hasKey ? (keyInfo.persistent ? 'The key is stored encrypted on this computer and is never shown again.' : 'This computer cannot protect the key, so it is kept only until you close CueDeck.') : 'Anyone with the key can stream to your channel, so keep it private.'}</p>
+          <p>{keyInfo.hasKey ? (keyInfo.persistent ? 'The key is stored encrypted on this computer and is never shown again.' : 'This computer cannot protect the key, so it is kept only until you close LeurCast.') : 'Anyone with the key can stream to your channel, so keep it private.'}</p>
         </div>
       </fieldset>
 
@@ -356,7 +356,7 @@ export function StreamTab() {
             <div className="col-span-4 flex flex-col gap-1">
               <span>Encoder program (ffmpeg)</span>
               <p className={ffmpeg?.found === false ? 'text-warn' : ''}>
-                {ffmpeg === null ? 'Looking for ffmpeg…' : ffmpeg.found ? `Found: ${ffmpeg.path}` : 'ffmpeg was not found. Streaming needs it: download a Windows build of ffmpeg (version 4.4 or newer), then put ffmpeg.exe next to CueDeck or enter its full path below.'}
+                {ffmpeg === null ? 'Looking for ffmpeg…' : ffmpeg.found ? `Found: ${ffmpeg.path}` : 'ffmpeg was not found. Streaming needs it: download a Windows build of ffmpeg (version 4.4 or newer), then put ffmpeg.exe next to LeurCast or enter its full path below.'}
               </p>
               <DraftInput label="ffmpeg location" value={st.ffmpegPath} placeholder="Leave empty to find it automatically" onCommit={(v) => update({ ffmpegPath: v.trim() })} />
             </div>
@@ -369,7 +369,7 @@ export function StreamTab() {
       <ViewerChatSettingsBox />
       <RecordCard />
       <SystemCheck />
-      <p className="text-xs text-muted">Test with a private stream first. CueDeck keeps the computer awake while live.</p>
+      <p className="text-xs text-muted">Test with a private stream first. LeurCast keeps the computer awake while live.</p>
     </div>
   )
 }
@@ -391,7 +391,7 @@ function StreamScheduleBox() {
   return (
     <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Stream schedule">
       <legend className="px-1 text-xs text-muted">Start streaming by itself</legend>
-      <p className="text-xs text-muted">CueDeck must be open (it can be minimised). {next ? <b className="text-ink">Next: “{next.schedule.name}” {new Date(next.at).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}{inMin < 120 ? ` (in ${inMin} min)` : ''}.</b> : 'Nothing is scheduled.'}</p>
+      <p className="text-xs text-muted">LeurCast must be open (it can be minimised). {next ? <b className="text-ink">Next: “{next.schedule.name}” {new Date(next.at).toLocaleString([], { weekday: 'long', hour: 'numeric', minute: '2-digit' })}{inMin < 120 ? ` (in ${inMin} min)` : ''}.</b> : 'Nothing is scheduled.'}</p>
       {list.map((s) => (
         <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-raised/40 p-2 text-xs text-muted">
           <input type="checkbox" aria-label={`Use ${s.name}`} checked={s.enabled} onChange={(e) => patch(s.id, { enabled: e.target.checked })} />
@@ -481,7 +481,7 @@ function ViewerChatSettingsBox() {
       </div>
       <div className="flex flex-col gap-1 border-t border-line pt-2 text-xs text-muted" data-facebook-chat>
         <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={vc.facebook === true} onChange={(e) => update({ facebook: e.target.checked })} aria-label="Read the Facebook Page’s live comments" /> Facebook Page live comments</label>
-        <span>A <b className="text-ink">Page access token</b> with the pages_read_engagement and pages_read_user_content permissions (Meta for Developers → Graph API Explorer → your Page). CueDeck finds the Page’s live video by itself.</span>
+        <span>A <b className="text-ink">Page access token</b> with the pages_read_engagement and pages_read_user_content permissions (Meta for Developers → Graph API Explorer → your Page). LeurCast finds the Page’s live video by itself.</span>
         <div className="flex items-center gap-2">
           <input type="password" aria-label="Facebook Page access token" autoComplete="off" spellCheck={false} value={fbToken} placeholder={fbInfo.hasKey ? '••••••••  (a token is saved)' : 'Paste the Page access token'} className={`${field} min-w-0 flex-1`} onChange={(e) => setFbToken(e.target.value)} />
           <button className={btn} disabled={!fbToken.trim() || fbBusy} onClick={() => void saveFb(fbToken.trim())}>{fbBusy ? 'Checking…' : 'Save token'}</button>
@@ -618,8 +618,8 @@ function adapterNote(info: NetworkInfo, url: string): string | undefined {
 
 /**
  * Round 85: Windows Firewall. On another computer the Wi-Fi is often a "public" network, and the question Windows asked the first
- * time allowed CueDeck on private networks only (or was closed, which blocks it): phones then cannot connect at all. This reads
- * CueDeck's firewall rules and fixes them with one click. Shows nothing away from Windows.
+ * time allowed LeurCast on private networks only (or was closed, which blocks it): phones then cannot connect at all. This reads
+ * LeurCast's firewall rules and fixes them with one click. Shows nothing away from Windows.
  */
 export function FirewallCheck({ onFixed }: { onFixed?: () => void } = {}) {
   const [r, setR] = useState<FirewallReport | null>(null)
@@ -640,7 +640,7 @@ export function FirewallCheck({ onFixed }: { onFixed?: () => void } = {}) {
         {bad && <button className={btn} disabled={busy} onClick={() => void allow()} data-allow-firewall>{busy ? 'Waiting for Windows…' : 'Let phones through Windows Firewall'}</button>}
         <button className={btn} disabled={busy} onClick={() => check(true)}><RefreshCw size={14} aria-hidden /> Check again</button>
       </div>
-      {bad && <p className="text-muted">Windows asks for an administrator’s permission once. Another firewall or antivirus program (Norton, McAfee, Kaspersky…) has its own settings and must allow CueDeck there.</p>}
+      {bad && <p className="text-muted">Windows asks for an administrator’s permission once. Another firewall or antivirus program (Norton, McAfee, Kaspersky…) has its own settings and must allow LeurCast there.</p>}
       {msg && <p role="status" className="text-ink">{msg}</p>}
     </div>
   )
@@ -738,7 +738,7 @@ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; s
       {info.lyricsUrls.map((u) => <CopyRow key={u} label="Lyrics only" url={u} />)}
       {app === 'obs' ? (
         <ol className="list-decimal pl-5 text-xs text-muted">
-          <li>Quickest: turn on <b className="text-ink">OBS control</b> below and press <b className="text-ink">Add CueDeck to this scene</b>.</li>
+          <li>Quickest: turn on <b className="text-ink">OBS control</b> below and press <b className="text-ink">Add LeurCast to this scene</b>.</li>
           <li>By hand: in OBS, under Sources, add a <b className="text-ink">Browser</b> source and paste an address.</li>
           <li>Set its width and height to {size} to match the output.</li>
           <li><b className="text-ink">Full output</b> is the same picture as the audience screen. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
@@ -746,7 +746,7 @@ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; s
         </ol>
       ) : (
         <ol className="list-decimal pl-5 text-xs text-muted">
-          <li>Quickest: turn on <b className="text-ink">vMix control</b> below and press <b className="text-ink">Add CueDeck to vMix</b>.</li>
+          <li>Quickest: turn on <b className="text-ink">vMix control</b> below and press <b className="text-ink">Add LeurCast to vMix</b>.</li>
           <li>By hand: in vMix choose <b className="text-ink">Add Input › Web Browser</b>, paste an address and set the size to {size}.</li>
           <li>For words over the camera use <b className="text-ink">Lyrics only</b> on an overlay channel (the see-through background keys by itself).</li>
           <li>Web Browser inputs carry no sound here. Bring the room sound into vMix from your mixer.</li>
@@ -794,8 +794,8 @@ function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void
           <details className="text-xs text-muted">
             <summary className="cursor-pointer text-ink">How to set up a button</summary>
             <ol className="mt-1 list-decimal pl-5">
-              <li>In Companion add the <b className="text-ink">CueDeck</b> connection (from <code>tools/companion-module</code>; buttons light up as things change), or a <b className="text-ink">Generic HTTP</b> connection, or a Stream Deck “Website”/“API request” action.</li>
-              <li>Send the key in the header <code>Authorization: Bearer &lt;key&gt;</code> (or <code>X-CueDeck-Key</code>). A device that can only open a link may add <code>?key=&lt;key&gt;</code> instead.</li>
+              <li>In Companion add the <b className="text-ink">LeurCast</b> connection (from <code>tools/companion-module</code>; buttons light up as things change), or a <b className="text-ink">Generic HTTP</b> connection, or a Stream Deck “Website”/“API request” action.</li>
+              <li>Send the key in the header <code>Authorization: Bearer &lt;key&gt;</code> (or <code>X-LeurCast-Key</code>). A device that can only open a link may add <code>?key=&lt;key&gt;</code> instead.</li>
               <li>Point a button at one of these addresses after <code>{base ?? 'http://<this computer>:<port>/api/v1/'}</code>:</li>
             </ol>
             <table className="mt-1 w-full">
@@ -813,7 +813,7 @@ function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void
 
 const MIX_ROWS: { id: MixSource; label: string; hint: string; Icon: typeof Mic }[] = [
   { id: 'mic', label: 'Sound desk / microphone', hint: 'The audio input above. Changing it while live restarts the encoder (about a second; viewers stay connected).', Icon: Mic },
-  { id: 'video', label: 'Video sound', hint: 'Videos played in CueDeck, straight into the stream.', Icon: Film },
+  { id: 'video', label: 'Video sound', hint: 'Videos played in LeurCast, straight into the stream.', Icon: Film },
   { id: 'music', label: 'Background music', hint: 'The audio playlist and audio files from the media bar. Off by default: check that your licence covers streaming recorded music.', Icon: Music },
   { id: 'camera', label: 'Camera sound', hint: 'The microphone built into the camera on the stream (found by itself), heard while the camera is shown. Off by default: the sound desk usually sounds better.', Icon: Video }
 ]

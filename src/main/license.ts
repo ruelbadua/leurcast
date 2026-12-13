@@ -13,7 +13,7 @@ import { log } from './log'
  * Paid features are checked here, in the main process, when they start (requireFeature), not only in the interface.
  */
 
-/** True when the signature over `signed` is CueDeck's (Ed25519). */
+/** True when the signature over `signed` is LeurCast's (Ed25519). */
 export function signatureValid(signed: Uint8Array, signature: Uint8Array, publicKeyPem: string = LICENSE_PUBLIC_KEY): boolean {
   try { return verify(null, signed, createPublicKey(publicKeyPem), signature) } catch { return false }
 }
@@ -25,7 +25,7 @@ export function keyIdOf(publicKeyPem: string = LICENSE_PUBLIC_KEY): string {
 }
 export const KEY_ID = keyIdOf()
 
-/** The operating system's own id for this computer (stays the same across CueDeck reinstalls). */
+/** The operating system's own id for this computer (stays the same across LeurCast reinstalls). */
 export function machineId(store: string): string {
   try {
     if (process.platform === 'win32') {
@@ -38,7 +38,7 @@ export function machineId(store: string): string {
       for (const f of ['/etc/machine-id', '/var/lib/dbus/machine-id']) if (existsSync(f)) { const v = readFileSync(f, 'utf8').trim(); if (v) return v }
     }
   } catch (e) { log('warn', `licence: no machine id from the system (${(e as Error).message}); using a stored one`) }
-  // Fallback: an id kept with CueDeck's data (a reinstall of the system gives a new Hardware ID).
+  // Fallback: an id kept with LeurCast's data (a reinstall of the system gives a new Hardware ID).
   const f = join(store, 'device-id')
   try { if (existsSync(f)) return readFileSync(f, 'utf8').trim() } catch { /* new below */ }
   const id = randomUUID(); try { writeFileSync(f, id) } catch { /* in memory only */ }
@@ -101,7 +101,7 @@ export class LicenseManager {
   /** Re-reads the licence file and works out what is unlocked now. */
   refresh(now = Date.now()): LicenseState {
     if (now > this.kept.lastSeen) this.kept.lastSeen = now
-    else if (now < this.kept.lastSeen - CLOCK_SLACK_MS) log('warn', 'licence: the computer clock is behind the last time CueDeck saw; using that time')
+    else if (now < this.kept.lastSeen - CLOCK_SLACK_MS) log('warn', 'licence: the computer clock is behind the last time LeurCast saw; using that time')
     this.writeKept()
     let text = ''
     try { if (existsSync(this.licenseFile) && statSync(this.licenseFile).size < 8192) text = readFileSync(this.licenseFile, 'utf8') } catch { text = '' }
@@ -127,12 +127,12 @@ export class LicenseManager {
   /** Installs a licence (pasted text or a file's contents) after checking it. Nothing changes when it is refused. */
   install(text: string, now = Date.now()): LicenseState {
     const split = splitLicense(String(text ?? '').slice(0, 8192))
-    if (!split) throw new Error('That is not a CueDeck licence. Paste the whole text that starts with CDLIC1, or choose the .cdlic file.')
+    if (!split) throw new Error('That is not a LeurCast licence. Paste the whole text that starts with CDLIC1, or choose the .cdlic file.')
     if (!signatureValid(split.signed, split.signature)) {
       const kid = split.payload.kid
       throw new Error(kid && kid !== KEY_ID
-        ? `This licence was made with signing key ${kid}, but this copy of CueDeck accepts licences from key ${KEY_ID}. Ask for a licence made with key ${KEY_ID}.`
-        : `This licence is not genuine (its signature does not match key ${KEY_ID}, the one this copy of CueDeck accepts). Ask for a new one.`)
+        ? `This licence was made with signing key ${kid}, but this copy of LeurCast accepts licences from key ${KEY_ID}. Ask for a licence made with key ${KEY_ID}.`
+        : `This licence is not genuine (its signature does not match key ${KEY_ID}, the one this copy of LeurCast accepts). Ask for a new one.`)
     }
     if (split.payload.device !== this.device) throw new Error(`This licence is for another computer (Hardware ID ${split.payload.device}). This computer is ${this.device}.`)
     const check = evaluate({ device: this.device, appVersion: app.getVersion(), now, lastSeen: this.kept.lastSeen, trialStartedAt: null, license: split.payload, signatureOk: true })
@@ -147,7 +147,7 @@ export class LicenseManager {
    * Hardware ID; the licence that comes back is checked exactly like a pasted one before it is installed.
    */
   async activateOnline(key: string): Promise<LicenseState> {
-    if (!this.server) throw new Error('This copy of CueDeck has no licence server. Use the request code instead.')
+    if (!this.server) throw new Error('This copy of LeurCast has no licence server. Use the request code instead.')
     const k = normaliseActivationKey(String(key ?? '').slice(0, 80))
     if (!isActivationKey(k)) throw new Error('That is not an activation key. It looks like CDKEY-XXXXX-XXXXX-XXXXX-XXXXX.')
     let r: Awaited<ReturnType<Poster>>
@@ -191,10 +191,10 @@ export function registerLicense(lm: LicenseManager, isOperator: (e: Electron.Ipc
   ipcMain.handle('license:openFile', async (e) => {
     guard(e)
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
-    const r = await (win ? dialog.showOpenDialog(win, { title: 'Choose the CueDeck licence file', properties: ['openFile'], filters: [{ name: 'CueDeck licence', extensions: ['cdlic', 'txt'] }] })
+    const r = await (win ? dialog.showOpenDialog(win, { title: 'Choose the LeurCast licence file', properties: ['openFile'], filters: [{ name: 'LeurCast licence', extensions: ['cdlic', 'txt'] }] })
       : dialog.showOpenDialog({ properties: ['openFile'] }))
     if (r.canceled || !r.filePaths[0]) return null
-    if (statSync(r.filePaths[0]).size > 8192) throw new Error('That file is too big to be a CueDeck licence.')
+    if (statSync(r.filePaths[0]).size > 8192) throw new Error('That file is too big to be a LeurCast licence.')
     return lm.install(readFileSync(r.filePaths[0], 'utf8'))
   })
   ipcMain.handle('license:remove', (e) => { guard(e); return lm.remove() })

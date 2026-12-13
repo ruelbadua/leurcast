@@ -24,8 +24,8 @@ export interface AppearanceDef {
 }
 
 export const APPEARANCES: readonly AppearanceDef[] = [
-  // The CueDeck brand kit: App Night #0f141c behind everything, Mist #a9bbd0 for secondary text.
-  { id: 'night', name: 'CueDeck Night', blurb: 'The CueDeck look: App Night navy with Mist text. The default.', dark: true,
+  // The LeurCast brand kit: App Night #0f141c behind everything, Mist #a9bbd0 for secondary text.
+  { id: 'night', name: 'LeurCast Night', blurb: 'The LeurCast look: App Night navy with Mist text. The default.', dark: true,
     base: [15, 20, 28], panel: [21, 28, 39], raised: [30, 39, 54], line: [45, 58, 78], ink: [236, 241, 247], muted: [169, 187, 208],
     live: [255, 92, 92], ok: [62, 207, 142], warn: [240, 138, 75] },
   { id: 'graphite', name: 'Graphite', blurb: 'Neutral charcoal with soft edges.', dark: true,
@@ -65,7 +65,7 @@ export interface AccentThemeDef {
 }
 
 export const ACCENT_THEMES: readonly AccentThemeDef[] = [
-  { id: 'cuedeck', blurb: 'The CueDeck brand: Cue Blue, with the Sky to Deep Blue gradient on the main buttons, and icons coloured by what they do.', name: 'CueDeck Blue', color: '#1e88d9', stops: ['#3aa0ee', '#1768b4'], iconMode: 'function' },
+  { id: 'cuedeck', blurb: 'The LeurCast brand: Cast Blue, with the Sky to Deep Blue gradient on the main buttons, and icons coloured by what they do.', name: 'LeurCast Blue', color: '#1e88d9', stops: ['#3aa0ee', '#1768b4'], iconMode: 'function' },
   { id: 'emerald', blurb: "The original focused green accent.", name: 'Studio Emerald', color: '#19c98a' },
   { id: 'midnight-blue', blurb: "Cool blue accents for a modern control room.", name: 'Midnight Blue', color: '#4f7cff' },
   { id: 'amber', blurb: "Soft gold accents with a warm worship feel.", name: 'Warm Amber', color: '#f5a524' },
@@ -184,8 +184,8 @@ export function iconPalette(appearance: AppearanceId): Record<IconHue, RGB> {
 export const iconModeOf = (look: Look): 'accent' | 'function' => (ACCENT_THEMES.find((a) => a.id === look.accentTheme)?.iconMode ?? 'accent')
 
 /** Every CSS variable for a window style + accent, ready to put on an element's style (the window itself, or a preview card). */
-/** The CueDeck wordmark's colours, as in its two lockups: dark words on a light background, light words on a dark one. */
-export const BRAND_WORD_COLORS = { light: { cue: '#0f141c', deck: '#1e88d9' }, dark: { cue: '#ffffff', deck: '#a9bbd0' } } as const
+/** The LeurCast logo's colours, as in its two horizontal logos: a blue mark with dark words on a light background, a white mark with light words on a dark one. */
+export const BRAND_WORD_COLORS = { light: { mark: '#1e88d9', leur: '#0f141c', cast: '#1e88d9' }, dark: { mark: '#ffffff', leur: '#ffffff', cast: '#a9bbd0' } } as const
 
 export function styleVars(look: Look): Record<string, string> {
   const a = appearanceOf(look.appearance)
@@ -196,7 +196,7 @@ export function styleVars(look: Look): Record<string, string> {
     '--accent-rgb': triple(acc.color), '--on-accent-rgb': triple(acc.onAccent),
     '--accent-fill': acc.stops ? `linear-gradient(135deg, ${acc.stops.map((s) => `rgb(${triple(s)})`).join(', ')})` : 'none',
     ...Object.fromEntries(Object.entries(iconPalette(look.appearance)).map(([h, c]) => [`--ic-${h}`, `rgb(${triple(c)})`])),
-    '--brand-cue': BRAND_WORD_COLORS[a.dark ? 'dark' : 'light'].cue, '--brand-deck': BRAND_WORD_COLORS[a.dark ? 'dark' : 'light'].deck,
+    '--brand-mark': BRAND_WORD_COLORS[a.dark ? 'dark' : 'light'].mark, '--brand-leur': BRAND_WORD_COLORS[a.dark ? 'dark' : 'light'].leur, '--brand-cast': BRAND_WORD_COLORS[a.dark ? 'dark' : 'light'].cast,
     'color-scheme': a.dark ? 'dark' : 'light'
   }
 }

@@ -175,7 +175,7 @@ export function facebookError(status: number, json: unknown): string {
   const code = typeof e?.code === 'number' ? e.code : 0
   if (code === 190 || status === 401) return 'Facebook did not accept the Page access token, or it has expired. Make a new one and save it again.'
   if (code === 10 || code === 200 || (code >= 200 && code < 300)) return 'The token cannot read this Page’s live comments. It needs the pages_read_engagement and pages_read_user_content permissions.'
-  if (code === 4 || code === 17 || code === 32 || code === 613) return 'Facebook asks CueDeck to slow down. The comments come back in a minute.'
+  if (code === 4 || code === 17 || code === 32 || code === 613) return 'Facebook asks LeurCast to slow down. The comments come back in a minute.'
   if (code === 100) return 'Facebook did not recognise the request. Check that the token is for a Page, not for a person.'
   return `Facebook answered ${status}${typeof e?.message === 'string' ? ` (${clip(e.message, 120)})` : ''}.`
 }
@@ -205,6 +205,6 @@ export function readTwitchViewers(json: unknown): number | null {
 export function twitchError(status: number, json: unknown): string {
   const m = (json as { message?: unknown } | null)?.message
   if (status === 400 || status === 401 || status === 403) return 'Twitch did not accept the Client ID and Secret. Check them in the Twitch developer console.'
-  if (status === 429) return 'Twitch asks CueDeck to slow down. The viewer count comes back by itself.'
+  if (status === 429) return 'Twitch asks LeurCast to slow down. The viewer count comes back by itself.'
   return `Twitch answered with an error (${status}${typeof m === 'string' ? `: ${m.slice(0, 120)}` : ''}).`
 }

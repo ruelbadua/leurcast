@@ -27,7 +27,7 @@ async function throttle(listen: number, target: number, bytesPerSec: number): Pr
 
 type Run = { states: string[]; warnings: string[]; spawned: string[]; maxDropped: number; liveSec: number; stateBeforeStop: string }
 
-/** Streams at 3 Mbit/s through a 1 Mbit/s proxy for `ms` (or until `until`), with a 440 Hz tone as CueDeck's own sound. */
+/** Streams at 3 Mbit/s through a 1 Mbit/s proxy for `ms` (or until `until`), with a 440 Hz tone as LeurCast's own sound. */
 async function slowStream(port: number, proxyPort: number, dynamicBitrate: boolean, ms: number, until?: (r: Run) => boolean): Promise<Run> {
   const proxy = await throttle(proxyPort, port, 125_000)
   const r: Run = { states: [], warnings: [], spawned: [], maxDropped: 0, liveSec: 0, stateBeforeStop: '' }
@@ -60,7 +60,7 @@ async function slowStream(port: number, proxyPort: number, dynamicBitrate: boole
 const listen = (port: number, file: string): ChildProcess => spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-listen', '1', '-i', `rtmp://127.0.0.1:${port}/live/K`, '-c', 'copy', '-f', 'flv', file], { stdio: 'ignore' })
 
 describe.skipIf(!HAS)('a slow upload, like OBS handles it', () => {
-  it('as OBS by default: one connection throughout, video frames skipped, the sound (CueDeck’s own included) intact', async () => {
+  it('as OBS by default: one connection throughout, video frames skipped, the sound (LeurCast’s own included) intact', async () => {
     const port = 21000 + Math.floor(Math.random() * 400), proxyPort = port + 500
     const out = join(dir, 'slow.flv')
     const listener = listen(port, out)

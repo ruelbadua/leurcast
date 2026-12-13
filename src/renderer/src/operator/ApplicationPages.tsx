@@ -41,7 +41,7 @@ export function ApplicationPage() {
   const act = (p: Promise<unknown> | undefined) => { void p?.catch((e: Error) => setNotice(e.message)) }
   const bar = (n: number) => (storage && storage.total ? `${Math.max(2, (n / storage.total) * 100)}%` : '0%')
   return (
-    <Page title="Application" blurb="About this copy of CueDeck: version, updates, storage and support.">
+    <Page title="Application" blurb="About this copy of LeurCast: version, updates, storage and support.">
       <Card>
         <div className="flex flex-wrap items-center gap-4">
           <BrandLockup height={40} />
@@ -67,7 +67,7 @@ export function ApplicationPage() {
       <UpdatesCard />
 
       <Card title="Storage">
-        <Row label={`CueDeck uses ${storage ? formatBytes(storage.total) : '…'}`} hint={info?.dataFolder}>
+        <Row label={`LeurCast uses ${storage ? formatBytes(storage.total) : '…'}`} hint={info?.dataFolder}>
           <button className={btn} onClick={() => act(window.api.about?.openDataFolder())}><FolderOpen size={14} aria-hidden /> Open folder</button>
         </Row>
         {storage && (
@@ -86,7 +86,7 @@ export function ApplicationPage() {
       </Card>
 
       <Card title="Diagnostics">
-        <Row label="Diagnostic log" hint="What CueDeck did and any errors. Kept to 5 MB, never contains keys.">
+        <Row label="Diagnostic log" hint="What LeurCast did and any errors. Kept to 5 MB, never contains keys.">
           <div className="flex flex-wrap justify-end gap-2">
             <button className={btn} onClick={() => act(window.api.about?.openLog())}><ScrollText size={14} aria-hidden /> Open log</button>
             <button className={btn} onClick={() => act(window.api.diagnostics.openLogs())}><FolderOpen size={14} aria-hidden /> Log folder</button>
@@ -136,12 +136,12 @@ export function DataPage() {
     } catch (e) { setNotice((e as Error).message) } finally { setBusy(false) }
   }
   return (
-    <Page title="Backup & import" blurb="Keep a copy of everything, move CueDeck to another computer, or export and import presentations, songs and media.">
+    <Page title="Backup & import" blurb="Keep a copy of everything, move LeurCast to another computer, or export and import presentations, songs and media.">
       <Card title="Backup">
         <Row label="Back up everything" hint="Songs, presentations, themes, services, CCLI history, settings and layouts, installed Bibles and media, in one file.">
           <button className={primaryBtn} disabled={busy} onClick={() => void backupAll()}><Archive size={14} aria-hidden /> {busy ? 'Saving…' : 'Back up everything…'}</button>
         </Row>
-        <Row label="Choose what to back up, restore, or bring in songs" hint="Restoring never replaces or doubles what is already here; stream keys stay on each computer. Songs: OpenLyrics, .pro6 and .pro song files, SongSelect, CueDeck files and plain text.">
+        <Row label="Choose what to back up, restore, or bring in songs" hint="Restoring never replaces or doubles what is already here; stream keys stay on each computer. Songs: OpenLyrics, .pro6 and .pro song files, SongSelect, LeurCast files and plain text.">
           <button className={btn} onClick={() => setDialog('transfer')}><RotateCcw size={14} aria-hidden /> Backup, restore and songs…</button>
         </Row>
       </Card>
@@ -178,7 +178,7 @@ function AutoBackupCard() {
   useEffect(() => { void window.api.backup.autoCloudFolders().then(setClouds).catch(() => undefined) }, [])
   return (
     <Card title="Automatic backups">
-      <Row label="Back up by itself" hint="Songs, presentations, themes, services, CCLI history, settings and Bibles, in a backup file CueDeck writes on its own. If CueDeck was closed when one was due, it is made a few minutes after the next start.">
+      <Row label="Back up by itself" hint="Songs, presentations, themes, services, CCLI history, settings and Bibles, in a backup file LeurCast writes on its own. If LeurCast was closed when one was due, it is made a few minutes after the next start.">
         <span data-auto-backup-toggle><Toggle on={s.enabled} onChange={(v) => set({ enabled: v })} label="Automatic backups" /></span>
       </Row>
       <Row label="How often" hint="Each backup is a separate file, so an older one is there if something went wrong yesterday.">
@@ -194,7 +194,7 @@ function AutoBackupCard() {
       <Row label="Include media files" hint="Pictures, videos and sound too. The files can be very large; a backup with media waits while you stream or record.">
         <Toggle on={s.media} onChange={(v) => set({ media: v })} label="Include media files" />
       </Row>
-      <Row label="Folder" hint={st?.folder ?? (s.folder || 'CueDeck’s own Backups folder')}>
+      <Row label="Folder" hint={st?.folder ?? (s.folder || 'LeurCast’s own Backups folder')}>
         <div className="flex flex-wrap justify-end gap-2">
           <button className={btn} onClick={() => void choose()} data-auto-backup-folder><FolderOpen size={14} aria-hidden /> Choose…</button>
           {s.folder && <button className={btn} onClick={() => set({ folder: '' })}>Use the default</button>}
@@ -258,8 +258,8 @@ function StorageCleanupCard() {
   }
   return (
     <Card title="Storage cleanup">
-      <p>Removes CueDeck’s own copies of pictures and videos that nothing uses any more: not a song, a slide, a presentation, a template or theme, a service, a setting, nor the media library. A file goes only after it has stayed unused for {CLEANUP_GRACE_DAYS} days; one that is used again in that time is kept. Files in the media library are never removed, used or not.</p>
-      <Row label="Clean up by itself" hint={`Once a day while CueDeck is open.${st?.lastRunAt ? ` Last time ${when(st.lastRunAt)}${st.lastRemoved ? `: ${st.lastRemoved.count ? `${st.lastRemoved.count} removed, ${formatBytes(st.lastRemoved.bytes)} freed` : 'nothing to remove'}` : ''}.` : ''}`}>
+      <p>Removes LeurCast’s own copies of pictures and videos that nothing uses any more: not a song, a slide, a presentation, a template or theme, a service, a setting, nor the media library. A file goes only after it has stayed unused for {CLEANUP_GRACE_DAYS} days; one that is used again in that time is kept. Files in the media library are never removed, used or not.</p>
+      <Row label="Clean up by itself" hint={`Once a day while LeurCast is open.${st?.lastRunAt ? ` Last time ${when(st.lastRunAt)}${st.lastRemoved ? `: ${st.lastRemoved.count ? `${st.lastRemoved.count} removed, ${formatBytes(st.lastRemoved.bytes)} freed` : 'nothing to remove'}` : ''}.` : ''}`}>
         <span data-cleanup-toggle><Toggle on={auto} onChange={(v) => void saveSetting('storageCleanup', { auto: v })} label="Clean up by itself" /></span>
       </Row>
       {st?.usage && <UsageBar u={st.usage} />}

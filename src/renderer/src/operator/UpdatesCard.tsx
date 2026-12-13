@@ -68,13 +68,13 @@ export function UpdatesCard() {
             : <button className={secondary} disabled={busy || st.status === 'unsupported'} onClick={() => void window.api.updates.check()}><RefreshCw size={14} aria-hidden className={st.status === 'checking' ? 'animate-spin' : ''} /> Check now</button>}
         </div>
       </div>
-      <Row label="Update automatically" hint="Checks when CueDeck starts and every 6 hours, downloads in the background, and installs when you close CueDeck. It never restarts by itself during a service.">
+      <Row label="Update automatically" hint="Checks when LeurCast starts and every 6 hours, downloads in the background, and installs when you close LeurCast. It never restarts by itself during a service.">
         <Toggle on={u.auto} label="Update automatically" onChange={(v) => void saveSetting('updates', { ...u, auto: v })} />
       </Row>
       <Row label="Test versions" hint="Also take pre-releases (for trying new features before a service).">
         <Toggle on={u.prerelease} label="Take test versions" onChange={(v) => void saveSetting('updates', { ...u, prerelease: v })} />
       </Row>
-      <Row label="GitHub repository" hint={`Where the releases are published, as owner/name or its github.com address. Leave empty for the official CueDeck releases (${UPDATE_REPO}).`}>
+      <Row label="GitHub repository" hint={`Where the releases are published, as owner/name or its github.com address. Leave empty for the official LeurCast releases (${UPDATE_REPO}).`}>
         <div className="flex items-center gap-1.5">
           <input aria-label="Update repository" placeholder={UPDATE_REPO} spellCheck={false} value={repo} onChange={(e) => setRepo(e.target.value)} className={`${field} w-56 ${parsed === null ? 'border-live' : ''}`}
             onKeyDown={(e) => { if (e.key === 'Enter' && parsed !== null) void saveSetting('updates', { ...u, repo: parsed }) }} />
@@ -86,7 +86,7 @@ export function UpdatesCard() {
   )
 }
 
-/** Tells the operator once when an update has been downloaded (it installs when CueDeck closes). */
+/** Tells the operator once when an update has been downloaded (it installs when LeurCast closes). */
 export function UpdateNotice() {
   const st = useUpdates()
   const [told, setTold] = useState<string | null>(null)
@@ -94,7 +94,7 @@ export function UpdateNotice() {
     if (st.status === 'ready' && installWhenReady) { installWhenReady = false; void installNow(); return }
     if (st.status === 'ready' && st.version && told !== st.version) {
       setTold(st.version)
-      useOperator.getState().showInfo(`CueDeck ${st.version} is ready. It installs when you close the app (or Settings › Application › Updates › Restart and update).`)
+      useOperator.getState().showInfo(`LeurCast ${st.version} is ready. It installs when you close the app (or Settings › Application › Updates › Restart and update).`)
     }
   }, [st.status, st.version, told])
   return null

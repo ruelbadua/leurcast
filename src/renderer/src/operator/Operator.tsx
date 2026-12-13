@@ -337,10 +337,10 @@ export function Operator() {
   useAppMessages()
   useAutoAdvance()
   useEffect(() => {
-    // Closing CueDeck asks in the app's own dialog (main falls back to the system one only if this window cannot answer).
+    // Closing LeurCast asks in the app's own dialog (main falls back to the system one only if this window cannot answer).
     return window.api.quit?.onAsk((detail) => {
       window.api.quit.shown()
-      void confirmAsk(detail, { title: 'Quit CueDeck?', ok: 'Quit CueDeck', cancel: 'Cancel' }).then((yes) => window.api.quit.answer(yes))
+      void confirmAsk(detail, { title: 'Quit LeurCast?', ok: 'Quit LeurCast', cancel: 'Cancel' }).then((yes) => window.api.quit.answer(yes))
     })
   }, [])
   useEffect(() => {

@@ -1,5 +1,5 @@
 /**
- * CueDeck's own sound for the stream (the videos it plays), kept to a steady real-time clock. The page that draws the stream
+ * LeurCast's own sound for the stream (the videos it plays), kept to a steady real-time clock. The page that draws the stream
  * sends its sound in bursts; the encoder needs exactly 48,000 stereo samples a second, every second, or the picture waits for
  * the sound. So the pump gives out sound at wall-clock pace: what arrived, then silence when nothing did, and it throws away
  * anything that piles up beyond a short buffer (so the sound never drifts behind the picture).

@@ -48,7 +48,7 @@ function UpdateLink() {
   if (st.status !== 'available' && st.status !== 'downloading' && st.status !== 'ready') return null
   const text = st.status === 'downloading' ? `Updating ${Math.round(st.percent)}%` : st.status === 'ready' ? 'Update ready' : 'Update available'
   return (
-    <button onClick={() => openSettingsAt('application', 'updates')} data-update-link title={`CueDeck ${st.version} is out. Open Settings › Application › Updates.`}
+    <button onClick={() => openSettingsAt('application', 'updates')} data-update-link title={`LeurCast ${st.version} is out. Open Settings › Application › Updates.`}
       className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-ok underline-offset-2 hover:underline">
       <Sparkles size={13} aria-hidden /> {text}
     </button>
@@ -288,7 +288,7 @@ function StreamButton({ compact = false }: { compact?: boolean }) {
     : stream.state === 'reconnecting' || stream.state === 'starting' ? 'border-warn bg-warn/15 text-warn'
       : stream.state === 'error' ? 'border-live text-live hover:bg-live/10' : 'border-line text-ink hover:border-live hover:text-live'
   const label = live ? 'Stop stream' : stream.state === 'starting' ? 'Starting…' : stream.state === 'reconnecting' ? 'Reconnecting…' : stream.state === 'stopping' ? 'Stopping…' : stream.state === 'error' ? 'Stream problem' : 'Start stream'
-  const title = live ? `Streaming for ${time}. Click to stop the stream.` : stream.state === 'error' ? `${stream.message ?? 'The stream stopped.'} Click to see why.` : stream.state === 'reconnecting' ? 'The connection dropped; CueDeck is reconnecting by itself.' : 'Start streaming (set up under Macros, audio, streaming > Streaming)'
+  const title = live ? `Streaming for ${time}. Click to stop the stream.` : stream.state === 'error' ? `${stream.message ?? 'The stream stopped.'} Click to see why.` : stream.state === 'reconnecting' ? 'The connection dropped; LeurCast is reconnecting by itself.' : 'Start streaming (set up under Macros, audio, streaming > Streaming)'
   return (
     <button data-stream-button={stream.state} aria-label={label} title={title} disabled={stream.state === 'stopping'} onClick={() => void click()}
       className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border py-1.5 text-xs font-bold tracking-wide transition-all duration-200 ${compact ? 'px-2.5' : 'px-3'} ${cls}`}>
@@ -342,8 +342,8 @@ export function TopBar() {
     <header ref={bar} className="col-span-full flex min-w-0 items-center gap-3 border-b border-line bg-panel px-4">
       <div data-fit="left" className="flex min-w-0 flex-1 items-center gap-3">
         <div className="flex shrink-0 items-center gap-2.5">
-          {/* The CueDeck logo at its full size, with the version beside it on the same line (the church's name is in the tooltip). */}
-          <span className="flex items-center gap-2 leading-none" title={`CueDeck ${versionLabel(appInfo?.version ?? '')}${settings.churchName ? ` · ${settings.churchName}` : ''}`} data-brand>
+          {/* The LeurCast logo at its full size, with the version beside it on the same line (the church's name is in the tooltip). */}
+          <span className="flex items-center gap-2 leading-none" title={`LeurCast ${versionLabel(appInfo?.version ?? '')}${settings.churchName ? ` · ${settings.churchName}` : ''}`} data-brand>
             {fit >= 6 ? <BrandIcon size={26} /> : <BrandLockup height={26} />}
             <span className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-muted" data-version>{versionLabel(appInfo?.version ?? '')}</span>
           </span>

@@ -115,7 +115,7 @@ function open(url: string): Promise<{ ws: WebSocket; msgs: Msg[]; next: (pred: (
 describe('Round 54: live Control API on the server', () => {
   it('greets, sends the status at once, runs commands with replies, and pushes changes', async () => {
     const c = await open(`ws://127.0.0.1:${port}/api/v1/ws?key=${KEY}`)
-    expect((await c.next((m) => m.type === 'hello'))).toMatchObject({ app: 'CueDeck', api: 1 })
+    expect((await c.next((m) => m.type === 'hello'))).toMatchObject({ app: 'LeurCast', api: 1 })
     const first = await c.next((m) => m.type === 'status')
     expect(first.status?.live.current).toBe('Hello')
     expect(JSON.stringify(first)).not.toContain('private note')
@@ -158,7 +158,7 @@ describe('Round 54: live Control API on the server', () => {
 
   it('streams the status as server-sent events', async () => {
     const ctrl = new AbortController()
-    const r = await fetch(`http://127.0.0.1:${port}/api/v1/events`, { headers: { 'X-CueDeck-Key': KEY }, signal: ctrl.signal })
+    const r = await fetch(`http://127.0.0.1:${port}/api/v1/events`, { headers: { 'X-LeurCast-Key': KEY }, signal: ctrl.signal })
     expect(r.headers.get('content-type')).toContain('text/event-stream')
     const reader = r.body!.getReader()
     let text = ''
@@ -180,7 +180,7 @@ describe('Round 54: Companion module against the real server', () => {
     return { client: await import(/* @vite-ignore */ c), logic: await import(/* @vite-ignore */ l) }
   }
 
-  it('builds every action into a command CueDeck accepts', async () => {
+  it('builds every action into a command LeurCast accepts', async () => {
     const { logic } = await load()
     const o = { state: 'on', what: 'all', macro: 'm1', timer: 't 1', timerOp: 'reset', message: 'x', messageOp: 'hide', prop: 'p', propOp: 'show', layout: 'L', audioOp: 'fade-out', reference: 'John 3:16', version: 'KJV', onOff: 'stop', obsScene: 'Camera 1' }
     for (const [id, a] of Object.entries(logic.ACTIONS) as [string, { path: (o: object) => string }][]) {
@@ -193,11 +193,11 @@ describe('Round 54: Companion module against the real server', () => {
     expect(logic.checkConfig({ host: '10.0.0.5', port: 8080, key: 'x' })).toContain('key')
   })
 
-  it('connects, lights up feedback and fills variables as CueDeck changes, and runs buttons', async () => {
+  it('connects, lights up feedback and fills variables as LeurCast changes, and runs buttons', async () => {
     const { client, logic } = await load()
     const states: string[] = []
     const seen: { live: { black: boolean } }[] = []
-    const c = new client.CueDeckClient({ host: '127.0.0.1', port, key: KEY, onState: (s: string) => states.push(s), onStatus: (s: { live: { black: boolean } }) => seen.push(s) })
+    const c = new client.LeurCastClient({ host: '127.0.0.1', port, key: KEY, onState: (s: string) => states.push(s), onStatus: (s: { live: { black: boolean } }) => seen.push(s) })
     c.start()
     const until = async (f: () => boolean): Promise<void> => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 30)) ; expect(f()).toBe(true) }
     await until(() => seen.length > 0)
@@ -208,7 +208,7 @@ describe('Round 54: Companion module against the real server', () => {
     expect(await c.do(logic.ACTIONS.black.path({ state: 'toggle' }))).toEqual({ ok: true, error: undefined })
     await until(() => logic.FEEDBACKS.black.test(c.status) === true)
     expect((await c.do('macro/boom')).error).toContain('No such macro')
-    // CueDeck changes the key: the module says so instead of retrying silently.
+    // LeurCast changes the key: the module says so instead of retrying silently.
     controlKey = 'e'.repeat(32)
     await until(() => states.includes('bad-key'))
     controlKey = KEY
@@ -219,7 +219,7 @@ describe('Round 54: Companion module against the real server', () => {
   it('reports a wrong key or an unreachable computer and keeps trying', async () => {
     const { client } = await load()
     const states: [string, string?][] = []
-    const c = new client.CueDeckClient({ host: '127.0.0.1', port, key: 'f'.repeat(32), onState: (s: string, d?: string) => states.push([s, d]), onStatus: () => {} })
+    const c = new client.LeurCastClient({ host: '127.0.0.1', port, key: 'f'.repeat(32), onState: (s: string, d?: string) => states.push([s, d]), onStatus: () => {} })
     c.start()
     for (let i = 0; i < 100 && !states.some(([s]) => s === 'disconnected'); i++) await new Promise((r) => setTimeout(r, 30))
     expect(states.find(([s]) => s === 'disconnected')?.[1]).toContain('key')
@@ -246,7 +246,7 @@ vi.mock('@companion-module/base', () => {
 })
 
 describe('Round 54: the Companion module class', () => {
-  it('asks for settings, connects, defines buttons from CueDeck lists, and runs a button press', async () => {
+  it('asks for settings, connects, defines buttons from LeurCast lists, and runs a button press', async () => {
     const m = '../tools/companion-module/src/main.js'
     const Mod = (await import(/* @vite-ignore */ m)).default
     const inst = new Mod()

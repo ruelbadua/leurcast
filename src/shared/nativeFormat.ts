@@ -24,11 +24,11 @@ function readJson(text: string, expected: string): Record<string, unknown> {
   let o: unknown
   try { o = JSON.parse(text) } catch { throw new Error('This file is not valid JSON, or it is damaged.') }
   if (typeof o !== 'object' || o === null || (o as Record<string, unknown>).format !== expected) {
-    throw new Error('This is not a CueDeck file of the expected type.')
+    throw new Error('This is not a LeurCast file of the expected type.')
   }
   const v = (o as Record<string, unknown>).version
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new Error('This file has no valid version number.')
-  if (v > FORMAT_VERSION) throw new Error(`This file was made by a newer version of CueDeck (format ${v}). Update the app to open it.`)
+  if (v > FORMAT_VERSION) throw new Error(`This file was made by a newer version of LeurCast (format ${v}). Update the app to open it.`)
   return o as Record<string, unknown>
 }
 

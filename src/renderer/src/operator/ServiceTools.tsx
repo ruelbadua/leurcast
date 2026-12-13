@@ -204,7 +204,7 @@ export function RecoveryBanner() {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-preview bg-preview/10 px-4 py-2 text-sm text-ink">
       <History size={16} aria-hidden className="shrink-0 text-preview" />
-      <span className="min-w-0 flex-1">CueDeck did not close normally. At {at}, <b>{offer.title}</b> was on the audience screen. Nothing is showing now.</span>
+      <span className="min-w-0 flex-1">LeurCast did not close normally. At {at}, <b>{offer.title}</b> was on the audience screen. Nothing is showing now.</span>
       <button className="rounded-lg bg-preview px-3 py-1 text-sm font-semibold text-onaccent" onClick={() => { goLiveSlide(offer.slide); done() }}>Show it again</button>
       <button className="rounded-lg border border-line px-3 py-1 text-sm hover:border-muted" onClick={done}>Dismiss</button>
     </div>

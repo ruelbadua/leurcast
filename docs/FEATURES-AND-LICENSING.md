@@ -1,10 +1,10 @@
-# CueDeck: feature inventory, Free / Pro / Studio, and licensing
+# LeurCast: feature inventory, Free / Pro / Studio, and licensing
 
 Round 47. **The licensing system described in section 3 is built into the app.** Section 2 is the plan it enforces. Some items are marked *planned*: they are part of the offer but not in the app yet.
 
 ---
 
-## 1. Feature inventory (what CueDeck does today)
+## 1. Feature inventory (what LeurCast does today)
 
 Grouped by module, the way the operator sees them.
 
@@ -20,7 +20,7 @@ Grouped by module, the way the operator sees them.
 - Library with search, tags, CCLI number, author and copyright; Trash with Restore and **Delete permanently**.
 - Song Studio editor: sections, slides, lines per slide, arrangements, a second language, style, motion, notes, and a lyrics-text view.
 - Chords: inline [G] chords, the Chord Editor, transposing, Nashville numbers, capo, a key for today's service only, and stage chords.
-- Import: plain text, OpenLyrics, SongSelect (.usr/.txt), .pro6/.pro, CueDeck files, and duplicate detection.
+- Import: plain text, OpenLyrics, SongSelect (.usr/.txt), .pro6/.pro, LeurCast files, and duplicate detection.
 - CCLI: usage history, reports, and credit lines on slides.
 
 ### 1.3 Presentations
@@ -86,7 +86,7 @@ The principle: **a small church must be able to run a complete service on Free**
 | Countdowns | 3 designs | All countdown designs | |
 | Output | One audience screen, transitions, Black/Clear, live zoom | Second audience screen | |
 | Audio | Background music, ducking, slide music | | |
-| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles; Stream Deck through the CueDeck Companion module (Control API) | |
+| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles; Stream Deck through the LeurCast Companion module (Control API) | |
 | Automation | Hotkeys | Macros, looks (with camera layout), timeline cues, DMX stage lighting, MIDI, scheduled actions, Planning Center import | |
 | Streaming | Use external software with the browser source; viewer chat and viewer counts (YouTube, Twitch, Facebook) | | Built-in streaming: several destinations, SRT, schedule, slides over camera, sound mixer with camera sound; backup recording with the stream |
 | Cameras | Camera items, phone cameras, green screen | | PTZ camera control |
@@ -97,9 +97,9 @@ The website's version of this list is `docs/website/cuedeck-plans.{json,md,html}
 **Pricing shape**
 
 - **Prices**: Pro **$20** (regular $25), Studio **$25** (regular $30), in US dollars. Orders go to the developer by e-mail from the Licence card; a Support this project dialog takes gifts by GCash QR code or by arrangement. Licences are also sold on cuedeck.badua.uk.
-- **Pro** and **Studio** are **one-time purchases per major version**: a licence for CueDeck 1 covers every 1.x update for good. Version 2 is a paid upgrade; 1.x keeps working.
+- **Pro** and **Studio** are **one-time purchases per major version**: a licence for LeurCast 1 covers every 1.x update for good. Version 2 is a paid upgrade; 1.x keeps working.
 - A licence is for **one computer** (more seats can be issued). It moves to another computer by removing it from the old one (the app gives a release code) and activating on the new one.
-- **30-day trial** on first run with every Studio feature, no card and no sign-up. When it ends, CueDeck carries on as Free.
+- **30-day trial** on first run with every Studio feature, no card and no sign-up. When it ends, LeurCast carries on as Free.
 - Optional term licences (`--expires`) exist for rentals or loans; they get 14 days of grace and then return to Free.
 
 ---
@@ -158,10 +158,10 @@ A licence can be pasted as text (e-mail, chat) or loaded as a `.cdlic` file. Tex
 `tools/license-server/server.mjs` is a small licence server with no dependencies (Node 22+). It signs with the same key and keeps the same ledger as `tools/license.mjs` and the Licence Maker, so manual and online licences share one list.
 
 - **Purchase:** the shop's order webhook (or a person with the admin token) calls `POST /v1/purchases` with `Authorization: Bearer $CUEDECK_ADMIN_TOKEN` and gets an activation key, `CDKEY-XXXXX-XXXXX-XXXXX-XXXXX`, to send to the buyer. Only a SHA-256 hash of the key is kept in the ledger. `node -e "import('./tools/licenseCore.mjs').then(m=>console.log(m.createPurchase('keys',{plan:'pro',name:'Grace Church'})))"` does the same by hand.
-- **Activate:** Settings › Licence › *Activate online*: CueDeck sends the key and the Hardware ID (nothing else) to `POST /v1/activate` and installs the signed licence that comes back, after the same checks as a pasted one. A computer that already has a seat gets its licence again; a new one needs a free seat.
+- **Activate:** Settings › Licence › *Activate online*: LeurCast sends the key and the Hardware ID (nothing else) to `POST /v1/activate` and installs the signed licence that comes back, after the same checks as a pasted one. A computer that already has a seat gets its licence again; a new one needs a free seat.
 - **Move:** *Remove from this computer* also sends the licence and its release code to `POST /v1/release`, which frees the seat when both name the same licence and computer and the licence was signed by the server's key. The release code is still shown, for the manual route.
 - **Safety:** JSON only, 16 KB bodies, 20 requests a minute per address (`--trust-proxy` reads X-Forwarded-For behind a reverse proxy), no CORS, admin token compared in constant time and at least 24 characters. It listens on 127.0.0.1 by default: run it behind HTTPS (Caddy, nginx).
-- **In the app:** the server address is the `LICENSE_SERVER` constant in `src/shared/license.ts`. It is **empty**, so this build shows no online option and never contacts anything; set it to the HTTPS address of the deployed server and build again. CueDeck contacts it only when the operator presses *Activate online* or removes an online-capable licence. Licences keep working offline exactly as before.
+- **In the app:** the server address is the `LICENSE_SERVER` constant in `src/shared/license.ts`. It is **empty**, so this build shows no online option and never contacts anything; set it to the HTTPS address of the deployed server and build again. LeurCast contacts it only when the operator presses *Activate online* or removes an online-capable licence. Licences keep working offline exactly as before.
 - **Not done here:** hosting the server and wiring the shop's webhook need the seller's server and shop account.
 
 ```
@@ -176,7 +176,7 @@ CUEDECK_LICENSE_DIR=/srv/cuedeck-keys CUEDECK_ADMIN_TOKEN=<long random> node too
 
 ### 3.8 Key IDs
 
-Each signing key has an ID, `K-XXXX-XXXX` (from the SHA-256 of its public key). The Licence card shows the ID this copy of CueDeck accepts, the Licence Maker shows the ID of its key and CueDeck's, and every licence records the key it was made with (`kid`). A licence from another key is refused with both IDs named. CueDeck accepts only the key it was **built** with: after a new key, build and install CueDeck again before sending licences.
+Each signing key has an ID, `K-XXXX-XXXX` (from the SHA-256 of its public key). The Licence card shows the ID this copy of LeurCast accepts, the Licence Maker shows the ID of its key and LeurCast's, and every licence records the key it was made with (`kid`). A licence from another key is refused with both IDs named. LeurCast accepts only the key it was **built** with: after a new key, build and install LeurCast again before sending licences.
 
 ### 3.9 Keeping the key safe
 

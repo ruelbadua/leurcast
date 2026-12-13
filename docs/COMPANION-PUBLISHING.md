@@ -1,4 +1,4 @@
-# Publishing the CueDeck module to Bitfocus Companion
+# Publishing the LeurCast module to Bitfocus Companion
 
 The module lives in `tools/companion-module`. It is laid out like Bitfocus's own JavaScript template (yarn 4, prettier, MIT
 `LICENSE`, `companion/HELP.md`, `companion/manifest.json`, the Bitfocus check and release workflows in `.github/`), and
@@ -15,9 +15,9 @@ lifecycle). Steps 1 and 4 need you: your Slack account and your Bitfocus Develop
 
 Join the Bitfocus Slack (link on companion.free) and post in **#module-development**:
 
-> Hello! I'd like a module repository for CueDeck, church presentation software (https://cuedeck.badua.uk/).
-> Module name: **cuedeck-presenter** (manufacturer CueDeck, product CueDeck). My GitHub username: **<your username>**.
-> The module is ready: Companion module API 2.1, it uses CueDeck's local WebSocket API with live feedbacks, variables and presets,
+> Hello! I'd like a module repository for LeurCast, church presentation software (https://cuedeck.badua.uk/).
+> Module name: **cuedeck-presenter** (manufacturer LeurCast, product LeurCast). My GitHub username: **<your username>**.
+> The module is ready: Companion module API 2.1, it uses LeurCast's local WebSocket API with live feedbacks, variables and presets,
 > and `companion-module-check` passes.
 
 They create `bitfocus/companion-module-cuedeck-presenter` and give your GitHub account write access.
@@ -25,7 +25,7 @@ They create `bitfocus/companion-module-cuedeck-presenter` and give your GitHub a
 ## 2. Push the module
 
 `cuedeck-module-repo-1.1.0.zip` (sent with Round 62) is the module as its own git repository with two commits and two tags:
-`v1.0.0` (the first release, as sent with Round 57) and `v1.1.0` (the vMix and OBS buttons; needs CueDeck Round 59 or later).
+`v1.0.0` (the first release, as sent with Round 57) and `v1.1.0` (the vMix and OBS buttons; needs LeurCast Round 59 or later).
 Push both, but **submit only v1.0.0 first**; submit v1.1.0 once v1.0.0 is approved (or ask the reviewers whether they would rather
 review v1.1.0 straight away). Or make it yourself from `tools/companion-module` (everything in that folder, including the dot-files).
 
@@ -58,7 +58,7 @@ the module needs Companion 5.0 or later for module API 2.1).
 
 ## Later versions
 
-1. Change the module in CueDeck's `tools/companion-module`, then run `yarn companion-module-check` and `yarn package` there.
+1. Change the module in LeurCast's `tools/companion-module`, then run `yarn companion-module-check` and `yarn package` there.
 2. Raise `version` in its `package.json` (`1.0.1`, `1.1.0`, …). The manifest's `version` stays `0.0.0`: the build fills it in.
 3. Commit and push to the Bitfocus repository, tag `v<version>`, push the tag, and **Submit Version** in the portal again.
 

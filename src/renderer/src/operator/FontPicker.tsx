@@ -52,7 +52,7 @@ export function FontPicker({ value, onChange, label = 'Font', className = '' }: 
     const all: Entry[] = [
       ...LATIN_FONTS.map((name) => ({ name, group: 'Recommended' })),
       ...SCRIPT_FONTS.map((f) => ({ name: f.name, note: f.scripts, group: 'Other scripts' })),
-      ...added.filter((f) => !builtIn.has(f)).map((name) => ({ name, group: 'Added to CueDeck' })),
+      ...added.filter((f) => !builtIn.has(f)).map((name) => ({ name, group: 'Added to LeurCast' })),
       ...fonts.filter((f) => !builtIn.has(f) && !added.includes(f)).map((name) => ({ name, group: 'Installed on this computer' })),
       ...(!builtIn.has(value) && !fonts.includes(value) && !added.includes(value) && value ? [{ name: value, group: 'In use' }] : [])
     ]

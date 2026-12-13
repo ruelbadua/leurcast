@@ -11,9 +11,9 @@ describe('recording settings and files', () => {
   })
   it('names files by date and time, and never reuses a name', () => {
     const d = new Date(2026, 10, 8, 9, 5)
-    expect(recordFileName(d, () => false)).toBe('CueDeck-2026-11-08-0905.mkv')
-    const taken = new Set(['CueDeck-2026-11-08-0905.mkv', 'CueDeck-2026-11-08-0905-2.mkv'])
-    expect(recordFileName(d, (n) => taken.has(n))).toBe('CueDeck-2026-11-08-0905-3.mkv')
+    expect(recordFileName(d, () => false)).toBe('LeurCast-2026-11-08-0905.mkv')
+    const taken = new Set(['LeurCast-2026-11-08-0905.mkv', 'LeurCast-2026-11-08-0905-2.mkv'])
+    expect(recordFileName(d, (n) => taken.has(n))).toBe('LeurCast-2026-11-08-0905-3.mkv')
   })
   it('records raw frames into Matroska with the chosen quality, audio device and file', () => {
     const a = buildRecordArgs(DEFAULT_RECORD, 'Mixer', 'win32', 'D:\\Rec\\a.mkv')

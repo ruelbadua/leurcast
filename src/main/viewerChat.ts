@@ -176,7 +176,7 @@ export class ViewerChat {
         if (target.kind === 'channel') {
           try { video = await liveVideoOf(target) } catch (e) { if (!run.stopped) fail((e as Error).message); return }
           if (run.stopped) return
-          if (!video) { waiting('The channel is not live yet. CueDeck checks every 20 seconds and starts reading as soon as it is.'); return }
+          if (!video) { waiting('The channel is not live yet. LeurCast checks every 20 seconds and starts reading as soon as it is.'); return }
         }
         const r = await f(`${base}/videos?part=liveStreamingDetails&id=${video}&key=${key}`)
         if (run.stopped) return
@@ -261,7 +261,7 @@ export class ViewerChat {
         if (run.stopped) return
         if (!r.ok) { fail(r.why); return }
         const live = readFacebookLive(r.json)
-        if (!live) { tries = 0; this.setViewers('facebook', null); this.set('facebook', 'connecting', 'The Page is not live yet. CueDeck checks every 20 seconds and starts reading as soon as it is.'); later(20_000, () => void find()); return }
+        if (!live) { tries = 0; this.setViewers('facebook', null); this.set('facebook', 'connecting', 'The Page is not live yet. LeurCast checks every 20 seconds and starts reading as soon as it is.'); later(20_000, () => void find()); return }
         tries = 0
         this.setViewers('facebook', live.viewers)
         this.set('facebook', 'live')

@@ -2,7 +2,7 @@ import { brotliDecompressSync, inflateSync } from 'node:zlib'
 
 /**
  * Round 65: a font file's own family name, weight and style, read from its `name` and `OS/2` tables (with `head` as the fallback for
- * the style), so a font added in CueDeck is named as its maker named it instead of being guessed from the file name. TrueType and
+ * the style), so a font added in LeurCast is named as its maker named it instead of being guessed from the file name. TrueType and
  * OpenType files are read directly; WOFF tables are inflated one by one; WOFF2 has its single Brotli stream decompressed and its
  * table directory walked (the name and OS/2 tables are never transformed in WOFF2, so they are read as they come). Collections
  * (.ttc) and anything damaged return null, and the caller keeps the guess from the file name.
@@ -196,7 +196,7 @@ function metaOf(tables: Tables): FontMeta | null {
     const name = tables.get('name')
     if (!name) return null
     // The typographic family (16) is the family as a whole; the older family name (1) often carries the weight ("Poppins
-    // ExtraBold"), which CueDeck keeps separately, so those words come off its end.
+    // ExtraBold"), which LeurCast keeps separately, so those words come off its end.
     const typo = nameString(name, 16)
     const family = (typo ?? stripWeightWords(nameString(name, 1) ?? '')).slice(0, 80)
     if (!family) return null

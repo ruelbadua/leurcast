@@ -17,7 +17,7 @@ export function openDb(path: string): Db {
   const db = new DatabaseSync(path, { enableForeignKeyConstraints: true })
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA foreign_keys = ON')
-  // Another CueDeck process (or a backup tool) holding the file briefly waits instead of failing at once.
+  // Another LeurCast process (or a backup tool) holding the file briefly waits instead of failing at once.
   db.exec('PRAGMA busy_timeout = 3000')
   db.exec('PRAGMA synchronous = NORMAL') // safe with WAL: a power cut can lose the last moment of work but never corrupts
   migrate(db, bundledMigrations())

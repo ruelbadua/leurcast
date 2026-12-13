@@ -30,7 +30,7 @@ export function appInfo(): AppInfo {
   }
 }
 
-/** How much of the disk CueDeck uses: the library (database), the media, the logs, and everything else in its folder. */
+/** How much of the disk LeurCast uses: the library (database), the media, the logs, and everything else in its folder. */
 export async function storageUse(): Promise<StorageUse> {
   const root = app.getPath('userData')
   const total = await folderSize(root)

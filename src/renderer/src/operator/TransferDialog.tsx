@@ -210,11 +210,11 @@ export function TransferDialog() {
           <div className="flex flex-wrap gap-2">
             <button className={`${btn} border-preview text-preview`} disabled={busy} onClick={() => void pickSongs()}>Import song files…</button>
             <button className={btn} disabled={busy || !song} onClick={() => song && void exportSongs([song.id], 'openlyrics')}>Export open song (OpenLyrics)</button>
-            <button className={btn} disabled={busy || !song} onClick={() => song && void exportSongs([song.id], 'native')}>Export open song (CueDeck)</button>
+            <button className={btn} disabled={busy || !song} onClick={() => song && void exportSongs([song.id], 'native')}>Export open song (LeurCast)</button>
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'native')}>Export whole library (one file)</button>
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'openlyrics')}>Export whole library (OpenLyrics folder)</button>
           </div>
-          <p>Imports read OpenLyrics (.xml), CueDeck (.json), plain text (.txt), SongSelect (.txt downloads and .usr) and .pro6 and .pro song files from other presentation software. OpenLyrics keeps chords and a second language. OpenLyrics and .pro reading have been tested with this app’s own files and sample documents, not yet with files from other programs.</p>
+          <p>Imports read OpenLyrics (.xml), LeurCast (.json), plain text (.txt), SongSelect (.txt downloads and .usr) and .pro6 and .pro song files from other presentation software. OpenLyrics keeps chords and a second language. OpenLyrics and .pro reading have been tested with this app’s own files and sample documents, not yet with files from other programs.</p>
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-ink">Playlists</h3>

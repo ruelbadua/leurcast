@@ -51,7 +51,7 @@ export interface StreamSettings {
   adapt?: boolean // no longer used (round 34–36: on unless switched off); see dynamicBitrate
   ipv4?: boolean // classic RTMP connects over IPv4 (missing = yes)
   dynamicBitrate?: boolean // change the bitrate by itself to match the internet, as OBS's option of that name (missing = off, like OBS)
-  appAudio?: boolean // put the sound of videos CueDeck plays into the stream, mixed with the audio device (missing = yes)
+  appAudio?: boolean // put the sound of videos LeurCast plays into the stream, mixed with the audio device (missing = yes)
   extras?: StreamDestination[] // more places to send the same stream (their keys are kept encrypted, like the main key)
   mix?: StreamMix // round 55: level and mute for the audio device, video sound and background music (missing = DEFAULT_MIX)
 }
@@ -167,7 +167,7 @@ export function buildFfmpegArgs(cfg: StreamSettings, key: string, platform: Plat
  * that reconnects can start on any keyframe.
  */
 export interface EncoderOptions {
-  /** CueDeck's own sound (the videos it plays) arrives as 48 kHz stereo 16-bit PCM from this local port, mixed with the audio device. */
+  /** LeurCast's own sound (the videos it plays) arrives as 48 kHz stereo 16-bit PCM from this local port, mixed with the audio device. */
   appAudioPort?: number | null
   /** Seconds to add to every timestamp, so a restarted encoder (a new bitrate) carries on the same timeline for the connected senders. */
   tsOffsetSec?: number
@@ -190,7 +190,7 @@ export function buildEncoderArgs(cfg: StreamSettings, platform: Platform, o: Enc
   const gop = String(cfg.fps * 2)
   const enc = o.encoder ?? concreteEncoder(cfg.encoder)
   const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
-  // Sound (round 55): the audio device at its mix level, CueDeck's own sound (already at its levels), or silence; always metered.
+  // Sound (round 55): the audio device at its mix level, LeurCast's own sound (already at its levels), or silence; always metered.
   const mix = mixOf(cfg)
   const device = !!cfg.audioDevice
   const plan = audioPlan({ device, page: !!o.appAudioPort, micGain: gainOf(mix.mic), meter: o.meter })
@@ -233,7 +233,7 @@ export const MIN_STREAM_KBPS = 400
 
 /**
  * The sender half: copies the encoded stream (no re-encoding, so it starts in a moment) to one destination. When the
- * connection drops only this process ends; CueDeck starts a new one, which joins the running encoder at the next keyframe.
+ * connection drops only this process ends; LeurCast starts a new one, which joins the running encoder at the next keyframe.
  */
 /**
  * The network send buffer for a sender: about 0.75 s of the stream (at least 128 KB, at most 1 MB). Large enough never to slow a
@@ -245,7 +245,7 @@ export const sendBufferBytes = (totalKbps: number): number => Math.round(Math.mi
 
 export function buildSenderArgs(url: string, key: string, totalKbps = 3128, ipv4?: string): string[] {
   const srt = isSrt(url)
-  // Classic RTMP over IPv4: connect to the address CueDeck looked up, while telling the service its own name (tcUrl), so it
+  // Classic RTMP over IPv4: connect to the address LeurCast looked up, while telling the service its own name (tcUrl), so it
   // routes the stream as usual. RTMPS keeps the name (its secure connection checks it) and SRT is left as it is.
   const v4 = !!ipv4 && /^rtmp:\/\//i.test(url) && /^\d{1,3}(\.\d{1,3}){3}$/.test(ipv4)
   const target = v4 ? destinationUrl(url, key).replace(/^(rtmp:\/\/)([^/:?#]+)/i, `$1${ipv4}`) : destinationUrl(url, key)
@@ -344,7 +344,7 @@ export function parseSenderProgress(line: string): { sizeKb: number; speed: numb
 // ---------- -progress blocks (round 42) ----------
 /**
  * ffmpeg's -progress output: one `key=value` per line, every -stats_period, ending with `progress=continue` (or `end`). Unlike the
- * human stats line, its spelling is the same in every ffmpeg version and on every platform, so CueDeck no longer depends on
+ * human stats line, its spelling is the same in every ffmpeg version and on every platform, so LeurCast no longer depends on
  * reading the stats line to know that a connection is alive (a build that wrote that line differently looked "stopped").
  */
 const ONE_KEY = /^[a-z_0-9]+=\S*$/
@@ -394,11 +394,11 @@ export function classifyFailure(stderr: string): StreamFailure {
     [/Unrecognized option 'stats_period'|Unrecognized option 'thread_queue_size'/i,
       { message: 'This copy of ffmpeg is too old for streaming (it needs version 4.4 or newer). Download a current Windows build of ffmpeg and choose it in the streaming settings.', fatal: true }],
     [/CUEDECK_NOPICTURE/,
-      { message: 'The picture for the stream stopped (the hidden page that draws it sent nothing), so CueDeck restarted it. Your internet connection is not the cause.', fatal: false }],
+      { message: 'The picture for the stream stopped (the hidden page that draws it sent nothing), so LeurCast restarted it. Your internet connection is not the cause.', fatal: false }],
     [/CUEDECK_ENCODER_STALLED/,
-      { message: 'CueDeck\'s video encoder stopped producing the stream, so CueDeck restarted it. Your internet connection is not the cause.', fatal: false }],
+      { message: 'LeurCast\'s video encoder stopped producing the stream, so LeurCast restarted it. Your internet connection is not the cause.', fatal: false }],
     [/CUEDECK_STALLED/,
-      { message: 'The connection to the streaming service stopped moving (no data went out for several seconds), so CueDeck reconnected.', fatal: false }],
+      { message: 'The connection to the streaming service stopped moving (no data went out for several seconds), so LeurCast reconnected.', fatal: false }],
     [/No space left|ENOSPC|disk full|not enough space/i,
       { message: 'The disk is full.', fatal: true }],
     [/spawn .*(ENOENT|EACCES|EPERM)|ENOENT|EACCES/i,
@@ -411,15 +411,15 @@ export function classifyFailure(stderr: string): StreamFailure {
     [/403 Forbidden|Server returned 4\d\d|Handshake.*failed|rejected|Invalid stream key|stream key|Unauthorized|RTMP_Connect.*failed.*auth/i,
       { message: 'The service refused the stream. Check the stream key (it may have expired or been reset) and that your event is ready to receive video.', fatal: true }],
     [/Failed to resolve hostname|resolve for the supplied parameters|No such host|nodename nor servname|Name or service not known|getaddrinfo|CUEDECK_DNS/i,
-      { message: 'This computer could not look up the streaming address (DNS). The internet connection or the router dropped out for a moment; CueDeck keeps trying.', fatal: false }],
+      { message: 'This computer could not look up the streaming address (DNS). The internet connection or the router dropped out for a moment; LeurCast keeps trying.', fatal: false }],
     [/Cannot open connection|Connection refused|Connection timed out|Network is unreachable|No route to host|Failed to resolve|Name or service not known|getaddrinfo|Could not resolve/i,
       { message: 'Could not reach the streaming service. Check this computer’s internet connection and the address.', fatal: false }],
     [/CUEDECK_BEHIND/,
-      { message: 'The internet upload could not keep up, so CueDeck started the connection again at the live point.', fatal: false }],
+      { message: 'The internet upload could not keep up, so LeurCast started the connection again at the live point.', fatal: false }],
     [/-10054|WSAECONNRESET|Connection reset by peer/i,
-      { message: 'The streaming service closed the connection (Windows error 10054). Check that nothing else is streaming with the same key (OBS, another CueDeck or a phone app: the service drops one of them), and that the event in YouTube Studio is still open. CueDeck reconnects by itself.', fatal: false }],
+      { message: 'The streaming service closed the connection (Windows error 10054). Check that nothing else is streaming with the same key (OBS, another LeurCast or a phone app: the service drops one of them), and that the event in YouTube Studio is still open. LeurCast reconnects by itself.', fatal: false }],
     [/-10053|WSAECONNABORTED|software caused connection abort/i,
-      { message: 'The connection was cut on this computer’s side (Windows error 10053): usually the Wi-Fi or network dropping for a moment, a VPN, or a firewall or antivirus. CueDeck reconnects by itself; a network cable is the steadiest choice for streaming.', fatal: false }],
+      { message: 'The connection was cut on this computer’s side (Windows error 10053): usually the Wi-Fi or network dropping for a moment, a VPN, or a firewall or antivirus. LeurCast reconnects by itself; a network cable is the steadiest choice for streaming.', fatal: false }],
     [/Broken pipe|Connection reset|I\/O error|Input\/output error|Error writing trailer|av_interleaved_write_frame/i,
       { message: 'The connection to the streaming service dropped.', fatal: false }]
   ]
@@ -751,5 +751,5 @@ export class FramePacer {
   }
 }
 
-/** Round 89: an ffmpeg older than 5.1 refusing -fps_mode (CueDeck then uses -vsync, which it knows). */
+/** Round 89: an ffmpeg older than 5.1 refusing -fps_mode (LeurCast then uses -vsync, which it knows). */
 export const noFpsMode = (stderr: string): boolean => /Unrecognized option '?fps_mode|Option '?fps_mode'? not found/i.test(stderr)

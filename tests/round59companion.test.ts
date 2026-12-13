@@ -19,10 +19,10 @@ vi.mock('@companion-module/base', () => {
 })
 
 const STATUS = {
-  app: 'CueDeck', api: 1,
+  app: 'LeurCast', api: 1,
   live: { title: '', section: '', position: '', current: '', next: '', black: false, frozen: false, textCleared: false, hasLive: false },
   stream: 'idle', record: 'idle', macros: [], timers: [], messages: [], props: [], stageLayouts: [], audio: { status: 'stopped', track: '' },
-  vmix: { connected: true, program: 'Camera 1', preview: 'CueDeck', overlayOn: true, onProgram: false, onPreview: true, fadeToBlack: false, streaming: true, recording: false },
+  vmix: { connected: true, program: 'Camera 1', preview: 'LeurCast', overlayOn: true, onProgram: false, onPreview: true, fadeToBlack: false, streaming: true, recording: false },
   obs: { connected: true, program: 'Camera', preview: 'Slides', scenes: ['Camera', 'Slides', 'Walk-in / Pre-roll'], studioMode: true, sourceOn: true, streaming: false, recording: true }
 }
 const LOGIC = '../tools/companion-module/src/logic.js'
@@ -30,7 +30,7 @@ const MAIN = '../tools/companion-module/src/main.js'
 const pathParts = (p: string): string[] => p.split('?')[0].split('/').map(decodeURIComponent)
 
 describe('Round 59: vMix and OBS in the Companion module', () => {
-  it('every vMix and OBS button sends an address CueDeck accepts', async () => {
+  it('every vMix and OBS button sends an address LeurCast accepts', async () => {
     const { ACTIONS } = await import(/* @vite-ignore */ LOGIC)
     const vmixOps = ['overlay-toggle', 'overlay-on', 'overlay-off', 'cue-deck-to-preview', 'cue-deck-to-program', 'cut', 'fade', 'fade-to-black', 'start-streaming', 'stop-streaming', 'start-recording', 'stop-recording']
     for (const op of vmixOps) expect(commandFromPath(pathParts(ACTIONS.vmix.path({ vmixOp: op }))), op).not.toBeNull()
@@ -43,7 +43,7 @@ describe('Round 59: vMix and OBS in the Companion module', () => {
     expect(ACTIONS.obs_scene.path({})).toBeNull()
   })
 
-  it('feedbacks, variables and scene choices follow CueDeck’s status', async () => {
+  it('feedbacks, variables and scene choices follow LeurCast’s status', async () => {
     const { FEEDBACKS, variableValues, choices, listsKey } = await import(/* @vite-ignore */ LOGIC)
     expect(FEEDBACKS.vmix_overlay.test(STATUS)).toBe(true)
     expect(FEEDBACKS.vmix_preview.test(STATUS)).toBe(true)
@@ -57,13 +57,13 @@ describe('Round 59: vMix and OBS in the Companion module', () => {
     // without vMix or OBS linked nothing lights up and nothing breaks
     const plain = { ...STATUS, vmix: undefined, obs: undefined }
     for (const f of Object.values(FEEDBACKS) as { test: (s: unknown, o: unknown) => boolean }[]) expect(typeof f.test(plain, {})).toBe('boolean')
-    expect(variableValues(STATUS)).toMatchObject({ vmix_program: 'Camera 1', vmix_preview: 'CueDeck', obs_program: 'Camera', obs_preview: 'Slides' })
+    expect(variableValues(STATUS)).toMatchObject({ vmix_program: 'Camera 1', vmix_preview: 'LeurCast', obs_program: 'Camera', obs_preview: 'Slides' })
     expect(variableValues(plain)).toMatchObject({ vmix_program: '', obs_program: '' })
     expect(choices(STATUS).obsScene).toEqual([{ id: 'Camera', label: 'Camera' }, { id: 'Slides', label: 'Slides' }, { id: 'Walk-in / Pre-roll', label: 'Walk-in / Pre-roll' }])
     expect(listsKey(STATUS)).not.toBe(listsKey(plain)) // the buttons are rebuilt when vMix or OBS appears
   })
 
-  it('offers vMix and OBS presets only when CueDeck is linked to them', async () => {
+  it('offers vMix and OBS presets only when LeurCast is linked to them', async () => {
     const Mod = (await import(/* @vite-ignore */ MAIN)).default
     const inst = new Mod()
     const calls = inst.calls as Record<string, any[]>

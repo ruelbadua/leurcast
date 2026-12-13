@@ -3,8 +3,8 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 
 /**
- * The CueDeck icon for every window: the title bar, the taskbar button and Alt+Tab. Without it, Windows shows the Electron icon
- * whenever CueDeck runs from source (npm run dev), and for windows Windows cannot match to the installed program. Installed, the
+ * The LeurCast icon for every window: the title bar, the taskbar button and Alt+Tab. Without it, Windows shows the Electron icon
+ * whenever LeurCast runs from source (npm run dev), and for windows Windows cannot match to the installed program. Installed, the
  * icon comes from the app's resources folder (electron-builder > extraResources); from source, from build/.
  */
 let cached: NativeImage | null | undefined

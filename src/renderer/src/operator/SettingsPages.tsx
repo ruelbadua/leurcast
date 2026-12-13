@@ -101,7 +101,7 @@ export function PerformancePage() {
             <option value="always">Always play it</option>
           </select>
         </Row>
-        <Row label="Make heavy videos play smoothly when importing" hint="A video bigger than 1920 × 1080 (4K), not H.264 (AV1, VP9, HEVC), 10-bit, or above 60 frames a second is often decoded by the processor and drops frames. On: CueDeck keeps a 1080p H.264 MP4 of it instead, which the graphics card plays easily. The file on your computer is not changed. Needs ffmpeg.">
+        <Row label="Make heavy videos play smoothly when importing" hint="A video bigger than 1920 × 1080 (4K), not H.264 (AV1, VP9, HEVC), 10-bit, or above 60 frames a second is often decoded by the processor and drops frames. On: LeurCast keeps a 1080p H.264 MP4 of it instead, which the graphics card plays easily. The file on your computer is not changed. Needs ffmpeg.">
           <Toggle on={settings.smoothVideos !== false} label="Make heavy videos play smoothly when importing" onChange={(v) => void saveSetting('smoothVideos', v)} />
         </Row>
         <Row label="Reduce window animations" hint="Sidebars, pop-ups and highlights change at once instead of gliding.">

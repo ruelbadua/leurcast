@@ -20,7 +20,7 @@ export function useVmixState(): VmixState | null {
 const say = (e: unknown): string => ((e as Error).message ?? '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || 'Something went wrong.'
 
 /**
- * Round 58: vMix next to OBS. OBS takes CueDeck as a Browser source only; vMix can also be driven: CueDeck adds itself as a
+ * Round 58: vMix next to OBS. OBS takes LeurCast as a Browser source only; vMix can also be driven: LeurCast adds itself as a
  * Web Browser input, puts it on an overlay channel or on air, cuts and fades, and starts vMix's stream and recording. The same
  * buttons are on the phone remote and in the Control API.
  */
@@ -63,7 +63,7 @@ export function VmixCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOn
   const on = saved.enabled
   const connected = !!st?.connected
   const groups: { title: string; ids: VmixAction[] }[] = [
-    { title: 'CueDeck in vMix', ids: ['overlayToggle', 'cueDeckToPreview', 'cueDeckToProgram'] },
+    { title: 'LeurCast in vMix', ids: ['overlayToggle', 'cueDeckToPreview', 'cueDeckToProgram'] },
     { title: 'Transitions', ids: ['cut', 'fade', 'fadeToBlack'] },
     { title: 'vMix stream and recording', ids: [st?.streaming ? 'stopStreaming' : 'startStreaming', st?.recording ? 'stopRecording' : 'startRecording'] }
   ]
@@ -74,7 +74,7 @@ export function VmixCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOn
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={on} onChange={(e) => void commit({ enabled: e.target.checked })} data-vmix-enable />
         <span><span className="font-semibold text-ink">vMix control</span><br />
-          <span className="text-xs text-muted">Links CueDeck to vMix over vMix’s Web API: add CueDeck as an input in one click, put the words over the camera, cut, fade and start vMix’s stream, from here, the phone remote, macros and the Control API.</span></span>
+          <span className="text-xs text-muted">Links LeurCast to vMix over vMix’s Web API: add LeurCast as an input in one click, put the words over the camera, cut, fade and start vMix’s stream, from here, the phone remote, macros and the Control API.</span></span>
       </label>
 
       {on && (
@@ -109,9 +109,9 @@ export function VmixCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOn
             <input className={`${field} min-w-0 flex-1`} type="password" value={pw} autoComplete="new-password" placeholder={pwInfo?.hasPassword ? 'Saved (type to replace)' : 'None'} onChange={(e) => setPw(e.target.value)} aria-label="vMix password" />
             <button type="button" className={btn} onClick={() => void savePassword()} disabled={!pw && !pwInfo?.hasPassword}>{pw ? 'Save' : 'Remove'}</button>
           </div>
-          <span>{pwInfo && !pwInfo.canBeStored ? 'Kept until CueDeck closes (this computer has no protected key store).' : 'Kept encrypted on this computer.'}</span>
+          <span>{pwInfo && !pwInfo.canBeStored ? 'Kept until LeurCast closes (this computer has no protected key store).' : 'Kept encrypted on this computer.'}</span>
         </div>
-        <label className="flex flex-col gap-1">CueDeck’s input name in vMix
+        <label className="flex flex-col gap-1">LeurCast’s input name in vMix
           <input className={field} value={draft.inputName} aria-invalid={!isVmixInputName(draft.inputName)} onChange={(e) => put({ inputName: e.target.value })} onBlur={() => void commit()} />
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -131,8 +131,8 @@ export function VmixCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOn
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btn} disabled={!valid || busy !== null} onClick={() => void runTest()} data-vmix-test><Link2 size={13} aria-hidden /> Test connection</button>
         {dirty && <button type="button" className={btn} disabled={!valid} onClick={() => void commit()}>Save changes</button>}
-        {on && <button type="button" className={btn} disabled={!connected || busy !== null || !!st?.input} onClick={() => { if (!outputOn) { turnOnOutput(); toast('Turned on the web pages for OBS and vMix. Try again in a moment.', 'info'); return } void act('add', () => window.api.vmix.addInput()) }} title={st?.input ? `CueDeck is input ${st.input.number} in vMix` : 'Adds CueDeck’s output page to vMix as a Web Browser input'} data-vmix-add>
-          <Plus size={13} aria-hidden /> {st?.input ? `CueDeck is input ${st.input.number}` : 'Add CueDeck to vMix'}</button>}
+        {on && <button type="button" className={btn} disabled={!connected || busy !== null || !!st?.input} onClick={() => { if (!outputOn) { turnOnOutput(); toast('Turned on the web pages for OBS and vMix. Try again in a moment.', 'info'); return } void act('add', () => window.api.vmix.addInput()) }} title={st?.input ? `LeurCast is input ${st.input.number} in vMix` : 'Adds LeurCast’s output page to vMix as a Web Browser input'} data-vmix-add>
+          <Plus size={13} aria-hidden /> {st?.input ? `LeurCast is input ${st.input.number}` : 'Add LeurCast to vMix'}</button>}
         {test && <span className={`text-xs ${test.ok ? 'text-ok' : 'text-warn'}`} role="status" data-vmix-test-result>{test.text}</span>}
       </div>
 
@@ -146,7 +146,7 @@ export function VmixCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOn
                   const a = VMIX_ACTIONS.find((x) => x.id === id)!
                   const needs = a.needsInput && !st?.input
                   return (
-                    <button key={id} type="button" className={`${btn} ${lit(id) ? 'border-accent text-accent' : ''}`} aria-pressed={lit(id)} disabled={!connected || busy !== null || needs} title={needs ? 'Add CueDeck to vMix first' : a.hint} onClick={() => void run(id)} data-vmix-action={id}>
+                    <button key={id} type="button" className={`${btn} ${lit(id) ? 'border-accent text-accent' : ''}`} aria-pressed={lit(id)} disabled={!connected || busy !== null || needs} title={needs ? 'Add LeurCast to vMix first' : a.hint} onClick={() => void run(id)} data-vmix-action={id}>
                       {lit(id) ? <CircleDot size={13} aria-hidden /> : <Circle size={13} aria-hidden />} {a.label}
                     </button>
                   )

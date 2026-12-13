@@ -1,6 +1,6 @@
 /**
  * Round 56: stage lighting over DMX, through a network node (Art-Net or sACN / E1.31), the way most church lighting desks and
- * USB/Ethernet DMX boxes are reached. CueDeck keeps one universe of 512 channels; a lighting scene sets some of them, with a fade.
+ * USB/Ethernet DMX boxes are reached. LeurCast keeps one universe of 512 channels; a lighting scene sets some of them, with a fade.
  * Scenes are run from macros, so a slide cue, a timeline cue, a Stream Deck button or the phone can change the lights.
  *
  * This file is the part without a network: settings, scene text, fades and the two packet formats. src/main/dmxOutput.ts sends them.

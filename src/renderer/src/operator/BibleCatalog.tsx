@@ -7,7 +7,7 @@ import { useOperator } from './store'
 
 /**
  * Public-domain Bibles in 16 languages, installed with one click. Round 56: five of them (KJV, WEB, ASV, Reina-Valera 1909,
- * Louis Segond) come with CueDeck and install without the internet; the others are downloaded once (about 4–5 MB each).
+ * Louis Segond) come with LeurCast and install without the internet; the others are downloaded once (about 4–5 MB each).
  * Translations under copyright (NIV, ESV, NKJV…) are not offered: import those from a file you are licensed to use.
  */
 export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
@@ -31,7 +31,7 @@ export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Add a Bible" width={680} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-muted">Free, public-domain translations, ready in a few seconds. Those marked “Included” come with CueDeck and need no internet; the others are downloaded once and then work offline. Copyrighted translations (NIV, ESV, NKJV…) are not offered here; use Import translation… with a file you are licensed to use.</p>
+        <p className="text-xs text-muted">Free, public-domain translations, ready in a few seconds. Those marked “Included” come with LeurCast and need no internet; the others are downloaded once and then work offline. Copyrighted translations (NIV, ESV, NKJV…) are not offered here; use Import translation… with a file you are licensed to use.</p>
         <label className="flex items-center gap-2 rounded-lg border border-line bg-base px-3 py-2 text-sm focus-within:border-preview">
           <Search size={15} aria-hidden className="text-muted" />
           <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a language or translation" aria-label="Find a language or translation" className="min-w-0 flex-1 bg-transparent text-ink outline-hidden placeholder:text-muted" />

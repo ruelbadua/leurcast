@@ -1,4 +1,4 @@
-# Round 53: builds CueDeck for Windows on a real Windows machine and checks it the way a church's computer would run it.
+# Round 53: builds LeurCast for Windows on a real Windows machine and checks it the way a church's computer would run it.
 # Runs on every push and pull request, and by hand (Actions > Windows check > Run workflow). Nothing is published.
 #
 # - npm audit, typecheck, tests, build
@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           npm run license-maker:dist
-          node scripts/verify-package.mjs "dist-licence-maker/win-unpacked/CueDeck Licence Maker.exe"
+          node scripts/verify-package.mjs "dist-licence-maker/win-unpacked/LeurCast Licence Maker.exe"
       - name: Keep the installer and the reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -71,7 +71,7 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
           path: |
-            dist/CueDeck Setup *.exe
+            dist/LeurCast Setup *.exe
             ${{ runner.temp }}/cuedeck-check/*.json
             ${{ runner.temp }}/cuedeck-e2e/*.png
 

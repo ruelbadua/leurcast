@@ -1,4 +1,4 @@
-// Round 44: turns the motion design SVGs (one folder of 1920x1080 animated SVGs) into CueDeck's built-in SVG motion loops:
+// Round 44: turns the motion design SVGs (one folder of 1920x1080 animated SVGs) into LeurCast's built-in SVG motion loops:
 //   node scripts/build-motion-designs.mjs <folder> resources/motion
 // Each file is checked (nothing that runs, nothing fetched from outside), stripped of editor metadata and copied as svg-<id>.svg;
 // the catalogue lines for src/shared/motionDesigns.ts are printed. Thumbnails are made separately (resources/motion/thumbs).

@@ -41,7 +41,7 @@ describe('mix settings', () => {
 })
 
 describe('the encoder\'s sound', () => {
-  it('mixes the audio device at its level with CueDeck\'s sound, and meters the result', () => {
+  it('mixes the audio device at its level with LeurCast\'s sound, and meters the result', () => {
     const p = audioPlan({ device: true, page: true, micGain: 0.5 })
     expect(p.filter).toMatch(/^\[1:a\]volume=0\.5,aformat=channel_layouts=stereo\[mic\];\[mic\]\[2:a\]amix=inputs=2/)
     expect(p.filter).toContain('astats=metadata=1')
@@ -98,7 +98,7 @@ describe('background music in the stream page', () => {
     expect(musicSignature(browserMusicOf(audio({ status: 'paused' }), null))).not.toBe(a)
     expect(musicSignature(browserMusicOf(audio({ volume: 0.3 }), null))).not.toBe(a)
   })
-  it('the output carries the levels, and the page plays music only in CueDeck\'s own stream window', () => {
+  it('the output carries the levels, and the page plays music only in LeurCast\'s own stream window', () => {
     const live = { revision: 1, zoom: { scale: 1 }, cut: false, current: null } as never
     const overlay = { revision: 1, messages: [] } as never
     let out: ReturnType<typeof buildBrowserOutput> | null = null
@@ -233,7 +233,7 @@ describe.skipIf(!HAS)('with the real ffmpeg', () => {
     expect(full - lower).toBeGreaterThan(5.5)
     expect(full - lower).toBeLessThan(6.5)
   }, 60_000)
-  it('CueDeck\'s own sound arrives through the local port and is metered', async () => {
+  it('LeurCast\'s own sound arrives through the local port and is metered', async () => {
     const server = createServer((sock) => {
       let ph = 0
       const t = setInterval(() => {

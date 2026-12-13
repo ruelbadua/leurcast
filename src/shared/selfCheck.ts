@@ -56,7 +56,7 @@ export function overall(items: readonly CheckItem[]): CheckStatus {
 export function formatReport(items: readonly CheckItem[], meta: { app: string; os: string; when: string }): string {
   const mark: Record<CheckStatus, string> = { ok: '[ OK ]', warn: '[WARN]', fail: '[FAIL]', info: '[info]' }
   return [
-    `CueDeck system check — ${meta.when}`, `CueDeck ${meta.app} on ${meta.os}`, `Overall: ${overall(items).toUpperCase()}`, '',
+    `LeurCast system check — ${meta.when}`, `LeurCast ${meta.app} on ${meta.os}`, `Overall: ${overall(items).toUpperCase()}`, '',
     ...items.map((i) => `${mark[i.status]} ${i.label}: ${i.detail}`)
   ].join('\n')
 }

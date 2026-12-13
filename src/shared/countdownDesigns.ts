@@ -1,6 +1,6 @@
 /**
  * Round 44: built-in countdown designs. Each design is ONE template (resources/countdowns/<id>.svg, made from the per-length SVGs by
- * scripts/build-countdown-designs.mjs) that runs for any length: 1, 3, 5, 10, 15 minutes or anything else. CueDeck draws the SVG
+ * scripts/build-countdown-designs.mjs) that runs for any length: 1, 3, 5, 10, 15 minutes or anything else. LeurCast draws the SVG
  * inline, shows the digits from the real timer and moves the SVG's own clock with it, so pausing, resuming and joining late all
  * stay in step on every screen. Colours and words can be changed per countdown without touching the template.
  */

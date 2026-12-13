@@ -1,8 +1,8 @@
-/** Where a permission request comes from, as far as CueDeck trusts it. */
+/** Where a permission request comes from, as far as LeurCast trusts it. */
 export interface Trust { devOrigin: string | null; serverPort: number | null }
 
 /**
- * CueDeck's own windows (loaded from files, or from the dev server while developing) and the hidden window that draws the stream
+ * LeurCast's own windows (loaded from files, or from the dev server while developing) and the hidden window that draws the stream
  * (loaded from the built-in server on this computer) are trusted. Nothing else ever is.
  */
 export function isTrustedOrigin(url: string | undefined | null, t: Trust): boolean {

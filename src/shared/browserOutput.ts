@@ -41,7 +41,7 @@ export interface BrowserOutput {
   /** The slide's text IN / OUT effects as CSS animations for the whole text (browser sources move the text as one block). */
   textAnim?: { in?: string; out?: string; outMs: number }
   /**
-   * Round 55: the stream mixer's levels for the sound CueDeck's own stream page hands over (video sound and background music,
+   * Round 55: the stream mixer's levels for the sound LeurCast's own stream page hands over (video sound and background music,
    * as multipliers), and the music it plays. Pages in OBS or vMix have no way to hand sound over and ignore this.
    */
   streamSound?: { video: number; music: number; tracks: BrowserMusic[]; camera?: number }

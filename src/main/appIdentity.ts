@@ -9,5 +9,5 @@ app.setName(APP_NAME)
 const legacy = legacyDataFolder(app.getPath('appData'), existsSync)
 app.setPath('userData', legacy ?? join(app.getPath('appData'), APP_NAME))
 // Windows groups the taskbar button and picks its icon by this id: the same one the installer uses (electron-builder appId),
-// so CueDeck has its own button and icon, also when it runs from source.
+// so LeurCast has its own button and icon, also when it runs from source.
 if (process.platform === 'win32') app.setAppUserModelId('org.church.worshippresenter')

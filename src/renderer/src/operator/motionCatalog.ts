@@ -22,8 +22,8 @@ export function useMotionCatalog(): { sections: LoopSection[]; all: LoopEntry[];
     const imported = library.filter((a) => !a.deleted && (a.category === 'motion' || (a.category === 'background' && a.type === 'video')))
     const sections: LoopSection[] = [
       { key: 'own', title: 'Your designs', hint: 'Loops you made in the motion loop editor: any loop with your colours, speed and effects.', entries: designs.map((d) => ({ id: d.id, name: d.name, sub: d.mood || 'Custom', kind: 'own' as const })) },
-      { key: 'svg', title: 'Motion designs', hint: 'Animated designs that come with CueDeck.', entries: SVG_MOTIONS.map((m) => ({ id: m.id, name: m.name, sub: m.group, kind: 'svg' as const })) },
-      { key: 'layer', title: 'Built-in loops', hint: 'Light loops drawn by CueDeck itself.', entries: MOTION_LOOPS.map((m) => ({ id: m.id, name: m.name, sub: m.mood, kind: 'layer' as const })) },
+      { key: 'svg', title: 'Motion designs', hint: 'Animated designs that come with LeurCast.', entries: SVG_MOTIONS.map((m) => ({ id: m.id, name: m.name, sub: m.group, kind: 'svg' as const })) },
+      { key: 'layer', title: 'Built-in loops', hint: 'Light loops drawn by LeurCast itself.', entries: MOTION_LOOPS.map((m) => ({ id: m.id, name: m.name, sub: m.mood, kind: 'layer' as const })) },
       { key: 'imported', title: 'Imported motion loops', hint: 'Moving SVG designs, animated GIFs and background videos from your media library.', entries: imported.map((a) => ({ id: assetMotionId(a.id), name: a.name, sub: a.fileName.split('.').pop()?.toUpperCase() ?? '', kind: 'imported' as const, asset: a })) }
     ]
     const all = sections.flatMap((s) => s.entries)

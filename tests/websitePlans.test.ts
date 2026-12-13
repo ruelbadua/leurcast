@@ -5,7 +5,7 @@ import { ALL_FEATURES, FEATURES } from '../src/shared/license'
 import { PLAN_NOTES, websitePlans, type WebsitePlan } from '../src/shared/plans'
 
 /**
- * Round 57: docs/website/ holds the plan list for CueDeck's website, made from src/shared/plans.ts (and so from the features the
+ * Round 57: docs/website/ holds the plan list for LeurCast's website, made from src/shared/plans.ts (and so from the features the
  * app really checks). `npm run website:plans` rewrites the files; this test fails when they are out of date.
  */
 const dir = join(__dirname, '..', 'docs', 'website')
@@ -13,7 +13,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const MADE = 'Made from src/shared/plans.ts by `npm run website:plans`. Change it there, not here.'
 
 function markdown(plans: WebsitePlan[]): string {
-  const out = ['# CueDeck plans', '', `<!-- ${MADE} -->`, '']
+  const out = ['# LeurCast plans', '', `<!-- ${MADE} -->`, '']
   for (const p of plans) {
     out.push(`## ${p.name}${p.price ? ` · $${p.price.amount} (regular $${p.price.regular})` : ' · Free'}`, '', p.tagline, '')
     if (p.price) out.push(`*${p.price.terms}*`, '')

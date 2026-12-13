@@ -1,8 +1,8 @@
 /**
  * Round 63: several designs can share one file (a pack, { format: "cuedeck-countdown-pack", items: [file, …] }), open-licence fonts
- * from CueDeck's font library travel inside, and so does a video used as a motion loop.
+ * from LeurCast's font library travel inside, and so does a video used as a motion loop.
  *
- * Round 61: sharing a countdown design with another CueDeck (another church, another computer). The file is JSON:
+ * Round 61: sharing a countdown design with another LeurCast (another church, another computer). The file is JSON:
  * { format: "cuedeck-countdown", version: 1, design, picture? }. The background picture or video comes along inside the file; a motion
  * loop that only exists on this computer (an imported loop or an own design) cannot, so the importing side falls back to a gradient.
  * Everything read from a file is checked as strictly as settings are, and gets new ids.
@@ -31,7 +31,7 @@ export const CD_FONT_MAX_TOTAL = 12 * 1024 * 1024
 
 export interface CdFilePicture { name: string; base64: string }
 /**
- * Round 63: a font face carried in the file. Only fonts from CueDeck's own font library travel: those come from Google Fonts, whose
+ * Round 63: a font face carried in the file. Only fonts from LeurCast's own font library travel: those come from Google Fonts, whose
  * fonts are under open licences (OFL or Apache) and may be shared. Fonts installed on the computer are never put in a file.
  */
 export interface CdFileFont { family: string; weight: number; style: 'normal' | 'italic'; range: string; base64: string }
@@ -40,13 +40,13 @@ export interface CdFileFont { family: string; weight: number; style: 'normal' | 
  * `motionFile` is an imported loop (an SVG or GIF from the media library), either the background itself or the base of the design.
  */
 export interface CdFile {
-  format: typeof CD_FILE_FORMAT; version: 1; app: 'CueDeck'; exportedAt: string; design: CustomCountdownDesign; picture?: CdFilePicture
+  format: typeof CD_FILE_FORMAT; version: 1; app: 'LeurCast'; exportedAt: string; design: CustomCountdownDesign; picture?: CdFilePicture
   motionDesign?: MotionDesign; motionFile?: CdFilePicture; fonts?: CdFileFont[]
 }
 export interface CdFileExtras { picture?: CdFilePicture; motionDesign?: MotionDesign; motionFile?: CdFilePicture; fonts?: CdFileFont[] }
-export interface CdPackFile { format: typeof CD_PACK_FORMAT; version: 1; app: 'CueDeck'; exportedAt: string; items: CdFile[] }
+export interface CdPackFile { format: typeof CD_PACK_FORMAT; version: 1; app: 'LeurCast'; exportedAt: string; items: CdFile[] }
 
-/** A motion loop every CueDeck has (layered loops and the built-in motion designs). */
+/** A motion loop every LeurCast has (layered loops and the built-in motion designs). */
 export const isBuiltinMotion = (id: string | null): boolean => id !== null && (isLayerLoopId(id) || SVG_MOTIONS.some((m) => m.id === id))
 
 const PICTURE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.(png|jpe?g|gif|webp|mp4|webm|mov|m4v)$/i
@@ -91,7 +91,7 @@ export function packDesign(design: CustomCountdownDesign, extras: CdFileExtras |
 
 /** Round 63: several designs in one file, each as it would be on its own. */
 export function packDesigns(items: readonly { design: CustomCountdownDesign; extras?: CdFileExtras }[], now = new Date()): string {
-  const pack: CdPackFile = { format: CD_PACK_FORMAT, version: 1, app: 'CueDeck', exportedAt: now.toISOString(), items: items.slice(0, CD_PACK_MAX_ITEMS).map((i) => designFile(i.design, i.extras ?? {}, now)) }
+  const pack: CdPackFile = { format: CD_PACK_FORMAT, version: 1, app: 'LeurCast', exportedAt: now.toISOString(), items: items.slice(0, CD_PACK_MAX_ITEMS).map((i) => designFile(i.design, i.extras ?? {}, now)) }
   return JSON.stringify(pack)
 }
 
@@ -102,7 +102,7 @@ function designFile(design: CustomCountdownDesign, extras: CdFileExtras | CdFile
   if (d.background.kind !== 'image') { d.background.assetId = null; delete d.background.assetKind }
   const motion = d.background.kind === 'motion'
   const file: CdFile = {
-    format: CD_FILE_FORMAT, version: 1, app: 'CueDeck', exportedAt: now.toISOString(), design: d, ...(x.picture ? { picture: x.picture } : {}),
+    format: CD_FILE_FORMAT, version: 1, app: 'LeurCast', exportedAt: now.toISOString(), design: d, ...(x.picture ? { picture: x.picture } : {}),
     ...(motion && x.motionDesign ? { motionDesign: x.motionDesign } : {}), ...(motion && x.motionFile ? { motionFile: x.motionFile } : {}),
     ...(x.fonts?.length ? { fonts: x.fonts } : {})
   }
@@ -115,7 +115,7 @@ export interface UnpackedDesign {
   motionDesign: MotionDesign | null
   /** An imported loop to add to the media library; then `a-<new asset id>` replaces `MOTION_FILE_SLOT` in the background or the design's base. */
   motionFile: CdFilePicture | null
-  /** Round 63: font faces to add to CueDeck's font library (only fonts the design uses, checked; the bytes are checked when added). */
+  /** Round 63: font faces to add to LeurCast's font library (only fonts the design uses, checked; the bytes are checked when added). */
   fonts: CdFileFont[]
 }
 /** Stands in for the imported loop's id until it is in the media library. */
@@ -144,7 +144,7 @@ const newMotionId = (): string => `u-${Date.now().toString(36)}${Math.random().t
 /**
  * Reads a design file. The design gets new ids (so importing twice gives two designs) and " (imported)" is not added: the name is
  * kept. A picture background keeps its picture only when the file carries one; the caller adds it to the media library and sets
- * `background.assetId`. Throws a plain-words error for anything that is not a CueDeck countdown design.
+ * `background.assetId`. Throws a plain-words error for anything that is not a LeurCast countdown design.
  */
 export function unpackDesign(text: string): UnpackedDesign {
   const all = unpackFile(text)
@@ -155,10 +155,10 @@ export function unpackDesign(text: string): UnpackedDesign {
 /** Round 63: reads a file with one design or a pack of several. Each design is checked on its own; a damaged one in a pack is skipped with a note on the next. */
 export function unpackFile(text: string): UnpackedDesign[] {
   let raw: unknown
-  try { raw = JSON.parse(text) } catch { throw new Error('This file is not a CueDeck countdown design.') }
+  try { raw = JSON.parse(text) } catch { throw new Error('This file is not a LeurCast countdown design.') }
   const p = raw as Partial<CdPackFile> | null
   if (p && typeof p === 'object' && p.format === CD_PACK_FORMAT) {
-    if (p.version !== 1) throw new Error('These countdown designs were made by a newer CueDeck. Update CueDeck to import them.')
+    if (p.version !== 1) throw new Error('These countdown designs were made by a newer LeurCast. Update LeurCast to import them.')
     if (!Array.isArray(p.items) || p.items.length === 0) throw new Error('This file has no countdown designs in it.')
     const out: UnpackedDesign[] = []
     let skipped = 0
@@ -175,8 +175,8 @@ export function unpackFile(text: string): UnpackedDesign[] {
 
 function unpackObject(raw: unknown): UnpackedDesign {
   const f = raw as Partial<CdFile> | null
-  if (!f || typeof f !== 'object' || f.format !== CD_FILE_FORMAT) throw new Error('This file is not a CueDeck countdown design.')
-  if (f.version !== 1) throw new Error('This countdown design was made by a newer CueDeck. Update CueDeck to import it.')
+  if (!f || typeof f !== 'object' || f.format !== CD_FILE_FORMAT) throw new Error('This file is not a LeurCast countdown design.')
+  if (f.version !== 1) throw new Error('This countdown design was made by a newer LeurCast. Update LeurCast to import it.')
   const notes: string[] = []
   const src = f.design as CustomCountdownDesign | undefined
   if (!src || typeof src !== 'object' || !src.background || typeof src.background !== 'object') throw new Error('The design in this file is damaged.')
@@ -217,6 +217,6 @@ function unpackObject(raw: unknown): UnpackedDesign {
     d.background = { ...d.background, kind: 'gradient', motion: null }
   } else if (d.background.kind !== 'motion' && d.background.motion !== null && !isBuiltinMotion(d.background.motion)) d.background.motion = null
   if (!d.background.color) d.background = { ...DEFAULT_CD_BACKGROUND, ...d.background }
-  if (!isCustomDesign(d)) throw new Error('The design in this file is damaged or uses something this CueDeck does not know.')
+  if (!isCustomDesign(d)) throw new Error('The design in this file is damaged or uses something this LeurCast does not know.')
   return { design: copyDesign(d, d.name), picture, notes, motionDesign, motionFile, fonts: fontsPart(f.fonts, designFontFamilies(d)) }
 }

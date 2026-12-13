@@ -53,7 +53,7 @@ describe('Round 52: Control API addresses', () => {
     expect(doSegments('/api/v1/status')).toBeNull()
   })
 
-  it('reads the key from a bearer header, X-CueDeck-Key or ?key=, in that order', () => {
+  it('reads the key from a bearer header, X-LeurCast-Key or ?key=, in that order', () => {
     expect(controlKeyFrom({ authorization: 'Bearer abc' }, q('key=zzz'))).toBe('abc')
     expect(controlKeyFrom({ authorization: 'bearer   abc ' }, q())).toBe('abc')
     expect(controlKeyFrom({ 'x-cuedeck-key': 'def' }, q('key=zzz'))).toBe('def')
@@ -123,7 +123,7 @@ describe('Round 52: Control API on the server', () => {
     const r = await fetch(`${base}/api/v1/status`, { headers: auth })
     expect(r.status).toBe(200)
     const s = await r.json() as ReturnType<typeof controlStatus>
-    expect(s.app).toBe('CueDeck')
+    expect(s.app).toBe('LeurCast')
     expect(s.live.title).toBe('Song')
     expect(s.macros).toEqual([{ id: 'm1', name: 'Start' }])
     expect(JSON.stringify(s)).not.toContain('private note')
@@ -131,7 +131,7 @@ describe('Round 52: Control API on the server', () => {
 
   it('runs short addresses and JSON commands', async () => {
     executed.length = 0
-    expect((await fetch(`${base}/api/v1/do/next`, { headers: { 'X-CueDeck-Key': KEY } })).status).toBe(200)
+    expect((await fetch(`${base}/api/v1/do/next`, { headers: { 'X-LeurCast-Key': KEY } })).status).toBe(200)
     expect((await fetch(`${base}/api/v1/do/black/toggle?key=${KEY}`, { method: 'POST' })).status).toBe(200)
     expect((await fetch(`${base}/api/v1/command`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'macro', id: 'm1' }) })).status).toBe(200)
     expect(executed).toEqual([{ type: 'next' }, { type: 'black', state: 'toggle' }, { type: 'macro', id: 'm1' }])

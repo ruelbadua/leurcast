@@ -31,9 +31,9 @@ describe('colour maths', () => {
 })
 
 describe('window style and accent are independent', () => {
-  it('has the CueDeck look plus the five window styles, and the accent themes asked for', () => {
-    expect(APPEARANCES.map((a) => a.name)).toEqual(['CueDeck Night', 'Graphite', 'Slate', 'Midnight', 'Dusk', 'Daylight'])
-    expect(ACCENT_THEMES.map((a) => a.name)).toEqual(['CueDeck Blue', 'Studio Emerald', 'Midnight Blue', 'Warm Amber', 'Rose Slate', 'Prism Slate', 'Violet Dusk', 'Ocean Teal', 'Sunset Coral', 'Royal Indigo', 'Spring Lime', 'Graphite Mono', 'Aurora Prism', 'Custom colour'])
+  it('has the LeurCast look plus the five window styles, and the accent themes asked for', () => {
+    expect(APPEARANCES.map((a) => a.name)).toEqual(['LeurCast Night', 'Graphite', 'Slate', 'Midnight', 'Dusk', 'Daylight'])
+    expect(ACCENT_THEMES.map((a) => a.name)).toEqual(['LeurCast Blue', 'Studio Emerald', 'Midnight Blue', 'Warm Amber', 'Rose Slate', 'Prism Slate', 'Violet Dusk', 'Ocean Teal', 'Sunset Coral', 'Royal Indigo', 'Spring Lime', 'Graphite Mono', 'Aurora Prism', 'Custom colour'])
     expect(APPEARANCES.filter((a) => !a.dark).map((a) => a.id)).toEqual(['daylight'])
   })
 
@@ -119,7 +119,7 @@ describe('the two settings are saved separately', () => {
 
 import { ACCENT_THEMES as _AT, APPEARANCES as _AP, ICON_HUES, iconModeOf, iconPalette, contrast as _c, appearanceOf as _ao } from '../src/shared/appearance'
 describe('icon colours by function (Prism Slate)', () => {
-  it('only Prism Slate and CueDeck Blue colour icons by function', () => {
+  it('only Prism Slate and LeurCast Blue colour icons by function', () => {
     for (const t of _AT) expect(iconModeOf({ appearance: 'graphite', accentTheme: t.id, accentColor: '#19c98a' })).toBe(t.id === 'prism-slate' || t.id === 'cuedeck' ? 'function' : 'accent')
   })
   it('has the seven rainbow hues, each visible on every window style', () => {

@@ -16,8 +16,8 @@ export interface MotionLoop { id: string; name: string; mood: string; base: [str
 const b = (color: string, size: number, x: number, y: number, anim: Anim, sec: number, delay = 0, opacity = 0.9): Blob => ({ color, size, x, y, anim, sec, delay, opacity })
 
 export const MOTION_LOOPS: MotionLoop[] = [
-  // The CueDeck slide background: a warm light in the middle, a soft blue halo and thin rings that breathe, on deep navy.
-  { id: 'cuedeck', name: 'CueDeck', mood: 'Signature', base: ['#0a0f16', '#0c121a', 180], effect: 'cuedeck', effectColor: '#3f6488', effectColor2: '#f08a4b',
+  // The LeurCast slide background: a warm light in the middle, a soft blue halo and thin rings that breathe, on deep navy.
+  { id: 'cuedeck', name: 'LeurCast', mood: 'Signature', base: ['#0a0f16', '#0c121a', 180], effect: 'cuedeck', effectColor: '#3f6488', effectColor2: '#f08a4b',
     blobs: [b('#1a3550', 80, 50, 50, 'pulse', 16, 0, 0.5), b('#6a4a42', 36, 50, 50, 'pulse', 10, -3, 0.75)] },
   { id: 'sunset-horizon', name: 'Sunset Horizon', mood: 'Warm', base: ['#2b1055', '#d1495b', 160], effect: 'none', blobs: [b('#ff9a3c', 70, 20, 80, 'drift1', 26), b('#ff5e62', 60, 80, 70, 'drift2', 31), b('#7b2ff7', 65, 60, 15, 'drift3', 37)] },
   { id: 'emerald-mesh', name: 'Emerald Mesh', mood: 'Fresh', base: ['#03211c', '#0b5d4b', 135], effect: 'none', blobs: [b('#19c98a', 60, 25, 30, 'drift2', 28), b('#0fb5ae', 70, 75, 70, 'drift1', 34), b('#a3e635', 40, 70, 20, 'orbit', 42, 0, 0.55)] },
@@ -172,7 +172,7 @@ function effectCss(m: MotionLoop): string[] {
       ]
     }
     case 'cuedeck': {
-      // Three thin rings round the centre (as on the CueDeck slide background), breathing slowly out of step, and a faint ripple.
+      // Three thin rings round the centre (as on the LeurCast slide background), breathing slowly out of step, and a faint ripple.
       const ring = (d: number, o: number, sec: number, delay: number, glow: boolean) => `position:absolute;left:50%;top:50%;width:${d}%;aspect-ratio:1;margin-left:-${d / 2}%;margin-top:-${d / 2}%;border-radius:50%;` +
         `border:1.5px solid ${c};--o:${o};opacity:${o};${glow ? `box-shadow:0 0 24px ${c}55,inset 0 0 24px ${c}33;` : ''}animation:ml-breathe ${sec}s ease-in-out ${delay}s infinite`
       return [ring(31.25, 0.75, 9, 0, true), ring(48.96, 0.4, 12, -4, false), ring(68.75, 0.2, 15, -8, false),
@@ -232,7 +232,7 @@ const xmlAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').
 
 /**
  * A motion loop as a moving SVG picture (round 43 export: "Motion Design (SVG)"). The same layers and keyframes as on the screen,
- * inside a foreignObject, so it moves when opened in a browser or brought back into CueDeck's media library. No scripts.
+ * inside a foreignObject, so it moves when opened in a browser or brought back into LeurCast's media library. No scripts.
  */
 export function motionSvg(id: string, w = 1920, h = 1080): string {
   const l = motionLayers(id)
@@ -241,7 +241,7 @@ export function motionSvg(id: string, w = 1920, h = 1080): string {
   const layers = l.layers.map((x) => `<div style="${xmlAttr(x)}"></div>`).join('')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-<title>${xmlAttr(m.name)} (CueDeck motion design)</title>
+<title>${xmlAttr(m.name)} (LeurCast motion design)</title>
 <foreignObject x="0" y="0" width="${w}" height="${h}">
 <div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${w}px;height:${h}px;overflow:hidden">
 <style><![CDATA[${MOTION_CSS}]]></style>

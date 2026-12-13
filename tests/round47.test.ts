@@ -36,14 +36,14 @@ describe('Round 47: licence rules', () => {
     expect(ev({ license: payload(), signatureOk: false }).status).toBe('invalid')
     expect(ev({ license: payload({ device: '3456-6789-ABCD-EFGH' }), signatureOk: true }).status).toBe('invalid')
     const old = ev({ license: payload({ major: 0 }), signatureOk: true })
-    expect(old.status).toBe('expired'); expect(old.message).toMatch(/covers CueDeck 0\.x/)
+    expect(old.status).toBe('expired'); expect(old.message).toMatch(/covers LeurCast 0\.x/)
     expect(ev({ license: payload({ major: 0 }), signatureOk: true, trialStartedAt: now - DAY }).status).toBe('trial')
   })
   it('time-limited licences get 14 days of grace, and a clock turned back does not help', () => {
     const lic = payload({ expiresAt: new Date(now - 3 * DAY).toISOString() })
     const g = ev({ license: lic, signatureOk: true }); expect(g.status).toBe('grace'); expect(g.daysLeft).toBe(11); expect(can(g, 'automation')).toBe(true)
     expect(ev({ license: lic, signatureOk: true, now: now + 12 * DAY }).status).toBe('expired')
-    // the clock is set back a month, but CueDeck has already seen a later time
+    // the clock is set back a month, but LeurCast has already seen a later time
     expect(ev({ license: lic, signatureOk: true, now: now - 40 * DAY, lastSeen: now + 12 * DAY }).status).toBe('expired')
     expect(ev({ trialStartedAt: now - 40 * DAY, now: now - 35 * DAY, lastSeen: now }).status).toBe('free')
   })
@@ -61,7 +61,7 @@ describe('Round 47: licence rules', () => {
     expect(parseReleaseCode(releaseCode('L-TEST-0001', DEV, 'x'))?.lid).toBe('L-TEST-0001')
     expect(isHardwareId(hardwareIdFrom(new Uint8Array(32).fill(7)))).toBe(true)
     expect(isHardwareId('0000-1111-IIII-OOOO')).toBe(false)
-    expect(majorOf('2.0.1')).toBe(2); expect(needsMessage('stream')).toMatch(/CueDeck Studio/)
+    expect(majorOf('2.0.1')).toBe(2); expect(needsMessage('stream')).toMatch(/LeurCast Studio/)
   })
   it('checks Ed25519 signatures: genuine passes, another key or a changed byte fails', () => {
     const s = splitLicense(issue(payload()))!
@@ -83,7 +83,7 @@ describe('Round 47: the licence on this computer', () => {
     expect(JSON.parse(readFileSync(join(dir, 'license-state.json'), 'utf8')).trialStartedAt).toBe(now)
     // the same folder later: the trial is not restarted
     expect(new LicenseManager(() => undefined, dir, now + 31 * DAY).get().status).toBe('free')
-    expect(() => lm.install('nonsense')).toThrow(/not a CueDeck licence/)
+    expect(() => lm.install('nonsense')).toThrow(/not a LeurCast licence/)
     expect(pushed).toContain('trial')
   })
   it('the issuing tool signs with the app key; the app accepts it and can remove it again', () => {

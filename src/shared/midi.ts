@@ -1,6 +1,6 @@
 /**
  * MIDI control: a pad controller, a keyboard, a lighting desk or a DAW sends a note, a control change or a program change,
- * and CueDeck runs a macro or a live command. Pure functions only, so they can be unit tested.
+ * and LeurCast runs a macro or a live command. Pure functions only, so they can be unit tested.
  */
 
 export type MidiKind = 'note' | 'cc' | 'program'

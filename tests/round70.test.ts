@@ -88,12 +88,12 @@ describe('Round 70: cloud drive folders for automatic backups', () => {
     expect(l).toContainEqual({ label: 'Dropbox', path: '/home/pat/Dropbox' })
     expect(l.some((x) => x.path.includes('iCloud') || /^[A-Z]:/.test(x.path))).toBe(false)
   })
-  it('reads Dropbox’s info file safely, and the app only offers folders that exist, inside a CueDeck Backups folder', () => {
+  it('reads Dropbox’s info file safely, and the app only offers folders that exist, inside a LeurCast Backups folder', () => {
     expect(dropboxFromInfo('{"personal":{"path":"C:\\\\Users\\\\Pat\\\\Dropbox"},"business":{"path":"E:\\\\Work Dropbox"}}')).toEqual(['C:\\Users\\Pat\\Dropbox', 'E:\\Work Dropbox'])
     expect(dropboxFromInfo('not json')).toEqual([]); expect(dropboxFromInfo('{"personal":{}}')).toEqual([])
     const ipc = src('src/main/ipc.ts')
     expect(ipc).toContain("'autoBackup:cloudFolders'"); expect(ipc).toMatch(/isDir\(c\.path\)/); expect(ipc).toContain('join(c.path, CLOUD_SUBFOLDER)')
-    expect(CLOUD_SUBFOLDER).toBe('CueDeck Backups')
+    expect(CLOUD_SUBFOLDER).toBe('LeurCast Backups')
     expect(src('src/renderer/src/operator/ApplicationPages.tsx')).toContain('data-auto-backup-cloud={c.label}')
   })
 })

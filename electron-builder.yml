@@ -1,6 +1,6 @@
 appId: org.church.worshippresenter
-productName: CueDeck
-# appId stays the same, so CueDeck installs over (and updates) earlier Worship Presenter installs.
+productName: LeurCast
+# appId stays the same, so LeurCast installs over (and updates) earlier CueDeck and Worship Presenter installs.
 icon: build/icon.png
 directories:
   output: dist
@@ -47,8 +47,8 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
-  # Round 85: a Windows Firewall rule so phones can reach CueDeck (added when the installer runs as administrator).
+  # Round 85: a Windows Firewall rule so phones can reach LeurCast (added when the installer runs as administrator).
   include: build/cuedeck-installer.nsh
 mac:
   extendInfo:
-    NSCameraUsageDescription: CueDeck shows your camera or capture card next to the slides, on the screen and on the stream.
+    NSCameraUsageDescription: LeurCast shows your camera or capture card next to the slides, on the screen and on the stream.

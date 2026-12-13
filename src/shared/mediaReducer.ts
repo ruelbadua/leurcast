@@ -76,7 +76,7 @@ export function pauseForReload(s: MediaState): MediaState {
 }
 
 /**
- * Round 81: the audience screen's page crashed and was reloaded by CueDeck (not by someone pressing Ctrl+R). A video that was
+ * Round 81: the audience screen's page crashed and was reloaded by LeurCast (not by someone pressing Ctrl+R). A video that was
  * playing carries on from where it was, instead of leaving the projector black and paused in the middle of a service.
  */
 export function resumeAfterCrash(s: MediaState): MediaState {

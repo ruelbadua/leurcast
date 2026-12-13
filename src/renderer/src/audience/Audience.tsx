@@ -34,7 +34,7 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
   const lastToken = useRef(0)
   const lastReport = useRef(0)
   const asset = state.asset
-  // Round 77: the share of frames dropped since the last measurement (about a second), so CueDeck can tell when this computer
+  // Round 77: the share of frames dropped since the last measurement (about a second), so LeurCast can tell when this computer
   // struggles with the file and stop decoding extra copies of it elsewhere.
   const quality = useRef({ since: 0, at: 0, total: 0, dropped: 0, rate: undefined as number | undefined })
   const dropRate = (el: HTMLVideoElement, status: MediaState['status']): number | undefined => {

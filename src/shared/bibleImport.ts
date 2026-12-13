@@ -52,14 +52,14 @@ const metaOf = (o: Record<string, unknown>): BibleImportMeta => ({
 
 const bookOf = (b: unknown): number | null => (typeof b === 'number' ? b : typeof b === 'string' ? (/^\d+$/.test(b) ? Number(b) : findBook(b)) : null)
 
-/** CueDeck's own format. Chapters and verses may be lists (starting at 1) or objects keyed by number. */
+/** LeurCast's own format. Chapters and verses may be lists (starting at 1) or objects keyed by number. */
 export function parseNativeBible(text: string): ParsedBible {
   let o: unknown
   try { o = JSON.parse(text) } catch { throw new Error('This file is not valid JSON, or it is damaged.') }
   const r = o as Record<string, unknown>
-  if (!r || r.format !== 'worship-presenter/bible') throw new Error('This is not a CueDeck Bible file.')
+  if (!r || r.format !== 'worship-presenter/bible') throw new Error('This is not a LeurCast Bible file.')
   if (typeof r.version !== 'number' || r.version < 1) throw new Error('This file has no valid version number.')
-  if (r.version > 1) throw new Error(`This file was made by a newer version of CueDeck (format ${r.version}). Update the app to open it.`)
+  if (r.version > 1) throw new Error(`This file was made by a newer version of LeurCast (format ${r.version}). Update the app to open it.`)
   if (!Array.isArray(r.books)) throw new Error('The file has no list of books.')
   const c = new Collector()
   const entries = <T,>(x: unknown, fromOne: (v: unknown) => T[]): [number, unknown][] =>
@@ -223,7 +223,7 @@ export function parseBibleXml(text: string): ParsedBible {
     try { return parseBookChapterVerse(root) } catch { /* the book/chapter/verse names were there but not the layout: try the general reader */ }
   }
   try { return parseAnyXml(root) } catch {
-    throw new Error('No Bible verses could be found in this XML file. CueDeck reads Zefania, OSIS, USFX, OpenSong, Holy Bible XML (Beblia) and other XML that marks books, chapters and verses with numbers or names.')
+    throw new Error('No Bible verses could be found in this XML file. LeurCast reads Zefania, OSIS, USFX, OpenSong, Holy Bible XML (Beblia) and other XML that marks books, chapters and verses with numbers or names.')
   }
 }
 
@@ -341,7 +341,7 @@ export function parseBibleFile(fileName: string, text: string): ParsedBible {
   if (ext === 'txt' || ext === 'tsv') return parseVerseLines(text)
   if (ext === 'usfm' || ext === 'sfm' || ext === 'ptx') return parseUsfm(text)
   if (/^\s*(<\?xml|<!--|<[A-Za-z])/.test(text.replace(/^\uFEFF/, ''))) return parseBibleXml(text) // any other extension holding XML (.zef, .bible…)
-  throw new Error('Use a .json (CueDeck), .xml (Zefania, OSIS, USFX, OpenSong or Holy Bible XML), .usfm (one or more books) or .txt (one verse per line) file.')
+  throw new Error('Use a .json (LeurCast), .xml (Zefania, OSIS, USFX, OpenSong or Holy Bible XML), .usfm (one or more books) or .txt (one verse per line) file.')
 }
 
 export const bookCount = (verses: BibleVerse[]): number => new Set(verses.map((v) => v.book)).size

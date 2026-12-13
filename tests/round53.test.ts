@@ -51,7 +51,7 @@ describe('Round 53: smoke test on the target computer', () => {
     expect(smokeText(smokeVerdict(app, [c(true, true), c(false, false)]))).toMatch(/PASS[\s\S]*ok {3}n[\s\S]*warn n/)
   })
   it('writes its report only to a .json file named on the command line', () => {
-    expect(smokeTarget(['CueDeck.exe'])).toBeNull()
+    expect(smokeTarget(['LeurCast.exe'])).toBeNull()
     expect(smokeTarget(['x', '--smoke-test=C:\\temp\\smoke.json'])).toBe('C:\\temp\\smoke.json')
     expect(smokeTarget(['x', '--smoke-test="C:\\a b\\r.json"'])).toBe('C:\\a b\\r.json')
     expect(smokeTarget(['x', '--smoke-test=C:\\Windows\\win.ini'])).toBeNull()
@@ -65,7 +65,7 @@ describe('Round 53: build settings', () => {
     expect(pkg.overrides['@electron/asar']).toBe('^4.3.4')
     expect(pkg.overrides.rimraf.glob).toBe('^14.0.8')
   })
-  it('seals the Licence Maker like CueDeck', () => {
+  it('seals the Licence Maker like LeurCast', () => {
     const src = readFileSync('tools/license-maker/build.mjs', 'utf8')
     for (const f of ['runAsNode: false', 'enableNodeOptionsEnvironmentVariable: false', 'enableNodeCliInspectArguments: false', 'enableEmbeddedAsarIntegrityValidation: true', 'onlyLoadAppFromAsar: true']) expect(src).toContain(f)
   })
@@ -78,7 +78,7 @@ describe('Round 53: Windows workflows', () => {
     expect(ci).toContain('runs-on: windows-latest')
     expect(ci).toContain('node scripts/check-packaged.mjs')
     expect(ci).toContain('--publish never')
-    expect(ci).toMatch(/verify-package\.mjs "dist-licence-maker\/win-unpacked\/CueDeck Licence Maker\.exe"/)
+    expect(ci).toMatch(/verify-package\.mjs "dist-licence-maker\/win-unpacked\/LeurCast Licence Maker\.exe"/)
   })
   it('checks a release before publishing exactly those files, and can refuse unsigned releases', () => {
     expect(rel.indexOf('check-packaged.mjs')).toBeGreaterThan(0)

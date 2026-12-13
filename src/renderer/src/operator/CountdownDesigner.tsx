@@ -264,9 +264,9 @@ export function CountdownDesigner() {
             </div>
           ) : (
             <div className="flex flex-wrap gap-1.5">
-              {work && <button className={ed.btn} onClick={() => void exportDesign()} title="Save this design as a file to share with another CueDeck" data-export-design><Upload size={13} /> Export</button>}
+              {work && <button className={ed.btn} onClick={() => void exportDesign()} title="Save this design as a file to share with another LeurCast" data-export-design><Upload size={13} /> Export</button>}
               {designs.length > 1 && <button className={ed.btn} onClick={() => setPicking(work ? [work.id] : [])} title="Save several designs in one file" data-export-several><Upload size={13} /> Several…</button>}
-              <button className={ed.btn} onClick={() => void importDesign()} disabled={designs.length >= MAX_CUSTOM_DESIGNS} title="Add designs from a file another CueDeck saved" data-import-design><Download size={13} /> Import…</button>
+              <button className={ed.btn} onClick={() => void importDesign()} disabled={designs.length >= MAX_CUSTOM_DESIGNS} title="Add designs from a file another LeurCast saved" data-import-design><Download size={13} /> Import…</button>
             </div>
           )}
         </Section>

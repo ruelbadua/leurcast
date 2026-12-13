@@ -12,7 +12,7 @@ export const PRICES: Record<PaidPlan, { regular: number; sale: number }> = {
 }
 export const usd = (n: number): string => `$${n}`
 
-/** Round 50: CueDeck's website (project page, and where Pro and Studio licences are bought) and the developer's website. */
+/** Round 50: LeurCast's website (project page, and where Pro and Studio licences are bought) and the developer's website. */
 export const PROJECT_URL = 'https://cuedeck.badua.uk/'
 export const DEVELOPER_URL = 'https://ruel.badua.uk/'
 export type Site = 'project' | 'developer' | 'buy'
@@ -28,7 +28,7 @@ const REQUEST = /^CDREQ1\.[A-Za-z0-9_-]{8,2000}$/
 /** The order e-mail: plan, price and the request code, so the licence can be made from the reply alone. */
 export function orderMail(plan: PaidPlan, requestCode: string, name: string): Mail {
   const p = PRICES[plan]
-  const title = plan === 'studio' ? 'CueDeck Studio' : 'CueDeck Pro'
+  const title = plan === 'studio' ? 'LeurCast Studio' : 'LeurCast Pro'
   const code = REQUEST.test(requestCode) ? requestCode : '(copy the request code from Settings › Licence and paste it here)'
   return {
     subject: `Order ${title} licence`,
@@ -45,8 +45,8 @@ export function orderMail(plan: PaidPlan, requestCode: string, name: string): Ma
 /** A message to the developer about supporting the project (a gift sent by GCash, or to ask for other ways). */
 export function supportMail(): Mail {
   return {
-    subject: 'Supporting CueDeck',
-    body: [`Hello Ruel,`, ``, `I would like to support CueDeck.`, ``, `Thank you for making CueDeck!`].join('\n')
+    subject: 'Supporting LeurCast',
+    body: [`Hello Ruel,`, ``, `I would like to support LeurCast.`, ``, `Thank you for making LeurCast!`].join('\n')
   }
 }
 

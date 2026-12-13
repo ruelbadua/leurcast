@@ -1,5 +1,5 @@
 /**
- * Round 69: storage cleanup. Removes CueDeck's own copies of pictures and videos that nothing uses any more (not a song,
+ * Round 69: storage cleanup. Removes LeurCast's own copies of pictures and videos that nothing uses any more (not a song,
  * a slide, a presentation, a template or theme, a service order, a setting, nor the media library), once they have stayed
  * unused for 30 days. Pure rules here; reading the library and deleting files is in src/main/storageCleanup.ts.
  *

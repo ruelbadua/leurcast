@@ -1,5 +1,5 @@
 /**
- * Round 53: `CueDeck --smoke-test=<file.json>` checks, on the computer it runs on, the parts that depend on the operating system
+ * Round 53: `LeurCast --smoke-test=<file.json>` checks, on the computer it runs on, the parts that depend on the operating system
  * and on how the app was packaged: the key store (DPAPI on Windows, Keychain on macOS, the keyring on Linux), the library
  * database, the licence key and machine id, and the built-in designs. It writes a report and quits, without opening a window or
  * touching the user's library. Release builds run it on Windows in CI. This file is the pure part (the verdict), so it can be tested.
@@ -27,12 +27,12 @@ export function smokeTarget(argv: readonly string[]): string | null {
 
 /** One line per check for the console (CI logs). */
 export function smokeText(r: SmokeReport): string {
-  const head = `CueDeck ${r.app.version} smoke test on ${r.app.platform}/${r.app.arch} (Electron ${r.app.electron}, SQLite ${r.app.sqlite}${r.app.packaged ? ', packaged' : ''}): ${r.ok ? 'PASS' : 'FAIL'}`
+  const head = `LeurCast ${r.app.version} smoke test on ${r.app.platform}/${r.app.arch} (Electron ${r.app.electron}, SQLite ${r.app.sqlite}${r.app.packaged ? ', packaged' : ''}): ${r.ok ? 'PASS' : 'FAIL'}`
   return [head, ...r.checks.map((c) => `  ${c.ok ? 'ok  ' : c.required ? 'FAIL' : 'warn'} ${c.name}: ${c.detail}`)].join('\n')
 }
 
 /**
- * Round 54: `--profile-dir=<absolute folder>` runs CueDeck with a separate library and settings (automated tests in CI, a
+ * Round 54: `--profile-dir=<absolute folder>` runs LeurCast with a separate library and settings (automated tests in CI, a
  * training copy next to the real one). Only an absolute path without control characters is used.
  */
 export function profileTarget(argv: readonly string[]): string | null {

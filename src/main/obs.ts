@@ -4,7 +4,7 @@ import {
   parseObsMessage, readHello, readObsEvent, readSceneList, requestMessage, type ObsCommand, type ObsSettings, type ObsState, type ObsStatus
 } from '@shared/obs'
 
-/** The parts of a WebSocket CueDeck uses (the browser-style WebSocket built into Node and Electron). */
+/** The parts of a WebSocket LeurCast uses (the browser-style WebSocket built into Node and Electron). */
 export interface WsLike {
   readonly readyState: number
   send(data: string): void
@@ -30,7 +30,7 @@ export class ObsSession {
   closeCode: number | undefined
   version = ''
   onClose?: (message: string) => void
-  /** Round 60: OBS told us something changed (a scene, the stream, CueDeck's source…). */
+  /** Round 60: OBS told us something changed (a scene, the stream, LeurCast's source…). */
   onEvent?: (type: string) => void
   eventsSeen = 0
 
@@ -58,7 +58,7 @@ export class ObsSession {
         for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new Error('OBS closed the connection.')) }
         this.pending.clear()
         if (!done) finish(new Error(message))
-        else this.onClose?.(ev.code !== undefined && ev.code >= 4000 ? message : 'The connection to OBS was lost. CueDeck keeps trying to reconnect.')
+        else this.onClose?.(ev.code !== undefined && ev.code >= 4000 ? message : 'The connection to OBS was lost. LeurCast keeps trying to reconnect.')
       })
       ws.addEventListener('message', (ev) => {
         if (typeof ev.data === 'string' && ev.data.length > MAX_MESSAGE) { this.close(); return }
@@ -111,11 +111,11 @@ export interface ObsDeps {
   settings(): ObsSettings
   /** The WebSocket server password, when OBS has one (kept encrypted by the caller). */
   password(): string
-  /** CueDeck's browser-source page as the OBS computer can reach it, or null when the OBS / vMix pages are off. */
+  /** LeurCast's browser-source page as the OBS computer can reach it, or null when the OBS / vMix pages are off. */
   pageUrl(): string | null
   /** The output size, for a new Browser source. */
   size(): { width: number; height: number }
-  /** Whether a phone or the Control API may start OBS's stream or recording (the same switch as CueDeck's own stream). */
+  /** Whether a phone or the Control API may start OBS's stream or recording (the same switch as LeurCast's own stream). */
   allowStream?(): boolean
   emit?(s: ObsState): void
   ws?: WsFactory
@@ -130,8 +130,8 @@ export interface ObsDeps {
 const defaultWs: WsFactory = (url) => new (globalThis as unknown as { WebSocket: new (u: string) => WsLike }).WebSocket(url)
 
 /**
- * Round 59: CueDeck's link to OBS over obs-websocket 5. While it is on, it stays connected (reconnecting every few seconds when OBS
- * is closed), reads OBS's scenes, Studio Mode, stream and recording and CueDeck's source every 1.5 seconds, and runs what the
+ * Round 59: LeurCast's link to OBS over obs-websocket 5. While it is on, it stays connected (reconnecting every few seconds when OBS
+ * is closed), reads OBS's scenes, Studio Mode, stream and recording and LeurCast's source every 1.5 seconds, and runs what the
  * operator, the phone remote, macros and the Control API ask for. Only the address in settings, answers size-limited.
  */
 export class ObsLink {
@@ -282,7 +282,7 @@ export class ObsLink {
   async refresh(): Promise<ObsState> { await this.poll(); return this.state() }
 
   private async connected(): Promise<ObsSession> {
-    if (!this.d.settings().enabled) throw new Error('OBS is not turned on in CueDeck (Phone, OBS and vMix).')
+    if (!this.d.settings().enabled) throw new Error('OBS is not turned on in LeurCast (Phone, OBS and vMix).')
     await this.ensure()
     if (!this.session) throw new Error(this.error ?? 'OBS is not connected.')
     if (!this.status) await this.poll()
@@ -292,7 +292,7 @@ export class ObsLink {
 
   /** Runs an action in OBS. `remote` is true for phones and the Control API, which follow the stream switch for the stream and recording. */
   async run(c: ObsCommand, remote = false): Promise<ObsState> {
-    if (remote && isObsStreamAction(c.action) && this.d.allowStream?.() !== true) throw new Error('Starting OBS’s stream or recording from a phone is turned off in CueDeck → Phone, OBS and vMix.')
+    if (remote && isObsStreamAction(c.action) && this.d.allowStream?.() !== true) throw new Error('Starting OBS’s stream or recording from a phone is turned off in LeurCast → Phone, OBS and vMix.')
     const session = await this.connected()
     await this.poll() // the source's state right now, so on/off toggles the right way
     const st = this.status!
@@ -303,8 +303,8 @@ export class ObsLink {
   }
 
   /**
-   * Puts CueDeck's Browser source in the scene on program: the source already in OBS when there is one with CueDeck's name, else a
-   * new Browser source showing CueDeck's page at the output size. Needs the OBS / vMix pages on, so OBS has an address to open.
+   * Puts LeurCast's Browser source in the scene on program: the source already in OBS when there is one with LeurCast's name, else a
+   * new Browser source showing LeurCast's page at the output size. Needs the OBS / vMix pages on, so OBS has an address to open.
    */
   async addSource(): Promise<ObsState> {
     const s = this.d.settings()
@@ -317,11 +317,11 @@ export class ObsLink {
       await session.request('CreateSceneItem', { sceneName: st.program, sourceName: s.sourceName, sceneItemEnabled: true })
     } else {
       const page = this.d.pageUrl()
-      if (!page) throw new Error('Turn on “Web pages for OBS, vMix and stage tablets” first: OBS shows CueDeck through that page.')
+      if (!page) throw new Error('Turn on “Web pages for OBS, vMix and stage tablets” first: OBS shows LeurCast through that page.')
       const { width, height } = this.d.size()
       await session.request('CreateInput', { sceneName: st.program, inputName: s.sourceName, inputKind: 'browser_source', inputSettings: { url: page, width, height }, sceneItemEnabled: true })
     }
-    this.d.log?.('info', `OBS: added CueDeck to the scene “${st.program}”`)
+    this.d.log?.('info', `OBS: added LeurCast to the scene “${st.program}”`)
     return this.refresh()
   }
 

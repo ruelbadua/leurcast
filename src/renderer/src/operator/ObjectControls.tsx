@@ -84,10 +84,10 @@ const W = 1920, H = 1080
 /** Draws a picture from its settings. The same settings always draw the same picture. */
 const alpha = (hex: string, a: number) => hex + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')
 /**
- * The CueDeck slide background (as cuedeck-slide-background-1920x1080): deep navy darkening to the edges, a soft blue halo, a warm
+ * The LeurCast slide background (as cuedeck-slide-background-1920x1080): deep navy darkening to the edges, a soft blue halo, a warm
  * light in the middle and three thin rings. Drawn at any size; sizes are shares of the width, so it matches the 1920 × 1080 original.
  */
-export function drawCueDeck(ctx: CanvasRenderingContext2D, [bg, ring, warm]: [string, string, string], w: number, h: number): void {
+export function drawLeurCast(ctx: CanvasRenderingContext2D, [bg, ring, warm]: [string, string, string], w: number, h: number): void {
   const cx = w / 2, cy = h / 2, u = w / 1920
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h)
   const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 720 * u)
@@ -112,7 +112,7 @@ export function drawArt(ctx: CanvasRenderingContext2D, spec: ArtSpec, w = W, h =
   const base = ctx.createLinearGradient(0, 0, w, h)
   base.addColorStop(0, c1); base.addColorStop(1, c2)
   ctx.fillStyle = base; ctx.fillRect(0, 0, w, h)
-  if (spec.style === 'cuedeck') { drawCueDeck(ctx, spec.colors, w, h); return }
+  if (spec.style === 'cuedeck') { drawLeurCast(ctx, spec.colors, w, h); return }
   if (spec.style === 'gradient') {
     const g = ctx.createRadialGradient(w * (0.2 + rnd() * 0.6), h * (0.2 + rnd() * 0.6), 0, w / 2, h / 2, w * 0.8)
     g.addColorStop(0, c3 + 'cc'); g.addColorStop(1, c3 + '00')
@@ -157,7 +157,7 @@ export function drawArt(ctx: CanvasRenderingContext2D, spec: ArtSpec, w = W, h =
 export function ArtGenerator({ onUse, aspect = 16 / 9 }: { onUse: (assetId: number) => void; aspect?: number }) {
   const [style, setStyle] = useState<ArtStyle>('cuedeck')
   const [colors, setColors] = useState<[string, string, string]>(CUEDECK_COLORS)
-  // Choosing CueDeck brings back its own colours; another style keeps what you picked.
+  // Choosing LeurCast brings back its own colours; another style keeps what you picked.
   const pickStyle = (st: ArtStyle) => { setStyle(st); if (st === 'cuedeck') setColors(CUEDECK_COLORS) }
   const [seed, setSeed] = useState(7)
   const [busy, setBusy] = useState(false)
@@ -175,7 +175,7 @@ export function ArtGenerator({ onUse, aspect = 16 / 9 }: { onUse: (assetId: numb
     try {
       const blob: Blob | null = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.92))
       if (!blob) throw new Error('The picture could not be made.')
-      const r = await window.api.slides.savePicture(style === 'cuedeck' ? 'CueDeck slide background' : `Generated ${ART_STYLES.find((a) => a.id === style)?.label ?? 'background'} ${seed}`, new Uint8Array(await blob.arrayBuffer()))
+      const r = await window.api.slides.savePicture(style === 'cuedeck' ? 'LeurCast slide background' : `Generated ${ART_STYLES.find((a) => a.id === style)?.label ?? 'background'} ${seed}`, new Uint8Array(await blob.arrayBuffer()))
       await useMedia.getState().load()
       setNote('Saved to your media library.')
       onUse(r.asset.id)

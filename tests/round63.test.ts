@@ -42,7 +42,7 @@ describe('Round 63: several countdown designs in one file', () => {
     expect(r[0].notes.join(' ')).toMatch(/1 design in the file was damaged/)
     expect(() => unpackFile(JSON.stringify({ ...p, items: [] }))).toThrow(/no countdown designs/)
     expect(() => unpackFile(JSON.stringify({ ...p, items: [p.items[1]] }))).toThrow(/damaged/)
-    expect(() => unpackFile(JSON.stringify({ ...p, version: 2 }))).toThrow(/newer CueDeck/)
+    expect(() => unpackFile(JSON.stringify({ ...p, version: 2 }))).toThrow(/newer LeurCast/)
   })
 })
 
@@ -91,7 +91,7 @@ describe('Round 63: fonts and video loops inside design files', () => {
       const file = JSON.parse(pack.text)
       expect(file.items.map((i: { fonts?: unknown[] }) => i.fonts?.length ?? 0)).toEqual([2, 0, 0]) // the faces go in once
       expect(file.items[2].motionFile.name).toBe('Walk-in.mp4')
-      expect(pack.notes.join(' ')).toMatch(/“Video loop”: The font “Our Church Sans” is not in the file: only fonts CueDeck added from Google Fonts, and font files added in CueDeck with the tick/)
+      expect(pack.notes.join(' ')).toMatch(/“Video loop”: The font “Our Church Sans” is not in the file: only fonts LeurCast added from Google Fonts, and font files added in LeurCast with the tick/)
       expect(pack.notes.join(' ')).not.toMatch(/Verdana/) // a standard font is not mentioned
       const path = join(root, 'Countdown designs.cdcountdown')
       await writeFile(path, pack.text)

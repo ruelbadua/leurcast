@@ -11,7 +11,7 @@ import { parseRemoteCommand, type RemoteCommand, type RemoteState } from './remo
  *   GET  /api/v1/events                       Round 54: the status as server-sent events, sent again whenever it changes
  *   WS   /api/v1/ws                           Round 54: a WebSocket: status pushed on every change, commands with replies
  *
- * The key goes in an "Authorization: Bearer …" or "X-CueDeck-Key" header (or, for simple devices, ?key= in the address).
+ * The key goes in an "Authorization: Bearer …" or "X-LeurCast-Key" header (X-CueDeck-Key, from before the rename, still works) (or, for simple devices, ?key= in the address).
  * Everything here is pure, so it can be tested; the server is in main/webServer.ts.
  */
 
@@ -73,12 +73,13 @@ export function doSegments(path: string): string[] | null {
   } catch { return null }
 }
 
-/** The key a request carries: the Authorization header, then X-CueDeck-Key, then ?key=. Long values are cut, never trusted. */
+/** The key a request carries: the Authorization header, then X-LeurCast-Key, then ?key=. Long values are cut, never trusted. */
 export function controlKeyFrom(headers: Record<string, string | string[] | undefined>, query: URLSearchParams): string {
   const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] ?? '' : v ?? '')
   const auth = one(headers.authorization)
   if (/^bearer\s+/i.test(auth)) return auth.replace(/^bearer\s+/i, '').trim().slice(0, 100)
-  const h = one(headers['x-cuedeck-key']).trim()
+  // Round 99: X-LeurCast-Key, or X-CueDeck-Key from buttons set up before the app was renamed
+  const h = (one(headers['x-leurcast-key']) || one(headers['x-cuedeck-key'])).trim()
   if (h) return h.slice(0, 100)
   return (query.get('key') ?? '').slice(0, 100)
 }
@@ -118,7 +119,7 @@ export interface ControlInfo { on: boolean; allowed: boolean; key: string; urls:
 
 /** What /api/v1/status answers: enough for button colours and labels, nothing private (no notes, chat or people). */
 export interface ControlStatus {
-  app: 'CueDeck'
+  app: 'LeurCast'
   api: 1
   live: { title: string; section: string; position: string; current: string; next: string; black: boolean; frozen: boolean; textCleared: boolean; hasLive: boolean }
   stream: string
@@ -129,14 +130,14 @@ export interface ControlStatus {
   props: { id: string; name: string; showing: boolean }[]
   stageLayouts: { id: string; name: string; active: boolean }[]
   audio: { status: string; track: string }
-  /** Round 59: vMix and OBS, when CueDeck is linked to them (for Stream Deck button colours). */
+  /** Round 59: vMix and OBS, when LeurCast is linked to them (for Stream Deck button colours). */
   vmix?: { connected: boolean; program: string; preview: string; overlayOn: boolean; onProgram: boolean; onPreview: boolean; fadeToBlack: boolean; streaming: boolean; recording: boolean }
   obs?: { connected: boolean; program: string; preview: string; scenes: string[]; studioMode: boolean; sourceOn: boolean; streaming: boolean; recording: boolean }
 }
 
 export function controlStatus(s: RemoteState): ControlStatus {
   return {
-    app: 'CueDeck', api: 1,
+    app: 'LeurCast', api: 1,
     live: { title: s.live.title, section: s.live.section, position: s.live.position, current: s.live.current, next: s.live.next, black: s.live.black, frozen: s.live.frozen, textCleared: s.live.textCleared, hasLive: s.live.hasLive },
     stream: s.stream.state, record: s.record.state,
     macros: s.macros.map((m) => ({ id: m.id, name: m.name })),
@@ -166,7 +167,7 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
   { path: 'audio/pause', what: 'Background audio: resume, pause, next, fade-out' },
   { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
   { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' },
-  { path: 'vmix/overlay-toggle', what: 'vMix: CueDeck overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' },
+  { path: 'vmix/overlay-toggle', what: 'vMix: LeurCast overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' },
   { path: 'obs/scene/Camera%201', what: 'OBS: switch to a scene (also source-toggle, transition, preview/<scene>, start-streaming…)' }
 ]
 

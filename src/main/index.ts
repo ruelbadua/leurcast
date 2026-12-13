@@ -71,8 +71,9 @@ import { promises as dnsPromises } from 'dns'
 import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
 import { remoteVideo } from '@shared/remote'
-import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMute } from './webControl'
+import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMirrors, webMute } from './webControl'
 import { liveWebUrl } from '@shared/webControl'
+import { WebMirror } from './webMirror'
 import { computeView } from '@shared/liveReducer'
 import { routeAddress } from './lanRoute'
 import { LicenseManager, registerLicense } from './license'
@@ -84,13 +85,13 @@ import { parseCaptureArg } from '@shared/captureLink'
 import { runCaptureHelper } from './captureHelper'
 import { startCaptureProcess } from './captureProcess'
 
-// Round 90: started with --cuedeck-capture=…, this process only draws the stream for the CueDeck that started it (see
+// Round 90: started with --cuedeck-capture=…, this process only draws the stream for the LeurCast that started it (see
 // shared/captureLink.ts): no library, no windows, no single-instance lock.
 const captureOptions = parseCaptureArg(process.argv)
 if (captureOptions) runCaptureHelper(captureOptions)
-else startCueDeck()
+else startLeurCast()
 
-function startCueDeck(): void {
+function startLeurCast(): void {
 
 registerMediaScheme() // must happen before the app is ready
 applyGpuChoice() // the graphics card can be turned off in Settings > Performance (after a restart)
@@ -133,7 +134,7 @@ app.whenReady().then(async () => {
   ensureBuiltInTemplates(db)
   cleanIncomplete(db) // a Bible import that never finished is removed, never shown half-done
   const settings = new SettingsStore(db)
-  // The CueDeck splash screen plays while everything below gets ready (Settings > General can turn it off).
+  // The LeurCast splash screen plays while everything below gets ready (Settings > General can turn it off).
   const splash = settings.get('splashScreen') !== false ? new Splash() : null
   splash?.open()
   const engine = new LiveEngine()
@@ -183,7 +184,7 @@ app.whenReady().then(async () => {
   // net.fetch: Chromium's network stack, so the system proxy and certificates apply (Node's fetch fails behind some antivirus HTTPS scanning).
   const viewerChat = new ViewerChat({ settings: () => settings.get('viewerChat'), youtubeKey: () => youtubeKey.get(), facebookToken: () => facebookToken.get(), facebookBase: fbTestBase(), twitchApp: () => twitchApp.get(), twitchBase: twitchTestBase(), emit: (s) => {
     windows.sendOperator('viewerChat:update', s)
-    // YouTube ended the broadcast while CueDeck is still sending: say so where the stream is controlled.
+    // YouTube ended the broadcast while LeurCast is still sending: say so where the stream is controlled.
     const yt = s.sources.find((x) => x.platform === 'youtube')
     if (yt && /ended/i.test(yt.message ?? '')) youtubeEnded?.()
   }, log, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch })
@@ -196,7 +197,7 @@ app.whenReady().then(async () => {
   await Promise.all([secrets.ready, extraKeys.ready, pexelsKey.ready, pcoKey.ready]) // the saved keys are in memory before anything can use them
   // Round 53: say once where keys are kept; without a protected store (Linux with no keyring) they live in memory only.
   if (secrets.persistent) log('info', `Key store: ${osStoreName()}`)
-  else log('warn', `Key store: ${osStoreName()} does not protect saved keys, so stream and API keys are kept until CueDeck closes`)
+  else log('warn', `Key store: ${osStoreName()} does not protect saved keys, so stream and API keys are kept until LeurCast closes`)
   const pexels = new PexelsService(pexelsKey, join(app.getPath('temp'), 'shepherd-pexels'))
   // One hidden window draws the output for the stream and the recorder when they want the same size.
   const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio))
@@ -226,7 +227,7 @@ app.whenReady().then(async () => {
       } catch { done(false) }
     }),
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
-    // CUEDECK_STREAM_IN_PROCESS=1 draws the stream inside CueDeck as before round 90 (for comparison and support).
+    // CUEDECK_STREAM_IN_PROCESS=1 draws the stream inside LeurCast as before round 90 (for comparison and support).
     startDirectCapture: process.env.CUEDECK_STREAM_IN_PROCESS === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(), w, h, fps, sound, ev, (m) => log('info', m)),
     appAudio: true,
     emit: (s) => {
@@ -243,8 +244,10 @@ app.whenReady().then(async () => {
     // networks); otherwise whatever the system finds. Fails when the name cannot be looked up at all.
     lookup: (host) => dnsPromises.lookup(host, { family: 4 }).then((r) => r.address, () => dnsPromises.lookup(host).then(() => undefined))
   })
+  // Round 97: the stream (and a recording) draw their own copy of a live web page; it follows the same controls as the audience's.
+  webMirrors.add((c) => { streamController.webControl(c); captureHub.web(c) })
   ipcMain.handle('stream:testConnection', (e) => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted'); const st = settings.get('stream'); return checkStreamConnection(st.url, st.preset) })
-  youtubeEnded = () => { if (streamController.get().state === 'live' && settings.get('stream').preset === 'youtube') streamController.notice('YouTube says the broadcast has ended, although CueDeck is still sending. In YouTube Studio turn Auto-stop off, then go live again there.') }
+  youtubeEnded = () => { if (streamController.get().state === 'live' && settings.get('stream').preset === 'youtube') streamController.notice('YouTube says the broadcast has ended, although LeurCast is still sending. In YouTube Studio turn Auto-stop off, then go live again there.') }
   const startStream = async (): Promise<void> => {
     license.require('stream')
     await network.setStreaming(true) // the stream renderer loads the output page from the built-in server
@@ -278,7 +281,7 @@ app.whenReady().then(async () => {
   scheduleTimer.unref?.()
   app.on('will-quit', () => clearInterval(scheduleTimer))
 
-  const recordFolder = (): string => settings.get('recording').folder || join(app.getPath('videos'), 'CueDeck Recordings')
+  const recordFolder = (): string => settings.get('recording').folder || join(app.getPath('videos'), 'LeurCast Recordings')
   const recorder = new RecordController({
     settings: () => settings.get('recording'),
     audioDevice: () => settings.get('stream').audioDevice,
@@ -393,7 +396,7 @@ app.whenReady().then(async () => {
     onError: (message, e) => log('warn', message, e)
   })
 
-  // Camera yes (video only), microphone never, and only for CueDeck's own windows and the local stream renderer.
+  // Camera yes (video only), microphone never, and only for LeurCast's own windows and the local stream renderer.
   installPermissionHandlers(session.defaultSession as never, () => {
     const dev = process.env['ELECTRON_RENDERER_URL']
     return { devOrigin: dev ? new URL(dev).origin : null, serverPort: network.serverRunning ? network.info().port : null }
@@ -404,6 +407,8 @@ app.whenReady().then(async () => {
     callback({ responseHeaders: relaxFraming((details.responseHeaders ?? {}) as Record<string, string[]>) })
   })
 
+  // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
+  const webMirror = new WebMirror(() => windows.outputWindows())
   network = new NetworkManager({
     settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
@@ -442,7 +447,9 @@ app.whenReady().then(async () => {
     web: {
       control: (c) => controlLiveWeb(windows.outputWindows(), c, liveWebUrl(computeView(engine.output()))),
       snapshot: () => phoneWebPicture(() => snapshotWeb(windows.outputWindows(), 960)),
-      muted: (url) => webMute.mutedFor(url)
+      muted: (url) => webMute.mutedFor(url),
+      // Round 98: the stream (and OBS/vMix) shows a live picture of the web page on the audience screen itself.
+      mirror: (v) => webMirror.watch(v)
     },
     log: (level, message, e) => log(level, message, e)
   })
@@ -481,7 +488,7 @@ app.whenReady().then(async () => {
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() }
   })
   registerServiceTools(db, settings, windows, engine, recovery)
-  // Automatic updates from GitHub Releases: downloaded in the background, installed when CueDeck closes (or on Restart now).
+  // Automatic updates from GitHub Releases: downloaded in the background, installed when LeurCast closes (or on Restart now).
   const updater = new Updater(() => settings.get('updates') ?? DEFAULT_UPDATES, (st) => windows.sendOperator('updates:state', st), () => windows.allowQuit())
   const fromOperator = (e: Electron.IpcMainInvokeEvent): void => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted') }
   registerAppInfo((e) => windows.isOperator(e.sender))

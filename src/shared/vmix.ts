@@ -1,7 +1,7 @@
 /**
- * Round 58: vMix, next to the OBS browser source. CueDeck talks to vMix's own Web API (Settings › Web Controller in vMix, port 8088):
+ * Round 58: vMix, next to the OBS browser source. LeurCast talks to vMix's own Web API (Settings › Web Controller in vMix, port 8088):
  * it reads vMix's status (an XML document at /api) and sends functions (/api/?Function=Cut). With it the operator, the phone remote,
- * macros and the Control API can add CueDeck to vMix as a Browser input, put it on air or in an overlay, cut and fade, and start
+ * macros and the Control API can add LeurCast to vMix as a Browser input, put it on air or in an overlay, cut and fade, and start
  * vMix's stream and recording. Pure rules only (settings, the requests, reading the XML), so they can be tested without vMix.
  */
 
@@ -10,11 +10,11 @@ export interface VmixSettings {
   host: string // the computer running vMix: 127.0.0.1 when it is this one
   port: number // vMix's Web Controller port (8088)
   username: string // only when the Web Controller has a password (the password itself is kept encrypted, not here)
-  inputName: string // the name of CueDeck's Browser input in vMix
-  overlay: 1 | 2 | 3 | 4 // the overlay channel CueDeck's words go on
+  inputName: string // the name of LeurCast's Browser input in vMix
+  overlay: 1 | 2 | 3 | 4 // the overlay channel LeurCast's words go on
   transitionMs: number // Fade length
 }
-export const DEFAULT_VMIX: VmixSettings = { enabled: false, host: '127.0.0.1', port: 8088, username: '', inputName: 'CueDeck', overlay: 1, transitionMs: 500 }
+export const DEFAULT_VMIX: VmixSettings = { enabled: false, host: '127.0.0.1', port: 8088, username: '', inputName: 'LeurCast', overlay: 1, transitionMs: 500 }
 
 /** A host name or IPv4 address only: never a full address, so nothing else can be slipped into the request. */
 export const isVmixHost = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(v)
@@ -28,18 +28,18 @@ export function isVmixSettings(x: unknown): x is VmixSettings {
     [1, 2, 3, 4].includes(v.overlay as number) && typeof v.transitionMs === 'number' && Number.isInteger(v.transitionMs) && v.transitionMs >= 0 && v.transitionMs <= 10000
 }
 
-// ---------------------------------------------------------------- what CueDeck can ask vMix to do
+// ---------------------------------------------------------------- what LeurCast can ask vMix to do
 
 export type VmixAction =
   | 'cut' | 'fade' | 'cueDeckToProgram' | 'cueDeckToPreview' | 'overlayOn' | 'overlayOff' | 'overlayToggle' | 'fadeToBlack'
   | 'startStreaming' | 'stopStreaming' | 'startRecording' | 'stopRecording'
 
 export const VMIX_ACTIONS: { id: VmixAction; label: string; hint: string; stream?: boolean; needsInput?: boolean }[] = [
-  { id: 'overlayToggle', label: 'CueDeck overlay on/off', hint: 'Puts CueDeck over the program (lyrics over the camera), or takes it off', needsInput: true },
-  { id: 'overlayOn', label: 'CueDeck overlay on', hint: 'CueDeck over the program', needsInput: true },
-  { id: 'overlayOff', label: 'CueDeck overlay off', hint: 'Takes CueDeck off the program' },
-  { id: 'cueDeckToPreview', label: 'CueDeck to preview', hint: 'Puts CueDeck in vMix’s preview, ready to go', needsInput: true },
-  { id: 'cueDeckToProgram', label: 'CueDeck to program', hint: 'Cuts straight to CueDeck full screen', needsInput: true },
+  { id: 'overlayToggle', label: 'LeurCast overlay on/off', hint: 'Puts LeurCast over the program (lyrics over the camera), or takes it off', needsInput: true },
+  { id: 'overlayOn', label: 'LeurCast overlay on', hint: 'LeurCast over the program', needsInput: true },
+  { id: 'overlayOff', label: 'LeurCast overlay off', hint: 'Takes LeurCast off the program' },
+  { id: 'cueDeckToPreview', label: 'LeurCast to preview', hint: 'Puts LeurCast in vMix’s preview, ready to go', needsInput: true },
+  { id: 'cueDeckToProgram', label: 'LeurCast to program', hint: 'Cuts straight to LeurCast full screen', needsInput: true },
   { id: 'cut', label: 'Cut', hint: 'Swaps preview and program at once' },
   { id: 'fade', label: 'Fade', hint: 'Fades from program to preview' },
   { id: 'fadeToBlack', label: 'Fade to black', hint: 'vMix’s Fade to Black, on or off' },
@@ -49,14 +49,14 @@ export const VMIX_ACTIONS: { id: VmixAction; label: string; hint: string; stream
   { id: 'stopRecording', label: 'Stop vMix recording', hint: 'Stops recording in vMix', stream: true }
 ]
 export const isVmixAction = (v: unknown): v is VmixAction => typeof v === 'string' && VMIX_ACTIONS.some((a) => a.id === v)
-/** Starting or stopping vMix's stream or recording follows the same switch as CueDeck's own stream ("Let the phone remote … start and stop"). */
+/** Starting or stopping vMix's stream or recording follows the same switch as LeurCast's own stream ("Let the phone remote … start and stop"). */
 export const isVmixStreamAction = (a: VmixAction): boolean => VMIX_ACTIONS.find((x) => x.id === a)?.stream === true
 
 export interface VmixCall { fn: string; params: Record<string, string> }
 
-/** The vMix function for an action. `input` is CueDeck's input in vMix (its key); actions that need it fail without it. */
+/** The vMix function for an action. `input` is LeurCast's input in vMix (its key); actions that need it fail without it. */
 export function vmixCall(action: VmixAction, s: Pick<VmixSettings, 'overlay' | 'transitionMs'>, input: string | null): VmixCall {
-  const need = (): string => { if (!input) throw new Error('CueDeck is not an input in vMix yet. Use “Add CueDeck to vMix” in Phone, OBS and vMix.'); return input }
+  const need = (): string => { if (!input) throw new Error('LeurCast is not an input in vMix yet. Use “Add LeurCast to vMix” in Phone, OBS and vMix.'); return input }
   switch (action) {
     case 'cut': return { fn: 'Cut', params: {} }
     case 'fade': return { fn: 'Fade', params: { Duration: String(s.transitionMs) } }
@@ -82,7 +82,7 @@ export function vmixUrl(s: Pick<VmixSettings, 'host' | 'port'>, call?: VmixCall)
   return `${base}?${q.toString()}`
 }
 
-/** Adds CueDeck's browser-source page as a vMix Browser input. */
+/** Adds LeurCast's browser-source page as a vMix Browser input. */
 export const addInputCall = (pageUrl: string): VmixCall => ({ fn: 'AddInput', params: { Value: `Browser|${pageUrl}` } })
 export const renameInputCall = (input: string, name: string): VmixCall => ({ fn: 'SetInputName', params: { Input: input, Value: name } })
 
@@ -111,7 +111,7 @@ const tag = (xml: string, name: string): string | null => { const m = xml.match(
 const flag = (xml: string, name: string): boolean => (tag(xml, name) ?? '').toLowerCase() === 'true'
 const int = (v: string | null | undefined): number | null => (v && /^\d{1,4}$/.test(v.trim()) ? Number(v.trim()) : null)
 
-/** Reads vMix's /api document. Anything that is not vMix's status gives null. Only the parts CueDeck uses are read. */
+/** Reads vMix's /api document. Anything that is not vMix's status gives null. Only the parts LeurCast uses are read. */
 export function parseVmixXml(xml: unknown): VmixStatus | null {
   if (typeof xml !== 'string' || xml.length > 4_000_000 || !/<vmix>/.test(xml)) return null
   const inputs: VmixInput[] = []
@@ -135,8 +135,8 @@ export function parseVmixXml(xml: unknown): VmixStatus | null {
   }
 }
 
-/** CueDeck's input: the one with CueDeck's name, else a Browser input showing CueDeck's page. */
-export function findCueDeckInput(st: VmixStatus | null, name: string, pageHint?: string | null): VmixInput | null {
+/** LeurCast's input: the one with LeurCast's name, else a Browser input showing LeurCast's page. */
+export function findLeurCastInput(st: VmixStatus | null, name: string, pageHint?: string | null): VmixInput | null {
   if (!st) return null
   const n = name.trim().toLowerCase()
   return st.inputs.find((i) => i.title.trim().toLowerCase() === n) ??
@@ -153,10 +153,10 @@ export interface VmixState {
   streaming: boolean
   recording: boolean
   fadeToBlack: boolean
-  input: { number: number; title: string } | null // CueDeck's input, when it is there
-  onProgram: boolean // CueDeck is the program input
+  input: { number: number; title: string } | null // LeurCast's input, when it is there
+  onProgram: boolean // LeurCast is the program input
   onPreview: boolean
-  overlayOn: boolean // CueDeck is on the chosen overlay channel
+  overlayOn: boolean // LeurCast is on the chosen overlay channel
   program: string // the program input's title
   previewTitle: string
   overlay: number
@@ -166,7 +166,7 @@ export const VMIX_OFF: VmixState = { enabled: false, connected: false, error: nu
 export function buildVmixState(s: VmixSettings, st: VmixStatus | null, error: string | null, pageHint?: string | null): VmixState {
   if (!s.enabled) return { ...VMIX_OFF, overlay: s.overlay }
   if (!st) return { ...VMIX_OFF, enabled: true, error, overlay: s.overlay }
-  const mine = findCueDeckInput(st, s.inputName, pageHint)
+  const mine = findLeurCastInput(st, s.inputName, pageHint)
   const title = (n: number | null): string => (n === null ? '' : st.inputs.find((i) => i.number === n)?.title ?? `Input ${n}`)
   return {
     enabled: true, connected: true, error: null, version: st.version, edition: st.edition, streaming: st.streaming, recording: st.recording, fadeToBlack: st.fadeToBlack,

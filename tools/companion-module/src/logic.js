@@ -1,6 +1,6 @@
 /**
  * What each button does and how it lights up, as plain data and functions (no Companion code), so it can be tested against a
- * real CueDeck web server. src/main.js turns these into Companion actions, feedbacks, variables and presets.
+ * real LeurCast web server. src/main.js turns these into Companion actions, feedbacks, variables and presets.
  */
 
 /** Short address for each action, built from its options. Returns null when an option is missing. */
@@ -49,7 +49,7 @@ export const ACTIONS = {
 	},
 	stream: { name: 'Stream', options: ['onOff'], path: (o) => `stream/${o.onOff ?? 'start'}` },
 	record: { name: 'Recording', options: ['onOff'], path: (o) => `record/${o.onOff ?? 'start'}` },
-	// CueDeck 1.x (round 59): vMix and OBS, when CueDeck is linked to them (Phone, OBS and vMix in CueDeck).
+	// LeurCast 1.x (round 59): vMix and OBS, when LeurCast is linked to them (Phone, OBS and vMix in LeurCast).
 	vmix: { name: 'vMix', options: ['vmixOp'], path: (o) => `vmix/${o.vmixOp ?? 'overlay-toggle'}` },
 	obs: { name: 'OBS', options: ['obsOp'], path: (o) => `obs/${o.obsOp ?? 'source-toggle'}` },
 	obs_scene: {
@@ -62,7 +62,7 @@ export const ACTIONS = {
 	},
 }
 
-/** Whether a button with this feedback should light up, given CueDeck's status. */
+/** Whether a button with this feedback should light up, given LeurCast's status. */
 export const FEEDBACKS = {
 	black: { name: 'Black screen is on', test: (s) => !!s?.live.black },
 	frozen: { name: 'Screen is frozen', test: (s) => !!s?.live.frozen },
@@ -96,14 +96,14 @@ export const FEEDBACKS = {
 	},
 	audio_playing: { name: 'Background audio is playing', test: (s) => s?.audio.status === 'playing' },
 	vmix_connected: { name: 'vMix is connected', test: (s) => !!s?.vmix?.connected },
-	vmix_overlay: { name: 'vMix: CueDeck overlay is on', test: (s) => !!s?.vmix?.overlayOn },
-	vmix_program: { name: 'vMix: CueDeck is on program', test: (s) => !!s?.vmix?.onProgram },
-	vmix_preview: { name: 'vMix: CueDeck is in preview', test: (s) => !!s?.vmix?.onPreview },
+	vmix_overlay: { name: 'vMix: LeurCast overlay is on', test: (s) => !!s?.vmix?.overlayOn },
+	vmix_program: { name: 'vMix: LeurCast is on program', test: (s) => !!s?.vmix?.onProgram },
+	vmix_preview: { name: 'vMix: LeurCast is in preview', test: (s) => !!s?.vmix?.onPreview },
 	vmix_fade_to_black: { name: 'vMix: faded to black', test: (s) => !!s?.vmix?.fadeToBlack },
 	vmix_streaming: { name: 'vMix is streaming', test: (s) => !!s?.vmix?.streaming },
 	vmix_recording: { name: 'vMix is recording', test: (s) => !!s?.vmix?.recording },
 	obs_connected: { name: 'OBS is connected', test: (s) => !!s?.obs?.connected },
-	obs_source_on: { name: 'OBS: CueDeck source is showing', test: (s) => !!s?.obs?.sourceOn },
+	obs_source_on: { name: 'OBS: LeurCast source is showing', test: (s) => !!s?.obs?.sourceOn },
 	obs_scene_program: {
 		name: 'OBS: scene is on program',
 		options: ['obsScene'],
@@ -184,7 +184,7 @@ export function choices(s) {
 /** The ids Companion should see as a change of lists (a new macro, a renamed timer): rebuild the definitions then. */
 export function listsKey(s) {
 	const c = choices(s)
-	// vMix and OBS buttons appear once CueDeck reports them
+	// vMix and OBS buttons appear once LeurCast reports them
 	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, !!s?.vmix, !!s?.obs])
 }
 
@@ -193,9 +193,9 @@ export function checkConfig(cfg) {
 	const host = String(cfg?.host ?? '').trim()
 	const port = Number(cfg?.port)
 	const key = String(cfg?.key ?? '').trim()
-	if (!host) return 'Type the address of the CueDeck computer.'
+	if (!host) return 'Type the address of the LeurCast computer.'
 	if (!Number.isInteger(port) || port < 1 || port > 65535)
-		return 'The port is a number between 1 and 65535 (CueDeck shows it under Remote › Phone and OBS).'
-	if (!/^[0-9a-f]{32}$/i.test(key)) return 'Paste the Control API key from CueDeck (32 letters and digits).'
+		return 'The port is a number between 1 and 65535 (LeurCast shows it under Remote › Phone and OBS).'
+	if (!/^[0-9a-f]{32}$/i.test(key)) return 'Paste the Control API key from LeurCast (32 letters and digits).'
 	return null
 }

@@ -309,7 +309,7 @@ function MidiPage({ title }: { title: string }) {
   }
   const recent = last && Date.now() - last.at < 4000 ? describeTrigger({ ...last.press, input: last.input }) : null
   return (
-    <Page title={title} blurb="Use a pad controller, a keyboard, a lighting desk or a DAW to change slides and run macros. MIDI only works while CueDeck's main window is open.">
+    <Page title={title} blurb="Use a pad controller, a keyboard, a lighting desk or a DAW to change slides and run macros. MIDI only works while LeurCast's main window is open.">
       <Card>
         <Row label="Use MIDI control" hint={status === 'unsupported' ? 'This computer does not offer MIDI to apps.' : status === 'denied' ? 'MIDI access was refused.' : inputs.length ? `Devices: ${inputs.join(', ')}` : 'No MIDI device is connected.'}>
           <Toggle on={midi.enabled} label="Use MIDI control" onChange={(v) => save(midi.triggers, v)} />
@@ -419,10 +419,10 @@ export function SettingsDialog() {
                 </label>
               </Card>
               <Card title="Starting and closing">
-                <Row label="Splash screen" hint="The CueDeck logo animation, full screen, while the app opens (about 3 seconds). Takes effect the next time CueDeck starts.">
+                <Row label="Splash screen" hint="The LeurCast logo animation, full screen, while the app opens (about 3 seconds). Takes effect the next time LeurCast starts.">
                   <Toggle on={settings.splashScreen !== false} label="Show the splash screen" onChange={(v) => void saveSetting('splashScreen', v)} />
                 </Row>
-                <Row label="Ask before closing" hint="A question when you close CueDeck, saying what would stop (the stream, a recording, the audience screen).">
+                <Row label="Ask before closing" hint="A question when you close LeurCast, saying what would stop (the stream, a recording, the audience screen).">
                   <Toggle on={settings.confirmQuit !== false} label="Ask before closing" onChange={(v) => void saveSetting('confirmQuit', v)} />
                 </Row>
               </Card>

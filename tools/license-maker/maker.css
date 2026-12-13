@@ -1,4 +1,4 @@
-/* CueDeck's own look: the same base, panel, line and accent colours as the app (src/renderer/src/index.css). */
+/* LeurCast's own look: the same base, panel, line and accent colours as the app (src/renderer/src/index.css). */
 :root {
   --base: rgb(14 17 23); --panel: rgb(21 25 34); --raised: rgb(30 35 49); --line: rgb(44 51 69);
   --ink: rgb(232 235 244); --muted: rgb(139 148 169); --live: rgb(255 85 85); --ok: rgb(62 207 142); --warn: rgb(245 165 36);

@@ -46,7 +46,7 @@ export function ImportSlidesDialog() {
       const drawPdf = async (label: string) => {
         const data = await window.api.slides.pdfData()
         const pics: { assetId: number; name: string }[] = []
-        // Round 52: pdf.js loads only when a PDF is imported, not every time CueDeck starts.
+        // Round 52: pdf.js loads only when a PDF is imported, not every time LeurCast starts.
         const { renderPdfPages } = await import('./pdfRender')
         await renderPdfPages(data, Math.min(Math.max(width, 1280), 2560), async (n, total, jpeg) => {
           setBusy(`${label} ${n} of ${total}…`)

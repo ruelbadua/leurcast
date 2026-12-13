@@ -1,5 +1,5 @@
 /**
- * Round 58: countdown designs made in CueDeck's own Countdown designer. A design is a background and a list of boxes on a 16:9
+ * Round 58: countdown designs made in LeurCast's own Countdown designer. A design is a background and a list of boxes on a 16:9
  * screen: words, the timer (in several formats), shapes and a progress bar or ring, each with its own font, size, colour, style,
  * alignment and position. They are kept in settings (`countdownDesigns`); a countdown uses one with `design: "custom:<id>"`.
  * Pure rules only (validation, starters, timer text), so they can be tested without a screen.

@@ -1,4 +1,4 @@
-# Builds the Windows installer and publishes it as a GitHub Release, which installed copies of CueDeck pick up as an update.
+# Builds the Windows installer and publishes it as a GitHub Release, which installed copies of LeurCast pick up as an update.
 # To release: set "version" in package.json (e.g. 0.2.0), commit, then push a tag with the same number: git tag v0.2.0 && git push origin v0.2.0
 #
 # Round 53: the installer is code-signed when the signing secrets are set (docs/CODE-SIGNING.md), and the packaged app is
@@ -59,7 +59,7 @@ jobs:
         shell: bash
         run: |
           v=$(node -p "require('./package.json').version")
-          npx electron-builder publish -p always -v "$v" -f "dist/CueDeck Setup $v.exe" -f "dist/CueDeck Setup $v.exe.blockmap" -f dist/latest.yml
+          npx electron-builder publish -p always -v "$v" -f "dist/LeurCast Setup $v.exe" -f "dist/LeurCast Setup $v.exe.blockmap" -f dist/latest.yml
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }} # RELEASES_TOKEN: a token that can write to the releases repository in electron-builder.yml
       - name: Keep the check reports

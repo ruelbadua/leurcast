@@ -4,7 +4,7 @@ import { audioInputArgs, classifyFailure, type Platform, type Progress, type Vid
 
 export type RecordQuality = 'high' | 'standard' | 'small'
 export interface RecordSettings {
-  folder: string // '' = the "CueDeck Recordings" folder inside the Videos folder
+  folder: string // '' = the "LeurCast Recordings" folder inside the Videos folder
   width: number
   height: number
   fps: number
@@ -28,10 +28,10 @@ export function isRecordSettings(x: unknown): x is RecordSettings {
     ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(r.encoder as string) && (r.withStream === undefined || typeof r.withStream === 'boolean')
 }
 
-/** CueDeck-2026-11-18-1030.mkv, or -2, -3… when that name is taken (two recordings in one minute). */
+/** LeurCast-2026-11-18-1030.mkv, or -2, -3… when that name is taken (two recordings in one minute). */
 export function recordFileName(date: Date, taken: (name: string) => boolean): string {
   const p = (n: number): string => String(n).padStart(2, '0')
-  const base = `CueDeck-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}`
+  const base = `LeurCast-${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}`
   let name = `${base}.mkv`
   for (let i = 2; taken(name) && i < 1000; i++) name = `${base}-${i}.mkv`
   return name

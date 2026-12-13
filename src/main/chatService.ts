@@ -5,7 +5,7 @@ export type PhoneChatResult = { ok: true; message: ChatMessage } | { ok: false; 
 
 /**
  * The chat between phones and the operator. Phones post through the web server; the operator reads and replies in the app.
- * Nothing is saved: closing CueDeck clears the conversation, which is what you want between services.
+ * Nothing is saved: closing LeurCast clears the conversation, which is what you want between services.
  */
 export class ChatService {
   private log: ChatLog

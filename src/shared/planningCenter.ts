@@ -4,12 +4,12 @@ import type { SongInput } from './types'
 /**
  * Round 55: importing a service plan from Planning Center Services (the plan's order, and its songs with their words).
  *
- * CueDeck talks to Planning Center's API with a Personal Access Token (an application ID and a secret the church makes at
+ * LeurCast talks to Planning Center's API with a Personal Access Token (an application ID and a secret the church makes at
  * api.planningcenteronline.com › Personal Access Tokens), kept encrypted on this computer like the stream key. Nothing is ever
- * sent back to Planning Center: CueDeck only reads service types, plans and their items.
+ * sent back to Planning Center: LeurCast only reads service types, plans and their items.
  *
  * This file is the part without any network: reading Planning Center's answers (JSON:API) and deciding what each plan item
- * becomes in a CueDeck service. src/main/planningCenter.ts does the requests.
+ * becomes in a LeurCast service. src/main/planningCenter.ts does the requests.
  */
 
 export const PCO_HOST = 'api.planningcenteronline.com'
@@ -77,7 +77,7 @@ export function parsePlanItems(json: unknown): PcoItem[] {
   }).sort((x, y) => x.sequence - y.sequence)
 }
 
-/** The next page of a list, only when it stays on Planning Center's API (a reply cannot send CueDeck anywhere else). */
+/** The next page of a list, only when it stays on Planning Center's API (a reply cannot send LeurCast anywhere else). */
 export function nextPage(json: unknown): string | null {
   const next = (json as { links?: { next?: unknown } } | null)?.links?.next
   if (typeof next !== 'string') return null
@@ -85,7 +85,7 @@ export function nextPage(json: unknown): string | null {
 }
 
 /**
- * Planning Center's lyrics put each section name on a line of its own ("VERSE 1", "Chorus", "Misc 2"). CueDeck's lyric reader
+ * Planning Center's lyrics put each section name on a line of its own ("VERSE 1", "Chorus", "Misc 2"). LeurCast's lyric reader
  * knows most of these by itself; the rest (Misc, Vamp, Turnaround…) become [headings] so no section is mistaken for words.
  */
 export function pcoLyrics(text: string): string {

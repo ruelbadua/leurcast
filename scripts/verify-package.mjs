@@ -1,7 +1,7 @@
 /**
- * Round 53: checks a packaged CueDeck (or Licence Maker) binary before it is shipped.
+ * Round 53: checks a packaged LeurCast (or Licence Maker) binary before it is shipped.
  *
- *   node scripts/verify-package.mjs <path to CueDeck.exe | worship-presenter | CueDeck.app/Contents/MacOS/CueDeck>
+ *   node scripts/verify-package.mjs <path to LeurCast.exe | worship-presenter | LeurCast.app/Contents/MacOS/LeurCast>
  *
  * - The Electron fuses are set as electron-builder.yml asks: no ELECTRON_RUN_AS_NODE, no NODE_OPTIONS, no --inspect, ASAR
  *   integrity checking on, and only the app archive may be loaded.

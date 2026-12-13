@@ -1,5 +1,5 @@
 /**
- * Round 58: the operator's own names for the three screens CueDeck drives ("Main projector", "Band monitor", "Lobby TV"), shown in
+ * Round 58: the operator's own names for the three screens LeurCast drives ("Main projector", "Band monitor", "Lobby TV"), shown in
  * the editors, the screen cards and the top bar, and on the screen itself with Identify.
  */
 export type ScreenRole = 'audience' | 'stage' | 'output2'

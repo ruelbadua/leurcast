@@ -69,14 +69,14 @@ describe('round 90: the stream is drawn in its own process, not in the one that 
     expect(input(b)).toBe('pipe:0')
     expect(b).not.toContain('-nostdin')
   })
-  it('the encoder starts once the helper is ready, reads from it, and CueDeck writes no pictures itself', () => {
+  it('the encoder starts once the helper is ready, reads from it, and LeurCast writes no pictures itself', () => {
     const h = make()
     h.c.start()
     expect(h.directs).toHaveLength(1)
     expect(h.own).toHaveLength(0)
     expect(h.encoders()).toHaveLength(0) // waiting for the helper (and the sound port, which never opens in this test)
   })
-  it('without CueDeck’s own sound: ready → encoder on the helper’s port; picture counts come from the helper', () => {
+  it('without LeurCast’s own sound: ready → encoder on the helper’s port; picture counts come from the helper', () => {
     const h = make()
     ;(h.c as unknown as { d: StreamDeps }).d.appAudio = false
     h.c.start()
@@ -90,7 +90,7 @@ describe('round 90: the stream is drawn in its own process, not in the one that 
     expect(h.pushed).toHaveLength(0)
     expect(h.encoders()[0].c.written).toBe(0)
   })
-  it('a helper that is not ready in time: CueDeck draws the stream itself, as before', () => {
+  it('a helper that is not ready in time: LeurCast draws the stream itself, as before', () => {
     const h = make()
     ;(h.c as unknown as { d: StreamDeps }).d.appAudio = false
     h.c.start()
@@ -98,13 +98,13 @@ describe('round 90: the stream is drawn in its own process, not in the one that 
     expect(h.directs[0].stopped).toBe(true)
     expect(h.own).toHaveLength(1)
     expect(input(h.encoders()[0].args)).toBe('pipe:0')
-    // and it stays that way for the next stream on this run of CueDeck
+    // and it stays that way for the next stream on this run of LeurCast
     h.c.stop(); for (const x of h.children) x.c.emit('exit', 0)
     h.c.start()
     expect(h.directs).toHaveLength(1)
     expect(h.own).toHaveLength(2)
   })
-  it('a helper that ends while streaming: CueDeck takes over the drawing and starts a new encoder reading from itself', () => {
+  it('a helper that ends while streaming: LeurCast takes over the drawing and starts a new encoder reading from itself', () => {
     const h = make()
     ;(h.c as unknown as { d: StreamDeps }).d.appAudio = false
     h.c.start()

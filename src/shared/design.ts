@@ -122,9 +122,9 @@ export function textFxCss(fx: ElementFx | undefined, baseShadow: boolean, f?: Te
 
 export type ArtStyle = 'cuedeck' | 'gradient' | 'aurora' | 'bokeh' | 'rays' | 'waves'
 export const ART_STYLES: { id: ArtStyle; label: string }[] = [
-  { id: 'cuedeck', label: 'CueDeck' }, { id: 'gradient', label: 'Smooth gradient' }, { id: 'aurora', label: 'Aurora glow' }, { id: 'bokeh', label: 'Soft lights' }, { id: 'rays', label: 'Light rays' }, { id: 'waves', label: 'Flowing waves' }
+  { id: 'cuedeck', label: 'LeurCast' }, { id: 'gradient', label: 'Smooth gradient' }, { id: 'aurora', label: 'Aurora glow' }, { id: 'bokeh', label: 'Soft lights' }, { id: 'rays', label: 'Light rays' }, { id: 'waves', label: 'Flowing waves' }
 ]
-/** The CueDeck slide background's colours: deep navy, the blue of its rings, and the warm light in the middle. */
+/** The LeurCast slide background's colours: deep navy, the blue of its rings, and the warm light in the middle. */
 export const CUEDECK_COLORS: [string, string, string] = ['#080c12', '#3c536b', '#f08a4b']
 export interface ArtSpec { style: ArtStyle; colors: [string, string, string]; seed: number }
 

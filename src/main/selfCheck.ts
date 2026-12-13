@@ -39,7 +39,7 @@ export async function runSelfCheck(d: SelfCheckDeps): Promise<CheckItem[]> {
   const ffmpeg = d.findFfmpeg(d.stream.ffmpegPath)
   let encoders = new Set<string>()
   if (!ffmpeg) {
-    add(item('ffmpeg', 'ffmpeg (the encoder program)', 'fail', d.stream.ffmpegPath ? 'Not found at the location you entered.' : 'Not found. Streaming and recording need it: put ffmpeg.exe next to CueDeck, or enter its location in the streaming settings.'))
+    add(item('ffmpeg', 'ffmpeg (the encoder program)', 'fail', d.stream.ffmpegPath ? 'Not found at the location you entered.' : 'Not found. Streaming and recording need it: put ffmpeg.exe next to LeurCast, or enter its location in the streaming settings.'))
   } else {
     await guarded('ffmpeg', 'ffmpeg (the encoder program)', async () => {
       const v = await d.run(ffmpeg, ['-version'], 10_000)
@@ -92,7 +92,7 @@ export async function runSelfCheck(d: SelfCheckDeps): Promise<CheckItem[]> {
         : item('audio', 'Sound for the stream', 'fail', `“${dev}” was not found. It may be unplugged or renamed. Available: ${list.length > 0 ? list.join(', ') : 'none found'}.`))
       return
     }
-    add(item('audio', 'Sound for the stream', 'info', `“${dev}” is selected. CueDeck can only confirm it works on this system by starting a stream or recording.`))
+    add(item('audio', 'Sound for the stream', 'info', `“${dev}” is selected. LeurCast can only confirm it works on this system by starting a stream or recording.`))
   })
 
   // ---- destination
@@ -107,7 +107,7 @@ export async function runSelfCheck(d: SelfCheckDeps): Promise<CheckItem[]> {
   })
   add(d.keyCanBeStored
     ? item('keystore', 'Stream key storage', 'ok', 'This computer can keep the stream key encrypted between sessions.')
-    : item('keystore', 'Stream key storage', 'warn', 'This computer cannot protect a saved key, so it is kept only until CueDeck is closed.'))
+    : item('keystore', 'Stream key storage', 'warn', 'This computer cannot protect a saved key, so it is kept only until LeurCast is closed.'))
 
   // ---- recording folder
   await guarded('folder', 'Recordings folder', async () => {
@@ -128,7 +128,7 @@ export async function runSelfCheck(d: SelfCheckDeps): Promise<CheckItem[]> {
     const lan = d.lanAddresses()
     add(lan.length === 0
       ? item('network', 'Phone remote and web pages', 'warn', 'This computer is not on a network, so no phone or tablet can reach it.')
-      : item('network', 'Phone remote and web pages', 'ok', `Port ${d.network.port} is available. Devices can reach this computer at ${lan.join(' or ')}. If a phone cannot connect, allow CueDeck through the Windows firewall for private networks.`))
+      : item('network', 'Phone remote and web pages', 'ok', `Port ${d.network.port} is available. Devices can reach this computer at ${lan.join(' or ')}. If a phone cannot connect, allow LeurCast through the Windows firewall for private networks.`))
   })
 
   return items

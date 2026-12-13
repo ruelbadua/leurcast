@@ -2,10 +2,10 @@ import type { FirewallReport } from './firewall'
 import { firewallMessage } from './firewall'
 
 /**
- * Round 87: Remote › Check the connection. Why a phone cannot reach CueDeck on one computer while it can on another.
+ * Round 87: Remote › Check the connection. Why a phone cannot reach LeurCast on one computer while it can on another.
  *
  * The phone's "This site can't be reached" only says that nothing answered. On a computer where even a ping from the computer to
- * the phone gets no answer, the cause is not CueDeck's firewall rule: Windows Firewall lets outgoing pings and their answers through
+ * the phone gets no answer, the cause is not LeurCast's firewall rule: Windows Firewall lets outgoing pings and their answers through
  * by default. The traffic does not get between the two at all, and the usual reasons are, in order:
  * - the computer and the phone are on different networks (a cable into another network, a guest Wi-Fi, a second router);
  * - the Wi-Fi keeps its devices apart ("client isolation", "AP isolation", guest mode, some mesh systems);
@@ -23,9 +23,9 @@ export interface WinNet { alias: string; category: string; name: string }
 
 export interface NetCheckRaw {
   platform: string
-  /** CueDeck's web server: running, and the address it listens on (0.0.0.0 = every adapter). */
+  /** LeurCast's web server: running, and the address it listens on (0.0.0.0 = every adapter). */
   server: { running: boolean; host: string; port: number }
-  /** True when CueDeck answered on its own network address (its listening socket works on that adapter). */
+  /** True when LeurCast answered on its own network address (its listening socket works on that adapter). */
   selfTest: boolean | null
   adapters: NetAdapter[]
   firewall: FirewallReport | null
@@ -63,11 +63,11 @@ export function netFindings(raw: NetCheckRaw): Finding[] {
   const f: Finding[] = []
   const win = raw.platform === 'win32'
 
-  // 1. CueDeck itself.
+  // 1. LeurCast itself.
   if (!raw.server.running) f.push({ id: 'server', level: 'bad', text: 'The phone remote is not running. Turn on Phone and tablet remote above.' })
-  else if (raw.server.host !== '0.0.0.0') f.push({ id: 'server', level: 'bad', text: `CueDeck listens only on ${raw.server.host}, so other devices cannot reach it.` })
-  else f.push({ id: 'server', level: 'ok', text: `CueDeck listens on every network adapter, port ${raw.server.port}.` })
-  if (raw.selfTest === false) f.push({ id: 'self', level: 'bad', text: 'CueDeck did not answer on its own network address. Restart CueDeck; if it stays, another program (a proxy or security program) is taking the connections.' })
+  else if (raw.server.host !== '0.0.0.0') f.push({ id: 'server', level: 'bad', text: `LeurCast listens only on ${raw.server.host}, so other devices cannot reach it.` })
+  else f.push({ id: 'server', level: 'ok', text: `LeurCast listens on every network adapter, port ${raw.server.port}.` })
+  if (raw.selfTest === false) f.push({ id: 'self', level: 'bad', text: 'LeurCast did not answer on its own network address. Restart LeurCast; if it stays, another program (a proxy or security program) is taking the connections.' })
 
   // 2. This computer's networks.
   const lan = raw.adapters.filter((a) => !a.vpn)
@@ -81,15 +81,15 @@ export function netFindings(raw: NetCheckRaw): Finding[] {
     const used = new Set(raw.win.nets.map((n) => profileName(n.category)))
     const active = raw.win.profiles.filter((p) => used.has(profileName(p.name)) && on(p.enabled))
     const managed = active.filter((p) => off(p.localRules))
-    if (managed.length > 0) f.push({ id: 'managed', level: 'bad', text: `This computer’s firewall is managed by an organisation policy that ignores rules added on the computer (${managed.map((p) => p.name).join(', ')} networks), so CueDeck’s rule has no effect. Ask whoever manages this computer to allow inbound TCP for CueDeck.exe from the local network.` })
+    if (managed.length > 0) f.push({ id: 'managed', level: 'bad', text: `This computer’s firewall is managed by an organisation policy that ignores rules added on the computer (${managed.map((p) => p.name).join(', ')} networks), so LeurCast’s rule has no effect. Ask whoever manages this computer to allow inbound TCP for LeurCast.exe from the local network.` })
     const shields = active.filter((p) => off(p.inboundRules))
-    if (shields.length > 0) f.push({ id: 'inboundRules', level: 'bad', fix: 'inboundRules', text: `“Block all incoming connections, including those in the list of allowed apps” is on for ${shields.map((p) => p.name.toLowerCase()).join(' and ')} networks, so Windows ignores every allowed app, CueDeck included. The button turns that one switch off again (the firewall stays on).` })
+    if (shields.length > 0) f.push({ id: 'inboundRules', level: 'bad', fix: 'inboundRules', text: `“Block all incoming connections, including those in the list of allowed apps” is on for ${shields.map((p) => p.name.toLowerCase()).join(' and ')} networks, so Windows ignores every allowed app, LeurCast included. The button turns that one switch off again (the firewall stays on).` })
     const outBlock = active.filter((p) => /^block$/i.test(p.outbound))
-    if (outBlock.length > 0) f.push({ id: 'outbound', level: 'warn', text: 'A policy blocks outgoing traffic by default on this computer, which also stops pings and answers to phones unless the policy allows CueDeck. Ask whoever manages this computer.' })
+    if (outBlock.length > 0) f.push({ id: 'outbound', level: 'warn', text: 'A policy blocks outgoing traffic by default on this computer, which also stops pings and answers to phones unless the policy allows LeurCast. Ask whoever manages this computer.' })
     const others = raw.win.firewalls.filter((n) => !/windows (defender|firewall)|microsoft defender/i.test(n))
-    if (others.length > 0) f.push({ id: 'thirdParty', level: 'warn', text: `${others.join(', ')} has its own firewall here, and Windows’ rules do not apply to it. In ${others[0]}, mark this Wi-Fi as a trusted (home/work, not public) network and allow CueDeck.exe.` })
+    if (others.length > 0) f.push({ id: 'thirdParty', level: 'warn', text: `${others.join(', ')} has its own firewall here, and Windows’ rules do not apply to it. In ${others[0]}, mark this Wi-Fi as a trusted (home/work, not public) network and allow LeurCast.exe.` })
     const pub = raw.win.nets.filter((n) => profileName(n.category) === 'Public')
-    if (pub.length > 0) f.push({ id: 'public', level: 'info', fix: 'private', text: `Windows calls ${pub.map((n) => `“${n.name || n.alias}”`).join(', ')} a public network. CueDeck’s rule covers public networks too; marking it private (only for the church’s own Wi-Fi) also lets other devices ping this computer.` })
+    if (pub.length > 0) f.push({ id: 'public', level: 'info', fix: 'private', text: `Windows calls ${pub.map((n) => `“${n.name || n.alias}”`).join(', ')} a public network. LeurCast’s rule covers public networks too; marking it private (only for the church’s own Wi-Fi) also lets other devices ping this computer.` })
   }
   if (raw.firewall?.supported) {
     const bad = raw.firewall.status === 'blocked' || raw.firewall.status === 'noRule'
@@ -106,7 +106,7 @@ export function netFindings(raw: NetCheckRaw): Finding[] {
     } else if (net && via && via.address !== net.address) {
       f.push({ id: 'vpnRoute', level: 'bad', text: `Traffic to the phone goes out through ${via.name}, not ${net.name}: a VPN or another adapter takes it away. Allow local network access in the VPN or disconnect it.` })
     } else if (p.ping) {
-      f.push({ id: 'ping', level: 'ok', text: `The phone (${p.ip}) answers this computer, so the network between them works. If the phone still cannot open CueDeck, the cause is on this computer: see the firewall lines above.` })
+      f.push({ id: 'ping', level: 'ok', text: `The phone (${p.ip}) answers this computer, so the network between them works. If the phone still cannot open LeurCast, the cause is on this computer: see the firewall lines above.` })
     } else {
       const n = String(raw.win?.neighbor ?? '')
       if (/^(reachable|stale|delay|probe|permanent)$/i.test(n)) {

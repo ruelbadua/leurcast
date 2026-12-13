@@ -275,8 +275,8 @@ export function registerIpc(
     operatorOnly(e)
     const modules = backupModules(raw)
     const r = await dialog.showSaveDialog(win(), {
-      title: 'Save backup', defaultPath: `CueDeck backup ${new Date().toISOString().slice(0, 10)}.shepbackup`,
-      filters: [{ name: 'CueDeck backup', extensions: ['shepbackup'] }]
+      title: 'Save backup', defaultPath: `LeurCast backup ${new Date().toISOString().slice(0, 10)}.shepbackup`,
+      filters: [{ name: 'LeurCast backup', extensions: ['shepbackup'] }]
     })
     if (r.canceled || !r.filePath) return null
     const c = await collectBackup(db, dirs, modules, new Date(), settings.all() as unknown as Record<string, unknown>)
@@ -286,7 +286,7 @@ export function registerIpc(
   })
   ipcMain.handle('backup:preview', async (e) => {
     operatorOnly(e)
-    const r = await dialog.showOpenDialog(win(), { title: 'Choose a backup', properties: ['openFile'], filters: [{ name: 'CueDeck backup', extensions: ['shepbackup'] }] })
+    const r = await dialog.showOpenDialog(win(), { title: 'Choose a backup', properties: ['openFile'], filters: [{ name: 'LeurCast backup', extensions: ['shepbackup'] }] })
     if (r.canceled || r.filePaths.length === 0) return null
     const preview = await previewBackup(r.filePaths[0])
     pendingBackup = r.filePaths[0]
@@ -445,7 +445,7 @@ export function registerIpc(
     const a = mediaRepo.getAsset(db, id(v))
     if (!a || a.type !== 'video') throw new Error('Only videos can be made smoother.')
     const ff = findFfmpeg(settings.get('stream').ffmpegPath)
-    if (!ff) throw new Error('This needs ffmpeg. Put ffmpeg.exe next to CueDeck or set its place in Settings > Streaming.')
+    if (!ff) throw new Error('This needs ffmpeg. Put ffmpeg.exe next to LeurCast or set its place in Settings > Streaming.')
     let made: Awaited<ReturnType<typeof smoothCopy>> = null
     try { made = await smoothCopy(ff, assetPath(dirs, a.fileName), convertTmp, progressTo(a.name)) } finally { windows.sendOperator('media:convertProgress', null) }
     if (!made) return { asset: a, reasons: [], changed: false }
@@ -457,7 +457,7 @@ export function registerIpc(
     const a = mediaRepo.getAsset(db, id(v))
     if (!a || a.type === 'image') throw new Error('Only videos and sound files can be converted.')
     const conv = converter()
-    if (!conv) throw new Error('Converting needs ffmpeg. Put ffmpeg.exe next to CueDeck or set its place in Settings > Streaming.')
+    if (!conv) throw new Error('Converting needs ffmpeg. Put ffmpeg.exe next to LeurCast or set its place in Settings > Streaming.')
     const out = await conv(assetPath(dirs, a.fileName))
     try { return await replaceFile(db, dirs, a.id, out) } finally { await fs.rm(out, { force: true }) }
   })
@@ -467,7 +467,7 @@ export function registerIpc(
   ipcMain.handle('perf:hardware', () => hardware())
   ipcMain.handle('perf:sample', () => sample())
   ipcMain.handle('perf:setGpu', (e, on: unknown) => { operatorOnly(e); if (typeof on !== 'boolean') throw new Error('Invalid request'); setGpuEnabled(on); return gpuEnabled() })
-  ipcMain.handle('perf:restart', (e) => { operatorOnly(e); windows.allowQuit(); app.relaunch(); app.quit() }) // the restart was asked for: no 'Quit CueDeck?'
+  ipcMain.handle('perf:restart', (e) => { operatorOnly(e); windows.allowQuit(); app.relaunch(); app.quit() }) // the restart was asked for: no 'Quit LeurCast?'
   ipcMain.handle('local:addFolder', (e) => { operatorOnly(e); return chooseFolder(win()) })
   ipcMain.handle('local:list', (e, path: unknown) => {
     operatorOnly(e)
@@ -1098,7 +1098,7 @@ export function registerIpc(
   ipcMain.handle('record:start', async (e) => { operatorOnly(e); await record.start() })
   ipcMain.handle('record:stop', (e) => { operatorOnly(e); record.stop() })
   ipcMain.handle('record:defaultFolder', () => record.defaultFolder())
-  // Reveals only the file CueDeck itself recorded; the window cannot ask for any other path.
+  // Reveals only the file LeurCast itself recorded; the window cannot ask for any other path.
   ipcMain.handle('record:reveal', (e) => {
     operatorOnly(e)
     const file = record.controller.get().file

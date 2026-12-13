@@ -47,9 +47,10 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   server.listen(0, '127.0.0.1', () => {
     if (stopped) return
     const port = (server.address() as { port: number }).port
-    // A packaged CueDeck is started again as it is; `electron .` (development, tests) needs the app folder first.
+    // A packaged LeurCast is started again as it is; `electron .` (development, tests) needs the app folder first.
     const args = [...(app.isPackaged ? [] : [app.getAppPath()]), captureArg({ port, token, width, height, fps, sound })]
-    if (process.argv.includes('--no-sandbox')) args.push('--no-sandbox')
+    // Switches LeurCast itself was started with apply to the drawing process too (development and tests).
+    for (const sw of ['--no-sandbox', '--ignore-certificate-errors']) if (process.argv.includes(sw)) args.push(sw)
     try {
       const env = { ...process.env }
       delete env.ELECTRON_RUN_AS_NODE
@@ -70,6 +71,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   return {
     stop,
     refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
+    web: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('W', Buffer.from(JSON.stringify(c), 'utf8'))) },
     timeline: (originMs: number) => {
       if (!ctl || ctl.destroyed) return
       const b = Buffer.alloc(8); b.writeDoubleLE(originMs, 0)

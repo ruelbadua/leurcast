@@ -1,7 +1,7 @@
-# CueDeck licence server as a systemd service (Linux). Copy to /etc/systemd/system/, then:
+# LeurCast licence server as a systemd service (Linux). Copy to /etc/systemd/system/, then:
 #   sudo systemctl daemon-reload && sudo systemctl enable --now cuedeck-license
 [Unit]
-Description=CueDeck licence server
+Description=LeurCast licence server
 After=network-online.target
 Wants=network-online.target
 

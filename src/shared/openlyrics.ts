@@ -167,7 +167,7 @@ export function toOpenLyrics(song: SongInput, appVersion = '0.1.0', modified = n
   const hasAlt = song.sections.some((s) => s.slides.some((x) => x.alt?.trim()))
   const out: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    `<song xmlns="${NS}" version="0.8" createdIn="CueDeck ${appVersion}" modifiedIn="CueDeck ${appVersion}" modifiedDate="${modified.toISOString().slice(0, 19)}">`,
+    `<song xmlns="${NS}" version="0.8" createdIn="LeurCast ${appVersion}" modifiedIn="LeurCast ${appVersion}" modifiedDate="${modified.toISOString().slice(0, 19)}">`,
     '  <properties>',
     `    <titles><title lang="${escapeXml(song.language || 'en')}">${escapeXml(song.title)}</title></titles>`
   ]

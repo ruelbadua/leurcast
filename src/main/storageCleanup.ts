@@ -1,5 +1,5 @@
 /**
- * Round 69: storage cleanup. Once a day (and on request) it looks for CueDeck's own copies of pictures and videos that nothing
+ * Round 69: storage cleanup. Once a day (and on request) it looks for LeurCast's own copies of pictures and videos that nothing
  * uses any more, and removes those unused for 30 days. Rules: src/shared/storageCleanup.ts.
  */
 import { promises as fs } from 'node:fs'
@@ -141,7 +141,7 @@ export class StorageCleanup {
     }
   }
 
-  /** Once a day while CueDeck runs (the first check 10 minutes after it starts), when automatic cleanup is on. */
+  /** Once a day while LeurCast runs (the first check 10 minutes after it starts), when automatic cleanup is on. */
   start(): void {
     const tick = (): void => {
       if (!this.settings().auto) return

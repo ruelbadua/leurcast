@@ -1,13 +1,15 @@
-import { app } from 'electron'
+import { app, session } from 'electron'
 import { connect, createServer, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { FrameClock } from '@shared/stream'
 import { MessageReader, message, u16, u32, type CaptureOptions } from '@shared/captureLink'
 import { startOffscreenCapture } from './streamCapture'
+import { relaxFraming } from './frameHeaders'
+import { parseWebControl } from '@shared/webControl'
 
 /**
- * Round 90: the helper process that draws the stream (see shared/captureLink.ts). It never touches CueDeck's library: it has its
- * own empty profile and only draws the output page CueDeck gives it.
+ * Round 90: the helper process that draws the stream (see shared/captureLink.ts). It never touches LeurCast's library: it has its
+ * own empty profile and only draws the output page LeurCast gives it.
  *
  * Round 92: it runs at normal priority, as OBS does. Round 90 ran it, its drawing processes and the encoder below normal: on a
  * busy Windows PC (a 1080p video on the audience screen) Windows then let them run only in short bursts every 2 to 3 seconds,
@@ -21,9 +23,14 @@ export function runCaptureHelper(o: CaptureOptions): void {
   app.commandLine.appendSwitch('disable-background-timer-throttling')
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
-  app.on('window-all-closed', () => { /* the hidden window is all there is; CueDeck ends the helper */ })
+  app.on('window-all-closed', () => { /* the hidden window is all there is; LeurCast ends the helper */ })
   const quit = (): void => { app.exit(0) }
   void app.whenReady().then(() => {
+    // Round 97: a web page on a slide (Canva, Google Slides…) is drawn in a frame, as on the audience screen, so the sites that
+    // forbid framing are let into one here too (see frameHeaders.ts).
+    session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://*/*'], types: ['subFrame'] }, (details, callback) => {
+      callback({ responseHeaders: relaxFraming((details.responseHeaders ?? {}) as Record<string, string[]>) })
+    })
     const ctl = connect(o.port, '127.0.0.1')
     ctl.setNoDelay(true)
     ctl.on('error', quit)
@@ -63,7 +70,7 @@ export function runCaptureHelper(o: CaptureOptions): void {
       s.on('close', () => { if (sock === s) sock = null })
       capture?.refresh?.()
     })
-    // Round 92: how smoothly the pictures came and went, every 5 s, for CueDeck's log (the next report then shows which stage
+    // Round 92: how smoothly the pictures came and went, every 5 s, for LeurCast's log (the next report then shows which stage
     // held the stream up: the drawing, or the encoder taking the pictures).
     let paintGapMs = 0
     let lastPaint = 0
@@ -103,6 +110,7 @@ export function runCaptureHelper(o: CaptureOptions): void {
       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
       else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
       else if (type === 'r') capture?.refresh?.()
+      else if (type === 'W') { let c = null; try { c = parseWebControl(JSON.parse(body.toString('utf8'))) } catch { c = null } if (c) capture?.web?.(c) }
     })
     ctl.on('data', (chunk) => { if (!reader.push(chunk)) quit() })
     video.on('error', quit)

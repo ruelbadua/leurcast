@@ -4,7 +4,7 @@ import { log } from './log'
 import { appIcon } from './appIcon'
 
 /**
- * The CueDeck splash screen (brand kit: brand/splash/splash.html): a frameless window, maximized on the main display, playing the
+ * The LeurCast splash screen (brand kit: brand/splash/splash.html): a frameless window, maximized on the main display, playing the
  * logo animation while the operator window gets ready behind it. The operator window appears once it is ready and the animation has
  * had time to settle (about 3.6 seconds, when the footer has faded in); then the splash fades away. It never waits longer than 15 seconds, so a slow start can
  * never hide the app. No script runs in it: the animation is CSS only.
@@ -23,7 +23,7 @@ export class Splash {
     const win = new BrowserWindow({
       x: area.x, y: area.y, width: area.width, height: area.height,
       icon: appIcon(), frame: false, show: false, resizable: false, movable: false, minimizable: false, maximizable: true, fullscreenable: false,
-      backgroundColor: '#0f141c', title: 'CueDeck', skipTaskbar: false, hasShadow: false,
+      backgroundColor: '#0f141c', title: 'LeurCast', skipTaskbar: false, hasShadow: false,
       webPreferences: { javascript: false, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false }
     })
     win.setMenuBarVisibility(false)
@@ -52,7 +52,7 @@ export class Splash {
     const reveal = this.reveal
     this.reveal = null
     const win = this.win
-    // The splash stays in front while the app appears behind it, then fades away: a soft cross-fade into CueDeck.
+    // The splash stays in front while the app appears behind it, then fades away: a soft cross-fade into LeurCast.
     if (win && !win.isDestroyed()) win.setAlwaysOnTop(true)
     reveal?.()
     if (!win || win.isDestroyed()) return

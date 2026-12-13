@@ -1,5 +1,5 @@
 /**
- * Round 69: automatic backups. CueDeck writes a backup file by itself (every day or every week), keeps the newest few and
+ * Round 69: automatic backups. LeurCast writes a backup file by itself (every day or every week), keeps the newest few and
  * deletes older ones it made. Pure rules here; the timer and the files are in src/main/autoBackup.ts.
  */
 import type { BackupModule } from './backup'
@@ -7,9 +7,9 @@ import type { BackupModule } from './backup'
 export interface AutoBackupSettings {
   enabled: boolean
   every: 'day' | 'week'
-  keep: number // how many automatic backups to keep (1–60); older ones made by CueDeck are deleted
+  keep: number // how many automatic backups to keep (1–60); older ones made by LeurCast are deleted
   media: boolean // also the media files (much larger files)
-  folder: string // '' = the "Backups" folder in CueDeck's own data folder
+  folder: string // '' = the "Backups" folder in LeurCast's own data folder
 }
 export const DEFAULT_AUTO_BACKUP: AutoBackupSettings = { enabled: true, every: 'day', keep: 10, media: false, folder: '' }
 export const AUTO_BACKUP_KEEP = [3, 5, 10, 20, 30] as const
@@ -37,10 +37,10 @@ export function backupDue(s: AutoBackupSettings, lastAt: number | null, lastTryA
 }
 
 const two = (n: number): string => String(n).padStart(2, '0')
-/** "CueDeck auto backup 2026-12-09 0930.shepbackup" (local time): sorts by name in the order they were made. */
+/** "LeurCast auto backup 2026-12-09 0930.shepbackup" (local time): sorts by name in the order they were made. */
 export const autoBackupName = (d: Date): string =>
-  `CueDeck auto backup ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}.shepbackup`
-export const AUTO_BACKUP_RE = /^CueDeck auto backup (\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})\.shepbackup$/
+  `LeurCast auto backup ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}.shepbackup`
+export const AUTO_BACKUP_RE = /^LeurCast auto backup (\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})\.shepbackup$/
 export const isAutoBackupName = (n: string): boolean => AUTO_BACKUP_RE.test(n)
 
 /** The automatic backups to delete so that only the newest `keep` stay. Other files in the folder are never touched. */
@@ -61,11 +61,11 @@ export interface AutoBackupStatus {
 
 /**
  * Round 70: folders that a cloud drive keeps in step, offered as one-click backup folders. Only candidates here; the main
- * process keeps those that exist. Each suggestion is a "CueDeck Backups" folder inside the cloud folder (made on the first
+ * process keeps those that exist. Each suggestion is a "LeurCast Backups" folder inside the cloud folder (made on the first
  * backup), so the backups never mix with the person's own files.
  */
 export interface CloudFolder { label: string; path: string }
-export const CLOUD_SUBFOLDER = 'CueDeck Backups'
+export const CLOUD_SUBFOLDER = 'LeurCast Backups'
 export function cloudCandidates(platform: string, home: string, env: Record<string, string | undefined>, extra: { dropboxPaths?: string[]; macCloudStorage?: string[] } = {}): CloudFolder[] {
   const win = platform === 'win32'
   const sep = win ? '\\' : '/'

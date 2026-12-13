@@ -28,12 +28,12 @@ export function SupportDialog({ onClose }: { onClose?: () => void } = {}) {
       <div className="flex flex-col gap-4 text-sm text-muted">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: 'color-mix(in srgb, var(--ic-red, #ef4444) 16%, transparent)', color: 'var(--ic-red, #ef4444)' }}><Heart size={20} aria-hidden /></span>
-          <p>CueDeck is made by {APP_DEVELOPER}, and CueDeck Free stays free for every church. If it helps your services, a gift of any size keeps it growing: new features, fixes and updates.</p>
+          <p>LeurCast is made by {APP_DEVELOPER}, and LeurCast Free stays free for every church. If it helps your services, a gift of any size keeps it growing: new features, fixes and updates.</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-raised/40 p-4" data-support-gcash>
           {GCASH_QR ? (
-            <img src={GCASH_QR} alt="GCash / InstaPay QR code for supporting CueDeck" className="h-44 w-44 shrink-0 rounded-lg bg-white object-contain p-1.5" data-gcash-qr />
+            <img src={GCASH_QR} alt="GCash / InstaPay QR code for supporting LeurCast" className="h-44 w-44 shrink-0 rounded-lg bg-white object-contain p-1.5" data-gcash-qr />
           ) : (
             <span className="grid h-44 w-44 shrink-0 place-items-center rounded-lg border border-dashed border-line text-center text-xs"><span><QrCode size={36} aria-hidden className="mx-auto mb-1.5" />GCash QR code<br />by e-mail</span></span>
           )}
@@ -55,7 +55,7 @@ export function SupportDialog({ onClose }: { onClose?: () => void } = {}) {
           <button className={btn} onClick={() => void open({ kind: 'support', via: 'app' }, 'Your mail app')}><Mail size={14} aria-hidden /> E-mail</button>
           <button className={btn} onClick={() => void open({ kind: 'support', via: 'gmail' }, 'Gmail')}><Mail size={14} aria-hidden /> Gmail</button>
           <button className={btn} onClick={() => { void navigator.clipboard.writeText(CONTACT_EMAIL).then(() => showInfo('E-mail address copied'), () => undefined) }}><Copy size={14} aria-hidden /> {CONTACT_EMAIL}</button>
-          <button className={btn} onClick={() => void open({ kind: 'site', site: 'project' }, 'The CueDeck website')}><Globe size={14} aria-hidden /> cuedeck.badua.uk</button>
+          <button className={btn} onClick={() => void open({ kind: 'site', site: 'project' }, 'The LeurCast website')}><Globe size={14} aria-hidden /> cuedeck.badua.uk</button>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-raised/40 p-3">

@@ -9,7 +9,7 @@ import { NetCheck } from '../src/main/netcheck'
  */
 const win = process.platform === 'win32'
 const admin = win && (() => { try { execFileSync('net', ['session'], { stdio: 'ignore' }); return true } catch { return false } })()
-const FAKE = 'C:\\CueDeck CI test\\CueDeck.exe'
+const FAKE = 'C:\\LeurCast CI test\\LeurCast.exe'
 const removeAll = `Get-NetFirewallApplicationFilter | Where-Object { [Environment]::ExpandEnvironmentVariables([string]$_.Program) -ieq ${psQuote(FAKE)} } | Get-NetFirewallRule | Remove-NetFirewallRule`
 
 describe.runIf(win)('Windows Firewall check on real Windows', () => {
@@ -24,7 +24,7 @@ describe.runIf(win)('Windows Firewall check on real Windows', () => {
 
   it.runIf(admin)('a block rule is seen, and the allow script replaces it with one allow rule', async () => {
     try {
-      const block = await runPowerShell(`New-NetFirewallRule -DisplayName 'CueDeck CI block' -Direction Inbound -Action Block -Program ${psQuote(FAKE)} -Protocol TCP -Profile Any | Out-Null`, {}, 60_000)
+      const block = await runPowerShell(`New-NetFirewallRule -DisplayName 'LeurCast CI block' -Direction Inbound -Action Block -Program ${psQuote(FAKE)} -Protocol TCP -Profile Any | Out-Null`, {}, 60_000)
       expect(block.code).toBe(0)
       const before = await fw.check(true)
       if (before.status !== 'off' && before.status !== 'unknown') expect(before.status).toBe('blocked')

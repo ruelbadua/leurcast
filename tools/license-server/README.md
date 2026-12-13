@@ -1,8 +1,8 @@
-# CueDeck licence server
+# LeurCast licence server
 
-Lets buyers activate CueDeck themselves: the shop creates a purchase and e-mails an **activation key** (`CDKEY-…`), the buyer types
-it in CueDeck (Settings › Licence › **Activate online**), and the licence for that computer comes back at once. Removing the licence
-in CueDeck gives its seat back, so the same key activates the next computer. Licences still work offline; CueDeck contacts the server
+Lets buyers activate LeurCast themselves: the shop creates a purchase and e-mails an **activation key** (`CDKEY-…`), the buyer types
+it in LeurCast (Settings › Licence › **Activate online**), and the licence for that computer comes back at once. Removing the licence
+in LeurCast gives its seat back, so the same key activates the next computer. Licences still work offline; LeurCast contacts the server
 only when the operator presses Activate online or removes a licence.
 
 `server.mjs` has no dependencies (Node 22 or later). It signs with the same private key and keeps the same `ledger.json` as
@@ -18,12 +18,12 @@ only when the operator presses Activate online or removes a licence.
 | `GET /v1/health` | | `{"ok":true,"keyId":"K-…"}` |
 
 Errors are `{"error":"plain words"}` with status 400, 401, 404, 413 or 429. Requests are JSON only (16 KB at most), 20 a minute per
-address, and there is no CORS (only CueDeck and your shop's server call it).
+address, and there is no CORS (only LeurCast and your shop's server call it).
 
 ## Deploy on a Linux server (about 15 minutes)
 
 1. A small Linux server with Node 22, and a DNS name for it (for example `licence.cuedeck.badua.uk`).
-2. Copy CueDeck's `tools/` folder and `package.json` to `/opt/cuedeck-license` (nothing else is needed).
+2. Copy LeurCast's `tools/` folder and `package.json` to `/opt/cuedeck-license` (nothing else is needed).
 3. Make the user and the key folder, and copy the **existing** signing key there (the one in `keys/`, ID shown by the Licence Maker;
    a new key would make the licences invalid in the builds you have released):
    ```
@@ -38,8 +38,8 @@ address, and there is no CORS (only CueDeck and your shop's server call it).
    ```
 5. `deploy/cuedeck-license.service` → `/etc/systemd/system/`, then `sudo systemctl enable --now cuedeck-license`.
 6. Install Caddy, put `deploy/Caddyfile` (with your name instead of `licence.example.org`) in `/etc/caddy/Caddyfile`, reload Caddy.
-7. Check: `curl https://licence.cuedeck.badua.uk/v1/health` shows `"keyId"` equal to the key ID on CueDeck's Licence card.
-8. In CueDeck set `LICENSE_SERVER` in `src/shared/license.ts` to `https://licence.cuedeck.badua.uk`, build and release. From that
+7. Check: `curl https://licence.cuedeck.badua.uk/v1/health` shows `"keyId"` equal to the key ID on LeurCast's Licence card.
+8. In LeurCast set `LICENSE_SERVER` in `src/shared/license.ts` to `https://licence.cuedeck.badua.uk`, build and release. From that
    version on, the Licence card shows **Activate online**.
 
 From then on the ledger lives on the server: issue manual licences there too (`CUEDECK_LICENSE_DIR=/var/lib/cuedeck-license node
@@ -58,7 +58,7 @@ Content-Type: application/json
 {"plan":"pro","name":"<buyer or church name>","seats":1,"note":"order <number>"}
 ```
 
-and puts the `activationKey` from the answer in the receipt e-mail ("Open CueDeck › Settings › Licence › Activate online, and type
+and puts the `activationKey` from the answer in the receipt e-mail ("Open LeurCast › Settings › Licence › Activate online, and type
 this key"). A sale outside the shop: `node tools/license.mjs purchase --plan pro --name "Grace Church"` on the server.
 
 Only a hash of each activation key is stored, so a lost key cannot be looked up: make a new purchase and withdraw the old one

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Round 56: makes the Bibles that come with CueDeck (resources/bibles), so a church has full public-domain translations without
+ * Round 56: makes the Bibles that come with LeurCast (resources/bibles), so a church has full public-domain translations without
  * an internet connection. Run it only to change the list; its output is committed.
  *
  *   node tools/bundle-bibles.mjs
  *
  * Every source is pinned to one commit, so running it again gives the same files (the manifest records each file's SHA-256, and
- * the app refuses a file that does not match). The Beblia files are kept as they are (CueDeck's own importer reads them, as for a
- * download); the World English Bible comes as one JSON file per book and is turned into CueDeck's own Bible format here.
+ * the app refuses a file that does not match). The Beblia files are kept as they are (LeurCast's own importer reads them, as for a
+ * download); the World English Bible comes as one JSON file per book and is turned into LeurCast's own Bible format here.
  */
 import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'

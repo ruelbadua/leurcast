@@ -10,7 +10,7 @@ export function ScreenIdentify({ role, names }: { role: ScreenRole; names: Parti
   const [, tick] = useState(0)
   const name = screenName(names, role)
   useEffect(() => window.api.screens?.onIdentify((r) => { if (r === role || r === 'all') setUntil(Date.now() + IDENTIFY_MS) }), [role])
-  useEffect(() => { document.title = `CueDeck · ${name}` }, [name])
+  useEffect(() => { document.title = `LeurCast · ${name}` }, [name])
   useEffect(() => {
     const left = until - Date.now()
     if (left <= 0) return
@@ -22,7 +22,7 @@ export function ScreenIdentify({ role, names }: { role: ScreenRole; names: Parti
   return (
     <div className="pointer-events-none fixed inset-0 z-[9999] flex items-center justify-center" data-screen-identify={role}>
       <div className="cd-identify flex flex-col items-center gap-[1.2vh] rounded-[2vh] border-[0.4vh] border-white/80 bg-black/80 px-[5vh] py-[3vh] text-center text-white shadow-2xl">
-        <span className="text-[2.4vh] font-semibold uppercase tracking-[0.3em] text-white/70">CueDeck</span>
+        <span className="text-[2.4vh] font-semibold uppercase tracking-[0.3em] text-white/70">LeurCast</span>
         <span className="text-[9vh] font-bold leading-none" data-screen-name>{name}</span>
         {own && <span className="text-[3vh] text-white/80">{SCREEN_ROLES[role].role}</span>}
       </div>

@@ -1,4 +1,4 @@
-# CueDeck
+# LeurCast
 
 Offline church presentation app for Windows (Electron + React + TypeScript + SQLite).
 
@@ -704,6 +704,62 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 **Review**: `docs/REVIEW-ROUND-37.md` lists the duplicated controls, colliding names and crowded areas, with a suggested order of improvements.
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+
+## Round 99: CueDeck is now LeurCast
+
+- **New name and brand kit** (the kit is in `brand/`, with its brand sheet): the top-bar lockup, Help, the tour and the application pages draw the new LC mark and LeurCast words (`Brand.tsx`); light words and a white mark on the dark looks, a blue mark with dark "Leur" and blue "Cast" on Daylight (`--brand-mark/--brand-leur/--brand-cast`). Installer icons (`build/icon.*`), favicons and the web manifest, the phone remote's home-screen icon and the OBS/phone favicon (`BRAND_ICON_SVG`) come from the kit. The splash screen is the kit's animation (same length, so the splash timing is unchanged), with a strict content policy.
+- **Every name people see says LeurCast**: window and page titles, messages, Help, recordings, backups, the installer `productName` (so the program is `LeurCast.exe` and the installer `LeurCast Setup ….exe`), the Companion module's manufacturer and product, vMix/OBS defaults. "Cue Blue" is now "Cast Blue".
+- **Kept on purpose, so nothing breaks**: `appId` (LeurCast installs over CueDeck and auto-updates reach it), the data folder (`CueDeck` is now the first earlier folder looked for, so libraries are found), every saved id and file format id (`cuedeck-…`), `CUEDECK_*` variables, the licence format (licences carry no name), the update repository `ruelbadua/cuedeck-releases`, the licence-server and website addresses, the Companion module id `cuedeck-presenter`, saved vMix input and OBS source names. Control API: `X-LeurCast-Key`, and `X-CueDeck-Key` still works for buttons set up earlier. The firewall fix and the installer also remove the old `CueDeck (ping)` rule.
+- Checked: TypeScript, unit tests (1535 passed, 3 skipped; the DMX, vMix and website-plan tests follow the new name), the build, the end-to-end UI tests (8/8, now waiting for "Welcome to LeurCast"); in the real app under Xvfb: the splash frames at 1, 2.4 and 3.4 s, the window title, the tour and the top bar on the dark look and on Daylight; the phone icon is byte-for-byte the kit's `apple-touch-icon.png`.
+- Not tested: a Windows install over an existing CueDeck (install folder, Start menu, taskbar icon, the firewall prompt for `LeurCast.exe`), macOS, the Companion module in Companion, real phones.
+- Limits: the round history above keeps the name CueDeck; the update repository and the domains keep "cuedeck" until they are moved, and moving them needs a release that points at the new place.
+
+## Round 98: the stream stayed on a Canva design's first slide
+
+- **Bug: the stream showed only the first slide of a 10-slide Canva design** while the audience screen moved on (user's seventh recording).
+- **Cause.** Round 97 gave the stream a second copy of the page, which followed CueDeck's own controls only. Anything else that moved the design on the audience screen (a click or the keyboard on that screen, Canva's own arrows, a page that moves by itself) did not reach the copy, so it stayed on slide 1. Round 97's fix was incomplete.
+- **Fix:**
+  - The stream now shows a live picture of the page on the audience screen itself, so whatever moves it there, by any means, is what the viewers see. CueDeck watches the audience window's own pictures (only when it repaints, at most 12 a second), cuts out the page's box and sends it as a moving JPEG at a new key-protected address of the output page (`/api/output/webmirror`). This costs nothing while the page is still, and runs only while something watches it.
+  - OBS and vMix browser sources now get the same live picture instead of the card.
+  - If no audience screen shows the page (it is closed, or the page is not on it yet), CueDeck's stream falls back to its own copy (Round 97), and OBS/vMix to the card. A small "ended" picture tells the stream page when the audience page goes, and the picture is tried again every few seconds.
+  - Chromium shows a part of a moving JPEG only once the next part's headers arrive. Each picture is therefore followed at once by the next part's boundary and headers. Without this the stream stayed one picture behind; found and fixed during this round's check.
+- **Checked:**
+  - **Real app**, both drawing paths (separate drawing process, and drawn inside CueDeck). A local https page that forbids framing went live on a web slide. It was moved twice by key presses sent to the page inside the audience window itself, not through CueDeck's controls (as a mouse on that screen or Canva's own arrows would). The recording from a local RTMP server showed slide 1 → 2 → 3 in step. After the audience window was closed, it showed the stream's own copy.
+  - A plain browser loading the output page (as OBS does) showed the live picture and followed the page from slide 1 to 2. After the audience window was closed it showed the card.
+  - **Automated checks:** tsc; vitest (1535); build; e2e 8/0.
+- **Not tested:**
+  - Canva itself: it is not reachable from here, so a local test page stood in for it.
+  - Windows, the user's PC, a real projector on a second display, YouTube, OBS/vMix themselves.
+  - CPU cost on Windows. Round 85 found that grabbing the audience window during a video made the video stutter; this uses a different, lighter route (the window's own paint stream, not a screenshot), but a page that plays a video will send up to 12 pictures a second.
+- **Limits:**
+  - The audience screen must be open and show the page; otherwise the stream shows its own copy (which may be on another slide) or the card.
+  - The picture is the page as the audience screen shows it, at most 1280 pixels wide and 12 pictures a second. Smooth motion inside a page (a video) is less smooth in the stream than on the screen.
+  - Only the first web page on a slide is pictured; a second one on the same slide uses the copy or the card.
+  - Anything drawn over the page on the audience screen inside its box (none in CueDeck today) would show too.
+  - The page's own sound is still not in the stream.
+
+## Round 97: web pages on a slide were missing from the stream
+
+- **Bug: a live Canva slide showed in the stream as a dark card** with a globe and "canva.com" (user's sixth recording; the audience screen showed the design).
+- **Cause.** The stream is drawn from the same page OBS and vMix use as a browser source. That page deliberately shows a card for a web page. Canva, Google Slides and YouTube watch pages forbid being shown inside another page, so a browser source would only show a blank white box. The audience screen can show them because CueDeck removes that rule for its own frames. The stream's drawing process (a separate process since Round 90) did not, and its page never tried.
+- **Fix:**
+  - In CueDeck's own stream window only (it has CueDeck's bridge), the page shows the web page for real, in a sandboxed frame, with the same link rules as the audience screen (a Canva link opens its viewer). OBS and vMix browser sources keep the card.
+  - The drawing process removes the "do not frame" rule for https frames, as CueDeck does for the audience screen.
+  - The frames sit in their own layer and are kept between redraws, so the page does not load again when the slide is drawn again (fonts arriving, a new size).
+  - The stream's copy follows the same controls as the audience screen: next and previous slide, keys, scrolling, clicks, reload, back and forward, from the operator window and the phone. A sound-on control is not copied, so the hidden window never plays sound through the speakers.
+  - The page's own sound is kept off in the stream window, and no mouse pointer is drawn over it.
+- **Checked:**
+  - **Real app**, both drawing paths (the separate drawing process, and drawn inside CueDeck): a local https page that forbids framing (`X-Frame-Options: DENY` and `frame-ancestors 'none'`) went live on a web slide, and the stream was recorded from a local RTMP server. The recording showed the page itself. Two "next" controls changed it from slide 1 to 2 to 3 in the stream, about a second after each.
+  - A plain browser (as OBS loads the page) still gets the card with the site's name and no frame.
+  - **Automated checks:** tsc; vitest (1528); build; e2e 8/0.
+- **Not tested:**
+  - Canva itself: its site is not reachable from here, so a local test page stood in for it.
+  - Windows, the user's PC, YouTube.
+- **Limits:**
+  - The stream's copy is a second copy of the page. It follows CueDeck's controls, but a click or scroll made directly on the audience screen with the mouse is not copied, and a page that runs on its own clock (a video, an auto-advancing deck) may be a little apart.
+  - The page's own sound (a video inside the page) is not in the stream.
+  - A design that needs a sign-in shows the sign-in in the stream, because the drawing process does not share the audience screen's sign-in. Use a "view only" share link.
+  - When the drawing process restarts, the page loads again at its first slide.
 
 ## Round 96: the stream's sound played ahead of its picture
 

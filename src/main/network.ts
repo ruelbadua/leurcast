@@ -78,7 +78,7 @@ export interface NetworkDeps {
    * real clicks, keys and scrolling to the audience window, `snapshot` is a JPEG of the page as the audience sees it, `muted` is the
    * shared sound state (see webControl.ts WebMute).
    */
-  web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean }
+  web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean; mirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null> }
   interfaces(): Ifaces
   /** Round 85: the address of the adapter this computer uses for its router (lanRoute.ts); phones are most likely on that one. */
   routeAddress?(): Promise<string | null>
@@ -141,6 +141,7 @@ export class NetworkManager {
       snapshot: d.snapshot ? () => d.snapshot!() : undefined,
       web: d.web ? (c) => d.web!.control(c) : undefined,
       webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
+      webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,
       auth: this.auth
     })
   }
@@ -337,7 +338,7 @@ export class NetworkManager {
     return {
       running: st.running, error: this.last.error, port: st.running ? st.port : n.port, addresses,
       adapters: ranked.map(({ address, adapter, virtual }) => ({ address, adapter, virtual })),
-      ...(st.running && st.port !== n.port ? { portNote: `Port ${n.port} is used by another program on this computer (or Windows keeps it for itself), so CueDeck uses port ${st.port} instead. The addresses and QR codes here already have it.` } : {}),
+      ...(st.running && st.port !== n.port ? { portNote: `Port ${n.port} is used by another program on this computer (or Windows keeps it for itself), so LeurCast uses port ${st.port} instead. The addresses and QR codes here already have it.` } : {}),
       remoteUrls: n.remoteEnabled ? urls('/') : [],
       outputUrls: n.outputEnabled && key ? urls(`/output?key=${key}`) : [],
       lyricsUrls: n.outputEnabled && key ? urls(`/output?mode=lyrics&plate=1&key=${key}`) : [],
@@ -384,7 +385,7 @@ export class NetworkManager {
         return
       }
       case 'scripture': {
-        if (this.d.bible && !this.d.bible.versions().some((v) => v.abbr === cmd.version)) throw new Error('That Bible translation is not in CueDeck.')
+        if (this.d.bible && !this.d.bible.versions().some((v) => v.abbr === cmd.version)) throw new Error('That Bible translation is not in LeurCast.')
         return this.d.relay({ type: 'scripture', version: cmd.version, reference: cmd.reference })
       }
       case 'zoom': {

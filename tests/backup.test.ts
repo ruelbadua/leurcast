@@ -181,7 +181,7 @@ describe('backup and restore', () => {
     await expect(readBackupIndex(cut)).rejects.toThrow(/cut short|damaged/)
     const foreign = join(a.tmp, 'x.shepbackup')
     await fs.writeFile(foreign, 'hello world\n')
-    await expect(readBackupIndex(foreign)).rejects.toThrow(/not a CueDeck backup/)
+    await expect(readBackupIndex(foreign)).rejects.toThrow(/not a LeurCast backup/)
     // a media file whose bytes were changed is not restored
     const bad = Buffer.from(data)
     const at = bad.indexOf(Buffer.from('fake image one'))

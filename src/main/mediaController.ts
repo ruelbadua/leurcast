@@ -28,7 +28,7 @@ export class MediaController {
   onAudienceReady(pageId: number): MediaState {
     if (!this.readyPages.has(pageId)) { this.readyPages.add(pageId); this.crashed = false; return this.state }
     if (this.crashed) {
-      // Round 81: CueDeck reloaded the screen after its page crashed: the video carries on from where it was.
+      // Round 81: LeurCast reloaded the screen after its page crashed: the video carries on from where it was.
       this.crashed = false
       this.state = resumeAfterCrash(this.state)
       this.emit(this.state)
@@ -37,7 +37,7 @@ export class MediaController {
     return this.onAudienceReload()
   }
   private crashed = false
-  /** Round 81: the audience page crashed; the reload that follows is CueDeck's, not the operator's. */
+  /** Round 81: the audience page crashed; the reload that follows is LeurCast's, not the operator's. */
   markCrash(): void { this.crashed = true }
   /** The audience screen (re)loaded: never restart playback by itself. */
   onAudienceReload(): MediaState {

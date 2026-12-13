@@ -1,8 +1,8 @@
-// CueDeck Licence Maker page. Talks to main only through window.maker (preload.cjs).
+// LeurCast Licence Maker page. Talks to main only through window.maker (preload.cjs).
 'use strict'
 const $ = (id) => document.getElementById(id)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const PLAN = { pro: 'CueDeck Pro', studio: 'CueDeck Studio' }
+const PLAN = { pro: 'LeurCast Pro', studio: 'LeurCast Studio' }
 let plan = 'pro'
 let last = null // the licence just made
 let licences = []
@@ -33,16 +33,16 @@ function showState(s) {
   const mine = k.keyId ? ` <code>${esc(k.keyId)}</code>` : ''
   const pill = !k.hasKey ? '<span class="pill bad">No signing key in this folder</span>'
     : k.broken ? '<span class="pill bad">The key file cannot be read</span>'
-    : k.matchesApp === true ? `<span class="pill good" title="The key in this folder is the one CueDeck is built with">Key${mine} matches CueDeck</span>`
-    : k.matchesApp === false ? `<span class="pill bad" title="Licences made now will be refused by CueDeck">Key${mine} is NOT CueDeck’s (${esc(k.appKeyId)})</span>`
-    : `<span class="pill warn">Key${mine} found (CueDeck’s key not found to compare)</span>`
+    : k.matchesApp === true ? `<span class="pill good" title="The key in this folder is the one LeurCast is built with">Key${mine} matches LeurCast</span>`
+    : k.matchesApp === false ? `<span class="pill bad" title="Licences made now will be refused by LeurCast">Key${mine} is NOT LeurCast’s (${esc(k.appKeyId)})</span>`
+    : `<span class="pill warn">Key${mine} found (LeurCast’s key not found to compare)</span>`
   $('keybox').innerHTML = `${pill}<span class="path" title="${esc(s.dir)}">${esc(s.dir)}</span><button id="chooseDir">Change folder…</button>${k.hasKey || !s.canKeygen ? '' : '<button id="keygen">Make a new key…</button>'}`
   $('chooseDir').onclick = async () => { try { showState(await call('chooseDir')) } catch (e) { toast(e.message) } }
   if ($('keygen')) $('keygen').onclick = async () => { try { showState(await call('keygen')) } catch (e) { toast(e.message) } }
   if (!$('major').value) $('major').value = s.major
   $('count').textContent = s.issued || ''
   $('make').disabled = !k.hasKey || k.broken || k.matchesApp === false
-  $('make').title = $('make').disabled ? 'Choose the folder that holds license-private.pem for CueDeck' : ''
+  $('make').title = $('make').disabled ? 'Choose the folder that holds license-private.pem for LeurCast' : ''
 }
 
 // Request code: show which computer it is for, and take the name from it
@@ -54,7 +54,7 @@ $('req').addEventListener('input', () => {
     if (!v) { $('reqInfo').textContent = ''; return }
     try {
       const r = await call('parseRequest', v)
-      $('reqInfo').innerHTML = `Computer <b>${esc(r.device)}</b>${r.version ? ` · CueDeck ${esc(r.version)}` : ''}${r.name ? ` · “${esc(r.name)}”` : ''}`
+      $('reqInfo').innerHTML = `Computer <b>${esc(r.device)}</b>${r.version ? ` · LeurCast ${esc(r.version)}` : ''}${r.name ? ` · “${esc(r.name)}”` : ''}`
       if (r.name && !$('name').value.trim()) $('name').value = r.name
       const major = parseInt(r.version, 10)
       if (major >= 1) $('major').value = major
@@ -100,16 +100,16 @@ $('make').addEventListener('click', async () => {
 $('copy').addEventListener('click', () => last && copyText(last.text, 'Licence'))
 $('save').addEventListener('click', async () => {
   if (!last) return
-  try { const p = await call('saveAs', last.text, `CueDeck-${last.payload.plan}-${last.payload.name}.cdlic`); if (p) toast('Saved') } catch (e) { toast(e.message) }
+  try { const p = await call('saveAs', last.text, `LeurCast-${last.payload.plan}-${last.payload.name}.cdlic`); if (p) toast('Saved') } catch (e) { toast(e.message) }
 })
 $('mail').addEventListener('click', async () => {
   if (!last) return
   const p = last.payload
   const body = [
     `Hello,`, ``, `Thank you for your order! Here is your ${PLAN[p.plan]} licence for ${p.name}.`, ``,
-    `In CueDeck: Settings › Licence, paste it in step 3 and press Activate.`, ``,
+    `In LeurCast: Settings › Licence, paste it in step 3 and press Activate.`, ``,
     last.text, ``,
-    `It is for this computer: ${p.device}. It covers every CueDeck ${p.major}.x update${p.expiresAt ? ` until ${p.expiresAt.slice(0, 10)}` : ''}.`,
+    `It is for this computer: ${p.device}. It covers every LeurCast ${p.major}.x update${p.expiresAt ? ` until ${p.expiresAt.slice(0, 10)}` : ''}.`,
     `To move it to another computer later, choose “Remove from this computer” and send me the release code.`, ``, `God bless,`, `Ruel`
   ].join('\n')
   try { await call('mail', last.email, `Your ${PLAN[p.plan]} licence (${p.lid})`, body) } catch (e) { toast(e.message) }
@@ -133,7 +133,7 @@ async function runCheck(text) {
     const r = await call('check', text)
     const { payload: p, genuine } = r
     const app = r.appKeyId ? ` (${esc(r.appKeyId)})` : ''
-    const verdict = genuine === true ? `<span class="pill good">Genuine: CueDeck${app} accepts it</span>` : genuine === false ? `<span class="pill bad">Not accepted by CueDeck${app}</span>` : '<span class="pill warn">CueDeck’s key was not found, so it could not be checked</span>'
+    const verdict = genuine === true ? `<span class="pill good">Genuine: LeurCast${app} accepts it</span>` : genuine === false ? `<span class="pill bad">Not accepted by LeurCast${app}</span>` : '<span class="pill warn">LeurCast’s key was not found, so it could not be checked</span>'
     const rows = [['Signing key', p.kid ?? 'not recorded (made before key IDs)'], ['Plan', PLAN[p.plan] ?? p.plan], ['Licensed to', p.name], ['Licence', p.lid], ['Computer', p.device], ['Seats', p.seats], ['Covers', `${p.major}.x`], ['Made', String(p.issuedAt).slice(0, 10)], ['Ends', p.expiresAt ? String(p.expiresAt).slice(0, 10) : 'Never']]
     $('chkOut').innerHTML = `<div class="verdict">${verdict}</div>` + rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')
   } catch (e) { $('chkErr').textContent = e.message }

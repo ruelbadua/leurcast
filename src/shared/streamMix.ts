@@ -5,7 +5,7 @@ import type { MediaState } from './types'
  * Round 55: the stream's sound mixer. Three sources, each with its own level and mute, as a small desk would have:
  *
  * - **mic**: the audio device chosen in the streaming settings (the sound desk's output, or a microphone). Mixed by ffmpeg.
- * - **video**: the sound of videos CueDeck plays. Played by the hidden page that draws the stream and handed over as PCM.
+ * - **video**: the sound of videos LeurCast plays. Played by the hidden page that draws the stream and handed over as PCM.
  * - **music**: background music (the audio playlist and audio files from the media bar). Played by the same hidden page.
  * - **camera** (Round 56): the microphone built into the camera shown on the stream, found by itself. Off by default.
  *
@@ -108,7 +108,7 @@ export interface AudioPlan {
 }
 
 /**
- * How the encoder builds its sound. Inputs: 0 is the picture, then the audio device (when there is one), then CueDeck's own
+ * How the encoder builds its sound. Inputs: 0 is the picture, then the audio device (when there is one), then LeurCast's own
  * sound (when the page hands any over). A level meter is added at the end: ten readings a second of the loudest moment, which
  * the controller reads from ffmpeg's log (see parseMeter), so the operator sees what viewers hear.
  */
@@ -118,7 +118,7 @@ export function audioPlan(o: { device: boolean; page: boolean; micGain: number; 
     return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo[mic];[mic][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2${meter}[aout]`, map: '[aout]' }
   }
   if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo${meter}[aout]`, map: '[aout]' }
-  // Only CueDeck's sound, or silence: still measured, so a muted mix shows as silent.
+  // Only LeurCast's sound, or silence: still measured, so a muted mix shows as silent.
   return { filter: `[1:a]anull${meter}[aout]`, map: '[aout]' }
 }
 

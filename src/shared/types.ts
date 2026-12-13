@@ -226,9 +226,9 @@ export interface Settings {
   ui: import('./uiPrefs').UiPrefs // the operator's own arrangement of the app (sidebars, pager, icon colours, notes…)
   outputMapping: import('./outputMap').OutputMapping
   updates: import('./updates').UpdateSettings
-  splashScreen: boolean // the CueDeck splash screen while the app starts
+  splashScreen: boolean // the LeurCast splash screen while the app starts
   setupChecklistDone: boolean // the first-run checklist was dismissed (it stays in Help)
-  confirmQuit: boolean // ask before CueDeck closes // automatic updates from GitHub Releases // where the picture goes on each screen, its shape, and edge blending
+  confirmQuit: boolean // ask before LeurCast closes // automatic updates from GitHub Releases // where the picture goes on each screen, its shape, and edge blending
   schedule: import('./schedule').ScheduledAction[] // actions that run by themselves at set times (countdown, macros, go live…)
   ducking: import('./ducking').DuckingSettings // background music gets quieter under videos and camera sound
   cameraAudioMuted: boolean // a camera object's own sound is off until the operator turns it on
@@ -248,7 +248,7 @@ export interface Settings {
   autoBackup: import('./autoBackup').AutoBackupSettings // round 69: automatic backups (how often, how many, folder)
   storageCleanup: import('./storageCleanup').CleanupSettings // round 69: remove unused internal files after 30 days
   liveCountdowns: 'auto' | 'full' | 'light' // round 65: how hard the premium live countdowns work (light: 30 fps, fewer sparks)
-  obs: import('./obs').ObsSettings // round 59: the OBS connection over obs-websocket (scenes, CueDeck's source, stream and recording)
+  obs: import('./obs').ObsSettings // round 59: the OBS connection over obs-websocket (scenes, LeurCast's source, stream and recording)
 }
 
 /** How second-language lyrics look on the audience screen. */

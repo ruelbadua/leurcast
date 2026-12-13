@@ -2,12 +2,12 @@ import type { BrowserWindow, WebContents, WebFrameMain } from 'electron'
 import { KEY_INFO, mediaScript, muteScript, type WebControlCommand, type WebControlResult, type WebSnapshot } from '@shared/webControl'
 
 /** Where the live web page sits in a window, in window pixels. */
-interface Rect { x: number; y: number; width: number; height: number }
-const FIND = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height } })()`
+interface Rect { x: number; y: number; width: number; height: number; /** Round 98: the window's width in the same (page) pixels. */ vw?: number }
+const FIND = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height, vw: innerWidth } })()`
 
 const FOCUS = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (f && document.activeElement !== f) f.focus(); return true })()`
 
-async function frameRect(wc: WebContents): Promise<Rect | null> {
+export async function frameRect(wc: WebContents): Promise<Rect | null> {
   try {
     const r = (await wc.executeJavaScript(FIND, true)) as Rect | null
     return r && r.width > 2 && r.height > 2 ? r : null
@@ -15,7 +15,7 @@ async function frameRect(wc: WebContents): Promise<Rect | null> {
 }
 
 /** The web page frames in a window (and the frames inside them, such as a YouTube player inside a page). */
-const pageFrames = (wc: WebContents): WebFrameMain[] => wc.mainFrame.framesInSubtree.filter((f) => f !== wc.mainFrame && !f.isDestroyed?.())
+export const pageFrames = (wc: WebContents): WebFrameMain[] => wc.mainFrame.framesInSubtree.filter((f) => f !== wc.mainFrame && !f.isDestroyed?.())
 
 /**
  * Real (trusted) clicks, scrolling and keys go through Chromium's own input protocol, which works while the audience window is not
@@ -96,8 +96,13 @@ export async function controlWeb(wins: BrowserWindow[], c: WebControlCommand): P
   return any ? { ok: true } : { ok: false, message: 'No web page is live right now. Put a web content slide live first.' }
 }
 
+/** Round 97: also given every control of the live web page (the stream's own copy of it). */
+export const webMirrors = new Set<(c: WebControlCommand) => void>()
+
 /** Round 86: one control from the operator window or a phone; the sound state is kept for both (see WebMute). */
 export async function controlLiveWeb(wins: BrowserWindow[], c: WebControlCommand, url: string | null): Promise<WebControlResult> {
+  // Round 97: the stream draws its own copy of the live page; it gets the same control, so it shows the same slide.
+  for (const m of webMirrors) { try { m(c) } catch { /* the stream is not drawing */ } }
   const r = await controlWeb(wins, c)
   if (r.ok) webMute.note(c, url)
   return r

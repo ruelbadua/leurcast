@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { firewallVerdict, type FirewallRaw, type FirewallReport } from '@shared/firewall'
 
 /**
- * Round 85: Windows Firewall rules for CueDeck's own program (see shared/firewall.ts for why phones could not connect on another
+ * Round 85: Windows Firewall rules for LeurCast's own program (see shared/firewall.ts for why phones could not connect on another
  * computer). Both scripts use Windows PowerShell's firewall commands, whose answers do not depend on the language Windows is in,
  * and receive the program's path in an environment variable or as an encoded script, so no path is ever pasted into a command line.
  */
@@ -28,20 +28,22 @@ export const CHECK_SCRIPT = [
 /** Round 87: where phones can be: the local subnet and the private ranges (RFC 1918, link-local, CGNAT, IPv6 unique/link-local). */
 export const LAN_REMOTE = ['LocalSubnet', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', 'fc00::/7', 'fe80::/10']
 
-/** Run as administrator: CueDeck's old inbound rules go (a block rule would win over the new one), then one allow rule for TCP. */
+/** Run as administrator: LeurCast's old inbound rules go (a block rule would win over the new one), then one allow rule for TCP. */
 export function allowScript(exe: string): string {
   return [
     `$ErrorActionPreference = 'Stop'`,
     `try {`,
     `  $p = ${psQuote(exe)}`,
     `  ${MINE} | Where-Object { [string]$_.Direction -eq 'Inbound' } | Remove-NetFirewallRule`,
+    `  Get-NetFirewallRule -DisplayName 'LeurCast (ping)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule`,
+    // Round 99: the ping rule CueDeck (this app's earlier name) made
     `  Get-NetFirewallRule -DisplayName 'CueDeck (ping)' -ErrorAction SilentlyContinue | Remove-NetFirewallRule`,
-    `  $d = 'Phone remote, stage tablets and OBS pages from CueDeck'`,
+    `  $d = 'Phone remote, stage tablets and OBS pages from LeurCast'`,
     // Round 87: only devices on the local and private networks (every phone on a church Wi-Fi), never the internet.
-    `  try { New-NetFirewallRule -DisplayName 'CueDeck' -Description $d -Direction Inbound -Action Allow -Program $p -Protocol TCP -Profile Any -RemoteAddress ${LAN_REMOTE.map(psQuote).join(',')} -ErrorAction Stop | Out-Null }`,
-    `  catch { New-NetFirewallRule -DisplayName 'CueDeck' -Description $d -Direction Inbound -Action Allow -Program $p -Protocol TCP -Profile Any | Out-Null }`,
+    `  try { New-NetFirewallRule -DisplayName 'LeurCast' -Description $d -Direction Inbound -Action Allow -Program $p -Protocol TCP -Profile Any -RemoteAddress ${LAN_REMOTE.map(psQuote).join(',')} -ErrorAction Stop | Out-Null }`,
+    `  catch { New-NetFirewallRule -DisplayName 'LeurCast' -Description $d -Direction Inbound -Action Allow -Program $p -Protocol TCP -Profile Any | Out-Null }`,
     // Round 87: answer pings from the same network, so "can the phone reach this computer" can be tested from the phone.
-    `  try { New-NetFirewallRule -DisplayName 'CueDeck (ping)' -Description 'Answer pings from the same network (CueDeck connection test)' -Direction Inbound -Action Allow -Protocol ICMPv4 -IcmpType 8 -Profile Any -RemoteAddress LocalSubnet -ErrorAction Stop | Out-Null } catch { }`,
+    `  try { New-NetFirewallRule -DisplayName 'LeurCast (ping)' -Description 'Answer pings from the same network (LeurCast connection test)' -Direction Inbound -Action Allow -Protocol ICMPv4 -IcmpType 8 -Profile Any -RemoteAddress LocalSubnet -ErrorAction Stop | Out-Null } catch { }`,
     `  exit 0`,
     `} catch { exit 1 }`
   ].join('\n')
@@ -88,14 +90,14 @@ export class Firewall {
   }
 
   /**
-   * Lets phones in: Windows shows its administrator prompt, then CueDeck's rules are replaced by one allow rule. Returns the fresh
+   * Lets phones in: Windows shows its administrator prompt, then LeurCast's rules are replaced by one allow rule. Returns the fresh
    * check, or throws with a sentence for the operator.
    */
   async allow(): Promise<FirewallReport> {
     if (!this.supported) throw new Error('Only Windows has this firewall.')
     const r = await (this.o.run ?? runPowerShell)(elevateScript(), { CUEDECK_FIX: encode(allowScript(this.o.exe)) }, 120_000)
     if (r.code === 5) throw new Error('Windows did not get permission (the administrator question was declined). Nothing was changed.')
-    if (r.code !== 0) throw new Error('Windows could not change the firewall. Ask whoever looks after this computer to allow CueDeck in Windows Security › Firewall › Allow an app through firewall, for private and public networks.')
+    if (r.code !== 0) throw new Error('Windows could not change the firewall. Ask whoever looks after this computer to allow LeurCast in Windows Security › Firewall › Allow an app through firewall, for private and public networks.')
     return this.check(true)
   }
 }

@@ -1,3 +1,4 @@
+import { MIRROR_END_JPEG } from './webMirror'
 import { fontMime } from '@shared/fonts'
 import type { RemoteDesign } from '../shared/remoteDesign'
 import { randomBytes } from 'node:crypto'
@@ -55,6 +56,8 @@ export interface WebServerDeps {
   /** Round 86: Control the audience screen from a phone: a control for the live web page, and a picture of that page. */
   web?(c: WebControlCommand): Promise<WebControlResult>
   webSnapshot?(): Promise<Buffer | null>
+  /** Round 98: a live picture of the web page on the audience screen, for the stream and OBS/vMix; null when none is showing. */
+  webMirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null>
 }
 
 /** What a phone may read of the Bible: everything is read only, and a passage is limited to what one request can show. */
@@ -140,7 +143,7 @@ export class WebServer {
     if (this.phoneTicker) clearInterval(this.phoneTicker)
     this.phoneTicker = null
     for (const c of [...this.sse, ...this.stageSse, ...this.phones.keys(), ...this.controlSse.keys()]) c.end()
-    for (const ws of this.controlWs.keys()) ws.close(1001, 'CueDeck web server stopped')
+    for (const ws of this.controlWs.keys()) ws.close(1001, 'LeurCast web server stopped')
     this.phones.clear(); this.controlWs.clear(); this.controlSse.clear()
     this.sse.clear(); this.stageSse.clear(); this.phoneOut.clear(); this.lastStage = ''
     const s = this.server
@@ -296,7 +299,7 @@ export class WebServer {
     if (key === '') return this.fail(res, 404, 'Not found.') // off: the API does not exist
     const wait = this.keyGuard.blocked(client)
     if (wait > 0) return this.json(res, 429, { error: 'Too many wrong keys. Try again later.' }, { 'Retry-After': String(Math.ceil(wait / 1000)) })
-    if (!safeEqual(controlKeyFrom(req.headers, url.searchParams), key)) { this.keyGuard.failure(client); return this.json(res, 401, { error: 'The Control API key is missing or not right.' }, { 'WWW-Authenticate': 'Bearer realm="CueDeck"' }) }
+    if (!safeEqual(controlKeyFrom(req.headers, url.searchParams), key)) { this.keyGuard.failure(client); return this.json(res, 401, { error: 'The Control API key is missing or not right.' }, { 'WWW-Authenticate': 'Bearer realm="LeurCast"' }) }
     this.keyGuard.success(client)
     const run = async (cmd: RemoteCommand | null): Promise<void> => {
       const r = await this.controlRun(cmd)
@@ -326,7 +329,7 @@ export class WebServer {
   /** Runs a Control API command: the key may do what the main PIN may; the stream and recordings still follow their own switch. */
   private async controlRun(cmd: RemoteCommand | null): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
     if (!cmd) return { ok: false, status: 400, error: 'That command is not allowed.' }
-    if ((cmd.type === 'stream' || cmd.type === 'record') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Starting the stream or a recording remotely is turned off in CueDeck → Phone, OBS and vMix.' }
+    if ((cmd.type === 'stream' || cmd.type === 'record') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Starting the stream or a recording remotely is turned off in LeurCast → Phone, OBS and vMix.' }
     try { await this.deps.execute(cmd, 'The Control API'); return { ok: true } } catch (e) { return { ok: false, status: 409, error: e instanceof Error ? e.message : 'Could not do that.' } }
   }
 
@@ -350,7 +353,7 @@ export class WebServer {
     if (socket instanceof Socket) socket.setNoDelay(true)
     const ws: ControlSocket = new ControlSocket(socket, (text) => void this.controlMessage(ws, text), () => this.controlWs.delete(ws))
     this.controlWs.set(ws, key)
-    ws.send(JSON.stringify({ type: 'hello', app: 'CueDeck', api: 1 }))
+    ws.send(JSON.stringify({ type: 'hello', app: 'LeurCast', api: 1 }))
     const status = JSON.stringify({ type: 'status', status: controlStatus(this.deps.state()) })
     ws.lastStatus = status
     ws.send(status)
@@ -508,7 +511,7 @@ export class WebServer {
       const known = versions.some((x) => x.abbr === v)
       try {
         if (path === '/api/bible') return this.json(res, 200, { versions })
-        if (!known) return this.fail(res, 404, 'That Bible translation is not in CueDeck.')
+        if (!known) return this.fail(res, 404, 'That Bible translation is not in LeurCast.')
         if (path === '/api/bible/books') return this.json(res, 200, { books: b.books(v) })
         if (path === '/api/bible/chapters') {
           const book = Number(url.searchParams.get('b'))
@@ -540,7 +543,7 @@ export class WebServer {
       const cmd = parseRemoteCommand(body)
       if (!cmd) return this.fail(res, 400, 'That command is not allowed.')
       if (!commandAllowed(cmd, a.permissions)) {
-        if (a.who === null && (cmd.type === 'stream' || cmd.type === 'record')) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in CueDeck → Phone, OBS and vMix.')
+        if (a.who === null && (cmd.type === 'stream' || cmd.type === 'record')) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in LeurCast → Phone, OBS and vMix.')
         return this.fail(res, 403, 'Your access does not include that. Ask the operator.')
       }
       try { await this.deps.execute(cmd, a.name || (a.who === null ? 'A phone with the main PIN' : a.role)); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
@@ -577,7 +580,7 @@ export class WebServer {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       const a = this.access(req)
       if (!a) return this.fail(res, 401, 'Sign in again.')
-      if (!WebServer.can(a, 'announce')) return this.fail(res, 403, a.who === null ? 'Showing announcements from a phone is turned off in CueDeck → Phone, OBS and vMix.' : 'Your access does not include announcements.')
+      if (!WebServer.can(a, 'announce')) return this.fail(res, 403, a.who === null ? 'Showing announcements from a phone is turned off in LeurCast → Phone, OBS and vMix.' : 'Your access does not include announcements.')
       let body: unknown
       try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
       const q = parseQuickRequest(body)
@@ -593,8 +596,36 @@ export class WebServer {
       const phone = !this.keyOk(url) && this.phoneOk(url)
       if (!phone && !this.keyOk(url)) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
-      return this.html(res, nonce, outputPage(nonce), false, phone)
+      return this.html(res, nonce, outputPage(nonce), 'https', phone)
     }
+    if (path === '/api/output/webmirror' && method === 'GET') {
+      // Round 98: the web page on the audience screen as a moving picture (MJPEG), so the stream follows it whatever moves it.
+      if (!this.keyOk(url) || !this.deps.webMirror) return this.fail(res, 404, 'Not found.')
+      let open = true, headed = false, first: Buffer | null = null
+      // Each picture is followed at once by the next part's boundary and headers: Chromium shows a part only once the next part's
+      // headers have come (a boundary alone is not enough), so without this the stream stays one picture behind: a page moved once
+      // shows nothing until it moves again. The headers therefore carry no length (checked in Chromium, round 98).
+      const NEXT = '\r\n--cuedeckframe\r\nContent-Type: image/jpeg\r\n\r\n'
+      const send = (jpeg: Buffer): void => { res.write(jpeg); res.write(NEXT) }
+      const unwatch = await this.deps.webMirror({
+        frame: (jpeg) => {
+          if (!open) return
+          if (!headed) { first = jpeg; return } // the picture already there comes before the headers are written
+          if (res.writableLength > 2_000_000) return // a slow viewer skips pictures rather than piling them up
+          send(jpeg)
+        },
+        end: () => { if (open) { open = false; if (headed) { res.write(MIRROR_END_JPEG); res.end('\r\n--cuedeckframe--\r\n') } } },
+      }).catch(() => null)
+      if (!unwatch) return this.fail(res, 404, 'No web page on the audience screen.')
+      if (!open) { unwatch(); return this.fail(res, 404, 'No web page on the audience screen.') }
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'multipart/x-mixed-replace; boundary=cuedeckframe', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
+      headed = true
+      res.write('--cuedeckframe\r\nContent-Type: image/jpeg\r\n\r\n')
+      if (first) send(first)
+      req.on('close', () => { open = false; unwatch() })
+      return
+    }
+
     if (path === '/stage' && method !== 'POST') {
       if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')

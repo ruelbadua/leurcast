@@ -6,6 +6,7 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { PcmPump } from '@shared/appAudio'
 import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
 import { TsRelay, type RelaySink } from '@shared/tsRelay'
+import type { WebControlCommand } from '@shared/webControl'
 
 export interface ChildLike {
   stdin: { write(chunk: Uint8Array): boolean; end(): void; once(event: 'drain', cb: () => void): unknown; on(event: 'error', cb: () => void): unknown; writableLength?: number }
@@ -25,13 +26,15 @@ export interface CaptureHandle {
    * that waits for the encoder (ffmpeg 7+ reads the picture in step with the sound) no longer falls behind the sound.
    */
   timeline?(originMs: number): void
+  /** Round 97: a control of the live web page (next slide, scroll…) for the stream's own copy of it. */
+  web?(c: WebControlCommand): void
 }
 /**
  * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
  * `frames` the pictures painted and the pictures offered to the encoder so far; `gone` that the process ended or could not start.
  */
 export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void }
-/** Round 90: how long the drawing process may take to be ready before CueDeck draws the stream itself, as before. */
+/** Round 90: how long the drawing process may take to be ready before LeurCast draws the stream itself, as before. */
 export const DIRECT_READY_MS = 15_000
 
 export interface StreamDeps {
@@ -47,13 +50,13 @@ export interface StreamDeps {
   startCapture(width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void): CaptureHandle
   /**
    * Round 90: draws the stream in a separate, lower-priority process that hands the pictures straight to the encoder, so they
-   * never pass through CueDeck's main process (which also feeds the audience screens their videos). Without it, or when it fails,
+   * never pass through LeurCast's main process (which also feeds the audience screens their videos). Without it, or when it fails,
    * `startCapture` is used.
    */
   startDirectCapture?(width: number, height: number, fps: number, sound: boolean, ev: DirectCaptureEvents): CaptureHandle
   /** Round 93: runs a short test encode (encoderProbeArgs) and says whether it worked; without it 'auto' means software x264. */
   probeEncoder?: (ffmpeg: string, args: string[]) => Promise<boolean>
-  /** Put CueDeck's own sound (from the page that draws the stream) into the stream, through a local port. */
+  /** Put LeurCast's own sound (from the page that draws the stream) into the stream, through a local port. */
   appAudio?: boolean
   emit(s: StreamStatus): void
   now?: () => number
@@ -186,7 +189,7 @@ export class StreamController {
   private videoInput: string | null = null
   private direct = false
   private directOffered = 0
-  private directFailed = false // the drawing process did not work on this computer: CueDeck draws the stream itself until restarted
+  private directFailed = false // the drawing process did not work on this computer: LeurCast draws the stream itself until restarted
   private readyTimer: unknown = null
   private framesOut = 0 // pictures written to the encoder
   private encBytes = 0 // encoded bytes out of the encoder
@@ -221,7 +224,7 @@ export class StreamController {
     if (problem) { this.set({ type: 'fail', message: problem }); throw new Error(problem) }
     const ffmpeg = this.d.findFfmpeg(cfg.ffmpegPath)
     if (!ffmpeg) {
-      const m = 'ffmpeg was not found. Install it (or place ffmpeg.exe next to CueDeck) and choose its location in the streaming settings.'
+      const m = 'ffmpeg was not found. Install it (or place ffmpeg.exe next to LeurCast) and choose its location in the streaming settings.'
       this.set({ type: 'fail', message: m }); throw new Error(m)
     }
     this.cfg = cfg
@@ -262,7 +265,7 @@ export class StreamController {
       if (this.status.state !== 'starting' || this.stopping) return
       const main = this.senders[0]
       const why = this.encBytes === 0
-        ? (this.framesIn === 0 ? 'no picture from CueDeck yet' : `the video encoder has produced nothing yet${this.lastLine(this.encTail)}`)
+        ? (this.framesIn === 0 ? 'no picture from LeurCast yet' : `the video encoder has produced nothing yet${this.lastLine(this.encTail)}`)
         : main && !main.up ? `the stream service has not accepted the connection yet${this.lastLine(main.tail)}` : 'waiting for the first data to go out'
       this.d.log?.('warn', `Still starting after ${START_SLOW_MS / 1000} s: ${why}. ${this.diag()}`)
       this.set({ type: 'warn', message: `Still not on air after ${START_SLOW_MS / 1000} seconds: ${why}. Check the stream key and the encoder in the streaming settings, or stop and start again.` })
@@ -303,21 +306,21 @@ export class StreamController {
     this.capture = this.d.startCapture(cfg.width, cfg.height, cfg.fps, (f) => { this.framesIn++; this.pacer?.push(f) }, wantSound ? (a) => this.pump.push(a) : undefined)
   }
 
-  /** Round 90: the stream drawn by its own process. `then` is called once, when it is ready or when CueDeck draws it itself instead. */
+  /** Round 90: the stream drawn by its own process. `then` is called once, when it is ready or when LeurCast draws it itself instead. */
   private startDirect(cfg: StreamSettings, wantSound: boolean, then: () => void): void {
     let done = false
     const once = (): void => { if (!done) { done = true; this.cancelTimer(this.readyTimer); this.readyTimer = null; then() } }
     const fallBack = (why: string): void => {
       if (!this.direct || this.stopping || !isActive(this.status)) return
       this.directFailed = true
-      this.d.log?.('warn', `Stream drawing process: ${why}; CueDeck draws the stream itself instead`)
+      this.d.log?.('warn', `Stream drawing process: ${why}; LeurCast draws the stream itself instead`)
       const old = this.capture
       this.capture = null
       old?.stop()
       this.startOwnCapture(cfg, wantSound)
       this.pacer?.start()
       if (!done) { once(); return }
-      // While streaming: the encoder read its pictures from the process that ended; a new one reads them from CueDeck.
+      // While streaming: the encoder read its pictures from the process that ended; a new one reads them from LeurCast.
       const enc = this.encoder
       if (enc) { this.restarting = true; try { enc.kill('SIGTERM') } catch { /* gone */ } }
     }
@@ -357,7 +360,7 @@ export class StreamController {
   }
 
   /**
-   * CueDeck's own sound goes to the encoder through a local port (ffmpeg connects to it). A steady pump sends it at real-time pace,
+   * LeurCast's own sound goes to the encoder through a local port (ffmpeg connects to it). A steady pump sends it at real-time pace,
    * silence included, so the encoder never waits for sound. If the port cannot be opened, the stream goes on without it.
    */
   private openAudio(then: () => void): void {
@@ -369,7 +372,7 @@ export class StreamController {
       sock.on('error', () => { /* the encoder closed it */ })
       sock.on('close', () => { if (this.audioSocket === sock) this.audioSocket = null })
     })
-    server.on('error', (e) => { this.d.log?.('warn', `CueDeck's own sound could not be added to the stream: ${e.message}`); this.audioServer = null; this.audioPort = null; then() })
+    server.on('error', (e) => { this.d.log?.('warn', `LeurCast's own sound could not be added to the stream: ${e.message}`); this.audioServer = null; this.audioPort = null; then() })
     server.listen(0, '127.0.0.1', () => {
       this.audioServer = server
       this.audioPort = (server.address() as { port: number }).port
@@ -382,6 +385,9 @@ export class StreamController {
       then()
     })
   }
+
+  /** Round 97: a control of the live web page, for the stream's own copy of it (while streaming). */
+  webControl(c: WebControlCommand): void { if (isActive(this.status)) this.capture?.web?.(c) }
 
   private lagMs = -1
   private sharedOrigin = NaN
@@ -564,10 +570,10 @@ export class StreamController {
     const dropDevice = !noPicture && !!device && !this.noDevice
     if (dropDevice) this.noDevice = true
     const m = noPicture
-      ? 'The picture for the stream stopped (the hidden page that draws it sent nothing), so CueDeck restarted the encoder. Your internet connection is not the cause.'
+      ? 'The picture for the stream stopped (the hidden page that draws it sent nothing), so LeurCast restarted the encoder. Your internet connection is not the cause.'
       : dropDevice
-        ? `The audio device “${device}” sent no sound, which held the stream up, so the stream goes on without it (CueDeck's own sound still goes out). Check the device in the streaming settings. Your internet connection is not the cause.`
-        : 'CueDeck\'s video encoder stopped producing the stream, so CueDeck restarted it. Your internet connection is not the cause.'
+        ? `The audio device “${device}” sent no sound, which held the stream up, so the stream goes on without it (LeurCast's own sound still goes out). Check the device in the streaming settings. Your internet connection is not the cause.`
+        : 'LeurCast\'s video encoder stopped producing the stream, so LeurCast restarted it. Your internet connection is not the cause.'
     this.d.log?.('warn', `No output from the encoder for ${Math.round(ms / 1000)} s; restarting it${dropDevice ? ' without the audio device' : ''}. ${this.diag()}`)
     this.encTail += noPicture ? '\nCUEDECK_NOPICTURE' : '\nCUEDECK_ENCODER_STALLED'
     this.set({ type: 'warn', message: m })
@@ -792,7 +798,7 @@ export class StreamController {
     }
     // An extra destination never stops the main stream; it keeps trying on its own.
     const f = classifyFailure(tail)
-    if (!s.warned) { s.warned = true; this.set({ type: 'warn', message: `${s.label || 'An extra destination'} stopped receiving the stream: ${f.message}${f.fatal ? '' : ' CueDeck keeps trying.'} The others carry on.` }) }
+    if (!s.warned) { s.warned = true; this.set({ type: 'warn', message: `${s.label || 'An extra destination'} stopped receiving the stream: ${f.message}${f.fatal ? '' : ' LeurCast keeps trying.'} The others carry on.` }) }
     if (f.fatal) return
     s.attempt++
     s.timer = this.later(() => { s.timer = null; if (isActive(this.status) && !this.stopping) this.connect(s) }, backoffMs(s.attempt))
@@ -821,8 +827,8 @@ export class StreamController {
     if (next === null) return
     const down = next < this.kbps
     const m = down
-      ? `The internet carried only about ${Math.round(carried)} kbps of ${this.kbps} (${Math.round(ratio * 100)}% of frames were skipped; the sound carried on), so CueDeck lowered the quality to ${next} kbps.`
-      : `The internet has been steady for two minutes, so CueDeck raised the quality to ${next} kbps.`
+      ? `The internet carried only about ${Math.round(carried)} kbps of ${this.kbps} (${Math.round(ratio * 100)}% of frames were skipped; the sound carried on), so LeurCast lowered the quality to ${next} kbps.`
+      : `The internet has been steady for two minutes, so LeurCast raised the quality to ${next} kbps.`
     this.d.log?.(down ? 'warn' : 'info', m)
     this.kbps = next
     this.lastChange = now
@@ -911,7 +917,7 @@ export class StreamController {
     this.lastOverload = t
     this.x264Preset = next
     this.ovAt = 0
-    const m = `Encoding overloaded: this computer encoded ${Math.round(rate * 100)}% of the frames real time needs, so CueDeck switched the software encoder to its faster "${next}" setting. For the smoothest stream choose “Automatic” or your graphics card as the encoder.`
+    const m = `Encoding overloaded: this computer encoded ${Math.round(rate * 100)}% of the frames real time needs, so LeurCast switched the software encoder to its faster "${next}" setting. For the smoothest stream choose “Automatic” or your graphics card as the encoder.`
     this.d.log?.('warn', m)
     this.set({ type: 'warn', message: m })
     this.restarting = true

@@ -11,7 +11,7 @@ import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 
 const OVERLAY_NAMES: Record<MotionEffect, string> = {
-  none: 'None', cuedeck: 'CueDeck', stars: 'Stars', rays: 'Light rays', waves: 'Waves', embers: 'Embers', bokeh: 'Bokeh', ribbons: 'Ribbons', dust: 'Gold dust',
+  none: 'None', cuedeck: 'LeurCast', stars: 'Stars', rays: 'Light rays', waves: 'Waves', embers: 'Embers', bokeh: 'Bokeh', ribbons: 'Ribbons', dust: 'Gold dust',
   grid: 'Neon grid', streaks: 'Light streaks', rings: 'Halo rings', clouds: 'Clouds', lattice: 'Lattice', leaks: 'Light leaks', snow: 'Snow', kaleido: 'Stained glass', shimmer: 'Shimmer'
 }
 

@@ -45,7 +45,7 @@ export interface DiagnosticsInfo {
 
 export function formatDiagnostics(d: DiagnosticsInfo, now = new Date()): string {
   const lines = [
-    `CueDeck diagnostics · ${now.toISOString()}`,
+    `LeurCast diagnostics · ${now.toISOString()}`,
     `App ${d.appVersion} · Electron ${d.electron} · Chrome ${d.chrome} · Node ${d.node}`,
     `OS ${d.os} · locale ${d.locale}`,
     `Database schema version ${d.dbVersion}`,

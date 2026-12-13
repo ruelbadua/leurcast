@@ -168,7 +168,7 @@ const isInt = (x: unknown, lo: number, hi: number): x is number => typeof x === 
 const HEX = /^#[0-9a-fA-F]{6}$/
 
 export function parseBackupManifest(raw: unknown): Parsed {
-  if (!isObj(raw) || raw.format !== 'shepherd/backup') return bad('This is not a CueDeck backup file.')
+  if (!isObj(raw) || raw.format !== 'shepherd/backup') return bad('This is not a LeurCast backup file.')
   if (raw.version !== 1) return bad('This backup was made by a newer version of the app. Update the app and try again.')
   if (!Array.isArray(raw.modules) || !raw.modules.every(isBackupModule)) return bad('The backup is damaged (modules).')
   if (!isStr(raw.createdAt, 40)) return bad('The backup is damaged (date).')

@@ -45,7 +45,7 @@ describe('MIDI settings and permissions', () => {
     expect(isMidiSettings({ enabled: true, triggers: [t({ action: { type: 'deleteSong' } as never })] })).toBe(false)
     expect(isMidiSettings({ enabled: true, triggers: [t({ action: { type: 'next', extra: 1 } as never })] })).toBe(false)
   })
-  it('lets CueDeck use MIDI but never system-exclusive messages', () => {
+  it('lets LeurCast use MIDI but never system-exclusive messages', () => {
     const trust = { devOrigin: null, serverPort: null }
     expect(allowPermission({ permission: 'midi', url: 'file:///app/index.html' }, trust)).toBe(true)
     expect(allowPermission({ permission: 'midiSysex', url: 'file:///app/index.html' }, trust)).toBe(false)

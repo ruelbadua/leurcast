@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
  * Round 44: turns countdown designs made as one SVG per length (…-1min-…svg, …-3min-…, …-5min-…, …-10min-…) into ONE template
- * per design that CueDeck can run for any length (1, 3, 5, 10, 15 minutes or any other).
+ * per design that LeurCast can run for any length (1, 3, 5, 10, 15 minutes or any other).
  *
  *   node scripts/build-countdown-designs.mjs <folder with one sub-folder per design> <output folder>
  *
  * What it does with each design:
  *  - Digits. Every element that switches on and off with the countdown (a digit in a text, or a segment of a seven-segment
  *    digit) gets data-cd="place:digits" (place s1, s10, m1 or m10; digits = the values it shows for), worked out by playing the
- *    file's own timeline second by second. CueDeck shows and hides them from the real timer, so pausing, starting late and any
+ *    file's own timeline second by second. LeurCast shows and hides them from the real timer, so pausing, starting late and any
  *    length all show the right time.
  *  - Timing. Animations that run over the whole countdown (progress rings, bars, ticks, colour changes) are rewritten in terms of
  *    the length: {{D0}} = length, {{D1}} = length + 1 second, {{E:n}} = n seconds before the end (as a share of the animation),
- *    {{B:n}} = begin n seconds before the end. CueDeck fills them in and moves the SVG clock with the timer.
+ *    {{B:n}} = begin n seconds before the end. LeurCast fills them in and moves the SVG clock with the timer.
  *  - Styles. The SVG's <style> rules are copied onto the elements, so nothing leaks into the app's page when shown inline.
  *  - Words other than digits (STARTING SOON, MIN, SEC, TIME'S UP…) get data-cdt="n" so the operator can change them.
  *  - Content credentials and anything that could run or load something are removed; the output is checked for both.

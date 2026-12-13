@@ -1,4 +1,4 @@
-# Caddy in front of the CueDeck licence server: HTTPS certificates are obtained and renewed by Caddy.
+# Caddy in front of the LeurCast licence server: HTTPS certificates are obtained and renewed by Caddy.
 # Replace the address with your own (its DNS must point at this server), then: sudo systemctl reload caddy
 licence.example.org {
 	encode gzip

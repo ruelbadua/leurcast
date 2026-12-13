@@ -24,7 +24,7 @@ export function WebControls() {
       setMsg(r.ok ? null : r.message ?? 'That did not reach the page.')
     } catch (e) { setMsg((e as Error).message) }
   }, [])
-  // Round 86: the sound state lives in CueDeck itself, so a phone that mutes the page changes this button too.
+  // Round 86: the sound state lives in LeurCast itself, so a phone that mutes the page changes this button too.
   useEffect(() => {
     setMuted(false)
     let gone = false

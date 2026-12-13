@@ -1,5 +1,5 @@
 import { combineRgb, InstanceBase, InstanceStatus } from '@companion-module/base'
-import { CueDeckClient } from './client.js'
+import { LeurCastClient } from './client.js'
 import {
 	ACTIONS,
 	checkConfig,
@@ -19,7 +19,7 @@ const GREEN = combineRgb(0, 150, 60)
 const BLUE = combineRgb(30, 90, 170)
 
 /**
- * Option fields each action and feedback can use; dropdowns are filled from CueDeck's status.
+ * Option fields each action and feedback can use; dropdowns are filled from LeurCast's status.
  * @returns {Record<string, import('@companion-module/base').SomeCompanionActionInputField & import('@companion-module/base').SomeCompanionFeedbackInputField>}
  */
 function fields(lists) {
@@ -82,11 +82,11 @@ function fields(lists) {
 			'vmixOp',
 			'Do',
 			[
-				{ id: 'overlay-toggle', label: 'CueDeck overlay on/off' },
-				{ id: 'overlay-on', label: 'CueDeck overlay on' },
-				{ id: 'overlay-off', label: 'CueDeck overlay off' },
-				{ id: 'cue-deck-to-preview', label: 'CueDeck to preview' },
-				{ id: 'cue-deck-to-program', label: 'CueDeck to program' },
+				{ id: 'overlay-toggle', label: 'LeurCast overlay on/off' },
+				{ id: 'overlay-on', label: 'LeurCast overlay on' },
+				{ id: 'overlay-off', label: 'LeurCast overlay off' },
+				{ id: 'cue-deck-to-preview', label: 'LeurCast to preview' },
+				{ id: 'cue-deck-to-program', label: 'LeurCast to program' },
 				{ id: 'cut', label: 'Cut' },
 				{ id: 'fade', label: 'Fade' },
 				{ id: 'fade-to-black', label: 'Fade to black' },
@@ -101,9 +101,9 @@ function fields(lists) {
 			'obsOp',
 			'Do',
 			[
-				{ id: 'source-toggle', label: 'CueDeck source on/off' },
-				{ id: 'source-on', label: 'CueDeck source on' },
-				{ id: 'source-off', label: 'CueDeck source off' },
+				{ id: 'source-toggle', label: 'LeurCast source on/off' },
+				{ id: 'source-on', label: 'LeurCast source on' },
+				{ id: 'source-off', label: 'LeurCast source off' },
 				{ id: 'transition', label: 'Transition (Studio Mode)' },
 				{ id: 'start-streaming', label: 'Start OBS stream' },
 				{ id: 'stop-streaming', label: 'Stop OBS stream' },
@@ -125,10 +125,10 @@ function fields(lists) {
 	}
 }
 
-export default class CueDeckInstance extends InstanceBase {
-	/** @type {CueDeckClient | null} */
+export default class LeurCastInstance extends InstanceBase {
+	/** @type {LeurCastClient | null} */
 	client = null
-	/** @type {any} CueDeck's /api/v1/status, or null before the first one */
+	/** @type {any} LeurCast's /api/v1/status, or null before the first one */
 	status = null
 	lists = ''
 	config = {}
@@ -156,11 +156,11 @@ export default class CueDeckInstance extends InstanceBase {
 				type: 'static-text',
 				id: 'info',
 				width: 12,
-				label: 'CueDeck',
+				label: 'LeurCast',
 				value:
-					'In CueDeck: Settings › Remote › Phone and OBS › turn on the Control API (Pro). The address, port and key are shown there.',
+					'In LeurCast: Settings › Remote › Phone and OBS › turn on the Control API (Pro). The address, port and key are shown there.',
 			},
-			{ type: 'textinput', id: 'host', width: 8, label: 'CueDeck computer (IP address or name)', default: '' },
+			{ type: 'textinput', id: 'host', width: 8, label: 'LeurCast computer (IP address or name)', default: '' },
 			{ type: 'number', id: 'port', width: 4, label: 'Port', default: 8080, min: 1, max: 65535, asInteger: true },
 			{ type: 'secret-text', id: 'key', width: 12, label: 'Control API key', default: '' },
 		]
@@ -174,7 +174,7 @@ export default class CueDeckInstance extends InstanceBase {
 			this.updateStatus(InstanceStatus.BadConfig, problem)
 			return
 		}
-		this.client = new CueDeckClient({
+		this.client = new LeurCastClient({
 			host: String(this.config.host).trim(),
 			port: Number(this.config.port),
 			key: String(this.config.key).trim(),
@@ -184,10 +184,10 @@ export default class CueDeckInstance extends InstanceBase {
 				else if (state === 'bad-key')
 					this.updateStatus(
 						InstanceStatus.AuthenticationFailure,
-						detail ?? 'The Control API key was changed in CueDeck.',
+						detail ?? 'The Control API key was changed in LeurCast.',
 					)
 				else if (state === 'off')
-					this.updateStatus(InstanceStatus.Disconnected, 'The Control API was turned off in CueDeck.')
+					this.updateStatus(InstanceStatus.Disconnected, 'The Control API was turned off in LeurCast.')
 				else this.updateStatus(InstanceStatus.ConnectionFailure, detail ?? null)
 			},
 			onStatus: (s) => this.statusChanged(s),
@@ -212,7 +212,7 @@ export default class CueDeckInstance extends InstanceBase {
 			return
 		}
 		const r = (await this.client?.do(path)) ?? { ok: false, error: 'not connected' }
-		if (!r.ok) this.log('warn', `CueDeck: ${r.error ?? 'could not do that'} (${path})`)
+		if (!r.ok) this.log('warn', `LeurCast: ${r.error ?? 'could not do that'} (${path})`)
 	}
 
 	define() {
@@ -344,7 +344,7 @@ export default class CueDeckInstance extends InstanceBase {
 			}
 		if (this.status?.vmix) {
 			presets.vmix_overlay = button(
-				'vMix: CueDeck overlay (lights while on)',
+				'vMix: LeurCast overlay (lights while on)',
 				'VMIX\\nOVERLAY',
 				'vmix',
 				{ vmixOp: 'overlay-toggle' },
@@ -369,7 +369,7 @@ export default class CueDeckInstance extends InstanceBase {
 		}
 		if (this.status?.obs) {
 			presets.obs_source = button(
-				'OBS: CueDeck source (lights while showing)',
+				'OBS: LeurCast source (lights while showing)',
 				'OBS\\nCUEDECK',
 				'obs',
 				{ obsOp: 'source-toggle' },

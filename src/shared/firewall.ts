@@ -1,17 +1,17 @@
 /**
- * Round 85: does Windows Firewall let phones reach CueDeck?
+ * Round 85: does Windows Firewall let phones reach LeurCast?
  *
- * The first time CueDeck listens on the network, Windows asks whether to allow it, and its dialog ticks "Private networks" only.
+ * The first time LeurCast listens on the network, Windows asks whether to allow it, and its dialog ticks "Private networks" only.
  * On another computer the Wi-Fi is often marked "Public" (Windows' choice for a network it has not seen before), and if the box
- * was left as it was, or the dialog was closed with Cancel, Windows keeps a rule that BLOCKS CueDeck on that kind of network. A
+ * was left as it was, or the dialog was closed with Cancel, Windows keeps a rule that BLOCKS LeurCast on that kind of network. A
  * block rule wins over any allow rule, and Windows never asks again, so the phone remote just does not answer, with nothing on
- * the screen to say why. CueDeck now reads its own firewall rules and, with one click (and Windows' administrator prompt),
+ * the screen to say why. LeurCast now reads its own firewall rules and, with one click (and Windows' administrator prompt),
  * replaces them with one rule that lets phones in on every network type.
  */
 
-/** One inbound firewall rule for CueDeck's own program, as Windows reports it. */
+/** One inbound firewall rule for LeurCast's own program, as Windows reports it. */
 export interface FirewallRule { action: string; profile: string; protocol?: string; port?: string }
-/** What the check reads from Windows: CueDeck's rules, the type of each connected network, and the firewall profiles that are on. */
+/** What the check reads from Windows: LeurCast's rules, the type of each connected network, and the firewall profiles that are on. */
 export interface FirewallRaw { rules: FirewallRule[]; nets: string[]; on: string[] }
 
 export type FirewallStatus = 'ok' | 'blocked' | 'noRule' | 'off' | 'unknown'
@@ -46,7 +46,7 @@ function covers(rule: FirewallRule, profile: string, port: number): boolean {
 
 /**
  * The verdict for the networks in use now: blocked when a block rule covers one of them (it wins over everything), noRule when no
- * rule lets CueDeck in on one of them (Windows then blocks it without asking again), ok when every one is covered by an allow
+ * rule lets LeurCast in on one of them (Windows then blocks it without asking again), ok when every one is covered by an allow
  * rule, off when the firewall is off for all of them.
  */
 export function firewallVerdict(raw: FirewallRaw, port: number): Pick<FirewallReport, 'status' | 'closed' | 'networks'> {
@@ -67,16 +67,16 @@ export function firewallVerdict(raw: FirewallRaw, port: number): Pick<FirewallRe
 export function firewallMessage(r: FirewallReport): string {
   const kinds = r.closed.map((c) => c.toLowerCase()).join(' and ')
   switch (r.status) {
-    case 'ok': return 'Windows Firewall lets phones reach CueDeck on this network.'
+    case 'ok': return 'Windows Firewall lets phones reach LeurCast on this network.'
     case 'off': return 'Windows Firewall is off for this network, so it does not stop phones.'
-    case 'blocked': return `Windows Firewall blocks CueDeck on ${kinds} networks (this Wi-Fi is one), so phones cannot connect. This usually happens when the question Windows asked the first time was closed or answered for private networks only.`
-    case 'noRule': return `Windows Firewall has not been told to let CueDeck in on ${kinds} networks (this Wi-Fi is one), so phones cannot connect.`
+    case 'blocked': return `Windows Firewall blocks LeurCast on ${kinds} networks (this Wi-Fi is one), so phones cannot connect. This usually happens when the question Windows asked the first time was closed or answered for private networks only.`
+    case 'noRule': return `Windows Firewall has not been told to let LeurCast in on ${kinds} networks (this Wi-Fi is one), so phones cannot connect.`
     default: return r.error ? `The Windows Firewall check did not work (${r.error}).` : 'This computer does not seem to be on a network right now.'
   }
 }
 
 /**
- * Round 86: true when phones cannot get through on the network in use now, so CueDeck says so by itself (a card on the operator
+ * Round 86: true when phones cannot get through on the network in use now, so LeurCast says so by itself (a card on the operator
  * window) instead of waiting for someone to open Remote. A check that could not run says nothing.
  */
 export const firewallBlocksPhones = (r: FirewallReport | null | undefined): boolean => !!r && r.supported && (r.status === 'blocked' || r.status === 'noRule')

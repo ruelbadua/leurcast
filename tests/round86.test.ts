@@ -25,7 +25,7 @@ const read = (f: string): string => readFileSync(join(root, f), 'utf8')
 // 1. The phone remote on another computer: the firewall rule is really made
 // ---------------------------------------------------------------------------------------------------------------------------
 
-describe('round 86: Windows Firewall on a computer where CueDeck was just installed', () => {
+describe('round 86: Windows Firewall on a computer where LeurCast was just installed', () => {
   const nsh = read('build/cuedeck-installer.nsh')
   it('the per-user installer asks Windows for permission when netsh alone cannot add the rule (Round 85 silently failed there)', () => {
     expect(read('electron-builder.yml')).toMatch(/perMachine: false[\s\S]*include: build\/cuedeck-installer\.nsh/)
@@ -35,10 +35,10 @@ describe('round 86: Windows Firewall on a computer where CueDeck was just instal
     expect(install).toMatch(/protocol=TCP \$\{CUEDECK_LAN\}'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" cuedeck_fw_ping\s*\n\s*nsExec::Exec '[^']*protocol=TCP'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" cuedeck_fw_ping\s*\n\s*IfSilent cuedeck_fw_done/)
     expect(install).toMatch(/MessageBox MB_YESNO[^\n]*\/SD IDNO IDNO cuedeck_fw_done/)
     // Then the same two commands with Windows' administrator prompt: old (block) rules out first, then one allow rule.
-    expect(install).toMatch(/ExecShellWait "runas" "\$SYSDIR\\cmd\.exe" '\/c netsh advfirewall firewall delete rule name=all dir=in program="[^"]+" & \(netsh advfirewall firewall add rule name="CueDeck" dir=in action=allow [^']*profile=any protocol=TCP[^']*\)[^']*' SW_HIDE/)
+    expect(install).toMatch(/ExecShellWait "runas" "\$SYSDIR\\cmd\.exe" '\/c netsh advfirewall firewall delete rule name=all dir=in program="[^"]+" & \(netsh advfirewall firewall add rule name="LeurCast" dir=in action=allow [^']*profile=any protocol=TCP[^']*\)[^']*' SW_HIDE/)
     expect(install).toMatch(/cuedeck_fw_done:\s*$/)
   })
-  it('CueDeck itself says when phones are shut out, without anyone opening Remote', () => {
+  it('LeurCast itself says when phones are shut out, without anyone opening Remote', () => {
     const r = (status: FirewallReport['status'], supported = true): FirewallReport => ({ supported, status, closed: [], networks: [], checkedAt: 0 })
     expect(firewallBlocksPhones(r('blocked'))).toBe(true)
     expect(firewallBlocksPhones(r('noRule'))).toBe(true)

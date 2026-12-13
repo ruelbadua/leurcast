@@ -4,7 +4,7 @@
   "plans": [
     {
       "id": "free",
-      "name": "CueDeck Free",
+      "name": "LeurCast Free",
       "tagline": "Everything a church needs to run a whole service, on any number of computers. Free for good.",
       "price": null,
       "adds": [
@@ -26,7 +26,7 @@
         },
         {
           "title": "Five Bibles included, every Bible format",
-          "what": "King James, ASV, Reina-Valera 1909, Louis Segond and the World English Bible come with CueDeck; more download in one click, and every common Bible file imports."
+          "what": "King James, ASV, Reina-Valera 1909, Louis Segond and the World English Bible come with LeurCast; more download in one click, and every common Bible file imports."
         },
         {
           "title": "Media library, built-in motion loops, 3 countdown designs",
@@ -49,7 +49,7 @@
     },
     {
       "id": "pro",
-      "name": "CueDeck Pro",
+      "name": "LeurCast Pro",
       "tagline": "Production scale and automation: a second screen, one-button looks, timelines, lighting, Stream Deck and Planning Center.",
       "price": {
         "amount": 20,
@@ -84,18 +84,18 @@
         },
         {
           "title": "Stream Deck and Companion control",
-          "what": "Run the show from a Stream Deck with the CueDeck module for Bitfocus Companion (buttons light up as things change), a hardware panel or a script, over the local network with a secret key."
+          "what": "Run the show from a Stream Deck with the LeurCast module for Bitfocus Companion (buttons light up as things change), a hardware panel or a script, over the local network with a secret key."
         },
         {
           "title": "Planning Center import",
-          "what": "Turn a Planning Center Services plan into a CueDeck service, with its songs and their words."
+          "what": "Turn a Planning Center Services plan into a LeurCast service, with its songs and their words."
         }
       ],
       "includes": "Everything in Free"
     },
     {
       "id": "studio",
-      "name": "CueDeck Studio",
+      "name": "LeurCast Studio",
       "tagline": "Everything in Pro, plus built-in streaming and broadcast cameras.",
       "price": {
         "amount": 25,
@@ -110,7 +110,7 @@
         },
         {
           "title": "PTZ camera control",
-          "what": "Move and zoom PTZ cameras (USB and VISCA over IP) from CueDeck."
+          "what": "Move and zoom PTZ cameras (USB and VISCA over IP) from LeurCast."
         },
         {
           "title": "Backup recording with the stream",
@@ -121,7 +121,7 @@
     }
   ],
   "notes": [
-    "A 30-day trial with every Studio feature starts on first run: no card, no sign-up. Afterwards CueDeck carries on as Free.",
+    "A 30-day trial with every Studio feature starts on first run: no card, no sign-up. Afterwards LeurCast carries on as Free.",
     "Nothing you make is ever locked: songs, services and media open, change, export and back up on every plan, and nothing is deleted when a trial or licence ends.",
     "No account and no phone-home: licences are checked on the computer, and work without internet.",
     "For Windows 10 and 11 (64-bit)."

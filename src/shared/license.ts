@@ -1,8 +1,8 @@
 /**
- * Round 47: CueDeck Free, Pro and Studio. Pure rules only (plans, features, the licence file's contents and what they allow), so
+ * Round 47: LeurCast Free, Pro and Studio. Pure rules only (plans, features, the licence file's contents and what they allow), so
  * they can be tested; the signature is checked in the main process (src/main/license.ts) with Node's own Ed25519.
  *
- * A licence is a small text "CDLIC1.<payload>.<signature>": base64url JSON signed with CueDeck's private key, which only the
+ * A licence is a small text "CDLIC1.<payload>.<signature>": base64url JSON signed with LeurCast's private key, which only the
  * issuer has (tools/license.mjs). The app holds the public key, so it checks a licence offline and nobody can forge one.
  * A licence names the computer it is for (its Hardware ID), the plan, and the newest major version it covers (one-time
  * purchase per major version); it can also carry an end date (time-limited licences), after which a grace period follows.
@@ -24,21 +24,21 @@ export const FEATURES: Record<Feature, FeatureInfo> = {
   motionEditor: { label: 'Motion loop editor', tier: 'pro', what: 'Make and change your own motion loop designs.' },
   countdownDesigns: { label: 'All countdown designs and the Countdown designer', tier: 'pro', what: 'Every built-in countdown design (Free has three), and the Countdown designer: your own countdown screens with words, timers, shapes, progress bars, fonts, colours and backgrounds.' },
   stream: { label: 'Built-in streaming', tier: 'studio', what: 'Stream to YouTube, Facebook and other services without other software: several destinations at once, SRT, scheduled streams, slides over the camera, and a sound mixer for the microphone, videos, music and the camera’s own sound.' },
-  ptz: { label: 'PTZ camera control', tier: 'studio', what: 'Move and zoom PTZ cameras (USB and VISCA over IP) from CueDeck.' },
-  controlApi: { label: 'Stream Deck and Companion control', tier: 'pro', what: 'Run the show from a Stream Deck with the CueDeck module for Bitfocus Companion (buttons light up as things change), a hardware panel or a script, over the local network with a secret key.' },
+  ptz: { label: 'PTZ camera control', tier: 'studio', what: 'Move and zoom PTZ cameras (USB and VISCA over IP) from LeurCast.' },
+  controlApi: { label: 'Stream Deck and Companion control', tier: 'pro', what: 'Run the show from a Stream Deck with the LeurCast module for Bitfocus Companion (buttons light up as things change), a hardware panel or a script, over the local network with a secret key.' },
   streamBackup: { label: 'Backup recording with the stream', tier: 'studio', what: 'Record a backup copy on this computer whenever the stream is on, and stop it when the stream ends.' },
-  planningCenter: { label: 'Planning Center import', tier: 'pro', what: 'Turn a Planning Center Services plan into a CueDeck service, with its songs and their words.' }
+  planningCenter: { label: 'Planning Center import', tier: 'pro', what: 'Turn a Planning Center Services plan into a LeurCast service, with its songs and their words.' }
 }
 export const ALL_FEATURES = Object.keys(FEATURES) as Feature[]
 export const PRO_FEATURES = ALL_FEATURES.filter((f) => FEATURES[f].tier === 'pro')
 export const PLAN_FEATURES: Record<Plan, Feature[]> = { free: [], trial: ALL_FEATURES, pro: PRO_FEATURES, studio: ALL_FEATURES }
-export const PLAN_NAMES: Record<Plan, string> = { free: 'CueDeck Free', trial: 'CueDeck Studio trial', pro: 'CueDeck Pro', studio: 'CueDeck Studio' }
+export const PLAN_NAMES: Record<Plan, string> = { free: 'LeurCast Free', trial: 'LeurCast Studio trial', pro: 'LeurCast Pro', studio: 'LeurCast Studio' }
 /** Countdown designs Free can use: the first three of COUNTDOWN_DESIGNS. */
 export const FREE_COUNTDOWN_DESIGNS = 3
 export const TRIAL_DAYS = 30
 export const GRACE_DAYS = 14
 const DAY = 86_400_000
-/** A system clock this far behind the latest time CueDeck has seen is not believed (someone turned it back). */
+/** A system clock this far behind the latest time LeurCast has seen is not believed (someone turned it back). */
 export const CLOCK_SLACK_MS = 2 * DAY
 
 /** What the signed licence says. */
@@ -65,14 +65,14 @@ export interface LicenseState {
   trialEndsAt: number | null // ms
   daysLeft: number | null // trial or grace days left
   message: string // one line for the operator
-  keyId?: string // Round 49: the ID of the signing key this copy of CueDeck accepts
-  online?: boolean // Round 56: this copy of CueDeck knows a licence server, so "Activate online" is offered
+  keyId?: string // Round 49: the ID of the signing key this copy of LeurCast accepts
+  online?: boolean // Round 56: this copy of LeurCast knows a licence server, so "Activate online" is offered
 }
 
 // ---------- Round 56: online activation ----------
 /**
- * The licence server built into this copy of CueDeck. Empty: there is none, and only the manual route (request code → licence)
- * is offered. CueDeck talks to it only when the operator presses Activate online or removes an online licence; never otherwise.
+ * The licence server built into this copy of LeurCast. Empty: there is none, and only the manual route (request code → licence)
+ * is offered. LeurCast talks to it only when the operator presses Activate online or removes an online licence; never otherwise.
  */
 export const LICENSE_SERVER = ''
 /** An activation key from a receipt: CDKEY-XXXXX-XXXXX-XXXXX-XXXXX (no 0, O, 1, I or L). */
@@ -83,7 +83,7 @@ export const normaliseActivationKey = (s: string): string => {
   return /^CDKEY[0-9A-Z]{20}$/.test(t) ? `CDKEY-${t.slice(5).match(/.{5}/g)!.join('-')}` : t
 }
 export const isActivationKey = (s: string): boolean => ACTIVATION_KEY.test(normaliseActivationKey(s))
-/** A server address CueDeck may use: https, or plain http only to this computer (a test server). Null otherwise. */
+/** A server address LeurCast may use: https, or plain http only to this computer (a test server). Null otherwise. */
 export function licenseServerBase(raw: string): string | null {
   try {
     const u = new URL(raw)
@@ -193,7 +193,7 @@ export interface EvaluateInput {
   device: string
   appVersion: string
   now: number
-  lastSeen: number // the latest time CueDeck has trusted (guards against turning the clock back)
+  lastSeen: number // the latest time LeurCast has trusted (guards against turning the clock back)
   trialStartedAt: number | null
   license: LicensePayload | null
   signatureOk: boolean // checked by the main process
@@ -212,24 +212,24 @@ export function evaluate(i: EvaluateInput): LicenseState {
       : fallback()
 
   const l = i.license
-  if (!l) return trialOr(() => free(trialEndsAt !== null ? 'The trial has ended. CueDeck Free keeps working; Pro and Studio features need a licence.' : 'CueDeck Free.'))
-  if (!i.signatureOk) return trialOr(() => free('The installed licence is not a genuine CueDeck licence.', 'invalid'))
+  if (!l) return trialOr(() => free(trialEndsAt !== null ? 'The trial has ended. LeurCast Free keeps working; Pro and Studio features need a licence.' : 'LeurCast Free.'))
+  if (!i.signatureOk) return trialOr(() => free('The installed licence is not a genuine LeurCast licence.', 'invalid'))
   if (l.device !== i.device) return trialOr(() => free(`The installed licence is for another computer (${l.device}).`, 'invalid'))
-  if (majorOf(i.appVersion) > l.major) return trialOr(() => free(`The licence covers CueDeck ${l.major}.x. Version ${i.appVersion} needs an upgrade licence.`, 'expired'))
+  if (majorOf(i.appVersion) > l.major) return trialOr(() => free(`The licence covers LeurCast ${l.major}.x. Version ${i.appVersion} needs an upgrade licence.`, 'expired'))
   // A Pro licence bought during the trial keeps the rest of the trial's Studio features until the trial ends.
   const paid = { ...base, plan: l.plan as Plan, features: trialEndsAt !== null && now < trialEndsAt ? PLAN_FEATURES.trial : PLAN_FEATURES[l.plan] }
   if (l.expiresAt === null) return { ...paid, status: 'licensed', daysLeft: null, message: `${PLAN_NAMES[l.plan]}, licensed to ${l.name || 'this computer'}. Covers every ${l.major}.x version.` }
   const ends = Date.parse(l.expiresAt), graceEnds = ends + GRACE_DAYS * DAY
   if (now < ends) return { ...paid, status: 'licensed', daysLeft: daysTo(ends), message: `${PLAN_NAMES[l.plan]}, licensed to ${l.name || 'this computer'} until ${fmtDate(ends)}.` }
   if (now < graceEnds) return { ...paid, status: 'grace', daysLeft: daysTo(graceEnds), message: `The licence ended on ${fmtDate(ends)}. Everything keeps working for ${daysTo(graceEnds)} more day${daysTo(graceEnds) === 1 ? '' : 's'}; renew to keep ${PLAN_NAMES[l.plan]}.` }
-  return trialOr(() => free(`The licence ended on ${fmtDate(ends)}. CueDeck Free keeps working; renew for ${PLAN_NAMES[l.plan]}.`, 'expired'))
+  return trialOr(() => free(`The licence ended on ${fmtDate(ends)}. LeurCast Free keeps working; renew for ${PLAN_NAMES[l.plan]}.`, 'expired'))
 }
 
 export const can = (s: Pick<LicenseState, 'features'> | null | undefined, f: Feature): boolean => !!s && s.features.includes(f)
 
 /** The message when a paid feature is used without a licence that includes it. */
 export function needsMessage(f: Feature): string {
-  const tier = FEATURES[f].tier === 'studio' ? 'CueDeck Studio' : 'CueDeck Pro'
+  const tier = FEATURES[f].tier === 'studio' ? 'LeurCast Studio' : 'LeurCast Pro'
   return `${FEATURES[f].label} is part of ${tier}. Activate a licence in Settings › Licence.`
 }
 export const initialLicenseState = (): LicenseState => ({ status: 'free', plan: 'free', features: [], device: '', license: null, trialEndsAt: null, daysLeft: null, message: 'Checking the licence…' })

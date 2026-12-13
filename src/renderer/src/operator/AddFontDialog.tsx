@@ -9,7 +9,7 @@ type Face = { index: number; family: string; weight: number; style: 'normal' | '
 const WEIGHTS: [number, string][] = [[100, 'Thin'], [200, 'Extra light'], [300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']]
 
 /**
- * Round 64: adds a font file of the operator's own (TTF, OTF, WOFF or WOFF2) to CueDeck's font library, so it can be used on every
+ * Round 64: adds a font file of the operator's own (TTF, OTF, WOFF or WOFF2) to LeurCast's font library, so it can be used on every
  * screen without installing it. The tick says its licence allows sharing: only then does it travel inside exported countdown
  * designs. Lists the fonts added this way, each with a way to remove it.
  */
@@ -75,7 +75,7 @@ export function AddFontDialog({ onClose, onAdded }: { onClose: () => void; onAdd
   return (
     <Modal title="Add a font file" width={480} onClose={onClose}>
       <div className="flex flex-col gap-3 text-sm" data-add-font>
-        <p className="text-xs text-muted">A font file of your own (TTF, OTF, WOFF or WOFF2, up to 5 MB, or any of the fonts in a TTC or OTC collection) is kept by CueDeck and shown on every screen, the stage display and the stream page, without installing it on this computer. Add one file per weight and style.</p>
+        <p className="text-xs text-muted">A font file of your own (TTF, OTF, WOFF or WOFF2, up to 5 MB, or any of the fonts in a TTC or OTC collection) is kept by LeurCast and shown on every screen, the stage display and the stream page, without installing it on this computer. Add one file per weight and style.</p>
         {!pick && <button className="flex items-center gap-2 self-start rounded-lg bg-preview px-3 py-2 text-sm font-semibold text-onaccent" onClick={() => void choose()}><FolderOpen size={14} aria-hidden /> Choose a font file…</button>}
         {pick && (
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-raised p-3">

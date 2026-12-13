@@ -64,7 +64,7 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
     expect(ids(base({ win: { ...base().win!, firewalls: ['Windows Firewall'] } }))).not.toContain('thirdParty')
     expect(finding(base(), 'public')).toMatchObject({ level: 'info', fix: 'private' })
     expect(finding(base({ firewall: { ...fwOk, status: 'blocked', closed: ['Public'] } }), 'firewall')).toMatchObject({ level: 'bad', fix: 'firewall' })
-    // CueDeck's own server: listening everywhere is fine; only on 127.0.0.1 is not; not answering on its own address is reported.
+    // LeurCast's own server: listening everywhere is fine; only on 127.0.0.1 is not; not answering on its own address is reported.
     expect(finding(base(), 'server')?.level).toBe('ok')
     expect(finding(base({ server: { running: true, host: '127.0.0.1', port: 4316 } }), 'server')?.level).toBe('bad')
     expect(finding(base({ selfTest: false }), 'self')?.level).toBe('bad')
@@ -89,18 +89,18 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
   })
 
   it('the firewall rules: only the local network, a plain rule if Windows refuses the list, and pings from the same network', () => {
-    const s = allowScript('C:\\Users\\a\\AppData\\Local\\Programs\\cuedeck\\CueDeck.exe')
+    const s = allowScript('C:\\Users\\a\\AppData\\Local\\Programs\\cuedeck\\LeurCast.exe')
     expect(LAN_REMOTE).toEqual(['LocalSubnet', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', 'fc00::/7', 'fe80::/10'])
     expect(s).toContain("-RemoteAddress 'LocalSubnet','10.0.0.0/8','172.16.0.0/12','192.168.0.0/16','169.254.0.0/16','100.64.0.0/10','fc00::/7','fe80::/10' -ErrorAction Stop")
-    expect(s).toMatch(/catch \{ New-NetFirewallRule -DisplayName 'CueDeck' [^}]*-Protocol TCP -Profile Any \| Out-Null \}/)
-    expect(s).toMatch(/-DisplayName 'CueDeck \(ping\)'[^\n]*-Protocol ICMPv4 -IcmpType 8 -Profile Any -RemoteAddress LocalSubnet/)
+    expect(s).toMatch(/catch \{ New-NetFirewallRule -DisplayName 'LeurCast' [^}]*-Protocol TCP -Profile Any \| Out-Null \}/)
+    expect(s).toMatch(/-DisplayName 'LeurCast \(ping\)'[^\n]*-Protocol ICMPv4 -IcmpType 8 -Profile Any -RemoteAddress LocalSubnet/)
     // Old rules (a block rule from a cancelled Windows question) go first, the ping rule too, so a second run does not duplicate.
     expect(s.indexOf('Remove-NetFirewallRule')).toBeLessThan(s.indexOf('New-NetFirewallRule'))
     const nsh = read('build/cuedeck-installer.nsh')
     expect(nsh).toContain('!define CUEDECK_LAN "remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,fc00::/7,fe80::/10"')
-    expect(nsh).toContain('add rule name="CueDeck (ping)" dir=in action=allow protocol=icmpv4:8,any remoteip=localsubnet profile=any enable=yes')
+    expect(nsh).toContain('add rule name="LeurCast (ping)" dir=in action=allow protocol=icmpv4:8,any remoteip=localsubnet profile=any enable=yes')
     const un = nsh.slice(nsh.indexOf('!macro customUnInstall'))
-    expect(un).toContain('delete rule name="CueDeck (ping)"')
+    expect(un).toContain('delete rule name="LeurCast (ping)"')
     expect(un).not.toContain('runas') // never an administrator prompt when uninstalling (or during an update)
   })
 
@@ -111,7 +111,7 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
     const run: Run = async (script, env) => { calls.push({ script, env }); return script === WIN_SCRIPT ? { code: 0, out: JSON.stringify(out) } : { code: 0, out: JSON.stringify({ rules: [{ action: 'Allow', profile: 'Any', protocol: 'TCP', port: 'Any' }], nets: ['Public'], on: ['Public'] }) } }
     const pinged: string[] = []
     const nc = new NetCheck({
-      firewall: new Firewall({ exe: 'C:\\x\\CueDeck.exe', port: () => 4316, platform: 'win32', run }),
+      firewall: new Firewall({ exe: 'C:\\x\\LeurCast.exe', port: () => 4316, platform: 'win32', run }),
       server: () => ({ running: true, host: '0.0.0.0', port: 4316 }), address: () => '192.168.1.20', platform: 'win32', run,
       interfaces: () => ({ 'Wi-Fi': [{ address: '192.168.1.20', netmask: '255.255.255.0', family: 'IPv4', internal: false, mac: '', cidr: null }], 'Ethernet 3': [{ address: '10.20.0.4', netmask: '255.255.255.0', family: 'IPv4', internal: false, mac: '', cidr: null }] }),
       ping: async (ip) => { pinged.push(ip); return false }, route: async () => '192.168.1.20', self: async () => true
@@ -143,7 +143,7 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
     await expect(new NetCheck({ firewall: new Firewall(), server: () => ({ running: true, host: '0.0.0.0', port: 1 }), address: () => null, platform: 'linux' }).fix('private', raw)).rejects.toThrow(/Only Windows/)
   })
 
-  it('real network pieces here: ping, the route to an address, and CueDeck answering on its own address', async () => {
+  it('real network pieces here: ping, the route to an address, and LeurCast answering on its own address', async () => {
     expect(await systemPing('127.0.0.1')).toBe(true)
     // No-answer cases from Windows' own output (this sandbox answers every ping, so it cannot show one for real).
     expect(pingAnswered('Reply from 192.168.1.77: bytes=32 time=5ms TTL=64')).toBe(true)

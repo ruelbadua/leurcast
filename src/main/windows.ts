@@ -28,7 +28,7 @@ function toWindow(win: BrowserWindow, bounds: Electron.Rectangle): void {
 export class WindowManager {
   private operator: BrowserWindow | null = null
   private audience: BrowserWindow | null = null
-  /** Round 81: called when the audience page crashes, just before CueDeck reloads it. */
+  /** Round 81: called when the audience page crashes, just before LeurCast reloads it. */
   onAudienceCrash: (() => void) | null = null
   private mode: AudienceStatus['mode'] = 'closed'
   private warning: string | null = null
@@ -100,7 +100,7 @@ export class WindowManager {
     return this.status()
   }
 
-  /** Asked before CueDeck closes: null = close without asking, otherwise the text to show (what would stop). */
+  /** Asked before LeurCast closes: null = close without asking, otherwise the text to show (what would stop). */
   confirmQuit: (() => string | null) | null = null
   private quitAgreed = false
   /** Closing without asking (installing an update, or the quit was already agreed elsewhere). */
@@ -111,7 +111,7 @@ export class WindowManager {
   private quitFallback: ReturnType<typeof setTimeout> | null = null
   /** The operator window showed the quit question (so the system dialog is not needed). */
   quitShown(): void { this.quitSeen = true }
-  /** The operator answered the quit question in CueDeck's own dialog. */
+  /** The operator answered the quit question in LeurCast's own dialog. */
   quitAnswer(yes: boolean): void {
     this.quitAsking = false
     if (this.quitFallback) { clearTimeout(this.quitFallback); this.quitFallback = null }
@@ -147,7 +147,7 @@ export class WindowManager {
     const win = new BrowserWindow({
       icon: appIcon(),
       width: 1440, height: 860, minWidth: 1100, minHeight: 680,
-      show: false, backgroundColor: '#0f141c', title: 'CueDeck',
+      show: false, backgroundColor: '#0f141c', title: 'LeurCast',
       webPreferences: this.webPrefs()
     })
     win.setMenuBarVisibility(false)
@@ -162,21 +162,21 @@ export class WindowManager {
       log('error', `Operator renderer gone: ${d.reason}`)
       win.reload() // live state is in the main process, so output is unaffected
     })
-    // Closing the operator window closes CueDeck: ask first (and say what would stop), unless the quit was already agreed.
+    // Closing the operator window closes LeurCast: ask first (and say what would stop), unless the quit was already agreed.
     win.on('close', (e) => {
       if (this.quitAgreed || !this.confirmQuit) return
       const detail = this.confirmQuit()
       if (detail === null) return
       e.preventDefault()
-      // Asked in CueDeck's own dialog, like every other question in the app. If the window cannot answer (it is hung or still
-      // loading), the system's dialog asks instead after a moment, so CueDeck can always be closed.
+      // Asked in LeurCast's own dialog, like every other question in the app. If the window cannot answer (it is hung or still
+      // loading), the system's dialog asks instead after a moment, so LeurCast can always be closed.
       if (this.quitAsking) return
       this.quitAsking = true
       const token = ++this.quitToken
       this.quitFallback = setTimeout(() => {
         if (token !== this.quitToken || !this.quitAsking || this.quitSeen) return
         this.quitAsking = false
-        const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Quit CueDeck', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true, title: 'Quit CueDeck', message: 'Quit CueDeck?', detail })
+        const r = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Quit LeurCast', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true, title: 'Quit LeurCast', message: 'Quit LeurCast?', detail })
         if (r === 0) { this.quitAgreed = true; win.close() }
       }, 1500)
       this.quitSeen = false

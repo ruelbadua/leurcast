@@ -63,7 +63,7 @@ export function RemoteDesigner() {
           <Chips label="Button size" value={d.buttonSize} onChange={(v) => set({ buttonSize: v })} options={[{ id: 'compact', label: 'Compact' }, { id: 'normal', label: 'Normal' }, { id: 'large', label: 'Large' }]} />
           <Slider label="Text size" value={d.textSize} min={80} max={140} step={5} unit="%" onChange={(v) => set({ textSize: v })} />
           <label className={ed.label}>Title on the sign-in screen
-            <input className={ed.field} maxLength={60} value={d.title} placeholder={settings.churchName || 'CueDeck'} onChange={(e) => set({ title: e.target.value.replace(/[<>]/g, '') })} />
+            <input className={ed.field} maxLength={60} value={d.title} placeholder={settings.churchName || 'LeurCast'} onChange={(e) => set({ title: e.target.value.replace(/[<>]/g, '') })} />
           </label>
         </div>
         <div className="flex flex-col gap-2"><h3 className={ed.section}>Sections, top to bottom</h3>

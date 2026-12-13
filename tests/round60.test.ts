@@ -105,7 +105,7 @@ describe('Round 60: OBS events', () => {
     link.apply()
     await until(() => link!.state().connected)
     expect(srv.subscriptions()).toEqual([OBS_EVENT_SUBS])
-    // Someone switches the scene in OBS: OBS sends an event and CueDeck reads it straight away (the regular read is 10 minutes off).
+    // Someone switches the scene in OBS: OBS sends an event and LeurCast reads it straight away (the regular read is 10 minutes off).
     srv.obs.program = 'Walk-in'
     srv.event('CurrentProgramSceneChanged', { sceneName: 'Walk-in' })
     await until(() => link!.state().program === 'Walk-in', 1500)
@@ -115,7 +115,7 @@ describe('Round 60: OBS events', () => {
     srv.obs.studioMode = true
     srv.event('StudioModeStateChanged', { studioModeEnabled: true })
     await until(() => link!.state().studioMode === true, 1500)
-    // events CueDeck does not follow change nothing and do not make it read
+    // events LeurCast does not follow change nothing and do not make it read
     const n = states.length
     srv.event('InputVolumeMeters', {})
     await new Promise((r) => setTimeout(r, 200))

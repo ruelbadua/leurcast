@@ -1,6 +1,8 @@
 import { BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import type { CaptureHandle } from './streamController'
+import { HIDE_CURSOR, controlWeb, pageFrames } from './webControl'
+import { muteScript } from '@shared/webControl'
 
 /**
  * Draws the output page in a hidden window and hands every painted frame (raw BGRA) to the encoder.
@@ -68,8 +70,16 @@ export function startOffscreenCapture(url: string, width: number, height: number
   wc.on('render-process-gone', () => { if (!win.isDestroyed()) void win.loadURL(url) })
   // A page that did not load (the built-in server was not ready yet, for one) is tried again: an error page would be streamed instead.
   wc.on('did-fail-load', (_e, code, _desc, _u, mainFrame) => { if (mainFrame && code !== -3 && !win.isDestroyed()) setTimeout(() => { if (!win.isDestroyed()) void win.loadURL(url) }, 1000) })
+  // Round 97: a web page on the live slide is the stream's own copy, drawn in a frame. Its sound would come out of this computer's
+  // speakers (the page's own sound goes to the stream through its sound processor, which a page from another site cannot join),
+  // so it is kept silent, and no mouse pointer is drawn over it.
+  wc.on('did-frame-finish-load', (_e, isMain) => {
+    if (isMain || win.isDestroyed()) return
+    for (const f of pageFrames(wc)) { f.executeJavaScript(muteScript(true)).catch(() => undefined); f.executeJavaScript(HIDE_CURSOR).catch(() => undefined) }
+  })
   void win.loadURL(url)
   return {
+    web: (c) => { if (c.type !== 'mute' && !win.isDestroyed()) void controlWeb([win], c).catch(() => undefined) },
     stop: () => { if (timer) clearTimeout(timer); timer = null; pending = null; if (!win.isDestroyed()) win.destroy() },
     refresh: () => { if (!win.isDestroyed()) wc.invalidate() }
   }

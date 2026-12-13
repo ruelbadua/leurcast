@@ -1,5 +1,5 @@
 /**
- * Round 52: errors from CueDeck's own windows (operator, audience, second screen, stage) are written to the log file, so a
+ * Round 52: errors from LeurCast's own windows (operator, audience, second screen, stage) are written to the log file, so a
  * problem during a service can be found afterwards in Settings › Application › Diagnostics. Pure, so it can be tested.
  */
 

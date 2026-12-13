@@ -34,7 +34,7 @@ function useRunner() {
 const saved = (r: TransferOutcome | null, what: string): string | null => (r ? `${what} saved: ${r.location}` : null)
 
 /**
- * Round 43, Settings > Backup & import: export and import by kind. Presentations (and one as a PDF), songs as text or CueDeck
+ * Round 43, Settings > Backup & import: export and import by kind. Presentations (and one as a PDF), songs as text or LeurCast
  * files, media files by kind, and the built-in motion designs as moving SVG pictures.
  */
 export function ExchangeCards() {
@@ -105,7 +105,7 @@ export function ExchangeCards() {
         </Row>
       </Card>
       <Card title="Songs">
-        <Row label="Export all songs" hint="Text: one .txt file per song, with [Verse] and [Chorus] headings, readable anywhere. JSON: one CueDeck file with every detail (formatting, backgrounds, arrangements).">
+        <Row label="Export all songs" hint="Text: one .txt file per song, with [Verse] and [Chorus] headings, readable anywhere. JSON: one LeurCast file with every detail (formatting, backgrounds, arrangements).">
           <div className="flex gap-2">
             <button className={btn} disabled={!!busy} onClick={() => void run('songs-txt', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'text'); return r ? `${plural(r.count, 'song')} saved as text: ${r.location}` : null })}><FileDown size={14} aria-hidden /> Text (.txt)…</button>
             <button className={btn} disabled={!!busy} onClick={() => void run('songs-json', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'native'); return r ? `${plural(r.count, 'song')} saved: ${r.location}` : null })}><FileDown size={14} aria-hidden /> JSON…</button>
@@ -273,10 +273,10 @@ export function BiblePage() {
   return (
     <Page title="Bible" blurb="Add Bible translations to show Scripture: import a file you have, or download a free one.">
       <Card title="Import a Bible file">
-        <Row label="Import translation" hint="Zefania XML and any other XML Bible (OSIS, USFX, OpenSong, Holy Bible XML / Beblia, and XML that marks books, chapters and verses), plus USFM, CueDeck .json and plain text with one verse per line. You check the name and copyright before it is installed.">
+        <Row label="Import translation" hint="Zefania XML and any other XML Bible (OSIS, USFX, OpenSong, Holy Bible XML / Beblia, and XML that marks books, chapters and verses), plus USFM, LeurCast .json and plain text with one verse per line. You check the name and copyright before it is installed.">
           <button className={primaryBtn} disabled={busy !== null} onClick={() => void importFile()}><Upload size={14} aria-hidden /> {busy ? busy : 'Import Bible…'}</button>
         </Row>
-        <Row label="Add a Bible" hint="Free public-domain translations: five come with CueDeck, the others are downloaded once.">
+        <Row label="Add a Bible" hint="Free public-domain translations: five come with LeurCast, the others are downloaded once.">
           <button className={btn} disabled={busy !== null} onClick={() => setCatalog(true)}><Download size={14} aria-hidden /> Choose…</button>
         </Row>
         {error && <p className="text-xs text-live" role="alert">{error}</p>}

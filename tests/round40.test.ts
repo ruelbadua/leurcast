@@ -92,7 +92,7 @@ describe('round 40: the countdown starts by itself from the service start time',
     const startedAt = countdownStartedAt(start, cd)!
     const cmd = parseOverlayCommand({ type: 'timerStart', id: COUNTDOWN_TIMER, startedAt })!
     expect(cmd).toEqual({ type: 'timerStart', id: COUNTDOWN_TIMER, startedAt })
-    const ov = reduceOverlay(initialOverlay, cmd, at(9, 57)) // CueDeck was opened at 9:57
+    const ov = reduceOverlay(initialOverlay, cmd, at(9, 57)) // LeurCast was opened at 9:57
     expect(timerText(countdownTimer(cd), ov, at(9, 57))).toBe('3:00')
     expect(timerText(countdownTimer(cd), ov, at(9, 59, 59))).toBe('0:01')
     // Never in the future, so a start time from a wrong clock cannot make the timer show more than its length.

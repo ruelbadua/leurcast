@@ -109,7 +109,7 @@ export type RemoteCommand =
   | { type: 'sermon'; op: 'next' | 'previous' } // turn the sermon notes page
   | { type: 'ptz'; cmd: PtzCommand }
   | { type: 'vmix'; action: VmixAction } // round 58: run a vMix function (cut, overlay, fade to black…)
-  | ({ type: 'obs' } & ObsCommand) // round 59: switch an OBS scene, CueDeck's source on/off, OBS's stream…
+  | ({ type: 'obs' } & ObsCommand) // round 59: switch an OBS scene, LeurCast's source on/off, OBS's stream…
   | { type: 'zoom'; step: ZoomStep }
   | { type: 'stageLayout'; id: string } // switch what the stage display shows
   | { type: 'item'; op: 'next' | 'previous' } // the next or previous service item (song, reading…)
@@ -176,8 +176,8 @@ export interface RemoteState {
   screen?: { snap: boolean } // round 41: true when the live screen shows a web page or a camera, which the phone's live frame cannot draw
   access?: import('./remoteUsers').RemoteAccess // who is signed in and what they may do (added per phone by the server)
   camera: { configured: boolean; stream: CameraLayout; screen: CameraLayout; sources: { id: string; name: string }[]; active: string | null; ptz: boolean; presets: { name: string; slot: number }[] }
-  vmix?: VmixState // round 58: vMix's program, preview, overlay, stream and recording, when CueDeck is linked to vMix
-  obs?: ObsState // round 59: OBS's scenes, Studio Mode, CueDeck's source, stream and recording, when CueDeck is linked to OBS
+  vmix?: VmixState // round 58: vMix's program, preview, overlay, stream and recording, when LeurCast is linked to vMix
+  obs?: ObsState // round 59: OBS's scenes, Studio Mode, LeurCast's source, stream and recording, when LeurCast is linked to OBS
   quickShown?: QuickOnScreen // round 74
   video?: RemoteVideo | null // round 71: the video on the audience screen, for the phone's play/pause/stop
   web?: import('./webControl').RemoteWeb | null // round 86: the web page live on the audience screen, for the phone's web controls

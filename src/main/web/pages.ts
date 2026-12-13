@@ -1,7 +1,8 @@
-import { CUEDECK_ICON_URI } from '@shared/brand'
+import { BRAND_ICON_URI } from '@shared/brand'
 import { ANIMATION_KEYFRAMES_CSS } from '../../shared/animation'
 import { MOTION_CSS, MOTION_LOOPS, motionLayers } from '../../shared/motionLoops'
 import { parseRich } from '../../shared/richText'
+import { embedUrl } from '../../shared/web'
 import { startChromaKey } from '../../shared/chromaKey'
 import { TEXT_MOTION_CSS } from '../../shared/textMotion'
 import { DEFAULT_FORMAT } from '../../shared/format'
@@ -20,7 +21,7 @@ const HEAD = (title: string, nonce: string, css: string, app = false): string =>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">${app ? APP_META : ''}
 <title>${title}</title>
-<link rel="icon" type="image/svg+xml" href="${CUEDECK_ICON_URI}">
+<link rel="icon" type="image/svg+xml" href="${BRAND_ICON_URI}">
 <style nonce="${nonce}">${css}</style></head>`
 
 /**
@@ -29,12 +30,12 @@ const HEAD = (title: string, nonce: string, css: string, app = false): string =>
  */
 const APP_META = `
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="CueDeck">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LeurCast">
 <meta name="theme-color" content="#0b1220"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">`
 
 /** The web app manifest for the Home Screen icon: full screen, dark, starting at the page it was added from. */
 export function appManifest(): string {
-  return JSON.stringify({ name: 'CueDeck', short_name: 'CueDeck', start_url: '.', scope: '/', display: 'fullscreen', orientation: 'any', background_color: '#0b1220', theme_color: '#0b1220', icons: [{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }] })
+  return JSON.stringify({ name: 'LeurCast', short_name: 'LeurCast', start_url: '.', scope: '/', display: 'fullscreen', orientation: 'any', background_color: '#0b1220', theme_color: '#0b1220', icons: [{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }] })
 }
 
 // ---------------------------------------------------------------- Output (OBS / vMix browser source, and the streaming renderer)
@@ -147,6 +148,7 @@ function build(frame){
       var b=el('div','left:'+e.x+'%;top:'+e.y+'%;width:'+e.w+'%;height:'+e.h+'%;align-items:'+va(ef),L);b.className='box';
       var an=THUMB?'':animCss(e.animation);if(an)b.style.animation=an;
       if(e.fx){if(e.fx.opacity!=null&&e.fx.opacity<100)b.style.opacity=e.fx.opacity/100;if(e.fx.rotate)b.style.transform='rotate('+e.fx.rotate+'deg)'}
+      if(e.kind==='web'&&typeof liveWeb==='function'&&liveWeb(e)){b.style.background='transparent';return}
       if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);return}
       if(e.kind==='shape')shapeFill(b,e);
       if(e.kind==='image'){if(e.assetId){
@@ -182,7 +184,7 @@ var parseRich=${parseRich.toString()};
 var startChromaKey=${startChromaKey.toString()};
 var q=new URLSearchParams(location.search), key=q.get('key')||'', tok=q.get('t')||'';
 // A phone's live screen signs in with the phone's own token (t=) instead of the browser-source key, and never opens a camera.
-// Round 85: it also never streams a video file from this computer. Over Wi-Fi the phone pulled whole videos through CueDeck and
+// Round 85: it also never streams a video file from this computer. Over Wi-Fi the phone pulled whole videos through LeurCast and
 // kept seeking to stay in step, and that work came out of the same process that feeds the audience screen its video, so the room's
 // video stuttered whenever a phone was connected. A phone shows each video's poster picture instead (its remote has the play bar).
 var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=!!tok, THUMB=phone;
@@ -196,6 +198,49 @@ var stage=document.getElementById('stage'), blackEl=document.getElementById('bla
 var prevTextAnim=null, creditScale=100, altStyle=null, layoutA=null, lastSig='', layer=null, H=function(){return slidesEl.clientHeight||window.innerHeight}, W=function(){return slidesEl.clientWidth||window.innerWidth}, SH=function(){return window.innerHeight};
 function mediaUrl(id){return '/media/'+id+'?'+cred}
 function thumbUrl(id){return '/media/'+id+'?'+cred+'&thumb=1'}
+// Round 97: in LeurCast's own stream window (it has the cuedeckCapture bridge) a web page on the slide is shown for real, in a
+// sandboxed frame; LeurCast lets the sites that forbid framing into it there. Round 98: that copy followed LeurCast's controls but
+// not everything done on the audience screen (it stayed on Canva's first slide), so the stream, OBS and vMix now show a live
+// picture of the page on the audience screen itself (/api/output/webmirror, a moving JPEG). Only when no audience screen shows the
+// page does the stream window fall back to its own copy, and a browser source in OBS or vMix to the calm card. A phone's live
+// screen keeps the card. The pictures and frames sit in their own layer and are kept between redraws.
+var embedUrl=${embedUrl.toString()};
+var webWant=null, webRoot=null, webNodes={}, mirrorSeq=0;
+function liveWeb(e){
+  if(THUMB||!webWant)return false;
+  try{if(new URL(e.text).protocol!=='https:')return false}catch(x){return false}
+  webWant.push({url:embedUrl(e.text),x:e.x,y:e.y,w:e.w,h:e.h,e:e});return true;
+}
+// What shows when the audience screen's picture is not there: the stream window's own copy, or the card.
+function webFallback(n){
+  if(n.fb)return;
+  if(window.cuedeckCapture){var f=document.createElement('iframe');f.setAttribute('data-shepherd-web','');f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');f.setAttribute('allow','autoplay; fullscreen; encrypted-media');f.setAttribute('scrolling','no');f.title='Web page';f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff';f.src=n.url;n.fb=f;n.appendChild(f)}
+  else{var c=document.createElement('div');c.className='box';c.style.cssText='position:absolute;inset:0';placeholder(c,n.e);n.fb=c;n.appendChild(c)}
+}
+// The audience screen's picture of the page. The first try comes as the slide changes there too, so a miss is tried again soon;
+// after that the fallback shows and the picture is tried every few seconds. A tiny picture means the audience page has gone.
+function webMirror(n){
+  if(!n.isConnected)return;
+  var im=document.createElement('img');im.alt='';im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:0';
+  im.onload=function(){if(!n.isConnected)return;n.tries=0;im.style.opacity='1';if(n.fb){n.fb.remove();n.fb=null}
+    clearInterval(n.watch);n.watch=setInterval(function(){if(!n.isConnected){clearInterval(n.watch);return}
+      if(im.naturalWidth>0&&im.naturalWidth<=4){clearInterval(n.watch);im.remove();n.im=null;webFallback(n);n.retry=setTimeout(function(){webMirror(n)},1500)}},500)};
+  im.onerror=function(){im.remove();if(n.im===im)n.im=null;if(!n.isConnected)return;n.tries=(n.tries||0)+1;if(n.tries>=2)webFallback(n);n.retry=setTimeout(function(){webMirror(n)},n.tries<2?700:3000)};
+  if(n.im)n.im.remove();n.im=im;n.appendChild(im);
+  im.src='/api/output/webmirror?'+cred+'&n='+(++mirrorSeq);
+}
+function syncWeb(list){
+  if(!webRoot){webRoot=document.createElement('div');webRoot.id='wroot';webRoot.style.cssText='position:absolute;inset:0;z-index:1;pointer-events:none';slidesEl.appendChild(webRoot)}
+  var keep={};
+  list.forEach(function(w,i){
+    var id=i+'|'+w.url,n=webNodes[id];keep[id]=1;
+    if(!n){n=document.createElement('div');n.style.cssText='position:absolute;overflow:hidden';n.url=w.url;n.e=w.e;webRoot.appendChild(n);webNodes[id]=n;
+      // Only the first page on a slide can be pictured (the audience screen's first one); any other shows the fallback.
+      if(i===0)webMirror(n);else webFallback(n)}
+    n.style.left=w.x+'%';n.style.top=w.y+'%';n.style.width=w.w+'%';n.style.height=w.h+'%';
+  });
+  Object.keys(webNodes).forEach(function(id){if(!keep[id]){var n=webNodes[id];clearTimeout(n.retry);clearInterval(n.watch);if(n.im)n.im.src='';n.remove();delete webNodes[id]}});
+}
 ${SLIDE_JS}
 function syncMedia(m){
   // The full-screen video the operator plays from the media bar. Muted: browser sources carry no sound.
@@ -229,7 +274,7 @@ function syncMedia(m){
     var p=fgVid.play();if(p&&p.catch)p.catch(function(){});
   } else fgVid.pause();
 }
-// Inside CueDeck's own stream window only (it has the cuedeckCapture bridge): the video's sound goes to the stream. Browser
+// Inside LeurCast's own stream window only (it has the cuedeckCapture bridge): the video's sound goes to the stream. Browser
 // sources in OBS or vMix do not have the bridge, so their video stays muted as before.
 var actx=null,amix=null,aproc=null,vgain=null,mgain=null,cgain=null,soundLv={video:1,music:0,camera:0};
 function soundOn(){
@@ -417,7 +462,8 @@ function render(o){
   setCaption(lower?(o.lyrics||''):'',true,'bottom',100);
   if(sig!==lastSig){
     lastSig=sig;
-    var next=build(o.frame), old=layer, tr=o.transition, ta=o.textAnim, pta=prevTextAnim;
+    webWant=[];var next=build(o.frame);var ww=webWant;webWant=null;syncWeb(ww);
+    var old=layer, tr=o.transition, ta=o.textAnim, pta=prevTextAnim;
     slidesEl.appendChild(next);
     var ms=tr.cut?0:tr.ms;
     var a=ms>0?o.anim:null;
@@ -434,6 +480,7 @@ function render(o){
   }
   blackEl.style.opacity=(o.frame.black&&!transparent)?1:0;
   if(o.frame.black&&transparent&&layer)layer.style.visibility='hidden';else if(layer)layer.style.visibility='visible';
+  if(webRoot)webRoot.style.visibility=o.frame.black&&transparent?'hidden':'visible';
   drawProps(o.frame.black?[]:(o.props||[])); // Black screen covers props here too
   msgs.textContent='';
   o.messages.forEach(function(m){
@@ -479,7 +526,7 @@ connect();
 })();`
 
 export function outputPage(nonce: string): string {
-  return `${HEAD('CueDeck output', nonce, OUTPUT_CSS)}<body>
+  return `${HEAD('LeurCast output', nonce, OUTPUT_CSS)}<body>
 <div id="stage"><div id="slides"></div><div id="cam"></div></div><div id="fg"></div><div id="props"></div><div id="msgs"></div>
 <div id="cap"><div class="line"></div></div><div id="black"></div>
 <script nonce="${nonce}">${OUTPUT_JS}</script></body></html>`
@@ -596,27 +643,27 @@ var st=document.getElementById('st'), stTx=st.querySelector('span'), quietT=0;
 function status(k,t){st.className=k;stTx.textContent=t;clearTimeout(quietT);if(k==='ok')quietT=setTimeout(function(){st.classList.add('quiet')},4000)}
 function connect(){
   var es=new EventSource('/api/stage/events?key='+encodeURIComponent(key));
-  es.onopen=function(){status('ok','Connected to CueDeck')};
-  es.onmessage=function(ev){if(st.className.indexOf('ok')<0)status('ok','Connected to CueDeck');try{render(JSON.parse(ev.data))}catch(e){}};
+  es.onopen=function(){status('ok','Connected to LeurCast')};
+  es.onmessage=function(ev){if(st.className.indexOf('ok')<0)status('ok','Connected to LeurCast');try{render(JSON.parse(ev.data))}catch(e){}};
   es.onerror=function(){es.close();
     fetch(location.pathname+location.search,{method:'HEAD',cache:'no-store'}).then(function(r){
-      if(r.status===404){status('bad','This address has expired. Scan the new QR code on the CueDeck computer.');setTimeout(connect,10000)}
-      else{status('','Reconnecting to CueDeck…');setTimeout(connect,2000)}
-    },function(){status('','Reconnecting to CueDeck… (is this tablet on the same Wi-Fi?)');setTimeout(connect,2000)})};
+      if(r.status===404){status('bad','This address has expired. Scan the new QR code on the LeurCast computer.');setTimeout(connect,10000)}
+      else{status('','Reconnecting to LeurCast…');setTimeout(connect,2000)}
+    },function(){status('','Reconnecting to LeurCast… (is this tablet on the same Wi-Fi?)');setTimeout(connect,2000)})};
 }
-status('','Connecting to CueDeck…');
+status('','Connecting to LeurCast…');
 connect();
 })();`
 
 export function stagePage(nonce: string): string {
-  return `${HEAD('CueDeck stage display', nonce, STAGE_CSS)}<body>
+  return `${HEAD('LeurCast stage display', nonce, STAGE_CSS)}<body>
 <div id="root"></div><div id="mroot"></div><div id="idle">Nothing is live yet</div><div id="hint">Tap for full screen</div><div id="st" role="status" aria-live="polite"><i></i><span></span></div><button id="cm" hidden>Chords: Letters</button>
 <script nonce="${nonce}">${STAGE_JS}</script></body></html>`
 }
 
 // ---------------------------------------------------------------- Remote (phone / tablet)
 
-// The phone remote works like a small app: a header with who is signed in and whether CueDeck is live, a picture of the
+// The phone remote works like a small app: a header with who is signed in and whether LeurCast is live, a picture of the
 // audience screen, and tabs along the bottom (Actions, Stage, Flow, Slides, Bible, Chat). Its colours come from the
 // remote design (CSS variables written by remoteDesignCss).
 
@@ -795,7 +842,7 @@ var tok=sessionStorage.getItem('shepherd-token')||'', poll=null, picT=null, chat
 var tab=null, picBusy=false, picN=0, slideSig='', flowSig='', lastActive=null, bibleLoaded=false, bref='', queue=Promise.resolve();
 var $=function(id){return document.getElementById(id)};
 ${KEEP_AWAKE_JS}
-window.onAwake=function(k){var w=$('wake');if(w){w.textContent=k==='lock'?'Screen stays on ✓':'Screen stays on ✓ (while CueDeck is open)';w.classList.add('on')}};
+window.onAwake=function(k){var w=$('wake');if(w){w.textContent=k==='lock'?'Screen stays on ✓':'Screen stays on ✓ (while LeurCast is open)';w.classList.add('on')}};
 function mk(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e}
 // An icon from the page's own set (constant SVG, never text from the network).
 function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';return t.firstChild||document.createTextNode('')}
@@ -909,7 +956,7 @@ function show(t){
   window.scrollTo(0,0);
 }
 
-// ---- The pinned audience screen (round 41). Normally CueDeck's own output page in a frame, drawn on the phone from the slide data.
+// ---- The pinned audience screen (round 41). Normally LeurCast's own output page in a frame, drawn on the phone from the slide data.
 // A web page or a camera cannot be drawn there, so for those (and while the frame cannot be used) a small picture of the real
 // screen comes every half second instead. Round 85: a video shows as its poster picture in both cases, so a phone never makes the
 // computer stream video files or capture the audience window while the room's video plays.
@@ -1143,8 +1190,8 @@ function drawStream(s){
   ibtn('record',rec?'Stop recording':'Start recording',rec?'warn full gap':'full gap',function(){if(!rec||confirm('Stop recording?'))send({type:'record',op:rec?'stop':'start'})},sc);
   if(s.record.message)mk('div','muted',s.record.message,sc);
 }
-// Round 58: vMix, when the operator linked CueDeck to it. Overlay and transitions need the Camera permission; vMix's stream and
-// recording also need the stream switch, like CueDeck's own.
+// Round 58: vMix, when the operator linked LeurCast to it. Overlay and transitions need the Camera permission; vMix's stream and
+// recording also need the stream switch, like LeurCast's own.
 function drawVmix(s){
   var v=s.vmix,box=$('vmix'),rec=$('vmixrec'),st=$('vmixst');box.parentNode.hidden=!v;if(!v)return;
   box.textContent='';rec.textContent='';
@@ -1152,9 +1199,9 @@ function drawVmix(s){
   if(!v.connected)return;
   var go=function(a,ask){return function(){if(ask&&!confirm(ask))return;send({type:'vmix',action:a})}};
   if(v.input){
-    btn('CueDeck overlay',v.overlayOn?'on':'',go('overlayToggle'),box);
-    btn('CueDeck to preview',v.onPreview?'on':'',go('cueDeckToPreview'),box);
-    btn('CueDeck full screen',v.onProgram?'on':'',go('cueDeckToProgram'),box);
+    btn('LeurCast overlay',v.overlayOn?'on':'',go('overlayToggle'),box);
+    btn('LeurCast to preview',v.onPreview?'on':'',go('cueDeckToPreview'),box);
+    btn('LeurCast full screen',v.onProgram?'on':'',go('cueDeckToProgram'),box);
   }
   btn('Cut','',go('cut'),box);btn('Fade','',go('fade'),box);btn('Fade to black',v.fadeToBlack?'on':'',go('fadeToBlack'),box);
   if(s.stream.allowed){
@@ -1162,7 +1209,7 @@ function drawVmix(s){
     btn(v.recording?'Stop vMix recording':'Start vMix recording',v.recording?'warn':'',go(v.recording?'stopRecording':'startRecording',v.recording?'Stop the vMix recording?':null),rec);
   }
 }
-// Round 59: OBS, when the operator linked CueDeck to it: scenes, CueDeck's source, Studio Mode's transition (Camera permission);
+// Round 59: OBS, when the operator linked LeurCast to it: scenes, LeurCast's source, Studio Mode's transition (Camera permission);
 // OBS's stream and recording also need the stream switch.
 function drawObs(s){
   var o=s.obs,box=$('obs'),sc=$('obsscenes'),rec=$('obsrec'),st=$('obsst');box.parentNode.hidden=!o;if(!o)return;
@@ -1170,7 +1217,7 @@ function drawObs(s){
   st.textContent=o.connected?('Program: '+(o.program||'-')+(o.studioMode?' · Preview: '+(o.preview||'-'):'')+(o.streaming?' · Streaming':'')+(o.recording?' · Recording':'')):(o.error||'Connecting to OBS…');
   if(!o.connected)return;
   var go=function(a,scene,ask){return function(){if(ask&&!confirm(ask))return;var c={type:'obs',action:a};if(scene)c.scene=scene;send(c)}};
-  if(o.inScene)btn('CueDeck source',o.sourceOn?'on':'',go('sourceToggle'),box);
+  if(o.inScene)btn('LeurCast source',o.sourceOn?'on':'',go('sourceToggle'),box);
   if(o.studioMode)btn('Transition','',go('transition'),box);
   o.scenes.forEach(function(n){btn(n,o.program===n?'on':(o.studioMode&&o.preview===n?'pre':''),go(o.studioMode?'previewScene':'programScene',n),sc)});
   if(s.stream.allowed){
@@ -1189,8 +1236,8 @@ function drawStageView(s){
   $('snotesBox').hidden=!L.notes;$('snotes').textContent=L.notes||'';
   $('ssermon').hidden=!s.sermon.on;if(s.sermon.on){$('ssermonpage').textContent=s.sermon.page;$('ssermontext').textContent=s.sermon.text}
 }
-// Round 40: the time and the service clock come from the computer running CueDeck (skew allows for this phone's own clock), so the
-// phone, CueDeck and the stage show the same numbers. Elapsed stands still after End Live; before the start it says "Starts in".
+// Round 40: the time and the service clock come from the computer running LeurCast (skew allows for this phone's own clock), so the
+// phone, LeurCast and the stage show the same numbers. Elapsed stands still after End Live; before the start it says "Starts in".
 var skew=0;
 function dur(ms){var t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x}
 function tickClock(){var now=Date.now()+skew,d=new Date(now);$('clockv').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
@@ -1207,7 +1254,7 @@ function drawFlow(gs,gi,active){
   var sig=outRev+'|'+gi+'|'+pickG;if(sig===flowSig)return;flowSig=sig;
   var box=$('flowlist');box.textContent='';
   $('flowcount').textContent=gs.length?String(gs.length):'';
-  if(!gs.length){var e=mk('div','empty',undefined,box);mk('b',undefined,'Nothing to show yet',e);mk('span',undefined,'Open a service in CueDeck and put a slide on screen.',e);return}
+  if(!gs.length){var e=mk('div','empty',undefined,box);mk('b',undefined,'Nothing to show yet',e);mk('span',undefined,'Open a service in LeurCast and put a slide on screen.',e);return}
   var cur=null;
   gs.forEach(function(g,i){
     var b=mk('button',i===gi?'cur':g.first===pickG?'pick':'',undefined,box);
@@ -1234,7 +1281,7 @@ function drawSlides(gs,gi,active){
   $('gprev').disabled=at<=0;$('gnext').disabled=at>=gs.length-1;
   $('gprev').onclick=function(){if(at>0){pickG=gs[at-1].first;slideSig='';draw(state)}};
   $('gnext').onclick=function(){if(at<gs.length-1){pickG=gs[at+1].first;slideSig='';draw(state)}};
-  if(!ids.length){var e=mk('div','empty',undefined,box);e.style.gridColumn='1 / -1';mk('b',undefined,'No slides yet',e);mk('span',undefined,'Open a service or song in CueDeck.',e);return}
+  if(!ids.length){var e=mk('div','empty',undefined,box);e.style.gridColumn='1 / -1';mk('b',undefined,'No slides yet',e);mk('span',undefined,'Open a service or song in LeurCast.',e);return}
   var byId={};outline.forEach(function(sl){byId[sl.id]=sl});
   var activeEl=null;
   ids.forEach(function(id,i){
@@ -1263,7 +1310,7 @@ function loadBible(){
   if(bibleLoaded)return;bibleLoaded=true;
   api('/api/bible').then(function(j){
     var v=$('bver');v.textContent='';
-    if(!j.versions||!j.versions.length){$('bres').textContent='';var e=mk('div','empty',undefined,$('bres'));mk('b',undefined,'No Bible in CueDeck yet',e);mk('span',undefined,'Add a translation in CueDeck → Scripture.',e);return}
+    if(!j.versions||!j.versions.length){$('bres').textContent='';var e=mk('div','empty',undefined,$('bres'));mk('b',undefined,'No Bible in LeurCast yet',e);mk('span',undefined,'Add a translation in LeurCast → Scripture.',e);return}
     j.versions.forEach(function(x){opt(v,x.abbr,x.abbr+' — '+x.name)});
     var saved='';try{saved=localStorage.getItem('cd-bible-v')||''}catch(e){}
     if(saved&&j.versions.some(function(x){return x.abbr===saved}))v.value=saved;
@@ -1384,7 +1431,7 @@ function sendQuick(target,full){
   api('/api/quick',{text:t,target:target,seconds:quickSecs,position:'lower',full:!!full}).then(function(){$('qtext').value='';flash(full?'On the screen until the next slide':'Shown for '+secsText(quickSecs),true)}).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
 
-// ---- Keeping up with CueDeck: pushed state (a change shows within a quarter of a second), with polling as the fallback
+// ---- Keeping up with LeurCast: pushed state (a change shows within a quarter of a second), with polling as the fallback
 function apply(s){if(s.service&&s.service.serverNow)skew=s.service.serverNow-Date.now();state=s;draw(s);loadOutline(s);tickClock()}
 function refresh(){return api('/api/state').then(apply).catch(function(e){if(e.message!=='auth')$('title').textContent='Connection lost…'})}
 function connect(){
@@ -1416,7 +1463,7 @@ var tbs=document.querySelectorAll('[data-tabbtn]');for(var i=0;i<tbs.length;i++)
 $('gear').onclick=function(){$('sheet').hidden=false};$('sheetclose').onclick=function(){$('sheet').hidden=true};$('sheet').onclick=function(e){if(e.target===$('sheet'))$('sheet').hidden=true};
 $('out').onclick=logout;
 $('fullbtn').onclick=function(){toggleFull()};
-$('wake').onclick=function(){awakeNow();setTimeout(function(){flash(awake.on?'The screen stays on while CueDeck is open.':'Tap anywhere once more; the phone needs a tap before it keeps the screen on.',awake.on)},400)};
+$('wake').onclick=function(){awakeNow();setTimeout(function(){flash(awake.on?'The screen stays on while LeurCast is open.':'Tap anywhere once more; the phone needs a tap before it keeps the screen on.',awake.on)},400)};
 $('csend').onclick=function(){sendChat()};$('ctext').onkeydown=function(e){if(e.key==='Enter')sendChat()};
 var chips=$('chips');['Repeat the chorus','Go to the next song','Hold this slide','Back one slide','Show the lyrics','Blank the screen'].forEach(function(t){btn(t,'',function(){sendChat(t)},chips)});
 $('qSecSel').onchange=function(){quickSecs=Number(this.value)||quickMax;try{localStorage.setItem('cd.quickSecs',String(quickSecs))}catch(e){}};$('qTake').onclick=function(){send({type:'quickClear'})};$('qAud').onclick=function(){sendQuick('audience')};$('qFull').onclick=function(){sendQuick('audience',true)};$('qPhoto').onclick=loadPhotos;$('qStage').onclick=function(){sendQuick('stage')};
@@ -1455,18 +1502,18 @@ const tabBtn = (id: string, label: string, icon: string, sec?: string): string =
 
 /**
  * The phone remote. `design` sets its colours, sizes, title and which sections show in which order. `preview` (used only by the
- * designer inside CueDeck) fills it with a snapshot of the real state, and its buttons do nothing.
+ * designer inside LeurCast) fills it with a snapshot of the real state, and its buttons do nothing.
  */
 export function remotePage(nonce: string, churchName: string, design?: RemoteDesign, preview?: RemotePreview): string {
   const d = fullDesign(design)
-  const safeName = (d.title || churchName).replace(/[<>&"']/g, '').slice(0, 80) || 'CueDeck'
+  const safeName = (d.title || churchName).replace(/[<>&"']/g, '').slice(0, 80) || 'LeurCast'
   const I = ICONS
-  return `${HEAD('CueDeck remote', nonce, REMOTE_CSS + MOTION_CSS + remoteDesignCss(d) + '.off{display:none !important}', true)}<body>
-<div id="login"><img src="${CUEDECK_ICON_URI}" width="56" height="56" alt="CueDeck"><h1>${safeName}</h1><p class="muted">Enter the PIN or your access code from CueDeck → Phone, OBS and vMix, or scan your QR code.</p>
+  return `${HEAD('LeurCast remote', nonce, REMOTE_CSS + MOTION_CSS + remoteDesignCss(d) + '.off{display:none !important}', true)}<body>
+<div id="login"><img src="${BRAND_ICON_URI}" width="56" height="56" alt="LeurCast"><h1>${safeName}</h1><p class="muted">Enter the PIN or your access code from LeurCast → Phone, OBS and vMix, or scan your QR code.</p>
 <input id="pin" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN or access code"><div id="err"></div><button id="go" class="go full">Connect</button></div>
 <div id="app" hidden>
 <div id="pinned">
-<header id="top"><img src="${CUEDECK_ICON_URI}" alt=""><div class="grow"><b id="hname">${safeName}</b><span id="who"></span></div>
+<header id="top"><img src="${BRAND_ICON_URI}" alt=""><div class="grow"><b id="hname">${safeName}</b><span id="who"></span></div>
 <span id="livebadge" class="badge"><i></i><span>Off air</span></span><button id="gear" aria-label="Settings">${I.gear}<span id="conn"></span></button></header>
 <div id="dock"><div data-sec="live"><div class="pic" id="pic"><div class="fb">Connecting…</div><span class="sb" hidden></span><div class="st"></div><div class="cap" id="title">Connecting…</div></div></div>
 <div id="timebar"><div id="clock">${I.clock}<span id="clockv">--:--</span></div><div id="selapsed" class="selapsed" hidden><small id="selapsedl">Service</small><b id="selapsedv"></b></div><div id="ttimers"></div>

@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { join } from 'path'
 
 /**
- * Round 44: folders of designs that ship with CueDeck (countdown designs, motion designs). Installed, they are in the app's
+ * Round 44: folders of designs that ship with LeurCast (countdown designs, motion designs). Installed, they are in the app's
  * resources folder (electron-builder > extraResources); from source, in resources/ of the project.
  */
 export function builtinDir(kind: 'countdowns' | 'motion' | 'bibles'): string {

@@ -69,7 +69,7 @@ export class FontLibrary {
     if (!Number.isInteger(f.weight) || f.weight < 100 || f.weight > 900 || f.weight % 100 !== 0) throw new Error('The weight must be 100 to 900.')
     if (f.bytes.length > 5_000_000) throw new Error('This font file is larger than 5 MB.')
     const ext = f.bytes.length >= 100 ? sniffFontExt(f.bytes) : null
-    if (!ext) throw new Error('This is not a font file CueDeck can use (TTF, OTF, WOFF or WOFF2).')
+    if (!ext) throw new Error('This is not a font file LeurCast can use (TTF, OTF, WOFF or WOFF2).')
     const current = await this.list()
     const same = (x: FontFile): boolean => x.family.toLowerCase() === family.toLowerCase() && x.weight === f.weight && x.style === f.style && x.range === ''
     const old = current.filter(same)

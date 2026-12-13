@@ -20,7 +20,7 @@ export function useObsState(): ObsState | null {
 const say = (e: unknown): string => ((e as Error).message ?? '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '') || 'Something went wrong.'
 
 /**
- * Round 59: OBS control, to match vMix. Over obs-websocket (built into OBS 28 and later) CueDeck switches scenes, uses Studio Mode's
+ * Round 59: OBS control, to match vMix. Over obs-websocket (built into OBS 28 and later) LeurCast switches scenes, uses Studio Mode's
  * preview and transition, turns its own Browser source on or off in the scene on program (or adds it there), and starts OBS's stream
  * and recording. The same buttons are on the phone remote, in macros and in the Control API.
  */
@@ -74,7 +74,7 @@ export function ObsCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOnO
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={on} onChange={(e) => void commit({ enabled: e.target.checked })} data-obs-enable />
         <span><span className="font-semibold text-ink">OBS control</span><br />
-          <span className="text-xs text-muted">Links CueDeck to OBS over OBS’s WebSocket server (OBS 28 or later): switch scenes, show or hide CueDeck’s source over the camera, transition in Studio Mode and start OBS’s stream and recording, from here, the phone remote, macros and the Control API.</span></span>
+          <span className="text-xs text-muted">Links LeurCast to OBS over OBS’s WebSocket server (OBS 28 or later): switch scenes, show or hide LeurCast’s source over the camera, transition in Studio Mode and start OBS’s stream and recording, from here, the phone remote, macros and the Control API.</span></span>
       </label>
 
       {on && (
@@ -106,9 +106,9 @@ export function ObsCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOnO
             <input className={`${field} min-w-0 flex-1`} type="password" value={pw} autoComplete="new-password" placeholder={pwInfo?.hasPassword ? 'Saved (type to replace)' : 'None'} onChange={(e) => setPw(e.target.value)} aria-label="OBS password" data-obs-password />
             <button type="button" className={btn} onClick={() => void savePassword()} disabled={!pw && !pwInfo?.hasPassword} data-obs-password-save>{pw ? 'Save' : 'Remove'}</button>
           </div>
-          <span>{pwInfo && !pwInfo.canBeStored ? 'Kept until CueDeck closes (this computer has no protected key store).' : 'In OBS: Show Connect Info. Kept encrypted on this computer.'}</span>
+          <span>{pwInfo && !pwInfo.canBeStored ? 'Kept until LeurCast closes (this computer has no protected key store).' : 'In OBS: Show Connect Info. Kept encrypted on this computer.'}</span>
         </div>
-        <label className="flex flex-col gap-1">CueDeck’s source name in OBS
+        <label className="flex flex-col gap-1">LeurCast’s source name in OBS
           <input className={field} value={draft.sourceName} aria-invalid={!isObsSourceName(draft.sourceName)} onChange={(e) => put({ sourceName: e.target.value })} onBlur={() => void commit()} />
         </label>
       </fieldset>
@@ -117,17 +117,17 @@ export function ObsCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOnO
         <button type="button" className={btn} disabled={!valid || busy !== null} onClick={() => void runTest()} data-obs-test><Link2 size={13} aria-hidden /> Test connection</button>
         {dirty && <button type="button" className={btn} disabled={!valid} onClick={() => void commit()}>Save changes</button>}
         {on && <button type="button" className={btn} disabled={!connected || busy !== null || !!st?.inScene || !st?.program} onClick={addSource}
-          title={st?.inScene ? `CueDeck is in the scene “${st.program}”` : st?.sourceExists ? 'Adds the CueDeck source you already have in OBS to the scene on program' : 'Adds CueDeck’s output page to the scene on program as a Browser source'} data-obs-add>
-          <Plus size={13} aria-hidden /> {st?.inScene ? `CueDeck is in “${st.program}”` : 'Add CueDeck to this scene'}</button>}
+          title={st?.inScene ? `LeurCast is in the scene “${st.program}”` : st?.sourceExists ? 'Adds the LeurCast source you already have in OBS to the scene on program' : 'Adds LeurCast’s output page to the scene on program as a Browser source'} data-obs-add>
+          <Plus size={13} aria-hidden /> {st?.inScene ? `LeurCast is in “${st.program}”` : 'Add LeurCast to this scene'}</button>}
         {test && <span className={`text-xs ${test.ok ? 'text-ok' : 'text-warn'}`} role="status" data-obs-test-result>{test.text}</span>}
       </div>
 
       {on && (
         <div className="flex flex-col gap-2" data-obs-actions>
           <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">CueDeck in OBS</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">LeurCast in OBS</span>
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" className={`${btn} ${st?.sourceOn ? 'border-accent text-accent' : ''}`} aria-pressed={!!st?.sourceOn} disabled={!connected || busy !== null || !st?.inScene} title={st?.inScene ? hint('sourceToggle') : 'Add CueDeck to this scene first'} onClick={() => void run({ action: 'sourceToggle' })} data-obs-action="sourceToggle">
+              <button type="button" className={`${btn} ${st?.sourceOn ? 'border-accent text-accent' : ''}`} aria-pressed={!!st?.sourceOn} disabled={!connected || busy !== null || !st?.inScene} title={st?.inScene ? hint('sourceToggle') : 'Add LeurCast to this scene first'} onClick={() => void run({ action: 'sourceToggle' })} data-obs-action="sourceToggle">
                 {st?.sourceOn ? <CircleDot size={13} aria-hidden /> : <Circle size={13} aria-hidden />} {label('sourceToggle')}</button>
               {st?.studioMode && <button type="button" className={btn} disabled={!connected || busy !== null} title={hint('transition')} onClick={() => void run({ action: 'transition' })} data-obs-action="transition"><Circle size={13} aria-hidden /> {label('transition')}</button>}
             </div>

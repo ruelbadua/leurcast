@@ -19,7 +19,7 @@ const Icon = ({ level }: { level: Finding['level'] }) =>
         : <Info size={14} className="mt-0.5 shrink-0 text-muted" aria-hidden />
 
 /**
- * Round 87: Remote › Phone cannot connect? Checks this computer (CueDeck's server, its networks, VPNs, Windows Firewall as it
+ * Round 87: Remote › Phone cannot connect? Checks this computer (LeurCast's server, its networks, VPNs, Windows Firewall as it
  * applies now, organisation policy, other security programs) and, with the phone's address, the way to the phone. Each problem it
  * can fix from here has a button; Windows asks for an administrator's permission first.
  */
@@ -43,7 +43,7 @@ export function ConnectionCheck({ initial = null, onFixed }: { initial?: NetChec
   }
   return (
     <div data-connection-check className="flex flex-col gap-2 rounded-sm border border-line p-2 text-xs">
-      <p className="text-muted">Phone cannot connect? Type the phone’s address (on the phone: Wi-Fi › this network › IP address) and check. CueDeck tests this computer and the way to the phone.</p>
+      <p className="text-muted">Phone cannot connect? Type the phone’s address (on the phone: Wi-Fi › this network › IP address) and check. LeurCast tests this computer and the way to the phone.</p>
       <div className="flex flex-wrap items-center gap-2">
         <input aria-label="Phone’s address" data-phone-ip className={`${field} w-40`} placeholder="192.168.1.23" inputMode="decimal" value={phone}
           onChange={(e) => setPhone(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void run() }} />

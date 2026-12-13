@@ -97,7 +97,7 @@ const api = {
     openLog: (): Promise<void> => ipcRenderer.invoke('app:openLog'),
     openDataFolder: (): Promise<void> => ipcRenderer.invoke('app:openDataFolder'),
     openProject: (repo: string, page: 'home' | 'issues' | 'releases'): Promise<void> => ipcRenderer.invoke('app:openProject', repo, page),
-    /** Opens an order or support e-mail to the developer, or CueDeck's or the developer's website. */
+    /** Opens an order or support e-mail to the developer, or LeurCast's or the developer's website. */
     contact: (req: ContactRequest): Promise<void> => ipcRenderer.invoke('app:contact', req)
   },
   /** A presentation clicker's key, pressed while a screen window (audience, second or stage) has the focus. */

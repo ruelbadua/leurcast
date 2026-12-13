@@ -34,14 +34,14 @@ function make(over: Partial<RecordDeps> = {}) {
 describe('record controller', () => {
   it('records to a dated file and reports growth', () => {
     const h = make(); h.c.start()
-    expect(h.spawned[0].at(-1)).toBe('D:\\Rec\\CueDeck-2026-11-08-0905.mkv')
+    expect(h.spawned[0].at(-1)).toBe('D:\\Rec\\LeurCast-2026-11-08-0905.mkv')
     expect(h.c.get().state).toBe('starting')
     h.children[0].say(PROGRESS)
     expect(h.c.get()).toMatchObject({ state: 'recording', sizeKb: 2048 })
   })
   it('never overwrites an earlier recording', () => {
-    const h = make(); h.existing.add('D:\\Rec\\CueDeck-2026-11-08-0905.mkv'); h.c.start()
-    expect(h.spawned[0].at(-1)).toBe('D:\\Rec\\CueDeck-2026-11-08-0905-2.mkv')
+    const h = make(); h.existing.add('D:\\Rec\\LeurCast-2026-11-08-0905.mkv'); h.c.start()
+    expect(h.spawned[0].at(-1)).toBe('D:\\Rec\\LeurCast-2026-11-08-0905-2.mkv')
   })
   it('refuses to start, and says why, when ffmpeg is missing, the folder is unusable, or the disk is nearly full', () => {
     expect(() => make({ findFfmpeg: () => null }).c.start()).toThrow(/ffmpeg was not found/)
@@ -61,7 +61,7 @@ describe('record controller', () => {
     h.fire(); expect(h.children[0].killed).toEqual(['SIGTERM'])
     h.fire(); expect(h.children[0].killed).toEqual(['SIGTERM', 'SIGKILL'])
     h.children[0].die(255)
-    expect(h.c.get()).toMatchObject({ state: 'idle', file: 'D:\\Rec\\CueDeck-2026-11-08-0905.mkv' })
+    expect(h.c.get()).toMatchObject({ state: 'idle', file: 'D:\\Rec\\LeurCast-2026-11-08-0905.mkv' })
     expect(h.cap.stops).toBe(1)
   })
   it('a clean finish needs no forcing', () => {

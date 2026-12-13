@@ -99,14 +99,14 @@ describe('round 85: Windows Firewall', () => {
     expect(asList(null)).toEqual([])
   })
   it('says what is wrong in plain words', () => {
-    expect(firewallMessage({ supported: true, status: 'blocked', closed: ['Public'], networks: ['Public'], checkedAt: 0 })).toMatch(/blocks CueDeck on public networks/)
+    expect(firewallMessage({ supported: true, status: 'blocked', closed: ['Public'], networks: ['Public'], checkedAt: 0 })).toMatch(/blocks LeurCast on public networks/)
     expect(firewallMessage({ supported: true, status: 'ok', closed: [], networks: ['Private'], checkedAt: 0 })).toMatch(/lets phones reach/)
   })
   it('the scripts never paste the program path into a command line; a path with a quote stays one PowerShell string', () => {
     expect(CHECK_SCRIPT).toContain('$env:CUEDECK_EXE')
-    expect(psQuote("C:\\Users\\O'Neil\\CueDeck.exe")).toBe("'C:\\Users\\O''Neil\\CueDeck.exe'")
-    const fix = allowScript("C:\\Users\\O'Neil\\AppData\\Local\\Programs\\cuedeck\\CueDeck.exe")
-    expect(fix).toContain("$p = 'C:\\Users\\O''Neil\\AppData\\Local\\Programs\\cuedeck\\CueDeck.exe'")
+    expect(psQuote("C:\\Users\\O'Neil\\LeurCast.exe")).toBe("'C:\\Users\\O''Neil\\LeurCast.exe'")
+    const fix = allowScript("C:\\Users\\O'Neil\\AppData\\Local\\Programs\\cuedeck\\LeurCast.exe")
+    expect(fix).toContain("$p = 'C:\\Users\\O''Neil\\AppData\\Local\\Programs\\cuedeck\\LeurCast.exe'")
     expect(fix).toMatch(/Remove-NetFirewallRule[\s\S]*New-NetFirewallRule .*-Direction Inbound -Action Allow -Program \$p -Protocol TCP -Profile Any/)
     expect(elevateScript()).toMatch(/-Verb RunAs .*\$env:CUEDECK_FIX/)
   })
@@ -114,9 +114,9 @@ describe('round 85: Windows Firewall', () => {
     let t = 1000, runs = 0
     const answers = [JSON.stringify(raw({ rules: [{ action: 'Block', profile: 'Public', protocol: 'TCP', port: 'Any' }] })), JSON.stringify(raw({ rules: [{ action: 'Allow', profile: 'Any', protocol: 'TCP', port: 'Any' }] }))]
     let fixCode = 5
-    const fw = new Firewall({ exe: 'C:\\x\\CueDeck.exe', port: () => 8686, platform: 'win32', now: () => t, run: async (_script, env) => {
+    const fw = new Firewall({ exe: 'C:\\x\\LeurCast.exe', port: () => 8686, platform: 'win32', now: () => t, run: async (_script, env) => {
       if (env.CUEDECK_FIX) return { code: fixCode, out: '' }
-      expect(env.CUEDECK_EXE).toBe('C:\\x\\CueDeck.exe')
+      expect(env.CUEDECK_EXE).toBe('C:\\x\\LeurCast.exe')
       return { code: 0, out: answers[Math.min(runs++, 1)] }
     } })
     expect((await fw.check()).status).toBe('blocked')

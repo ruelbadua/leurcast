@@ -118,7 +118,7 @@ export function ScheduleTab() {
   const items = (pid: number) => (playlist?.id === pid ? playlist.items : [])
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-muted">Each action runs by itself at its time, on the days you pick (or one date), while CueDeck is open. It runs once a day, up to two minutes late if the computer was busy, and a message says what it did.</p>
+      <p className="text-xs text-muted">Each action runs by itself at its time, on the days you pick (or one date), while LeurCast is open. It runs once a day, up to two minutes late if the computer was busy, and a message says what it did.</p>
       {list.map((a) => {
         const at = nextRun(a, now)
         const doType = a.do.type

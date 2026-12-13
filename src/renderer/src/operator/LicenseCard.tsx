@@ -56,7 +56,7 @@ export function LicenseCard() {
   const [plan, setPlan] = useState<PaidPlan>('pro')
   const [support, setSupport] = useState(false)
   const makeRequest = async () => { try { const c = await window.api.license.requestCode(name.trim()); setRequest(c); copy(c, 'Request code') } catch (e) { setNotice((e as Error).message) } }
-  /** Opens CueDeck's website, where Pro and Studio licences are bought. */
+  /** Opens LeurCast's website, where Pro and Studio licences are bought. */
   const getLicence = async () => { try { await window.api.about.contact({ kind: 'site', site: 'buy' }) } catch { setNotice('Could not open cuedeck.badua.uk. Open it in your browser instead.') } }
   /** Opens the order e-mail with the plan, price and request code filled in (the code is made first if needed). */
   const order = async (via: MailVia) => {
@@ -68,7 +68,7 @@ export function LicenseCard() {
     } catch { setNotice(`Could not open ${via === 'gmail' ? 'Gmail' : 'a mail app'}. Send the request code to ${CONTACT_EMAIL} instead.`) }
   }
   const remove = async () => {
-    if (!(await confirmAsk(`Remove the ${l ? PLAN_NAMES[l.plan] : ''} licence from this computer? CueDeck goes back to Free here. You get a release code to send, so the licence can be used on another computer.`, { title: 'Remove licence', ok: 'Remove licence', danger: true }))) return
+    if (!(await confirmAsk(`Remove the ${l ? PLAN_NAMES[l.plan] : ''} licence from this computer? LeurCast goes back to Free here. You get a release code to send, so the licence can be used on another computer.`, { title: 'Remove licence', ok: 'Remove licence', danger: true }))) return
     try { const r = await window.api.license.remove(); useLicense.getState().set(r.state); setReleased(r.code ? { code: r.code, online: r.releasedOnline } : null) } catch (e) { setNotice((e as Error).message) }
   }
 
@@ -88,7 +88,7 @@ export function LicenseCard() {
         )}
       </div>
 
-      <Row label="Hardware ID" hint={`This computer's code. A licence is made for it; nothing personal is in it.${st.keyId ? ` Licences for this copy of CueDeck are signed with key ${st.keyId}.` : ''}`}>
+      <Row label="Hardware ID" hint={`This computer's code. A licence is made for it; nothing personal is in it.${st.keyId ? ` Licences for this copy of LeurCast are signed with key ${st.keyId}.` : ''}`}>
         <div className="flex items-center gap-1.5"><code className="rounded-sm bg-base px-2 py-1.5 font-mono text-sm text-ink" data-hardware-id data-key-id={st.keyId}>{st.device || '…'}</code>
           <button className={btn} disabled={!st.device} onClick={() => copy(st.device, 'Hardware ID')} aria-label="Copy the Hardware ID"><Copy size={14} aria-hidden /></button></div>
       </Row>
@@ -103,7 +103,7 @@ export function LicenseCard() {
         {st.online && (
           <div className="flex flex-col gap-1.5 rounded-lg border border-preview/50 bg-preview/5 p-3" data-license-online>
             <b className="text-sm text-ink">Have an activation key? Activate online</b>
-            <span>Type the key from your receipt. CueDeck sends only the key and this computer’s Hardware ID, and the licence arrives at once.</span>
+            <span>Type the key from your receipt. LeurCast sends only the key and this computer’s Hardware ID, and the licence arrives at once.</span>
             <div className="flex flex-wrap items-center gap-1.5">
               <input aria-label="Activation key" placeholder="CDKEY-XXXXX-XXXXX-XXXXX-XXXXX" maxLength={60} spellCheck={false} value={actKey} onChange={(e) => setActKey(e.target.value)} className={`${field} w-80 font-mono`} data-license-key
                 onKeyDown={(e) => { if (e.key === 'Enter' && isActivationKey(actKey)) void run(window.api.license.activateOnline(actKey), 'Licence activated') }} />
@@ -134,7 +134,7 @@ export function LicenseCard() {
                 </button>
               ))}
             </div>
-            <span>Order on <button className="font-semibold text-preview hover:underline" onClick={() => void getLicence()}>cuedeck.badua.uk</button>, or by e-mail: the e-mail has the plan and your request code filled in. Payment details come in the reply; your licence follows once paid. CueDeck itself does not need internet for this.</span>
+            <span>Order on <button className="font-semibold text-preview hover:underline" onClick={() => void getLicence()}>cuedeck.badua.uk</button>, or by e-mail: the e-mail has the plan and your request code filled in. Payment details come in the reply; your licence follows once paid. LeurCast itself does not need internet for this.</span>
             <div className="flex flex-wrap items-center gap-2">
               <button className={primaryBtn} onClick={() => void order('app')} data-license-order><Mail size={14} aria-hidden /> Order by e-mail</button>
               <button className={btn} onClick={() => void order('gmail')} data-license-order-gmail><Mail size={14} aria-hidden /> Order with Gmail</button>

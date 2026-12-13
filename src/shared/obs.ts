@@ -1,8 +1,8 @@
 /**
- * Round 59: OBS control, to match vMix. CueDeck talks to obs-websocket (built into OBS 28 and later: Tools › WebSocket Server
- * Settings, port 4455), protocol version 5: OBS says Hello (with a challenge when it has a password), CueDeck identifies, then sends
+ * Round 59: OBS control, to match vMix. LeurCast talks to obs-websocket (built into OBS 28 and later: Tools › WebSocket Server
+ * Settings, port 4455), protocol version 5: OBS says Hello (with a challenge when it has a password), LeurCast identifies, then sends
  * requests and reads the answers. With it the operator, the phone remote, macros and the Control API can switch scenes, use Studio
- * Mode's preview and transition, turn CueDeck's Browser source on or off in the current scene, add it to a scene, and start OBS's
+ * Mode's preview and transition, turn LeurCast's Browser source on or off in the current scene, add it to a scene, and start OBS's
  * stream and recording. Pure rules only (settings, messages, the sign-in hash, the status), so they can be tested without OBS.
  */
 
@@ -10,14 +10,14 @@ export interface ObsSettings {
   enabled: boolean
   host: string // the computer running OBS: 127.0.0.1 when it is this one
   port: number // obs-websocket's port (4455)
-  sourceName: string // the name of CueDeck's Browser source in OBS
+  sourceName: string // the name of LeurCast's Browser source in OBS
 }
-export const DEFAULT_OBS: ObsSettings = { enabled: false, host: '127.0.0.1', port: 4455, sourceName: 'CueDeck' }
+export const DEFAULT_OBS: ObsSettings = { enabled: false, host: '127.0.0.1', port: 4455, sourceName: 'LeurCast' }
 
 /** A host name or IPv4 address only: never a full address, so nothing else can be slipped into the connection. */
 export const isObsHost = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(v)
 export const isObsSourceName = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 60 && /^[\p{L}\p{N} ._()&#+-]+$/u.test(v)
-/** OBS scene names are free text; CueDeck accepts any printable name up to 120 characters. */
+/** OBS scene names are free text; LeurCast accepts any printable name up to 120 characters. */
 export const isObsSceneName = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 120 && !/[\u0000-\u001f\u007f]/.test(v)
 
 export function isObsSettings(x: unknown): x is ObsSettings {
@@ -31,16 +31,16 @@ export const obsUrl = (s: Pick<ObsSettings, 'host' | 'port'>): string => {
   return `ws://${s.host}:${s.port}`
 }
 
-// ---------------------------------------------------------------- what CueDeck can ask OBS to do
+// ---------------------------------------------------------------- what LeurCast can ask OBS to do
 
 export type ObsAction =
   | 'sourceToggle' | 'sourceOn' | 'sourceOff' | 'programScene' | 'previewScene' | 'transition'
   | 'startStreaming' | 'stopStreaming' | 'startRecording' | 'stopRecording'
 
 export const OBS_ACTIONS: { id: ObsAction; label: string; hint: string; stream?: boolean; scene?: boolean }[] = [
-  { id: 'sourceToggle', label: 'CueDeck source on/off', hint: 'Shows or hides CueDeck’s source in the scene on program (lyrics over the camera)' },
-  { id: 'sourceOn', label: 'CueDeck source on', hint: 'Shows CueDeck’s source in the scene on program' },
-  { id: 'sourceOff', label: 'CueDeck source off', hint: 'Hides CueDeck’s source in the scene on program' },
+  { id: 'sourceToggle', label: 'LeurCast source on/off', hint: 'Shows or hides LeurCast’s source in the scene on program (lyrics over the camera)' },
+  { id: 'sourceOn', label: 'LeurCast source on', hint: 'Shows LeurCast’s source in the scene on program' },
+  { id: 'sourceOff', label: 'LeurCast source off', hint: 'Hides LeurCast’s source in the scene on program' },
   { id: 'programScene', label: 'Switch scene', hint: 'Puts a scene on program', scene: true },
   { id: 'previewScene', label: 'Scene to preview', hint: 'Puts a scene in Studio Mode’s preview', scene: true },
   { id: 'transition', label: 'Transition', hint: 'Studio Mode: sends the preview to program with OBS’s transition' },
@@ -51,7 +51,7 @@ export const OBS_ACTIONS: { id: ObsAction; label: string; hint: string; stream?:
 ]
 export const isObsAction = (v: unknown): v is ObsAction => typeof v === 'string' && OBS_ACTIONS.some((a) => a.id === v)
 export const obsActionNeedsScene = (a: ObsAction): boolean => OBS_ACTIONS.find((x) => x.id === a)?.scene === true
-/** OBS's stream and recording follow the same switch as CueDeck's own stream ("Let the phone remote … start and stop"). */
+/** OBS's stream and recording follow the same switch as LeurCast's own stream ("Let the phone remote … start and stop"). */
 export const isObsStreamAction = (a: ObsAction): boolean => OBS_ACTIONS.find((x) => x.id === a)?.stream === true
 
 /** One action with its scene (for the scene actions). */
@@ -98,19 +98,19 @@ export function obsAuth(password: string, salt: string, challenge: string, sha25
 }
 
 /**
- * Round 60: the OBS event groups CueDeck listens to (obs-websocket 5's EventSubscription bits: Scenes 1<<2, Inputs 1<<3, Outputs 1<<6,
+ * Round 60: the OBS event groups LeurCast listens to (obs-websocket 5's EventSubscription bits: Scenes 1<<2, Inputs 1<<3, Outputs 1<<6,
  * SceneItems 1<<7, Ui 1<<10), so the buttons follow OBS at once instead of only when it is next read.
  */
 export const OBS_EVENT_SUBS = (1 << 2) | (1 << 3) | (1 << 6) | (1 << 7) | (1 << 10)
 
-/** The events that change what CueDeck shows about OBS; any of them makes CueDeck read OBS again straight away. */
+/** The events that change what LeurCast shows about OBS; any of them makes LeurCast read OBS again straight away. */
 export const OBS_WATCHED_EVENTS = new Set([
   'CurrentProgramSceneChanged', 'CurrentPreviewSceneChanged', 'SceneListChanged', 'SceneCreated', 'SceneRemoved', 'SceneNameChanged',
   'StudioModeStateChanged', 'StreamStateChanged', 'RecordStateChanged', 'SceneItemEnableStateChanged', 'SceneItemCreated', 'SceneItemRemoved',
   'InputCreated', 'InputRemoved', 'InputNameChanged'
 ])
 
-/** Reads an event message (op 5): its type, or null when it is not one CueDeck follows. */
+/** Reads an event message (op 5): its type, or null when it is not one LeurCast follows. */
 export function readObsEvent(d: Record<string, unknown>): string | null {
   return typeof d.eventType === 'string' && OBS_WATCHED_EVENTS.has(d.eventType) ? d.eventType : null
 }
@@ -120,10 +120,10 @@ export const identifyMessage = (auth?: string, eventSubscriptions = OBS_EVENT_SU
 export const requestMessage = (requestType: string, requestId: string, requestData?: Record<string, unknown>): string =>
   JSON.stringify({ op: OBS_OP.request, d: { requestType, requestId, ...(requestData ? { requestData } : {}) } })
 
-/** The request(s) for an action. `itemId` is CueDeck's scene item in the program scene (null when it is not in that scene). */
+/** The request(s) for an action. `itemId` is LeurCast's scene item in the program scene (null when it is not in that scene). */
 export function obsRequests(c: ObsCommand, ctx: { programScene: string | null; itemId: number | null; itemOn: boolean; studioMode: boolean }): { type: string; data?: Record<string, unknown> }[] {
   const item = (on: boolean) => {
-    if (!ctx.programScene || ctx.itemId === null) throw new Error('CueDeck is not in the scene on program. Use “Add CueDeck to this scene” in Phone, OBS and vMix.')
+    if (!ctx.programScene || ctx.itemId === null) throw new Error('LeurCast is not in the scene on program. Use “Add LeurCast to this scene” in Phone, OBS and vMix.')
     return [{ type: 'SetSceneItemEnabled', data: { sceneName: ctx.programScene, sceneItemId: ctx.itemId, sceneItemEnabled: on } }]
   }
   switch (c.action) {
@@ -155,8 +155,8 @@ export interface ObsStatus {
   studioMode: boolean
   streaming: boolean
   recording: boolean
-  item: { id: number; on: boolean } | null // CueDeck's source in the program scene
-  sourceExists: boolean // an input with CueDeck's name exists in OBS (in any scene)
+  item: { id: number; on: boolean } | null // LeurCast's source in the program scene
+  sourceExists: boolean // an input with LeurCast's name exists in OBS (in any scene)
 }
 
 /** OBS lists scenes bottom first; the operator reads them top first, as OBS shows them. */
@@ -185,7 +185,7 @@ export interface ObsState {
   studioMode: boolean
   streaming: boolean
   recording: boolean
-  inScene: boolean // CueDeck's source is in the scene on program
+  inScene: boolean // LeurCast's source is in the scene on program
   sourceOn: boolean // …and showing
   sourceExists: boolean
 }
@@ -213,7 +213,7 @@ export function obsError(e: unknown, closeCode?: number): string {
   return 'Could not reach OBS. Check the address and the port (OBS uses 4455).'
 }
 
-/** OBS's reason for a refused request, in plain words where CueDeck knows it. */
+/** OBS's reason for a refused request, in plain words where LeurCast knows it. */
 export function obsRequestError(type: string, status: { code?: unknown; comment?: unknown } | undefined): string {
   const code = Number(status?.code)
   const comment = typeof status?.comment === 'string' ? status.comment.slice(0, 200) : ''

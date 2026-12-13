@@ -190,7 +190,7 @@ export function cameraErrorMessage(name: string | undefined, label = ''): string
   const cam = label ? `“${label}”` : 'The camera'
   switch (name) {
     case 'NotAllowedError': case 'SecurityError':
-      return 'Camera access is blocked. On Windows, open Settings → Privacy & security → Camera and allow desktop apps to use the camera. On a Mac, allow CueDeck under System Settings → Privacy & Security → Camera.'
+      return 'Camera access is blocked. On Windows, open Settings → Privacy & security → Camera and allow desktop apps to use the camera. On a Mac, allow LeurCast under System Settings → Privacy & Security → Camera.'
     case 'NotFoundError': case 'DevicesNotFoundError':
       return `${cam} was not found. Check that it is plugged in, then choose it again.`
     case 'NotReadableError': case 'TrackStartError':

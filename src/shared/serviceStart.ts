@@ -1,6 +1,6 @@
 /**
  * Round 40: the service's start time. Each service (playlist) can have a "Starts at" time; on the service's date (or today, for a
- * service without a date) CueDeck starts the countdown by itself so it reaches zero exactly at the start, and starts the service
+ * service without a date) LeurCast starts the countdown by itself so it reaches zero exactly at the start, and starts the service
  * clock at that minute. The same numbers go to the phones, with the computer's clock, so every screen shows the same time.
  */
 import type { CountdownScreen } from './types'

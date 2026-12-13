@@ -106,7 +106,7 @@ describe('Round 78: PowerPoint emphasis, motion paths and several effects per ob
     expect(e[3].follow).toMatchObject({ dx: 25, dy: 10 })
     expect(tally).toEqual({ unsupported: 0, extra: 0, approximated: 0 })
   })
-  it('a curved path or an emphasis CueDeck has no match for is counted as approximated', () => {
+  it('a curved path or an emphasis LeurCast has no match for is counted as approximated', () => {
     const tally = { unsupported: 0, extra: 0, approximated: 0 }
     const e = parseTiming(parseXml(slide(
       click(effect('2', 'path', '0', '<p:animMotion path="M 0 0 C 0.1 0.2 0.3 0.4 0.5 0.5 E"/>')),

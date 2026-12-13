@@ -48,7 +48,7 @@ export const fontFileName = (family: string, weight: number, style: string, subs
   `${family.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50)}-${weight}${style === 'italic' ? 'i' : ''}-${subset}.${ext}`
 export const isFontFileName = (f: string): boolean => /^[a-z0-9-]{1,80}\.(woff2|woff|ttf|otf)$/.test(f)
 
-/** Round 64: the font file types CueDeck keeps (Google's are woff2; an operator's own file can be any of these). */
+/** Round 64: the font file types LeurCast keeps (Google's are woff2; an operator's own file can be any of these). */
 export type FontExt = 'woff2' | 'woff' | 'ttf' | 'otf'
 const FORMAT: Record<FontExt, string> = { woff2: 'woff2', woff: 'woff', ttf: 'truetype', otf: 'opentype' }
 const MIME: Record<FontExt, string> = { woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf' }

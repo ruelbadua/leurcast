@@ -1,5 +1,5 @@
 import {
-  addInputCall, buildVmixState, findCueDeckInput, isVmixStreamAction, parseVmixXml, renameInputCall, vmixCall, vmixError, vmixUrl,
+  addInputCall, buildVmixState, findLeurCastInput, isVmixStreamAction, parseVmixXml, renameInputCall, vmixCall, vmixError, vmixUrl,
   type VmixAction, type VmixCall, type VmixSettings, type VmixState, type VmixStatus
 } from '@shared/vmix'
 
@@ -7,9 +7,9 @@ export interface VmixDeps {
   settings(): VmixSettings
   /** The Web Controller password, when vMix has one (kept encrypted by the caller). */
   password(): string
-  /** CueDeck's browser-source page as the vMix computer can reach it, or null when the OBS / vMix pages are off. */
+  /** LeurCast's browser-source page as the vMix computer can reach it, or null when the OBS / vMix pages are off. */
   pageUrl(): string | null
-  /** Whether a phone or the Control API may start vMix's stream or recording (the same switch as CueDeck's own stream). */
+  /** Whether a phone or the Control API may start vMix's stream or recording (the same switch as LeurCast's own stream). */
   allowStream?(): boolean
   emit?(s: VmixState): void
   fetch?: typeof fetch
@@ -21,7 +21,7 @@ const TIMEOUT_MS = 3000
 const MAX_BYTES = 4_000_000
 
 /**
- * Round 58: CueDeck's link to vMix over vMix's Web API. While it is on, it reads vMix's status every 1.5 seconds (what is on program,
+ * Round 58: LeurCast's link to vMix over vMix's Web API. While it is on, it reads vMix's status every 1.5 seconds (what is on program,
  * preview and the overlays, and whether vMix is streaming or recording) and runs the functions the operator, the phone remote,
  * macros and the Control API ask for. Only plain GET requests to the address in settings, never redirected, answers size-limited.
  */
@@ -109,38 +109,38 @@ export class VmixLink {
   /** Runs an action in vMix. `remote` is true for phones and the Control API, which follow the stream switch for the stream and recording. */
   async run(action: VmixAction, remote = false): Promise<VmixState> {
     const s = this.d.settings()
-    if (!s.enabled) throw new Error('vMix is not turned on in CueDeck (Phone, OBS and vMix).')
-    if (remote && isVmixStreamAction(action) && this.d.allowStream?.() !== true) throw new Error('Starting vMix’s stream or recording from a phone is turned off in CueDeck → Phone, OBS and vMix.')
+    if (!s.enabled) throw new Error('vMix is not turned on in LeurCast (Phone, OBS and vMix).')
+    if (remote && isVmixStreamAction(action) && this.d.allowStream?.() !== true) throw new Error('Starting vMix’s stream or recording from a phone is turned off in LeurCast → Phone, OBS and vMix.')
     if (!this.status) await this.poll()
     if (!this.status) throw new Error(this.error ?? 'vMix is not connected.')
-    const input = findCueDeckInput(this.status, s.inputName, this.pageHint())
+    const input = findLeurCastInput(this.status, s.inputName, this.pageHint())
     await this.request(s, vmixCall(action, s, input?.key ?? null))
     this.d.log?.('info', `vMix: ${action}`)
     return this.refresh()
   }
 
   /**
-   * Adds CueDeck's page to vMix as a Browser input named after the settings (or renames the one already there). Needs the OBS / vMix
+   * Adds LeurCast's page to vMix as a Browser input named after the settings (or renames the one already there). Needs the OBS / vMix
    * pages turned on, so vMix has an address to open.
    */
   async addInput(): Promise<VmixState> {
     const s = this.d.settings()
     if (!s.enabled) throw new Error('Turn on vMix first.')
     const page = this.d.pageUrl()
-    if (!page) throw new Error('Turn on “Web pages for OBS, vMix and stage tablets” first: vMix shows CueDeck through that page.')
+    if (!page) throw new Error('Turn on “Web pages for OBS, vMix and stage tablets” first: vMix shows LeurCast through that page.')
     await this.poll()
     if (!this.status) throw new Error(this.error ?? 'vMix is not connected.')
-    if (findCueDeckInput(this.status, s.inputName, this.pageHint())) return this.state()
+    if (findLeurCastInput(this.status, s.inputName, this.pageHint())) return this.state()
     const before = new Set(this.status.inputs.map((i) => i.key))
     await this.request(s, addInputCall(page))
-    // vMix adds the input in a moment; find the new one and give it CueDeck's name.
+    // vMix adds the input in a moment; find the new one and give it LeurCast's name.
     for (let i = 0; i < 12; i++) {
       await new Promise((r) => setTimeout(r, 250))
       await this.poll()
       const added = this.status?.inputs.find((x) => !before.has(x.key))
       if (added) {
         await this.request(s, renameInputCall(added.key, s.inputName))
-        this.d.log?.('info', `vMix: added CueDeck as input ${added.number}`)
+        this.d.log?.('info', `vMix: added LeurCast as input ${added.number}`)
         return this.refresh()
       }
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /**
- * Round 65: a progress bar in the corner of the operator window while CueDeck makes a smaller copy of a large picture or video loop
+ * Round 65: a progress bar in the corner of the operator window while LeurCast makes a smaller copy of a large picture or video loop
  * for an exported countdown design (Round 64). It goes away by itself when the copy is done.
  */
 export function ShrinkProgress() {

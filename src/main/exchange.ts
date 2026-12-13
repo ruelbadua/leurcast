@@ -42,11 +42,11 @@ async function freePath(dir: string, base: string, ext: string): Promise<string>
 
 const today = (): string => new Date().toISOString().slice(0, 10)
 
-/** Every presentation and template, plus the pictures and videos they use, in one file another CueDeck can import. */
+/** Every presentation and template, plus the pictures and videos they use, in one file another LeurCast can import. */
 export async function exportPresentations(db: SqlDb, dirs: MediaDirs, win: BrowserWindow): Promise<TransferOutcome | null> {
   const r = await dialog.showSaveDialog(win, {
-    title: 'Export presentations', defaultPath: `CueDeck presentations ${today()}.shepbackup`,
-    filters: [{ name: 'CueDeck presentations', extensions: ['shepbackup'] }]
+    title: 'Export presentations', defaultPath: `LeurCast presentations ${today()}.shepbackup`,
+    filters: [{ name: 'LeurCast presentations', extensions: ['shepbackup'] }]
   })
   if (r.canceled || !r.filePath) return null
   const c = await collectBackup(db, dirs, ['presentations'], new Date(), undefined, { usedFiles: true })
@@ -57,7 +57,7 @@ export async function exportPresentations(db: SqlDb, dirs: MediaDirs, win: Brows
 
 /** Brings in the presentations from an export or a full backup. What is already here is never replaced or doubled. */
 export async function importPresentations(db: SqlDb, dirs: MediaDirs, win: BrowserWindow): Promise<{ added: number; existing: number; media: number; warnings: string[] } | null> {
-  const r = await dialog.showOpenDialog(win, { title: 'Import presentations', properties: ['openFile'], filters: [{ name: 'CueDeck presentations or backup', extensions: ['shepbackup'] }] })
+  const r = await dialog.showOpenDialog(win, { title: 'Import presentations', properties: ['openFile'], filters: [{ name: 'LeurCast presentations or backup', extensions: ['shepbackup'] }] })
   if (r.canceled || r.filePaths.length === 0) return null
   const p = await previewBackup(r.filePaths[0])
   if (!p.presentations) throw new Error('This file has no presentations in it.')
@@ -125,8 +125,8 @@ export function askingShrinker(win: BrowserWindow, ffmpeg: string | null): Shrin
     answer ??= dialog.showMessageBox(win, {
       type: 'question', buttons: ['Make a smaller copy', 'Leave it out'], defaultId: 0, cancelId: 1, title: 'Too large to travel',
       message: `The ${label} is ${Math.round(size / 1024 / 1024)} MB; up to ${Math.round(limit / 1024 / 1024)} MB can go in a countdown design file.`,
-      detail: kind === 'video' ? 'CueDeck can put a smaller copy in the file instead (MP4, up to 1920 wide, no sound). The original stays as it is. This can take a minute.'
-        : 'CueDeck can put a smaller copy in the file instead (JPEG, up to 3840 wide). The original stays as it is.'
+      detail: kind === 'video' ? 'LeurCast can put a smaller copy in the file instead (MP4, up to 1920 wide, no sound). The original stays as it is. This can take a minute.'
+        : 'LeurCast can put a smaller copy in the file instead (JPEG, up to 3840 wide). The original stays as it is.'
     }).then((r) => r.response === 0)
     if (!(await answer)) return null
     // Round 65: the operator window shows a progress bar while the copy is made (at most about five updates a second).
@@ -195,7 +195,7 @@ async function designExtras(db: SqlDb, dirs: MediaDirs, d: CustomCountdownDesign
     }
     if (why) notes.push(`${why}, so the other computer gets a gradient.`)
   }
-  // Round 63: fonts from CueDeck's font library (Google Fonts, open licences) go inside; fonts installed on this computer do not.
+  // Round 63: fonts from LeurCast's font library (Google Fonts, open licences) go inside; fonts installed on this computer do not.
   const installedOnly: string[] = []
   const carried: CdFileFont[] = []
   let size = 0
@@ -212,20 +212,20 @@ async function designExtras(db: SqlDb, dirs: MediaDirs, d: CustomCountdownDesign
   if (carried.length) extras.fonts = carried
   if (installedOnly.length) {
     const many = installedOnly.length > 1
-    notes.push(`The font${many ? 's' : ''} ${installedOnly.map((f) => `“${f}”`).join(', ')} ${many ? 'are' : 'is'} not in the file: only fonts CueDeck added from Google Fonts, and font files added in CueDeck with the tick that their licence allows sharing, travel, because a font installed on a computer may not be licensed for sharing. Install ${many ? 'them' : 'it'} on the other computer too.`)
+    notes.push(`The font${many ? 's' : ''} ${installedOnly.map((f) => `“${f}”`).join(', ')} ${many ? 'are' : 'is'} not in the file: only fonts LeurCast added from Google Fonts, and font files added in LeurCast with the tick that their licence allows sharing, travel, because a font installed on a computer may not be licensed for sharing. Install ${many ? 'them' : 'it'} on the other computer too.`)
   }
   return { extras, notes }
 }
 
 /**
- * Round 61: saves one countdown design as a file another CueDeck can import, with its background picture or video inside.
+ * Round 61: saves one countdown design as a file another LeurCast can import, with its background picture or video inside.
  * Returns where it went, and a note when something could not come along.
  */
 export async function exportCountdownDesign(db: SqlDb, dirs: MediaDirs, win: BrowserWindow, design: unknown, motionDesigns: readonly MotionDesign[] = [], fonts?: FontLibrary, shrink?: Shrinker): Promise<(TransferOutcome & { note?: string }) | null> {
   if (!isCustomDesign(design)) throw new Error('This design cannot be exported (it did not pass the checks).')
   const d = design as CustomCountdownDesign
   const { extras, notes } = await designExtras(db, dirs, d, motionDesigns, fonts, { media: CD_FILE_MAX_PICTURE, fonts: new Set(), shrink })
-  const r = await dialog.showSaveDialog(win, { title: 'Export countdown design', defaultPath: `${safeFileName(d.name) || 'Countdown'}.${CD_FILE_EXT}`, filters: [{ name: 'CueDeck countdown design', extensions: [CD_FILE_EXT] }] })
+  const r = await dialog.showSaveDialog(win, { title: 'Export countdown design', defaultPath: `${safeFileName(d.name) || 'Countdown'}.${CD_FILE_EXT}`, filters: [{ name: 'LeurCast countdown design', extensions: [CD_FILE_EXT] }] })
   if (r.canceled || !r.filePath) return null
   await fs.writeFile(r.filePath, packDesign(d, extras), 'utf8')
   return { count: 1, location: r.filePath, ...(notes.length ? { note: notes.join(' ') } : {}) }
@@ -249,7 +249,7 @@ export async function packCountdownDesigns(db: SqlDb, dirs: MediaDirs, designs: 
 
 export async function exportCountdownPack(db: SqlDb, dirs: MediaDirs, win: BrowserWindow, designs: readonly unknown[], motionDesigns: readonly MotionDesign[] = [], fonts?: FontLibrary, shrink?: Shrinker): Promise<(TransferOutcome & { note?: string }) | null> {
   const pack = await packCountdownDesigns(db, dirs, designs, motionDesigns, fonts, shrink)
-  const r = await dialog.showSaveDialog(win, { title: `Export ${pack.count} countdown designs`, defaultPath: `Countdown designs.${CD_FILE_EXT}`, filters: [{ name: 'CueDeck countdown designs', extensions: [CD_FILE_EXT] }] })
+  const r = await dialog.showSaveDialog(win, { title: `Export ${pack.count} countdown designs`, defaultPath: `Countdown designs.${CD_FILE_EXT}`, filters: [{ name: 'LeurCast countdown designs', extensions: [CD_FILE_EXT] }] })
   if (r.canceled || !r.filePath) return null
   await fs.writeFile(r.filePath, pack.text, 'utf8')
   return { count: pack.count, location: r.filePath, ...(pack.notes.length ? { note: pack.notes.join(' ') } : {}) }
@@ -259,7 +259,7 @@ export async function exportCountdownPack(db: SqlDb, dirs: MediaDirs, win: Brows
 export interface ImportedCountdown { design: CustomCountdownDesign; notes: string[]; motionDesign: MotionDesign | null }
 
 export async function importCountdownDesign(db: SqlDb, dirs: MediaDirs, win: BrowserWindow, convert?: Converter, fonts?: FontLibrary): Promise<ImportedCountdown[] | null> {
-  const r = await dialog.showOpenDialog(win, { title: 'Import countdown designs', properties: ['openFile'], filters: [{ name: 'CueDeck countdown design', extensions: [CD_FILE_EXT, 'json'] }] })
+  const r = await dialog.showOpenDialog(win, { title: 'Import countdown designs', properties: ['openFile'], filters: [{ name: 'LeurCast countdown design', extensions: [CD_FILE_EXT, 'json'] }] })
   if (r.canceled || r.filePaths.length === 0) return null
   return readCountdownFile(db, dirs, r.filePaths[0], convert, fonts)
 }
@@ -290,9 +290,9 @@ async function addCarried(db: SqlDb, part: CdFilePicture, how: (tmp: string) => 
  */
 export async function readCountdownFile(db: SqlDb, dirs: MediaDirs, path: string, convert?: Converter, fonts?: FontLibrary): Promise<ImportedCountdown[]> {
   const st = await fs.stat(path)
-  if (st.size > CD_PACK_MAX_BYTES) throw new Error('This file is too large to be a CueDeck countdown design.')
+  if (st.size > CD_PACK_MAX_BYTES) throw new Error('This file is too large to be a LeurCast countdown design.')
   const all = unpackFile(await fs.readFile(path, 'utf8'))
-  if (all.length === 1 && st.size > CD_FILE_MAX_BYTES) throw new Error('This file is too large to be a CueDeck countdown design.')
+  if (all.length === 1 && st.size > CD_FILE_MAX_BYTES) throw new Error('This file is too large to be a LeurCast countdown design.')
   const out: ImportedCountdown[] = []
   for (const { design, picture, notes, motionDesign, motionFile, fonts: faces } of all) {
     let md = motionDesign

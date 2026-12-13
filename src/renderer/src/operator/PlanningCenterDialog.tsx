@@ -95,15 +95,15 @@ export function PlanningCenterDialog() {
       <div className="flex flex-col gap-3 text-xs text-muted" data-pco-dialog>
         {status && editToken && (
           <div className="flex flex-col gap-2 rounded-sm border border-line p-3">
-            <p className="flex items-center gap-1.5 text-ink"><KeyRound size={14} aria-hidden /> Connect CueDeck to Planning Center (once)</p>
+            <p className="flex items-center gap-1.5 text-ink"><KeyRound size={14} aria-hidden /> Connect LeurCast to Planning Center (once)</p>
             <ol className="ml-4 list-decimal space-y-0.5">
               <li>Sign in at <b className="text-ink">api.planningcenteronline.com</b> with an account that can see your plans in Services.</li>
-              <li>Under <b className="text-ink">Personal Access Tokens</b>, choose New Personal Access Token and give it a name, such as CueDeck.</li>
+              <li>Under <b className="text-ink">Personal Access Tokens</b>, choose New Personal Access Token and give it a name, such as LeurCast.</li>
               <li>Copy its Application ID and Secret here.</li>
             </ol>
             <label className="flex flex-col gap-1">Application ID<input className={field} value={appId} onChange={(e) => setAppId(e.target.value)} autoComplete="off" spellCheck={false} data-pco-app /></label>
             <label className="flex flex-col gap-1">Secret<input className={field} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" spellCheck={false} data-pco-secret /></label>
-            <p>{status.canBeStored ? 'The token is kept encrypted on this computer. CueDeck only reads plans; it never changes anything in Planning Center.' : 'This computer cannot protect the token, so it is kept only until you close CueDeck.'}</p>
+            <p>{status.canBeStored ? 'The token is kept encrypted on this computer. LeurCast only reads plans; it never changes anything in Planning Center.' : 'This computer cannot protect the token, so it is kept only until you close LeurCast.'}</p>
             <div className="flex justify-end gap-2">
               {status.hasToken && <button className={btn} onClick={() => setEditToken(false)}>Keep the saved token</button>}
               <button className={btn} disabled={!appId.trim() || !secret.trim() || busy === 'token'} onClick={() => void saveToken()}>{busy === 'token' ? 'Checking…' : 'Connect'}</button>

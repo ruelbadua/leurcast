@@ -3,8 +3,8 @@ import { allowPermission, installPermissionHandlers, isTrustedOrigin, type Trust
 
 const trust: Trust = { devOrigin: 'http://localhost:5173', serverPort: 8686 }
 describe('who is trusted', () => {
-  it('CueDeck’s own windows and the local stream renderer, and nothing else', () => {
-    expect(isTrustedOrigin('file:///C:/Program%20Files/CueDeck/index.html', trust)).toBe(true)
+  it('LeurCast’s own windows and the local stream renderer, and nothing else', () => {
+    expect(isTrustedOrigin('file:///C:/Program%20Files/LeurCast/index.html', trust)).toBe(true)
     expect(isTrustedOrigin('http://localhost:5173/#/operator', trust)).toBe(true)
     expect(isTrustedOrigin('http://127.0.0.1:8686/output?key=abc', trust)).toBe(true)
     expect(isTrustedOrigin('http://127.0.0.1:9999/output', trust)).toBe(false) // another program's port

@@ -14,7 +14,7 @@ const DIR = join(__dirname, '..', 'resources', 'bibles')
 const ref = (s: string) => { const r = parseReference(s); if (!r.ok) throw new Error(r.error); return r.ref }
 const noNet = async () => { throw new Error('no network in this test') }
 
-describe('Bibles that come with CueDeck', () => {
+describe('Bibles that come with LeurCast', () => {
   const manifest = JSON.parse(readFileSync(join(DIR, 'manifest.json'), 'utf8'))
   it('lists the same Bibles as the catalogue, each with a checked file', () => {
     expect(isBundleManifest(manifest)).toBe(true)
@@ -58,7 +58,7 @@ describe('Bibles that come with CueDeck', () => {
     // KJV and ASV fall back to the download; the WEB has no download, so its error is shown.
     await expect(installCatalogBible(testDb(), 'asv', undefined, noNet as never, dir)).rejects.toThrow(/Could not reach the Bible download/)
     await expect(installCatalogBible(testDb(), 'web', undefined, noNet as never, dir)).rejects.toThrow()
-    await expect(installCatalogBible(testDb(), 'web', undefined, noNet as never)).rejects.toThrow(/comes only with CueDeck/)
+    await expect(installCatalogBible(testDb(), 'web', undefined, noNet as never)).rejects.toThrow(/comes only with LeurCast/)
     expect(isBundleManifest({ format: 'cuedeck/bundled-bibles', version: 1, bibles: [{ id: '../x', source: 'a', sha256: '0'.repeat(64), bytes: 5 }] })).toBe(false)
   })
 })

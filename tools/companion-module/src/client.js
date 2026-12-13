@@ -1,12 +1,12 @@
 /**
- * A connection to CueDeck's Control API WebSocket (ws://<computer>:<port>/api/v1/ws). It keeps itself connected: after a
- * dropped network, a restarted CueDeck or a sleeping laptop it tries again, quickly at first and then every 10 seconds.
+ * A connection to LeurCast's Control API WebSocket (ws://<computer>:<port>/api/v1/ws). It keeps itself connected: after a
+ * dropped network, a restarted LeurCast or a sleeping laptop it tries again, quickly at first and then every 10 seconds.
  * No Companion code in here, so it can be tested on its own (tests/round54-companion.test.ts).
  */
 
 /** @typedef {'connecting' | 'ok' | 'bad-key' | 'off' | 'disconnected'} ConnectionState */
 
-export class CueDeckClient {
+export class LeurCastClient {
 	/**
 	 * @param {{ host: string, port: number, key: string, onStatus: (status: any) => void, onState: (state: ConnectionState, detail?: string) => void, WebSocketImpl?: typeof WebSocket }} opts
 	 */
@@ -83,7 +83,7 @@ export class CueDeckClient {
 				p.resolve({ ok: false, error: 'disconnected' })
 			}
 			this.pending.clear()
-			// 4001: the key was changed or the API turned off in CueDeck. A refused upgrade (wrong key, API off) ends before opening.
+			// 4001: the key was changed or the API turned off in LeurCast. A refused upgrade (wrong key, API off) ends before opening.
 			if (code === 4001) {
 				this.opts.onState(/off/i.test(reason) ? 'off' : 'bad-key', reason)
 				this.retry(reason, 30_000)
@@ -91,7 +91,7 @@ export class CueDeckClient {
 			}
 			if (!opened) {
 				this.retry(
-					'CueDeck did not accept the connection: check the address, the port, the key, and that the Control API is on.',
+					'LeurCast did not accept the connection: check the address, the port, the key, and that the Control API is on.',
 				)
 				return
 			}
@@ -143,7 +143,7 @@ export class CueDeckClient {
 	}
 
 	/**
-	 * Sends a short address ("black/toggle", "macro/<id>") and waits for CueDeck's answer.
+	 * Sends a short address ("black/toggle", "macro/<id>") and waits for LeurCast's answer.
 	 * @param {string} path
 	 * @returns {Promise<{ ok: boolean, error?: string }>}
 	 */
@@ -162,12 +162,12 @@ export class CueDeckClient {
 	/** @private */
 	send(msg) {
 		const ws = this.ws
-		if (!ws || ws.readyState !== 1) return Promise.resolve({ ok: false, error: 'not connected to CueDeck' })
+		if (!ws || ws.readyState !== 1) return Promise.resolve({ ok: false, error: 'not connected to LeurCast' })
 		const id = String(this.nextId++)
 		return new Promise((resolve) => {
 			const timer = setTimeout(() => {
 				this.pending.delete(id)
-				resolve({ ok: false, error: 'CueDeck did not answer' })
+				resolve({ ok: false, error: 'LeurCast did not answer' })
 			}, 5000)
 			this.pending.set(id, { resolve, timer })
 			ws.send(JSON.stringify({ ...msg, id }))

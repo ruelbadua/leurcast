@@ -5,7 +5,7 @@ import {
 } from '../src/shared/countdownCustom'
 import { cleanScreenName, DEFAULT_SCREEN_NAMES, isScreenNames, screenName, screenTitle } from '../src/shared/screenNames'
 import {
-  addInputCall, buildVmixState, DEFAULT_VMIX, findCueDeckInput, isVmixHost, isVmixSettings, isVmixStreamAction, parseVmixXml, vmixCall, vmixError, vmixUrl,
+  addInputCall, buildVmixState, DEFAULT_VMIX, findLeurCastInput, isVmixHost, isVmixSettings, isVmixStreamAction, parseVmixXml, vmixCall, vmixError, vmixUrl,
   type VmixSettings
 } from '../src/shared/vmix'
 import { VmixLink } from '../src/main/vmix'
@@ -19,7 +19,7 @@ import { fullDesign, isRemoteDesign, DEFAULT_REMOTE_DESIGN } from '../src/shared
 const XML = `<vmix><version>27.0.0.49</version><edition>HD</edition>
 <inputs>
 <input key="aaaa-1111" number="1" type="Capture" title="Camera 1" state="Running">Camera 1</input>
-<input key="bbbb-2222" number="2" type="Browser" title="CueDeck" state="Running">CueDeck</input>
+<input key="bbbb-2222" number="2" type="Browser" title="LeurCast" state="Running">LeurCast</input>
 <input key="cccc-3333" number="3" type="Video" title="Intro &amp; walk-in.mp4" state="Paused">Intro</input>
 </inputs>
 <overlays><overlay number="1">2</overlay><overlay number="2" /><overlay number="3" /><overlay number="4" /></overlays>
@@ -139,8 +139,8 @@ describe('Round 58: vMix', () => {
     expect(st.recording).toBe(false)
     expect(parseVmixXml('<html>not vmix</html>')).toBeNull()
     expect(parseVmixXml(42)).toBeNull()
-    expect(findCueDeckInput(st, 'cuedeck')?.key).toBe('bbbb-2222')
-    expect(findCueDeckInput(st, 'Lyrics')).toBeNull()
+    expect(findLeurCastInput(st, 'leurcast')?.key).toBe('bbbb-2222')
+    expect(findLeurCastInput(st, 'Lyrics')).toBeNull()
   })
 
   it('builds the functions and addresses', () => {
@@ -149,7 +149,7 @@ describe('Round 58: vMix', () => {
     expect(vmixCall('overlayToggle', { ...ON, overlay: 2 }, 'k')).toEqual({ fn: 'OverlayInput2', params: { Input: 'k' } })
     expect(vmixCall('overlayOff', ON, null)).toEqual({ fn: 'OverlayInput1Out', params: {} })
     expect(vmixCall('cueDeckToProgram', ON, 'k')).toEqual({ fn: 'ActiveInput', params: { Input: 'k' } })
-    expect(() => vmixCall('cueDeckToPreview', ON, null)).toThrow(/Add CueDeck to vMix/)
+    expect(() => vmixCall('cueDeckToPreview', ON, null)).toThrow(/Add LeurCast to vMix/)
     expect(vmixUrl(ON)).toBe('http://127.0.0.1:8088/api/')
     expect(vmixUrl(ON, addInputCall('http://192.168.1.5:7878/output?key=ab&mode=x'))).toBe('http://127.0.0.1:8088/api/?Function=AddInput&Value=Browser%7Chttp%3A%2F%2F192.168.1.5%3A7878%2Foutput%3Fkey%3Dab%26mode%3Dx')
     expect(() => vmixUrl({ host: 'a/b', port: 1 })).toThrow()
@@ -160,7 +160,7 @@ describe('Round 58: vMix', () => {
   it('turns the status into what the buttons show', () => {
     const st = parseVmixXml(XML)
     const s = buildVmixState(ON, st, null)
-    expect(s).toMatchObject({ connected: true, input: { number: 2, title: 'CueDeck' }, overlayOn: true, onProgram: false, program: 'Camera 1', previewTitle: 'Intro & walk-in.mp4', streaming: true })
+    expect(s).toMatchObject({ connected: true, input: { number: 2, title: 'LeurCast' }, overlayOn: true, onProgram: false, program: 'Camera 1', previewTitle: 'Intro & walk-in.mp4', streaming: true })
     expect(buildVmixState({ ...ON, overlay: 2 }, st, null).overlayOn).toBe(false)
     expect(buildVmixState(DEFAULT_VMIX, st, null).enabled).toBe(false)
     expect(buildVmixState(ON, null, 'nope')).toMatchObject({ enabled: true, connected: false, error: 'nope' })
@@ -172,8 +172,8 @@ describe('Round 58: vMix', () => {
     expect(vmixError(new Error('The operation was aborted due to timeout'))).toMatch(/in time/)
   })
 
-  it('VmixLink polls, runs actions, adds CueDeck as an input and follows the stream switch', async () => {
-    let xml = XML.replace(/<input key="bbbb-2222"[^\n]*\n/, '') // CueDeck is not in vMix yet
+  it('VmixLink polls, runs actions, adds LeurCast as an input and follows the stream switch', async () => {
+    let xml = XML.replace(/<input key="bbbb-2222"[^\n]*\n/, '') // LeurCast is not in vMix yet
     const calls: string[] = []
     const auths: (string | null)[] = []
     const fetch = (async (u: string, o?: RequestInit) => {
@@ -193,11 +193,11 @@ describe('Round 58: vMix', () => {
     expect((await link.refresh()).connected).toBe(true)
     expect(auths[0]).toBe(`Basic ${Buffer.from('op:pw').toString('base64')}`)
     expect(link.state().input).toBeNull()
-    await expect(link.run('overlayToggle')).rejects.toThrow(/Add CueDeck/)
+    await expect(link.run('overlayToggle')).rejects.toThrow(/Add LeurCast/)
     const after = await link.addInput()
-    expect(after.input).toEqual({ number: 4, title: 'CueDeck' })
+    expect(after.input).toEqual({ number: 4, title: 'LeurCast' })
     expect(calls.some((c) => c.includes('Function=AddInput') && c.includes('Browser%7Chttp'))).toBe(true)
-    expect(calls.some((c) => c.includes('Function=SetInputName') && c.includes('Input=new-9') && c.includes('Value=CueDeck'))).toBe(true)
+    expect(calls.some((c) => c.includes('Function=SetInputName') && c.includes('Input=new-9') && c.includes('Value=LeurCast'))).toBe(true)
     await link.run('overlayToggle')
     expect(calls.at(-2)).toBe('?Function=OverlayInput1&Input=new-9')
     // Phones and the Control API follow the stream switch; the operator does not.

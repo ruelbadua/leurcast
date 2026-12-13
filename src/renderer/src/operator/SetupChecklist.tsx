@@ -73,7 +73,7 @@ export function SetupChecklist() {
   return (
     <Modal title="Before your first service" width={620}>
       <div className="flex flex-col gap-3" data-checklist>
-        <p className="text-sm text-muted">{ready} of {items.length} ready. Each line shows what CueDeck finds now; the button opens where it is set.</p>
+        <p className="text-sm text-muted">{ready} of {items.length} ready. Each line shows what LeurCast finds now; the button opens where it is set.</p>
         <ul className="flex flex-col gap-2">
           {items.map((i) => (
             <li key={i.id} data-check={i.id} data-state={i.state} className="flex items-center gap-3 rounded-xl border border-line bg-raised/40 p-3">

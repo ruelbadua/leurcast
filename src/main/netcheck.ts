@@ -39,7 +39,7 @@ export const systemPing: Ping = (ip) => new Promise((resolve) => {
  */
 export const pingAnswered = (out: string): boolean => /\bttl[=:]\s*\d+/i.test(out)
 
-/** Asks CueDeck's own server on its network address: any HTTP answer means it listens there. */
+/** Asks LeurCast's own server on its network address: any HTTP answer means it listens there. */
 export function selfTest(address: string, port: number, timeoutMs = 2000): Promise<boolean> {
   return new Promise((resolve) => {
     const req = http.get({ host: address, port, path: '/', timeout: timeoutMs }, (res) => { res.resume(); resolve(true) })

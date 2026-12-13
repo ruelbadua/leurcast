@@ -183,8 +183,8 @@ export const DEFAULT_SETTINGS: Settings = {
   outputHeight: 1080,
   watermark: { enabled: false, assetId: null, corner: 'bottom-right', sizePct: 12, opacity: 80, showOnStage: false },
   language: 'en',
-  appearance: 'night', // the CueDeck look (brand kit): App Night navy and Mist text
-  accentTheme: 'cuedeck', // Cue Blue with the brand gradient; every kind of icon in its own colour
+  appearance: 'night', // the LeurCast look (brand kit): App Night navy and Mist text
+  accentTheme: 'cuedeck', // Cast Blue with the brand gradient; every kind of icon in its own colour
   uiScale: 100,
   accentColor: '#19c98a',
   transitionMs: 400,

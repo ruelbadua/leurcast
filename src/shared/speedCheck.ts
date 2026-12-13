@@ -1,5 +1,5 @@
 /**
- * Round 68: the speed and quality check. It draws the heavy parts of CueDeck on this computer for a few seconds each, at the
+ * Round 68: the speed and quality check. It draws the heavy parts of LeurCast on this computer for a few seconds each, at the
  * audience screen's size, and measures how smoothly they run (frames a second, dropped video frames, stalls). Then it says,
  * in plain words, what this computer handles well and what to change, each with a button where a setting can help.
  */
@@ -91,7 +91,7 @@ export function speedAdvice(results: SpeedResult[], c: SpeedContext): SpeedAdvic
     const slowAny = results.some((r) => r.status === 'slow' || r.status === 'ok')
     if (slowAny) out.push({
       id: 'gpu', level: 'warn', title: c.gpuEnabled ? 'The graphics card is not helping' : 'The graphics card is switched off',
-      detail: c.gpuEnabled ? 'Everything is drawn by the processor. Update the graphics driver from the computer maker’s website, then run the check again.' : 'Turn it on (Use the graphics card, below) and restart CueDeck, then run the check again; it is usually much smoother.',
+      detail: c.gpuEnabled ? 'Everything is drawn by the processor. Update the graphics driver from the computer maker’s website, then run the check again.' : 'Turn it on (Use the graphics card, below) and restart LeurCast, then run the check again; it is usually much smoother.',
       ...(c.gpuEnabled ? {} : { action: { label: 'Use the graphics card', do: { kind: 'gpu', on: true } as SpeedAction } })
     })
   }
@@ -106,7 +106,7 @@ export function speedAdvice(results: SpeedResult[], c: SpeedContext): SpeedAdvic
   if (v && v.status === 'slow') out.push({ id: 'video', level: 'warn', title: 'Videos drop frames', detail: `${v.droppedPct ?? 0}% of the frames were skipped. Use MP4 (H.264) videos no bigger than the screen (1920 × 1080), which the graphics card plays easily. The button makes a 1080p H.264 copy of this video in its place (everything that uses it keeps working); then run the check again.`, ...smooth })
   else if (v && v.status === 'ok') out.push({ id: 'video', level: 'tip', title: 'Videos play, with a few dropped frames', detail: 'Fine for most videos. For the smoothest playback, use MP4 (H.264) at 1920 × 1080 or smaller.' })
   // Round 84: the development version (npm run dev) checks every change as it runs and is much slower than the installed app.
-  if (c.devMode) out.unshift({ id: 'dev', level: 'warn', title: 'This is the development version (npm run dev)', detail: 'It runs slower than the installed CueDeck, so videos and animations stutter more here. Use the installed app (or npm run build and the built app) for services, and run the check there.' })
+  if (c.devMode) out.unshift({ id: 'dev', level: 'warn', title: 'This is the development version (npm run dev)', detail: 'It runs slower than the installed LeurCast, so videos and animations stutter more here. Use the installed app (or npm run build and the built app) for services, and run the check there.' })
   if (!out.some((a) => a.level !== 'good') && overall(results) === 'good') out.push({ id: 'all', level: 'good', title: 'This computer handles everything smoothly', detail: 'Best quality suits it: every preview can play, and every design runs at full quality.' })
   return out
 }

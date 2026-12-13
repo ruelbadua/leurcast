@@ -5,7 +5,7 @@ import { log } from './log'
 
 /**
  * Automatic updates from GitHub Releases (electron-updater). A newer release is downloaded in the background and installed when
- * CueDeck closes, so the app never restarts by itself during a service. Only the installed app can update (not while developing).
+ * LeurCast closes, so the app never restarts by itself during a service. Only the installed app can update (not while developing).
  * Releases come from the repository in Settings, or else the official one (UPDATE_REPO: ruelbadua/cuedeck-releases).
  */
 export class Updater {
@@ -73,11 +73,11 @@ export class Updater {
     return this.state
   }
 
-  /** Closes CueDeck, installs the downloaded version and opens it again. */
+  /** Closes LeurCast, installs the downloaded version and opens it again. */
   install(): void {
     if (this.state.status !== 'ready') throw new Error('No update has been downloaded yet.')
     log('info', `Installing update ${this.state.version}`)
-    this.beforeInstall() // the restart was already agreed: no 'Quit CueDeck?' question
+    this.beforeInstall() // the restart was already agreed: no 'Quit LeurCast?' question
     setImmediate(() => autoUpdater.quitAndInstall(false, true))
   }
 

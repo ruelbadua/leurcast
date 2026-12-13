@@ -28,7 +28,7 @@ export const useCan = (f: Feature): boolean => useLicense((s) => !s.loaded || ca
 export async function requireFeature(f: Feature): Promise<boolean> {
   const { state, loaded } = useLicense.getState()
   if (!loaded || can(state, f)) return true
-  const tier = FEATURES[f].tier === 'studio' ? 'CueDeck Studio' : 'CueDeck Pro'
+  const tier = FEATURES[f].tier === 'studio' ? 'LeurCast Studio' : 'LeurCast Pro'
   if (await confirmAsk(`${FEATURES[f].what}\n\n${needsMessage(f)}`, { title: `${FEATURES[f].label}: ${tier}`, ok: 'See licence options', cancel: 'Not now' })) openSettingsAt('license', 'licence')
   return false
 }

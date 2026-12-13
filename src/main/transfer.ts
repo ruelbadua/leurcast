@@ -36,7 +36,7 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
   const r = await dialog.showOpenDialog(win, {
     title: 'Import songs', properties: ['openFile', 'multiSelections'],
     filters: [
-      { name: 'Song files (OpenLyrics, CueDeck, plain text, SongSelect, .pro6 and .pro song files)', extensions: ['xml', 'json', 'txt', 'usr', 'pro6', 'pro'] },
+      { name: 'Song files (OpenLyrics, LeurCast, plain text, SongSelect, .pro6 and .pro song files)', extensions: ['xml', 'json', 'txt', 'usr', 'pro6', 'pro'] },
       { name: 'All files', extensions: ['*'] }
     ]
   })
@@ -104,8 +104,8 @@ export async function exportSongFiles(
   }
   if (format === 'native') {
     const r = await dialog.showSaveDialog(win, {
-      title: 'Export songs', defaultPath: songs.length === 1 ? `${safeFileName(songs[0].title)}.songs.json` : 'CueDeck songs.json',
-      filters: [{ name: 'CueDeck songs', extensions: ['json'] }]
+      title: 'Export songs', defaultPath: songs.length === 1 ? `${safeFileName(songs[0].title)}.songs.json` : 'LeurCast songs.json',
+      filters: [{ name: 'LeurCast songs', extensions: ['json'] }]
     })
     if (r.canceled || !r.filePath) return null
     await fs.writeFile(r.filePath, exportSongsNative(songs), 'utf8')
@@ -129,7 +129,7 @@ export async function exportPlaylistFile(db: SqlDb, win: BrowserWindow, id: numb
   const { meta, items, skipped } = playlistForExport(db, id)
   const r = await dialog.showSaveDialog(win, {
     title: 'Export playlist', defaultPath: `${safeFileName(meta.name)}.playlist.json`,
-    filters: [{ name: 'CueDeck playlist', extensions: ['json'] }]
+    filters: [{ name: 'LeurCast playlist', extensions: ['json'] }]
   })
   if (r.canceled || !r.filePath) return null
   await fs.writeFile(r.filePath, exportPlaylistNative(meta, items), 'utf8')
@@ -137,7 +137,7 @@ export async function exportPlaylistFile(db: SqlDb, win: BrowserWindow, id: numb
 }
 
 export async function previewPlaylistFile(db: SqlDb, win: BrowserWindow): Promise<PlaylistImportPreview | null> {
-  const r = await dialog.showOpenDialog(win, { title: 'Import playlist', properties: ['openFile'], filters: [{ name: 'CueDeck playlist', extensions: ['json'] }] })
+  const r = await dialog.showOpenDialog(win, { title: 'Import playlist', properties: ['openFile'], filters: [{ name: 'LeurCast playlist', extensions: ['json'] }] })
   if (r.canceled || r.filePaths.length === 0) return null
   return previewPlaylistImport(db, parsePlaylistNative(await readLimited(r.filePaths[0])))
 }

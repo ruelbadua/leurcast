@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Round 56: CueDeck's online licence server. It replaces the manual "send me your request code" step: a buyer types the activation
- * key from their receipt in CueDeck (Settings › Licence › Activate online), and the server signs a licence for that computer at
+ * Round 56: LeurCast's online licence server. It replaces the manual "send me your request code" step: a buyer types the activation
+ * key from their receipt in LeurCast (Settings › Licence › Activate online), and the server signs a licence for that computer at
  * once, within the purchase's seats. A computer can also give its seat back online, to move the licence to another one.
  *
  * No dependencies (Node 22+). It uses the same signing key and ledger as tools/license.mjs and the Licence Maker
@@ -102,5 +102,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const port = Number(arg('port', process.env.PORT ?? 8787))
   const host = arg('host', '127.0.0.1')
   const handler = licenseServer({ dir: process.env.CUEDECK_LICENSE_DIR || DEFAULT_DIR, adminToken: process.env.CUEDECK_ADMIN_TOKEN ?? '', trustProxy: process.argv.includes('--trust-proxy') })
-  createServer((q, r) => void handler(q, r)).listen(port, host, () => console.log(`CueDeck licence server on http://${host}:${port}`))
+  createServer((q, r) => void handler(q, r)).listen(port, host, () => console.log(`LeurCast licence server on http://${host}:${port}`))
 }

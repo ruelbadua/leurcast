@@ -5,12 +5,12 @@
  */
 export interface UpdateSettings {
   auto: boolean // check by itself (at start and every few hours) and download in the background
-  repo: string // "owner/name" on GitHub; '' = the official CueDeck releases (UPDATE_REPO)
+  repo: string // "owner/name" on GitHub; '' = the official LeurCast releases (UPDATE_REPO)
   prerelease: boolean // also take test (pre-release) versions
 }
 export const DEFAULT_UPDATES: UpdateSettings = { auto: true, repo: '', prerelease: false }
 
-/** Round 46: where CueDeck's releases are published. Checks, downloads and version detection all read this repository's GitHub Releases. */
+/** Round 46: where LeurCast's releases are published. Checks, downloads and version detection all read this repository's GitHub Releases. */
 export const UPDATE_REPO = 'ruelbadua/cuedeck-releases'
 /** The repository updates come from: the one set in Settings, or else the official releases. */
 export const updateSource = (s: Pick<UpdateSettings, 'repo'> | null | undefined): string => (s?.repo || UPDATE_REPO)
@@ -69,7 +69,7 @@ export function describeUpdate(s: UpdateState): string {
     case 'none': return `You have the newest version (${s.current}).`
     case 'available': return `Version ${s.version} is available.`
     case 'downloading': return `Downloading version ${s.version}… ${Math.round(s.percent)}%`
-    case 'ready': return `Version ${s.version} is ready. It installs when you close CueDeck, or restart now.`
+    case 'ready': return `Version ${s.version} is ready. It installs when you close LeurCast, or restart now.`
     case 'error': return `Could not check for updates: ${s.error ?? 'unknown error'}`
   }
 }

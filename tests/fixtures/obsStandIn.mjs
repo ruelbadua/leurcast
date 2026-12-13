@@ -1,5 +1,5 @@
 // A stand-in for OBS's WebSocket server (obs-websocket 5), for tests: Hello with an optional password challenge, Identify, and
-// the requests CueDeck sends, kept in memory. It follows obs-websocket's documented protocol; it is not OBS.
+// the requests LeurCast sends, kept in memory. It follows obs-websocket's documented protocol; it is not OBS.
 import { createServer } from 'node:http'
 import { createHash, randomBytes } from 'node:crypto'
 

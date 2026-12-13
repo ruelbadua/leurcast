@@ -1,12 +1,12 @@
 /**
- * Round 90: the stream is drawn in a helper process (CueDeck started again with CAPTURE_FLAG), not in CueDeck's main process.
+ * Round 90: the stream is drawn in a helper process (LeurCast started again with CAPTURE_FLAG), not in LeurCast's main process.
  * The helper hands each picture straight to the video encoder over a local port, so the 30-plus pictures a second (over 100 MB/s)
- * never pass through the process that also feeds the audience and stage screens their videos. CueDeck and the helper talk over
+ * never pass through the process that also feeds the audience and stage screens their videos. LeurCast and the helper talk over
  * one more local connection, in small messages: a type byte, the length (4 bytes, little-endian) and the content.
  *
  * From the helper: 'H' hello (the one-time token), 'R' ready (the port the encoder reads pictures from, 2 bytes),
  * 'F' pictures drawn so far (4 bytes), 'A' sound (32-bit float stereo samples).
- * From CueDeck: 'U' the page to draw (its address), 'r' draw again now.
+ * From LeurCast: 'U' the page to draw (its address), 'r' draw again now.
  */
 export const CAPTURE_FLAG = '--cuedeck-capture'
 

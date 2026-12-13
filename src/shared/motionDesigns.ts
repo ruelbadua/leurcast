@@ -1,7 +1,7 @@
 import type { MotionEffect } from './motionLoops'
 
 /**
- * Round 44: every kind of motion loop CueDeck can put behind slides, countdowns, playlists and presentations, under one id:
+ * Round 44: every kind of motion loop LeurCast can put behind slides, countdowns, playlists and presentations, under one id:
  *   <name>        a built-in loop drawn from layers (shared/motionLoops)
  *   svg-<name>    a built-in motion design: an animated SVG shipped in resources/motion (scripts/build-motion-designs.mjs)
  *   a-<assetId>   a motion loop the operator imported into the media library (SVG, GIF, or a background video)

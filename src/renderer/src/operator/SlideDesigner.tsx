@@ -161,7 +161,7 @@ export function SlideDesigner() {
         </div>
         <SlideCanvas pres={pres} slide={slide} selectedElementId={selectedElementId} readOnly={ro} onSelect={P.selectElement} onPatch={(id, p) => P.patchElement(slide.id, id, p)}
           onDelete={(id) => P.deleteElement(slide.id, id)} onDuplicate={(id) => P.duplicateElement(slide.id, id)} />
-        <p className="text-xs text-muted">Drag an object to move it, or pick it and use the arrow keys (Shift: further, Alt: resize). Drag its blue corner to resize. Delete removes it, Ctrl+D copies it. Objects at the bottom of the list are in front.</p>
+        <p className="text-xs text-muted">Drag an object to move it, or pick it and use the arrow keys (Shift: further, Alt: resize). Drag any of its eight handles to resize it (Shift keeps the proportions, Alt resizes around the middle). Delete removes it, Ctrl+D copies it. Objects at the bottom of the list are in front.</p>
       </main>
 
       {/* right: inspector */}

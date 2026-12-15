@@ -29,7 +29,7 @@ type Tab = 'style' | 'motion' | 'notes' | 'song'
  * saved as it is made, Undo takes it back, and "Applies to" chooses between this slide and the whole song.
  */
 export function SongStudio() {
-  const { song, editSong, editSlideText, patchAllSongSlides, addSongSlide, dupSlide, delSlide, undoSong, redoSong, canUndo, canRedo, settings, setDialog, applyThemeToSong, selectedId, select } = useOperator()
+  const { song, editSong, editSlideText, applySlideBackground, patchAllSongSlides, addSongSlide, dupSlide, delSlide, undoSong, redoSong, canUndo, canRedo, settings, setDialog, applyThemeToSong, selectedId, select } = useOperator()
   const [chart, setChart] = useState(false)
   const themes = useThemes((s) => s.themes)
   useEffect(() => { void useThemes.getState().load() }, [])
@@ -189,7 +189,11 @@ export function SongStudio() {
                 {bgOpen && (
                   <div className="rounded-xl border border-line bg-panel p-3">
                     <SlideBackgroundControl value={{ background: slide.background, media: slide.media }} inheritedColor={song.background} parentName="song"
-                      onChange={(p) => editSlideText(slide.id, p as never)} />
+                      onChange={(p) => editSlideText(slide.id, p as never)}
+                      onApply={[
+                        { label: 'Use for all slides in this section', run: () => applySlideBackground(slide.id, 'section') },
+                        { label: 'Use for every slide in the song', run: () => applySlideBackground(slide.id, 'song') }
+                      ]} />
                   </div>
                 )}
               </>

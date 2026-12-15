@@ -2,8 +2,8 @@ import { ArrangementBar } from './ArrangementBar'
 import { openSettingsAt } from './SettingsDialog'
 import { useServiceMode } from './serviceMode'
 import { ChordChartDialog } from './ChordChartDialog'
-import { useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Copy, Film, GitMerge, ListPlus, Music2, Printer, RotateCcw, Scissors, Trash2, Maximize2, Pencil } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Check, Copy, ImageIcon, Film, GitMerge, ListPlus, Music2, Printer, RotateCcw, Scissors, Trash2, Maximize2, Pencil } from 'lucide-react'
 import { LINES_PER_SLIDE, currentLinesPerSlide, parseLyrics, SECTION_KINDS, songToText } from '@shared/lyrics'
 import { resolveFormat } from '@shared/format'
 import { hasAnyChords, stripChords } from '@shared/chords'
@@ -20,6 +20,8 @@ import { Modal } from './Panels'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 import { BgColorInput } from './BgColorInput'
+import { askBackground } from './bulkBackground'
+import { nextPicks } from './SlideCollection'
 
 const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
@@ -69,7 +71,7 @@ export function SongBody() {
       {!trash && <ArrangementBar song={song} />}
       <div className="flex items-center gap-3 border-b border-line pb-2">
         <h3 className="text-sm font-semibold text-ink">Slides</h3>
-        <span className="text-xs text-muted">Double-click to go live · the pencil opens the slide in the song editor</span>
+        <span className="text-xs text-muted">Double-click to go live · the pencil opens the slide in the song editor · drag to reorder</span>
         {!trash && !service && <LinesPerSlide />}
       </div>
       <SlideSections />
@@ -104,26 +106,79 @@ function LinesPerSlide() {
 }
 
 function SlideSections() {
-  const { song, selectedId, select, goLive, live, settings, delSlide, setDialog, trash: inTrash } = useOperator()
+  const { song, selectedId, select, goLive, live, settings, delSlide, setDialog, trash: inTrash, patchSongSlides, placeSongSlides, showInfo } = useOperator()
   const service = useServiceMode()
   const trash = inTrash || service // Service mode: no edit or delete buttons on the slides
+  // Round 101: Ctrl+Click (or Cmd+Click) picks several slides, Shift+Click a range, as in Presentations; a plain click clears them.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const [anchor, setAnchor] = useState<string | null>(null)
+  const [drag, setDrag] = useState<string[] | null>(null)
+  const [over, setOver] = useState<{ sec: string; before: string | null } | null>(null)
+  const songId = song?.id
+  useEffect(() => { setPicked(new Set()); setAnchor(null) }, [songId])
+  const order = useMemo(() => (song ? song.sections.flatMap((sec) => sec.slides.map((x) => x.id)) : []), [song])
+  useEffect(() => { setPicked((p) => (p.size && [...p].some((id) => !order.includes(id)) ? new Set([...p].filter((id) => order.includes(id))) : p)) }, [order])
   if (!song) return null
   const { outputWidth: w, outputHeight: h } = settings
+  const click = (id: string, e: React.MouseEvent) => {
+    const mods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }
+    // The first Ctrl+Click keeps the slide that was already selected, so two slides are picked (as in a file list).
+    const base = mods.ctrl && picked.size === 0 && selectedId && selectedId !== id && order.includes(selectedId) ? new Set([selectedId]) : picked
+    setPicked(mods.ctrl || mods.shift ? nextPicks(base, order, anchor ?? selectedId, id, mods) : new Set())
+    if (!mods.shift) setAnchor(id)
+    select(id)
+  }
+  const targets = picked.size > 0 ? order.filter((id) => picked.has(id)) : selectedId && order.includes(selectedId) ? [selectedId] : []
+  const background = async (all = false) => {
+    const ids = all ? order : targets
+    const n = ids.length
+    const m = await askBackground({ title: all ? `Background for all ${n} slides` : `Background for ${n} slide${n === 1 ? '' : 's'}`, what: `${all ? 'Every slide of this song' : 'The picked slides'} show${all ? 's' : ''} this background (picture, video or motion loop). Remove background puts them back on the song’s own background.` })
+    if (m === undefined) return
+    patchSongSlides(ids, { media: m })
+    showInfo(m ? `Background set on ${n} slide${n === 1 ? '' : 's'}` : `${n} slide${n === 1 ? '' : 's'} back on the song’s background`)
+  }
+  const endDrag = () => { setDrag(null); setOver(null) }
+  const drop = (sec: string, before: string | null) => { if (drag) placeSongSlides(drag, sec, before); endDrag() }
+  const marker = 'shadow-[inset_3px_0_0_0_rgb(var(--accent-rgb))]'
   return (
-    <div>
+    <div onKeyDown={(e) => { if (e.key === 'Escape' && picked.size) { e.stopPropagation(); setPicked(new Set()) } }}>
+      {!trash && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted" data-song-picks>
+          <span>{picked.size > 1 ? <><b className="text-ink">{picked.size} slides</b> picked</> : 'Ctrl+Click to pick several slides · drag a slide to move it'}</span>
+          <button className={btn} disabled={targets.length === 0} data-song-bulk-bg onClick={() => void background()} title="One background for the picked slides (Ctrl+Click or Shift+Click to pick), or the selected one"><ImageIcon size={14} /> Background…</button>
+          <button className={btn} disabled={order.length === 0} data-song-all-bg onClick={() => void background(true)} title="One background for every slide of this song"><ImageIcon size={14} /> All slides…</button>
+          {picked.size > 0 && <button className={btn} onClick={() => setPicked(new Set())}>Clear</button>}
+        </div>
+      )}
       {song.sections.map((sec) => (
         <div key={sec.id} className="mb-4">
           <h3 className="mb-2 text-sm font-semibold">{sec.label} <span className="text-xs font-normal text-muted">{sec.slides.length} slide{sec.slides.length === 1 ? '' : 's'}</span></h3>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
-            {sec.slides.map((sl) => {
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3" data-song-section={sec.id}
+            onDragOver={(e) => { if (!drag || e.target !== e.currentTarget) return; e.preventDefault(); if (over?.sec !== sec.id || over.before !== null) setOver({ sec: sec.id, before: null }) }}
+            onDrop={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); drop(sec.id, null) }}>
+            {sec.slides.map((sl, i) => {
               const isLive = live.current?.id === sl.id
+              const on = picked.has(sl.id)
+              const nextId = sec.slides[i + 1]?.id ?? null
+              const mark = drag && over?.sec === sec.id && over.before === sl.id ? marker : ''
               return (
-                <li key={sl.id} className="group relative">
-                  <button onClick={() => select(sl.id)} onDoubleClick={() => { select(sl.id); goLive() }} aria-pressed={sl.id === selectedId}
-                    className={`block w-full rounded-sm border-2 text-left ${isLive ? 'border-live' : sl.id === selectedId ? 'border-preview' : 'border-line hover:border-muted'}`}>
+                <li key={sl.id} className={`group relative rounded-sm ${mark} ${drag?.includes(sl.id) ? 'opacity-40' : ''}`} data-song-slide={sl.id}
+                  draggable={!trash}
+                  onDragStart={(e) => { const ids = on && picked.size > 1 ? order.filter((id) => picked.has(id)) : [sl.id]; setDrag(ids); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ids.join(',')) }}
+                  onDragOver={(e) => {
+                    if (!drag) return
+                    e.preventDefault(); e.dataTransfer.dropEffect = 'move'
+                    const r = e.currentTarget.getBoundingClientRect()
+                    const before = e.clientX > r.left + r.width / 2 ? nextId : sl.id // the right half of a card drops after it
+                    if (over?.sec !== sec.id || over.before !== before) setOver({ sec: sec.id, before })
+                  }}
+                  onDrop={(e) => { e.preventDefault(); e.stopPropagation(); drop(sec.id, over?.sec === sec.id ? over.before : sl.id) }}
+                  onDragEnd={endDrag}>
+                  <button onClick={(e) => click(sl.id, e)} onDoubleClick={() => { select(sl.id); goLive() }} aria-pressed={sl.id === selectedId} aria-selected={on}
+                    className={`block w-full rounded-sm border-2 text-left ${isLive ? 'border-live' : sl.id === selectedId ? 'border-preview' : on ? 'border-preview/70' : 'border-line hover:border-muted'} ${on ? 'ring-2 ring-preview/60' : ''}`}>
                     <Stage w={w} h={h}><SlideFrame text={stripChords(sl.body)} background={sl.background ?? song.background} format={resolveFormat(song.format, sl.format)} media={resolveMedia(sl.media, song.backgroundMedia)} w={w} h={h} alt={settings.secondLanguage.show && sl.alt ? stripChords(sl.alt) : undefined} altStyle={settings.secondLanguage} /></Stage>
                     <div className="flex items-center justify-between bg-panel px-2 py-1 text-xs">
-                      <span className="flex min-w-0 items-center gap-1 truncate text-muted">{sec.label}
+                      <span className="flex min-w-0 items-center gap-1 truncate text-muted">{on && <Check size={12} aria-label="Picked" className="text-preview" />}{sec.label}
                         {sl.media && sl.media !== 'none' && <span title="This slide has its own image or video" aria-label="Own image or video"><Film size={12} aria-hidden /></span>}
                         {sl.background && <span className="inline-block h-2.5 w-2.5 rounded-xs border border-line" style={{ background: sl.background }} title="This slide has its own color" />}
                       </span>
@@ -143,6 +198,9 @@ function SlideSections() {
                 </li>
               )
             })}
+            {drag && <li aria-hidden className={`min-h-16 rounded-sm border-2 border-dashed ${over?.sec === sec.id && over.before === null ? 'border-preview' : 'border-line'}`}
+              onDragOver={(e) => { e.preventDefault(); if (over?.sec !== sec.id || over.before !== null) setOver({ sec: sec.id, before: null }) }}
+              onDrop={(e) => { e.preventDefault(); e.stopPropagation(); drop(sec.id, null) }} />}
           </ul>
         </div>
       ))}
@@ -150,13 +208,13 @@ function SlideSections() {
   )
 }
 
-
 /**
  * The song's own details, in the song editor's Song tab: colour, copyright, licence and language, key and chords, background and
  * theme, and the text format of every slide. (Before, these sat on the song page as well: now there is one editor.)
  */
 export function SongDetailsPanel() {
-  const { song, editSong, applyThemeToSong, transposeSong, convertSongChords, setDialog } = useOperator()
+  const { song, editSong, applyThemeToSong, transposeSong, convertSongChords, setDialog, patchAllSongSlides } = useOperator()
+  const own = song ? song.sections.reduce((n, sec) => n + sec.slides.filter((x) => x.media !== null && x.media !== undefined).length, 0) : 0
   const themes = useThemes((s) => s.themes)
   const [themeId, setThemeId] = useState('')
   if (!song) return null
@@ -202,6 +260,7 @@ export function SongDetailsPanel() {
         <summary className="cursor-pointer">Background image or video, and theme</summary>
         <div className="mt-2 flex flex-col gap-4">
           <BackgroundPicker value={song.backgroundMedia} onChange={(m) => editSong({ backgroundMedia: m })} />
+          {own > 0 && <p data-own-bg className="rounded-md border border-line bg-base p-2">{own} slide{own === 1 ? ' has its' : 's have their'} own background, so {own === 1 ? 'it does' : 'they do'} not show the song’s. <button className="underline text-ink" onClick={() => patchAllSongSlides({ media: null })}>Use the song’s background on every slide</button></p>}
           <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-1">Apply a theme to this song
               <select value={themeId} onChange={(e) => setThemeId(e.target.value)} className={field}>

@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import { ResizeHandles } from '../components/ResizeHandles'
+import { resizeBox, type Handle } from '@shared/resize'
 import { ArrowDown, ArrowUp, Copy, Plus, Send, Trash2, Tv, X } from 'lucide-react'
 import { allTimers, DEFAULT_MESSAGE } from '@shared/overlays'
 import { allLayouts, BUILTIN_LAYOUTS, layoutById, SAMPLE_FEED, FRAME_CAPTIONS, STAGE_KIND_LABELS } from '@shared/stage'
@@ -18,7 +20,7 @@ const CUSTOM_ID = 'stage:custom'
 const TIMER_KIND: Record<string, string> = { countdown: 'countdown', countup: 'elapsed time', toTime: 'countdown to time', clock: 'time of day' }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 
-interface Drag { id: string; mode: 'move' | 'resize'; sx: number; sy: number; x: number; y: number; w: number; h: number }
+interface Drag { id: string; mode: 'move' | Handle; sx: number; sy: number; x: number; y: number; w: number; h: number }
 
 /**
  * The stage (confidence monitor) designer: arrange what your band or speaker sees, send them a message, and keep quick messages
@@ -70,7 +72,12 @@ export function StageEditor() {
     const r = box.getBoundingClientRect()
     const dx = ((e.clientX - d.sx) / r.width) * 100, dy = ((e.clientY - d.sy) / r.height) * 100
     if (d.mode === 'move') patchEl(d.id, { x: clamp(Math.round((d.x + dx) * 2) / 2, 0, 100 - d.w), y: clamp(Math.round((d.y + dy) * 2) / 2, 0, 100 - d.h) })
-    else patchEl(d.id, { w: clamp(Math.round((d.w + dx) * 2) / 2, 3, 100 - d.x), h: clamp(Math.round((d.h + dy) * 2) / 2, 3, 100 - d.y) })
+    else {
+      const b = resizeBox({ x: d.x, y: d.y, w: d.w, h: d.h }, d.mode, dx, dy, { aspect: r.width / Math.max(1, r.height), keepRatio: e.shiftKey, fromCenter: e.altKey, minW: 3, minH: 3, inside: true }).box
+      const half = (n: number) => Math.round(n * 2) / 2
+      const w = clamp(half(b.w), 3, 100), h = clamp(half(b.h), 3, 100)
+      patchEl(d.id, { x: clamp(half(b.x), 0, 100 - w), y: clamp(half(b.y), 0, 100 - h), w, h })
+    }
   }
   const end = () => { drag.current = null }
 
@@ -156,12 +163,12 @@ export function StageEditor() {
                 }}
                 style={{ position: 'absolute', left: `${x.x}%`, top: `${x.y}%`, width: `${x.w}%`, height: `${x.h}%`, cursor: builtin ? 'pointer' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.28)', touchAction: 'none' }}>
                 {sel && <span className="pointer-events-none absolute -top-5 left-0 rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{STAGE_KIND_LABELS[x.kind].split(' (')[0]}</span>}
-                {sel && !builtin && <div aria-label="Resize" onPointerDown={(e) => start(e, x, 'resize')} onPointerMove={move} onPointerUp={end} style={{ position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, background: '#3aa6ff', cursor: 'nwse-resize', borderRadius: 2 }} />}
+                {sel && !builtin && <ResizeHandles onStart={(e, hd) => start(e, x, hd)} onMove={move} onEnd={end} />}
               </div>
             )
           })}
         </div>
-        <p className="text-xs text-muted">The preview uses sample lyrics. Drag a box to move it and its blue corner to resize it; with a box picked, the arrow keys nudge it (Shift for bigger steps, Alt to resize). The real stage shows what is live.</p>
+        <p className="text-xs text-muted">The preview uses sample lyrics. Drag a box to move it and any of its eight handles to resize it (Shift keeps the proportions, Alt resizes around the middle); with a box picked, the arrow keys nudge it (Shift for bigger steps, Alt to resize). The real stage shows what is live.</p>
         <ScreenPanel kind="stage" variant="placement" />
       </main>
 

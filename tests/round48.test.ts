@@ -25,7 +25,7 @@ describe('Round 48: ordering and support links', () => {
     const gm = contactUrl({ kind: 'support', via: 'gmail' })!
     expect(gm.startsWith('https://mail.google.com/mail/?view=cm')).toBe(true)
     expect(decodeURIComponent(gm)).toContain(`to=${CONTACT_EMAIL}`)
-    expect(contactUrl({ kind: 'site', site: 'project' })).toBe('https://cuedeck.badua.uk/')
+    expect(contactUrl({ kind: 'site', site: 'project' })).toBe('https://leurcast.badua.uk/')
     expect(contactUrl({ kind: 'site', site: 'buy' })).toBe(PROJECT_URL)
     expect(contactUrl({ kind: 'site', site: 'developer' })).toBe(DEVELOPER_URL)
     expect(DEVELOPER_URL).toBe('https://ruel.badua.uk/')

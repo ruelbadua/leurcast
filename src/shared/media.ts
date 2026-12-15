@@ -92,6 +92,16 @@ export function parseBackgroundMedia(x: unknown): BackgroundMedia | null {
   return { assetId: o.assetId, kind: o.kind, dim, fit: o.fit }
 }
 
+/**
+ * Round 104 (user: "song slides go live with the first slide's background"): what makes two backgrounds the same for the
+ * screens. The screens only redraw the background when this changes, so a looping video is not restarted between lyrics.
+ * Every built-in motion loop has asset 0, and the signature used to leave out which loop it is, so changing from one motion
+ * loop to another kept the first one on the audience screen, the Live monitor and the stream.
+ */
+export function mediaSignature(m: BackgroundMedia | null | undefined): string {
+  return m ? `${m.assetId}:${m.kind}:${m.kind === 'motion' ? m.motion ?? '' : ''}:${m.dim}:${m.fit}` : ''
+}
+
 /** The media a slide shows: its own choice, none, or the song's. */
 export function resolveMedia(slide: BackgroundMedia | 'none' | null | undefined, song: BackgroundMedia | null): BackgroundMedia | null {
   return slide === 'none' ? null : slide ?? song

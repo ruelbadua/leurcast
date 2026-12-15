@@ -15,7 +15,7 @@ lifecycle). Steps 1 and 4 need you: your Slack account and your Bitfocus Develop
 
 Join the Bitfocus Slack (link on companion.free) and post in **#module-development**:
 
-> Hello! I'd like a module repository for LeurCast, church presentation software (https://cuedeck.badua.uk/).
+> Hello! I'd like a module repository for LeurCast, church presentation software (https://leurcast.badua.uk/).
 > Module name: **cuedeck-presenter** (manufacturer LeurCast, product LeurCast). My GitHub username: **<your username>**.
 > The module is ready: Companion module API 2.1, it uses LeurCast's local WebSocket API with live feedbacks, variables and presets,
 > and `companion-module-check` passes.

@@ -129,6 +129,24 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 105**
+131. ~~Eight resize handles (four corners, four sides) on every editable object.~~ Done (one handle component and one resize rule for the slide designer, the countdown designer and the stage and audience layout editors; Shift keeps the proportions, Alt resizes around the middle, the opposite side stays put, turned countdown boxes resize along their own sides, and a logo keeps its shape. Checked with every handle dragged in the real app in all four editors. Still open: touch and pen checks, and Windows.)
+
+**Round 104**
+130. ~~Song slides on air all showed the first slide's background; stage Next slide empty in the Framed layouts.~~ Done (the screens compared backgrounds without the motion loop's name, so every motion loop looked the same; Next now shows the slide after the live one across items, and pictures as pictures). A picture slide in the Next box was checked on screen afterwards in Framed and Framed + live.
+
+**Round 103**
+129. ~~YouTube grey box while playing a video; folded list showing through; Ctrl+Click slides in a service for a background; trust your own licence key.~~ Done (a YouTube video page opened inside the slide's frame crashed that frame, reproduced here in LeurCast and in plain Electron; the frame now opens the video in YouTube's player, also for clicks inside YouTube; the folded strip is solid and the list is hidden once folded; Playlists slides take Ctrl/Shift+Click picks and Background…; `npm run license -- trust <folder>` puts your key's public key into the app). Still open: the video stream playing on the user's PC (its servers are blocked here); the app must be built again for the licence key change.
+
+**Round 102**
+128. ~~Countdown edited from a service did not change the item; song slide backgrounds not changing; YouTube grey box.~~ Done (the Countdown editor writes the item's time and caption; a service background covering the song is explained and can be removed; All slides… and clear-own-backgrounds; real YouTube player checked in preview and audience; load failures show their reason). Still open: YouTube on the user's Windows PC (grey box not reproduced here; the new message under the preview and the log will say why).
+
+**Round 101**
+127. ~~Recordings stopping after a few seconds with a 2,000+ minute length; stream crackle; YouTube not playing; countdown missing in the service order; Edit always opening the text editor; songs: pick several slides, one background, drag to reorder; sidebar animation.~~ Done (recorder ends ffmpeg cleanly with a fixed frame clock and the app's own sound; drift-following jitter buffer and a limiter for the stream; a Referer for YouTube and Vimeo player frames; the countdown's real design in the panel and Up next; Edit routes to the Countdown, Motion design, Song or text editor; Ctrl+Click, Background… and drag in the song; one smooth width change with a flipping icon). Still open: checks on Windows with YouTube, a microphone and a real stream.
+
+**Round 100**
+126. ~~Website leurcast.badua.uk, releases from ruelbadua/leurcast-releases, project repository ruelbadua/leurcast, Sky Blue taskbar icon.~~ Done (links, licence and support buttons, Help; electron-builder publish settings; a migration clears a saved old releases repository; package.json repository and homepage; window, taskbar and installer icons redrawn in Sky #3AA0EE). Still open: installs from before this version look for updates in ruelbadua/cuedeck-releases (rename that repository on GitHub so it redirects, or publish this version there once); a check of the icon on a real Windows taskbar.
+
 **Round 99**
 125. ~~Rename CueDeck to LeurCast with the new brand kit (logo, icons, favicon, splash).~~ Done (every name people see; ids, file formats, the data folder, licences, the update source, the Companion module id and the licence-server addresses kept so nothing breaks). Still open: a real Windows install over CueDeck (taskbar icon, Start menu name, firewall rule for the new program), the Companion module republished under the new name, and the website/update repository names.
 

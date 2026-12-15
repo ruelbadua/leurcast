@@ -7,16 +7,23 @@ import { resolveMedia } from '@shared/media'
 import { parseReference } from '@shared/bibleRef'
 import { colorVar, SLIDE_COLORS, sectionColor, type SlideColor } from '@shared/slideColors'
 import { stripChords } from '@shared/chords'
-import type { PlaylistItem, PresentationFull, SongFull, SongSlide } from '@shared/types'
+import type { BackgroundMedia, PlaylistItem, PresentationFull, SongFull, SongSlide } from '@shared/types'
 import { SlideFrame, Stage } from '../components/OutputView'
 import { SlideMusicControl } from './SlideMusicControl'
 import { BackgroundPicker } from './BackgroundPicker'
 import { FormatControls } from './FormatControls'
 import { SlideBackgroundControl } from './SlideBackground'
 import { Modal } from './Panels'
+import { confirmAsk } from './confirm'
 import { useMedia } from './mediaStore'
 import { openMode } from './navigation'
 import { usePresentations } from './presentationStore'
+import { editorFor } from '@shared/editorRoute'
+import { CUSTOM_PREFIX } from '@shared/countdownCustom'
+import { openCountdownDesigner } from './CountdownDesigner'
+import { useCountdownItemEdit } from './countdownItemEdit'
+import { MotionDesignEditor } from './MotionDesignEditor'
+import { useMotionDesigns } from '../components/MotionDesignView'
 import { useOperator } from './store'
 import { BgColorInput } from './BgColorInput'
 
@@ -31,13 +38,42 @@ export type EditTarget =
   | { itemId: number; slideId: string; focus?: 'content' | 'background' } // a slide of a service item (slide ids are `${itemId}:${slideId}`)
   | { presSlideId: string; focus?: 'content' | 'background' } // a slide of the open presentation
 
-interface EditState { target: EditTarget | null; returnTo: { playlistId: number; itemId: number; slideId: string } | null }
-export const useSlideEditor = create<EditState>(() => ({ target: null, returnTo: null }))
+interface EditState { target: EditTarget | null; returnTo: { playlistId: number; itemId: number; slideId: string } | null; motionItem?: number | null }
+export const useSlideEditor = create<EditState>(() => ({ target: null, returnTo: null, motionItem: null }))
 
 export function openEditor(t: EditTarget): void {
   if ('presSlideId' in t) { // presentation slides already have a full editor: the designer
     useOperator.getState().select(t.presSlideId)
     useOperator.getState().setDialog('designSlide')
+    return
+  }
+  // Round 101: each kind of item opens its own editor (it used to be Edit text slide for countdowns and motion loops too).
+  const op = useOperator.getState()
+  const item = op.playlist?.items.find((i) => i.id === t.itemId)
+  const kind = item ? editorFor(item, t.focus ?? 'content') : 'none'
+  if (item && kind === 'countdown') {
+    const design = op.settings.countdown.design
+    // Round 102: the editor changes this item's timing and caption (not only the shared look), so its card and Go Live follow.
+    void (async () => {
+      if (design?.startsWith(CUSTOM_PREFIX) && op.settings.countdownDesigns?.some((d) => `${CUSTOM_PREFIX}${d.id}` === design)) await openCountdownDesigner(design.slice(CUSTOM_PREFIX.length))
+      else op.setDialog('editCountdown')
+      const d = useOperator.getState().dialog
+      if (d === 'editCountdown' || d === 'designCountdown') useCountdownItemEdit.setState({ itemId: item.id })
+    })()
+    return
+  }
+  if (item && kind === 'motion') { useSlideEditor.setState({ target: null, motionItem: item.id }); return }
+  if (item && kind === 'song' && op.playlist) {
+    const slideKey = baseSlideId(t.slideId.slice(t.slideId.indexOf(':') + 1))
+    // The Song editor works on the open song (in Songs); closing it comes back to this service and slide (useReturnAfterDesign).
+    useSlideEditor.setState({ target: null, returnTo: { playlistId: op.playlist.id, itemId: item.id, slideId: t.slideId } })
+    void (async () => {
+      await op.openSong(item.refId as number)
+      const s = useOperator.getState()
+      if (s.song?.id !== item.refId) { useSlideEditor.setState({ returnTo: null }); await openMode('playlists'); return } // the song is gone
+      s.select(slideKey)
+      s.setDialog('songStudio')
+    })()
     return
   }
   useSlideEditor.setState({ target: t })
@@ -94,10 +130,12 @@ async function saveSong(song: SongFull): Promise<void> {
 
 function SongSlideEditor({ item, slideKey, focus, onDone }: { item: PlaylistItem; slideKey: string; focus: 'content' | 'background'; onDone: () => void }) {
   const settings = useOperator((s) => s.settings)
+  const updateItemNow = useOperator((s) => s.updateItemNow)
   const [song, setSong] = useState<SongFull | null>(null)
+  const [orig, setOrig] = useState<SongFull | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { void window.api.songs.get(item.refId as number).then((s) => (s ? setSong(s) : setError('This song is no longer in the library.'))).catch((e: Error) => setError(e.message)) }, [item.refId])
+  useEffect(() => { void window.api.songs.get(item.refId as number).then((s) => { if (s) { setSong(s); setOrig(s) } else setError('This song is no longer in the library.') }).catch((e: Error) => setError(e.message)) }, [item.refId])
   if (error) return <p role="alert" className="text-live">{error}</p>
   if (!song) return <p className="flex items-center gap-2 text-muted"><Loader2 size={16} className="animate-spin" /> Opening the song…</p>
   const sec = song.sections.find((x) => x.slides.some((sl) => sl.id === slideKey))
@@ -106,9 +144,18 @@ function SongSlideEditor({ item, slideKey, focus, onDone }: { item: PlaylistItem
   const patch = (p: Partial<SongSlide>) => setSong({ ...song, sections: song.sections.map((x) => ({ ...x, slides: x.slides.map((sl) => (sl.id === slideKey ? { ...sl, ...p } : sl)) })) })
   const { outputWidth: w, outputHeight: h } = settings
   const format = resolveFormat(song.format, slide.format)
+  // Round 102: a background set for this service (Background… on items in the service order) covers every slide of the song, so a
+  // slide's own background would be saved but never seen here. Say so, and offer to take the service background away.
+  const svc = item.serviceBackground ?? null
+  const was = orig?.sections.flatMap((x) => x.slides).find((sl) => sl.id === slideKey)
+  const bgChanged = !!was && (JSON.stringify(was.media ?? null) !== JSON.stringify(slide.media ?? null) || (was.background ?? null) !== (slide.background ?? null))
   const save = async () => {
     setBusy(true)
-    try { await saveSong(song); onDone() } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
+    try {
+      await saveSong(song)
+      if (svc && bgChanged && await confirmAsk('This service shows one background on every slide of this song, so the slide’s new background would not show here. Remove the service background, so each slide shows its own?', { title: 'Background for this service', ok: 'Remove it', cancel: 'Keep it' })) await updateItemNow(item.id, { background: null })
+      onDone()
+    } catch (e) { setError((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(260px,320px)] gap-5">
@@ -123,6 +170,7 @@ function SongSlideEditor({ item, slideKey, focus, onDone }: { item: PlaylistItem
         <div className="flex flex-col gap-1.5 text-xs text-muted">Colour label<ColorSwatches value={(slide.color as SlideColor) ?? null} auto={sectionColor(sec.kind, sec.label)} onChange={(c) => patch({ color: c ?? undefined })} /></div>
         <details open={focus === 'background' || !!slide.background || !!slide.media} className="rounded-lg border border-line p-3">
           <summary className="cursor-pointer text-sm font-semibold text-ink">Background</summary>
+          {svc && <p role="note" data-service-bg className="mt-2 rounded-md border border-warn/60 bg-warn/10 p-2 text-xs text-ink">This service shows one background on every slide of this song (Background… in the service order), so a slide’s own background does not show in this service. <button className="underline" onClick={() => void updateItemNow(item.id, { background: null })}>Use the song’s backgrounds here</button></p>}
           <div className="mt-2"><SlideBackgroundControl value={{ background: slide.background, media: slide.media }} inheritedColor={song.background} parentName="song" onChange={(p) => patch(p)} /></div>
         </details>
         <details open={!!slide.format} className="rounded-lg border border-line p-3">
@@ -239,9 +287,28 @@ function PresentationSlideEditor({ item, slideKey, onDone }: { item: PlaylistIte
   )
 }
 
+/** Round 101: a motion loop item opens the Motion loop editor; a saved design becomes the item's loop. */
+function MotionItemEditor({ itemId }: { itemId: number }) {
+  const playlist = useOperator((s) => s.playlist)
+  const updateItemNow = useOperator((s) => s.updateItemNow)
+  const designs = useMotionDesigns((s) => s.list)
+  const close = () => useSlideEditor.setState({ motionItem: null })
+  const item = playlist?.items.find((i) => i.id === itemId)
+  const c = item?.custom
+  const motion = c?.media?.kind === 'motion' ? c.media.motion : undefined
+  useEffect(() => { if (!c || !motion) close() }, [c, motion])
+  if (!item || !c || !c.media || !motion) return null
+  const media = c.media
+  const own = designs.find((d) => d.id === motion)
+  return <MotionDesignEditor base={own?.base ?? motion} design={own} onClose={close}
+    onSaved={(id) => { close(); if (id !== motion) void updateItemNow(item.id, { slide: { ...c, media: { ...media, motion: id } } }) }} />
+}
+
 export function SlideEditorDialog() {
   const target = useSlideEditor((s) => s.target)
+  const motionItem = useSlideEditor((s) => s.motionItem)
   const playlist = useOperator((s) => s.playlist)
+  if (motionItem != null) return <MotionItemEditor itemId={motionItem} />
   if (!target || 'presSlideId' in target) return null
   const close = () => useSlideEditor.setState({ target: null })
   const item = playlist?.items.find((i) => i.id === target.itemId)
@@ -288,6 +355,40 @@ export async function setServiceSlideColor(item: PlaylistItem, slideId: string, 
       await op.updateItemNow(item.id, { slide: { ...c, ...(color ? { color } : {}) } })
     }
   } catch (e) { op.setNotice((e as Error).message) }
+}
+
+/**
+ * Round 103 (user: "can I use Ctrl+Click to select slides, then change the background?"): one background for the picked slides of
+ * a service item, saved where the slides live: the song's slides (a slide's own picture), the presentation's slides, or the text
+ * slide. null puts them back on the song's or presentation's background. Returns how many slides changed. A background set on the
+ * whole item for this service (Round 102) would hide the slides' own, so the operator is offered to remove it.
+ */
+export async function setServiceSlidesBackground(item: PlaylistItem, slideIds: string[], media: BackgroundMedia | null): Promise<number> {
+  const keys = new Set(slideIds.map((id) => baseSlideId(id.slice(id.indexOf(':') + 1))))
+  const op = useOperator.getState()
+  let changed = 0
+  try {
+    if (item.type === 'song' && item.refId !== null) {
+      const song = await window.api.songs.get(item.refId)
+      if (!song) throw new Error('This song is no longer in the library.')
+      await saveSong({ ...song, sections: song.sections.map((sec) => ({ ...sec, slides: sec.slides.map((sl) => (keys.has(sl.id) ? (changed++, { ...sl, media }) : sl)) })) })
+    } else if (item.type === 'presentation' && item.refId !== null) {
+      const pres = await window.api.presentations.get(item.refId)
+      if (!pres) throw new Error('This presentation no longer exists.')
+      if (pres.builtin) throw new Error('Built-in templates are read only. Duplicate it first.')
+      const { id, builtin: _b, createdAt: _c, updatedAt: _u, ...input } = pres
+      await window.api.presentations.save(id, { ...input, slides: input.slides.map((x) => (keys.has(x.id) ? (changed++, { ...x, media }) : x)) })
+      await op.reloadPlaylist()
+    } else if (item.type === 'slide' && item.custom) {
+      await op.updateItemNow(item.id, { slide: { ...item.custom, media } })
+      changed = 1
+    }
+  } catch (e) { op.setNotice((e as Error).message); return 0 }
+  if (changed > 0 && media && item.serviceBackground && (item.type === 'song' || item.type === 'presentation')) {
+    const drop = await confirmAsk('This item has a background set for this service, which covers every slide, so the slides you picked would not show theirs. Remove the service background?', { title: 'Background for this service', ok: 'Remove it', cancel: 'Keep it' })
+    if (drop) await op.updateItemNow(item.id, { background: null })
+  }
+  return changed
 }
 
 function withColor<T extends { color?: string }>(x: T, color: SlideColor | null): T {

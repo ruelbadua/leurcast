@@ -3,6 +3,6 @@
  * keeps (never in this repository). To change keys: `npm run license -- keygen` writes a new private key and this file.
  */
 export const LICENSE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEA1ygc3zhig8RXIN9/WNvkGTwIy7fYa/WBb8MLWMHkxiA=
+MCowBQYDK2VwAyEAxc/2YEtNkhNv1vjy8knnMH6an9AhctstyvGuFhYBtHI=
 -----END PUBLIC KEY-----
 `

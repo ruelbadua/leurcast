@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, FastForward, GripVertical, Play } from 'lucide-react'
 import type { Slide } from '@shared/types'
 import { SlideFrame, Stage } from '../components/OutputView'
+import { CountdownCard } from './CountdownItem'
 import { dropMark, useReorder } from './dnd'
 import { usePresentations } from './presentationStore'
 import { computePlayable, useOperator } from './store'
@@ -79,7 +80,7 @@ export function UpNext() {
                   {canReorder && <GripVertical size={13} aria-hidden className="shrink-0 cursor-grab text-muted opacity-0 group-hover:opacity-100" />}
                   <button onClick={() => jump(r, false)} onDoubleClick={() => jump(r, true)} className="flex min-w-0 flex-1 items-center gap-2 text-left" title="Click to look at it. Double-click to put it live." aria-label={`${r.title}${isLive ? ', live' : isNext ? ', next' : ''}`}>
                     <span className="block w-[84px] shrink-0 overflow-hidden rounded-sm border border-line">
-                      <Stage w={w} h={h}><SlideFrame text={r.slide.text} background={r.slide.background} format={r.slide.format} media={r.slide.media ?? null} elements={r.slide.elements} w={w} h={h} alt={settings.secondLanguage.show ? r.slide.alt : undefined} altStyle={settings.secondLanguage} /></Stage>
+                      {r.slide.countdown ? <CountdownCard cue={r.slide.countdown} w={w} h={h} /> : <Stage w={w} h={h}><SlideFrame text={r.slide.text} background={r.slide.background} format={r.slide.format} media={r.slide.media ?? null} elements={r.slide.elements} w={w} h={h} alt={settings.secondLanguage.show ? r.slide.alt : undefined} altStyle={settings.secondLanguage} /></Stage>}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">

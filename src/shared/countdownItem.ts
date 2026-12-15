@@ -34,3 +34,24 @@ export function applyCue<T extends { mode: string; durationSec: number; toTime: 
 
 /** The words on the item's slide card: the caption and the time. */
 export const cueText = (c: CountdownCue, ownCaption: string): string => `${c.caption.trim() || ownCaption}\n${c.mode === 'duration' ? cueLength(c.durationSec) : c.toTime}`
+
+/** Round 102 (the Countdown editor opened from a countdown item): the keys of the countdown screen that belong to a countdown item (its cue). */
+const CUE_KEYS = ['mode', 'durationSec', 'toTime', 'caption'] as const
+
+/** Splits an editor change into the item's new cue (null when no cue key changed) and the rest (for the shared countdown screen). */
+export function splitCountdownPatch<CueScreen extends { mode: string; durationSec: number; toTime: string; caption: string }>(cue: CountdownCue, p: Partial<CueScreen>): { cue: CountdownCue | null; rest: Partial<CueScreen> } {
+  const rest: Partial<CueScreen> = { ...p }
+  let next: CountdownCue | null = null
+  for (const k of CUE_KEYS) {
+    if (!(k in p)) continue
+    delete rest[k]
+    const v: unknown = p[k]
+    next = next ?? { ...cue }
+    if (k === 'mode') { if (v === 'duration' || v === 'toTime') next.mode = v }
+    else if (k === 'durationSec' && typeof v === 'number') next.durationSec = Math.max(1, Math.min(86399, Math.round(v)))
+    else if (k === 'toTime' && typeof v === 'string') next.toTime = v
+    else if (k === 'caption' && typeof v === 'string') next.caption = v.slice(0, 120)
+  }
+  return { cue: next && isCountdownCue(next) ? next : null, rest }
+}
+

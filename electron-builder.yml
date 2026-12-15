@@ -36,7 +36,7 @@ electronFuses:
 publish:
   provider: github
   owner: ruelbadua
-  repo: cuedeck-releases
+  repo: leurcast-releases
   releaseType: release
 win:
   icon: build/icon.ico

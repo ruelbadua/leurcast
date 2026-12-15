@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ResizeHandles } from '../components/ResizeHandles'
+import { resizeBox, type Handle } from '@shared/resize'
 import { Copyright, ImageIcon, Layers, Monitor, RotateCcw, Type } from 'lucide-react'
 import { clampBox, DEFAULT_CREDIT_AREA, TEXT_AREA_PRESETS, type AudienceLayout, type Box } from '@shared/audienceLayout'
 import { DEFAULT_FORMAT } from '@shared/format'
@@ -15,7 +17,7 @@ import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 
 type Key = 'text' | 'credit' | 'logo' | `prop:${string}`
-interface Drag { key: Key; mode: 'move' | 'resize'; sx: number; sy: number; box: Box }
+interface Drag { key: Key; mode: 'move' | Handle; sx: number; sy: number; box: Box }
 
 const SAMPLE = 'Amazing grace, how sweet the sound\nThat saved a wretch like me'
 const SAMPLE_CREDIT = '“Amazing Grace” John Newton · © Public Domain · CCLI Song #22025'
@@ -33,7 +35,7 @@ function logoBox(wm: WatermarkSettings, aspect: number, screen: number): Box {
 
 /**
  * The audience display designer: arrange where the lyrics go, where the song credit goes, the logo and the props, on a preview of the
- * audience screen. Like the stage editor: drag a box to move it, drag its blue corner to resize, fine-tune on the right. Saved for
+ * audience screen. Like the stage editor: drag a box to move it, drag any of its eight handles to resize, fine-tune on the right. Saved for
  * every song, Scripture text slide and service, on the audience screen, the second screen and the OBS / vMix page.
  */
 export function AudienceEditor() {
@@ -91,7 +93,13 @@ export function AudienceEditor() {
     const r = el.getBoundingClientRect()
     const dx = ((e.clientX - d.sx) / r.width) * 100, dy = ((e.clientY - d.sy) / r.height) * 100
     const b = d.box
-    setBox(d.key, d.mode === 'move' ? { ...b, x: b.x + dx, y: b.y + dy } : { ...b, w: b.w + dx, h: b.h + dy }, false)
+    if (d.mode === 'move') { setBox(d.key, { ...b, x: b.x + dx, y: b.y + dy }, false); return }
+    // A logo keeps its own shape, so it always resizes in proportion.
+    const logo = d.key === 'logo'
+    setBox(d.key, resizeBox(b, d.mode, dx, dy, {
+      aspect: r.width / Math.max(1, r.height), keepRatio: logo || e.shiftKey, fromCenter: e.altKey, inside: true,
+      minW: logo ? 3 : 2, minH: 2, maxW: logo ? 40 : 100
+    }).box, false)
   }
   const end = () => {
     const d = dragging.current
@@ -178,12 +186,12 @@ export function AudienceEditor() {
                 }}
                 style={{ position: 'absolute', left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, cursor: 'move', touchAction: 'none', outline: on ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.45)', background: on ? 'rgb(58 166 255 / .08)' : undefined }}>
                 {on && <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{l.label}</span>}
-                {on && <div aria-label="Resize" onPointerDown={(e) => start(e, l.key, 'resize')} onPointerMove={move} onPointerUp={end} style={{ position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, background: '#3aa6ff', cursor: 'nwse-resize', borderRadius: 2 }} />}
+                {on && <ResizeHandles onStart={(e, hd) => start(e, l.key, hd)} onMove={move} onEnd={end} />}
               </div>
             )
           })}
         </div>
-        <p className="text-xs text-muted">Sample words over a motion loop. Drag a box to move it and its blue corner to resize; arrow keys nudge the selected box (Shift for bigger steps).</p>
+        <p className="text-xs text-muted">Sample words over a motion loop. Drag a box to move it and any of its eight handles to resize (Shift keeps the proportions, Alt resizes around the middle; a logo always keeps its shape); arrow keys nudge the selected box (Shift for bigger steps).</p>
         <ScreenPanel kind="audience" variant="placement" />
       </main>
 

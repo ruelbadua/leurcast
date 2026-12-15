@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { FrameClock } from '@shared/stream'
 import { MessageReader, message, u16, u32, type CaptureOptions } from '@shared/captureLink'
 import { startOffscreenCapture } from './streamCapture'
-import { relaxFraming } from './frameHeaders'
+import { EMBED_URLS, YOUTUBE_PAGE_URLS, relaxFraming, withEmbedReferer, youtubePlayerFor } from './frameHeaders'
 import { parseWebControl } from '@shared/webControl'
 
 /**
@@ -31,6 +31,17 @@ export function runCaptureHelper(o: CaptureOptions): void {
     session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://*/*'], types: ['subFrame'] }, (details, callback) => {
       callback({ responseHeaders: relaxFraming((details.responseHeaders ?? {}) as Record<string, string[]>) })
     })
+    // Round 101: video players in a frame are told which site they are in (frameHeaders.ts), so YouTube plays instead of error 153.
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: EMBED_URLS, types: ['subFrame'] }, (details, callback) => {
+      callback({ requestHeaders: withEmbedReferer(details.requestHeaders as Record<string, string>) })
+    })
+
+    // Round 103: a YouTube video page crashes a frame; the frame gets the video's player instead (frameHeaders.ts).
+    session.defaultSession.webRequest.onBeforeRequest({ urls: YOUTUBE_PAGE_URLS, types: ['subFrame'] }, (details, callback) => {
+      const player = youtubePlayerFor(details.url)
+      callback(player ? { redirectURL: player } : {})
+    })
+
     const ctl = connect(o.port, '127.0.0.1')
     ctl.setNoDelay(true)
     ctl.on('error', quit)

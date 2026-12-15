@@ -4,6 +4,7 @@ import { AddRowFit } from './AddContentBar'
 import { openWebLink } from './WebLinkDialog'
 import { useOperator } from './store'
 import { WebSlidePreview } from './WebSlidePreview'
+import { CountdownCard } from './CountdownItem'
 import { useContext, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { Check, ChevronDown, ChevronRight, Link2, ListPlus, GripVertical, ImageIcon, LayoutGrid, List, Lock, LockOpen, Move, Pencil, Play, RotateCcw, Rows3, Square } from 'lucide-react'
 import { planDrop, sectionsOf, type Arranged, type Dragged, type DropTarget } from '@shared/organize'
@@ -180,6 +181,7 @@ export function SlideCollection(props: Props) {
   /** A card's picture. A motion loop moves and a video plays only on the card being previewed or pointed at, with moving previews on (Round 79: every card's loop used to move, which could mean dozens of full-size animations in the operator window). */
   const visual = (s: CollectionSlide, active: boolean) => {
     const play = livePreviews && active
+    if (s.countdown) return <CountdownCard cue={s.countdown} w={p.w} h={p.h} /> // round 101: the real countdown, not its text
     const vid = s.action?.asset
     if (vid) {
       return (
@@ -336,12 +338,21 @@ export function SlideCollection(props: Props) {
   return <>{banner}{menuEl}<ul className={gridCls} aria-label="Slides">{p.slides.map((s, i) => card(s, i, mode === 'tile' ? 'tile' : 'grid'))}</ul></>
 }
 
-/** Ids picked by Ctrl/Cmd+click (toggle) or Shift+click (range) on top of the previewed slide. Plain clicks clear the picks. */
+/**
+ * Ids picked by Ctrl/Cmd+click (toggle) or Shift+click (range) on top of the previewed slide. Plain clicks clear the picks.
+ * Round 103: the first Ctrl+click also keeps the slide clicked before it (the anchor), as in Explorer and PowerPoint: click slide
+ * 1, Ctrl+click 3 and 4, and the three are picked, not two.
+ */
 export function nextPicks(picked: ReadonlySet<string>, order: string[], anchor: string | null, id: string, e: { ctrl: boolean; shift: boolean }): Set<string> {
   if (e.shift && anchor && order.includes(anchor)) {
     const a = order.indexOf(anchor), b = order.indexOf(id)
     return new Set(order.slice(Math.min(a, b), Math.max(a, b) + 1))
   }
-  if (e.ctrl) { const n = new Set(picked); if (n.has(id)) n.delete(id); else n.add(id); return n }
+  if (e.ctrl) {
+    const n = new Set(picked)
+    if (n.size === 0 && anchor && anchor !== id && order.includes(anchor)) n.add(anchor)
+    if (n.has(id)) n.delete(id); else n.add(id)
+    return n
+  }
   return new Set()
 }

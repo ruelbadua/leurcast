@@ -68,7 +68,9 @@ const api = {
     previewSound: (on: boolean): Promise<void> => ipcRenderer.invoke('web:previewSound', on),
     // Round 86: the live page's sound state, shared with the phone remote.
     muted: (): Promise<boolean> => ipcRenderer.invoke('web:muted'),
-    onMuted: (cb: (muted: boolean) => void): (() => void) => on<boolean>('web:mutedChanged', cb)
+    onMuted: (cb: (muted: boolean) => void): (() => void) => on<boolean>('web:mutedChanged', cb),
+    /** Round 102: a web page on a slide did not load, and why. */
+    onProblem: (cb: (p: { url: string; message: string }) => void): (() => void) => on<{ url: string; message: string }>('web:problem', cb)
   },
   system: {
     /** Font families installed on this computer (Windows: from the registry; elsewhere: fontconfig). */

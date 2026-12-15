@@ -55,7 +55,7 @@ export function SupportDialog({ onClose }: { onClose?: () => void } = {}) {
           <button className={btn} onClick={() => void open({ kind: 'support', via: 'app' }, 'Your mail app')}><Mail size={14} aria-hidden /> E-mail</button>
           <button className={btn} onClick={() => void open({ kind: 'support', via: 'gmail' }, 'Gmail')}><Mail size={14} aria-hidden /> Gmail</button>
           <button className={btn} onClick={() => { void navigator.clipboard.writeText(CONTACT_EMAIL).then(() => showInfo('E-mail address copied'), () => undefined) }}><Copy size={14} aria-hidden /> {CONTACT_EMAIL}</button>
-          <button className={btn} onClick={() => void open({ kind: 'site', site: 'project' }, 'The LeurCast website')}><Globe size={14} aria-hidden /> cuedeck.badua.uk</button>
+          <button className={btn} onClick={() => void open({ kind: 'site', site: 'project' }, 'The LeurCast website')}><Globe size={14} aria-hidden /> leurcast.badua.uk</button>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-raised/40 p-3">

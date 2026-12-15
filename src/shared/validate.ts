@@ -663,5 +663,6 @@ export function parseStageFeed(x: unknown): StageFeed | null {
     const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
     if (typeof z !== 'object' || z === null || !ok(z.scale, 1, 4) || !ok(z.x, 0, 100) || !ok(z.y, 0, 100)) return null
   }
+  if (f.nextSlide !== undefined && !isSlide(f.nextSlide)) return null
   return ['hasLive', 'black', 'frozen', 'textCleared'].every((k) => typeof f[k] === 'boolean') ? (f as unknown as StageFeed) : null
 }

@@ -14,6 +14,19 @@ export const SAMPLE_FEED: StageFeed = {
 
 const textOf = (s: Slide | undefined): string => s?.text ?? ''
 
+/** A short name for a slide with no words, for the stage's Next box ('' when it has words). */
+function wordlessName(s: Slide): string {
+  if (s.countdown) return 'Countdown'
+  if (s.action?.type === 'playMedia') return `▶ ${s.action.asset.title}`
+  return ''
+}
+
+/** The next slide as the stage may see it: what the audience will see, without the operator's notes, chords, music or actions. */
+export function stageSlideOf(s: Slide): Slide {
+  const { notes: _n, chords: _c, chordKey: _k, chordMode: _m, songId: _s, music: _mu, action: _a, countdown: _cd, hotkey: _h, advanceSec: _adv, color: _col, ...rest } = s
+  return rest
+}
+
 /**
  * What the stage display shows: the live slide, the slide after it, and the next song or presentation in the list.
  * `list` is the list the live slide came from. The stage always shows the live lyrics, even if the audience text is cleared,
@@ -37,9 +50,15 @@ export function buildStageFeed(live: LiveState, list: Slide[]): StageFeed {
     position = `${i - start + 1} / ${end - start + 1}`
   }
   const sameItem = next && (next.group ?? '') === group
+  // Round 104 (user: "the Next Slide box stays empty"): the next slide is the one after the live slide in the list, also when it
+  // starts the next song or item (it used to be left blank there, so the box was empty on every one-slide item, such as a welcome
+  // picture). Its caption names the item when it changes. A slide without words (a picture, a video, a countdown) is named, and the
+  // slide itself goes along so the stage can draw it.
+  const nextLabel = next ? (sameItem ? next.label ?? '' : [next.group, next.label].filter((x) => x && x.trim()).join(' · ')) : ''
   return {
-    hasLive: true, title: group, section: cur.label ?? '', current: cur.text, next: sameItem ? textOf(next) : '',
-    nextSection: sameItem ? next?.label ?? '' : '', nextItem: sameItem ? nextItem : nextItem || (next?.group ?? ''), position,
+    hasLive: true, title: group, section: cur.label ?? '', current: cur.text, next: next ? textOf(next) || wordlessName(next) : '',
+    nextSection: nextLabel, nextItem: sameItem ? nextItem : nextItem || (next?.group ?? ''), position,
+    ...(next ? { nextSlide: stageSlideOf(next) } : {}),
     // Notes and chords are read from the operator's list, not from the live slide, which never holds them.
     notes: i >= 0 ? list[i].notes ?? '' : '', chords: i >= 0 ? list[i].chords ?? '' : '', key: i >= 0 ? list[i].chordKey ?? '' : '',
     ...(i >= 0 && list[i].chordMode === 'numbers' ? { chordMode: 'numbers' as const } : {}),

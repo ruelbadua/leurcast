@@ -141,9 +141,9 @@ describe('stage feed', () => {
     const f = buildStageFeed(goLive('a1'), list)
     expect(f).toMatchObject({ hasLive: true, title: 'Song A', section: 'Verse 1', current: 'Verse one', next: 'Chorus', nextSection: 'Chorus', nextItem: 'Song B', position: '1 / 3' })
   })
-  it('at the last slide of an item, the next slide is blank and the next item is named', () => {
+  it('at the last slide of an item, the next slide is the first of the next item, named with it (Round 104)', () => {
     const f = buildStageFeed(goLive('a3'), list)
-    expect(f).toMatchObject({ next: '', nextItem: 'Song B', position: '3 / 3' })
+    expect(f).toMatchObject({ next: 'Other song verse', nextSection: 'Song B · Verse 1', nextItem: 'Song B', position: '3 / 3' })
   })
   it('at the very end there is nothing next', () => {
     expect(buildStageFeed(goLive('c1'), list)).toMatchObject({ next: '', nextItem: '', position: '1 / 1' })

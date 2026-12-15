@@ -5,6 +5,8 @@ import { InlineTextEditor } from './InlineTextEditor'
 import type { PresentationFull, PresSlide, SlideElement } from '@shared/types'
 import { SlideFrame, Stage } from '../components/OutputView'
 import { useOperator } from './store'
+import { ResizeHandles } from '../components/ResizeHandles'
+import { resizeBox, type Handle } from '@shared/resize'
 
 const SNAP = 1.2
 const GUIDE = '#d946ef'
@@ -16,10 +18,11 @@ function snapAxis(points: number[], targets: number[]): { delta: number; hit: nu
   return best ?? { delta: 0, hit: null }
 }
 
-interface Drag { id: string; mode: 'move' | 'resize'; startX: number; startY: number; ex: number; ey: number; ew: number; eh: number }
+interface Drag { id: string; mode: 'move' | Handle; startX: number; startY: number; ex: number; ey: number; ew: number; eh: number }
 
 /**
- * The slide as the audience will see it, with a box over each element. Drag a box to move it; drag its corner square to resize.
+ * The slide as the audience will see it, with a box over each element. Drag a box to move it; drag any of its eight handles to resize
+ * (Shift keeps the proportions, Alt resizes around the middle).
  * Positions snap to the centre, the edges and other boxes (violet guides) and boxes can never leave the slide.
  */
 export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect, onPatch, onDelete, onDuplicate }: {
@@ -59,7 +62,7 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     drag.current = { id: el.id, mode, startX: e.clientX, startY: e.clientY, ex: el.x, ey: el.y, ew: el.w, eh: el.h }
   }
-  const move = (e: { clientX: number; clientY: number }) => {
+  const move = (e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }) => {
     const d = drag.current
     const box = area.current
     if (!d || !box) return
@@ -76,11 +79,11 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
       setGuides({ x: sx.hit === null ? [] : [sx.hit], y: sy.hit === null ? [] : [sy.hit] })
       onPatch(d.id, fitBox({ x, y, w: d.ew, h: d.eh }))
     } else {
-      let nw = d.ew + dx, nh = d.eh + dy
-      const sx = snapAxis([d.ex + nw], tx), sy = snapAxis([d.ey + nh], ty)
-      nw += sx.delta; nh += sy.delta
-      setGuides({ x: sx.hit === null ? [] : [sx.hit], y: sy.hit === null ? [] : [sy.hit] })
-      onPatch(d.id, fitBox({ x: d.ex, y: d.ey, w: nw, h: nh }))
+      const r = resizeBox({ x: d.ex, y: d.ey, w: d.ew, h: d.eh }, d.mode, dx, dy, {
+        aspect: w / h, keepRatio: e.shiftKey, fromCenter: e.altKey, minW: 4, minH: 4, inside: true, snapX: tx, snapY: ty, snapDist: SNAP
+      })
+      setGuides({ x: r.guideX === null ? [] : [r.guideX], y: r.guideY === null ? [] : [r.guideY] })
+      onPatch(d.id, fitBox(r.box))
     }
   }
   const end = () => { drag.current = null; setGuides(null) }
@@ -113,8 +116,7 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
               title={!readOnly ? `Drag to move${el.kind === 'text' ? ' · double-click to type and format the words' : ''} · arrow keys nudge (Shift: further, Alt: resize) · Delete removes · Ctrl+D copies` : undefined}
               style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, cursor: readOnly ? 'default' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.3)' }}>
               {sel && !readOnly && (
-                <div aria-label="Resize" onPointerDown={(e) => start(e, el, 'resize')} onPointerMove={move} onPointerUp={end}
-                  style={{ position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, background: '#3aa6ff', cursor: 'nwse-resize', borderRadius: 2 }} />
+                <ResizeHandles onStart={(e, hd) => start(e, el, hd)} onMove={move} onEnd={end} />
               )}
             </div>
           )

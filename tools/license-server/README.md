@@ -22,7 +22,7 @@ address, and there is no CORS (only LeurCast and your shop's server call it).
 
 ## Deploy on a Linux server (about 15 minutes)
 
-1. A small Linux server with Node 22, and a DNS name for it (for example `licence.cuedeck.badua.uk`).
+1. A small Linux server with Node 22, and a DNS name for it (for example `licence.leurcast.badua.uk`).
 2. Copy LeurCast's `tools/` folder and `package.json` to `/opt/cuedeck-license` (nothing else is needed).
 3. Make the user and the key folder, and copy the **existing** signing key there (the one in `keys/`, ID shown by the Licence Maker;
    a new key would make the licences invalid in the builds you have released):
@@ -38,8 +38,8 @@ address, and there is no CORS (only LeurCast and your shop's server call it).
    ```
 5. `deploy/cuedeck-license.service` → `/etc/systemd/system/`, then `sudo systemctl enable --now cuedeck-license`.
 6. Install Caddy, put `deploy/Caddyfile` (with your name instead of `licence.example.org`) in `/etc/caddy/Caddyfile`, reload Caddy.
-7. Check: `curl https://licence.cuedeck.badua.uk/v1/health` shows `"keyId"` equal to the key ID on LeurCast's Licence card.
-8. In LeurCast set `LICENSE_SERVER` in `src/shared/license.ts` to `https://licence.cuedeck.badua.uk`, build and release. From that
+7. Check: `curl https://licence.leurcast.badua.uk/v1/health` shows `"keyId"` equal to the key ID on LeurCast's Licence card.
+8. In LeurCast set `LICENSE_SERVER` in `src/shared/license.ts` to `https://licence.leurcast.badua.uk`, build and release. From that
    version on, the Licence card shows **Activate online**.
 
 From then on the ledger lives on the server: issue manual licences there too (`CUEDECK_LICENSE_DIR=/var/lib/cuedeck-license node
@@ -51,7 +51,7 @@ tools/license.mjs …`), or copy `ledger.json` back and forth, so seats are neve
 After a paid order, the shop (its webhook or an automation such as Zapier or Make) sends:
 
 ```
-POST https://licence.cuedeck.badua.uk/v1/purchases
+POST https://licence.leurcast.badua.uk/v1/purchases
 Authorization: Bearer <admin token>
 Content-Type: application/json
 

@@ -112,15 +112,22 @@ export interface AudioPlan {
  * sound (when the page hands any over). A level meter is added at the end: ten readings a second of the loudest moment, which
  * the controller reads from ffmpeg's log (see parseMeter), so the operator sees what viewers hear.
  */
-export function audioPlan(o: { device: boolean; page: boolean; micGain: number; meter?: boolean }): AudioPlan {
+export function audioPlan(o: { device: boolean; page: boolean; micGain: number; meter?: boolean; limiter?: boolean }): AudioPlan {
   const meter = o.meter === false ? '' : `,${METER_FILTER}`
+  // Round 101: a mix of the room sound (up to +12 dB in the mixer) and the video sound can go over full scale, which is heard as
+  // harsh distortion. A fast look-ahead limiter catches only those peaks (just under full scale; auto level off, so nothing else is
+  // made louder or quieter). It needs ffmpeg 4.4 or newer for "level", so it is left out for an ffmpeg older than 5.1.
+  const limit = o.limiter === false ? '' : `,${LIMITER_FILTER}`
   if (o.device && o.page) {
-    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo[mic];[mic][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2${meter}[aout]`, map: '[aout]' }
+    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo[mic];[mic][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}${meter}[aout]`, map: '[aout]' }
   }
-  if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo${meter}[aout]`, map: '[aout]' }
+  if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo${limit}${meter}[aout]`, map: '[aout]' }
   // Only LeurCast's sound, or silence: still measured, so a muted mix shows as silent.
   return { filter: `[1:a]anull${meter}[aout]`, map: '[aout]' }
 }
+
+/** Round 101: catches peaks over -0.2 dBFS (5 ms look-ahead, 50 ms release); "level" off, so the loudness is left alone. */
+export const LIMITER_FILTER = 'alimiter=limit=0.977:attack=5:release=50:level=0'
 
 // Round 95: the meter groups the stream's sound into 1024-sample pieces (21 ms, one AAC frame), not 4800 (100 ms). ffmpeg 7+ lets the
 // picture run at most 100 ms ahead of the sound, so 100 ms pieces made it take the pictures in batches 8–10 times a second, and the

@@ -253,7 +253,7 @@ export function PresentationBody() {
 
       {slide && !service && (
         <div>
-          <h2 className="mb-2 text-sm font-semibold">Edit slide <span className="font-normal text-muted">— drag a box to move it, drag its blue corner to resize, and edit its text in the panel on the right</span></h2>
+          <h2 className="mb-2 text-sm font-semibold">Edit slide <span className="font-normal text-muted">— drag a box to move it, drag any of its eight handles to resize, and edit its text in the panel on the right</span></h2>
           <SlideCanvas pres={pres} slide={slide} selectedElementId={selectedElementId} readOnly={readOnly} onSelect={P.selectElement}
             onPatch={(elId, patch) => P.patchElement(slide.id, elId, patch)} onDelete={(elId) => P.deleteElement(slide.id, elId)} onDuplicate={(elId) => P.duplicateElement(slide.id, elId)} />
           {!readOnly && (

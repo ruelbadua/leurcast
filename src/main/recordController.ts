@@ -1,4 +1,4 @@
-import { FramePacer, parseProgress, redactKey } from '@shared/stream'
+import { FrameClock, noFpsMode, parseProgress, redactKey, type Pacer } from '@shared/stream'
 import { MIN_FREE_BYTES, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
 import type { CaptureHandle, ChildLike } from './streamController'
@@ -15,24 +15,28 @@ export interface RecordDeps {
   exists(path: string): boolean
   joinPath(folder: string, name: string): string
   spawn(command: string, args: string[]): ChildLike
-  startCapture(width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void): CaptureHandle
+  startCapture(width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void): CaptureHandle
+  /** Round 101: LeurCast's own sound (the videos it plays) for the recording: its local port (null: none) and where its samples go. */
+  appAudio?: { port(): number | null; push(samples: Float32Array): void }
   emit(s: RecordStatus): void
   now?: () => number
   schedule?: (fn: () => void, ms: number) => unknown
   cancel?: (handle: unknown) => void
   log?: (level: 'info' | 'warn' | 'error', message: string) => void
-  pacer?: (fps: number, write: (f: Uint8Array) => boolean) => FramePacer
+  pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
 }
 
 const TAIL = 4000
-const FINISH_MS = 10_000 // how long ffmpeg gets to close the file properly
+const FINISH_MS = 15_000 // how long ffmpeg gets to close the file properly (it ends by itself once the picture input closes)
 const FORCE_MS = 5_000
 
 export class RecordController {
   private status: RecordStatus = initialRecord
   private child: ChildLike | null = null
   private capture: CaptureHandle | null = null
-  private pacer: FramePacer | null = null
+  private pacer: Pacer | null = null
+  private legacyVsync = false // an ffmpeg older than 5.1 (no -fps_mode): learnt once, kept
+  private retried = false
   private timer: unknown = null
   private stopping = false
   private tail = ''
@@ -64,23 +68,39 @@ export class RecordController {
     this.tail = ''
     this.needDrain = false
     this.set({ type: 'start', file })
+    this.retried = false
+    this.launch(ffmpeg, rec, file)
+    this.d.log?.('info', `Recording started: ${file}`)
+  }
+
+  /** Starts ffmpeg and the picture feed for `file` (again with -vsync when this ffmpeg turned out to be older than 5.1). */
+  private launch(ffmpeg: string, rec: RecordSettings, file: string): void {
     let child: ChildLike
+    const port = this.d.appAudio?.port() ?? null
     try {
-      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, this.d.audioDevice(), this.d.platform, file))
+      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, this.d.audioDevice(), this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync }))
     } catch (e) {
       this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
       throw new Error(this.status.message ?? 'ffmpeg could not be started')
     }
     this.child = child
-    this.pacer = (this.d.pacer ?? ((fps, write) => new FramePacer(fps, write)))(rec.fps, (f) => this.write(f))
-    this.capture = this.d.startCapture(rec.width, rec.height, rec.fps, (f) => this.pacer?.push(f))
+    this.needDrain = false
+    // Round 101: the stream's video clock (round 92): exactly fps frames a second, each the newest picture, frame n at n / fps.
+    this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(rec.fps, (f) => this.write(f))
+    const audio = port !== null ? this.d.appAudio : undefined
+    this.capture = this.d.startCapture(rec.width, rec.height, rec.fps, (f) => this.pacer?.push(f), audio ? (a) => audio.push(a) : undefined)
     child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
     child.stderr.on('data', (c) => this.onStderr(c.toString('utf8')))
     child.on('error', (e) => { this.tail += `\n${e.message}`; this.onExit(child, null) })
     child.on('exit', (code) => this.onExit(child, code))
     this.pacer.start()
-    this.d.log?.('info', `Recording started: ${file}`)
+    this.file = file
+    this.rec = rec
+    this.ffmpeg = ffmpeg
   }
+  private file = ''
+  private rec: RecordSettings | null = null
+  private ffmpeg = ''
 
   private write(frame: Uint8Array): boolean {
     const c = this.child
@@ -102,6 +122,12 @@ export class RecordController {
     this.cancelTimer()
     this.child = null
     this.teardown()
+    // An ffmpeg older than 5.1 does not know -fps_mode: start again once with -vsync (the file is simply written again).
+    if (!this.stopping && !this.retried && !this.legacyVsync && noFpsMode(this.tail) && this.rec) {
+      this.legacyVsync = true; this.retried = true; this.tail = ''
+      this.d.log?.('info', 'This ffmpeg is older than 5.1; recording again with -vsync')
+      try { this.launch(this.ffmpeg, this.rec, this.file); return } catch { return }
+    }
     this.set({ type: 'exit', stderr: this.tail, stopping: this.stopping })
     this.d.log?.(this.stopping ? 'info' : 'warn', `Recording ended (code ${code ?? 'none'})`)
   }

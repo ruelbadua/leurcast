@@ -11,7 +11,7 @@ export interface UpdateSettings {
 export const DEFAULT_UPDATES: UpdateSettings = { auto: true, repo: '', prerelease: false }
 
 /** Round 46: where LeurCast's releases are published. Checks, downloads and version detection all read this repository's GitHub Releases. */
-export const UPDATE_REPO = 'ruelbadua/cuedeck-releases'
+export const UPDATE_REPO = 'ruelbadua/leurcast-releases'
 /** The repository updates come from: the one set in Settings, or else the official releases. */
 export const updateSource = (s: Pick<UpdateSettings, 'repo'> | null | undefined): string => (s?.repo || UPDATE_REPO)
 

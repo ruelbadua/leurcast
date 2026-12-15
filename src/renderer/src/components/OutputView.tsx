@@ -1,3 +1,4 @@
+import { mediaSignature } from '@shared/media'
 import { embedUrl, webLabel } from '@shared/web'
 import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
 import { AnyMotionLoop } from './MotionDesignView'
@@ -87,8 +88,8 @@ export function MotionLoopView({ id, still = false }: { id: string; still?: bool
   const ref = useRef<HTMLDivElement>(null)
   useMotionCss(ref)
   // Round 44: built-in motion designs (svg-…), imported loops (a-…) and the operator's own designs (u-…) are drawn by AnyMotionLoop.
-  if (!isLayerLoopId(id)) return <div ref={ref} style={{ position: 'absolute', inset: 0 }}><AnyMotionLoop id={id} still={still} /></div>
-  return <div ref={ref} style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: motionHtml(id, still) }} />
+  if (!isLayerLoopId(id)) return <div ref={ref} data-motion={id} style={{ position: 'absolute', inset: 0 }}><AnyMotionLoop id={id} still={still} /></div>
+  return <div ref={ref} data-motion={id} style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: motionHtml(id, still) }} />
 }
 
 /**
@@ -475,7 +476,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
   const sw = (w * box.w) / 100 // the slides are drawn for their own box, so side by side has the words laid out for the narrower area
   const sh = (h * box.h) / 100
   const m = frame.media
-  const backSig = `${frame.background}|${m ? `${m.assetId}:${m.kind}:${m.dim}:${m.fit}` : ''}`
+  const backSig = `${frame.background}|${mediaSignature(m)}`
   const textSig = `${frame.text}|${JSON.stringify(frame.format)}|${frame.elements ? JSON.stringify(frame.elements) : ''}|${frame.footer ?? ''}|${frame.alt ?? ''}|${altStyle ? JSON.stringify(altStyle) : ''}|${frame.motion ? JSON.stringify(frame.motion) : ''}`
   // A slide that carries its own transition (from PowerPoint, or chosen in the editor) arrives with it instead of the default.
   const slideMs = frame.transition ? frame.transition.durationMs : fadeMs

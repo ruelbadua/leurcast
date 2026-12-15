@@ -6,7 +6,7 @@ import { log } from './log'
 /**
  * Automatic updates from GitHub Releases (electron-updater). A newer release is downloaded in the background and installed when
  * LeurCast closes, so the app never restarts by itself during a service. Only the installed app can update (not while developing).
- * Releases come from the repository in Settings, or else the official one (UPDATE_REPO: ruelbadua/cuedeck-releases).
+ * Releases come from the repository in Settings, or else the official one (UPDATE_REPO: ruelbadua/leurcast-releases).
  */
 export class Updater {
   private state: UpdateState

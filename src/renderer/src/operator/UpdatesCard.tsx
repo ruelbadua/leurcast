@@ -81,7 +81,7 @@ export function UpdatesCard() {
           <button className={secondary} disabled={parsed === null || parsed === u.repo} onClick={() => { if (parsed !== null) void saveSetting('updates', { ...u, repo: parsed }) }}>Save</button>
         </div>
       </Row>
-      {parsed === null && <span role="alert" className="text-live">Write the repository as owner/name, for example ruelbadua/cuedeck-releases, or leave it empty.</span>}
+      {parsed === null && <span role="alert" className="text-live">Write the repository as owner/name, for example ruelbadua/leurcast-releases, or leave it empty.</span>}
     </Card>
   )
 }

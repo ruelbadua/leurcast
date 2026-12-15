@@ -726,6 +726,8 @@ export interface StageFeed {
   next: string
   nextSection: string
   nextItem: string // the next song or presentation in the list
+  /** Round 104: the next slide itself (operator-only parts removed), so a Next box can draw a picture, web page or designed slide as Current does. */
+  nextSlide?: Slide
   position: string // "2 / 5" within the current item
   notes: string // the live slide's private presenter notes (stage display only, never the audience; drawn only by a layout that has a Notes box)
   chords: string // the live slide's lyrics with inline chords (stage display only; drawn only by a layout that has a Chords box)

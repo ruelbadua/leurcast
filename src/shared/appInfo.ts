@@ -22,6 +22,57 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Eight resize handles on every object',
+    items: [
+      'A picked box in the slide designer, the countdown designer and the stage and audience layout editors now has eight handles: one at each corner and one on each side. Before, only the bottom-right corner resized it.',
+      'Drag a corner to change the width and height together, or a side to change only that side. The side across from the handle stays where it is, so the box no longer moves while you resize it from the top or the left.',
+      'Hold Shift to keep the proportions, or Alt to grow and shrink around the middle. In the slide designer a dragged side snaps to the centre, the edges and other boxes.',
+      'A turned box in the countdown designer resizes along its own sides, and its handles and cursors turn with it. A logo in the audience editor always keeps its shape.'
+    ]
+  },
+  {
+    title: 'Song backgrounds on air and the stage Next slide',
+    items: [
+      'Each song slide now shows its own motion loop on the audience screen, the Live monitor and the stream. Before, the first slide’s loop stayed for the whole song.',
+      'Stage display: Next slide shows the coming slide also when it starts the next song or item, and shows pictures as pictures.',
+    ],
+  },
+  {
+    title: 'YouTube videos, picking slides in a service and the folded list',
+    items: [
+      'Clicking a video on the YouTube home page or in its search on a slide now plays it in YouTube’s player, instead of a grey box.',
+      'In a service, Ctrl+Click (or Shift+Click) slides of a song or presentation, then Background… gives them one background. The first slide you clicked stays picked too.',
+      'The folded list on the left no longer lets the list show through it.',
+    ],
+  },
+  {
+    title: 'Countdowns in services, song backgrounds and web pages',
+    items: [
+      'Edit content on a countdown in a service now changes that countdown: its time and caption show on its card after Done. The look stays shared by every countdown.',
+      'Songs: All slides… gives every slide one background. If a service shows one background on all of a song’s slides, Change background… says so and can remove it.',
+      'When a web page on a slide does not load, the reason shows under the preview instead of an empty box.',
+    ],
+  },
+  {
+    title: 'Recordings, stream sound, YouTube, playlists and songs',
+    items: [
+      'Recordings keep going until you press Stop, show the right length and have the app’s sound in step with the picture.',
+      'Stream sound no longer crackles: the sound is smoothed and a limiter stops loud moments from distorting.',
+      'YouTube and Vimeo videos on a web slide now play in the installed app.',
+      'A countdown in the service order shows its real design, and Edit opens the right editor: Countdown, Motion design, Song or text slide.',
+      'In a song, Ctrl+Click picks several slides; Background… changes them all at once, and you can drag slides into a new order.',
+      'The left sidebar now opens and closes in one smooth movement, and its icon flips to show which way it goes.',
+    ],
+  },
+  {
+    title: 'LeurCast website, updates and taskbar icon',
+    items: [
+      'The website is now leurcast.badua.uk (Settings › Application, Licence and Support open it).',
+      'Updates come from the LeurCast releases. A releases repository saved in Settings › Updates that named the old CueDeck one is cleared, so it follows the official LeurCast releases.',
+      'The taskbar and window icon is the Sky Blue LeurCast mark. If an old white CueDeck icon is still pinned, unpin it and pin LeurCast again.',
+    ],
+  },
+  {
     title: 'CueDeck is now LeurCast',
     items: [
       'New name, logo, icons and splash screen. Your songs, services, media, settings, licence, phone remote links and Companion buttons carry on as they were.',
@@ -410,7 +461,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
     title: 'Licence tab, website, GCash',
     items: [
-      'Licence has its own tab in Settings, with Get Pro or Studio licence opening cuedeck.badua.uk.',
+      'Licence has its own tab in Settings, with Get Pro or Studio licence opening leurcast.badua.uk.',
       'Support this project takes gifts by GCash QR code. About links to the LeurCast website and to the developer, Ruel Badua.'
     ]
   },
@@ -441,7 +492,7 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     items: [
       'Delete permanently beside Restore in Deleted songs, services, presentations and media files, with a question first.',
       'Links go to the exact place: Update ready opens the Updates card itself, the performance meter opens Performance, and the CCLI links open Song credits & CCLI.',
-      'Updates now come from ruelbadua/cuedeck-releases. Built-in names say Service instead of Sunday, and the splash reads Developed by Ruel Badua.'
+      'Updates now come from ruelbadua/leurcast-releases. Built-in names say Service instead of Sunday, and the splash reads Developed by Ruel Badua.'
     ]
   },
   {

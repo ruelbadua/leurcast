@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { moveId } from '@shared/organize'
 import { usePresentations } from './presentationStore'
 import { AddContentBar } from './AddContentBar'
-import { SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
+import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
 import { AlarmClock, ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIcon, Infinity as InfinityIcon, Guitar, Headphones, Layers, LayoutTemplate, Globe, Link2, ListPlus, Minus, Music, Pause, Pencil, Music4, BookOpenText, Play, Plus, Printer, Repeat, RotateCcw, Square, Trash2, Type, Video, Volume2, VolumeX, CalendarDays, Tag, Hourglass } from 'lucide-react'
 import { mediaUrl } from '../components/OutputView'
 import { usePreviewSound, VideoPreview } from './Monitors'
@@ -21,7 +21,7 @@ import { MenuIcon } from './FloatingMenu'
 import { detailField, toolBtn, WorkHeader } from './WorkHeader'
 import { ItemTimingFields } from './ServiceTiming'
 import { fmtMinutes, totalPlannedSec } from '@shared/serviceTiming'
-import { canColor, openEditor, setServiceSlideColor } from './SlideEditor'
+import { canColor, openEditor, setServiceSlideColor, setServiceSlidesBackground } from './SlideEditor'
 import type { SlideColor } from '@shared/slideColors'
 import { BackgroundPicker } from './BackgroundPicker'
 import { selectedItemOf, useOperator } from './store'
@@ -29,7 +29,7 @@ import { parseKey, semitonesBetween, transposeKeyFlats } from '@shared/chords'
 import type { PlaylistItem } from '@shared/types'
 import { confirmAsk } from './confirm'
 import { CountdownItemDetails } from './CountdownItem'
-import { setItemsBackgroundAsk } from './bulkBackground'
+import { askBackground, setItemsBackgroundAsk } from './bulkBackground'
 
 const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2 py-2 text-xs hover:border-muted'
@@ -314,7 +314,22 @@ function ItemSlides() {
   const { playlist: p, selectedId, selectedItemId, select, goLive, live, settings, updateItemNow } = useOperator()
   const reorderMode = usePresentations((s) => s.reorderMode)
   const item = selectedItemOf(p, selectedId, selectedItemId)
+  const service = useServiceMode()
+  // Round 103: Ctrl/Cmd+click (or Shift+click) picks several slides of the item, as in Songs and Presentations; picks belong to one item.
+  const [picks, setPicks] = useState<{ itemId: number; ids: ReadonlySet<string>; anchor: string | null }>({ itemId: -1, ids: NO_PICKS, anchor: null })
   if (!item || item.slides.length === 0) return null
+  const picked = picks.itemId === item.id ? new Set([...picks.ids].filter((id) => item.slides.some((x) => x.id === id))) : NO_PICKS
+  const anchor = picks.itemId === item.id ? picks.anchor : null
+  const bgTargets = picked.size > 0 ? item.slides.filter((x) => picked.has(x.id)).map((x) => x.id) : selectedId && item.slides.some((x) => x.id === selectedId) ? [selectedId] : []
+  const canBg = !service && canColor(item)
+  const backgroundPicked = async () => {
+    const n = bgTargets.length
+    const where = item.type === 'song' ? 'the song' : item.type === 'presentation' ? 'the presentation' : 'the slide'
+    const m = await askBackground({ title: `Background for ${n} slide${n === 1 ? '' : 's'}`, what: `The picked slides show this background. It is saved in ${where}, so it shows wherever ${where} is used. Remove background puts them back on ${item.type === 'slide' ? 'no background' : `${where}’s own background`}.` })
+    if (m === undefined) return
+    const done = await setServiceSlidesBackground(item, bgTargets, m)
+    if (done > 0) useOperator.getState().showInfo(m ? `Background set on ${done} slide${done === 1 ? '' : 's'}` : `Slides back on ${where}’s background`)
+  }
   const { outputWidth: w, outputHeight: h } = settings
   // Songs take their section's colour, other items their type's, unless a slide has its own label.
   const fallback = itemColor(item)
@@ -331,10 +346,17 @@ function ItemSlides() {
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ItemIcon item={item} /> <span className="truncate">{item.title}</span> <span className="hidden text-xs font-normal text-muted 2xl:inline">double-click to go live · right-click or the pencil to edit</span></h3>
+        <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ItemIcon item={item} /> <span className="truncate">{item.title}</span> <span className="hidden text-xs font-normal text-muted 2xl:inline">double-click to go live · right-click or the pencil to edit{canBg ? ' · Ctrl+click to pick several' : ''}</span></h3>
+        {canBg && (
+          <span className="ml-auto flex items-center gap-2">
+            {picked.size > 0 && <span className="text-xs text-muted" data-picked-count>{picked.size} picked</span>}
+            <button className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 text-xs text-ink hover:border-muted disabled:opacity-45" data-slides-bg disabled={bgTargets.length === 0}
+              title="One background (picture, video or motion loop) for the picked slides (Ctrl+Click or Shift+Click to pick), or the selected one" onClick={() => void backgroundPicked()}><ImageIcon size={14} aria-hidden /> Background…</button>
+          </span>
+        )}
       </div>
-      <SlideCollection slides={cards} w={w} h={h} previewId={selectedId} liveId={live.current?.id ?? null} picked={NO_PICKS}
-        onPreview={(id) => select(id)} onGoLive={(id) => { select(id); goLive() }} emptyText="This item has no slides."
+      <SlideCollection slides={cards} w={w} h={h} previewId={selectedId} liveId={live.current?.id ?? null} picked={canBg ? picked : NO_PICKS}
+        onPreview={(id, e) => { if (canBg) { setPicks({ itemId: item.id, ids: nextPicks(picked, item.slides.map((x) => x.id), anchor ?? selectedId, id, e), anchor: e.shift ? anchor : id }) } select(id) }} onGoLive={(id) => { select(id); goLive() }} emptyText="This item has no slides."
         onEdit={(id, focus) => { select(id); openEditor({ itemId: item.id, slideId: id, focus }) }}
         onColor={canColor(item) ? (id, c) => void setServiceSlideColor(item, id, c) : undefined} canColor={() => canColor(item)}
         // Reorder mode: arrange this item's slides for this service only (the song or presentation in the library keeps its order).

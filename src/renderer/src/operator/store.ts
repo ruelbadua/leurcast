@@ -142,6 +142,10 @@ interface OperatorState {
   editSlideText: (id: string, patch: Partial<Omit<SongSlide, 'id'>>) => void
   /** The same change on every slide of the open song, as one undoable step (Apply to all slides). */
   patchAllSongSlides: (patch: Partial<Omit<SongSlide, 'id' | 'body' | 'alt'>>) => void
+  /** Round 101: the same change on several slides of the open song (one Undo step). */
+  patchSongSlides: (ids: readonly string[], patch: Partial<Omit<SongSlide, 'id' | 'body' | 'alt'>>) => void
+  /** Round 101: drag and drop: moves slides before `beforeId` in a section, or to the section's end. */
+  placeSongSlides: (ids: readonly string[], toSectionId: string, beforeId: string | null) => void
   /** A new empty slide after `afterId` in its section, or (with `kind`) a new section at the end. Returns the new slide's id. */
   addSongSlide: (afterId: string | null, kind?: string) => string | null
   splitAt: (id: string, at: number) => void
@@ -726,6 +730,8 @@ export const useOperator = create<OperatorState>((set, get) => {
     splitAt: (id, at) => mutateSong((s) => ({ ...s, sections: ops.splitSlide(s.sections, id, at, uid) })),
     mergeNext: (id) => mutateSong((s) => ({ ...s, sections: ops.mergeWithNext(s.sections, id) })),
     moveSlide: (id, dir) => mutateSong((s) => ({ ...s, sections: ops.moveSlide(s.sections, id, dir) })),
+    patchSongSlides: (ids, patch) => { const want = new Set(ids); mutateSong((s) => ({ ...s, sections: s.sections.map((sec) => ({ ...sec, slides: sec.slides.map((x) => (want.has(x.id) ? { ...x, ...patch } : x)) })) })) },
+    placeSongSlides: (ids, toSectionId, beforeId) => mutateSong((s) => { const sections = ops.placeSlides(s.sections, ids, toSectionId, beforeId); return sections === s.sections ? s : { ...s, sections } }),
     patchAllSongSlides: (patch) => mutateSong((s) => ({ ...s, sections: s.sections.map((sec) => ({ ...sec, slides: sec.slides.map((x) => ({ ...x, ...patch })) })) }), `all:${Object.keys(patch).join(',')}`),
     addSongSlide: (afterId, kind) => {
       const id = uid()

@@ -3,14 +3,17 @@ import { PanelLeftClose } from 'lucide-react'
 
 /** Inside the left column: the function that folds it away. Lists put the fold button in their own heading row with it. */
 export const SidebarFoldContext = createContext<(() => void) | null>(null)
+/** Round 101: how many times the column was folded or unfolded here; the toggle icon turns over only after one of those. */
+export const SidebarFlipContext = createContext(0)
 
 /** The fold button, in line with a list's heading (Service order, Services, Presentations…). Nothing outside the left column. */
 export function FoldButton({ className = '' }: { className?: string }) {
   const fold = useContext(SidebarFoldContext)
+  const flips = useContext(SidebarFlipContext)
   if (!fold) return null
   return (
     <button onClick={fold} aria-label="Hide the list" title="Hide the list to give the slides more room"
-      className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-ink ${className}`}><PanelLeftClose size={16} aria-hidden /></button>
+      className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-ink ${className}`}><PanelLeftClose key={flips} size={16} aria-hidden className={`fold-icon ${flips > 0 ? 'fold-flip' : ''}`} /></button>
   )
 }
 

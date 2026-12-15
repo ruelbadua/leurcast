@@ -18,6 +18,7 @@ import { useOverlays } from './overlayStore'
 import { useOperator } from './store'
 import { TimerButtons } from './TimerButtons'
 import { CountdownTemplateTab } from './CountdownTemplates'
+import { saveCountdownChange, screenForItem, useCountdownItemEdit } from './countdownItemEdit'
 
 type Tab = 'template' | 'timer' | 'text' | 'design' | 'background'
 type Tab2 = Tab | 'animation'
@@ -48,15 +49,20 @@ function AddToService({ cd }: { cd: CountdownScreen }) {
 
 /** The full-screen countdown: choose how it counts, what it says, how it looks and where it shows, then send it live. */
 export function CountdownEditor() {
-  const { settings, saveSetting, setDialog } = useOperator()
+  const { settings, setDialog } = useOperator()
   const { state, cmd } = useOverlays()
   const library = useMedia((s) => s.library)
   const openPicker = useMedia((s) => s.openPicker)
   const now = useNow(250)
   const [tab, setTab] = useState<Tab2>('template')
   const [motionOpen, setMotionOpen] = useState(false)
-  const cd = settings.countdown
-  const set = (p: Partial<CountdownScreen>) => void saveSetting('countdown', { ...cd, ...p })
+  // Round 102: opened from a countdown in a service, the timing and caption are that item's (see countdownItemEdit).
+  const itemId = useCountdownItemEdit((s) => s.itemId)
+  const item = useOperator((s) => (itemId === null ? undefined : s.playlist?.items.find((i) => i.id === itemId)))
+  const service = useOperator((s) => s.playlist?.name ?? '')
+  const cue = item?.custom?.countdown ?? null
+  const cd = screenForItem(settings.countdown, cue)
+  const set = (p: Partial<CountdownScreen>) => void saveCountdownChange(p)
   const rt = runtimeOf(state, COUNTDOWN_TIMER)
   const live = state.props.includes(COUNTDOWN_PROP)
   const min = Math.floor(cd.durationSec / 60), sec = cd.durationSec % 60
@@ -79,12 +85,13 @@ export function CountdownEditor() {
           {TABS.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`flex-1 px-3 py-3 text-sm ${tab === t.id ? 'border-b-2 border-preview font-semibold text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>)}
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-5">
+          {cue && <p data-countdown-item className="rounded-lg border border-preview/50 bg-preview/10 p-3 text-xs text-muted"><b className="block text-sm text-ink">Countdown in {service || 'this service'}</b>The time and caption you set here change this item. The look (template, font, colours, background and animation) is shared by every countdown.</p>}
           {tab === 'template' && <CountdownTemplateTab cd={cd} set={set} />}
           {tab === 'timer' && (
             <>
               <div className="flex flex-col gap-2"><h3 className={ed.section}>Timer mode</h3>
-                <div role="radiogroup" aria-label="Timer mode" className="grid grid-cols-3 gap-1 rounded-xl bg-base p-1">
-                  {([['duration', 'Duration', Hourglass], ['toTime', 'Target time', Target], ['clock', 'Current time', Clock]] as const).map(([id, label, Icon]) => (
+                <div role="radiogroup" aria-label="Timer mode" className={`grid ${cue ? 'grid-cols-2' : 'grid-cols-3'} gap-1 rounded-xl bg-base p-1`}>
+                  {([['duration', 'Duration', Hourglass], ['toTime', 'Target time', Target], ['clock', 'Current time', Clock]] as const).filter(([id]) => !cue || id !== 'clock').map(([id, label, Icon]) => (
                     <button key={id} role="radio" aria-checked={cd.mode === id} onClick={() => set({ mode: id })} className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm ${cd.mode === id ? 'bg-preview font-semibold text-onaccent' : 'text-muted hover:text-ink'}`}><Icon size={15} aria-hidden /> {label}</button>
                   ))}
                 </div>
@@ -168,7 +175,7 @@ export function CountdownEditor() {
           )}
         </div>
         <p className="text-xs text-muted">Black screen covers the countdown on the audience screen. Rehearsal keeps it off the audience screen.</p>
-        {cd.mode !== 'clock' && <AddToService cd={cd} />}
+        {cd.mode !== 'clock' && !cue && <AddToService cd={cd} />}
       </section>
     </EditorShell>
   )

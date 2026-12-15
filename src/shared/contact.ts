@@ -13,7 +13,7 @@ export const PRICES: Record<PaidPlan, { regular: number; sale: number }> = {
 export const usd = (n: number): string => `$${n}`
 
 /** Round 50: LeurCast's website (project page, and where Pro and Studio licences are bought) and the developer's website. */
-export const PROJECT_URL = 'https://cuedeck.badua.uk/'
+export const PROJECT_URL = 'https://leurcast.badua.uk/'
 export const DEVELOPER_URL = 'https://ruel.badua.uk/'
 export type Site = 'project' | 'developer' | 'buy'
 export const SITE_URLS: Record<Site, string> = { project: PROJECT_URL, developer: DEVELOPER_URL, buy: PROJECT_URL }

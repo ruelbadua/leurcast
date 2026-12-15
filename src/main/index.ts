@@ -1,5 +1,5 @@
 import './appIdentity' // first: the app's name and where its data lives
-import { app, session, BrowserWindow, ipcMain, net, powerSaveBlocker } from 'electron'
+import { app, session, BrowserWindow, ipcMain, net, powerSaveBlocker, webFrameMain } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'path'
 import { spawn } from 'node:child_process'
@@ -23,7 +23,7 @@ import { cleanIncomplete } from './bibleRepo'
 import { phoneBible } from './phoneBible'
 import { ensureBuiltInTemplates } from './presentationRepo'
 import { log } from './log'
-import { relaxFraming } from './frameHeaders'
+import { EMBED_URLS, YOUTUBE_PAGE_URLS, frameProblem, relaxFraming, withEmbedReferer, youtubePlayerFor } from './frameHeaders'
 import { AudioController } from './audioController'
 import { MacroRunner } from './macroRunner'
 import { NetworkManager } from './network'
@@ -41,6 +41,7 @@ import { scheduleActions } from '@shared/streamSchedule'
 import { PexelsService } from './pexels'
 import { StreamController } from './streamController'
 import { CaptureHub } from './captureHub'
+import { AppAudioFeed } from './appAudioFeed'
 import { RecordController } from './recordController'
 import { builtinDir, isBuiltinFileName } from './builtinFiles'
 import { accessSync, constants, existsSync, mkdirSync, statfsSync } from 'node:fs'
@@ -282,6 +283,8 @@ app.whenReady().then(async () => {
   app.on('will-quit', () => clearInterval(scheduleTimer))
 
   const recordFolder = (): string => settings.get('recording').folder || join(app.getPath('videos'), 'LeurCast Recordings')
+  // Round 101: the recording carries LeurCast's own sound too (videos, songs with audio), as the stream does.
+  const recordAudio = new AppAudioFeed()
   const recorder = new RecordController({
     settings: () => settings.get('recording'),
     audioDevice: () => settings.get('stream').audioDevice,
@@ -294,15 +297,17 @@ app.whenReady().then(async () => {
     exists: (p) => existsSync(p),
     joinPath: (f, n) => join(f, n),
     spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
-    startCapture: (w, h, fps, onFrame) => ({ stop: captureHub.subscribe(w, h, fps, onFrame) }),
+    startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio) }),
+    appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
     emit: (s) => {
       windows.broadcast('record:status', s)
-      if (!isRecording(s)) { backupOurs = false; void network.needOutput('record', false) }
+      if (!isRecording(s)) { backupOurs = false; recordAudio.close(); void network.needOutput('record', false) }
     },
     log: (level, message) => log(level, message)
   })
   const startRecord = async (): Promise<void> => {
     await network.needOutput('record', true)
+    if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m))
     try { recorder.start() } catch (e) { await network.needOutput('record', false); throw e }
   }
   const stopRecord = (): void => { backupOurs = false; recorder.stop() }
@@ -406,6 +411,44 @@ app.whenReady().then(async () => {
   session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://*/*'], types: ['subFrame'] }, (details, callback) => {
     callback({ responseHeaders: relaxFraming((details.responseHeaders ?? {}) as Record<string, string[]>) })
   })
+
+  // Round 101: video players in a frame are told which site they are in (frameHeaders.ts), so YouTube plays instead of error 153.
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: EMBED_URLS, types: ['subFrame'] }, (details, callback) => {
+    callback({ requestHeaders: withEmbedReferer(details.requestHeaders as Record<string, string>) })
+  })
+
+  // Round 103: a YouTube video page opened inside a frame crashes it (a grey box); the frame gets the video's player instead.
+  session.defaultSession.webRequest.onBeforeRequest({ urls: YOUTUBE_PAGE_URLS, types: ['subFrame'] }, (details, callback) => {
+    const player = youtubePlayerFor(details.url)
+    if (player) log('info', 'A YouTube video page in a web slide opens in the YouTube player instead')
+    callback(player ? { redirectURL: player } : {})
+  })
+
+  // Round 102: a web page on a slide that does not load says why (log, and a line under the operator's preview), and a page whose
+  // renderer stops is logged too, instead of an empty grey box with no explanation.
+  const reportedFrames = new Map<string, number>()
+  app.on('web-contents-created', (_e, wc) => {
+    // Round 103: YouTube moves between its pages without loading a new one (clicking a video on its home page), which the
+    // request hook above never sees; the frame is sent to the video's player the moment it lands on the video page.
+    wc.on('did-navigate-in-page', (_ev, url, isMainFrame, processId, routingId) => {
+      if (isMainFrame) return
+      const player = youtubePlayerFor(url)
+      if (!player) return
+      try { void webFrameMain.fromId(processId, routingId)?.executeJavaScript(`location.replace(${JSON.stringify(player)})`).catch(() => undefined) } catch { /* the frame is gone */ }
+    })
+    wc.on('did-fail-load', (_ev, code, desc, url, isMainFrame) => {
+      const msg = frameProblem(code, desc, url, isMainFrame)
+      if (!msg) return
+      const last = reportedFrames.get(url) ?? 0
+      if (Date.now() - last < 10_000) return // the operator's and the audience's copies fail together: say it once
+      reportedFrames.set(url, Date.now())
+      log('warn', `Web page on a slide: ${msg}`)
+      const op = windows.getOperator()
+      if (op && !op.isDestroyed()) op.webContents.send('web:problem', { url, message: msg })
+    })
+  })
+  app.on('render-process-gone', (_e, wc, d) => { if (d.reason !== 'clean-exit') log('warn', `A page renderer stopped (${d.reason}, exit code ${d.exitCode}) in ${wc.getURL().slice(0, 80)}`) })
+  app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') log('warn', `A LeurCast helper process stopped: ${d.type} ${d.reason} (exit code ${d.exitCode})`) })
 
   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
   const webMirror = new WebMirror(() => windows.outputWindows())

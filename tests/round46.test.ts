@@ -65,13 +65,13 @@ describe('Round 46: delete permanently', () => {
 })
 
 describe('Round 46: update source', () => {
-  it('uses ruelbadua/cuedeck-releases unless another repository is set', () => {
-    expect(UPDATE_REPO).toBe('ruelbadua/cuedeck-releases')
+  it('uses ruelbadua/leurcast-releases unless another repository is set', () => {
+    expect(UPDATE_REPO).toBe('ruelbadua/leurcast-releases')
     expect(updateSource(DEFAULT_UPDATES)).toBe(UPDATE_REPO)
     expect(updateSource({ repo: 'a/b' })).toBe('a/b')
     expect(isUpdateSettings({ ...DEFAULT_UPDATES, repo: UPDATE_REPO })).toBe(true)
     const yml = readFileSync(join(root, 'electron-builder.yml'), 'utf8')
-    expect(yml).toMatch(/publish:\s*\n\s*provider: github\s*\n\s*owner: ruelbadua\s*\n\s*repo: cuedeck-releases/)
+    expect(yml).toMatch(/publish:\s*\n\s*provider: github\s*\n\s*owner: ruelbadua\s*\n\s*repo: leurcast-releases/)
   })
   it('clears an old repository saved in settings once, keeping the other update choices', () => {
     const db = testDb() // all migrations ran on an empty settings table; run the new one against a saved value

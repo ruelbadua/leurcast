@@ -57,7 +57,7 @@ export function LicenseCard() {
   const [support, setSupport] = useState(false)
   const makeRequest = async () => { try { const c = await window.api.license.requestCode(name.trim()); setRequest(c); copy(c, 'Request code') } catch (e) { setNotice((e as Error).message) } }
   /** Opens LeurCast's website, where Pro and Studio licences are bought. */
-  const getLicence = async () => { try { await window.api.about.contact({ kind: 'site', site: 'buy' }) } catch { setNotice('Could not open cuedeck.badua.uk. Open it in your browser instead.') } }
+  const getLicence = async () => { try { await window.api.about.contact({ kind: 'site', site: 'buy' }) } catch { setNotice('Could not open leurcast.badua.uk. Open it in your browser instead.') } }
   /** Opens the order e-mail with the plan, price and request code filled in (the code is made first if needed). */
   const order = async (via: MailVia) => {
     try {
@@ -82,7 +82,7 @@ export function LicenseCard() {
           {active && l && <p className="mt-1">Licence {l.lid} · {l.seats} computer{l.seats === 1 ? '' : 's'} · covers {l.major}.x{l.expiresAt ? ` · until ${l.expiresAt.slice(0, 10)}` : ' · no end date'}</p>}
         </div>
         {!(active && l?.plan === 'studio') && (
-          <button className={`${primaryBtn} self-center`} onClick={() => void getLicence()} data-license-get title="cuedeck.badua.uk">
+          <button className={`${primaryBtn} self-center`} onClick={() => void getLicence()} data-license-get title="leurcast.badua.uk">
             <ShoppingCart size={14} aria-hidden /> {active && l?.plan === 'pro' ? 'Get a Studio licence' : 'Get Pro or Studio licence'} <ExternalLink size={12} aria-hidden />
           </button>
         )}
@@ -134,7 +134,7 @@ export function LicenseCard() {
                 </button>
               ))}
             </div>
-            <span>Order on <button className="font-semibold text-preview hover:underline" onClick={() => void getLicence()}>cuedeck.badua.uk</button>, or by e-mail: the e-mail has the plan and your request code filled in. Payment details come in the reply; your licence follows once paid. LeurCast itself does not need internet for this.</span>
+            <span>Order on <button className="font-semibold text-preview hover:underline" onClick={() => void getLicence()}>leurcast.badua.uk</button>, or by e-mail: the e-mail has the plan and your request code filled in. Payment details come in the reply; your licence follows once paid. LeurCast itself does not need internet for this.</span>
             <div className="flex flex-wrap items-center gap-2">
               <button className={primaryBtn} onClick={() => void order('app')} data-license-order><Mail size={14} aria-hidden /> Order by e-mail</button>
               <button className={btn} onClick={() => void order('gmail')} data-license-order-gmail><Mail size={14} aria-hidden /> Order with Gmail</button>

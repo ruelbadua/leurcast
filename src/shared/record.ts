@@ -1,4 +1,5 @@
 import { audioInputArgs, classifyFailure, type Platform, type Progress, type VideoEncoder } from './stream'
+import { LIMITER_FILTER } from './streamMix'
 
 // Recording the live output to a file on this computer. Everything here is pure; the process handling is in main/recordController.ts.
 
@@ -37,23 +38,50 @@ export function recordFileName(date: Date, taken: (name: string) => boolean): st
   return name
 }
 
-/** Matroska keeps everything recorded so far if the computer loses power or the app crashes; MP4 would not. */
-export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platform: Platform, outFile: string): string[] {
+export interface RecordOptions {
+  /** Round 101: LeurCast's own sound (the videos it plays), 48 kHz stereo 16-bit PCM from this local port, mixed with the device. */
+  appAudioPort?: number | null
+  /** ffmpeg before 5.1 has no -fps_mode, only -vsync (see EncoderOptions.legacyVsync). */
+  legacyVsync?: boolean
+}
+
+/**
+ * Matroska keeps everything recorded so far if the computer loses power or the app crashes; MP4 would not.
+ *
+ * Round 101 (user: "live presentations only record for a few seconds", "the timer shows over 2,000 minutes"): the recording now
+ * runs on the same video clock as the stream (round 92). Frame n gets the time n / fps; the pictures are no longer stamped with the
+ * moment ffmpeg read them, which turned every hold-up into a frozen or skipped stretch. The sound is put on its own continuous
+ * timeline from zero (aresample async), so whatever times the sound card reports, the file starts at 0 and lasts as long as the
+ * recording. And -shortest ends the file when the picture ends: closing the picture input (Stop) now finishes the file properly.
+ * Before, the sound input never ended, so ffmpeg kept going until LeurCast had to kill it after 10 s, and on Windows a killed
+ * ffmpeg never writes the file's length and index: players then showed a nonsense length and played only the first seconds.
+ */
+export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platform: Platform, outFile: string, o: RecordOptions = {}): string[] {
   const crf = CRF[rec.quality]
   const video = rec.encoder === 'libx264'
     ? ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf)]
     : rec.encoder === 'h264_nvenc' ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', String(crf + 3)]
       : rec.encoder === 'h264_qsv' ? ['-c:v', 'h264_qsv', '-global_quality', String(crf)]
         : ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', String(crf), '-qp_p', String(crf)]
+  const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
+  const device = !!audioDevice
+  const inputs = device ? [...audioInputArgs(audioDevice, platform), ...app] : app.length ? app : audioInputArgs('', platform)
+  // The sound card's own timestamps are replaced by one continuous timeline from 0; small drift is evened out by stretching the
+  // sound by at most one sample a second (inaudible), a real gap is filled with silence.
+  const fix = 'aresample=async=1:first_pts=0,aformat=channel_layouts=stereo'
+  const limit = `,${LIMITER_FILTER}` // alimiter is in every ffmpeg LeurCast supports (4.x and later)
+  const filter = device && app.length
+    ? `[1:a]${fix}[mic];[2:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
+    : `[1:a]${fix}${device ? limit : ''}[aout]`
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '2', '-y',
-    '-thread_queue_size', '64', '-use_wallclock_as_timestamps', '1',
+    '-thread_queue_size', '64',
     '-f', 'rawvideo', '-pix_fmt', 'bgra', '-video_size', `${rec.width}x${rec.height}`, '-framerate', String(rec.fps), '-i', 'pipe:0',
-    ...audioInputArgs(audioDevice, platform),
-    '-map', '0:v:0', '-map', '1:a:0',
-    ...video, '-pix_fmt', 'yuv420p', '-r', String(rec.fps),
+    ...inputs,
+    '-filter_complex', filter, '-map', '0:v:0', '-map', '[aout]',
+    ...video, '-pix_fmt', 'yuv420p', '-r', String(rec.fps), o.legacyVsync ? '-vsync' : '-fps_mode', 'cfr',
     '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
-    '-f', 'matroska', outFile
+    '-shortest', '-f', 'matroska', outFile
   ]
 }
 

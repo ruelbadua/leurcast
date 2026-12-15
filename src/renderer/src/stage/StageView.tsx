@@ -12,6 +12,7 @@ import { CountdownView } from '../components/CountdownView'
 import { Foreground } from '../audience/Audience'
 import { VideoStill } from '../components/VideoStill'
 import { videoCopyStill } from '@shared/mediaFollow'
+import { DEFAULT_FORMAT } from '@shared/format'
 
 /** Text that shrinks until it fits its box, so long lyrics never overflow and short ones stay as large as the layout allows. */
 function FitText({ text, maxPx, color, bold, align, boxKey, grow = false }: { text: string; maxPx: number; color: string; bold: boolean; align: StageElement['align']; boxKey: string; grow?: boolean }) {
@@ -141,13 +142,31 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
           </div>
         )
       case 'nextItem': return fit(feed.nextItem ? `${e.showLabel ? 'NEXT UP: ' : ''}${feed.nextItem}` : '')
-      case 'next':
+      case 'next': {
+        // Round 104: a next slide with no words of its own (a picture, a web page, a designed slide with pictures) is drawn as a
+        // small still of what the audience will see, as the Current box does; a words slide stays words, big enough to read.
+        const ns = feed.nextSlide
+        if (ns && e.media !== false && stageVisual({ text: ns.text, media: ns.media ?? null, elements: ns.elements ?? null, black: false }, null) === 'slide') {
+          const ow = settings.outputWidth ?? 1920, oh = settings.outputHeight ?? 1080
+          const bw = (width * e.w) / 100, bh = (height * e.h) / 100
+          const sc = Math.min(bw / ow, bh / oh)
+          return (
+            <div data-stage-next="slide" style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
+              <div style={{ width: ow * sc, height: oh * sc, position: 'relative', overflow: 'hidden', background: '#000' }}>
+                <div style={{ width: ow, height: oh, transform: `scale(${sc})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
+                  <SlideFrame text={ns.text} background={ns.background} format={ns.format ?? DEFAULT_FORMAT} media={ns.media ?? null} elements={ns.elements} w={ow} h={oh} still />
+                </div>
+              </div>
+            </div>
+          )
+        }
         return (
           <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
             {e.showLabel && feed.next && <div style={{ fontSize: Math.max(10, size * 0.45), color: hc ? '#ffd400' : '#7f8aa3', fontWeight: 700, letterSpacing: 1 }}>NEXT{feed.nextSection ? ` · ${feed.nextSection}` : ''}</div>}
             <div style={{ flex: 1, minHeight: 0 }}>{fit(feed.next)}</div>
           </div>
         )
+      }
       case 'livePreview': {
         const ow = settings.outputWidth ?? 1920, oh = settings.outputHeight ?? 1080
         if (!live) return <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', color: '#5c6680', fontSize: Math.max(10, base * 0.35), background: '#0b0d12' }}>What the audience sees</div>

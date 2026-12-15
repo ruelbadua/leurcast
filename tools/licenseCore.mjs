@@ -66,6 +66,32 @@ export function keygen(dir, { force = false, appKeyFile = APP_KEY_FILE } = {}) {
   return { file: f, publicPem: pem, keyId: keyIdOf(pem), appUpdated: !!(appKeyFile && existsSync(appKeyFile)) }
 }
 
+/**
+ * Round 103 (user: "Make LeurCast trust my own licence key"): writes the public key of a signing key you already have into
+ * licenseKey.ts, so the app you build accepts the licences you sign with it. `source` is the folder that holds
+ * license-private.pem, that file itself, or a public key file (.pem). The private key is only read here, never copied or
+ * written anywhere. Licences signed with the key the app trusted before stop working in builds made after this.
+ */
+export function trustKey(source, { appKeyFile = APP_KEY_FILE } = {}) {
+  if (!source) fail('Name the folder that holds license-private.pem, or the key file itself.')
+  const src = resolve(String(source))
+  if (!existsSync(src)) fail(`${src} does not exist.`)
+  let file = src
+  try { if (readdirSync(src)) file = join(src, 'license-private.pem') } catch { /* a file, not a folder */ }
+  if (!existsSync(file)) fail(`There is no license-private.pem in ${src}.`)
+  const text = readFileSync(file, 'utf8')
+  let pub
+  try { pub = /PRIVATE\x20KEY-----/.test(text) ? createPublicKey(createPrivateKey(text)) : createPublicKey(text) } catch { fail(`${file} is not a key file LeurCast can read.`) }
+  if (pub.asymmetricKeyType !== 'ed25519') fail(`${file} is a ${pub.asymmetricKeyType} key; LeurCast licences use Ed25519 keys (made by "keygen" or the Licence Maker).`)
+  const pem = pub.export({ type: 'spki', format: 'pem' }).toString()
+  if (!existsSync(appKeyFile)) fail(`${appKeyFile} does not exist.`)
+  const before = appPublicPem(appKeyFile)
+  if (!before) fail(`${appKeyFile} has no public key to replace.`)
+  const pattern = /`-----BEGIN PUBLIC KEY-----[\s\S]+?-----END PUBLIC KEY-----\n?`/
+  writeFileSync(appKeyFile, readFileSync(appKeyFile, 'utf8').replace(pattern, '`' + pem + '`'))
+  return { file, publicPem: pem, keyId: keyIdOf(pem), previousKeyId: keyIdOf(before), changed: keyIdOf(before) !== keyIdOf(pem) }
+}
+
 /** What a request code (CDREQ1.…) says: the computer's Hardware ID, the app version and the name typed in the app. */
 export function parseRequest(code) {
   const m = /CDREQ1\.([A-Za-z0-9_-]+)/.exec(String(code ?? '').replace(/\s+/g, ''))

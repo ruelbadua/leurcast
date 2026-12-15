@@ -3,6 +3,11 @@ import { Hourglass, Target } from 'lucide-react'
 import { DEFAULT_COUNTDOWN_CUE, cueText, describeCue, isCountdownCue, type CountdownCue } from '@shared/countdownItem'
 import { Modal } from './Panels'
 import { useOperator } from './store'
+import { useOverlays } from './overlayStore'
+import { useNow } from '../components/OverlayLayer'
+import { CountdownView } from '../components/CountdownView'
+import { Stage } from '../components/OutputView'
+import { applyCue } from '@shared/countdownItem'
 
 const field = 'rounded-lg border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const PRESETS = [60, 180, 300, 600, 900, 1800]
@@ -74,4 +79,27 @@ export function CountdownItemDetails({ itemId, cue, title, background }: { itemI
       <CueFields cue={cue} onChange={save} />
     </div>
   )
+}
+
+/** Milliseconds from `now` to the next "HH:MM" (today, or tomorrow when it has passed). */
+export function msUntil(toTime: string, now: number): number {
+  const [hh, mm] = toTime.split(':').map(Number)
+  const t = new Date(now); t.setHours(hh || 0, mm || 0, 0, 0)
+  let ms = t.getTime() - now
+  if (ms < 0) ms += 86_400_000
+  return ms
+}
+
+/**
+ * Round 101: a countdown item's slide card shows the real countdown (the look made in the Countdown editor, with this item's time
+ * and caption), standing still at its starting time, instead of a plain text slide.
+ */
+export function CountdownCard({ cue, w, h }: { cue: CountdownCue; w: number; h: number }) {
+  const screen = useOperator((s) => s.settings.countdown)
+  const designs = useOperator((s) => s.settings.countdownDesigns)
+  const overlay = useOverlays((s) => s.state)
+  const now = useNow(cue.mode === 'toTime' ? 1000 : 60_000)
+  const cd = applyCue(screen, cue)
+  const frozen = cue.mode === 'duration' ? cue.durationSec * 1000 : msUntil(cue.toTime, now)
+  return <Stage w={w} h={h}><CountdownView cd={cd} overlay={overlay} now={now} w={w} h={h} still frozenMs={frozen} designs={designs} /></Stage>
 }

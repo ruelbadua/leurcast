@@ -234,13 +234,20 @@ button, [role='tab'] { border-radius: 8px; }
 /* The app's columns glide when the list or the right column folds, unfolds or is reset; never while a handle is being dragged. */
 .app-shell { transition: grid-template-columns .3s cubic-bezier(.32, .72, 0, 1); }
 .app-shell[data-resizing] { transition: none; user-select: none; }
-.sidebar-in { animation: sidebar-in .26s cubic-bezier(.2, .8, .2, 1) backwards; } /* backwards only: a kept transform would trap pop-up menus inside the list */
-@keyframes sidebar-in { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
-.sidebar-out { animation: sidebar-out .26s cubic-bezier(.32, .72, 0, 1) forwards; }
-@keyframes sidebar-out { to { opacity: 0; transform: translateX(-24px); } }
-.strip-in { animation: strip-in .22s ease-out .08s backwards; }
-@keyframes strip-in { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .app-shell { transition: none; } .sidebar-in, .sidebar-out, .strip-in { animation: none; } }
+/* Round 103 (user: "content is still visible while the sidebar is closed"): the folded strip used a see-through colour on hover,
+   so the list under it showed through. The strip is solid now, and the list is hidden outright once the column has finished
+   folding (at once when it opens), so nothing of it can show beside or behind the strip. */
+[data-sidebar] > .sidebar-body { visibility: visible; transition: visibility 0s linear 0s; }
+[data-sidebar][data-folded] > .sidebar-body { visibility: hidden; transition: visibility 0s linear .3s; }
+/* Round 101: the list's fold button turns over (a flip around its upright axis) as the column folds or unfolds; the strip's
+   button is the same icon facing the other way. Only the icon moves: the words stay still. */
+.fold-icon { transform: perspective(80px) rotateY(0deg); }
+.fold-icon.is-folded { transform: perspective(80px) rotateY(180deg); }
+.fold-flip { animation: fold-flip .42s cubic-bezier(.2, .8, .2, 1); }
+.fold-icon.is-folded.fold-flip { animation-name: fold-flip-back; }
+@keyframes fold-flip { from { transform: perspective(80px) rotateY(180deg); } to { transform: perspective(80px) rotateY(0deg); } }
+@keyframes fold-flip-back { from { transform: perspective(80px) rotateY(0deg); } to { transform: perspective(80px) rotateY(180deg); } }
+@media (prefers-reduced-motion: reduce) { .app-shell { transition: none; } .fold-flip { animation: none; } }
 
 /* Sticky notes: they drop in with a little wobble, sit at a slight tilt, and straighten while you work on them. */
 .sticky-note { transform: rotate(var(--tilt, 0deg)); animation: note-drop .55s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform .2s ease, box-shadow .2s ease; }

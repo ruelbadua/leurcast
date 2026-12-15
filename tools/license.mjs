@@ -3,6 +3,8 @@
  * LeurCast licence tool (for the issuer, not shipped in the app). No dependencies; Node 18+.
  *
  *   node tools/license.mjs keygen [--force]                 new signing key: keys/license-private.pem + src/main/licenseKey.ts
+ *   node tools/license.mjs trust <folder | key.pem>         Round 103: LeurCast trusts a signing key you already have
+ *                                                            (writes its public key into src/main/licenseKey.ts; rebuild after)
  *   node tools/license.mjs issue --request CDREQ1.… --plan pro|studio --name "Grace Church" [--major 1] [--expires 2027-12-31] [--seats 1] [--lid L-XXXX-XXXX]
  *   node tools/license.mjs purchase --plan pro|studio --name "Grace Church" [--seats 1] [--major 1] [--expires 2027-12-31]
  *                                                            Round 57: an activation key (CDKEY-…) for Activate online, for a sale outside the shop
@@ -16,7 +18,7 @@
  */
 import { existsSync, readFileSync } from 'fs'
 import { fileURLToPath } from 'url'
-import { DEFAULT_DIR as dir, check, createPurchase, issue, keygen, list, release } from './licenseCore.mjs'
+import { DEFAULT_DIR as dir, check, createPurchase, issue, keygen, list, release, trustKey } from './licenseCore.mjs'
 
 function args(items) {
   const o = { _: [] }
@@ -32,6 +34,11 @@ try {
   if (cmd === 'keygen') {
     const r = keygen(dir, { force: !!o.force })
     console.log(`Private key: ${r.file} (keep it secret, keep a backup)\nPublic key written to src/main/licenseKey.ts. Build and release the app so it accepts licences from this key.`)
+  } else if (cmd === 'trust') {
+    const r = trustKey(o._[0])
+    console.log(r.changed
+      ? `LeurCast now trusts key ${r.keyId} (it trusted ${r.previousKeyId} before).\nPublic key written to src/main/licenseKey.ts; the private key was only read.\nBuild and install LeurCast again (npm run dist) so the app accepts licences signed with ${r.keyId}.\nLicences signed with ${r.previousKeyId} are not accepted by builds made from now on.`
+      : `LeurCast already trusts key ${r.keyId}. Nothing changed.`)
   } else if (cmd === 'issue') {
     const r = issue(dir, { request: o.request, device: o.device, plan: o.plan, name: o.name === true ? '' : o.name, major: o.major, expires: o.expires, seats: o.seats, lid: o.lid, allowNewLid: true })
     console.log(`${r.summary}\nFile: ${r.file}\n\n${r.text}\n`)
@@ -47,7 +54,7 @@ try {
   } else if (cmd === 'list') {
     for (const r of list(dir)) console.log(`${r.lid}  ${r.plan}  ${r.name}  ${r.inUse}/${r.seats}  ${r.devices.map((d) => d.device + (d.releasedAt ? ' (released)' : '')).join(', ')}`)
   } else {
-    console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 16).join('\n').replace(/^ \* ?/gm, ''))
+    console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 18).join('\n').replace(/^ \* ?/gm, ''))
     process.exit(cmd ? 1 : 0)
   }
 } catch (e) { console.error(`error: ${e.message}`); process.exit(1) }

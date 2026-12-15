@@ -55,7 +55,7 @@ export function registerAppInfo(isOperator: (e: Electron.IpcMainInvokeEvent) => 
     const path = page === 'issues' ? '/issues/new' : page === 'releases' ? '/releases' : ''
     await shell.openExternal(`https://github.com/${repo}${path}`)
   })
-  // Round 48: ordering a licence and supporting the project. Main builds the link (the developer's address, cuedeck.badua.uk or ruel.badua.uk), so nothing else can be opened here.
+  // Round 48: ordering a licence and supporting the project. Main builds the link (the developer's address, leurcast.badua.uk or ruel.badua.uk), so nothing else can be opened here.
   ipcMain.handle('app:contact', async (e, req: unknown) => {
     guard(e)
     const url = contactUrl(req)

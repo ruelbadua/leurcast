@@ -111,3 +111,30 @@ export function applyBackground(sections: SongSection[], slideId: string, scope:
     scope === 'song' || sec.id === found.sectionId ? { ...sec, slides: sec.slides.map((x) => ({ ...x, background, media })) } : sec
   )
 }
+
+/**
+ * Round 101: drag and drop in the song's slides. Moves `ids` (in the song's order) to just before `beforeId` in its section, or to
+ * the end of section `toSectionId` when `beforeId` is null. A section left with no slides goes away (as with the move buttons).
+ * Dropping slides on one of themselves puts them together where that slide stands.
+ */
+export function placeSlides(sections: SongSection[], ids: readonly string[], toSectionId: string, beforeId: string | null): SongSection[] {
+  const want = new Set(ids)
+  const moving = sections.flatMap((sec) => sec.slides.filter((x) => want.has(x.id)))
+  const target = sections.find((sec) => sec.id === toSectionId)
+  if (!moving.length || !target) return sections
+  if (beforeId !== null) {
+    const i = target.slides.findIndex((x) => x.id === beforeId)
+    if (i < 0) return sections
+    // Dropped on one of the moving slides: the group goes where that slide stands (before the next slide that stays).
+    if (want.has(beforeId)) beforeId = target.slides.slice(i).find((x) => !want.has(x.id))?.id ?? null
+  }
+  const out = sections.map((sec) => {
+    const rest = sec.slides.filter((x) => !want.has(x.id))
+    if (sec.id !== toSectionId) return { ...sec, slides: rest }
+    const at = beforeId === null ? rest.length : rest.findIndex((x) => x.id === beforeId)
+    return { ...sec, slides: [...rest.slice(0, at), ...moving, ...rest.slice(at)] }
+  })
+  const next = out.filter((sec) => sec.slides.length > 0)
+  const same = next.length === sections.length && next.every((sec, k) => sec.id === sections[k].id && sec.slides.length === sections[k].slides.length && sec.slides.every((x, j) => x === sections[k].slides[j]))
+  return same ? sections : next
+}

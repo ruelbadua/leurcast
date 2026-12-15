@@ -1,10 +1,15 @@
 {
   "name": "worship-presenter",
   "productName": "LeurCast",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "description": "LeurCast: offline worship presentation for churches",
   "main": "./out/main/index.js",
   "author": "Ruel Badua",
+  "homepage": "https://leurcast.badua.uk/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ruelbadua/leurcast.git"
+  },
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",

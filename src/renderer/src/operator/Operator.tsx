@@ -23,9 +23,9 @@ import { Toasts } from './Toasts'
 import { StageEditor } from './StageEditor'
 import { useAppearancePreview } from './appearancePreview'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { PanelLeftOpen } from 'lucide-react'
+import { PanelLeftClose } from 'lucide-react'
 import { PromptHost } from './prompt'
-import { SidebarFoldContext, ResizeHandle } from './SidebarFold'
+import { SidebarFlipContext, SidebarFoldContext, ResizeHandle } from './SidebarFold'
 import { updateUi, useUi } from './uiPrefs'
 import { SIDEBAR_MAX, SIDEBAR_MIN, sidebarWidthOf, type StripId } from '@shared/uiPrefs'
 import { StickyNotes } from './StickyNotes'
@@ -196,35 +196,44 @@ function useSidebarTitle(): { title: string; count: number | null } {
   }
 }
 
-/** The folded left column: the open button, then the list's name written down the strip with its count. Click anywhere to unfold. */
-function FoldedSidebar({ onOpen }: { onOpen: () => void }) {
+/**
+ * The folded left column: the open button, then the list's name written down the strip with its count. Click anywhere to unfold.
+ * Round 101: it lies over the left edge of the column while the column narrows, so nothing fades, slides or pops in; only its
+ * icon turns over (when the fold was just made, not when LeurCast starts folded).
+ */
+function FoldedSidebar({ onOpen, flip }: { onOpen: () => void; flip: boolean }) {
   const { title, count } = useSidebarTitle()
   return (
-    <button onClick={onOpen} aria-label={`Show the list: ${title}${count !== null ? ` (${count})` : ''}`} title={`Show ${title}`}
-      className="strip-in group flex min-h-0 flex-col items-center gap-3 overflow-hidden border-r border-line bg-panel py-2 text-muted hover:bg-raised/50 hover:text-ink">
-      <span className="rounded-lg p-2 group-hover:bg-raised"><PanelLeftOpen size={17} aria-hidden /></span>
-      <span className="text-[12px] font-bold uppercase tracking-[0.14em]" style={{ writingMode: 'vertical-rl' }}>{title}</span>
+    <button onClick={onOpen} aria-label={`Show the list: ${title}${count !== null ? ` (${count})` : ''}`} title={`Show ${title}`} data-folded-strip
+      className="group absolute inset-y-0 left-0 z-10 flex w-11 min-h-0 flex-col items-center gap-3 overflow-hidden border-r border-line bg-panel py-2 text-muted hover:bg-raised hover:text-ink">
+      <span className="rounded-lg p-2 group-hover:bg-raised"><PanelLeftClose size={17} aria-hidden className={`fold-icon is-folded ${flip ? 'fold-flip' : ''}`} /></span>
+      <span className="whitespace-nowrap text-[12px] font-bold uppercase tracking-[0.14em]" style={{ writingMode: 'vertical-rl' }}>{title}</span>
       {count !== null && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-preview px-1 text-[11px] font-bold text-onaccent">{count}</span>}
     </button>
   )
 }
 
+/**
+ * The left column. Round 101 (user: "the labels disappear and reappear while it hides and shows"): folding and unfolding is now
+ * one movement, the column's width gliding (the app's grid), with the list kept as it is and clipped by the column's edge, like
+ * a drawer. Before, the list faded and slid away, then a separate strip faded in (and the other way round), so the words blinked.
+ */
 function Sidebar() {
   const mode = useOperator((s) => s.mode)
   const collapsed = useLayout((s) => s.collapsed)
   const toggle = useLayout((s) => s.toggle)
   const width = sidebarWidthOf(useUi(), mode)
-  // Folding: the column narrows while the list (kept at its width, so nothing re-wraps) slides and fades away; then the strip appears.
-  const [leaving, setLeaving] = useState(false)
-  const fold = () => { setLeaving(true); toggle(); setTimeout(() => setLeaving(false), 300) }
-  if (collapsed && !leaving) return <FoldedSidebar onOpen={toggle} />
+  const [flips, setFlips] = useState(0) // folds and unfolds made here, so the toggle icon turns over only after a real toggle
+  const flip = () => { setFlips((n) => n + 1); toggle() }
   return (
-    <SidebarFoldContext.Provider value={fold}>
+    <SidebarFoldContext.Provider value={flip}>
+    <SidebarFlipContext.Provider value={flips}>
     {/* Round 40: the column clips its content (inner div) but not its edge, so the resize grip that straddles the border is whole. */}
-    <div className={`${leaving ? 'sidebar-out pointer-events-none overflow-hidden' : 'sidebar-in'} relative flex min-h-0 flex-col border-r border-line bg-panel`}>
-      <ResizeHandle side="right" cssVar="--sidebar-w" width={width} min={SIDEBAR_MIN} max={SIDEBAR_MAX} label="Width of the list"
+    <div data-sidebar data-folded={collapsed ? '' : undefined} className="relative flex min-h-0 min-w-0 flex-col border-r border-line bg-panel">
+      {!collapsed && <ResizeHandle side="right" cssVar="--sidebar-w" width={width} min={SIDEBAR_MIN} max={SIDEBAR_MAX} label="Width of the list"
         onDone={(w) => updateUi((u) => ({ ...u, sidebarWidth: { ...u.sidebarWidth, [mode]: w } }), 0)}
-        onReset={() => updateUi((u) => { const sw = { ...u.sidebarWidth }; delete sw[mode as keyof typeof sw]; return { ...u, sidebarWidth: sw } }, 0)} />
+        onReset={() => updateUi((u) => { const sw = { ...u.sidebarWidth }; delete sw[mode as keyof typeof sw]; return { ...u, sidebarWidth: sw } }, 0)} />}
+      <div className="sidebar-body flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" inert={collapsed} aria-hidden={collapsed || undefined}>
       <div data-follow-width="--sidebar-w" className="flex min-h-0 flex-1 flex-col overflow-hidden" style={{ minWidth: `${width}px` }}>
       {mode === 'songs' && <SongList />}
       {mode === 'playlists' && <PlaylistSidebar />}
@@ -233,7 +242,10 @@ function Sidebar() {
       {mode === 'presentations' && <PresentationSidebar />}
       {mode === 'bible' && <BibleSidebar />}
       </div>
+      </div>
+      {collapsed && <FoldedSidebar onOpen={flip} flip={flips > 0} />}
     </div>
+    </SidebarFlipContext.Provider>
     </SidebarFoldContext.Provider>
   )
 }

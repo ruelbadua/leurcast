@@ -66,7 +66,7 @@ Grouped by module, the way the operator sees them.
 - Settings in 9 pages, links that jump to the exact section, 14 interface languages, appearance themes and icon colours.
 - Performance engine with profiles.
 - Full backup and restore, settings export/import, and transfer of a single service.
-- Automatic updates from GitHub Releases (`ruelbadua/cuedeck-releases`), a diagnostics log and a system report.
+- Automatic updates from GitHub Releases (`ruelbadua/leurcast-releases`), a diagnostics log and a system report.
 - Help topics, a getting-started tour, a setup checklist, sticky notes, Prepare/Service modes, and a splash screen.
 
 ---
@@ -96,7 +96,7 @@ The website's version of this list is `docs/website/cuedeck-plans.{json,md,html}
 
 **Pricing shape**
 
-- **Prices**: Pro **$20** (regular $25), Studio **$25** (regular $30), in US dollars. Orders go to the developer by e-mail from the Licence card; a Support this project dialog takes gifts by GCash QR code or by arrangement. Licences are also sold on cuedeck.badua.uk.
+- **Prices**: Pro **$20** (regular $25), Studio **$25** (regular $30), in US dollars. Orders go to the developer by e-mail from the Licence card; a Support this project dialog takes gifts by GCash QR code or by arrangement. Licences are also sold on leurcast.badua.uk.
 - **Pro** and **Studio** are **one-time purchases per major version**: a licence for LeurCast 1 covers every 1.x update for good. Version 2 is a paid upgrade; 1.x keeps working.
 - A licence is for **one computer** (more seats can be issued). It moves to another computer by removing it from the old one (the app gives a release code) and activating on the new one.
 - **30-day trial** on first run with every Studio feature, no card and no sign-up. When it ends, LeurCast carries on as Free.

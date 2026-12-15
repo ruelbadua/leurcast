@@ -5,7 +5,7 @@ import type { WebControlCommand } from '@shared/webControl'
 import { useOperator } from './store'
 import { WebControlPad } from './WebControls'
 import type { Slide } from '@shared/types'
-import { webLabel } from '@shared/web'
+import { embedUrl, webLabel } from '@shared/web'
 import { SlideFrame, Stage } from '../components/OutputView'
 
 /**
@@ -26,6 +26,10 @@ export function WebSlidePreview({ slide, w, h }: { slide: Slide; w: number; h: n
   const [interact, setInteract] = useState(true)
   const [sound, setSound] = useState(false)
   const [rev, setRev] = useState(0)
+  // Round 102: when the page does not load, say why (instead of an empty box); reloading clears it.
+  const [problem, setProblem] = useState<string | null>(null)
+  useEffect(() => window.api.web?.onProblem?.((p) => { if (web && webLabel(embedUrl(web.text)) === webLabel(p.url)) setProblem(p.message) }), [web])
+  useEffect(() => setProblem(null), [rev, web?.text])
   useEffect(() => () => { void window.api.web?.previewSound(false).catch(() => undefined) }, [])
   useEffect(() => { void window.api.web?.previewSound(sound).catch(() => undefined) }, [sound, rev])
   if (!web) return null
@@ -44,6 +48,7 @@ export function WebSlidePreview({ slide, w, h }: { slide: Slide; w: number; h: n
         </div>
       )}
       {msg && steer && <p role="status" className="text-xs text-warn">{msg}</p>}
+      {problem && !steer && <p role="alert" data-web-problem className="max-w-[880px] text-center text-xs text-warn">{problem} Check the address with Edit link, then Reload.</p>}
       <div className="flex items-center gap-2" role="toolbar" aria-label="Web page preview controls">
         <span className="mr-1 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} aria-hidden className="text-preview" />{webLabel(web.text)}</span>
         {!steer && <button className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 text-sm text-ink shadow-card hover:border-muted" title="Change the address of this web page" data-edit-link onClick={() => openWebLink(slide)}><Link2 size={15} aria-hidden /> Edit link</button>}

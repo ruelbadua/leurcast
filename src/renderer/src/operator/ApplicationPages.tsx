@@ -100,7 +100,7 @@ export function ApplicationPage() {
           <button className="flex items-center gap-1 text-sm font-semibold text-preview hover:underline" onClick={() => act(window.api.about.contact({ kind: 'site', site: 'developer' }))} title="ruel.badua.uk" data-developer-link>{APP_DEVELOPER} <ExternalLink size={12} aria-hidden /></button>
         </Row>
         <Row label="Website" hint="News, downloads, help and licences.">
-          <button className={btn} onClick={() => act(window.api.about.contact({ kind: 'site', site: 'project' }))} data-project-link><Globe size={14} aria-hidden /> cuedeck.badua.uk <ExternalLink size={12} aria-hidden /></button>
+          <button className={btn} onClick={() => act(window.api.about.contact({ kind: 'site', site: 'project' }))} data-project-link><Globe size={14} aria-hidden /> leurcast.badua.uk <ExternalLink size={12} aria-hidden /></button>
         </Row>
         <Row label="Support this project" hint="Send a gift to the developer, report a problem or suggest an idea.">
           <div className="flex flex-wrap justify-end gap-2">

@@ -20,6 +20,8 @@ import { requireFeature } from './licenseStore'
 import { useMedia } from './mediaStore'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
+import { ResizeHandles } from '../components/ResizeHandles'
+import { resizeBox, type Handle } from '@shared/resize'
 
 /** Which design the designer opens on (null: the first one, or a new one when there is none). */
 export const useDesignerTarget = create<{ id: string | null; set: (id: string | null) => void }>((set) => ({ id: null, set: (id) => set({ id }) }))
@@ -45,7 +47,7 @@ export async function openCountdownDesigner(id: string | null, fromStarter?: Cus
 
 const KIND_ICON: Record<CdElementKind, typeof Type> = { text: Type, timer: Timer, shape: Square, progress: LoaderCircle }
 const KIND_LABEL: Record<CdElementKind, string> = { text: 'Text', timer: 'Timer', shape: 'Shape', progress: 'Progress' }
-interface Drag { id: string; mode: 'move' | 'resize'; sx: number; sy: number; box: Pick<CdElement, 'x' | 'y' | 'w' | 'h'> }
+interface Drag { id: string; mode: 'move' | Handle; sx: number; sy: number; box: Pick<CdElement, 'x' | 'y' | 'w' | 'h'>; rotation: number }
 
 function Section({ title, children, right }: { title: string; children: ReactNode; right?: ReactNode }) {
   return (
@@ -72,7 +74,7 @@ function NumberField({ label, value, min, max, step = 0.5, onChange }: { label: 
 /**
  * Round 58: the Countdown designer. Make a countdown screen from boxes: words, the timer (several formats), shapes and a progress bar
  * or ring, each with its own font, size, colour, style, alignment and position, over a colour, gradient, picture or motion loop.
- * Drag a box to move it, its corner to resize it; arrow keys nudge (Shift for bigger steps). Changes are saved as they are made.
+ * Drag a box to move it, any of its eight handles to resize it; arrow keys nudge (Shift for bigger steps). Changes are saved as they are made.
  */
 export function CountdownDesigner() {
   const { settings, saveSetting, setDialog } = useOperator()
@@ -196,13 +198,14 @@ export function CountdownDesigner() {
   const start = (e: React.PointerEvent, x: CdElement, mode: Drag['mode']): void => {
     e.stopPropagation(); setSelId(x.id)
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    drag.current = { id: x.id, mode, sx: e.clientX, sy: e.clientY, box: { x: x.x, y: x.y, w: x.w, h: x.h } }
+    drag.current = { id: x.id, mode, sx: e.clientX, sy: e.clientY, box: { x: x.x, y: x.y, w: x.w, h: x.h }, rotation: x.rotation || 0 }
   }
   const move = (e: React.PointerEvent): void => {
     const d = drag.current, r = area.current?.getBoundingClientRect()
     if (!d || !r) return
     const dx = ((e.clientX - d.sx) / r.width) * 100, dy = ((e.clientY - d.sy) / r.height) * 100
-    let b = d.mode === 'move' ? { ...d.box, x: d.box.x + dx, y: d.box.y + dy } : { ...d.box, w: d.box.w + dx, h: d.box.h + dy }
+    let b = d.mode === 'move' ? { ...d.box, x: d.box.x + dx, y: d.box.y + dy }
+      : resizeBox(d.box, d.mode, dx, dy, { aspect: W / H, rotation: d.rotation, keepRatio: e.shiftKey, fromCenter: e.altKey, minW: 1, minH: 1, inside: true }).box
     let v = false, h = false
     if (d.mode === 'move' && !e.altKey) {
       if (Math.abs(b.x + b.w / 2 - 50) < 1.2) { b = { ...b, x: 50 - b.w / 2 }; v = true }
@@ -360,13 +363,13 @@ export function CountdownDesigner() {
                       style={{ position: 'absolute', left: `${x.x}%`, top: `${x.y}%`, width: `${x.w}%`, height: `${x.h}%`, cursor: 'move', touchAction: 'none',
                         outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.22)', outlineOffset: sel ? 1 : 0, transform: x.rotation ? `rotate(${x.rotation}deg)` : undefined }}>
                       {sel && <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{x.name} · {Math.round(x.x)}, {Math.round(x.y)}</span>}
-                      {sel && <div aria-label="Resize" onPointerDown={(e) => start(e, x, 'resize')} onPointerMove={move} onPointerUp={end} style={{ position: 'absolute', right: -6, bottom: -6, width: 12, height: 12, background: '#3aa6ff', cursor: 'nwse-resize', borderRadius: 3, border: '2px solid #0b1220' }} />}
+                      {sel && <ResizeHandles rotation={x.rotation || 0} onStart={(e, hd) => start(e, x, hd)} onMove={move} onEnd={end} />}
                     </div>
                   )
                 })}
               </div>
             </div>
-            <p className="text-xs text-muted">Drag a box to move it (it snaps to the middle; hold Alt not to snap) and its blue corner to resize it. With a box picked: arrow keys nudge it (Shift for 5%, Alt to resize), Delete removes it, Ctrl+D copies it. In a timer box, write <code className="text-ink">{'{time}'}</code> where the time goes, e.g. “Starting in {'{time}'}”.</p>
+            <p className="text-xs text-muted">Drag a box to move it (it snaps to the middle; hold Alt not to snap) and any of its eight handles to resize it (Shift keeps the proportions, Alt resizes around the middle). With a box picked: arrow keys nudge it (Shift for 5%, Alt to resize), Delete removes it, Ctrl+D copies it. In a timer box, write <code className="text-ink">{'{time}'}</code> where the time goes, e.g. “Starting in {'{time}'}”.</p>
           </>
         )}
       </main>

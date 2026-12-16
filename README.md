@@ -705,6 +705,22 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 106: Turned boxes on screen, rotation back to 0°
+
+- **Rotation could not be set to 0° with the mouse (root cause)**: the countdown designer's Rotation slider has 361 steps (−180° to 180°) in under 300 px, so one pixel is one to three degrees and a drag can jump over 0° (the screenshot showed 1°). The slider now clicks into 0° and every 45° within 3° while it is dragged with the pointer (`snap` on `RangeInput`, `snapValue` in `src/shared/resize.ts`). The arrow keys keep their exact 1° steps. There is also a number field to type an exact angle, and a 0° button. `Slider` (`EditorShell.tsx`) takes `snap`, `exact` and `reset` for this; other sliders are unchanged.
+- **Found while testing turned boxes on screen**:
+  - **Picked box under others**: a later box drawn over the picked box (the timer box over the caption's corner) took the click meant for the handle. The picked box now sits on top for the mouse in all four editors. Only hit-testing changes, not how the design looks. The slide designer's inline text editor sits above it, so typing still works.
+  - **Handles cut off at the edge**: the countdown, stage and audience canvases cut off everything at their edge, so the corner of a turned box past the edge (and half of each edge handle) could not be grabbed. Only the picture is clipped now; the boxes and handles are not.
+
+Checked: `tsc`, vitest (new `tests/round106.test.ts`: snapping, and the opposite corner or side of a turned box staying put for every handle at 30°, −45°, 90°, 135° and 180°), electron-vite build, e2e. Real app (Xvfb):
+- **Countdown designer, rotation**: clicks one pixel apart around the middle gave −5° then 0° then 6° (one pixel is several degrees here), and a slow drag went −4°, 0°, 4°, so 0° is reached and 1–3° snap to it. The old slider was not measured on screen. Arrow keys still go 0 → 1 → 2 and back to −1. Typing −7 and the 0° button work.
+- **Countdown designer, turned box**: at 30°, −45°, 90° and 135°, each of the 8 handles was dragged with the mouse along the box's turned sides. The opposite corner or side stayed within 2.4 px, the dragged corner landed within 2.4 px of the pointer, and a side moved only across itself (a 12 px sideways pull was ignored). Shift kept the proportions at each angle. 36 of 36.
+- **Other editors**: the Round 105 test in all four editors was run again, plus double-click typing in the slide designer: 49 of 49.
+
+Not tested here: touch and pen, Windows.
+
+Limits: a turned box can be so long that one end is outside the editor window (for example a box 60% wide turned 90°). That end's handles cannot be reached; use the other end or the Wide and High fields. The vMix and OBS protocols were written from memory.
+
 ## Round 105: Eight resize handles on every object
 
 - **Eight handles**: a picked box now has a handle at each corner (squares) and on each side (bars) instead of one bottom-right square. This covers the slide designer (`SlideCanvas`, used by the designer and the presentation editor), the countdown designer, and the stage and audience layout editors. All four use one component (`src/renderer/src/components/ResizeHandles.tsx`) and one rule (`resizeBox` in `src/shared/resize.ts`), so they behave the same.
@@ -715,7 +731,7 @@ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduc
 
 Checked: `tsc`, vitest (new `tests/round105.test.ts`: every handle, Shift, Alt, minimum size, canvas edge, snapping, a turned box keeping its opposite corner, cursors), electron-vite build, e2e. Real app (Xvfb, a fresh profile), in the audience layout editor (lyrics area), the stage layout editor (an editable copy), the slide designer (a text box) and the countdown designer (the caption box): 8 handles shown; each of the 8 handles dragged with the mouse moved only its own sides (within 2 px; the stage and countdown editors round to 0.5%); Shift on a corner kept the proportions; Alt kept the middle; dragging the box still moved it without changing its size. A 30° turned countdown box showed its handles turned and the right-side cursor as a diagonal. 48 of 48 checks passed.
 
-Not tested here: touch screens and pens (the handles use pointer events with touch-action off, as before), Windows, resizing a turned box measured on screen (unit test only).
+Not tested here: touch screens and pens (the handles use pointer events with touch-action off, as before), Windows. (Resizing a turned box was measured on screen in Round 106.)
 
 Limits: on a very thin box (for example a stage text strip 11 times wider than tall), Shift's proportions are off by a few percent after the 0.5% rounding those editors already had. Handles on a box at the very edge of the countdown canvas are half cut off by the canvas edge, as the single handle was before. The vMix and OBS protocols were written from memory.
 

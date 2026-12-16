@@ -129,6 +129,9 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 106**
+132. ~~Test resizing a turned countdown box on screen; the Rotation slider could not be set to 0°.~~ Done (the slider skipped 0° between pixels; it now clicks into 0° and every 45° while dragged, with a number field and a 0° button. Turned-box resizing passed on screen at four angles after two fixes found while testing: the picked box is now on top for the mouse, and handles past the canvas edge are no longer cut off. Still open: touch and pen, Windows.)
+
 **Round 105**
 131. ~~Eight resize handles (four corners, four sides) on every editable object.~~ Done (one handle component and one resize rule for the slide designer, the countdown designer and the stage and audience layout editors; Shift keeps the proportions, Alt resizes around the middle, the opposite side stays put, turned countdown boxes resize along their own sides, and a logo keeps its shape. Checked with every handle dragged in the real app in all four editors. Still open: touch and pen checks, and Windows.)
 

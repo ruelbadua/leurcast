@@ -159,8 +159,8 @@ export function AudienceEditor() {
           <GuidesToggle on={guides} onChange={setGuides} />
           <span className="ml-auto text-xs text-muted">Selected: <b className="text-ink">{layers.find((l) => l.key === sel)?.label ?? '—'}</b></span>
         </div>
-        <div ref={area} aria-label="Audience screen preview" className="relative w-full select-none overflow-hidden rounded-xl border border-line" style={{ aspectRatio: `${W} / ${H}` }} onPointerDown={() => setSel(sel)}>
-          <AudienceLayoutContext.Provider value={lay}>
+        <div ref={area} aria-label="Audience screen preview" className="relative w-full select-none rounded-xl border border-line" style={{ aspectRatio: `${W} / ${H}` }} onPointerDown={() => setSel(sel)}>
+          <div className="absolute inset-0 overflow-hidden rounded-xl"><AudienceLayoutContext.Provider value={lay}>
             <Stage w={W} h={H}>
               <div style={{ position: 'relative', width: W, height: H }}>
                 <Backdrop color="#14233f" media={{ assetId: 0, kind: 'motion', motion: 'sunset-horizon', dim: 25, fit: 'cover' }} w={W} h={H} />
@@ -170,7 +170,7 @@ export function AudienceEditor() {
                 <OverlayLayer overlay={initialOverlay} settings={{ ...settings, props }} w={W} h={H} now={now} previewProps={props.map((p) => p.id)} />
               </div>
             </Stage>
-          </AudienceLayoutContext.Provider>
+          </AudienceLayoutContext.Provider></div>
           {guides && <CanvasGuides />}
           {/* handles */}
           {layers.map((l) => {
@@ -184,7 +184,7 @@ export function AudienceEditor() {
                   const d = e.key === 'ArrowLeft' ? [-step, 0] : e.key === 'ArrowRight' ? [step, 0] : e.key === 'ArrowUp' ? [0, -step] : e.key === 'ArrowDown' ? [0, step] : null
                   if (d) { e.preventDefault(); setBox(l.key, { ...b, x: b.x + d[0], y: b.y + d[1] }, true) }
                 }}
-                style={{ position: 'absolute', left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, cursor: 'move', touchAction: 'none', outline: on ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.45)', background: on ? 'rgb(58 166 255 / .08)' : undefined }}>
+                style={{ position: 'absolute', left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, cursor: 'move', touchAction: 'none', outline: on ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.45)', zIndex: on ? 5 : undefined, background: on ? 'rgb(58 166 255 / .08)' : undefined }}>
                 {on && <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{l.label}</span>}
                 {on && <ResizeHandles onStart={(e, hd) => start(e, l.key, hd)} onMove={move} onEnd={end} />}
               </div>

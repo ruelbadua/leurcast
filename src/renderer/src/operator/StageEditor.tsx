@@ -142,8 +142,8 @@ export function StageEditor() {
           {KINDS.map((k) => <button key={k} disabled={builtin} onClick={() => add(k)} className={ed.btn} title={STAGE_KIND_LABELS[k]}><Plus size={12} /> {STAGE_KIND_LABELS[k].replace(/ \(.*\)/, '').replace('Presenter notes', 'Notes').replace('Song or presentation title', 'Title').replace('Video or audio time left', 'Video time')}</button>)}
         </div>
         {builtin && <p className="rounded-lg border border-line bg-panel p-2.5 text-xs text-muted">This is a built-in layout. <button className="text-preview underline" onClick={duplicate}>Make an editable copy</button> to move, resize and restyle what appears.</p>}
-        <div ref={area} aria-label="Stage layout canvas" className="relative aspect-video w-full select-none overflow-hidden rounded-xl border border-line" onPointerDown={() => setSelId(null)}>
-          <StageSurface feed={SAMPLE_FEED} layout={layout} overlay={state} settings={settings} now={now} media={{ asset: { id: 0, kind: 'video', title: 'Video' }, positionMs: 45000, durationMs: 210000, status: 'playing' }} live={liveNow} />
+        <div ref={area} aria-label="Stage layout canvas" className="relative aspect-video w-full select-none rounded-xl border border-line" onPointerDown={() => setSelId(null)}>
+          <div className="absolute inset-0 overflow-hidden rounded-xl"><StageSurface feed={SAMPLE_FEED} layout={layout} overlay={state} settings={settings} now={now} media={{ asset: { id: 0, kind: 'video', title: 'Video' }, positionMs: 45000, durationMs: 210000, status: 'playing' }} live={liveNow} /></div>
           {guides && <CanvasGuides />}
           {layout.elements.map((x) => {
             const sel = x.id === selId
@@ -161,7 +161,7 @@ export function StageEditor() {
                     else patchEl(x.id, { x: clamp(x.x + d[0] * st, 0, 100 - x.w), y: clamp(x.y + d[1] * st, 0, 100 - x.h) })
                   }
                 }}
-                style={{ position: 'absolute', left: `${x.x}%`, top: `${x.y}%`, width: `${x.w}%`, height: `${x.h}%`, cursor: builtin ? 'pointer' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.28)', touchAction: 'none' }}>
+                style={{ position: 'absolute', left: `${x.x}%`, top: `${x.y}%`, width: `${x.w}%`, height: `${x.h}%`, cursor: builtin ? 'pointer' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.28)', touchAction: 'none', zIndex: sel ? 5 : undefined }}>
                 {sel && <span className="pointer-events-none absolute -top-5 left-0 rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{STAGE_KIND_LABELS[x.kind].split(' (')[0]}</span>}
                 {sel && !builtin && <ResizeHandles onStart={(e, hd) => start(e, x, hd)} onMove={move} onEnd={end} />}
               </div>

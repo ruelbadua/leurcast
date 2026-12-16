@@ -129,7 +129,7 @@ export function InlineTextEditor({ el, f, w, h, scale, onChange, onDone }: {
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
         <button type="button" className="flex h-8 items-center gap-1 rounded-md bg-preview px-2.5 text-xs font-semibold text-onaccent" onMouseDown={(e) => { e.preventDefault(); sync(); onDone() }}><Check size={14} /> Done</button>
       </div>
-      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform: `scale(${scale})`, transformOrigin: '0 0', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, zIndex: 10, transform: `scale(${scale})`, transformOrigin: '0 0', pointerEvents: 'none' }}>
         <div style={{ position: 'absolute', ...px, display: 'flex', alignItems: vAlign(f), justifyContent: 'center', boxSizing: 'border-box', pointerEvents: 'auto', outline: '2px solid #3aa6ff', background: 'rgba(58,166,255,0.06)' }}
           onPointerDown={(e) => e.stopPropagation()}>
           <div ref={box} contentEditable suppressContentEditableWarning role="textbox" aria-multiline aria-label="Text box text" spellCheck

@@ -132,3 +132,12 @@ export function handleCursor(handle: Handle, rotation = 0): string {
   const step = Math.round(a / 45) % 4
   return ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'][step]
 }
+
+/** The nearest of `targets` when `v` is within `within` of it, else `v` itself (a slider that clicks into 0° and every 45°). */
+export function snapValue(v: number, targets: number[], within: number): number {
+  let best = v, gap = within
+  for (const t of targets) { const d = Math.abs(t - v); if (d <= gap) { best = t; gap = d } }
+  return best
+}
+/** Where a rotation slider clicks in: 0° and every 45°. */
+export const ROTATION_SNAPS = [-180, -135, -90, -45, 0, 45, 90, 135, 180]

@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Rotation back to 0°, and handles you can always reach',
+    items: [
+      'The Rotation slider in the countdown designer now clicks into 0° (and every 45°) when you drag near it. Before, it had 361 steps in a short slider and could jump from −1° to 1°.',
+      'Type an exact angle in the box next to Rotation, or press 0° to put the box straight again. The arrow keys still turn it one degree at a time.',
+      'The picked box is always on top for the mouse, so its handles work even where another box covers them.',
+      'Handles past the edge of the screen area, such as the corners of a turned box, are no longer cut off and can be dragged.'
+    ]
+  },
+  {
     title: 'Eight resize handles on every object',
     items: [
       'A picked box in the slide designer, the countdown designer and the stage and audience layout editors now has eight handles: one at each corner and one on each side. Before, only the bottom-right corner resized it.',

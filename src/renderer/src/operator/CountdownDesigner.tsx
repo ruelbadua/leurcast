@@ -21,7 +21,7 @@ import { useMedia } from './mediaStore'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 import { ResizeHandles } from '../components/ResizeHandles'
-import { resizeBox, type Handle } from '@shared/resize'
+import { resizeBox, ROTATION_SNAPS, type Handle } from '@shared/resize'
 
 /** Which design the designer opens on (null: the first one, or a new one when there is none). */
 export const useDesignerTarget = create<{ id: string | null; set: (id: string | null) => void }>((set) => ({ id: null, set: (id) => set({ id }) }))
@@ -351,8 +351,8 @@ export function CountdownDesigner() {
               <span className="text-xs text-muted">{W}×{H}</span>
             </div>
             <div className="rounded-xl border border-line bg-[repeating-conic-gradient(#1b2230_0%_25%,#121822_0%_50%)] bg-[length:22px_22px] p-3">
-              <div ref={area} aria-label="Countdown design canvas" tabIndex={0} className="relative select-none overflow-hidden rounded-lg shadow-pop outline-none" onPointerDown={() => setSelId(null)}>
-                <Stage w={W} h={H}><CustomCountdownView key={replay} design={work} ms={ms} ended={ended} clock={null} fraction={fraction} w={W} h={H} still selected={selId} builtinClock={builtinClock} entrances={replay > 0} /></Stage>
+              <div ref={area} aria-label="Countdown design canvas" tabIndex={0} className="relative select-none rounded-lg shadow-pop outline-none" onPointerDown={() => setSelId(null)}>
+                <div className="overflow-hidden rounded-lg"><Stage w={W} h={H}><CustomCountdownView key={replay} design={work} ms={ms} ended={ended} clock={null} fraction={fraction} w={W} h={H} still selected={selId} builtinClock={builtinClock} entrances={replay > 0} /></Stage></div>
                 {guides.v && <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#ff4fd8]" />}
                 {guides.h && <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#ff4fd8]" />}
                 {work.elements.map((x) => {
@@ -361,7 +361,7 @@ export function CountdownDesigner() {
                     <div key={x.id} role="button" tabIndex={-1} aria-label={`${x.name} box`} aria-pressed={sel} data-cd-box={x.kind}
                       onPointerDown={(e) => start(e, x, 'move')} onPointerMove={move} onPointerUp={end}
                       style={{ position: 'absolute', left: `${x.x}%`, top: `${x.y}%`, width: `${x.w}%`, height: `${x.h}%`, cursor: 'move', touchAction: 'none',
-                        outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.22)', outlineOffset: sel ? 1 : 0, transform: x.rotation ? `rotate(${x.rotation}deg)` : undefined }}>
+                        outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.22)', outlineOffset: sel ? 1 : 0, zIndex: sel ? 5 : undefined, transform: x.rotation ? `rotate(${x.rotation}deg)` : undefined }}>
                       {sel && <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{x.name} · {Math.round(x.x)}, {Math.round(x.y)}</span>}
                       {sel && <ResizeHandles rotation={x.rotation || 0} onStart={(e, hd) => start(e, x, hd)} onMove={move} onEnd={end} />}
                     </div>
@@ -527,7 +527,7 @@ function ElementInspector({ el, patch, remove, dup, up, down }: { el: CdElement;
             <button key={k} title={l} aria-label={`Line up: ${l}`} onClick={() => patch(alignOnScreen(el, k))} className="grid h-8 place-items-center rounded-lg border border-line bg-raised text-muted hover:border-preview hover:text-ink"><I size={14} /></button>
           ))}
         </div>
-        <Slider label="Rotation" value={el.rotation} min={-180} max={180} step={1} unit="°" onChange={(v) => patch({ rotation: v })} />
+        <Slider label="Rotation" value={el.rotation} min={-180} max={180} step={1} unit="°" exact reset={0} snap={{ to: ROTATION_SNAPS, within: 3 }} onChange={(v) => patch({ rotation: v })} />
         <Slider label="Opacity" value={el.opacity} min={0} max={100} step={5} unit="%" onChange={(v) => patch({ opacity: v })} />
       </Section>
     </>

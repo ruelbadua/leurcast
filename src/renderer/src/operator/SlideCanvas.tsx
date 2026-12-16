@@ -114,7 +114,7 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
                 else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && sel && onDuplicate) { e.preventDefault(); onDuplicate(el.id) }
               }}
               title={!readOnly ? `Drag to move${el.kind === 'text' ? ' · double-click to type and format the words' : ''} · arrow keys nudge (Shift: further, Alt: resize) · Delete removes · Ctrl+D copies` : undefined}
-              style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, cursor: readOnly ? 'default' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.3)' }}>
+              style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, cursor: readOnly ? 'default' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.3)', zIndex: sel ? 5 : undefined }}>
               {sel && !readOnly && (
                 <ResizeHandles onStart={(e, hd) => start(e, el, hd)} onMove={move} onEnd={end} />
               )}

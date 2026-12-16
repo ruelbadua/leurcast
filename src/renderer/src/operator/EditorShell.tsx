@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { snapValue } from '@shared/resize'
 import { X } from 'lucide-react'
 import { RangeInput } from './RangeInput'
 
@@ -55,12 +56,38 @@ export function Chips<T extends string>({ value, options, onChange, label }: { v
   )
 }
 
-export function Slider({ label, value, min, max, step = 1, unit = '', onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void }) {
+/**
+ * A labelled slider. Round 106: `snap` pulls a dragged value onto set values within `snap.within` (a rotation slider has 361
+ * steps in under 300 px, so the mouse can jump over 0°); `exact` shows the value as a number field to type an exact value;
+ * `reset` adds a button that puts the value back.
+ */
+export function Slider({ label, value, min, max, step = 1, unit = '', onChange, snap, exact = false, reset }: {
+  label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void
+  snap?: { to: number[]; within: number }; exact?: boolean; reset?: number
+}) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const snapFn = snap ? (v: number) => snapValue(v, snap.to, snap.within) : undefined
+  const put = (v: number) => onChange(Math.min(max, Math.max(min, Math.round(v / step) * step)))
   return (
-    <label className={ed.label}>
-      <span className="flex justify-between"><span>{label}</span><span className="tabular-nums text-ink">{value}{unit}</span></span>
-      <RangeInput aria-label={label} min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-    </label>
+    <div className={ed.label}>
+      <span className="flex items-center justify-between gap-2">
+        <span>{label}</span>
+        <span className="flex items-center gap-1">
+          {reset !== undefined && value !== reset && (
+            <button type="button" className="rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted hover:border-preview hover:text-ink" aria-label={`${label}: back to ${reset}${unit}`} title={`Back to ${reset}${unit}`} onClick={() => put(reset)}>{reset}{unit}</button>
+          )}
+          {exact ? (
+            <span className="flex items-center text-ink">
+              <input type="number" aria-label={`${label} value`} min={min} max={max} step={step} value={typed ?? String(value)}
+                onChange={(e) => { setTyped(e.target.value); const n = Number(e.target.value); if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) put(n) }}
+                onBlur={() => setTyped(null)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+                className="w-14 rounded-md border border-line bg-base px-1 py-0.5 text-right tabular-nums text-ink" />{unit}
+            </span>
+          ) : <span className="tabular-nums text-ink">{value}{unit}</span>}
+        </span>
+      </span>
+      <RangeInput aria-label={label} min={min} max={max} step={step} value={value} snap={snapFn} onChange={(e) => onChange(Number(e.target.value))} />
+    </div>
   )
 }
 

@@ -8,6 +8,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onC
   commit?: 'live' | 'release'
   /** Shows the value while dragging, before it is saved (for labels such as "Interface scale (120%)"). */
   onDraft?: (v: number) => void
+  /** Pulls a dragged value onto a nearby set value (for example 0° on a rotation slider), so it can be hit with the mouse. */
+  snap?: (v: number) => number
 }
 
 /**
@@ -15,9 +17,10 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onC
  * behind the pointer, and a plain controlled slider snaps back to the old value, so it stutters or jumps. This keeps its own value
  * while it is being dragged and takes the saved one again afterwards.
  */
-export function RangeInput({ value, onChange, commit = 'live', onDraft, ...rest }: Props) {
+export function RangeInput({ value, onChange, commit = 'live', onDraft, snap, ...rest }: Props) {
   const [draft, setDraft] = useState(value)
   const active = useRef(false)
+  const pointer = useRef(false) // snapping is for the mouse; arrow keys keep their exact steps
   useEffect(() => { if (!active.current) setDraft(value) }, [value])
   const finish = () => {
     if (!active.current) return
@@ -26,15 +29,15 @@ export function RangeInput({ value, onChange, commit = 'live', onDraft, ...rest 
   }
   return (
     <input {...rest} type="range" value={draft}
-      onPointerDown={() => { active.current = true }}
+      onPointerDown={() => { active.current = true; pointer.current = true }}
       onKeyDown={() => { active.current = true }}
       onChange={(e) => {
         active.current = true
-        const v = Number(e.target.value)
+        const v = snap && pointer.current ? snap(Number(e.target.value)) : Number(e.target.value)
         setDraft(v)
         onDraft?.(v)
-        if (commit === 'live') onChange(e)
+        if (commit === 'live') onChange({ target: { value: String(v) } })
       }}
-      onPointerUp={finish} onKeyUp={finish} onBlur={finish} />
+      onPointerUp={() => { pointer.current = false; finish() }} onPointerCancel={() => { pointer.current = false; finish() }} onKeyUp={finish} onBlur={() => { pointer.current = false; finish() }} />
   )
 }

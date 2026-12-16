@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Download, FileDown, FileText, FileUp, Film, Image as ImageIcon, Music, Play, Sparkles, Square, Trash2, Upload, Volume2 } from 'lucide-react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
 import { MOTION_LOOPS } from '@shared/motionLoops'
+import { requireFeature } from './licenseStore'
 import type { MediaType, PresentationSummary, TransferOutcome } from '@shared/types'
 import { listAudioOutputs, type AudioOutputDevice } from '../lib/audioOutput'
 import { SAME_AS_VIDEOS, SOUND_ROUTES, routeLabel, routeValue, setRoute, soundSink, type SoundRoute } from '@shared/audioRoutes'
@@ -129,7 +130,7 @@ export function ExchangeCards() {
               <option value="all">All {MOTION_LOOPS.length} designs</option>
               {MOTION_LOOPS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
-            <button className={btn} disabled={!!busy} onClick={() => void run('motion', async () => { const r = await window.api.transfer.exportMotion(motion === 'all' ? 'all' : [motion]); return r ? `${plural(r.count, 'motion design')} saved: ${r.location}` : null })}><Sparkles size={14} aria-hidden /> SVG…</button>
+            <button className={btn} disabled={!!busy} onClick={async () => { if (!(await requireFeature('motionLoops'))) return; void run('motion', async () => { const r = await window.api.transfer.exportMotion(motion === 'all' ? 'all' : [motion]); return r ? `${plural(r.count, 'motion design')} saved: ${r.location}` : null }) }}><Sparkles size={14} aria-hidden /> SVG…</button>
           </div>
         </Row>
         <Row label="Import motion loops (SVG, GIF)" hint="Moving SVG designs and animated GIFs. They go to the media library under Motion loops, and to Motion… in every background chooser, next to the built-in loops.">
@@ -209,7 +210,9 @@ export function AudioPage() {
   }, [])
   const pick = (r: SoundRoute, id: string) => {
     const label = devices.find((d) => d.deviceId === id)?.label ?? ''
-    void save('audioOutput', setRoute(out, r, id, label))
+    // Round 109: other speakers than the default are part of Pro (the main process checks it again).
+    if (id !== '' && id !== SAME_AS_VIDEOS) void requireFeature('backgroundMusic').then((ok) => { if (ok) void save('audioOutput', setRoute(out, r, id, label)) })
+    else void save('audioOutput', setRoute(out, r, id, label))
   }
   const test = async (key: string, id: string, side: Side) => {
     if (testing) return

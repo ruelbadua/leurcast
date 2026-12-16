@@ -17,6 +17,7 @@ import { ColorInput, ed, EditorShell, SceneHue, Slider } from './EditorShell'
 import { FontPicker } from './FontPicker'
 import { MotionLoopDialog, MotionThumb } from './BackgroundPicker'
 import { requireFeature } from './licenseStore'
+import { countdownFeature } from '@shared/planGates'
 import { useMedia } from './mediaStore'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
@@ -133,7 +134,7 @@ export function CountdownDesigner() {
     const n = [...work.elements]; [n[i], n[j]] = [n[j], n[i]]; update({ elements: n })
   }
 
-  const fromBuiltin = (builtinId: string): void => { const d = designFromBuiltin(builtinId); if (d) void newOne(d, d.name) }
+  const fromBuiltin = async (builtinId: string): Promise<void> => { if (countdownFeature(builtinId) === 'premium' && !(await requireFeature('premium'))) return; const d = designFromBuiltin(builtinId); if (d) void newOne(d, d.name) }
   const newOne = async (from?: CustomCountdownDesign, keepName?: string): Promise<void> => {
     if (designs.length >= MAX_CUSTOM_DESIGNS) { useOperator.getState().setNotice(`There can be up to ${MAX_CUSTOM_DESIGNS} countdown designs.`); return }
     const d = from ? copyDesign(from, keepName ?? (from.id.startsWith('starter-') ? from.name : `${from.name} copy`)) : newDesign(`Countdown ${designs.length + 1}`)
@@ -291,7 +292,7 @@ export function CountdownDesigner() {
                 <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">{g.label}</span>
                 <div className="grid grid-cols-3 gap-1.5">
                   {COUNTDOWN_DESIGNS.filter((d) => d.group === g.id).map((d) => (
-                    <button key={d.id} onClick={() => fromBuiltin(d.id)} title={`New design from the built-in “${d.name}”`} aria-label={`New design from the built-in ${d.name}`} className="flex flex-col gap-0.5 rounded-lg border border-line bg-raised p-1 text-left text-[10px] text-muted hover:border-muted hover:text-ink">
+                    <button key={d.id} onClick={() => void fromBuiltin(d.id)} title={`New design from the built-in “${d.name}”`} aria-label={`New design from the built-in ${d.name}`} className="flex flex-col gap-0.5 rounded-lg border border-line bg-raised p-1 text-left text-[10px] text-muted hover:border-muted hover:text-ink">
                       <img src={designThumbUrl(d.id)} alt="" loading="lazy" className="aspect-video w-full rounded bg-black object-cover" />
                       <span className="truncate px-0.5">{d.name}</span>
                     </button>
@@ -543,7 +544,7 @@ function BuiltinBackground({ bg, set }: { bg: CdBackground; set: (p: Partial<CdB
     <div className="flex flex-col gap-2" data-builtin-bg>
       <div role="radiogroup" aria-label="Built-in design" className="grid grid-cols-3 gap-1">
         {COUNTDOWN_DESIGNS.map((x) => (
-          <button key={x.id} role="radio" aria-checked={x.id === bg.builtin} aria-label={x.name} title={x.name} onClick={() => set({ builtin: x.id, look: undefined })}
+          <button key={x.id} role="radio" aria-checked={x.id === bg.builtin} aria-label={x.name} title={x.name} onClick={async () => { if (x.id !== bg.builtin && countdownFeature(x.id) === 'premium' && !(await requireFeature('premium'))) return; set({ builtin: x.id, look: undefined }) }}
             className={`rounded-md border p-0.5 ${x.id === bg.builtin ? 'border-preview' : 'border-line hover:border-muted'}`}>
             <img src={designThumbUrl(x.id)} alt="" loading="lazy" className="aspect-video w-full rounded-sm bg-black object-cover" />
           </button>

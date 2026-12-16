@@ -86,10 +86,11 @@ describe('Round 52: Control API addresses', () => {
     expect(isNetworkSettings(DEFAULT_NETWORK)).toBe(true) // older settings
   })
 
-  it('is Pro; the backup recording is Studio', () => {
-    expect(FEATURES.controlApi.tier).toBe('pro')
+  it('is Studio (since Round 109), as is the backup recording', () => {
+    expect(FEATURES.controlApi.tier).toBe('studio')
     expect(FEATURES.streamBackup.tier).toBe('studio')
-    expect(PLAN_FEATURES.pro).toContain('controlApi')
+    expect(PLAN_FEATURES.pro).not.toContain('controlApi')
+    expect(PLAN_FEATURES.studio).toContain('controlApi')
     expect(PLAN_FEATURES.pro).not.toContain('streamBackup')
     expect(PLAN_FEATURES.free).toEqual([])
   })

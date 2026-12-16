@@ -705,6 +705,37 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 109: Free, Pro and Studio as on the website
+
+The app's locks now follow the plan list from the website (`cuedeck-plans.md` as edited by the developer), with these decisions: Bible downloads and imports are Pro; all audio routing and the MP3 player are Pro; the premium groups are Studio; and the new rules apply to every licence.
+
+- **Plans** (`FEATURES` in `src/shared/license.ts`, in website order):
+  - **Pro**: second audience screen, websites and YouTube on screen (new), stock, the 34 built-in motion loops (new), MP3 player with background music and audio routing (new), remote users, motion loop editor, more countdown designs and the Countdown designer (the 9 Modern and Scenes designs past the free 3), Planning Center (moved from the automation item), more Bibles (downloads and every Bible format, new).
+  - **Studio**: macros, looks, timelines, lighting, MIDI and schedules (moved from Pro), premium motion loops and premium countdowns (the 22 motion designs and the 17 Premium and Live countdowns, new), built-in streaming, PTZ, backup recording, Stream Deck and Companion (moved from Pro).
+  - **Free**: services, songs and chords (Nashville too), stage display, presentations, the five included Bibles, pictures and videos with your own imported loops, 3 countdown designs, Quick Show, one audience screen and the phone remote, cameras with OBS and vMix, viewer chat, backups.
+- **Existing Pro licences**: a licence names its plan, not a list of features, so every Pro licence now works as the new Pro: macros, looks, timelines, lighting, MIDI, schedules and Stream Deck/Companion need Studio. Everything else a Pro licence had stays in Pro or Free.
+- **Where it is checked** (renderer asks first; the main process checks again where it can):
+  - Web content in Add content (Pro mark on the menu item).
+  - Built-in and premium loops in the motion loop picker (tier mark on each locked tile), a new design based on a premium loop, Export motion designs.
+  - Countdown designs (tier mark per design and per group), Customise a premium design, a built-in background in the Countdown designer.
+  - Bibles: download of a non-included Bible, Import Bible file (renderer and main: `bible:preview`, `bible:commit`, `bible:install`).
+  - Audio: playing from the MP3 player (renderer and main `audioController`), saving a speaker other than the default (renderer and main `settings:set`).
+  - New `src/shared/planGates.ts` says which plan each loop and countdown design needs.
+- Licence card plan blurbs, Licence Maker blurbs, help, `docs/FEATURES-AND-LICENSING.md` and the website files (`npm run website:plans`) updated.
+
+Checked: `tsc`, vitest (new `tests/round109.test.ts`; round 47 and 52 tests changed on purpose because their features moved), electron-vite build, e2e 8 of 8. Real app (Xvfb) with an ended trial: the Licence card shows Free and the three lists; Add content › Web content shows the Pro mark and asks for a LeurCast Pro licence.
+
+Not tested here: every lock on screen one by one (loops, countdowns, Bibles, music were covered by unit and source checks), a real Pro or Studio licence after the change.
+
+Limits: what is already made keeps working (web slides, loops and countdowns already on slides, a speaker route saved during a trial stays until it is changed). A whole-settings import is not checked. On Free, a slide's background music does not start and a notice says so, because it uses the MP3 player. The vMix and OBS protocols were written from memory.
+
+## Round 108: Free, Pro and Studio line-up for the website
+
+- **Free list brought up to date** (`FREE_ITEMS` in `src/shared/plans.ts`): 9 items became 12. New: Websites and YouTube on screen; Quick Show, lower thirds and announcements; Cameras, OBS and vMix. Existing items now mention what was added since Round 57: Prepare and Service modes, hotkeys, song backgrounds per slide, second language, OpenLyrics and ProPresenter import, stage on any tablet by QR code, the eight-handle and touch-screen slide designer, PowerPoint click animations, two Bible translations side by side, 56 built-in moving backgrounds, phone remote Quick Show and video control, sound routing, automatic backups and storage cleanup.
+- **Paid descriptions** (`FEATURES` in `src/shared/license.ts`, also shown in the app's Licence card): the countdown item names all 29 designs, scenes in any colour, changing words, animations, own fonts and design files; the motion loop editor says what it changes; Stream Deck and Companion mentions vMix and OBS. The Pro tagline names the countdown designs. Prices, plans and which features each plan unlocks are unchanged.
+- Checked that every paid feature is really locked in the app (renderer and main process) and that everything in the Free list needs no licence. Counts come from the code: 29 countdown designs (3 free), 34 built-in loops plus 22 motion designs.
+- `docs/website/cuedeck-plans.{md,json,html}` regenerated (`npm run website:plans`); names and the JSON format are unchanged so the website can read them as before. Checked: `tsc`, vitest, and the Licence card on screen.
+
 ## Round 107: Handles with a finger, GitHub checks fixed
 
 - **Slide designer boxes and touch (root cause)**: a slide box had no `touch-action`, so on a touch screen the browser took a finger drag on the box as a scroll and cancelled it partway (on screen the box moved 16 px of a 30 px drag). The boxes now set `touchAction: 'none'` when they can be edited (`SlideCanvas.tsx`), as the countdown, stage and audience boxes and all handles already did. The slide, countdown and stage boxes also end a drag on `pointercancel` now (the audience editor and the handles already did), so a drag the system cancels does not stay attached.

@@ -1,6 +1,8 @@
+import { requireFeature, useCan } from './licenseStore'
+import { ProMark } from './LicenseCard'
 import { useEffect, useState } from 'react'
 import { BookOpen, Check, Download, Globe, PackageCheck, Plus, Search } from 'lucide-react'
-import { catalogByLanguage } from '@shared/bibleCatalog'
+import { BIBLE_CATALOG, catalogByLanguage } from '@shared/bibleCatalog'
 import { Modal } from './Panels'
 import { useBible } from './bibleStore'
 import { useOperator } from './store'
@@ -15,11 +17,14 @@ export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('')
   const [progress, setProgress] = useState<{ id: string; pct: number } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const biblesOk = useCan('bibles')
   const [error, setError] = useState<string | null>(null)
   useEffect(() => window.api.bible.onInstallProgress?.((p) => setProgress(p)), [])
   const have = new Set(translations.map((t) => t.abbreviation.toUpperCase()))
   const groups = catalogByLanguage().map((g) => ({ ...g, bibles: g.bibles.filter((b) => !q.trim() || `${b.name} ${b.abbreviation} ${g.name} ${b.year}`.toLowerCase().includes(q.trim().toLowerCase())) })).filter((g) => g.bibles.length)
   const install = async (id: string, name: string) => {
+    // Round 109: the five Bibles that come with LeurCast are free; downloading others is part of Pro.
+    if (!BIBLE_CATALOG.find((b) => b.id === id)?.bundled && !(await requireFeature('bibles'))) return
     setBusy(id); setError(null)
     try {
       const t = await window.api.bible.install(id)
@@ -57,7 +62,7 @@ export function BibleCatalogDialog({ onClose }: { onClose: () => void }) {
                       {installed
                         ? <span className="relative flex items-center gap-1 text-xs font-semibold text-ok"><Check size={14} aria-hidden /> Installed</span>
                         : <button disabled={busy !== null} onClick={() => void install(b.id, b.name)} aria-label={`${b.bundled ? 'Add' : 'Download'} ${b.name}`}
-                            className="relative flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent disabled:opacity-40">{going ? (b.bundled ? 'Adding…' : `${pct}%`) : b.bundled ? <><Plus size={13} aria-hidden /> Add</> : <><Download size={13} aria-hidden /> Get</>}</button>}
+                            className="relative flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent disabled:opacity-40">{going ? (b.bundled ? 'Adding…' : `${pct}%`) : b.bundled ? <><Plus size={13} aria-hidden /> Add</> : <><Download size={13} aria-hidden /> Get{!biblesOk && <ProMark />}</>}</button>}
                     </li>
                   )
                 })}

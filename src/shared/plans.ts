@@ -8,21 +8,23 @@ import { PRICES } from './contact'
 export interface PlanItem { title: string; what: string }
 
 export const FREE_ITEMS: PlanItem[] = [
-  { title: 'Services, templates, run sheets and timing', what: 'Unlimited services with songs, Scripture, media, presentations and countdowns; service templates, printed run sheets and a service clock.' },
-  { title: 'Songs, chords, transposing, CCLI reports', what: 'An unlimited song library with chords, arrangements, transposing, chord charts, imports from other programs and CCLI usage reports.' },
-  { title: 'Stage display, chords and presenter notes on stage', what: 'A stage display for the band and speaker with chords, notes, timers and layouts, on a screen or any tablet.' },
-  { title: 'Presentations and PowerPoint/PDF import', what: 'A slide designer with templates and animation, and PowerPoint and PDF import.' },
-  { title: 'Five Bibles included, every Bible format', what: 'King James, ASV, Reina-Valera 1909, Louis Segond and the World English Bible come with LeurCast; more download in one click, and every common Bible file imports.' },
-  { title: 'Media library, built-in motion loops, 3 countdown designs', what: 'Pictures, videos and moving backgrounds, with video conversion and markers.' },
-  { title: 'One audience screen, phone remote, background music', what: 'Black, clear and freeze, transitions, the phone and tablet remote, background music with ducking.' },
+  { title: 'Services, templates, run sheets and timing', what: 'Unlimited services with songs, Scripture, media, presentations and countdowns; service templates, printed run sheets, a service clock, hotkeys, and Prepare and Service modes.' },
+  { title: 'Songs, chords (Nashville), transposing, CCLI reports', what: 'An unlimited song library with chords, arrangements, transposing, a second language, a background per slide, chord charts and lyric sheets, imports from other programs (OpenLyrics, ProPresenter and more) and CCLI usage reports.' },
+  { title: 'Stage display, chords and presenter notes on stage', what: 'A stage display for the band and speaker with chords, notes, timers, the next slide and your own layouts, on a screen or any tablet (scan a QR code).' },
+  { title: 'Presentations and PowerPoint/PDF import', what: 'A slide designer with eight resize handles, rotation, snapping, word-by-word formatting and touch-screen support; slides with video, cameras and background music; PowerPoint import that keeps click animations, and PDF import.' },
+  { title: 'Five Bibles', what: 'King James, ASV, Reina-Valera 1909, Louis Segond and the World English Bible come with LeurCast, and two translations can show side by side.' },
+  { title: 'Media library, 3 countdown designs', what: 'Pictures and videos, plus your own imported motion loops; video conversion, markers and posters; countdowns in the service with three ready-made designs.' },
+  { title: 'Quick Show, lower thirds and announcements', what: 'Put a line of text, a photo, a video or a lower third on screen in one click, from the computer or the phone; announcements, props and a scoreboard over the slides.' },
+  { title: 'One audience screen, phone remote', what: 'Black, clear and freeze, transitions, and a phone and tablet remote that runs slides, Scripture, Quick Show and videos.' },
+  { title: 'Cameras, OBS and vMix', what: 'Cameras on slides with green-screen removal and camera sound; switch scenes in OBS and vMix from LeurCast and the phone remote.' },
   { title: 'Viewer chat and viewer counts', what: 'Read the YouTube, Twitch and Facebook live chat and see how many are watching, with any streaming software.' },
-  { title: 'Backup, restore and automatic updates', what: 'Everything you make is yours on every plan: open, change, export and back it up at any time.' }
+  { title: 'Backups, restore and automatic updates', what: 'Automatic backups to any folder (a cloud folder keeps them off the computer), one-file backup and restore, storage cleanup and automatic updates. Everything you make is yours on every plan.' }
 ]
 
 export const PLAN_BLURBS: Record<'free' | PaidPlan, { name: string; tagline: string }> = {
   free: { name: 'LeurCast Free', tagline: 'Everything a church needs to run a whole service, on any number of computers. Free for good.' },
-  pro: { name: 'LeurCast Pro', tagline: 'Production scale and automation: a second screen, one-button looks, timelines, lighting, Stream Deck and Planning Center.' },
-  studio: { name: 'LeurCast Studio', tagline: 'Everything in Pro, plus built-in streaming and broadcast cameras.' }
+  pro: { name: 'LeurCast Pro', tagline: 'More for every service: a second screen, websites and YouTube, built-in motion loops, more countdowns and the Countdown designer, background music, more Bibles and Planning Center.' },
+  studio: { name: 'LeurCast Studio', tagline: 'Everything in Pro, plus automation, the premium designs, built-in streaming, broadcast cameras and Stream Deck control.' }
 }
 
 const items = (tier: PaidPlan): PlanItem[] => (Object.keys(FEATURES) as Feature[]).filter((f) => FEATURES[f].tier === tier).map((f) => ({ title: FEATURES[f].label, what: FEATURES[f].what }))

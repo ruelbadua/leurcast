@@ -8,6 +8,8 @@ import type { MediaType } from '@shared/types'
 import { Modal } from './Panels'
 import { FloatingMenu, MenuIcon, MenuLabel, menuItem, type MenuAnchor } from './FloatingMenu'
 import { useAddTarget, type AddTarget } from './addTarget'
+import { requireFeature, useCan } from './licenseStore'
+import { ProMark } from './LicenseCard'
 import { addBlocked, appendToPresentation, imageSlide, motionSlide, playbackSlide, webSlide } from './contentSlides'
 import { MotionLoopDialog } from './BackgroundPicker'
 import { useMotionCatalog } from './motionCatalog'
@@ -56,6 +58,7 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
   // These are read so the buttons enable and disable when a playlist or presentation is opened.
   useOperator((s) => s.playlist); useOperator((s) => s.playlistTrash); usePresentations((s) => s.pres)
   const blocked = addBlocked(target)
+  const webOk = useCan('webContent')
   const place = target === 'service' ? 'the service' : 'the presentation'
   const pickMedia = (type: MediaType) => openPicker({
     title: `Add ${type === 'image' ? 'a picture' : type === 'video' ? 'a video' : 'an audio file'} to ${place}`, types: [type],
@@ -82,7 +85,8 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
       case 'video': return pickMedia('video')
       case 'audio': return pickMedia('audio')
       case 'motion': return setMotionOpen(true)
-      case 'web': return open('addWeb')
+      // Round 109: web pages, YouTube, Canva and Figma on screen are part of Pro (web slides already made keep working).
+      case 'web': return void requireFeature('webContent').then((ok) => { if (ok) open('addWeb') })
       case 'camera': return open('addCamera')
       case 'countdown': return open('addCountdown')
       // Importing makes a new presentation (opened for you). It is added to the open service too, when that is where you were adding.
@@ -124,7 +128,7 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
                 {ACTIONS.filter((a) => g.ids.includes(a.id)).map((a) => (
                   <button key={a.id} role="menuitem" disabled={off(a)} title={off(a) ? (a.id === 'countdown' && target !== 'service' ? 'A countdown is added to a service' : blocked ?? '') : undefined} className={`${menuItem} items-start`} onClick={() => { setAnchor(null); run(a.id) }}>
                     <MenuIcon><a.icon size={15} aria-hidden /></MenuIcon>
-                    <span className="min-w-0"><span className="block font-medium">{a.label}</span><span className="block text-[11px] leading-snug text-muted">{a.hint}</span></span>
+                    <span className="min-w-0"><span className="block font-medium">{a.label}{a.id === 'web' && !webOk && <ProMark />}</span><span className="block text-[11px] leading-snug text-muted">{a.hint}</span></span>
                   </button>
                 ))}
               </div>

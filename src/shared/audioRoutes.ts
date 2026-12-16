@@ -56,3 +56,9 @@ export function routeLabel(out: Partial<AudioOutputSettings> | null | undefined,
 export function outputsInUse(out: Partial<AudioOutputSettings> | null | undefined): number {
   return new Set(SOUND_ROUTES.map((r) => soundSink(out, r.kind))).size
 }
+
+/** Round 109: true when every sound plays on the computer's default speakers (the Free setting). */
+export function isDefaultRouting(out: Partial<AudioOutputSettings> | null | undefined): boolean {
+  if (!out || typeof out !== 'object') return true
+  return SOUND_ROUTES.every((r) => { const v = out[r.key]; return v === undefined || v === '' || v === SAME_AS_VIDEOS })
+}

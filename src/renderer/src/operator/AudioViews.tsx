@@ -1,3 +1,4 @@
+import { requireFeature } from './licenseStore'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
 import { listAudioOutputs, type AudioOutputDevice } from '../lib/audioOutput'
@@ -72,7 +73,9 @@ function SoundOutputs() {
   }, [])
   const pick = (r: SoundRoute, id: string) => {
     const label = devices.find((d) => d.deviceId === id)?.label ?? ''
-    void save('audioOutput', setRoute(out, r, id, label))
+    // Round 109: other speakers than the default are part of Pro (the main process checks it again).
+    if (id !== '' && id !== SAME_AS_VIDEOS) void requireFeature('backgroundMusic').then((ok) => { if (ok) void save('audioOutput', setRoute(out, r, id, label)) })
+    else void save('audioOutput', setRoute(out, r, id, label))
   }
   const select = (r: SoundRoute) => {
     const id = routeValue(out, r)

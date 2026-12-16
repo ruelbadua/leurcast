@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { requireFeature, useCan } from './licenseStore'
+import { loopFeature } from '@shared/planGates'
 import { Copy, RotateCcw, Save, Trash2 } from 'lucide-react'
 import { isLayerLoopId, motionHtml, type MotionEffect } from '@shared/motionLoops'
 import { colorsIn, motionAssetId, newMotionDesign, OVERLAYS, svgMotion, type MotionDesign } from '@shared/motionDesigns'
@@ -41,8 +42,11 @@ function useBaseColors(base: string): string[] {
  */
 /** Round 47: part of Pro. Without it, says so (with a way to the Licence card) instead of opening. */
 export function MotionDesignEditor(p: { base: string; design?: MotionDesign; onClose: () => void; onSaved?: (id: string) => void }) {
-  const allowed = useCan('motionEditor')
-  useEffect(() => { if (!allowed) { void requireFeature('motionEditor'); p.onClose() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Round 109: a new design made from a motion design (svg-…) also needs Studio, or it would be a way round the premium designs.
+  const premiumBase = !p.design && loopFeature(p.base) === 'premium'
+  const editor = useCan('motionEditor'), premium = useCan('premium')
+  const allowed = editor && (!premiumBase || premium)
+  useEffect(() => { if (!allowed) { void requireFeature(editor ? 'premium' : 'motionEditor'); p.onClose() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return allowed ? <MotionDesignEditorInner {...p} /> : null
 }
 

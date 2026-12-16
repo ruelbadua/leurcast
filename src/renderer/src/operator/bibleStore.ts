@@ -1,3 +1,4 @@
+import { requireFeature } from './licenseStore'
 import { create } from 'zustand'
 import { resolveFormat } from '@shared/format'
 import { attachParallel, buildScriptureSlides } from '@shared/scripture'
@@ -265,6 +266,7 @@ export const useBible = create<BibleStore>((set, get) => {
     },
 
     importFile: async () => {
+      if (!(await requireFeature('bibles'))) return
       set({ busy: 'Reading the file…', error: null })
       try {
         const preview = await window.api.bible.preview()

@@ -130,7 +130,7 @@ export function LicenseCard() {
                   <span className="flex w-full items-center justify-between gap-2"><b className="text-sm text-ink">{PLAN_NAMES[p]}</b>
                     <span className="rounded-full px-1.5 text-[10px] font-semibold leading-4" style={{ background: 'color-mix(in srgb, var(--ic-green) 20%, transparent)', color: 'var(--ic-green)' }}>Save {usd(PRICES[p].regular - PRICES[p].sale)}</span></span>
                   <span className="flex items-baseline gap-1.5"><span className="text-xl font-semibold text-ink" data-price={p}>{usd(PRICES[p].sale)}</span><s className="text-xs">{usd(PRICES[p].regular)}</s><span className="text-xs">one-time</span></span>
-                  <span className="text-xs">{p === 'pro' ? 'Second screen, automation, remote users, stock media, motion editor, all countdowns' : 'Everything in Pro, plus built-in streaming and PTZ cameras'}</span>
+                  <span className="text-xs">{p === 'pro' ? 'Second screen, websites and YouTube, stock media, built-in motion loops, background music, more countdowns and Bibles, Planning Center' : 'Everything in Pro, plus automation, premium designs, built-in streaming, PTZ cameras and Stream Deck'}</span>
                 </button>
               ))}
             </div>

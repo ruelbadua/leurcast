@@ -4,7 +4,8 @@ import { Stage } from '../components/OutputView'
 import { CustomCountdownView } from '../components/CountdownView'
 import { useOperator } from './store'
 import { openCountdownDesigner } from './CountdownDesigner'
-import { FREE_COUNTDOWN_DESIGNS } from '@shared/license'
+import { FEATURES, type Feature } from '@shared/license'
+import { countdownFeature } from '@shared/planGates'
 import { requireFeature, useCan } from './licenseStore'
 import { ProMark } from './LicenseCard'
 import { designFromBuiltin } from '@shared/countdownCustom'
@@ -21,8 +22,11 @@ import { designThumbUrl } from '../components/CountdownDesign'
  */
 export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p: Partial<CountdownScreen>) => void }) {
   const allDesigns = useCan('countdownDesigns')
+  const premium = useCan('premium')
   // Round 47: Free has the first three designs; the others carry a Pro mark and ask before use.
-  const locked = (id: string | null): boolean => !allDesigns && id !== null && COUNTDOWN_DESIGNS.findIndex((d) => d.id === id) >= FREE_COUNTDOWN_DESIGNS
+  // Round 109: the Premium and Live designs need Studio, the other Modern and Scenes designs Pro.
+  const need = (id: string | null) => countdownFeature(id)
+  const locked = (id: string | null): Feature | null => { const f = need(id); return f && !(f === 'premium' ? premium : allDesigns) ? f : null }
   const current = countdownDesign(cd.design)
   const settings = useOperator((s) => s.settings)
   const mine = settings.countdownDesigns ?? []
@@ -34,11 +38,11 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
     const on = (cd.design ?? null) === id
     return (
       <button key={id ?? 'plain'} role="radio" aria-checked={on} aria-label={id ? `${name} countdown template` : 'Plain countdown, no template'}
-        onClick={async () => { if (locked(id) && !(await requireFeature('countdownDesigns'))) return; set(id ? { design: id, designLook: id === cd.design ? cd.designLook : undefined } : { design: null }) }}
+        onClick={async () => { const f = locked(id); if (f && id !== cd.design && !(await requireFeature(f))) return; set(id ? { design: id, designLook: id === cd.design ? cd.designLook : undefined } : { design: null }) }}
         className={`group relative flex flex-col gap-1 rounded-xl border p-1.5 text-left ${on ? 'border-preview bg-preview/10' : 'border-line bg-base hover:border-muted'}`}>
         {id ? <img src={designThumbUrl(id)} alt="" loading="lazy" className="aspect-video w-full rounded-lg bg-black object-cover" />
           : <span className="flex aspect-video w-full items-center justify-center rounded-lg bg-black text-lg font-semibold text-white/80">5:00</span>}
-        <span className="flex items-center gap-1 px-0.5 text-xs text-ink">{on && <Check size={12} aria-hidden className="text-preview" />}{name}{locked(id) && <ProMark />}</span>
+        <span className="flex items-center gap-1 px-0.5 text-xs text-ink">{on && <Check size={12} aria-hidden className="text-preview" />}{name}{locked(id) && <ProMark tier={FEATURES[locked(id)!].tier} />}</span>
       </button>
     )
   }
@@ -108,7 +112,7 @@ export function CountdownTemplateTab({ cd, set }: { cd: CountdownScreen; set: (p
           <div className="flex flex-col gap-2 rounded-xl border border-preview/40 bg-preview/5 p-3" data-customise-builtin>
             <h3 className={ed.section}>Make it your own</h3>
             <p className="text-xs text-muted">Open “{current.name}” in the Countdown designer to add more text boxes, shapes or a progress bar over it, animate them, hide its digits for a timer of your own, or change its look further. Your colours and words come with it; the built-in design itself stays as it is.</p>
-            <button className={`${ed.primary} self-start`} onClick={() => { const d = designFromBuiltin(current.id, cd.designLook); if (d) void openCountdownDesigner(null, d, true) }}><Wand2 size={13} aria-hidden /> Customise in the designer{!allDesigns && <ProMark />}</button>
+            <button className={`${ed.primary} self-start`} onClick={async () => { if (need(current.id) === 'premium' && !(await requireFeature('premium'))) return; const d = designFromBuiltin(current.id, cd.designLook); if (d) void openCountdownDesigner(null, d, true) }}><Wand2 size={13} aria-hidden /> Customise in the designer{(!allDesigns || (need(current.id) === 'premium' && !premium)) && <ProMark tier={need(current.id) === 'premium' && allDesigns ? 'studio' : 'pro'} />}</button>
           </div>
           <div className="flex flex-col gap-2">
             <div className="flex items-center"><h3 className={ed.section}>Colours</h3>

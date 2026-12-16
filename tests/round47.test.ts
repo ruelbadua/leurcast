@@ -41,7 +41,7 @@ describe('Round 47: licence rules', () => {
   })
   it('time-limited licences get 14 days of grace, and a clock turned back does not help', () => {
     const lic = payload({ expiresAt: new Date(now - 3 * DAY).toISOString() })
-    const g = ev({ license: lic, signatureOk: true }); expect(g.status).toBe('grace'); expect(g.daysLeft).toBe(11); expect(can(g, 'automation')).toBe(true)
+    const g = ev({ license: lic, signatureOk: true }); expect(g.status).toBe('grace'); expect(g.daysLeft).toBe(11); expect(can(g, 'secondScreen')).toBe(true)
     expect(ev({ license: lic, signatureOk: true, now: now + 12 * DAY }).status).toBe('expired')
     // the clock is set back a month, but LeurCast has already seen a later time
     expect(ev({ license: lic, signatureOk: true, now: now - 40 * DAY, lastSeen: now + 12 * DAY }).status).toBe('expired')

@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 109**
+135. ~~Make the app follow the updated Free, Pro and Studio list.~~ Done (web content, built-in loops, more countdowns, MP3 player and audio routing, Bible downloads and imports are Pro; macros, looks, timelines, lighting, MIDI, schedules, premium loops and countdowns, Stream Deck and Companion are Studio; applies to existing licences).
+
+**Round 108**
+134. ~~Update the Free, Pro and Studio line-up for the website.~~ Done (Free list from 9 to 12 items with everything added since Round 57; paid descriptions refreshed; prices and plan contents unchanged; website files regenerated).
+
 **Round 107**
 133. ~~Test the eight handles with touch on screen; GitHub checks failed (npm audit on Windows, UI tests on Linux).~~ Done (real touch input in all four editors: every handle, a finger a little off the corner, moving a box, a turned countdown box at 30°, the Rotation slider and its 0° button. One fix: slide designer boxes now keep a finger drag instead of letting the window scroll. npm audit: semver 7.8.6 forced inside the packaging tools. UI tests: the first-service checklist could open over the window on a slower machine; the test now closes it first).
 

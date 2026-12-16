@@ -5,6 +5,8 @@ export interface AudioDeps {
   playlists(): AudioPlaylist[]
   asset(id: number): { id: number; name: string; type: string; deleted: boolean } | null
   rng?: () => number
+  /** Throws when this computer's plan does not include the music player. */
+  checkPlay?: () => void
 }
 
 const DEFAULT_FADE_MS = 3000
@@ -13,6 +15,8 @@ const DEFAULT_FADE_MS = 3000
  * Audio bin state lives here, so a phone, a macro and the operator all drive the same player.
  * The sound itself is played by a hidden player in the operator window, which reports back its position and when a track ends.
  */
+const PLAY_REQUESTS = new Set<AudioRequest['type']>(['playPlaylist', 'playTrack', 'resume', 'jump', 'next', 'previous'])
+
 export class AudioController {
   private state: AudioBinState = initialAudio
   constructor(private d: AudioDeps) {}
@@ -32,6 +36,8 @@ export class AudioController {
 
   /** From the operator, a phone or a macro. Throws a plain-language Error when the request cannot be done. */
   request(r: AudioRequest): AudioBinState {
+    // Round 109: the music player is part of Pro. Starting music is checked; pausing, stopping and the volume always work.
+    if (PLAY_REQUESTS.has(r.type)) this.d.checkPlay?.()
     switch (r.type) {
       case 'playPlaylist': {
         const p = this.d.playlists().find((x) => x.id === r.playlistId)

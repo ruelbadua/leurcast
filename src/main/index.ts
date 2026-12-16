@@ -170,7 +170,8 @@ app.whenReady().then(async () => {
   const audio = new AudioController({
     emit: (s) => { windows.broadcast('audio:state', s); network?.onAudio(s) },
     playlists: () => settings.get('audioPlaylists'),
-    asset: (id) => { const a = mediaRepo.getAsset(db, id); return a ? { id: a.id, name: a.name, type: a.type, deleted: a.deleted } : null }
+    asset: (id) => { const a = mediaRepo.getAsset(db, id); return a ? { id: a.id, name: a.name, type: a.type, deleted: a.deleted } : null },
+    checkPlay: () => license.require('backgroundMusic')
   })
 
   const secrets = new SecretStore(join(app.getPath('userData'), 'stream.key'), osCrypto)

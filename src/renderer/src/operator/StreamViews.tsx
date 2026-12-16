@@ -761,7 +761,7 @@ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; s
 }
 
 /**
- * Round 52 (Pro): the Control API. A Stream Deck (through Bitfocus Companion, or any "open a web address" button), a hardware
+ * Round 52 (Studio since Round 109): the Control API. A Stream Deck (through Bitfocus Companion, or any "open a web address" button), a hardware
  * panel or a script runs the show with a secret key: the same commands as the phone remote, nothing that changes the library.
  */
 function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void }) {
@@ -776,7 +776,7 @@ function ControlApiCard({ on, turn }: { on: boolean; turn: (on: boolean) => void
     <section className="flex flex-col gap-2 rounded-sm border border-line p-3" data-control-api>
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-1" checked={on} onChange={async (e) => { const want = e.target.checked; if (want && !(await requireFeature('controlApi'))) return; turn(want) }} />
-        <span><span className="inline-flex items-center font-semibold text-ink">Control API for Stream Deck and Companion<ProMark /></span><br />
+        <span><span className="inline-flex items-center font-semibold text-ink">Control API for Stream Deck and Companion<ProMark tier="studio" /></span><br />
           <span className="text-xs text-muted">Buttons on a Stream Deck (with Bitfocus Companion or a web-request button), a hardware panel or a script can run the show over this network with a secret key: next, back, black, macros, timers, props, stage layouts and more. They cannot change or delete anything.</span></span>
       </label>
       {on && !allowed && <p className="text-xs text-warn">Your plan does not include the Control API, so it is not running. See Settings › Licence.</p>}

@@ -1,3 +1,5 @@
+import { BIBLE_CATALOG } from '@shared/bibleCatalog'
+import { isDefaultRouting } from '@shared/audioRoutes'
 import { log } from './log'
 import { isRemoteServiceInput } from '@shared/serviceStart'
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
@@ -159,6 +161,8 @@ export function registerIpc(
   ipcMain.handle('settings:set', (e, key: unknown, value: unknown) => {
     operatorOnly(e)
     if (typeof key !== 'string') throw new Error('Invalid setting key')
+    // Round 109: sending sounds to other speakers is part of Pro; going back to the default speakers always works.
+    if (key === 'audioOutput' && !isDefaultRouting(value as Parameters<typeof isDefaultRouting>[0])) ctx.license.require('backgroundMusic')
     return settings.set(key, value)
   })
   ipcMain.handle('audience:open', (e) => { operatorOnly(e); return windows.openAudience() })
@@ -740,9 +744,11 @@ export function registerIpc(
     return v
   }
   ipcMain.handle('bible:translations', () => bible.listTranslations(db))
-  ipcMain.handle('bible:preview', (e) => { operatorOnly(e); return previewBibleFile(win()) })
+  // Round 109: importing Bible files and downloading Bibles are part of Pro; the five Bibles that come with LeurCast are free.
+  ipcMain.handle('bible:preview', (e) => { operatorOnly(e); ctx.license.require('bibles'); return previewBibleFile(win()) })
   ipcMain.handle('bible:commit', (e, token: unknown, meta: BibleImportMeta, confirmed: unknown) => {
     operatorOnly(e)
+    ctx.license.require('bibles')
     if (typeof token !== 'string' || !meta || typeof meta !== 'object') throw new Error('Invalid request')
     const m: BibleImportMeta = {
       abbreviation: String(meta.abbreviation ?? '').trim(), name: String(meta.name ?? '').trim(), language: String(meta.language ?? '').trim(),
@@ -755,6 +761,7 @@ export function registerIpc(
   ipcMain.handle('bible:install', async (e, v: unknown) => {
     operatorOnly(e)
     if (typeof v !== 'string' || v.length > 40) throw new Error('Invalid request')
+    if (!BIBLE_CATALOG.find((b) => b.id === v)?.bundled) ctx.license.require('bibles')
     let last = -1
     try {
       return await installCatalogBible(db, v, (p) => { const pct = Math.round(p * 100); if (pct !== last) { last = pct; windows.sendOperator('bible:installProgress', { id: v, pct }) } }, undefined, builtinDir('bibles'))

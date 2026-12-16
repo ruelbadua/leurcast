@@ -80,7 +80,7 @@ export function TimelineControl() {
             <button className={btn} disabled={cues.length >= MAX_TIMELINE_CUES} onClick={() => commit([...cues, { atMs: timelineLength(cues) + 5000, do: 'next' }])}><Plus size={12} aria-hidden /> Add a cue</button>
             {cues.length > 0 && <button className={btn} onClick={() => commit([])}>Clear</button>}
           </div>
-          {!can(useLicense.getState().state, 'automation') && <p className="text-warn">Timelines run with LeurCast Pro.</p>}
+          {!can(useLicense.getState().state, 'automation') && <p className="text-warn">Timelines run with LeurCast Studio.</p>}
         </div>
       )}
     </div>

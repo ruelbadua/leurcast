@@ -73,24 +73,26 @@ Grouped by module, the way the operator sees them.
 
 ## 2. Free, Pro and Studio
 
-The principle: **a small church must be able to run a complete service on Free**, forever. Pro sells production scale and automation; Studio adds broadcast. Nothing a church creates is ever locked away: a plan only gates *doing* certain things, never *opening, changing, exporting or backing up* your own data.
+The principle: **a small church must be able to run a complete service on Free**, forever. Pro sells production scale; Studio adds automation, premium designs and broadcast. Nothing a church creates is ever locked away: a plan only gates *doing* certain things, never *opening, changing, exporting or backing up* your own data.
 
 | Area | Free | Pro adds | Studio adds to Pro |
 |---|---|---|---|
-| Services | Unlimited services, all item types, templates, run sheets, timing | | |
-| Songs | Unlimited library, editor, chords, transposing, all imports, CCLI reports | | |
+| Services | Unlimited services, all item types, templates, run sheets, timing | Planning Center import | |
+| Songs | Unlimited library, editor, chords (Nashville too), transposing, all imports, CCLI reports | | |
 | Stage | Stage display, chords and presenter notes on stage, stage layouts, tablets | | |
-| Presentations | Designer, templates, PowerPoint/PDF import | | |
-| Scripture | Five public-domain Bibles included (KJV, ASV, RVR 1909, LSG 1910, WEB), every Bible format, browser, download catalogue | | |
-| Media | Library, built-in motion loops, video conversion, markers | Stock photos and videos, motion loop editor | |
-| Countdowns | 3 designs | All countdown designs | |
-| Output | One audience screen, transitions, Black/Clear, live zoom | Second audience screen | |
-| Audio | Background music, ducking, slide music | | |
-| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles; Stream Deck through the LeurCast Companion module (Control API) | |
-| Automation | Hotkeys | Macros, looks (with camera layout), timeline cues, DMX stage lighting, MIDI, scheduled actions, Planning Center import | |
-| Streaming | Use external software with the browser source; viewer chat and viewer counts (YouTube, Twitch, Facebook) | | Built-in streaming: several destinations, SRT, schedule, slides over camera, sound mixer with camera sound; backup recording with the stream |
+| Presentations | Designer, templates, PowerPoint/PDF import | Websites and YouTube on screen | |
+| Scripture | Five public-domain Bibles included (KJV, ASV, RVR 1909, LSG 1910, WEB), side by side | Bible downloads and every Bible format (import) | |
+| Media | Pictures, videos, your own imported motion loops, video conversion, markers | Stock photos and videos, the 34 built-in motion loops, motion loop editor | The 22 premium motion designs |
+| Countdowns | 3 designs | The Modern and Scenes designs (12 in all) and the Countdown designer | The 17 Premium and Live designs |
+| Output | One audience screen, transitions, Black/Clear, live zoom, Quick Show | Second audience screen | |
+| Audio | Sound on the computer's default speakers | MP3 audio player, background music with ducking, slide music, audio routing per sound | |
+| Remote | Phone remote with the shared PIN | Remote users with their own codes and roles | Stream Deck through the LeurCast Companion module (Control API) |
+| Automation | Hotkeys | | Macros, looks (with camera layout), timeline cues, DMX stage lighting, MIDI, scheduled actions |
+| Streaming | Cameras, OBS and vMix control; viewer chat and viewer counts (YouTube, Twitch, Facebook) | | Built-in streaming: several destinations, SRT, schedule, slides over camera, sound mixer with camera sound; backup recording with the stream |
 | Cameras | Camera items, phone cameras, green screen | | PTZ camera control |
 | Data | Backup, restore, export, automatic updates, help | | |
+
+Round 109 moved macros, looks, timelines, lighting, MIDI, schedules and the Control API from Pro to Studio. A licence names its plan, not a list of features, so this applies to every existing Pro licence too. Things already made (web slides, loops and countdowns on slides, saved macros) keep their content; only starting or choosing them is checked.
 
 The website's version of this list is `docs/website/cuedeck-plans.{json,md,html}`, made from `src/shared/plans.ts` with `npm run website:plans` (a test fails when it is out of date).
 

@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Free, Pro and Studio, as on the website',
+    items: [
+      'Pro now covers websites and YouTube on screen, the built-in motion loops, more countdown designs and the Countdown designer, the MP3 player with background music and audio routing, Planning Center, and Bible downloads and imports.',
+      'Studio now covers macros, looks, timelines, lighting, MIDI and schedules, the premium motion loops and countdowns, and Stream Deck and Companion control.',
+      'Free keeps everything a service needs: services, songs, stage display, presentations, five Bibles, pictures and videos, three countdowns, Quick Show, one audience screen, the phone remote, cameras with OBS and vMix, viewer chat and backups. What you have already made keeps working.'
+    ]
+  },
+  {
     title: 'Resize and move with a finger',
     items: [
       'On a touch screen, the eight handles and the boxes themselves now follow one finger in the slide designer, as they already did in the countdown, stage and audience editors. Before, a finger drag on a slide box could stop halfway because the window took it as a scroll.',

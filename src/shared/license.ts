@@ -13,21 +13,27 @@
 
 export type Plan = 'free' | 'trial' | 'pro' | 'studio'
 export type PaidPlan = 'pro' | 'studio'
-export type Feature = 'secondScreen' | 'stock' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'stream' | 'ptz' | 'controlApi' | 'streamBackup' | 'planningCenter'
+export type Feature = 'secondScreen' | 'webContent' | 'stock' | 'motionLoops' | 'backgroundMusic' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'premium' | 'stream' | 'ptz' | 'controlApi' | 'streamBackup' | 'planningCenter' | 'bibles'
 
 export interface FeatureInfo { label: string; tier: PaidPlan; what: string }
 export const FEATURES: Record<Feature, FeatureInfo> = {
+  // Round 109: the order is the order on the website and the Licence card.
   secondScreen: { label: 'Second audience screen', tier: 'pro', what: 'A second audience screen with its own look.' },
+  webContent: { label: 'Websites and YouTube on screen', tier: 'pro', what: 'Show a web page, a YouTube video or a Canva or Figma design as a slide, and control it from LeurCast.' },
   stock: { label: 'Stock photos and videos', tier: 'pro', what: 'Search and save free stock photos and videos into the Media library.' },
-  automation: { label: 'Macros, looks, timelines, lighting, MIDI and schedules', tier: 'pro', what: 'One-button macros and looks (props, stage layout, camera layout, transition), timeline cues that move slides with the music, stage lighting over DMX (Art-Net or sACN), MIDI control, and actions at set times.' },
+  motionLoops: { label: 'Built-in motion loops', tier: 'pro', what: 'The 34 built-in moving backgrounds for slides, songs, countdowns and presentations (Free uses your own imported loops).' },
+  backgroundMusic: { label: 'MP3 audio player, background music and audio routing', tier: 'pro', what: 'A floating MP3 player runs background music with a playlist, seek, loop and shuffle; background music with ducking, and each sound sent to the speakers you choose.' },
   remoteUsers: { label: 'Remote users with roles', tier: 'pro', what: 'Give each person on the phone remote their own access code and permissions.' },
-  motionEditor: { label: 'Motion loop editor', tier: 'pro', what: 'Make and change your own motion loop designs.' },
-  countdownDesigns: { label: 'All countdown designs and the Countdown designer', tier: 'pro', what: 'Every built-in countdown design (Free has three), and the Countdown designer: your own countdown screens with words, timers, shapes, progress bars, fonts, colours and backgrounds.' },
+  motionEditor: { label: 'Motion loop editor', tier: 'pro', what: 'Make your own motion loops from any built-in one: new colours, speed, effects and a name, used everywhere a background can go.' },
+  countdownDesigns: { label: 'More countdown designs and the Countdown designer', tier: 'pro', what: 'The 12 Modern and Scenes countdown designs (Free has three), and the Countdown designer: your own countdown screens with words that change as time runs down, timers, shapes, progress bars, animations, your own fonts, colours and moving backgrounds; share designs and design packs as one file.' },
+  planningCenter: { label: 'Planning Center import', tier: 'pro', what: 'Turn a Planning Center Services plan into a LeurCast service, with its songs and their words.' },
+  bibles: { label: 'More Bibles: downloads and every Bible format', tier: 'pro', what: 'Download more Bibles in one click and import any common Bible file (Zefania, OSIS, USFM, OpenSong and more). Free has the five Bibles that come with LeurCast.' },
+  automation: { label: 'Macros, looks, timelines, lighting, MIDI and schedules', tier: 'studio', what: 'One-button macros and looks (props, stage layout, camera layout, transition), timeline cues that move slides with the music, stage lighting over DMX (Art-Net or sACN), MIDI control, and actions at set times.' },
+  premium: { label: 'Premium motion loops and premium countdowns', tier: 'studio', what: 'The 22 motion designs, and the 17 Premium and Live countdown designs (photo scenes and live scenes in any colour).' },
   stream: { label: 'Built-in streaming', tier: 'studio', what: 'Stream to YouTube, Facebook and other services without other software: several destinations at once, SRT, scheduled streams, slides over the camera, and a sound mixer for the microphone, videos, music and the camera’s own sound.' },
   ptz: { label: 'PTZ camera control', tier: 'studio', what: 'Move and zoom PTZ cameras (USB and VISCA over IP) from LeurCast.' },
-  controlApi: { label: 'Stream Deck and Companion control', tier: 'pro', what: 'Run the show from a Stream Deck with the LeurCast module for Bitfocus Companion (buttons light up as things change), a hardware panel or a script, over the local network with a secret key.' },
   streamBackup: { label: 'Backup recording with the stream', tier: 'studio', what: 'Record a backup copy on this computer whenever the stream is on, and stop it when the stream ends.' },
-  planningCenter: { label: 'Planning Center import', tier: 'pro', what: 'Turn a Planning Center Services plan into a LeurCast service, with its songs and their words.' }
+  controlApi: { label: 'Stream Deck and Companion control', tier: 'studio', what: 'Run the show from a Stream Deck with the LeurCast module for Bitfocus Companion (buttons light up as things change), a hardware panel or a script, over the local network with a secret key; the same buttons can switch vMix and OBS.' }
 }
 export const ALL_FEATURES = Object.keys(FEATURES) as Feature[]
 export const PRO_FEATURES = ALL_FEATURES.filter((f) => FEATURES[f].tier === 'pro')

@@ -10,6 +10,10 @@ import { Check, Film, ImageIcon, Music, Paintbrush, Pause, Play, Plus } from 'lu
 import type { BackgroundMedia, MediaAsset } from '@shared/types'
 import { mediaUrl } from '../components/OutputView'
 import { useMedia } from './mediaStore'
+import { loopFeature } from '@shared/planGates'
+import { FEATURES, can } from '@shared/license'
+import { requireFeature, useLicense } from './licenseStore'
+import { ProMark } from './LicenseCard'
 import { StockDialog } from './StockView'
 import { RangeInput } from './RangeInput'
 
@@ -75,10 +79,15 @@ export function MotionLoopDialog({ current, onPick, onPickAsset, onClose, dim: d
   const entry = find(sel) ?? all[0]
   const own = entry?.kind === 'imported' ? entry.asset : undefined
   const canUse = own && onPickAsset ? true : !!onPick
-  const apply = (id = sel) => {
+  // Round 109: built-in loops need Pro and motion designs Studio; your own imported and edited loops are free.
+  const lic = useLicense((st) => st)
+  const lockedFor = (id: string) => { const f = loopFeature(id); return f && lic.loaded && !can(lic.state, f) ? f : null }
+  const apply = async (id = sel) => {
     const e = find(id)
     if (e?.kind === 'imported' && e.asset && onPickAsset) { onPickAsset(e.asset, dim); onClose(); return }
     if (!onPick) return
+    const f = loopFeature(id)
+    if (f && id !== current && !(await requireFeature(f))) return
     onPick(id, dim); onClose()
   }
   const move = (d: number) => { const i = all.findIndex((m) => m.id === sel); const n = all[(i + d + all.length) % all.length]; setSel(n.id); document.querySelector<HTMLElement>(`[data-loop="${n.id}"]`)?.focus() }
@@ -106,13 +115,13 @@ export function MotionLoopDialog({ current, onPick, onPickAsset, onClose, dim: d
           </div>
           {canUse ? (
             <div className="mt-1 flex gap-2">
-              <button className="flex-1 rounded-lg bg-preview px-3 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-motion-apply onClick={() => apply()}><Check size={15} className="mr-1 inline" aria-hidden />Use this loop</button>
+              <button className="flex-1 rounded-lg bg-preview px-3 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-motion-apply onClick={() => void apply()}><Check size={15} className="mr-1 inline" aria-hidden />Use this loop</button>
               <button className={`${btn} px-4 text-sm`} onClick={onClose}>Cancel</button>
             </div>
           ) : <p className="text-xs text-muted">To use a loop, choose <b className="text-ink">Motion…</b> in any background chooser (a song, a presentation, a slide or the countdown).</p>}
         </div>
         <ul className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fill,minmax(132px,1fr))] content-start gap-2" role="listbox" aria-label="Motion loops"
-          onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); move(1) } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); move(-1) } else if (e.key === 'Enter') { e.preventDefault(); apply() } }}>
+          onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); move(1) } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); move(-1) } else if (e.key === 'Enter') { e.preventDefault(); void apply() } }}>
           {sections.map((sec) => (
             <Fragment key={sec.key}>
               <li className="col-span-full mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-ink first:mt-0" data-loop-section={sec.key}>
@@ -125,13 +134,13 @@ export function MotionLoopDialog({ current, onPick, onPickAsset, onClose, dim: d
                 const on = m.id === sel
                 return (
                   <li key={m.id} role="option" aria-selected={on}>
-                    <button data-loop={m.id} data-own-loop={m.asset?.id} tabIndex={on ? 0 : -1} onClick={() => setSel(m.id)} onDoubleClick={() => apply(m.id)}
+                    <button data-loop={m.id} data-own-loop={m.asset?.id} tabIndex={on ? 0 : -1} onClick={() => setSel(m.id)} onDoubleClick={() => void apply(m.id)}
                       title={onPick || (m.asset && onPickAsset) ? `${m.name}: click to preview, double-click to use` : `${m.name}: click to preview`}
                       className={`relative block w-full overflow-hidden rounded-lg border-2 text-left transition-colors ${on ? 'border-preview ring-2 ring-preview/30' : 'border-line hover:border-muted'}`}>
                       {m.asset ? <MediaThumb asset={m.asset} className="aspect-video w-full" /> : <MotionThumb id={m.id} animate className="aspect-video w-full" />}
                       {on && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-preview text-onaccent"><Check size={12} aria-hidden /></span>}
                       {current === m.id && <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/60 px-1.5 text-[10px] text-white">In use</span>}
-                      <span className="flex items-center justify-between gap-1 bg-raised px-2 py-1 text-[11px]"><span className="truncate font-semibold text-ink">{m.name}</span><span className="shrink-0 truncate text-muted">{m.sub}</span></span>
+                      <span className="flex items-center justify-between gap-1 bg-raised px-2 py-1 text-[11px]"><span className="truncate font-semibold text-ink">{m.name}</span>{lockedFor(m.id) ? <ProMark tier={FEATURES[lockedFor(m.id)!].tier} /> : <span className="shrink-0 truncate text-muted">{m.sub}</span>}</span>
                     </button>
                   </li>
                 )

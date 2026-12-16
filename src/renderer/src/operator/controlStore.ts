@@ -48,7 +48,11 @@ export const useControl = create<ControlStore>((set) => ({
     const [audio, stream, keyInfo, record, defaultRecordFolder] = await Promise.all([window.api.audio.state(), window.api.stream.status(), window.api.stream.keyInfo(), window.api.record.status(), window.api.record.defaultFolder()])
     set({ audio, stream, keyInfo, record, defaultRecordFolder })
   },
-  audioRequest: async (r) => { try { await window.api.audio.request(r) } catch (e) { notice(e) } },
+  // Round 109: the music player is part of Pro; starting music asks first (the main process checks it again).
+  audioRequest: async (r) => {
+    if (['playPlaylist', 'playTrack', 'resume', 'jump', 'next', 'previous'].includes(r.type) && !(await (await import('./licenseStore')).requireFeature('backgroundMusic'))) return
+    try { await window.api.audio.request(r) } catch (e) { notice(e) }
+  },
   streamStart: async () => { if (!(await (await import('./licenseStore')).requireFeature('stream'))) return; try { await window.api.stream.start() } catch (e) { notice(e) } },
   streamStop: async () => { try { await window.api.stream.stop() } catch (e) { notice(e) } },
   recordStart: async () => { try { await window.api.record.start() } catch (e) { notice(e) } },

@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Resize and move with a finger',
+    items: [
+      'On a touch screen, the eight handles and the boxes themselves now follow one finger in the slide designer, as they already did in the countdown, stage and audience editors. Before, a finger drag on a slide box could stop halfway because the window took it as a scroll.',
+      'A drag that the system cancels (for example a second finger or a palm) now ends cleanly in every designer.'
+    ]
+  },
+  {
     title: 'Rotation back to 0°, and handles you can always reach',
     items: [
       'The Rotation slider in the countdown designer now clicks into 0° (and every 45°) when you drag near it. Before, it had 361 steps in a short slider and could jump from −1° to 1°.',

@@ -359,7 +359,7 @@ export function CountdownDesigner() {
                   const sel = x.id === selId
                   return (
                     <div key={x.id} role="button" tabIndex={-1} aria-label={`${x.name} box`} aria-pressed={sel} data-cd-box={x.kind}
-                      onPointerDown={(e) => start(e, x, 'move')} onPointerMove={move} onPointerUp={end}
+                      onPointerDown={(e) => start(e, x, 'move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
                       style={{ position: 'absolute', left: `${x.x}%`, top: `${x.y}%`, width: `${x.w}%`, height: `${x.h}%`, cursor: 'move', touchAction: 'none',
                         outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.22)', outlineOffset: sel ? 1 : 0, zIndex: sel ? 5 : undefined, transform: x.rotation ? `rotate(${x.rotation}deg)` : undefined }}>
                       {sel && <span className="pointer-events-none absolute -top-5 left-0 whitespace-nowrap rounded-sm bg-[#3aa6ff] px-1.5 py-0.5 text-[10px] font-semibold text-black">{x.name} · {Math.round(x.x)}, {Math.round(x.y)}</span>}

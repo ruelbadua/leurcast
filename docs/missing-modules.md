@@ -129,6 +129,9 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 107**
+133. ~~Test the eight handles with touch on screen; GitHub checks failed (npm audit on Windows, UI tests on Linux).~~ Done (real touch input in all four editors: every handle, a finger a little off the corner, moving a box, a turned countdown box at 30°, the Rotation slider and its 0° button. One fix: slide designer boxes now keep a finger drag instead of letting the window scroll. npm audit: semver 7.8.6 forced inside the packaging tools. UI tests: the first-service checklist could open over the window on a slower machine; the test now closes it first).
+
 **Round 106**
 132. ~~Test resizing a turned countdown box on screen; the Rotation slider could not be set to 0°.~~ Done (the slider skipped 0° between pixels; it now clicks into 0° and every 45° while dragged, with a number field and a 0° button. Turned-box resizing passed on screen at four angles after two fixes found while testing: the picked box is now on top for the mouse, and handles past the canvas edge are no longer cut off. Still open: touch and pen, Windows.)
 

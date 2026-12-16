@@ -98,7 +98,7 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
           const sel = el.id === selectedElementId
           return (
             <div key={el.id} role="button" tabIndex={0} aria-label={`${el.kind === 'image' ? 'Picture' : el.kind === 'web' ? 'Web page' : el.kind === 'shape' ? 'Shape' : el.kind === 'camera' ? 'Camera' : 'Text box'}: ${el.text.slice(0, 40)}`} aria-pressed={sel}
-              onPointerDown={(e) => start(e, el, 'move')} onPointerMove={move} onPointerUp={end}
+              onPointerDown={(e) => start(e, el, 'move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
               onDoubleClick={() => { if (!readOnly && el.kind === 'text') { drag.current = null; onSelect(el.id); setEditing(el.id) } }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') { onSelect(el.id); if (!readOnly && el.kind === 'text' && sel) { e.preventDefault(); setEditing(el.id) } }
@@ -114,7 +114,7 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
                 else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && sel && onDuplicate) { e.preventDefault(); onDuplicate(el.id) }
               }}
               title={!readOnly ? `Drag to move${el.kind === 'text' ? ' · double-click to type and format the words' : ''} · arrow keys nudge (Shift: further, Alt: resize) · Delete removes · Ctrl+D copies` : undefined}
-              style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, cursor: readOnly ? 'default' : 'move', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.3)', zIndex: sel ? 5 : undefined }}>
+              style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, cursor: readOnly ? 'default' : 'move', touchAction: readOnly ? undefined : 'none', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.3)', zIndex: sel ? 5 : undefined }}>
               {sel && !readOnly && (
                 <ResizeHandles onStart={(e, hd) => start(e, el, hd)} onMove={move} onEnd={end} />
               )}

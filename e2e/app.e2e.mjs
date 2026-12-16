@@ -76,6 +76,12 @@ step('starts with an empty library and the welcome tour, which can be skipped', 
   await op.getByRole('button', { name: 'Skip tour' }).click()
   await op.getByText('Welcome to LeurCast').waitFor({ state: 'hidden' })
   await op.getByText('No songs yet').waitFor()
+  // The "Before your first service" checklist follows the tour by itself (about a second later, unless another dialog
+  // is open). Wait for it and close it here, so it never lands over a later step on a slow machine (as on CI runners).
+  const checklist = op.getByText('Before your first service')
+  await checklist.waitFor({ timeout: 10_000 })
+  await op.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await checklist.waitFor({ state: 'hidden' })
 })
 
 step('creates a song from pasted lyrics', async () => {
@@ -96,11 +102,9 @@ step('previews a slide, puts it live on the audience screen, and moves to the ne
   await op.getByText('First line of the song').first().click()
   await op.getByRole('button', { name: 'Go Live', exact: true }).click()
   await audience().getByText('First line of the song').waitFor({ timeout: 10_000 })
-  // The first time something goes live, LeurCast shows its "Before your first service" checklist once.
-  const checklist = op.getByText('Before your first service')
-  await checklist.waitFor({ timeout: 5_000 })
-  await op.getByRole('button', { name: 'Close', exact: true }).last().click()
-  await checklist.waitFor({ state: 'hidden' })
+  // The checklist was shown (and closed) after the tour; it is shown once per session, so it must not come back here.
+  await sleep(1_500)
+  assert.equal(await op.getByText('Before your first service').count(), 0, 'the checklist did not open a second time')
   await op.getByRole('button', { name: 'Next', exact: true }).last().click()
   await audience().getByText('Second slide words').waitFor({ timeout: 10_000 })
 })

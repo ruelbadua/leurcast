@@ -705,6 +705,23 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 107: Handles with a finger, GitHub checks fixed
+
+- **Slide designer boxes and touch (root cause)**: a slide box had no `touch-action`, so on a touch screen the browser took a finger drag on the box as a scroll and cancelled it partway (on screen the box moved 16 px of a 30 px drag). The boxes now set `touchAction: 'none'` when they can be edited (`SlideCanvas.tsx`), as the countdown, stage and audience boxes and all handles already did. The slide, countdown and stage boxes also end a drag on `pointercancel` now (the audience editor and the handles already did), so a drag the system cancels does not stay attached.
+- **GitHub, Windows check (`npm audit`)**: semver 7.0.0–7.8.5 has a ReDoS advisory (GHSA-rfgr-cjwv-66j6), and `app-builder-lib` and `electron-updater` each brought their own copy (7.7.x). `package.json` `overrides` now force `semver ^7.8.6` inside both, and the lockfile has one semver 7.8.6 for all. `npm audit --audit-level=moderate` reports 0 vulnerabilities. The two semver 6.3.2 copies left are outside the advisory.
+- **GitHub, Linux check (UI tests, root cause)**: after the welcome tour is skipped, the "Before your first service" checklist opens 1.2 s later by itself. On the slower GitHub machine it opened before the test clicked New song, and its backdrop took every later click (6 of 8 failed, "intercepts pointer events"). This was reproduced here by adding a 2.5 s pause: the same 6 failures. The test now waits for the checklist, closes it, and checks later that it does not open a second time (it is shown once per session). With and without the pause: 8 of 8.
+- The npm lines "Unknown project config runtime / target / disturl" are warnings from `.npmrc` (they tell native modules to build for Electron) and do not fail the check. They were left as they are.
+
+Checked: `tsc`, vitest (new `tests/round107.test.ts`), electron-vite build, e2e 8 of 8, `npm audit` 0, `npm ls --all` clean. Real app (Xvfb) with real touch input (Chromium touch events; the app saw `pointerType` touch):
+- **All four editors** (slide designer, countdown designer, stage layout, audience layout): a tap picks the box and shows 8 handles; each of the 8 handles dragged 24 px inward with a finger moved only its own sides, within 1 px; a finger 7 px off the corner handle still resized; a finger on the box moved it without changing its size.
+- **Turned countdown box at 30°**: each of the 8 handles dragged with a finger along the turned sides; the opposite corner or side stayed within 2.4 px and the handle landed within 2.4 px of the finger.
+- **Rotation slider**: a finger slid from 20° across the middle went through 0°, and tapping the 0° button set 0°.
+- 54 of 54 after the fix (the slide designer's box drag failed before it).
+
+Not tested here: a physical touch screen, pen, Windows touch; pinch-to-resize (not supported: one finger at a time).
+
+Limits: on the Rotation slider, Chromium ignores the first few pixels of a finger slide and then jumps to the finger, so a short slide can pass 0°; the 0° button and the number field are exact. A box picked in an editor no longer lets a finger scroll the page from on top of it; scroll from outside the canvas. The vMix and OBS protocols were written from memory.
+
 ## Round 106: Turned boxes on screen, rotation back to 0°
 
 - **Rotation could not be set to 0° with the mouse (root cause)**: the countdown designer's Rotation slider has 361 steps (−180° to 180°) in under 300 px, so one pixel is one to three degrees and a drag can jump over 0° (the screenshot showed 1°). The slider now clicks into 0° and every 45° within 3° while it is dragged with the pointer (`snap` on `RangeInput`, `snapValue` in `src/shared/resize.ts`). The arrow keys keep their exact 1° steps. There is also a number field to type an exact angle, and a 0° button. `Slider` (`EditorShell.tsx`) takes `snap`, `exact` and `reset` for this; other sliders are unchanged.

@@ -148,7 +148,7 @@ export function StageEditor() {
           {layout.elements.map((x) => {
             const sel = x.id === selId
             return (
-              <div key={x.id} role="button" tabIndex={0} aria-label={`${STAGE_KIND_LABELS[x.kind]} box`} aria-pressed={sel} onPointerDown={(e) => start(e, x, 'move')} onPointerMove={move} onPointerUp={end}
+              <div key={x.id} role="button" tabIndex={0} aria-label={`${STAGE_KIND_LABELS[x.kind]} box`} aria-pressed={sel} onPointerDown={(e) => start(e, x, 'move')} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') setSelId(x.id)
                   if (e.key === 'Delete' && !builtin && sel) { patchLayout({ elements: layout.elements.filter((y) => y.id !== x.id) }); setSelId(null) }

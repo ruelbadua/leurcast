@@ -14,7 +14,7 @@ import type {
   PlaylistSummary, RecentItem, Settings, Slide, SongFull, SongInput, SongSlide, SongSummary, ThemeData
 } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/validate'
-import { applyCue, cueText, type CountdownCue } from '@shared/countdownItem'
+import { applyCue, cueText, lookOf, type CountdownCue } from '@shared/countdownItem'
 import { COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
 import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
@@ -927,7 +927,11 @@ export const useOperator = create<OperatorState>((set, get) => {
       if (name && !get().notice) flash(`Added to “${name}”`)
     },
     addCountdownItem: async (cue, playlistId) => {
-      const item = { type: 'slide' as const, title: 'Countdown', text: cueText(cue, get().settings.countdown.caption), background: get().settings.countdown.bgColor, countdown: cue }
+      // Round 110: the item keeps its own look (and caption), taken from the countdown screen now; later changes to the countdown
+      // screen or to another countdown item do not change it.
+      const shared = get().settings.countdown
+      const own: CountdownCue = { ...cue, caption: cue.caption.trim() ? cue.caption : shared.caption.slice(0, 120), look: cue.look ?? lookOf(shared) }
+      const item = { type: 'slide' as const, title: 'Countdown', text: cueText(own, shared.caption), background: shared.bgColor, countdown: own }
       if (playlistId !== undefined && playlistId !== get().playlist?.id) {
         try { await window.api.playlists.addItem(playlistId, item); void get().loadPlaylists(); flash('Countdown added to the service') }
         catch (e) { set({ notice: (e as Error).message }) }

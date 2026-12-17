@@ -1,3 +1,4 @@
+import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
 import { SermonNotesDialog } from './SermonNotes'
 import { useServiceMode } from './serviceMode'
 import { openWebLink } from './WebLinkDialog'
@@ -10,9 +11,11 @@ import { moveId } from '@shared/organize'
 import { usePresentations } from './presentationStore'
 import { AddContentBar } from './AddContentBar'
 import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
-import { AlarmClock, ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIcon, Infinity as InfinityIcon, Guitar, Headphones, Layers, LayoutTemplate, Globe, Link2, ListPlus, Minus, Music, Pause, Pencil, Music4, BookOpenText, Play, Plus, Printer, Repeat, RotateCcw, Square, Trash2, Type, Video, Volume2, VolumeX, CalendarDays, Tag, Hourglass } from 'lucide-react'
+import { AlarmClock, Cast, ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIcon, Infinity as InfinityIcon, Guitar, Headphones, Layers, LayoutTemplate, Globe, Link2, ListPlus, Minus, Music, Pause, Pencil, Music4, BookOpenText, Play, Plus, Printer, Repeat, RotateCcw, Square, Trash2, Type, Video, Volume2, VolumeX, CalendarDays, Tag, Hourglass } from 'lucide-react'
 import { mediaUrl } from '../components/OutputView'
 import { usePreviewSound, VideoPreview } from './Monitors'
+import { useAudioOutput } from '../lib/audioOutput'
+import { soundSink } from '@shared/audioRoutes'
 import { useMedia } from './mediaStore'
 import { itemLive } from '@shared/mediaReducer'
 import { autoSlideColor, colorVar, itemColor } from '@shared/slideColors'
@@ -91,6 +94,7 @@ export function PlaylistBody() {
           { label: 'Run sheet (PDF)…', icon: <Printer size={14} aria-hidden />, run: () => setDialog('runSheet'), disabled: p.items.length === 0 },
           { label: 'Delete service', icon: <Trash2 size={14} aria-hidden />, danger: true, run: async () => { if (await confirmAsk(`Move “${p.name}” to Deleted playlists? You can restore it later. Your songs are not affected.`)) void deletePlaylist() } }
         ]} />
+      {!playlistTrash && <MissingMediaBanner checkKey={`pl-${p.id}`} where="playlist" ids={new Set([...p.items.filter((i) => i.type === 'media' && i.refId !== null).map((i) => i.refId as number), ...usedAssetIds(p.items.map((i) => i.slides))])} />}
       {chart && <ChordChartDialog kind="playlist" onClose={() => setChart(false)} />}
       {notes && <SermonNotesDialog playlistId={p.id} onClose={() => setNotes(false)} />}
       {!playlistTrash && (hiddenParts.includes('addContent')
@@ -252,20 +256,40 @@ function MediaItemPanel({ item }: { item: PlaylistItem }) {
   const [scrub, setScrub] = useState<number | null>(null)
   const previewSound = usePreviewSound((s) => s.on)
   const setPreviewSound = usePreviewSound((s) => s.set)
+  // Round 110: the video can play in the preview only (this computer), before it goes to the audience screen.
+  const local = useRef<HTMLVideoElement>(null)
+  const [lp, setLp] = useState({ playing: false, pos: 0, dur: 0, loop: false })
+  const previewSink = useOperator((s) => soundSink(s.settings.audioOutput, 'preview'))
   const slide = item.slides[0]
   const asset = slide?.action?.asset
+  const onAir = !!asset && playback.asset?.id === asset.id
+  useAudioOutput(local, previewSink, undefined, [asset?.id, onAir])
+  useEffect(() => { if (local.current) local.current.muted = !previewSound }, [previewSound, onAir])
+  useEffect(() => { setLp({ playing: false, pos: 0, dur: 0, loop: false }) }, [asset?.id])
   if (!slide || !asset) return null
-  const onAir = playback.asset?.id === asset.id
-  const pos = scrub ?? (onAir ? playback.positionMs : 0)
-  const dur = onAir ? playback.durationMs : 0
+  const isVideo = asset.kind === 'video'
+  const localMode = isVideo && !onAir
+  const pos = scrub ?? (onAir ? playback.positionMs : localMode ? lp.pos : 0)
+  const dur = onAir ? playback.durationMs : localMode ? lp.dur : 0
+  const toggleLocal = () => { const el = local.current; if (!el) return; if (el.paused) void el.play().catch(() => undefined); else el.pause() }
   const ctl = (on = false) => `grid h-10 w-10 place-items-center rounded-lg border ${on ? 'border-preview bg-preview text-onaccent' : 'border-line bg-raised text-ink hover:border-muted'} disabled:opacity-35`
-  const sendLive = () => { select(slide.id); goLive() }
-  const commit = () => { if (scrub !== null) { void command({ type: 'seek', ms: scrub }); setScrub(null) } }
+  const sendLive = () => { local.current?.pause(); select(slide.id); goLive() }
+  const commit = () => {
+    if (scrub === null) return
+    if (localMode) { if (local.current) local.current.currentTime = scrub / 1000 } else void command({ type: 'seek', ms: scrub })
+    setScrub(null)
+  }
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="w-full max-w-[860px] overflow-hidden rounded-xl border border-line bg-black" style={{ aspectRatio: `${settings.outputWidth} / ${settings.outputHeight}` }}>
         {asset.kind === 'video'
-          ? (settings.livePreviews !== false ? <VideoPreview assetId={asset.id} follow={playback} sound={previewSound} /> : <img src={mediaUrl('thumb', asset.id)} alt="" className="h-full w-full object-contain" />)
+          ? (onAir
+            ? (settings.livePreviews !== false ? <VideoPreview assetId={asset.id} follow={playback} sound={previewSound} /> : <img src={mediaUrl('thumb', asset.id)} alt="" className="h-full w-full object-contain" />)
+            : <video ref={local} key={asset.id} data-local-preview src={mediaUrl('asset', asset.id)} poster={mediaUrl('thumb', asset.id)} muted={!previewSound} playsInline preload="metadata" loop={lp.loop}
+                className="h-full w-full bg-black object-contain" onClick={toggleLocal}
+                onPlay={() => setLp((v) => ({ ...v, playing: true }))} onPause={() => setLp((v) => ({ ...v, playing: false }))} onEnded={() => setLp((v) => ({ ...v, playing: false }))}
+                onLoadedMetadata={(e) => { const d = e.currentTarget.duration; setLp((v) => ({ ...v, dur: Number.isFinite(d) ? Math.round(d * 1000) : 0 })) }}
+                onTimeUpdate={(e) => { const t = Math.round(e.currentTarget.currentTime * 1000); setLp((v) => (Math.abs(v.pos - t) >= 200 ? { ...v, pos: t } : v)) }} />)
           : (
             <div className="flex h-full flex-col items-center justify-center gap-4 text-muted">
               <span className="flex items-center gap-2 text-lg"><Volume2 size={22} /> {asset.title}</span>
@@ -282,9 +306,17 @@ function MediaItemPanel({ item }: { item: PlaylistItem }) {
             <button className={ctl()} aria-label={asset.kind === 'video' ? 'Stop and remove from the screen' : 'Stop'} title="Stop" onClick={() => void command({ type: 'stop' })}><Square size={15} /></button>
           </>
         ) : (
-          <button className="flex h-10 items-center gap-2 rounded-lg bg-preview px-4 text-sm font-semibold text-onaccent" onClick={sendLive} title="Show it on the audience screen (Go Live)"><Play size={16} /> Play on the audience screen</button>
+          <>
+            {localMode && (
+              <button className={ctl(lp.playing)} data-preview-play aria-pressed={lp.playing} aria-label={lp.playing ? 'Pause the preview' : 'Play in preview'}
+                title={lp.playing ? 'Pause the preview (the audience screen is not affected)' : 'Play the video here only, on this computer. The audience sees and hears nothing.'} onClick={toggleLocal}>{lp.playing ? <Pause size={17} /> : <Play size={17} />}</button>
+            )}
+            {localMode && <button className={ctl()} aria-label="Back to the start of the preview" title="Back to the start (preview only)" onClick={() => { const el = local.current; if (el) { el.pause(); el.currentTime = 0; setLp((v) => ({ ...v, pos: 0 })) } }}><Square size={15} /></button>}
+            <button className="flex h-10 items-center gap-2 rounded-lg bg-preview px-4 text-sm font-semibold text-onaccent" onClick={sendLive} title="Show it on the audience screen (Go Live)"><Cast size={16} /> Play on the audience screen</button>
+          </>
         )}
-        <button className={ctl(onAir ? playback.loop : false)} disabled={!onAir} aria-pressed={onAir && playback.loop} aria-label="Loop" title="Loop" onClick={() => void command({ type: 'loop', loop: !playback.loop })}><Repeat size={16} /></button>
+        <button className={ctl(onAir ? playback.loop : localMode && lp.loop)} disabled={!onAir && !localMode} aria-pressed={onAir ? playback.loop : localMode && lp.loop} aria-label="Loop" title={onAir ? 'Loop' : 'Loop the preview'}
+          onClick={() => { if (onAir) void command({ type: 'loop', loop: !playback.loop }); else setLp((v) => ({ ...v, loop: !v.loop })) }}><Repeat size={16} /></button>
         <button className={ctl(onAir ? playback.muted : false)} disabled={!onAir} aria-pressed={onAir && playback.muted} aria-label={playback.muted ? 'Unmute' : 'Mute'} title={playback.muted ? 'Unmute' : 'Mute'} onClick={() => void command({ type: 'mute', muted: !playback.muted })}>{onAir && playback.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
         {asset.kind === 'video' && (
           <button className={ctl(previewSound && !onAir)} disabled={onAir} aria-pressed={previewSound && !onAir} aria-label={previewSound ? 'Preview sound on' : 'Preview sound off'}
@@ -292,11 +324,11 @@ function MediaItemPanel({ item }: { item: PlaylistItem }) {
             onClick={() => setPreviewSound(!previewSound)}><Headphones size={16} /></button>
         )}
         <span className="w-12 text-right text-xs tabular-nums text-muted">{fmt(pos)}</span>
-        <input type="range" aria-label="Position" className="min-w-[160px] flex-1" min={0} max={Math.max(1, dur)} step={250} value={Math.min(pos, Math.max(1, dur))} disabled={!onAir || dur === 0}
+        <input type="range" aria-label="Position" className="min-w-[160px] flex-1" min={0} max={Math.max(1, dur)} step={250} value={Math.min(pos, Math.max(1, dur))} disabled={(!onAir && !localMode) || dur === 0}
           onChange={(e) => setScrub(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
         <span className="w-12 text-xs tabular-nums text-muted">{dur ? fmt(dur) : item.subtitle.split('·')[1]?.trim() ?? ''}</span>
       </div>
-      <p className="text-xs text-muted">{onAir ? (playback.status === 'error' ? `Cannot play: ${playback.error ?? ''}` : 'On the audience screen. The preview above follows it; the sound comes from the audience screen.') : `Preview${previewSound && asset.kind === 'video' ? ' with sound on this computer' : ', without sound (headphones button to hear it)'}. Nothing shows on the audience screen until you press Play there or Go Live.`}</p>
+      <p className="text-xs text-muted">{onAir ? (playback.status === 'error' ? `Cannot play: ${playback.error ?? ''}` : 'On the audience screen. The preview above follows it; the sound comes from the audience screen.') : localMode ? `Play in preview plays the video here only, ${previewSound ? 'with sound on this computer' : 'without sound (headphones button to hear it)'}. Nothing shows on the audience screen until you press Play on the audience screen or Go Live.` : `Preview${previewSound && asset.kind === 'video' ? ' with sound on this computer' : ', without sound (headphones button to hear it)'}. Nothing shows on the audience screen until you press Play there or Go Live.`}</p>
     </div>
   )
 }
@@ -335,7 +367,8 @@ function ItemSlides() {
   const fallback = itemColor(item)
   if (item.type === 'media' && item.slides[0]?.action) {
     return (
-      <div>
+      // Bottom room so the floating Previous/Next pager never sits on the playback controls.
+      <div className="pb-24">
         <div className="mb-3 flex items-center gap-2"><h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ItemIcon item={item} /> <span className="truncate">{item.title}</span> <span className="text-xs font-normal text-muted">{item.subtitle}</span></h3></div>
         <MediaItemPanel item={item} />
       </div>

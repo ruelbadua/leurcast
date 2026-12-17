@@ -22,6 +22,7 @@ import { editorFor } from '@shared/editorRoute'
 import { CUSTOM_PREFIX } from '@shared/countdownCustom'
 import { openCountdownDesigner } from './CountdownDesigner'
 import { useCountdownItemEdit } from './countdownItemEdit'
+import { applyCue } from '@shared/countdownItem'
 import { MotionDesignEditor } from './MotionDesignEditor'
 import { useMotionDesigns } from '../components/MotionDesignView'
 import { useOperator } from './store'
@@ -52,7 +53,9 @@ export function openEditor(t: EditTarget): void {
   const item = op.playlist?.items.find((i) => i.id === t.itemId)
   const kind = item ? editorFor(item, t.focus ?? 'content') : 'none'
   if (item && kind === 'countdown') {
-    const design = op.settings.countdown.design
+    // Round 110: the item's own design (each countdown item keeps its own look).
+    const cueOf = item.custom?.countdown
+    const design = (cueOf ? applyCue(op.settings.countdown, cueOf) : op.settings.countdown).design
     // Round 102: the editor changes this item's timing and caption (not only the shared look), so its card and Go Live follow.
     void (async () => {
       if (design?.startsWith(CUSTOM_PREFIX) && op.settings.countdownDesigns?.some((d) => `${CUSTOM_PREFIX}${d.id}` === design)) await openCountdownDesigner(design.slice(CUSTOM_PREFIX.length))

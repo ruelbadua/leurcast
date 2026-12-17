@@ -12,18 +12,18 @@ export function FxControls({ el, onChange }: { el: SlideElement; onChange: (fx: 
   const clipped = el.kind === 'shape' && (el.shape === 'triangle' || el.shape === 'diamond')
   return (
     <div className="flex flex-col gap-2.5">
-      <Slider label="Opacity" value={fx.opacity ?? 100} min={5} max={100} step={5} unit="%" onChange={(v) => set({ opacity: v })} />
-      <Slider label="Rotate" value={fx.rotate ?? 0} min={-180} max={180} step={5} unit="°" onChange={(v) => set({ rotate: v })} />
-      <Slider label="Shadow" value={fx.shadow ?? 0} min={0} max={40} onChange={(v) => set({ shadow: v })} />
-      <Slider label="Glow" value={fx.glow ?? 0} min={0} max={40} onChange={(v) => set({ glow: v })} />
+      <Slider exact label="Opacity" value={fx.opacity ?? 100} min={5} max={100} step={1} unit="%" onChange={(v) => set({ opacity: v })} />
+      <Slider exact label="Rotate" value={fx.rotate ?? 0} min={-180} max={180} step={1} unit="°" snap={{ to: [-180, -135, -90, -45, 0, 45, 90, 135, 180], within: 3 }} reset={0} onChange={(v) => set({ rotate: v })} />
+      <Slider exact label="Shadow" value={fx.shadow ?? 0} min={0} max={40} onChange={(v) => set({ shadow: v })} />
+      <Slider exact label="Glow" value={fx.glow ?? 0} min={0} max={40} onChange={(v) => set({ glow: v })} />
       {(fx.glow ?? 0) > 0 && <ColorInput label="Glow color" value={fx.glowColor ?? '#ffffff'} onChange={(v) => set({ glowColor: v })} />}
-      {isText && <Slider label="Outline" value={fx.outlineW ?? 0} min={0} max={12} onChange={(v) => set({ outlineW: v })} />}
+      {isText && <Slider exact label="Outline" value={fx.outlineW ?? 0} min={0} max={12} onChange={(v) => set({ outlineW: v })} />}
       {isText && (fx.outlineW ?? 0) > 0 && <ColorInput label="Outline color" value={fx.outlineColor ?? '#000000'} onChange={(v) => set({ outlineColor: v })} />}
-      {!isText && !clipped && <Slider label="Border" value={fx.borderW ?? 0} min={0} max={20} onChange={(v) => set({ borderW: v })} />}
+      {!isText && !clipped && <Slider exact label="Border" value={fx.borderW ?? 0} min={0} max={20} onChange={(v) => set({ borderW: v })} />}
       {!isText && !clipped && (fx.borderW ?? 0) > 0 && <ColorInput label="Border color" value={fx.borderColor ?? '#ffffff'} onChange={(v) => set({ borderColor: v })} />}
-      {(el.kind === 'image' || el.kind === 'camera' || (el.kind === 'shape' && (el.shape === 'rounded' || el.shape === 'rect'))) && <Slider label="Corner roundness" value={fx.radius ?? (el.shape === 'rounded' ? 18 : 0)} min={0} max={50} unit="%" onChange={(v) => set({ radius: v })} />}
-      {!isText && <Slider label="Blur" value={fx.blur ?? 0} min={0} max={24} unit=" px" onChange={(v) => set({ blur: v })} />}
-      {!isText && <Slider label="Brightness" value={fx.brightness ?? 100} min={40} max={180} step={5} unit="%" onChange={(v) => set({ brightness: v })} />}
+      {(el.kind === 'image' || el.kind === 'camera' || (el.kind === 'shape' && (el.shape === 'rounded' || el.shape === 'rect'))) && <Slider exact label="Corner roundness" value={fx.radius ?? (el.shape === 'rounded' ? 18 : 0)} min={0} max={50} unit="%" onChange={(v) => set({ radius: v })} />}
+      {!isText && <Slider exact label="Blur" value={fx.blur ?? 0} min={0} max={24} unit=" px" onChange={(v) => set({ blur: v })} />}
+      {!isText && <Slider exact label="Brightness" value={fx.brightness ?? 100} min={40} max={180} step={5} unit="%" onChange={(v) => set({ brightness: v })} />}
       {!isText && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={!!fx.grayscale} onChange={(e) => set({ grayscale: e.target.checked })} /> Black and white</label>}
       <button className={ed.btn} onClick={() => onChange({})}>Remove all effects</button>
     </div>

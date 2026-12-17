@@ -51,12 +51,23 @@ export interface BackupMedia {
   hasFile: boolean // false when the backup holds only the reference, not the file
 }
 
-export type BackupPlaylistItem =
+export type BackupPlaylistItem = (
   | { type: 'song'; song: number; notes: string; transpose: number } // song = index into manifest.songs
   | { type: 'presentation'; presentation: number; notes: string }
   | { type: 'media'; mediaId: number; notes: string }
   | { type: 'slide'; title: string; text: string; background: string; media: BackgroundMedia | null; notes: string }
   | { type: 'bible'; translation: string; reference: string; options: BibleOptions; notes: string }
+) & BackupItemExtra
+
+/**
+ * Round 112: what makes an item in a service order more than its kind, kept by playlist exports (and newer backups): its saved
+ * settings as stored (`ref`: slide order, arrangement, key change, picked slides, service background, countdown look, background
+ * music, slide colour…), its planned time and its hotkey. Media in `ref` keep the exporting library's ids and are mapped on import.
+ * Missing in older files; those items come back as before.
+ */
+export interface BackupItemExtra { ref?: Record<string, unknown>; plannedSec?: number | null; hotkey?: string | null }
+/** The largest saved settings one item may carry (characters of JSON). */
+export const MAX_ITEM_REF = 200_000
 
 export interface BackupManifest {
   format: 'shepherd/backup'
@@ -81,6 +92,47 @@ export interface BackupManifest {
 export interface BackupBible { abbreviation: string; name: string; language: string; copyright: string; license: string; verses: [number, number, number, string][] }
 
 export interface BackupUsage { song: number | null; day: string; at: string; title: string; author: string; copyright: string; ccliNumber: string }
+
+/** Round 112: the extra settings of an item, checked for shape and size (their meaning is checked again where they are used). */
+export function parseItemExtra(it: Record<string, unknown>): BackupItemExtra | null {
+  const out: BackupItemExtra = {}
+  if (it.ref !== undefined) {
+    if (it.ref === null || typeof it.ref !== 'object' || Array.isArray(it.ref)) return null
+    try { if (JSON.stringify(it.ref).length > MAX_ITEM_REF) return null } catch { return null }
+    out.ref = it.ref as Record<string, unknown>
+  }
+  if (it.plannedSec !== undefined) {
+    if (!(it.plannedSec === null || (typeof it.plannedSec === 'number' && Number.isInteger(it.plannedSec) && it.plannedSec >= 0 && it.plannedSec <= 6 * 3600))) return null
+    out.plannedSec = it.plannedSec as number | null
+  }
+  if (it.hotkey !== undefined) {
+    if (!(it.hotkey === null || (typeof it.hotkey === 'string' && it.hotkey.length <= 40))) return null
+    out.hotkey = it.hotkey as string | null
+  }
+  return out
+}
+
+/**
+ * Round 112: every media file named anywhere in an item's saved settings, mapped with `f`. A library file is a key ending in
+ * "assetId", a file that plays is { id, kind: 'video' | 'audio' } under `playback` or `asset`, an imported motion loop is "a-<id>".
+ * A file that is not available becomes null (or "none" for a loop), which every reader treats as no file.
+ */
+export function mapRefMedia(v: unknown, f: MediaMapper, depth = 0): unknown {
+  if (depth > 16 || v === null || typeof v !== 'object') return v
+  if (Array.isArray(v)) return v.map((x) => mapRefMedia(x, f, depth + 1))
+  const out: Record<string, unknown> = {}
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+    if (/assetId$/i.test(k) && typeof x === 'number' && Number.isInteger(x) && x > 0) out[k] = f(x)
+    else if ((k === 'playback' || k === 'asset') && x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'number' && ['video', 'audio'].includes(String((x as { kind?: unknown }).kind))) {
+      const id = f((x as { id: number }).id)
+      out[k] = id === null ? null : { ...(x as Record<string, unknown>), id }
+    } else if (typeof x === 'string' && /^a-\d{1,12}$/.test(x) && /motion$/i.test(k)) {
+      const id = f(Number(x.slice(2)))
+      out[k] = id === null ? null : `a-${id}`
+    } else out[k] = mapRefMedia(x, f, depth + 1)
+  }
+  return out
+}
 
 // ---------- Moving media references between libraries ----------
 
@@ -230,7 +282,12 @@ export function parseBackupManifest(raw: unknown): Parsed {
       } else if (it.type === 'bible' && isStr(it.translation, 40) && isStr(it.reference, 120) && isObj(it.options)) {
         items.push({ type: 'bible', translation: it.translation, reference: it.reference, options: it.options as unknown as BibleOptions, notes })
       } else return bad('A service order item in the backup is not valid.')
-      if (items.length > before) itemGroups.push(cleanGroup(rawGroups[at]))
+      if (items.length > before) {
+        const extra = parseItemExtra(it)
+        if (extra === null) return bad('A service order item in the backup is not valid.')
+        Object.assign(items[items.length - 1], extra)
+        itemGroups.push(cleanGroup(rawGroups[at]))
+      }
     }
     const sermon = parseSermonInput(p.sermon)
     playlists.push({ meta: meta.value, items, group: cleanGroup(p.group), itemGroups, ...(sermon && sermon.body.trim() ? { sermon } : {}) })
@@ -295,6 +352,8 @@ export interface RestoreResult {
   bibles: { added: number; existing: number }
   media: { added: number; existing: number; missing: number }
   warnings: string[]
+  /** Round 112: the playlists made by this restore or import, in file order. */
+  playlistIds?: number[]
 }
 
 export const previewOf = (m: BackupManifest): BackupPreview => ({

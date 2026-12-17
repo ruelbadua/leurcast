@@ -439,7 +439,13 @@ export interface PlaylistExport {
   playlist: PlaylistMeta
   items: ExportItem[]
 }
+/** Round 112: a playlist export with its files (.shepbackup), before it is brought in. */
+export interface PlaylistPackagePreview {
+  kind: 'package'; names: string[]; items: number; songs: number; presentations: number; mediaWithFiles: number; mediaMissing: number; bytes: number
+}
+export interface PlaylistPackageResult { playlistIds: number[]; songs: number; presentations: number; media: number; missing: number; warnings: string[] }
 export interface PlaylistImportPreview {
+  kind?: 'json'
   playlist: PlaylistExport
   slideItems: number
   songsMatched: number
@@ -449,7 +455,7 @@ export interface PlaylistImportResult { playlist: PlaylistFull; songsCreated: nu
 
 export interface RecentItem { type: 'song' | 'playlist'; id: number; title: string; subtitle: string; at: string }
 export interface SampleResult { songsAdded: number; playlistsAdded: number }
-export interface TransferOutcome { count: number; location: string; skipped?: number }
+export interface TransferOutcome { count: number; location: string; skipped?: number; media?: number; missing?: number }
 
 // ---------- Media library, playback, themes (Phase 5) ----------
 export type MediaType = 'image' | 'video' | 'audio'
@@ -479,7 +485,13 @@ export interface MediaMeta { width: number | null; height: number | null; durati
 export interface MediaUsage { songs: string[]; themes: string[]; playlists: string[]; total: number }
 /** Round 84: a video's smooth copy: why it was heavy (empty when it already played easily) and the library entry afterwards. */
 export interface MediaSmoothResult { asset: MediaAsset; reasons: string[]; changed: boolean }
-export interface MediaImportResult { added: MediaAsset[]; duplicates: { name: string; existing: string }[]; errors: string[] }
+export interface MediaImportResult {
+  added: MediaAsset[]; duplicates: { name: string; existing: string }[]; errors: string[]
+  /** Round 112: the library file for each path that came in (new or already there), in the order given. */
+  picked?: MediaAsset[]
+}
+/** Round 112: a missing library file, where it was brought in from, and whether a file is there now. */
+export interface MissingMedia { id: number; name: string; type: MediaType; sourcePath: string | null; sourceFound: boolean }
 
 export interface MediaState {
   asset: MediaRef | null

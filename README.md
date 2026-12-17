@@ -705,6 +705,85 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 114: text size up to 2000%, a value box on every text and effect slider
+
+- **Text size up to 2000%** (`MAX_FONT_SCALE`). The Size slider has 1% steps up to 200%, 5% steps up to 1000% and 10% steps up to 2000% (445 positions, `SIZE_BANDS` in `src/shared/format.ts`).
+- **A box to type the exact value** beside Size, Line spacing, Safe margin, Letter spacing and Transparency (text panel), and beside Opacity, Rotate, Shadow, Glow, Outline, Border, Corner roundness, Blur and Brightness (object effects). One shared box (`NumberBox.tsx`, `src/shared/numberInput.ts`), also used by the Countdown designer's Rotation:
+  - Typing changes nothing until Enter is pressed or the box is left; Escape puts the old value back (and does not close the designer).
+  - Up/Down change the value by one step (Shift: ten steps).
+  - It reads `-12°`, `0,25 em`, `75 %` and the − sign; a value outside the range is brought inside it; text that is not a number is ignored.
+  - A typed value is kept exactly (for example Brightness 123%), not rounded to the slider's steps.
+  - The box shows the value under the knob while the slider is dragged.
+  - Where a saved format allows more than the slider shows, the box can go further: line spacing 0.8–2.5 (slider 1–2), safe margin up to 25% (slider 20%).
+- **Rotate** now moves in 1° steps and clicks into 0°, ±45°, ±90°, ±135° and ±180° within 3° while dragged, with a 0° button to put it straight (it moved in 5° steps). Opacity moves in 1% steps.
+- **Layout**: in the text panel, each slider with a box takes a whole row (label and box on one line, a long slider under it), so labels no longer wrap and the sliders are longer and smoother. Text position and Capitals share a row, and Text direction has its own.
+- Fix found while testing: Escape in a box used to apply the typed value when the box lost focus.
+
+Checked: `tsc`, vitest (new `tests/round114.test.ts`, 3 tests; `round113` updated to 2000%; 1618 passed, 3 skipped), electron-vite build, e2e 8 of 8. Real app (Xvfb), slide designer with a new text box: typed Size 1500, Line spacing 1.6, Safe margin 10 then Up twice (12), Letter spacing 0.2, Transparency 30, Opacity 70, Rotate −12, Shadow 10, Glow 8, Outline 3; Rotate 400 became 180; Glow "abc" kept 8; Escape on Line spacing kept 1.60 and the designer open. The saved slide held exactly these values (`fontScale 1500, lineHeight 1.6, margin 12, letterSpacing 20, opacity 70`; `fx opacity 70, rotate 180, shadow 10, glow 8, outlineW 3`).
+
+Not tested here: touch dragging; the other editors that use the same text controls (song, Bible, theme) were not opened on screen.
+
+## Round 113: text size up to 1000%, with a box to type it
+
+- **Bigger text**: the Size of a text box (slide designer, song, Bible, theme and slide editors, everything that uses the shared text controls) now goes from 15% to 1000%. Before, the slider stopped at 200% and the saved limit was 600% (`MAX_FONT_SCALE`, now 1000).
+- **A slider you can still aim with**: a plain 15–1000% slider moves about 6% per pixel. This one has 1% steps up to 200%, where most text sits, and 5% steps from 200% to 1000% (`sizeToSlider` / `sliderToSize` in `src/shared/format.ts`), so the knob moves smoothly and every position is a different size. The arrow keys move one step.
+- **Type the size**: the box next to Size takes an exact percentage. Enter or leaving the box applies it, Escape cancels, Up/Down change it by 1% (Shift: 10%). Values outside 15–1000% are capped, and text that is not a number is ignored.
+- Text bigger than its box overflows it, as before; drag the handles to make the box bigger.
+
+Checked: `tsc`, vitest (new `tests/round113.test.ts`, 4 tests; 1615 passed, 3 skipped), electron-vite build, e2e 8 of 8. Real app (Xvfb), slide designer: dragging the Size slider to the right end showed 120, 153, 186, 290 … 940, 1000 on the way; typing 250 put the knob at the 250 place; one arrow key from 250 gave 255; 55 left keys from 255 gave 156; "abc" was ignored; 2000 became 1000; 420 and 1000 showed on the slide.
+
+Not tested here: touch dragging of the slider; a 1000% title on a real projector.
+
+## Round 112: media from the Local Library or this computer, missing files, playlist export and import
+
+**Can a playlist use a file where it is, without the media library? (feasibility)** Not reliably, so LeurCast does not play files from their original place. Everything in LeurCast points to a media library entry, and files are served only from the media folder (`assetPath`), on purpose:
+- Delete permanently and storage cleanup remove the file of an entry. Pointing entries at your own folders would let them delete your originals.
+- Videos a screen cannot play, or that judder, need the converted or 1080p smooth copy (Round 84), which lives in the media folder.
+- A USB stick or network drive can be unplugged in the middle of a service.
+- Backups, exports, the phone remote and the stream all need a file LeurCast manages.
+
+What this round does instead: picking a file no longer needs a separate upload. The picker brings it into the library in the same step, and the original path is remembered.
+- **Picker with three places**: Add › Picture / Video / Audio, presentation media and the background pickers now show Media library, **Local Library** (the folders added in the Media library, with Up, search and multi-pick) and **From this computer…**. A picked file is checked, converted or given a smooth copy when needed, deduplicated (the same file is never stored twice) and added to the playlist or presentation at once; several can be picked in one go. Motion loops keep Import motion loop (SVG, GIF)… in the motion loop picker.
+- **Where each file came from**: a new `source_path` on each media entry (migration 015) records the original path. It is kept when the same file is picked again.
+- **Missing or moved files**: a strip above a playlist or presentation says when a file it uses is gone (checked when it opens and when the window comes back to the front). Find missing files… lists them: **Relink** takes the file again from its original place when it is still there, **Locate…** lets you pick where it is now (converted when needed). Everything that uses the entry follows, because the entry keeps its id. Media library › More tools › Find missing files… covers the whole library.
+- **Playlist export and import** (Settings › Backup & import › Playlists): the export is one `.playlist.shepbackup` file built on the backup container that presentation export already uses (`collectBackup` limited to one playlist). It holds every item in order with its group, notes, colour, song key and arrangement, slide order, countdown look, background, music, planned time and hotkey, plus the songs, presentations and media files used (also those inside item settings, such as a countdown background). Import shows what is in the file first, then adds it as a new playlist ("(imported)" when the name is taken), with new ids for everything and no doubled songs, presentations or files (by content). A file missing from the export comes in as a missing entry instead of dropping the item; the Missing media files dialog opens so it can be located. Old `.json` playlist files still import.
+
+Checked: `tsc`, vitest 182 files (1611 tests, 3 skipped; new `tests/round112.test.ts`, 9 tests: picked list and source path, a moved original keeps working, relink, export one playlist with files and import it back with order, groups, key, planned time, hotkey, colour, countdown background and music kept, a missing video as a placeholder then located, a second import named "(imported)" without doubled files, an older manifest still read), electron-vite build, e2e 8 of 8. Real app (Xvfb): Add › Image › Local Library › Add a folder showed the folder's picture, Use added it; a video and an audio file came in with From this computer…; Export wrote `T.playlist.shepbackup` with 3 files; Import showed 3 items and 3 files and made "T (imported)" with the same 3 items; after deleting a library file the strip appeared, the dialog showed "Found at …" and Relink cleared it.
+
+Not tested here: Windows paths and drive letters, a network drive that is slow to answer, a very large video picked from a USB stick (it is converted or copied as on import), importing the playlist file on another computer.
+
+Limits: the copy uses disk space (a file is stored once however often it is picked). A file edited at its original place is not picked up again automatically; use Relink. Export and import of a playlist include the songs and presentations it uses, but not your themes or stage layouts.
+
+## Round 111: the selection frame turns with the object
+
+- **Handles that did not follow a turned object (root cause)**: the slide designer (Audience display designer, presentations) drew an object turned with Object › Rotate, but its selection frame and the eight handles were drawn level. Dragging a handle also resized the object as if it were level, so the corner under the pointer and the corner you grabbed did not match. Now the frame and its handles turn with the object (`SlideCanvas.tsx`), and resizing works along the object's own sides: the handle follows the pointer and the opposite corner stays in place (the same `resizeBox` rotation maths the Countdown designer uses since Round 105). Cursors match the turn.
+- Typing in a turned text box: the editing box is turned too (`InlineTextEditor.tsx`), so the words you type sit where the slide shows them.
+- The dashed outlines on a slide are the frames of the other objects, such as the empty title and subtitle text boxes of a Title slide. They are not part of the selected object.
+
+Checked: `tsc`, vitest (new `tests/round111.test.ts`, 3 tests), electron-vite build, e2e 8 of 8. Real app (Xvfb): a gradient rectangle turned −35°: the frame and all eight handles sit on its turned edges; dragging the bottom-right handle 40×24 px grew it, the handle stayed within 3 px of the pointer and the top-left corner moved 2 px (rounding).
+
+Not tested here: typing in a turned text box on screen (the same frame code; the editor turn is checked by a unit test), touch on a turned object.
+
+Limits: while a turned object is resized it does not snap to the guides (its sides are not level); moving it still snaps.
+
+## Round 110: countdowns keep their own design, one web page, video preview
+
+- **Countdowns in a playlist are independent (root cause)**: a countdown item stored only its time and caption; its look (design, font, colours, background, animation, end text) came from the one shared countdown screen. Picking a design while editing one countdown changed that shared screen, so every countdown in every service changed with it. Now each countdown item keeps its own look (`look` in the item's cue, `src/shared/countdownItem.ts`):
+  - A new countdown takes the countdown screen's current look and caption, then keeps them.
+  - The Countdown editor and the Countdown designer, opened from a countdown in a service, change only that item (`saveCountdownChange`, and the designer's Use / delete now go through it). Opened on their own (Timers), they change the shared countdown as before.
+  - Edit on a countdown opens the editor or designer for that item's own design.
+  - The card, Up Next, Preview and Go Live show the item's own look (`applyCue` puts the look in; a key the item's look leaves out is not taken from the shared screen).
+  - Countdowns saved before this round get, once at start-up, the look and caption they show today (`freezeCountdownLooks`, main process), so they stop following the shared screen.
+- **Website items: one page, no repeated card**: a web item showed the live page and, under it, a slide card with a grey "Web page · canva.com" placeholder of the same page. The card did nothing the page and its toolbar do not (Edit link, Reload, sound, Control the audience screen). A playlist item (or presentation) that is one web page now shows only the page, with a PREVIEW / LIVE badge on it, a Put in Preview button when another slide is in Preview, and the card's right-click menu on the page. Items with several slides keep their cards.
+- **Play a video in the preview**: a video item now has Play in preview / Pause, Back to the start, Loop and the position bar for the preview copy, with sound on the preview speakers when the headphones button is on. The audience screen shows and hears nothing until Play on the audience screen (or Go Live), which pauses the preview copy. Once on air, the controls work the audience screen as before.
+- The floating Previous/Next pager no longer covers the web page toolbar or the video controls (room below them).
+
+Checked: `tsc`, vitest (new `tests/round110.test.ts`), electron-vite build, e2e 8 of 8. Real app (Xvfb): two countdowns added; the first set to the Ring design in its editor; the second stayed plain (saved items, cards and Up Next); the shared countdown was not touched. A YouTube web item showed one page with the PREVIEW badge and no card. A video item: Play in preview ran it 2.5 s in the preview while the audience screen had nothing, Pause stopped it.
+
+Not tested here: a Canva page (this machine's network blocks it), Preview sound through real speakers, a library with countdowns made in an older version (covered by a unit test of the start-up step).
+
+Limits: going live with a countdown item still sets the shared countdown screen (Timers) to that countdown, as it did for the time before; the other countdown items are not affected. A countdown item whose caption is cleared shows the shared countdown's caption. The vMix and OBS protocols were written from memory.
+
 ## Round 109: Free, Pro and Studio as on the website
 
 The app's locks now follow the plan list from the website (`cuedeck-plans.md` as edited by the developer), with these decisions: Bible downloads and imports are Pro; all audio routing and the MP3 player are Pro; the premium groups are Studio; and the new rules apply to every licence.

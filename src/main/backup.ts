@@ -13,10 +13,10 @@ import { assetPath, type MediaDirs } from './mediaFiles'
 import { allUses, importUse } from './usageRepo'
 import { getSermon, saveSermon } from './sermonRepo'
 import { beginImport, getTranslation, insertChunk } from './bibleRepo'
-import { DEFAULT_SETTINGS, validateSetting } from '@shared/validate'
+import { DEFAULT_SETTINGS, parseItemPatch, validateSetting } from '@shared/validate'
 import { toSongInput } from '@shared/nativeFormat'
 import {
-  BACKUP_MAGIC, LOCAL_SETTINGS, MAX_MANIFEST_BYTES, mapPresentationMedia, mapSettingsMedia, mapSongMedia, mapThemeMedia, parseBackupManifest, previewOf,
+  BACKUP_MAGIC, LOCAL_SETTINGS, MAX_ITEM_REF, MAX_MANIFEST_BYTES, mapPresentationMedia, mapRefMedia, type BackupItemExtra, mapSettingsMedia, mapSongMedia, mapThemeMedia, parseBackupManifest, previewOf,
   type BackupBible, type BackupManifest, type BackupMedia, type BackupModule, type BackupPlaylistItem, type BackupPreview, type BackupUsage, type RestoreResult
 } from '@shared/backup'
 import type { BibleOptions, PresentationInput, SongFull, SongInput } from '@shared/types'
@@ -35,7 +35,8 @@ export interface Collected { manifest: BackupManifest; files: { sha: string; fil
 
 /** `settings`: the app's settings, for the Settings module (the caller owns them). */
 /** `usedFiles` (round 43, presentation export): also carry the files the collected things use, without the rest of the library. */
-export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date(), appSettings?: Record<string, unknown>, opts: { usedFiles?: boolean } = {}): Promise<Collected> {
+/** `playlistIds` (round 112, playlist export): only these playlists (with the songs, presentations and files they use). */
+export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date(), appSettings?: Record<string, unknown>, opts: { usedFiles?: boolean; playlistIds?: number[] } = {}): Promise<Collected> {
   const want = new Set(modules)
   const songs: SongInput[] = []
   const songIdx = new Map<number, number>()
@@ -69,10 +70,14 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
 
   const playlists: BackupManifest['playlists'] = []
   if (want.has('playlists')) {
-    for (const sum of listPlaylists(db, false)) {
+    const chosen = opts.playlistIds
+      ? opts.playlistIds.map((id) => ({ id, group: String((db.prepare('SELECT group_name AS g FROM playlists WHERE id = ?').get(id) as { g: string | null } | undefined)?.g ?? '') }))
+      : listPlaylists(db, false)
+    for (const sum of chosen) {
       const pl = getPlaylist(db, sum.id)
       if (!pl) continue
-      const raw = db.prepare('SELECT id, item_type, ref_text, group_name FROM playlist_items WHERE playlist_id = ? ORDER BY position, id').all(sum.id) as { id: number; item_type: string; ref_text: string | null; group_name: string }[]
+      const raw = db.prepare('SELECT id, item_type, ref_text, group_name, planned_sec, hotkey FROM playlist_items WHERE playlist_id = ? ORDER BY position, id').all(sum.id) as { id: number; item_type: string; ref_text: string | null; group_name: string; planned_sec: number | null; hotkey: string | null }[]
+      const rowOf = new Map(raw.map((r) => [Number(r.id), r]))
       const specOf = new Map(raw.map((r) => [Number(r.id), r.ref_text]))
       const items: BackupPlaylistItem[] = []
       const itemGroups: string[] = []
@@ -97,7 +102,18 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
             }
           } catch { /* a damaged item is left out */ }
         }
-        if (items.length > before) itemGroups.push(groupOf.get(it.id) ?? '')
+        if (items.length > before) {
+          // Round 112: the item's own settings as stored, its planned time and hotkey.
+          const row = rowOf.get(it.id)
+          let ref: unknown = null
+          try { ref = row?.ref_text ? JSON.parse(row.ref_text) : null } catch { ref = null }
+          const extra: BackupItemExtra = {}
+          if (ref && typeof ref === 'object' && !Array.isArray(ref) && JSON.stringify(ref).length <= MAX_ITEM_REF) extra.ref = ref as Record<string, unknown>
+          if (row?.planned_sec != null) extra.plannedSec = Number(row.planned_sec)
+          if (row?.hotkey) extra.hotkey = row.hotkey
+          Object.assign(items[items.length - 1], extra)
+          itemGroups.push(groupOf.get(it.id) ?? '')
+        }
       }
       const notes = getSermon(db, pl.id)
       playlists.push({ meta: { name: pl.name, eventName: pl.eventName, serviceDate: pl.serviceDate, isTemplate: pl.isTemplate }, items, group: sum.group, itemGroups, ...(notes.body.trim() ? { sermon: { title: notes.title, body: notes.body } } : {}) })
@@ -141,6 +157,7 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
   playlists.forEach((p) => p.items.forEach((it) => {
     if (it.type === 'media') used.add(it.mediaId)
     if (it.type === 'slide' && it.media && it.media.kind !== 'motion') used.add(it.media.assetId)
+    if (it.ref) mapRefMedia(it.ref, note) // countdown looks, background music, service backgrounds, imported loops
   }))
   // The whole library, plus the slide pictures that imported presentations need.
   const assets = want.has('media') ? [...listAssets(db, { query: '', type: null, category: null, trashed: false }), ...allLiveAssets(db).filter((a) => used.has(a.id) && ownerOf(db, a.id) === 'slides')] : [...used].map((id) => getAsset(db, id)).filter((a) => a !== null && !a.deleted)
@@ -271,7 +288,12 @@ function findSamePresentation(db: SqlDb, p: PresentationInput): number | null {
   return null
 }
 
-export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, modules: BackupModule[]): Promise<RestoreResult> {
+/**
+ * `asNew` (round 112, playlist import): every playlist in the file comes in as a new one, even when the same one is already here.
+ * `placeholders`: a file that is neither in the package nor in this library still gets a library entry (shown as missing), so the
+ * items that use it stay in place and Find missing files… can relink it.
+ */
+export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, modules: BackupModule[], opts: { asNew?: boolean; placeholders?: boolean } = {}): Promise<RestoreResult> {
   const { manifest: m, blobs } = await readBackupIndex(path)
   const want = new Set(modules.filter((x) => m.modules.includes(x) || x === 'media'))
   const res: RestoreResult = {
@@ -285,7 +307,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   if (want.has('songs') || want.has('playlists')) m.songs.forEach((s) => mapSongMedia(s, note))
   if (want.has('presentations') || want.has('playlists')) m.presentations.forEach((p) => mapPresentationMedia(p, note))
   if (want.has('themes')) m.themes.forEach((t) => mapThemeMedia(t.data, note))
-  if (want.has('playlists')) m.playlists.forEach((p) => p.items.forEach((it) => { if (it.type === 'media') needed.add(it.mediaId); if (it.type === 'slide' && it.media && it.media.kind !== 'motion') needed.add(it.media.assetId) }))
+  if (want.has('playlists')) m.playlists.forEach((p) => p.items.forEach((it) => { if (it.type === 'media') needed.add(it.mediaId); if (it.type === 'slide' && it.media && it.media.kind !== 'motion') needed.add(it.media.assetId); if (it.ref) mapRefMedia(it.ref, note) }))
   if (want.has('settings') && m.settings) mapSettingsMedia(m.settings, note)
 
   const ids = new Map<number, number>()
@@ -299,7 +321,14 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
       continue
     }
     const at = blobs.get(a.sha256)
-    if (!a.hasFile || !at) { res.media.missing++; continue }
+    if (!a.hasFile || !at) {
+      res.media.missing++
+      if (opts.placeholders && /^[0-9a-f]{64}$/.test(a.sha256) && /^[a-z0-9]{1,5}$/.test(a.ext)) {
+        ids.set(a.id, insertAsset(db, { category: a.category, name: a.name, fileName: `${a.sha256.slice(0, 16)}.${a.ext}`, sha256: a.sha256, sizeBytes: a.sizeBytes, mime: a.mime }).id)
+        res.warnings.push(`“${a.name}” was not in the file. It is listed as missing: use Find missing files… to locate it.`)
+      }
+      continue
+    }
     try {
       const { fileName } = await restoreBlob(dirs, path, at, a.sha256, a.ext)
       ids.set(a.id, insertAsset(db, { category: a.category, name: a.name, fileName, sha256: a.sha256, sizeBytes: a.sizeBytes, mime: a.mime }).id)
@@ -312,7 +341,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   const mapper = (old: number): number | null => ids.get(old) ?? null
   let lost = 0
   const counting = (old: number): number | null => { const n = mapper(old); if (n === null) lost++; return n }
-  if (res.media.missing) res.warnings.push(`${res.media.missing} media file${res.media.missing === 1 ? ' was' : 's were'} not in the backup and not in this library. Backgrounds that used them were left plain.`)
+  if (res.media.missing && !opts.placeholders) res.warnings.push(`${res.media.missing} media file${res.media.missing === 1 ? ' was' : 's were'} not in the backup and not in this library. Backgrounds that used them were left plain.`)
 
   const songIds = new Map<number, number>()
   const ensureSong = (i: number): number => {
@@ -367,9 +396,10 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
       const titleOf = (it: BackupPlaylistItem): string =>
         it.type === 'song' ? `song:${m.songs[it.song].title}` : it.type === 'presentation' ? `presentation:${m.presentations[it.presentation].title}` :
         it.type === 'slide' ? `slide:${it.title}` : it.type === 'media' ? `media:${m.media.find((x) => x.id === it.mediaId)?.name ?? ''}` : `bible:${it.reference}`
-      if (existing.has(signature(p.meta.name, p.meta.serviceDate, p.items.map(titleOf)))) { res.playlists.existing++; continue }
+      if (!opts.asNew && existing.has(signature(p.meta.name, p.meta.serviceDate, p.items.map(titleOf)))) { res.playlists.existing++; continue }
       let name = p.meta.name
-      for (let n = 1; db.prepare('SELECT 1 AS x FROM playlists WHERE name = ? AND deleted_at IS NULL').get(name); n++) name = `${p.meta.name} (restored${n > 1 ? ` ${n}` : ''})`
+      const word = opts.asNew ? 'imported' : 'restored'
+      for (let n = 1; db.prepare('SELECT 1 AS x FROM playlists WHERE name = ? AND deleted_at IS NULL').get(name); n++) name = `${p.meta.name} (${word}${n > 1 ? ` ${n}` : ''})`.slice(0, 200)
       const pl = createPlaylist(db, { ...p.meta, name })
       if (p.group) setPlaylistGroup(db, pl.id, p.group)
       if (p.sermon) saveSermon(db, pl.id, p.sermon.title, p.sermon.body)
@@ -388,9 +418,17 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
         if (it.notes) patch.notes = it.notes
         if (it.type === 'song' && it.transpose) patch.transpose = it.transpose
         if (Object.keys(patch).length) updateItem(db, pl.id, added.id, patch)
+        // Round 112: the item's own settings (slide order, arrangement, countdown look, music, colour…) with its files mapped here.
+        if (it.ref && it.type !== 'media') db.prepare('UPDATE playlist_items SET ref_text = ? WHERE id = ? AND playlist_id = ?').run(JSON.stringify(mapRefMedia(it.ref, counting)), added.id, pl.id)
+        // Each is checked on its own, so a hotkey this computer keeps for itself does not cost the planned time.
+        for (const part of [it.plannedSec !== undefined ? { plannedSec: it.plannedSec } : null, it.hotkey ? { hotkey: it.hotkey } : null]) {
+          const ok = part ? parseItemPatch(part) : null
+          if (ok?.ok && Object.keys(ok.value).length) updateItem(db, pl.id, added.id, ok.value)
+        }
         const g = p.itemGroups?.[at]
         if (g) setItemGroup(db, pl.id, [added.id], g)
       })
+      ;(res.playlistIds ??= []).push(pl.id)
       res.playlists.added++
     }
   }

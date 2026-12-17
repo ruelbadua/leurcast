@@ -2,13 +2,13 @@ import { dialog, type BrowserWindow } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import type { SqlDb } from './migrate'
-import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './backup'
+import { collectBackup, previewBackup, readBackupIndex, restoreBackup, writeBackupFile } from './backup'
 import { assetPath, type MediaDirs } from './mediaFiles'
 import { listAssets } from './mediaRepo'
 import { MOTION_LOOPS, motionSvg } from '@shared/motionLoops'
 import { safeFileName } from '@shared/nativeFormat'
 import { extOf } from '@shared/media'
-import type { MediaType, TransferOutcome } from '@shared/types'
+import type { MediaType, PlaylistPackagePreview, TransferOutcome } from '@shared/types'
 import { tmpdir } from 'os'
 import { getAsset } from './mediaRepo'
 import { importFiles, type Converter } from './mediaFiles'
@@ -63,6 +63,44 @@ export async function importPresentations(db: SqlDb, dirs: MediaDirs, win: Brows
   if (!p.presentations) throw new Error('This file has no presentations in it.')
   const res = await restoreBackup(db, dirs, r.filePaths[0], ['presentations'])
   return { added: res.presentations.added, existing: res.presentations.existing, media: res.media.added, warnings: res.warnings }
+}
+
+/**
+ * Round 112: one playlist in one file: its items in order with their groups and settings, the songs and presentations it uses,
+ * its sermon notes, and the pictures, videos, motion loops and audio files it plays (each file once). Same container as the
+ * presentation export, so the backup reader checks it the same way.
+ */
+export async function exportPlaylistPackage(db: SqlDb, dirs: MediaDirs, win: BrowserWindow, id: number): Promise<(TransferOutcome & { media: number; missing: number }) | null> {
+  const name = String((db.prepare('SELECT name FROM playlists WHERE id = ?').get(id) as { name: string } | undefined)?.name ?? '')
+  if (!name) throw new Error('That playlist no longer exists.')
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Export playlist', defaultPath: `${safeFileName(name)}.playlist.shepbackup`,
+    filters: [{ name: 'LeurCast playlist', extensions: ['shepbackup'] }]
+  })
+  if (r.canceled || !r.filePath) return null
+  const c = await collectBackup(db, dirs, ['playlists'], new Date(), undefined, { usedFiles: true, playlistIds: [id] })
+  const pl = c.manifest.playlists[0]
+  if (!pl) throw new Error('That playlist no longer exists.')
+  await writeBackupFile(r.filePath, c, dirs)
+  return { count: pl.items.length, location: r.filePath, media: c.manifest.media.filter((m) => m.hasFile).length, missing: c.manifest.media.filter((m) => !m.hasFile).length }
+}
+
+/** Round 112: what a playlist export holds, for the preview before it is brought in. */
+export async function previewPlaylistPackage(path: string): Promise<PlaylistPackagePreview> {
+  const { manifest: m } = await readBackupIndex(path)
+  if (m.playlists.length === 0) throw new Error('This file has no playlists in it.')
+  return {
+    kind: 'package', names: m.playlists.map((p) => p.meta.name), items: m.playlists.reduce((n, p) => n + p.items.length, 0), songs: m.songs.length, presentations: m.presentations.length,
+    mediaWithFiles: m.media.filter((x) => x.hasFile).length, mediaMissing: m.media.filter((x) => !x.hasFile).length, bytes: m.media.filter((x) => x.hasFile).reduce((n, x) => n + x.sizeBytes, 0)
+  }
+}
+
+/** Round 112: brings in the playlists from a playlist export (or a backup) as new playlists; nothing here is replaced. */
+export async function importPlaylistPackage(db: SqlDb, dirs: MediaDirs, path: string): Promise<{ playlistIds: number[]; songs: number; presentations: number; media: number; missing: number; warnings: string[] }> {
+  const p = await previewBackup(path)
+  if (!p.playlists) throw new Error('This file has no playlists in it.')
+  const res = await restoreBackup(db, dirs, path, ['playlists'], { asNew: true, placeholders: true })
+  return { playlistIds: res.playlistIds ?? [], songs: res.songs.added, presentations: res.presentations.added, media: res.media.added, missing: res.media.missing, warnings: res.warnings }
 }
 
 /**

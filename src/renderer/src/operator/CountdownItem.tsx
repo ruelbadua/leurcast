@@ -58,7 +58,7 @@ export function AddCountdownDialog() {
     <Modal title="Add a countdown to the service" width={480}>
       <div className="flex flex-col gap-4">
         <CueFields cue={cue} onChange={setCue} />
-        <p className="text-xs text-muted">Going live with this item starts the countdown on the screens, with the look made in the Countdown editor. The next slide of the service takes it away.</p>
+        <p className="text-xs text-muted">Going live with this item starts the countdown on the screens. It starts with the countdown’s current look and keeps its own from then on: Edit on it changes this countdown only. The next slide of the service takes it away.</p>
         <div className="flex justify-end gap-2">
           <button className="rounded-lg border border-line bg-raised px-3 py-2 text-xs hover:border-muted" onClick={() => setDialog(null)}>Cancel</button>
           <button disabled={!ok} className="rounded-lg bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45" onClick={() => { void addCountdownItem(cue); setDialog(null) }}>Add {describeCue(cue).toLowerCase()}</button>

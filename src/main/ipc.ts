@@ -76,7 +76,7 @@ import { parseReference } from '@shared/bibleRef'
 import { parseOverlayCommand, parsePresentationInput, parseStageFeed } from '@shared/validate'
 import type { BibleImportMeta, PresentationListQuery } from '@shared/types'
 import type { Feature } from '@shared/license'
-import { CATEGORIES, CONVERTIBLE, MEDIA_EXTENSIONS, MOTION_EXTENSIONS } from '@shared/media'
+import { CATEGORIES, CONVERTIBLE, extOf, MEDIA_EXTENSIONS, MOTION_EXTENSIONS, needsConversion } from '@shared/media'
 import { convertForLibrary, probeVideo, smoothCopy } from './mediaConvert'
 import { Firewall } from './firewall'
 import { NetCheck, type NetCheckReport } from './netcheck'
@@ -84,7 +84,7 @@ import { smoothReasons } from '@shared/smoothVideo'
 import { parseMediaCommand, parseMediaReport } from '@shared/mediaReducer'
 import { parseThemeData } from '@shared/themes'
 import { postersAfterImport } from './videoPoster'
-import type { MediaCategory, MediaImportResult, MediaSmoothResult, MediaListQuery, MediaMeta, MediaType } from '@shared/types'
+import type { MediaCategory, MediaImportResult, MediaSmoothResult, MediaListQuery, MediaMeta, MediaType, MissingMedia } from '@shared/types'
 import { listRecent, recordActivity } from './activityRepo'
 import { validatePlaylistExport } from '@shared/nativeFormat'
 import type { LiveEngine } from './liveEngine'
@@ -364,9 +364,27 @@ export function registerIpc(
     const w = settings.get('outputWidth'), h = settings.get('outputHeight')
     return exchange.exportMotionSvgs(win(), list, Number.isInteger(w) && w > 0 ? w : 1920, Number.isInteger(h) && h > 0 ? h : 1080)
   })
-  ipcMain.handle('transfer:previewPlaylist', (e) => { operatorOnly(e); return transfer.previewPlaylistFile(db, win()) })
+  // Round 112: a playlist is exported with its files (.shepbackup); Import playlist… reads those and the older .json playlist files.
+  let pendingPlaylistPackage: string | null = null // the file chosen in the dialog; the renderer never names a path itself
+  ipcMain.handle('transfer:previewPlaylist', async (e) => {
+    operatorOnly(e)
+    const r = await dialog.showOpenDialog(win(), { title: 'Import playlist', properties: ['openFile'], filters: [{ name: 'LeurCast playlist', extensions: ['shepbackup', 'json'] }] })
+    if (r.canceled || r.filePaths.length === 0) return null
+    const path = r.filePaths[0]
+    if (extname(path).toLowerCase() === '.json') { pendingPlaylistPackage = null; return { kind: 'json' as const, ...(await transfer.previewPlaylistPath(db, path)) } }
+    const preview = await exchange.previewPlaylistPackage(path)
+    pendingPlaylistPackage = path
+    return preview
+  })
+  ipcMain.handle('transfer:commitPlaylistPackage', async (e) => {
+    operatorOnly(e)
+    const path = pendingPlaylistPackage
+    if (!path) throw new Error('Choose the playlist file again.')
+    pendingPlaylistPackage = null
+    return exchange.importPlaylistPackage(db, dirs, path)
+  })
   ipcMain.handle('transfer:commitPlaylist', (e, raw: unknown) => { operatorOnly(e); return importPlaylist(db, validatePlaylistExport(raw)) })
-  ipcMain.handle('transfer:exportPlaylist', (e, v: unknown) => { operatorOnly(e); return transfer.exportPlaylistFile(db, win(), pid(v)) })
+  ipcMain.handle('transfer:exportPlaylist', (e, v: unknown) => { operatorOnly(e); return exchange.exportPlaylistPackage(db, dirs, win(), pid(v)) })
   ipcMain.handle('songs:importMany', async (e, raw: unknown) => {
     operatorOnly(e)
     if (!Array.isArray(raw) || raw.length > 500) throw new Error('Invalid import request')
@@ -510,8 +528,62 @@ export function registerIpc(
   ipcMain.handle('media:checkMissing', () => findMissing(dirs, mediaRepo.allLiveAssets(db)))
   ipcMain.handle('media:replace', async (e, v: unknown) => {
     operatorOnly(e)
-    const r = await dialog.showOpenDialog(win(), { title: 'Choose the replacement file', properties: ['openFile'], filters: [{ name: 'Media files', extensions: Object.keys(MEDIA_EXTENSIONS) }] })
-    return r.canceled || r.filePaths.length === 0 ? null : replaceFile(db, dirs, id(v), r.filePaths[0])
+    const r = await dialog.showOpenDialog(win(), { title: 'Locate the file', properties: ['openFile'], filters: [{ name: 'Media files', extensions: [...Object.keys(MEDIA_EXTENSIONS), ...Object.keys(CONVERTIBLE)] }] })
+    return r.canceled || r.filePaths.length === 0 ? null : relinkTo(id(v), r.filePaths[0])
+  })
+  // Round 112: points a library file at a file on this computer (Locate… or its original place), through the same conversion
+  // and smooth copy as an import, and remembers that place.
+  const relinkTo = async (mid: number, src: string) => {
+    const conv = needsConversion(src) ? converter() : undefined
+    if (needsConversion(src) && !conv) throw new Error('This kind of file has to be converted to MP4 first, which needs ffmpeg (see Settings > Streaming).')
+    let made: string | null = null
+    try {
+      if (conv) made = await conv(src)
+      else if (MEDIA_EXTENSIONS[extOf(src)]?.type === 'video') { const sm = smoother(); made = sm ? await sm(src).catch(() => null) : null }
+      const a = await replaceFile(db, dirs, mid, made ?? src)
+      mediaRepo.setSourcePath(db, mid, src)
+      if (ctx.posters && a.type === 'video') postersAfterImport([a], ctx.posters)
+      return mediaRepo.getAsset(db, mid) ?? a
+    } finally { if (made) await fs.rm(made, { force: true }) }
+  }
+  // Round 112: the missing files with where each came from, and whether a file is at that place now.
+  ipcMain.handle('media:missingDetails', async () => {
+    const ids = await findMissing(dirs, mediaRepo.allLiveAssets(db))
+    const out: MissingMedia[] = []
+    for (const mid of ids) {
+      const a = mediaRepo.getAsset(db, mid)
+      if (!a) continue
+      const src = mediaRepo.sourcePathOf(db, mid)
+      const found = src ? await fs.stat(src).then((st) => st.isFile()).catch(() => false) : false
+      out.push({ id: mid, name: a.name, type: a.type, sourcePath: src, sourceFound: found })
+    }
+    return out
+  })
+  ipcMain.handle('media:relinkFromSource', async (e, v: unknown) => {
+    operatorOnly(e)
+    const mid = id(v)
+    const src = mediaRepo.sourcePathOf(db, mid)
+    if (!src) throw new Error('This file was not brought in from a known place. Use Locate… to find it.')
+    return relinkTo(mid, src)
+  })
+  // Round 112: the picker's "This computer": choose files of the kinds the picker wants and bring them into the library in one step.
+  ipcMain.handle('media:pickFromComputer', async (e, kinds: unknown) => {
+    operatorOnly(e)
+    const want = Array.isArray(kinds) ? kinds.filter((k): k is string => typeof k === 'string' && ['image', 'video', 'audio', 'motion'].includes(k)) : []
+    if (want.length === 0) throw new Error('Invalid request')
+    if (want.length === 1 && want[0] === 'motion') {
+      const r = await dialog.showOpenDialog(win(), { title: 'Choose motion loops', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Motion loops (SVG, GIF)', extensions: [...MOTION_EXTENSIONS] }] })
+      return r.canceled || r.filePaths.length === 0 ? null : importMotionFiles(db, dirs, r.filePaths, MOTION_EXTENSIONS)
+    }
+    const exts = [...Object.entries(MEDIA_EXTENSIONS).filter(([, x]) => want.includes(x.type)).map(([k]) => k), ...Object.entries(CONVERTIBLE).filter(([, t]) => want.includes(t)).map(([k]) => k)]
+    const label = want.map((k) => (k === 'image' ? 'Pictures' : k === 'video' ? 'Videos' : k === 'audio' ? 'Audio' : 'Motion loops')).join(', ')
+    const r = await dialog.showOpenDialog(win(), { title: 'Choose from this computer', properties: ['openFile', 'multiSelections'], filters: [{ name: label, extensions: exts }] })
+    return r.canceled || r.filePaths.length === 0 ? null : withPosters(await importFiles(db, dirs, r.filePaths, converter(), smoother()))
+  })
+  ipcMain.handle('media:importMotionPaths', (e, paths: unknown) => {
+    operatorOnly(e)
+    if (!Array.isArray(paths) || paths.length > 500 || !paths.every((p) => typeof p === 'string' && p.length < 1000 && isAbsolute(p))) throw new Error('Invalid request')
+    return importMotionFiles(db, dirs, paths as string[], MOTION_EXTENSIONS)
   })
   ipcMain.handle('media:setMarkers', (e, v: unknown, markers: unknown) => {
     operatorOnly(e)

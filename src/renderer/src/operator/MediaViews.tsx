@@ -10,10 +10,10 @@ import { sortAssets, sortEntries, type LocalListing } from '@shared/localFiles'
 import { around, parseMarkers, type MediaMarker } from '@shared/markers'
 import { askName } from './prompt'
 import type { MediaSort } from '@shared/uiPrefs'
-import { updateUi, useUi } from './uiPrefs'
+import { flushUi, updateUi, useUi } from './uiPrefs'
 import { describeMediaError, formatBytes, formatDuration } from '@shared/media'
 import { codecName } from '@shared/smoothVideo'
-import type { MediaAsset, MediaCategory, MediaType, MediaUsage } from '@shared/types'
+import type { MediaAsset, MediaCategory, MediaImportResult, MediaType, MediaUsage } from '@shared/types'
 import { mediaUrl } from '../components/OutputView'
 import { MediaThumb } from './BackgroundPicker'
 import { Modal } from './Panels'
@@ -23,6 +23,7 @@ import { useOperator } from './store'
 import { confirmAsk } from './confirm'
 import { FloatingMenu, MenuIcon, menuDanger, menuItem } from './FloatingMenu'
 import { AddToMenu } from './AddToMenu'
+import { MissingMediaDialog } from './MissingMedia'
 import { assetTarget, motionTarget } from './contentSlides'
 
 const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
@@ -304,16 +305,18 @@ export function MediaBody() {
 function MoreTools() {
   const m = useMedia()
   const [open, setOpen] = useState(false)
+  const [finding, setFinding] = useState(false)
   return (
     <div className="relative">
       <button className={btn} aria-expanded={open} onClick={() => setOpen(!open)}><Wrench size={14} aria-hidden /> Tools</button>
       {open && (
         <div role="menu" className="pop-in absolute left-0 top-full z-30 mt-1 flex w-60 flex-col rounded-lg border border-line bg-panel p-1 shadow-pop" onMouseLeave={() => setOpen(false)}>
-          {[['Check for missing files', () => void m.checkMissing()], ['Remove unused files…', () => void m.removeUnused()], ['Open the media folder', () => void window.api.media.openFolder()]].map(([label, run]) => (
+          {[['Check for missing files', () => void m.checkMissing()], ['Find missing files…', () => setFinding(true)], ['Remove unused files…', () => void m.removeUnused()], ['Open the media folder', () => void window.api.media.openFolder()]].map(([label, run]) => (
             <button key={label as string} role="menuitem" onClick={() => { setOpen(false); (run as () => void)() }} className="rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-raised">{label as string}</button>
           ))}
         </div>
       )}
+      {finding && <MissingMediaDialog onClose={() => setFinding(false)} />}
     </div>
   )
 }
@@ -346,6 +349,7 @@ function LocalBrowser() {
     const f = await window.api.media.addLocalFolder()
     if (!f) return
     updateUi((u) => ({ ...u, media: { ...u.media, folders: [...u.media.folders.filter((x) => x !== f), f] } }), 0)
+    await flushUi() // the main process lists only folders it knows
     setPath(f)
   }
   const remove = (f: string) => updateUi((u) => ({ ...u, media: { ...u.media, folders: u.media.folders.filter((x) => x !== f) } }), 0)
@@ -464,7 +468,7 @@ export function MediaProperties() {
       {a.type === 'video' && <video key={a.sha256} src={src} controls preload="metadata" className="max-h-48 w-full rounded-sm border border-line bg-black" onError={(e) => onErr(e.currentTarget.error?.code)} />}
       {a.type === 'audio' && <audio key={a.sha256} src={src} controls preload="metadata" className="w-full" onError={(e) => onErr(e.currentTarget.error?.code)} />}
       {a.type !== 'image' && <p className="text-xs">This player runs in the operator window so you can test the file. Use “Play on audience screen” to try it on the projector.</p>}
-      {gone && <p role="alert" className="rounded-sm border border-live bg-live/15 p-2 text-xs text-live">The file is missing from disk. Choose Replace file to point everything that uses it at a new copy.</p>}
+      {gone && <p role="alert" className="rounded-sm border border-live bg-live/15 p-2 text-xs text-live">The file is missing from disk. Use Find missing files… (Tools) to relink it from where it came from, or Replace file to choose a new copy.</p>}
       {(a.probeError || playError) && <p role="alert" className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">{playError ?? a.probeError}</p>}
       {a.type !== 'image' && <MarkerList asset={a} />}
       {(a.probeError || playError) && a.type !== 'image' && (
@@ -517,33 +521,162 @@ export function MediaProperties() {
   )
 }
 
-/** Choose a file from the library (backgrounds, playlist items). */
+/**
+ * Choose a file (backgrounds, playlist items, presentation slides). Round 112: besides the media library, straight from a folder in
+ * the Local Library or from anywhere on this computer. A file picked there is brought into the library in the same step (checked,
+ * converted when needed, never stored twice) and remembers where it came from, so it keeps working when the original is moved,
+ * renamed or the USB stick is unplugged, and can be found again there if the library copy is ever lost.
+ */
 export function MediaPickerDialog() {
   const picker = useMedia((s) => s.picker)
   const library = useMedia((s) => s.library)
   const close = useMedia((s) => s.closePicker)
+  const folders = useUi().media.folders
   const [q, setQ] = useState('')
+  const [tab, setTab] = useState<'library' | 'local'>('library')
+  const [working, setWorking] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => { setTab('library'); setErr(null); setWorking(null); setQ('') }, [picker])
   if (!picker) return null
   const list = library.filter((a) => picker.types.includes(a.type) && a.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const kinds = picker.types.map((t) => (t === 'image' ? 'pictures' : t === 'video' ? 'videos' : 'audio files'))
+  const what = kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}` : kinds[0]
+  /** Brings files in and hands the ones of the right kind to the caller, in the order chosen. */
+  const finish = async (r: MediaImportResult | null): Promise<void> => {
+    if (!r) return
+    const got = (r.picked ?? []).filter((a) => picker.types.includes(a.type))
+    await useMedia.getState().load()
+    if (got.length === 0) { setErr(r.errors[0] ?? `That is not one of the ${what} this needs.`); return }
+    // Pictures and previews for new files, as the media library makes them on import.
+    void useMedia.getState().reprobeMany(r.added.map((a) => a.id))
+    close()
+    for (const a of picker.multi ? got : got.slice(0, 1)) await picker.onPick(a)
+    if (r.errors.length) useOperator.getState().setNotice(`Some files could not be used: ${r.errors.join(' · ')}`)
+  }
+  const bring = async (label: string, run: () => Promise<MediaImportResult | null>): Promise<void> => {
+    setErr(null); setWorking(label)
+    try { await finish(await run()) } catch (e) { setErr((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) } finally { setWorking(null) }
+  }
+  const tabBtn = (id: 'library' | 'local', label: string, Icon: typeof Library) => (
+    <button role="tab" aria-selected={tab === id} onClick={() => setTab(id)} data-picker-tab={id}
+      className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${tab === id ? 'bg-preview/15 text-ink' : 'text-muted hover:text-ink'}`}><Icon size={14} aria-hidden /> {label}</button>
+  )
   return (
-    <Modal title={picker.title} width={640} onClose={close}>
+    <Modal title={picker.title} width={720} onClose={close}>
       <div className="flex flex-col gap-3 text-xs text-muted">
-        <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search media" className={field} />
-        {list.length === 0 ? <p className="py-6 text-center">{library.length === 0 ? 'The media library is empty. Import files from the Media library view first.' : 'Nothing matches.'}</p> : (
-          <ul className="grid max-h-[360px] grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 overflow-auto">
-            {list.map((a) => (
-              <li key={a.id}>
-                <button className="block w-full rounded-sm border border-line bg-panel text-left hover:border-preview" onClick={() => { picker.onPick(a); close() }}>
-                  <MediaThumb asset={a} className="aspect-video w-full rounded-t" />
-                  <span className="block truncate p-1.5 text-ink">{a.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Where to choose from">
+          {tabBtn('library', 'Media library', Library)}
+          {tabBtn('local', 'Local Library', HardDrive)}
+          <span className="flex-1" />
+          <button className={btn} disabled={working !== null} data-picker-computer onClick={() => void bring('Bringing in…', () => window.api.media.pickFromComputer(picker.types))}
+            title="Choose files anywhere on this computer. They are added to the media library in the same step.">
+            <Upload size={14} aria-hidden /> From this computer…
+          </button>
+        </div>
+        {working && <p role="status" className="text-preview">{working} Large videos can take a moment while a smooth copy is made.</p>}
+        {err && <p role="alert" className="text-live">{err}</p>}
+        {tab === 'library' ? <>
+          <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" aria-label="Search media" className={field} />
+          {list.length === 0 ? <p className="py-6 text-center">{library.length === 0 ? `The media library is empty. Choose ${what} from the Local Library or from this computer.` : 'Nothing matches.'}</p> : (
+            <ul className="grid max-h-[360px] grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 overflow-auto">
+              {list.map((a) => (
+                <li key={a.id}>
+                  <button className="block w-full rounded-sm border border-line bg-panel text-left hover:border-preview" onClick={() => { close(); void picker.onPick(a) }}>
+                    <MediaThumb asset={a} className="aspect-video w-full rounded-t" />
+                    <span className="block truncate p-1.5 text-ink">{a.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </> : (
+          <LocalPickList folders={folders} types={picker.types} multi={!!picker.multi} busy={working !== null}
+            onUse={(paths) => void bring(`Bringing in ${paths.length} file${paths.length === 1 ? '' : 's'}…`, () => window.api.media.importPaths(paths))} />
         )}
-        <div className="flex justify-end"><button className={btn} onClick={close}>Cancel</button></div>
+        <div className="flex items-center justify-between gap-2">
+          <span>Files from this computer are kept in the media library, so the service still works if the original is moved or the drive is unplugged.</span>
+          <button className={btn} onClick={close}>Cancel</button>
+        </div>
       </div>
     </Modal>
+  )
+}
+
+/** Round 112: the Local Library folders (Media library › This computer) inside the picker: open folders, click a file to use it. */
+function LocalPickList({ folders, types, multi, busy, onUse }: { folders: string[]; types: MediaType[]; multi: boolean; busy: boolean; onUse: (paths: string[]) => void }) {
+  const [path, setPath] = useState<string | null>(folders[0] ?? null)
+  const [listing, setListing] = useState<LocalListing | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string[]>([])
+  const [q, setQ] = useState('')
+  const sort = useUi().media.sort
+  useEffect(() => {
+    setPicked([]); setError(null)
+    if (!path) { setListing(null); return }
+    let gone = false
+    window.api.media.listLocal(path).then((l) => { if (!gone) setListing(l) }).catch((e: Error) => { if (!gone) { setListing(null); setError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')) } })
+    return () => { gone = true }
+  }, [path])
+  const add = async () => {
+    const f = await window.api.media.addLocalFolder()
+    if (!f) return
+    updateUi((u) => ({ ...u, media: { ...u.media, folders: [...u.media.folders.filter((x) => x !== f), f] } }), 0)
+    await flushUi() // the main process lists only folders it knows
+    setPath(f)
+  }
+  if (folders.length === 0) {
+    return (
+      <div className="grid place-items-center rounded-xl border-2 border-dashed border-line py-10 text-center text-sm">
+        <HardDrive size={28} className="mb-2" aria-hidden />No Local Library folders yet. Add your Pictures, Videos or Music folder, a USB stick or a shared drive.
+        <button className={`${btn} mt-3 border-preview text-preview`} onClick={() => void add()}><FolderPlus size={14} aria-hidden /> Add a folder…</button>
+      </div>
+    )
+  }
+  const shown = listing ? sortEntries(listing.entries.filter((e) => (e.kind === 'folder' || types.includes(e.kind)) && (!q.trim() || e.name.toLowerCase().includes(q.trim().toLowerCase()))), sort) : []
+  const up = listing && listing.path !== listing.folder ? listing.path.replace(/[\\/][^\\/]+[\\/]?$/, '') : null
+  return (
+    <div className="flex min-h-0 flex-col gap-2" data-local-pick>
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Local Library folder" className={`${field} max-w-[240px] text-xs`} value={folders.find((f) => path?.startsWith(f)) ?? ''} onChange={(e) => setPath(e.target.value)}>
+          {folders.map((f) => <option key={f} value={f}>{f.split(/[\\/]/).filter(Boolean).pop() ?? f}</option>)}
+        </select>
+        <button className={btn} disabled={!up} onClick={() => up && setPath(up)} aria-label="Up one folder">Up</button>
+        <span className="min-w-0 flex-1 truncate" title={listing?.path}>{listing?.path ?? ''}</span>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this folder" aria-label="Find in this folder" className={`${field} w-40 text-xs`} />
+        <button className={btn} onClick={() => void add()} title="Add another folder to the Local Library"><FolderPlus size={14} aria-hidden /></button>
+      </div>
+      {error && <p role="alert" className="text-live">{error}</p>}
+      {!error && listing && shown.length === 0 && <p className="py-8 text-center">Nothing of this kind in this folder.</p>}
+      <ul className="grid max-h-[340px] grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-2 overflow-auto">
+        {shown.map((e) => {
+          const Icon = TYPE_ICON[e.kind]
+          const sel = picked.includes(e.path)
+          return (
+            <li key={e.path}>
+              <button disabled={busy && e.kind !== 'folder'} data-local-entry={e.kind}
+                onClick={() => (e.kind === 'folder' ? setPath(e.path) : multi ? setPicked((s) => (s.includes(e.path) ? s.filter((x) => x !== e.path) : [...s, e.path])) : onUse([e.path]))}
+                onDoubleClick={() => { if (e.kind !== 'folder' && multi) onUse([e.path]) }}
+                title={e.kind === 'folder' ? `Open ${e.name}` : multi ? `${e.name}: click to pick, double-click to use it now` : `Use ${e.name}`}
+                className={`block w-full overflow-hidden rounded-sm border bg-panel text-left disabled:opacity-50 ${sel ? 'border-preview' : 'border-line hover:border-preview'}`}>
+                <span className="relative grid aspect-video w-full place-items-center overflow-hidden bg-base">
+                  {e.kind === 'image' ? <img src={localUrl(e.path)} alt="" loading="lazy" draggable={false} className="h-full w-full object-cover" />
+                    : e.kind === 'video' ? <video src={`${localUrl(e.path)}#t=1`} preload="metadata" muted className="h-full w-full object-cover" />
+                    : <Icon size={26} aria-hidden className="text-muted" />}
+                  {sel && <span className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-preview text-onaccent"><Check size={12} /></span>}
+                </span>
+                <span className="flex items-center gap-1 p-1.5 text-ink"><Icon size={12} aria-hidden className="shrink-0" /><span className="truncate">{e.name}</span></span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      {multi && (
+        <div className="flex items-center justify-end gap-2">
+          <span>{picked.length ? `${picked.length} picked` : 'Click files to pick them, or double-click one to use it now.'}</span>
+          <button disabled={picked.length === 0 || busy} onClick={() => onUse(picked)} data-local-use className="rounded-lg bg-preview px-3 py-1.5 font-semibold text-onaccent disabled:opacity-40">Use {picked.length || ''}</button>
+        </div>
+      )}
+    </div>
   )
 }
 

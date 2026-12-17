@@ -22,6 +22,43 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Text size up to 2000%, type exact values',
+    items: [
+      'Text can now be up to 2000% in size.',
+      'Size, line spacing, safe margin, letter spacing, transparency and the object effects (opacity, rotate, shadow, glow, outline and more) each have a box to type the exact value. Enter applies it, Escape cancels, Up/Down step it.',
+      'Rotate moves in 1° steps and clicks into 0°, 45° and 90°.'
+    ]
+  },
+  {
+    title: 'Text size up to 1000%',
+    items: [
+      'A text box can now be up to 1000% in size (it was 200%). The slider moves in 1% steps up to 200% and 5% steps above, and you can type an exact size in the box next to it.'
+    ]
+  },
+  {
+    title: 'Media from your folders, playlist export',
+    items: [
+      'The media picker now has Local Library and From this computer…: pick pictures, videos or sounds and they are added in one step, no separate upload.',
+      'LeurCast remembers where each file came from. A missing or moved file shows a warning above the playlist or presentation, with Relink and Locate….',
+      'Playlists can be exported to one file with their songs, presentations, media and every item setting, and imported as a new playlist.'
+    ]
+  },
+  {
+    title: 'Handles turn with the object',
+    items: [
+      'In the slide designer, a turned object (Object › Rotate) now has its frame and eight handles turned with it, and dragging a handle resizes it along its own sides.',
+      'Typing in a turned text box happens in the turned box.'
+    ]
+  },
+  {
+    title: 'Each countdown keeps its own design',
+    items: [
+      'Every countdown in a playlist now keeps its own design, colours, background and words. Changing one, or adding a new one, no longer changes the others.',
+      'A website in a playlist shows just the page, with a Preview or Live badge, instead of the page plus a grey card under it.',
+      'Videos can play in the preview only: Play in preview, pause, back to the start, loop and the position bar. The audience sees nothing until Play on the audience screen.'
+    ]
+  },
+  {
     title: 'Free, Pro and Studio, as on the website',
     items: [
       'Pro now covers websites and YouTube on screen, the built-in motion loops, more countdown designs and the Countdown designer, the MP3 player with background music and audio routing, Planning Center, and Bible downloads and imports.',

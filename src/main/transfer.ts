@@ -141,3 +141,8 @@ export async function previewPlaylistFile(db: SqlDb, win: BrowserWindow): Promis
   if (r.canceled || r.filePaths.length === 0) return null
   return previewPlaylistImport(db, parsePlaylistNative(await readLimited(r.filePaths[0])))
 }
+
+/** Round 112: an older playlist file (.json: songs and text slides), already chosen in the dialog. */
+export async function previewPlaylistPath(db: SqlDb, path: string): Promise<PlaylistImportPreview> {
+  return previewPlaylistImport(db, parsePlaylistNative(await readLimited(path)))
+}

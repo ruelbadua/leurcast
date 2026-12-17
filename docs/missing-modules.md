@@ -129,6 +129,21 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 114**
+140. ~~Text size stopped at 1000%; only Size had a box to type the value.~~ Done (up to 2000%; a shared value box beside Size, Line spacing, Safe margin, Letter spacing, Transparency and every object effect slider).
+
+**Round 113**
+139. ~~Text size stopped at 200%.~~ Done (15–1000%, a slider with 1% steps to 200% and 5% above, and a box to type the exact percentage).
+
+**Round 112**
+138. ~~Local Library and computer files could not be used in playlists and presentations without uploading first; missing files could not be relinked; playlists had no export with media.~~ Done (picker tabs Local Library and From this computer bring the file in one step and remember its source; a missing-files strip with Relink and Locate…; playlist export/import as a .playlist.shepbackup with media, every item setting, new ids and placeholders for missing files). Playing files in place was assessed and not done: see README Round 112.
+
+**Round 111**
+137. ~~The selection frame and handles stayed level on a turned object in the slide designer.~~ Done (frame, handles and text editing turn with the object; resizing works along its own sides).
+
+**Round 110**
+136. ~~A new countdown design changed every countdown in the playlist; a web item showed an extra card under the page; no way to play a video in the preview.~~ Done (each countdown item keeps its own look, older ones get theirs at start-up; one web page shows only the page with a Preview/Live badge; Play in preview with pause, back to start, loop and position, the audience untouched).
+
 **Round 109**
 135. ~~Make the app follow the updated Free, Pro and Studio list.~~ Done (web content, built-in loops, more countdowns, MP3 player and audio routing, Bible downloads and imports are Pro; macros, looks, timelines, lighting, MIDI, schedules, premium loops and countdowns, Stream Deck and Companion are Studio; applies to existing licences).
 

@@ -286,6 +286,13 @@ export function SlideCollection(props: Props) {
   const menuEl = menu && menuSlide ? <CardMenu at={menu} slide={menuSlide} p={p} onClose={() => setMenu(null)} /> : null
   if (p.slides.length === 0) return <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{p.emptyText}</p>
   const movable = !!p.onMove || arranging
+  // Round 110: one web page on its own (a web item in a service) shows just the live page, not also a card that repeats it.
+  const only = p.slides.length === 1 ? p.slides[0] : null
+  if (only && !reorderMode && only.elements?.some((e) => e.kind === 'web')) {
+    // Bottom room so the floating Previous/Next pager never sits on the page's controls.
+    return <div className="pb-24">{menuEl}<WebSlidePreview key={only.id} slide={only} w={p.w} h={p.h}
+      sole={{ inPreview: only.id === p.previewId, isLive: only.id === p.liveId, onPreview: () => p.onPreview(only.id, { ctrl: false, shift: false }), onContextMenu: context(only.id) }} /></div>
+  }
   const webSlide = p.slides.find((s) => s.id === p.previewId && s.elements?.some((e) => e.kind === 'web'))
   const webPreview = webSlide && !reorderMode ? <WebSlidePreview key={webSlide.id} slide={webSlide} w={p.w} h={p.h} /> : null
   const banner0 = reorderMode ? (

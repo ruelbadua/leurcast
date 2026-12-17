@@ -20,6 +20,7 @@ import { requireFeature } from './licenseStore'
 import { countdownFeature } from '@shared/planGates'
 import { useMedia } from './mediaStore'
 import { useOperator } from './store'
+import { saveCountdownChange, screenForItem, useCountdownItemEdit } from './countdownItemEdit'
 import { confirmAsk } from './confirm'
 import { ResizeHandles } from '../components/ResizeHandles'
 import { resizeBox, ROTATION_SNAPS, type Handle } from '@shared/resize'
@@ -39,7 +40,8 @@ export async function openCountdownDesigner(id: string | null, fromStarter?: Cus
     if (list.length >= MAX_CUSTOM_DESIGNS) { op.setNotice(`There can be up to ${MAX_CUSTOM_DESIGNS} countdown designs. Delete one first.`); return }
     const d = fromStarter ? copyDesign(fromStarter, fromStarter.name) : copyDesign(STARTER_DESIGNS[0], 'My countdown')
     await op.saveSetting('countdownDesigns', [...list, d])
-    if (useIt) await op.saveSetting('countdown', { ...useOperator.getState().settings.countdown, design: `${CUSTOM_PREFIX}${d.id}` })
+    // Round 110: opened from a countdown in a service, "use it" goes to that item only (saveCountdownChange).
+    if (useIt) await saveCountdownChange({ design: `${CUSTOM_PREFIX}${d.id}` })
     id = d.id
   }
   useDesignerTarget.getState().set(id ?? list[0]?.id ?? null)
@@ -101,7 +103,11 @@ export function CountdownDesigner() {
   const [replay, setReplay] = useState(0)
   useEffect(() => { if (!drag.current) setWork(saved) }, [saved])
 
-  const inUse = settings.countdown.design === (work ? `${CUSTOM_PREFIX}${work.id}` : '')
+  // The countdown this designer works for: the item it was opened from, or the shared countdown screen.
+  const editedId = useCountdownItemEdit((s) => s.itemId)
+  const editedCue = useOperator((s) => (editedId === null ? null : s.playlist?.items.find((i) => i.id === editedId)?.custom?.countdown ?? null))
+  const currentDesign = screenForItem(settings.countdown, editedCue).design
+  const inUse = currentDesign === (work ? `${CUSTOM_PREFIX}${work.id}` : '')
   const persist = (d: CustomCountdownDesign): void => {
     const list = useOperator.getState().settings.countdownDesigns ?? []
     void saveSetting('countdownDesigns', list.map((x) => (x.id === d.id ? { ...d, updatedAt: Date.now() } : x)))
@@ -142,7 +148,7 @@ export function CountdownDesigner() {
   }
   const deleteDesign = async (): Promise<void> => {
     if (!work || !(await confirmAsk(`Delete the countdown design “${work.name}”?${inUse ? ' The countdown goes back to the plain one.' : ''}`))) return
-    if (inUse) await saveSetting('countdown', { ...settings.countdown, design: null })
+    if (inUse) await saveCountdownChange({ design: null })
     const rest = designs.filter((d) => d.id !== work.id)
     await saveSetting('countdownDesigns', rest); setTarget(rest[0]?.id ?? null); setSelId(null)
   }
@@ -193,7 +199,7 @@ export function CountdownDesigner() {
       useOperator.getState().setNotice([head + left, ...notes].join(' '))
     } catch (e) { useOperator.getState().setNotice((e as Error).message) }
   }
-  const use = (): void => { if (work) void saveSetting('countdown', { ...settings.countdown, design: `${CUSTOM_PREFIX}${work.id}` }) }
+  const use = (): void => { if (work) void saveCountdownChange({ design: `${CUSTOM_PREFIX}${work.id}` }) }
 
   // Dragging and resizing on the canvas, with guides that snap to the middle of the screen.
   const start = (e: React.PointerEvent, x: CdElement, mode: Drag['mode']): void => {
@@ -255,7 +261,7 @@ export function CountdownDesigner() {
               <li key={d.id} className="flex items-center gap-1.5">{picking && <input type="checkbox" aria-label={`Export “${d.name}”`} checked={picking.includes(d.id)} data-pick-design={d.name}
                 onChange={(e) => setPicking((p) => (e.target.checked ? [...(p ?? []), d.id] : (p ?? []).filter((x) => x !== d.id)))} />}<button aria-current={d.id === work?.id} onClick={() => { setTarget(d.id); setSelId(null) }}
                 className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm ${d.id === work?.id ? 'border-preview bg-preview/10 text-ink' : 'border-line bg-raised text-muted hover:text-ink'}`}>
-                <span className="min-w-0 flex-1 truncate">{d.name}</span>{settings.countdown.design === `${CUSTOM_PREFIX}${d.id}` && <span className="rounded-sm bg-ok/15 px-1.5 text-[10px] font-semibold uppercase text-ok">In use</span>}
+                <span className="min-w-0 flex-1 truncate">{d.name}</span>{currentDesign === `${CUSTOM_PREFIX}${d.id}` && <span className="rounded-sm bg-ok/15 px-1.5 text-[10px] font-semibold uppercase text-ok">In use</span>}
               </button></li>
             ))}
           </ul>

@@ -25,11 +25,12 @@ export function updateUi(change: (u: UiPrefs) => UiPrefs, delayMs = 400): void {
   timer = setTimeout(flushUi, delayMs)
 }
 
-export function flushUi(): void {
+/** Saves now. Round 112: resolves once the main process has the new value (a folder just added can be listed straight away). */
+export function flushUi(): Promise<void> {
   if (timer) { clearTimeout(timer); timer = null }
   const v = pending
   pending = null
-  if (v) void window.api.settings.set('ui', v).catch(() => undefined)
+  return v ? window.api.settings.set('ui', v).then(() => undefined, () => undefined) : Promise.resolve()
 }
 
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', flushUi)

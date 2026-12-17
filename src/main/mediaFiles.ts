@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream, promises as fs } from 'fs'
 import { basename, extname, join } from 'path'
 import type { SqlDb } from './migrate'
 import { extOf, MAX_MEDIA_BYTES, MEDIA_EXTENSIONS, needsConversion, sniff } from '@shared/media'
-import { findBySha, getAsset, insertAsset, purgeRows, replaceFileRow, ownerOf, restoreAsset, setCategory, setMeta, setOwner, thumbnailPath, unusedAssets } from './mediaRepo'
+import { findBySha, getAsset, insertAsset, purgeRows, replaceFileRow, ownerOf, restoreAsset, setCategory, setMeta, setOwner, setSourcePath, sourcePathOf, thumbnailPath, unusedAssets } from './mediaRepo'
 import type { MediaAsset, MediaImportResult, MediaMeta } from '@shared/types'
 
 export interface MediaDirs { root: string; thumbs: string }
@@ -103,7 +103,7 @@ export type Converter = (src: string) => Promise<string>
 export type Smoother = (src: string) => Promise<string | null>
 
 export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], convert?: Converter, smooth?: Smoother): Promise<MediaImportResult> {
-  const out: MediaImportResult = { added: [], duplicates: [], errors: [] }
+  const out: MediaImportResult = { added: [], duplicates: [], errors: [], picked: [] }
   for (const p of paths.slice(0, 500)) {
     let converted: string | null = null
     try {
@@ -115,8 +115,11 @@ export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], c
         converted = await smooth(p).catch(() => null) // if the copy cannot be made, the original goes in as before
       }
       const r = await importFile(db, dirs, converted ?? p)
+      // Round 112: remember where it came from (the operator's own file, not a converted copy), for finding it again if it goes missing.
+      if (!r.duplicateOf || !sourcePathOf(db, r.asset.id)) setSourcePath(db, r.asset.id, p)
       if (r.duplicateOf) out.duplicates.push({ name: basename(p), existing: r.duplicateOf.name })
       else out.added.push(r.asset)
+      out.picked!.push(getAsset(db, r.asset.id) ?? r.asset)
     } catch (e) { out.errors.push(`${basename(p)}: ${(e as Error).message}`) } finally { if (converted) await fs.rm(converted, { force: true }) }
   }
   return out
@@ -127,7 +130,7 @@ export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], c
  * same file was already there (it is moved to Motion loops rather than doubled). Other kinds of file are refused with a reason.
  */
 export async function importMotionFiles(db: SqlDb, dirs: MediaDirs, paths: string[], allowed: readonly string[]): Promise<MediaImportResult> {
-  const out: MediaImportResult = { added: [], duplicates: [], errors: [] }
+  const out: MediaImportResult = { added: [], duplicates: [], errors: [], picked: [] }
   for (const p of paths.slice(0, 500)) {
     const ext = extname(p).slice(1).toLowerCase()
     if (!allowed.includes(ext)) { out.errors.push(`${basename(p)}: a motion loop must be an SVG or GIF file.`); continue }
@@ -135,6 +138,8 @@ export async function importMotionFiles(db: SqlDb, dirs: MediaDirs, paths: strin
       const r = await importFile(db, dirs, p)
       const id = r.duplicateOf ? r.duplicateOf.id : r.asset.id
       setCategory(db, id, 'motion')
+      if (!r.duplicateOf || !sourcePathOf(db, id)) setSourcePath(db, id, p)
+      out.picked!.push(getAsset(db, id) ?? r.asset)
       if (r.duplicateOf) out.duplicates.push({ name: basename(p), existing: r.duplicateOf.name })
       else out.added.push(getAsset(db, id) ?? r.asset)
     } catch (e) { out.errors.push(`${basename(p)}: ${(e as Error).message}`) }

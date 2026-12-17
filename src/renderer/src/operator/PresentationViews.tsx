@@ -1,3 +1,4 @@
+import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
 import { useState } from 'react'
 import { useServiceMode } from './serviceMode'
 import { PptIcon } from '../components/PptIcon'
@@ -168,6 +169,7 @@ export function PresentationBody() {
   }
   return (
     <section aria-label="Presentation" className="flex flex-col gap-3">
+      {!P.trash && <MissingMediaBanner checkKey={`pr-${pres.id}`} where="presentation" ids={usedAssetIds(pres)} />}
       <WorkHeader title={pres.title} placeholder="Presentation title" readOnly={readOnly} onTitle={(v) => P.setMeta({ title: v })}
         badge={pres.isTemplate ? <span className="shrink-0 rounded-full border border-preview px-2 py-0.5 text-[10px] font-bold tracking-wider text-preview">TEMPLATE</span> : P.trash ? <span className="shrink-0 rounded-full border border-warn px-2 py-0.5 text-[10px] font-bold tracking-wider text-warn">DELETED</span> : undefined}
         details={<>

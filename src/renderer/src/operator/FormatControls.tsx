@@ -1,11 +1,55 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useId, useState, type CSSProperties } from 'react'
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Italic, List, ListOrdered, Strikethrough, Underline } from 'lucide-react'
-import { EFFECT_USES_COLOR, TEXT_EFFECT_NAMES, TEXT_EFFECTS, TEXT_ORIENT_NAMES, TEXT_ORIENTS, textOrient } from '@shared/format'
+import { EFFECT_USES_COLOR, MAX_FONT_SCALE, MIN_FONT_SCALE, SIZE_SLIDER_MAX, sizeToSlider, sliderToSize, TEXT_EFFECT_NAMES, TEXT_EFFECTS, TEXT_ORIENT_NAMES, TEXT_ORIENTS, textOrient } from '@shared/format'
 import { FontPicker } from './FontPicker'
 import type { TextFormat, TextOrient } from '@shared/types'
 import { RangeInput } from './RangeInput'
+import { NumberBox } from './NumberBox'
 
 const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
+
+/** Text size: a slider from 15% to 2000% (1% steps up to 200%, 5% up to 1000%, 10% above) and a box to type an exact percentage. */
+function TextSize({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [shown, setShown] = useState<number | null>(null) // follows the slider while it is dragged
+  useEffect(() => { setShown(null) }, [value])
+  const labelId = useId()
+  return (
+    <div className="col-span-2 flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <span id={labelId}>Size</span>
+        <NumberBox label="Text size" testId="text-size" value={value} shown={shown ?? undefined} min={MIN_FONT_SCALE} max={MAX_FONT_SCALE} unit="%" onChange={onChange} />
+      </div>
+      <RangeInput data-text-size-slider aria-labelledby={labelId} aria-valuetext={`${shown ?? value}%`} min={0} max={SIZE_SLIDER_MAX} step={1} value={sizeToSlider(value)}
+        onDraft={(p) => setShown(sliderToSize(p))} onChange={(e) => onChange(sliderToSize(Number(e.target.value)))} />
+    </div>
+  )
+}
+
+/**
+ * A text setting with a slider and a box to type its exact value. The slider covers the usual range; the box may go a little
+ * further, up to what a saved format allows (for example line spacing 0.8 to 2.5, while the slider goes 1 to 2).
+ */
+function FormatSlider({ label, value, onChange, min, max, step, typedMin = min, typedMax = max, decimals = 0, unit = '', show = (v) => v, read = (v) => v }: {
+  label: string; value: number; onChange: (v: number) => void
+  min: number; max: number; step: number; typedMin?: number; typedMax?: number; decimals?: number; unit?: string
+  /** The stored value as shown in the box, and back (letter spacing is stored in hundredths of an em, transparency as opacity). */
+  show?: (v: number) => number; read?: (v: number) => number
+}) {
+  const [shown, setShown] = useState<number | null>(null)
+  useEffect(() => { setShown(null) }, [value])
+  const labelId = useId()
+  const lo = Math.min(show(typedMin), show(typedMax)), hi = Math.max(show(typedMin), show(typedMax))
+  return (
+    <div className="col-span-2 flex flex-col gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <span id={labelId}>{label}</span>
+        <NumberBox label={label} value={show(value)} shown={shown === null ? undefined : show(shown)} min={lo} max={hi} decimals={decimals}
+          step={decimals > 0 ? Math.abs(show(step) - show(0)) : Math.max(1, Math.abs(show(step) - show(0)))} unit={unit} onChange={(v) => onChange(read(v))} />
+      </div>
+      <RangeInput aria-labelledby={labelId} min={min} max={max} step={step} value={value} onDraft={setShown} onChange={(e) => onChange(Number(e.target.value))} />
+    </div>
+  )
+}
 
 /** Text formatting controls shared by the whole-song and per-slide editors. Changes apply to the preview immediately. */
 export function FormatControls({ value, onChange }: { value: TextFormat; onChange: (patch: Partial<TextFormat>) => void }) {
@@ -15,18 +59,28 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
       <div className="col-span-2 flex flex-col gap-1">Font
         <FontPicker value={value.fontFamily} onChange={(f) => onChange({ fontFamily: f })} />
       </div>
-      <label className="flex flex-col gap-1">Size {value.fontScale}%
-        <RangeInput min={50} max={200} step={5} value={value.fontScale} onChange={(e) => onChange({ fontScale: Number(e.target.value) })} />
-      </label>
-      <label className="flex flex-col gap-1">Line spacing {value.lineHeight.toFixed(2)}
-        <RangeInput min={1} max={2} step={0.05} value={value.lineHeight} onChange={(e) => onChange({ lineHeight: Number(e.target.value) })} />
-      </label>
-      <label className="flex flex-col gap-1">Safe margin {value.margin}%
-        <RangeInput min={0} max={20} step={1} value={value.margin} onChange={(e) => onChange({ margin: Number(e.target.value) })} />
-      </label>
+      <TextSize value={value.fontScale} onChange={(v) => onChange({ fontScale: v })} />
+      <FormatSlider label="Line spacing" value={value.lineHeight} min={1} max={2} step={0.05} typedMin={0.8} typedMax={2.5} decimals={2} onChange={(v) => onChange({ lineHeight: v })} />
+      <FormatSlider label="Safe margin" value={value.margin} min={0} max={20} step={1} typedMax={25} unit="%" onChange={(v) => onChange({ margin: v })} />
+      <FormatSlider label="Letter spacing" value={value.letterSpacing ?? 0} min={-10} max={50} step={1} decimals={2} unit="em"
+        show={(v) => v / 100} read={(v) => Math.round(v * 100)} onChange={(v) => onChange({ letterSpacing: v })} />
+      <FormatSlider label="Transparency" value={100 - (value.opacity ?? 100)} min={0} max={90} step={5} unit="%"
+        onChange={(v) => onChange({ opacity: 100 - Math.round(v) })} />
       <label className="flex flex-col gap-1">Text position
         <select value={value.vAlign} onChange={(e) => onChange({ vAlign: e.target.value as TextFormat['vAlign'] })} className={field}>
           <option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option>
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">Capitals
+        <select value={value.caps ?? 'none'} onChange={(e) => onChange({ caps: e.target.value as NonNullable<TextFormat['caps']> })} className={field}>
+          <option value="none">As typed</option><option value="upper">ALL CAPITALS</option><option value="lower">all small letters</option><option value="title">Each Word Capital</option>
+        </select>
+      </label>
+      <label className="col-span-2 flex flex-col gap-1">Text direction
+        <select aria-label="Text direction" value={value.orient || value.dir || value.vertical ? textOrient(value) : 'auto'} data-text-orient
+          onChange={(e) => onChange({ orient: e.target.value === 'auto' ? undefined : (e.target.value as TextOrient), dir: undefined, vertical: undefined })} className={field}>
+          <option value="auto">Automatic (as typed)</option>
+          {TEXT_ORIENTS.map((o) => <option key={o} value={o}>{TEXT_ORIENT_NAMES[o]}</option>)}
         </select>
       </label>
       <div className="flex items-center gap-1" role="group" aria-label="Text alignment">
@@ -57,24 +111,6 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
           {[[300, 'Light'], [400, 'Regular'], [500, 'Medium'], [600, 'Semibold'], [700, 'Bold'], [800, 'Extra bold'], [900, 'Black']].map(([n, l]) => <option key={n} value={n}>{l}</option>)}
         </select>
       </div>
-      <label className="flex flex-col gap-1">Letter spacing {((value.letterSpacing ?? 0) / 100).toFixed(2)} em
-        <RangeInput min={-10} max={50} step={1} value={value.letterSpacing ?? 0} onChange={(e) => onChange({ letterSpacing: Number(e.target.value) })} />
-      </label>
-      <label className="flex flex-col gap-1">Capitals
-        <select value={value.caps ?? 'none'} onChange={(e) => onChange({ caps: e.target.value as NonNullable<TextFormat['caps']> })} className={field}>
-          <option value="none">As typed</option><option value="upper">ALL CAPITALS</option><option value="lower">all small letters</option><option value="title">Each Word Capital</option>
-        </select>
-      </label>
-      <label className="flex flex-col gap-1">Transparency {100 - (value.opacity ?? 100)}%
-        <RangeInput min={0} max={90} step={5} value={100 - (value.opacity ?? 100)} aria-label="Text transparency" onChange={(e) => onChange({ opacity: 100 - Number(e.target.value) })} />
-      </label>
-      <label className="flex flex-col gap-1">Text direction
-        <select aria-label="Text direction" value={value.orient || value.dir || value.vertical ? textOrient(value) : 'auto'} data-text-orient
-          onChange={(e) => onChange({ orient: e.target.value === 'auto' ? undefined : (e.target.value as TextOrient), dir: undefined, vertical: undefined })} className={field}>
-          <option value="auto">Automatic (as typed)</option>
-          {TEXT_ORIENTS.map((o) => <option key={o} value={o}>{TEXT_ORIENT_NAMES[o]}</option>)}
-        </select>
-      </label>
       <fieldset className="col-span-2 flex flex-col gap-2 rounded-lg border border-line p-2.5" data-text-effects>
         <legend className="px-1">Effects</legend>
         <div role="radiogroup" aria-label="Text effect" className="grid grid-cols-3 gap-1.5">

@@ -23,6 +23,7 @@ import { cleanIncomplete } from './bibleRepo'
 import { phoneBible } from './phoneBible'
 import { ensureBuiltInTemplates } from './presentationRepo'
 import { log } from './log'
+import { freezeCountdownLooks } from './playlistRepo'
 import { EMBED_URLS, YOUTUBE_PAGE_URLS, frameProblem, relaxFraming, withEmbedReferer, youtubePlayerFor } from './frameHeaders'
 import { AudioController } from './audioController'
 import { MacroRunner } from './macroRunner'
@@ -135,6 +136,9 @@ app.whenReady().then(async () => {
   ensureBuiltInTemplates(db)
   cleanIncomplete(db) // a Bible import that never finished is removed, never shown half-done
   const settings = new SettingsStore(db)
+  // Round 110: countdown items saved before each kept its own look get the look they show today (once).
+  try { const n = freezeCountdownLooks(db, settings.get('countdown')); if (n) log('info', `Gave ${n} countdown item(s) their own look`) }
+  catch (e) { log('warn', 'Could not give countdown items their own look', e) }
   // The LeurCast splash screen plays while everything below gets ready (Settings > General can turn it off).
   const splash = settings.get('splashScreen') !== false ? new Splash() : null
   splash?.open()

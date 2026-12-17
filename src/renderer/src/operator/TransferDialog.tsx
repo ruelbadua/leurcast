@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import type { ImportPreview, PlaylistImportPreview } from '@shared/types'
+import type { ImportPreview, PlaylistImportPreview, PlaylistPackagePreview } from '@shared/types'
+import { formatBytes } from '@shared/media'
+import { MissingMediaDialog } from './MissingMedia'
 import { BACKUP_MODULES, type BackupModule, type BackupPreview, type RestoreResult } from '@shared/backup'
 import { usePresentations } from './presentationStore'
 import { useThemes } from './themeStore'
@@ -23,6 +25,8 @@ export function TransferDialog() {
   const [songs, setSongs] = useState<ImportPreview | null>(null)
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [pl, setPl] = useState<PlaylistImportPreview | null>(null)
+  const [pkg, setPkg] = useState<PlaylistPackagePreview | null>(null)
+  const [findMissing, setFindMissing] = useState<number[] | null>(null)
   const [bkMods, setBkMods] = useState<Set<BackupModule>>(new Set(BACKUP_MODULES.map((m) => m.id)))
   const [bk, setBk] = useState<BackupPreview | null>(takeHandoff)
   const [bkPick, setBkPick] = useState<Set<BackupModule>>(() => allIn(bk))
@@ -87,7 +91,8 @@ export function TransferDialog() {
 
   const pickPlaylist = () => run(async () => {
     const p = await window.api.transfer.previewPlaylist()
-    if (p) setPl(p)
+    if (p && p.kind === 'package') setPkg(p)
+    else if (p) setPl(p)
   })
 
   const confirmPlaylist = () => run(async () => {
@@ -104,7 +109,20 @@ export function TransferDialog() {
     if (!playlist) return
     await saveNow()
     const r = await window.api.transfer.exportPlaylist(playlist.id)
-    if (r) setMsg({ ok: true, text: `Exported “${playlist.name}” with ${r.count} item${r.count === 1 ? '' : 's'} to ${r.location}.${r.skipped ? ` ${r.skipped} item${r.skipped === 1 ? '' : 's'} (media, presentations or Bible passages) ${r.skipped === 1 ? 'was' : 'were'} not included: playlist files carry songs and text slides only.` : ''}` })
+    if (r) setMsg({ ok: !r.missing, text: `Exported “${playlist.name}” with ${r.count} item${r.count === 1 ? '' : 's'} and ${r.media ?? 0} media file${r.media === 1 ? '' : 's'} to ${r.location}.${r.missing ? ` ${r.missing} file${r.missing === 1 ? ' is' : 's are'} missing from this computer and could not go in; on import ${r.missing === 1 ? 'it is' : 'they are'} listed as missing so ${r.missing === 1 ? 'it' : 'they'} can be located.` : ''}` })
+  })
+
+  // Round 112: a playlist export with its files comes in as a new playlist; files that were not in it can be located straight away.
+  const confirmPackage = () => run(async () => {
+    const r = await window.api.transfer.commitPlaylistPackage()
+    setPkg(null)
+    await Promise.all([loadPlaylists(), loadSongs(), useMedia.getState().load(), usePresentations.getState().load?.()])
+    await useMedia.getState().checkMissing(false)
+    if (r.playlistIds[0]) await openPlaylist(r.playlistIds[0])
+    const lost = useMedia.getState().missing
+    showInfo(`Imported ${r.playlistIds.length} playlist${r.playlistIds.length === 1 ? '' : 's'} (${r.songs} new song${r.songs === 1 ? '' : 's'}, ${r.presentations} new presentation${r.presentations === 1 ? '' : 's'}, ${r.media} new media file${r.media === 1 ? '' : 's'})`)
+    if (r.missing && lost.length) setFindMissing(lost)
+    else setDialog(null)
   })
 
   const addSample = () => run(async () => {
@@ -169,6 +187,23 @@ export function TransferDialog() {
     )
   }
 
+  if (findMissing) return <MissingMediaDialog ids={findMissing} onClose={() => { setFindMissing(null); setDialog(null) }} />
+  if (pkg) {
+    return (
+      <Modal title="Review playlist to import" width={520}>
+        <div className="flex flex-col gap-3 text-xs text-muted" data-playlist-package>
+          <p className="text-sm text-ink">{pkg.names.join(', ')}</p>
+          <p>{pkg.items} item{pkg.items === 1 ? '' : 's'}, {pkg.songs} song{pkg.songs === 1 ? '' : 's'}, {pkg.presentations} presentation{pkg.presentations === 1 ? '' : 's'}, {pkg.mediaWithFiles} media file{pkg.mediaWithFiles === 1 ? '' : 's'} ({formatBytes(pkg.bytes)}).</p>
+          {pkg.mediaMissing > 0 && <p className="text-warn">{pkg.mediaMissing} media file{pkg.mediaMissing === 1 ? ' was' : 's were'} not in the export. {pkg.mediaMissing === 1 ? 'It is' : 'They are'} listed as missing and you can locate {pkg.mediaMissing === 1 ? 'it' : 'them'} on this computer after the import.</p>}
+          <p>A new playlist is created with the same order, groups, settings and notes. Songs, presentations and files you already have are reused (never doubled); nothing you have is changed.</p>
+          <div className="flex justify-end gap-2">
+            <button className={btn} onClick={() => setPkg(null)}>Back</button>
+            <button className={primary} disabled={busy} onClick={() => void confirmPackage()}>Import playlist</button>
+          </div>
+        </div>
+      </Modal>
+    )
+  }
   if (pl) {
     return (
       <Modal title="Review playlist to import" width={520}>
@@ -222,7 +257,7 @@ export function TransferDialog() {
             <button className={`${btn} border-preview text-preview`} disabled={busy} onClick={() => void pickPlaylist()}>Import playlist…</button>
             <button className={btn} disabled={busy || !playlist} onClick={() => void exportPlaylist()}>{playlist ? `Export “${playlist.name}”` : 'Export open playlist'}</button>
           </div>
-          <p>Playlist files include their songs and operator notes, so they open on another computer.</p>
+          <p>A playlist file carries everything in it: the order, groups and settings of each item, its songs and presentations, sermon notes, and the pictures, videos, motion loops and audio files it uses, so it opens complete on another computer. Older playlist files (.json) can still be imported.</p>
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-ink">Sample content</h3>

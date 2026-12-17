@@ -6,7 +6,11 @@ import { useOperator } from './store'
 import { NO_PICKS, type Picks } from '@shared/multiSelect'
 import { confirmAsk } from './confirm'
 
-export interface PickerRequest { title: string; types: MediaType[]; onPick: (asset: MediaAsset) => void }
+export interface PickerRequest {
+  title: string; types: MediaType[]; onPick: (asset: MediaAsset) => unknown
+  /** Round 112: several files may be chosen at once from the Local Library or this computer (each is handed to onPick in turn). */
+  multi?: boolean
+}
 
 interface MediaStore {
   library: MediaAsset[] // every file that is not deleted (lookups and pickers)
@@ -42,6 +46,7 @@ interface MediaStore {
   restoreAsset: (id: number) => Promise<void>
   replace: (id: number) => Promise<void>
   reprobe: (id: number) => Promise<void>
+  reprobeMany: (ids: number[]) => Promise<void>
   checkMissing: (announce?: boolean) => Promise<void>
   removeUnused: () => Promise<void>
   openPicker: (req: PickerRequest) => void
@@ -197,6 +202,11 @@ export const useMedia = create<MediaStore>((set, get) => {
         await prepare([a])
         await get().checkMissing(false)
       } catch (e) { fail(e) }
+    },
+    reprobeMany: async (ids) => {
+      const all = get().library
+      const list = ids.map((id) => all.find((x) => x.id === id)).filter((a): a is MediaAsset => !!a)
+      if (list.length) await prepare(list)
     },
     reprobe: async (id) => {
       const a = get().library.find((x) => x.id === id) ?? get().assets.find((x) => x.id === id)

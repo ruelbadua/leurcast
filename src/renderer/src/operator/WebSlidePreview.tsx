@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Cast, Globe, Link2, MousePointer2, RotateCw, Volume2, VolumeX } from 'lucide-react'
+import { Cast, Eye, Globe, Link2, MousePointer2, RotateCw, Volume2, VolumeX } from 'lucide-react'
 import { openWebLink } from './WebLinkDialog'
 import type { WebControlCommand } from '@shared/webControl'
 import { useOperator } from './store'
@@ -13,7 +13,14 @@ import { SlideFrame, Stage } from '../components/OutputView'
  * video, before (or while) it is on screen. This is the operator's own copy of the page; the audience screen has its own (use the
  * controls under Live to steer that one). Sound is off unless turned on here, and plays on this computer's speakers.
  */
-export function WebSlidePreview({ slide, w, h }: { slide: Slide; w: number; h: number }) {
+/**
+ * Round 110: a web item that is a single web page shows only this preview (no slide card under it, which repeated the same page as a
+ * grey placeholder). `status` then marks it as in Preview and/or Live, `onPreview` puts it in Preview, and right-click opens the
+ * card's menu (`onContextMenu`).
+ */
+export interface WebPreviewSole { inPreview: boolean; isLive: boolean; onPreview: () => void; onContextMenu: (e: React.MouseEvent) => void }
+
+export function WebSlidePreview({ slide, w, h, sole }: { slide: Slide; w: number; h: number; sole?: WebPreviewSole }) {
   const web = slide.elements?.find((e) => e.kind === 'web')
   const liveUrl = useOperator((s) => (s.live.black ? null : s.live.current?.elements?.find((e) => e.kind === 'web')?.text ?? null))
   const isLive = !!web && liveUrl === web.text
@@ -35,7 +42,7 @@ export function WebSlidePreview({ slide, w, h }: { slide: Slide; w: number; h: n
   if (!web) return null
   const tool = 'grid h-9 w-9 place-items-center rounded-lg border shadow-card'
   return (
-    <section aria-label="Web page preview" className="mb-4 flex flex-col items-center gap-2">
+    <section aria-label="Web page preview" className="mb-4 flex flex-col items-center gap-2" onContextMenu={sole?.onContextMenu} data-web-sole={sole ? '' : undefined}>
       {steer ? (
         <div className="w-full max-w-[880px]"><WebControlPad send={send} onClose={() => setSteer(false)} large /></div>
       ) : (
@@ -45,12 +52,19 @@ export function WebSlidePreview({ slide, w, h }: { slide: Slide; w: number; h: n
           </Stage>
           {/* While Interact is off, a clear layer keeps clicks from reaching the page (so a click just selects, as on other slides). */}
           {!interact && <div aria-hidden className="absolute inset-0 cursor-default" />}
+          {sole && (sole.inPreview || sole.isLive) && (
+            <span className="pointer-events-none absolute left-2 top-2 flex gap-1" data-web-status>
+              {sole.isLive && <span className="rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Live</span>}
+              {sole.inPreview && <span className="rounded-sm bg-preview px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-onaccent">Preview</span>}
+            </span>
+          )}
         </div>
       )}
       {msg && steer && <p role="status" className="text-xs text-warn">{msg}</p>}
       {problem && !steer && <p role="alert" data-web-problem className="max-w-[880px] text-center text-xs text-warn">{problem} Check the address with Edit link, then Reload.</p>}
       <div className="flex items-center gap-2" role="toolbar" aria-label="Web page preview controls">
         <span className="mr-1 flex items-center gap-1.5 text-xs text-muted"><Globe size={13} aria-hidden className="text-preview" />{webLabel(web.text)}</span>
+        {sole && !sole.inPreview && !steer && <button className="flex h-9 items-center gap-1.5 rounded-lg border border-preview bg-preview px-3 text-sm font-semibold text-onaccent shadow-card hover:brightness-110" data-web-to-preview title="Put this web page in the Preview monitor, ready for Go Live" onClick={sole.onPreview}><Eye size={15} aria-hidden /> Put in Preview</button>}
         {!steer && <button className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 text-sm text-ink shadow-card hover:border-muted" title="Change the address of this web page" data-edit-link onClick={() => openWebLink(slide)}><Link2 size={15} aria-hidden /> Edit link</button>}
         {!steer && <button className={`${tool} ${sound ? 'border-preview bg-preview text-onaccent' : 'border-line bg-raised text-ink'}`} aria-pressed={sound} aria-label={sound ? 'Turn the preview sound off' : 'Turn the preview sound on'}
           title={sound ? 'Preview sound on (this computer’s speakers)' : 'Preview sound off'} onClick={() => setSound(!sound)}>{sound ? <Volume2 size={16} /> : <VolumeX size={16} />}</button>}

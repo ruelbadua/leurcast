@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { snapValue } from '@shared/resize'
 import { X } from 'lucide-react'
 import { RangeInput } from './RangeInput'
+import { NumberBox } from './NumberBox'
+
+const decimalsOf = (step: number): number => { const t = String(step); return t.includes('.') ? t.length - t.indexOf('.') - 1 : 0 }
 
 /** A large window over the app for the Countdown, Stage and Audience (slide) editors. Esc or the X closes it; everything edited is saved as it is changed. */
 export function EditorShell({ title, icon, onClose, children, footer, subtitle, headerExtra, responsive = false }: {
@@ -65,7 +68,8 @@ export function Slider({ label, value, min, max, step = 1, unit = '', onChange, 
   label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void
   snap?: { to: number[]; within: number }; exact?: boolean; reset?: number
 }) {
-  const [typed, setTyped] = useState<string | null>(null)
+  const [draft, setDraft] = useState<number | null>(null) // the value under the knob while it is dragged
+  useEffect(() => { setDraft(null) }, [value])
   const snapFn = snap ? (v: number) => snapValue(v, snap.to, snap.within) : undefined
   const put = (v: number) => onChange(Math.min(max, Math.max(min, Math.round(v / step) * step)))
   return (
@@ -77,16 +81,11 @@ export function Slider({ label, value, min, max, step = 1, unit = '', onChange, 
             <button type="button" className="rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted hover:border-preview hover:text-ink" aria-label={`${label}: back to ${reset}${unit}`} title={`Back to ${reset}${unit}`} onClick={() => put(reset)}>{reset}{unit}</button>
           )}
           {exact ? (
-            <span className="flex items-center text-ink">
-              <input type="number" aria-label={`${label} value`} min={min} max={max} step={step} value={typed ?? String(value)}
-                onChange={(e) => { setTyped(e.target.value); const n = Number(e.target.value); if (e.target.value.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) put(n) }}
-                onBlur={() => setTyped(null)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                className="w-14 rounded-md border border-line bg-base px-1 py-0.5 text-right tabular-nums text-ink" />{unit}
-            </span>
+            <NumberBox label={label} value={value} shown={draft ?? undefined} min={min} max={max} step={step} decimals={decimalsOf(step)} unit={unit} onChange={(v) => onChange(Math.min(max, Math.max(min, v)))} />
           ) : <span className="tabular-nums text-ink">{value}{unit}</span>}
         </span>
       </span>
-      <RangeInput aria-label={label} min={min} max={max} step={step} value={value} snap={snapFn} onChange={(e) => onChange(Number(e.target.value))} />
+      <RangeInput aria-label={label} min={min} max={max} step={step} value={value} snap={snapFn} onDraft={setDraft} onChange={(e) => onChange(Number(e.target.value))} />
     </div>
   )
 }

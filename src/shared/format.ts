@@ -26,8 +26,43 @@ export const FONT_FAMILIES = [...LATIN_FONTS, ...SCRIPT_FONTS.map((f) => f.name)
 export const isFontName = (v: unknown): v is string =>
   typeof v === 'string' && v.length > 0 && v.length <= 80 && v.trim() === v && /^[\p{L}\p{N} ._\-&()+]+$/u.test(v)
 
-/** The largest text size: big display titles from PowerPoint (a 140 pt title on a 540 pt slide is about 340%) must fit. */
-export const MAX_FONT_SCALE = 600
+/** The largest text size: big display titles from PowerPoint (a 140 pt title on a 540 pt slide is about 340%) must fit, and a
+ *  single word or number can fill a slide at 2000%. */
+export const MAX_FONT_SCALE = 2000
+export const MIN_FONT_SCALE = 15
+
+/**
+ * The Size slider: 1% steps up to 200% (where most text sits), 5% steps up to 1000% and 10% steps up to 2000%, so the whole
+ * range fits one slider and the usual sizes are still easy to hit. A position is a whole number from 0 to SIZE_SLIDER_MAX.
+ */
+const SIZE_BANDS: { from: number; to: number; step: number }[] = [
+  { from: MIN_FONT_SCALE, to: 200, step: 1 }, { from: 200, to: 1000, step: 5 }, { from: 1000, to: MAX_FONT_SCALE, step: 10 }
+]
+export const SIZE_SLIDER_MAX = SIZE_BANDS.reduce((n, b) => n + (b.to - b.from) / b.step, 0)
+export function sizeToSlider(scale: number): number {
+  const v = Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, scale))
+  let pos = 0
+  for (const b of SIZE_BANDS) {
+    if (v <= b.to) return pos + (v - b.from) / b.step
+    pos += (b.to - b.from) / b.step
+  }
+  return pos
+}
+export function sliderToSize(position: number): number {
+  let p = Math.min(SIZE_SLIDER_MAX, Math.max(0, Math.round(position)))
+  for (const b of SIZE_BANDS) {
+    const n = (b.to - b.from) / b.step
+    if (p <= n) return b.from + p * b.step
+    p -= n
+  }
+  return MAX_FONT_SCALE
+}
+/** A typed size ("250", "250%", " 7 5 ") as a whole percentage within the limits, or null when it is not a number. */
+export function parseSizeInput(text: string): number | null {
+  const t = text.replace(/[%\s]/g, '')
+  if (!/^\d+(\.\d+)?$/.test(t)) return null
+  return Math.min(MAX_FONT_SCALE, Math.max(MIN_FONT_SCALE, Math.round(Number(t))))
+}
 
 export const DEFAULT_FORMAT: TextFormat = {
   fontFamily: 'Segoe UI', fontScale: 100, bold: true, align: 'center', color: '#ffffff',
@@ -46,7 +81,7 @@ export function parseFormatPatch(x: unknown): Partial<TextFormat> | null {
     if (v === undefined) continue // a setting turned off in an editor (it is not stored)
     switch (k) {
       case 'fontFamily': if (isFontName(v)) out.fontFamily = v; else return null; break
-      case 'fontScale': if (num(v, 15, MAX_FONT_SCALE)) out.fontScale = v; else return null; break
+      case 'fontScale': if (num(v, MIN_FONT_SCALE, MAX_FONT_SCALE)) out.fontScale = v; else return null; break
       case 'bold': if (typeof v === 'boolean') out.bold = v; else return null; break
       case 'align': if (v === 'left' || v === 'center' || v === 'right') out.align = v; else return null; break
       case 'color': if (typeof v === 'string' && HEX.test(v)) out.color = v; else return null; break

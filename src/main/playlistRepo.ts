@@ -1,4 +1,4 @@
-import { describeCue, isCountdownCue, type CountdownCue } from '@shared/countdownItem'
+import { describeCue, isCountdownCue, lookOf, type CountdownCue } from '@shared/countdownItem'
 import { arrangeSections, arrangementShort } from '@shared/arrangements'
 import { applySlideOrder, cleanGroup, isSlideOrder } from '@shared/organize'
 import { tx, type SqlDb } from './migrate'
@@ -54,6 +54,30 @@ function parseCustom(json: string | null): { title: string; text: string; backgr
       ...(isSlideMusic(o.music) ? { music: o.music } : {})
     }
   } catch { return { title: 'Slide', text: '', background: '#14233f', media: null } }
+}
+
+/**
+ * Round 110: countdown items saved before each item kept its own look followed the one shared countdown screen, so a new design
+ * changed every countdown in every service. At start-up each of them gets the look (and caption) they show today, once; items that
+ * already have a look are left alone. Returns how many items changed.
+ */
+export function freezeCountdownLooks(db: SqlDb, screen: import('@shared/types').CountdownScreen): number {
+  const rows = db.prepare("SELECT id, ref_text FROM playlist_items WHERE item_type = 'slide' AND ref_text LIKE '%\"countdown\"%'").all() as { id: number; ref_text: string | null }[]
+  const look = lookOf(screen)
+  let n = 0
+  tx(db, () => {
+    for (const r of rows) {
+      let o: Record<string, unknown>
+      try { o = JSON.parse(r.ref_text ?? '{}') as Record<string, unknown> } catch { continue }
+      const cue = o.countdown
+      if (!isCountdownCue(cue) || cue.look) continue
+      const own: CountdownCue = { ...cue, caption: cue.caption.trim() ? cue.caption : String(screen.caption ?? '').slice(0, 120), look }
+      if (!isCountdownCue(own)) continue
+      db.prepare('UPDATE playlist_items SET ref_text = ? WHERE id = ?').run(JSON.stringify({ ...o, countdown: own }), r.id)
+      n++
+    }
+  })
+  return n
 }
 
 /** The item's own settings (song transpose, Scripture spec, slide order…), as an object. */

@@ -11,7 +11,7 @@ import type { LocalListing } from '@shared/localFiles'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AudienceStatus, DisplayEvent, DisplayInfo, DuplicateMatch, DuplicateQuery, LiveCommand, LiveState, Settings,
-  OverlayCommand, OverlayState, StageFeed, BibleHit, BibleImportMeta, BibleImportPreview, BiblePassage, BibleTranslation, ImportPreview, ImportResult, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, MediaAsset, MediaCommand, MediaType, MediaImportResult, MediaSmoothResult, MediaListQuery, MediaMeta, MediaReport, MediaState, MediaUsage, Theme, ThemeData, ItemPatch, NewItem, PlaylistFull, PlaylistImportPreview, PlaylistImportResult, RecentItem, SampleResult, TransferOutcome, PlaylistMeta, PlaylistSummary, SongFull, SongInput, SongListQuery, SongSummary
+  OverlayCommand, OverlayState, StageFeed, BibleHit, BibleImportMeta, BibleImportPreview, BiblePassage, BibleTranslation, ImportPreview, ImportResult, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, MediaAsset, MediaCommand, MediaType, MediaImportResult, MissingMedia, MediaSmoothResult, MediaListQuery, MediaMeta, MediaReport, MediaState, MediaUsage, Theme, ThemeData, ItemPatch, NewItem, PlaylistFull, PlaylistImportPreview, PlaylistImportResult, PlaylistPackagePreview, PlaylistPackageResult, RecentItem, SampleResult, TransferOutcome, PlaylistMeta, PlaylistSummary, SongFull, SongInput, SongListQuery, SongSummary
 } from '@shared/types'
 import type { AudioBinState, AudioPlayerReport, AudioRequest } from '@shared/audioBin'
 import type { RunResult } from '@shared/macros'
@@ -182,7 +182,8 @@ const api = {
     printPdf: (title: string): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:printPdf', title),
     exportMedia: (types: MediaType[]): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportMedia', types),
     exportMotion: (ids: string[] | 'all'): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportMotion', ids),
-    previewPlaylist: (): Promise<PlaylistImportPreview | null> => ipcRenderer.invoke('transfer:previewPlaylist'),
+    previewPlaylist: (): Promise<PlaylistImportPreview | PlaylistPackagePreview | null> => ipcRenderer.invoke('transfer:previewPlaylist'),
+    commitPlaylistPackage: (): Promise<PlaylistPackageResult> => ipcRenderer.invoke('transfer:commitPlaylistPackage'),
     commitPlaylist: (p: PlaylistImportPreview['playlist']): Promise<PlaylistImportResult> => ipcRenderer.invoke('transfer:commitPlaylist', p),
     exportPlaylist: (id: number): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportPlaylist', id),
     importSongs: (songs: SongInput[]): Promise<ImportResult> => ipcRenderer.invoke('songs:importMany', songs)
@@ -318,6 +319,10 @@ const api = {
     usage: (id: number): Promise<MediaUsage> => ipcRenderer.invoke('media:usage', id),
     checkMissing: (): Promise<number[]> => ipcRenderer.invoke('media:checkMissing'),
     replace: (id: number): Promise<MediaAsset | null> => ipcRenderer.invoke('media:replace', id),
+    missingDetails: (): Promise<MissingMedia[]> => ipcRenderer.invoke('media:missingDetails'),
+    relinkFromSource: (id: number): Promise<MediaAsset> => ipcRenderer.invoke('media:relinkFromSource', id),
+    pickFromComputer: (kinds: (MediaType | 'motion')[]): Promise<MediaImportResult | null> => ipcRenderer.invoke('media:pickFromComputer', kinds),
+    importMotionPaths: (paths: string[]): Promise<MediaImportResult> => ipcRenderer.invoke('media:importMotionPaths', paths),
     unused: (): Promise<MediaAsset[]> => ipcRenderer.invoke('media:unused'),
     purge: (ids: number[]): Promise<number> => ipcRenderer.invoke('media:purge', ids),
     openFolder: (): Promise<string> => ipcRenderer.invoke('media:openFolder'),

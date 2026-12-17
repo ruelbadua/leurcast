@@ -61,8 +61,8 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
   const webOk = useCan('webContent')
   const place = target === 'service' ? 'the service' : 'the presentation'
   const pickMedia = (type: MediaType) => openPicker({
-    title: `Add ${type === 'image' ? 'a picture' : type === 'video' ? 'a video' : 'an audio file'} to ${place}`, types: [type],
-    onPick: (a) => { if (target === 'service') void addMediaItem(a.id); else appendToPresentation([type === 'image' ? imageSlide(a) : playbackSlide(a)]) }
+    title: `Add ${type === 'image' ? 'pictures' : type === 'video' ? 'videos' : 'audio files'} to ${place}`, types: [type], multi: true,
+    onPick: async (a) => { if (target === 'service') await addMediaItem(a.id); else appendToPresentation([type === 'image' ? imageSlide(a) : playbackSlide(a)]) }
   })
   const [motionOpen, setMotionOpen] = useState(false)
   const { find } = useMotionCatalog()

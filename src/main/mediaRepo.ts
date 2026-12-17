@@ -140,3 +140,12 @@ export function setMarkers(db: SqlDb, id: number, markers: MediaMarker[]): void 
 export function setThumbnail(db: SqlDb, id: number, rel: string): void {
   touch(db, 'UPDATE media_assets SET thumbnail_path = ? WHERE id = ?', rel, id)
 }
+
+/** Round 112: where on this computer a file was brought in from (kept so a missing file can be found again there). */
+export function setSourcePath(db: SqlDb, id: number, path: string): void {
+  db.prepare('UPDATE media_assets SET source_path = ? WHERE id = ?').run(path.slice(0, 1000), id)
+}
+export function sourcePathOf(db: SqlDb, id: number): string | null {
+  const r = db.prepare('SELECT source_path FROM media_assets WHERE id = ?').get(id) as { source_path: string | null } | undefined
+  return r?.source_path ?? null
+}

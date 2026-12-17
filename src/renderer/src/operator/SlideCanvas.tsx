@@ -18,7 +18,10 @@ function snapAxis(points: number[], targets: number[]): { delta: number; hit: nu
   return best ?? { delta: 0, hit: null }
 }
 
-interface Drag { id: string; mode: 'move' | Handle; startX: number; startY: number; ex: number; ey: number; ew: number; eh: number }
+interface Drag { id: string; mode: 'move' | Handle; startX: number; startY: number; ex: number; ey: number; ew: number; eh: number; rotation: number }
+
+/** Round 111: degrees an object is turned (Object › Rotate), as the slide draws it with CSS rotate(). */
+const turnOf = (el: SlideElement): number => el.fx?.rotate ?? 0
 
 /**
  * The slide as the audience will see it, with a box over each element. Drag a box to move it; drag any of its eight handles to resize
@@ -60,7 +63,7 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
     onSelect(el.id)
     if (readOnly) return
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    drag.current = { id: el.id, mode, startX: e.clientX, startY: e.clientY, ex: el.x, ey: el.y, ew: el.w, eh: el.h }
+    drag.current = { id: el.id, mode, startX: e.clientX, startY: e.clientY, ex: el.x, ey: el.y, ew: el.w, eh: el.h, rotation: turnOf(el) }
   }
   const move = (e: { clientX: number; clientY: number; shiftKey: boolean; altKey: boolean }) => {
     const d = drag.current
@@ -79,8 +82,12 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
       setGuides({ x: sx.hit === null ? [] : [sx.hit], y: sy.hit === null ? [] : [sy.hit] })
       onPatch(d.id, fitBox({ x, y, w: d.ew, h: d.eh }))
     } else {
+      // A turned object resizes along its own sides (the handle follows the pointer, the opposite side stays put); its sides are
+      // not level, so it does not snap to the guides.
+      const turned = d.rotation % 360 !== 0
       const r = resizeBox({ x: d.ex, y: d.ey, w: d.ew, h: d.eh }, d.mode, dx, dy, {
-        aspect: w / h, keepRatio: e.shiftKey, fromCenter: e.altKey, minW: 4, minH: 4, inside: true, snapX: tx, snapY: ty, snapDist: SNAP
+        aspect: w / h, rotation: d.rotation, keepRatio: e.shiftKey, fromCenter: e.altKey, minW: 4, minH: 4, inside: true,
+        ...(turned ? {} : { snapX: tx, snapY: ty, snapDist: SNAP })
       })
       setGuides({ x: r.guideX === null ? [] : [r.guideX], y: r.guideY === null ? [] : [r.guideY] })
       onPatch(d.id, fitBox(r.box))
@@ -114,9 +121,9 @@ export function SlideCanvas({ pres, slide, selectedElementId, readOnly, onSelect
                 else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && sel && onDuplicate) { e.preventDefault(); onDuplicate(el.id) }
               }}
               title={!readOnly ? `Drag to move${el.kind === 'text' ? ' · double-click to type and format the words' : ''} · arrow keys nudge (Shift: further, Alt: resize) · Delete removes · Ctrl+D copies` : undefined}
-              style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, cursor: readOnly ? 'default' : 'move', touchAction: readOnly ? undefined : 'none', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.3)', zIndex: sel ? 5 : undefined }}>
+              style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, transform: turnOf(el) ? `rotate(${turnOf(el)}deg)` : undefined, cursor: readOnly ? 'default' : 'move', touchAction: readOnly ? undefined : 'none', outline: sel ? '2px solid #3aa6ff' : '1px dashed rgba(255,255,255,0.3)', zIndex: sel ? 5 : undefined }}>
               {sel && !readOnly && (
-                <ResizeHandles onStart={(e, hd) => start(e, el, hd)} onMove={move} onEnd={end} />
+                <ResizeHandles rotation={turnOf(el)} onStart={(e, hd) => start(e, el, hd)} onMove={move} onEnd={end} />
               )}
             </div>
           )

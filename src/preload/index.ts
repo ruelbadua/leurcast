@@ -475,5 +475,5 @@ const api = {
 }
 
 contextBridge.exposeInMainWorld('api', api)
-type RemoteNav = { type: 'next' | 'previous' | 'black' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
+type RemoteNav = { type: 'next' | 'previous' | 'black'; clicker?: boolean } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
 export type Api = typeof api

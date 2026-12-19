@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Clickers everywhere; Canva turned by the clicker; a cleaner start for YouTube\'s sound',
+    items: [
+      'Next and Previous, from the keyboard, a presentation clicker or the phone remote, now move what is live from every page of LeurCast (Bible, Media, Songs, Settings…), also with a menu open or while you click in a web page. The audience screen, stage screen and your screen stay in step.',
+      'While a Canva design, Google Slides, PowerPoint for the web or another web slide show is live, Next and Previous turn its own slides on every screen and the stream, without the mouse and without leaving LeurCast. Use Next item (Ctrl+Page Down) to move on.',
+      'The stream to YouTube now starts its sound with one complete set of sound settings, as OBS does, instead of an empty one first. LeurCast\'s own recording of your stream was clean; please tell us whether YouTube\'s copy still crinkles.'
+    ]
+  },
+  {
     title: 'Sound stays with the picture; camera corners in one click',
     items: [
       'If your PC stalls for a moment while streaming, the sound of a playing video could end up about half a second behind its picture for the rest of the stream. The stream page now notices this within about a second and lines the sound up with its picture again (the log says when). The sound also now follows its picture about 20 ms more closely.',

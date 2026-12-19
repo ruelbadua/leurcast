@@ -1,4 +1,5 @@
 import { maxBuildStep } from '@shared/animation'
+import { stepInList, webPresentationOf } from '@shared/liveNav'
 import { cueKey } from '@shared/macros'
 import { convertText, playedChords, preferFlats, stripChords, transposeChord, transposeText } from '@shared/chords'
 import { create } from 'zustand'
@@ -76,6 +77,10 @@ interface OperatorState {
   playlistTrash: boolean
   playlist: PlaylistFull | null
   extraSlides: Slide[]
+  /** Round 129: the list the live slide was sent from (the service, presentation, song…), so Next / Previous move it from any page. */
+  liveList: Slide[]
+  /** Round 129: the service the live slide came from, for Next item / Previous item from any page. */
+  livePlaylist: PlaylistFull | null
   /** The last slide sent live from the service or a presentation, so the operator can come back to it after a detour. */
   returnTo: ReturnPoint | null
   /** Something outside that flow (a Bible verse, a song from the library, a quick slide…) is on screen now. */
@@ -210,6 +215,8 @@ interface OperatorState {
   ensureAudience: () => void // put a given slide live (used by the phone remote)
   setAudienceFullscreen: (on: boolean) => Promise<void>
   step: (dir: 1 | -1) => void
+  /** Round 129: puts a slide of the live presentation on air from any page (auto-advance); the page's own list when it holds the slide. */
+  goLiveInLiveList: (slide: Slide) => void
   jump: (where: 'first' | 'last') => void
   cmd: (c: LiveCommand) => void
   setRehearsal: (on: boolean) => void // practise without the audience, stage or browser screens following
@@ -225,6 +232,7 @@ let songDirty = false
 let listSeq = 0
 let itemTimer: ReturnType<typeof setTimeout> | null = null
 let infoTimer: ReturnType<typeof setTimeout> | null = null
+let webHintFor: string | null = null // Round 129: the live web presentation the "Next turns its slides" hint was shown for
 const pendingItems = new Map<number, ItemPatch>()
 const history = new History<SongFull>()
 
@@ -250,6 +258,12 @@ export function setSlideLiveHook(fn: ((slide: Slide) => void) | null): void { sl
 
 export const useOperator = create<OperatorState>((set, get) => {
   const playable = () => computePlayable(get().mode, get().slides, get().song, get().playlist, get().extraSlides)
+
+  // Round 129: a page that holds the slide on air opens on it, so Next / Previous carry on from the live slide.
+  const liveOrFirst = (pl: Slide[]): string | null => {
+    const live = get().live.current?.id
+    return live && pl.some((x) => x.id === live) ? live : pl[0]?.id ?? null
+  }
 
   const persistScratch = () => {
     set({ saveStatus: 'unsaved' })
@@ -346,9 +360,17 @@ export const useOperator = create<OperatorState>((set, get) => {
       })
     } else if (st.returnTo) set({ detour: true })
   }
-  const sendSlide = (slide: Slide, cut = false) => {
+  const sendSlide = (slide: Slide, cut = false, fromLiveList = false) => {
     ensureAudience()
-    trackFlow(slide)
+    if (fromLiveList) {
+      // Round 129: moved within the live presentation from another page: the service's place moves with it (no detour).
+      const rt = get().returnTo
+      if (rt && get().liveList.some((x) => x.id === rt.slide.id)) set({ returnTo: { ...rt, slide }, detour: false })
+    } else {
+      trackFlow(slide)
+      const pl = playable()
+      if (pl.some((x) => x.id === slide.id)) set({ liveList: pl, livePlaylist: get().mode === 'playlists' ? get().playlist : null })
+    }
     if (slide.music) void slideMusic(slide.music)
     if (slide.countdown) {
       // A countdown item: the countdown screen gets this timing, starts and shows. The slide underneath does not change.
@@ -406,7 +428,8 @@ export const useOperator = create<OperatorState>((set, get) => {
   const applyPlaylist = (p: PlaylistFull) => {
     const pl = computePlayable('playlists', [], null, p)
     const sel = get().selectedId
-    set({ playlist: p, selectedId: sel && pl.some((x) => x.id === sel) ? sel : pl[0]?.id ?? null })
+    const live = get().live.current?.id // Round 129: back on the service, the slide that is live is the one selected
+    set({ playlist: p, selectedId: sel && pl.some((x) => x.id === sel) ? sel : live && pl.some((x) => x.id === live) ? live : pl[0]?.id ?? null })
   }
   const listCall = async (fn: (p: PlaylistFull) => Promise<PlaylistFull>): Promise<void> => {
     const p = get().playlist
@@ -474,7 +497,7 @@ export const useOperator = create<OperatorState>((set, get) => {
   }
 
   const adopt = (song: SongFull) => {
-    const first = computePlayable('songs', [], song, null)[0]?.id ?? null
+    const first = liveOrFirst(computePlayable('songs', [], song, null))
     history.clear()
     set({ song, selectedId: first, workTab: 'slides', mode: 'songs', canUndo: false, canRedo: false })
   }
@@ -495,6 +518,8 @@ export const useOperator = create<OperatorState>((set, get) => {
     detour: false,
     clearReturn: () => set({ returnTo: null, detour: false }),
     extraSlides: [],
+    liveList: [],
+    livePlaylist: null,
     setExtraSlides: (extraSlides) => set((s) => ({ extraSlides, selectedId: s.selectedId && extraSlides.some((x) => x.id === s.selectedId) ? s.selectedId : extraSlides[0]?.id ?? null })),
     selectedItemId: null,
     info: null,
@@ -570,7 +595,7 @@ export const useOperator = create<OperatorState>((set, get) => {
       } else if (mode === 'recent') {
         await get().loadRecent()
       } else {
-        set({ selectedId: playable()[0]?.id ?? null })
+        set({ selectedId: liveOrFirst(playable()) })
         if (mode === 'songs') await get().loadSongs()
       }
     },
@@ -1025,6 +1050,19 @@ export const useOperator = create<OperatorState>((set, get) => {
       set({ selectedItemId: itemId, selectedId: item.slides[0]?.id ?? null }) // preview only
     },
     stepItem: (dir) => {
+      // Round 129: from any other page (or another service), Next item / Previous item move the service that is live.
+      const lp = get().livePlaylist
+      const cur0 = get().live.current
+      const onPage = get().mode === 'playlists' && !!get().playlist && (!cur0 || computePlayable('playlists', [], null, get().playlist).some((x) => x.id === cur0.id) || !lp)
+      if (!onPage && lp && cur0 && get().liveList.some((x) => x.id === cur0.id)) {
+        const at = lp.items.findIndex((x) => cur0.id.startsWith(`${x.id}:`))
+        let j = at < 0 ? (dir === 1 ? -1 : lp.items.length) : at
+        do { j += dir } while (j >= 0 && j < lp.items.length && lp.items[j].slides.length === 0)
+        if (j < 0 || j >= lp.items.length) return
+        const first = computePlayable('playlists', [], null, lp).find((x) => x.id === lp.items[j].slides[0].id)
+        if (first) sendSlide(first, false, true)
+        return
+      }
       const p = get().playlist
       if (!p || get().mode !== 'playlists') return
       const cur = selectedItemOf(p, get().selectedId, get().selectedItemId)
@@ -1049,6 +1087,10 @@ export const useOperator = create<OperatorState>((set, get) => {
       if (slide) sendSlide(slide, cut === true)
     },
     ensureAudience: () => ensureAudience(),
+    goLiveInLiveList: (slide) => {
+      if (playable().some((x) => x.id === slide.id)) { sendSlide(slide); set({ selectedId: slide.id }); return }
+      sendSlide(slide, false, true)
+    },
     goLiveSlide: (slide) => {
       sendSlide(slide)
       if (playable().some((x) => x.id === slide.id)) set({ selectedId: slide.id }) // keep Next/Back in step when the slide is in the open list
@@ -1058,7 +1100,28 @@ export const useOperator = create<OperatorState>((set, get) => {
       catch (e) { set({ notice: (e as Error).message }) }
     },
     step: (dir) => {
+      const live0 = get().live
+      const cur0 = live0.current
+      // Round 129: a slide-show web page on air (Canva, Google Slides, PowerPoint for the web…): Next / Previous turn its own slides,
+      // on every screen and the stream, from the keyboard, a clicker, the phone or the Control API. Leave it with Next item or a slide.
+      if (cur0 && !live0.black && webPresentationOf(cur0)) {
+        window.api.web.control({ type: 'key', key: dir === 1 ? 'ArrowRight' : 'ArrowLeft' })
+          .then((r) => { if (!r.ok && r.message) flash(r.message) })
+          .catch(() => undefined)
+        if (webHintFor !== cur0.id) { webHintFor = cur0.id; flash('Next and Previous now turn the slides of the live web presentation. To move on, pick the next slide or use Next item (Ctrl+Page Down).') }
+        return
+      }
       const pl = playable()
+      // Round 129: the live slide is not on this page (Media, Songs, another service…): move the presentation that is live.
+      if (cur0 && !pl.some((x) => x.id === cur0.id) && get().liveList.some((x) => x.id === cur0.id)) {
+        if (maxBuildStep(cur0.elements) > 0) {
+          if (dir === 1 && live0.build < maxBuildStep(cur0.elements)) { send({ type: 'build', delta: 1 }); return }
+          if (dir === -1 && live0.build > 0) { send({ type: 'build', delta: -1 }); return }
+        }
+        const to = stepInList(get().liveList, cur0.id, dir)
+        if (to) sendSlide(to, false, true)
+        return
+      }
       if (!pl.length) return
       // A live slide with animations plays its next click first (or takes one back); only then does Next/Previous change slide.
       const live = get().live

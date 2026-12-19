@@ -1,4 +1,5 @@
 import type { BrowserWindow, WebContents, WebFrameMain } from 'electron'
+import { noteInjectedKeys } from './clickerKeys'
 import { KEY_INFO, mediaScript, muteScript, type WebControlCommand, type WebControlResult, type WebSnapshot } from '@shared/webControl'
 
 /** Where the live web page sits in a window, in window pixels. */
@@ -51,6 +52,7 @@ async function inputOn(win: BrowserWindow, c: WebControlCommand): Promise<boolea
     // Round 86: keys go to the focused page, and nothing has focused the web page until someone clicks in it, so a first Next
     // (from the phone, or under Live) was lost. Focus moves into the page first; this does not bring the window forward.
     await wc.executeJavaScript(FOCUS, true).catch(() => undefined)
+    noteInjectedKeys(wc) // Round 129: these keys are LeurCast's own, not a clicker's (see clickerKeys.ts)
     const k = KEY_INFO[c.key]
     const base = { key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk }
     await cdp(wc, 'Input.dispatchKeyEvent', { type: k.text ? 'keyDown' : 'rawKeyDown', ...base, ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}) })

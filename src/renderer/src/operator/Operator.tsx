@@ -111,6 +111,17 @@ function isTyping(t: EventTarget | null): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
+/** Round 129: typing text (not a slider, tick box or button that happens to have focus). */
+function isTypingText(t: EventTarget | null): boolean {
+  // Round 129: only multi-line text uses Page Up / Page Down (to scroll). A one-line box (a search field) does nothing with them,
+  // so a clicker still turns the slides while the cursor sits in one.
+  const el = t as HTMLElement | null
+  if (!el) return false
+  return el.tagName === 'TEXTAREA' || el.isContentEditable
+}
+/** Round 129: the keys a wireless clicker sends for Next / Previous. They work over an open dialog and a focused control too. */
+const CLICKER_COMBOS = new Set(['PageDown', 'PageUp'])
+
 /**
  * Item and slide hotkeys: a slide in the open list with that key goes live; otherwise a service item with that key goes live from its
  * first slide. True when a hotkey was used.
@@ -161,8 +172,10 @@ function useShortcuts() {
       const s = useOperator.getState()
       if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !s.dialog && !isTyping(e.target)) { e.preventDefault(); s.setDialog('help'); return }
       const combo = eventToCombo(e)
-      if (!combo || s.dialog) return
+      if (!combo) return
       const id = lookup.get(combo)
+      if (id && (id === 'next' || id === 'previous') && CLICKER_COMBOS.has(combo) && !isTypingText(e.target)) { e.preventDefault(); runAction(id, s); return }
+      if (s.dialog) return
       if (!id) { if (!isTyping(e.target) && runHotkey(combo, s)) e.preventDefault(); return }
       if (isTyping(e.target) && !(ACTION_BY_ID[id].whileTyping && combo.includes('Ctrl+'))) return
       e.preventDefault()
@@ -263,9 +276,11 @@ function useAutoAdvance(): void {
     const t = setTimeout(() => {
       const s = useOperator.getState()
       if (s.live.current?.id !== cur.id || s.live.black || s.live.frozen) return
-      const list = computePlayable(s.mode, s.slides, s.song, s.playlist, s.extraSlides)
+      const page = computePlayable(s.mode, s.slides, s.song, s.playlist, s.extraSlides)
+      // Round 129: also when the operator is on another page: the live presentation moves on by itself.
+      const list = page.some((x) => x.id === cur.id) ? page : s.liveList
       const i = list.findIndex((x) => x.id === cur.id)
-      if (i >= 0 && i < list.length - 1) s.goLiveSlide(list[i + 1])
+      if (i >= 0 && i < list.length - 1) s.goLiveInLiveList(list[i + 1])
     }, sec * 1000)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -407,6 +422,8 @@ export function Operator() {
           .catch((e: Error) => toast(`Could not start the video from the phone: ${e.message}`, 'warn'))
         return
       }
+      // Round 129: a clicker key caught inside an embedded web page acts exactly like the same key on LeurCast's own page.
+      if ((c.type === 'next' || c.type === 'previous') && c.clicker) { s.step(c.type === 'next' ? 1 : -1); return }
       if (c.type === 'next' && !s.live.current) s.goLive()
       else s.step(c.type === 'next' ? 1 : -1)
     })

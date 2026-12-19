@@ -9,6 +9,7 @@ import { chooseStageTarget } from '@shared/stagePlacement'
 import { placeOutput2Target } from '@shared/output2'
 import { log } from './log'
 import { hideCursorInFrames, muteOperatorFrames } from './webControl'
+import { catchClickerKeys } from './clickerKeys'
 
 interface Target { display: Display; fullscreen: boolean; warning: string | null }
 
@@ -140,6 +141,11 @@ export class WindowManager {
   private harden(win: BrowserWindow): void {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-navigate', (e) => e.preventDefault())
+    // Round 129: a clicker's Next / Previous that lands in an embedded web page goes to the operator as Next / Previous.
+    catchClickerKeys(win, (m) => {
+      const op = this.operator
+      if (op && !op.isDestroyed()) op.webContents.send('remote:command', { type: m, clicker: true })
+    })
   }
 
   /** `reveal`: who decides when the window appears (the splash screen hands over once its animation has settled). */

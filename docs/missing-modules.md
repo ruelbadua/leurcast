@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 129**
+156. ~~YouTube crinkle (worse; also with the microphone).~~ LeurCast's own recording proved clean (exact frame timing, two decoders, no frame-locked clicks). Fixed the one fault found in what is sent: an empty AAC sequence header before the real one (now `aac_seq_header_detect`). Item 152 is reopened until a YouTube stream confirms it.
+157. ~~Presentation clickers on every slide.~~ Done: Page Down/Up and the arrows work over menus and dialogs, in one-line boxes, and with the focus inside an embedded page (main-process catch with a loop guard).
+158. ~~Clickers turn Canva and other web slide shows.~~ Done: Next/Previous send Right/Left into the live slide show on every screen and the stream. Not seen on real Canva here (no internet to it).
+159. ~~Next/Previous (keyboard, clicker, phone) from every page, with the screens kept in step.~~ Done: the live list is remembered and moved from any page; pages open on the live slide.
+
 **Round 128**
 154. ~~The stream's sound about 0.5 s behind its picture after the PC stalled (YouTube Studio download).~~ Done: the stream page watches each playing video and music track against its sound processing and re-seats a video whose sound fell more than 80 ms behind for a second (SOUND_WATCH_JS in pages.ts). Tested on the decision logic and for no false corrections in real streams here; the Windows stall itself could not be reproduced on Linux.
 155. ~~Cameras added in Settings did not show in the bottom bar's Camera panel; no quick way to move the camera's corner.~~ Done: every named camera and the chosen one show at once; Position buttons (Top left, Top right, Bottom left, Bottom right) move it live.

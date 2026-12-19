@@ -243,6 +243,18 @@ export const MIN_STREAM_KBPS = 400
  */
 export const sendBufferBytes = (totalKbps: number): number => Math.round(Math.min(1 << 20, Math.max(128 * 1024, (totalKbps * 1000 / 8) * 0.75)))
 
+/**
+ * Round 129: the crinkle on YouTube. The sender copies the encoder's MPEG-TS, whose AAC sound carries no codec description of its own
+ * (ADTS); aac_adtstoasc only makes one from the first sound packet, after the FLV header has gone out. So every stream to YouTube began
+ * with an empty AAC sequence header (af00, no AudioSpecificConfig), and the real one (af00 1190) came a moment later. A direct encode,
+ * and OBS, send one complete header. The user's own recordings of the same stream decode cleanly in two decoders (ffmpeg and faad) and
+ * their sound timestamps are exact, while YouTube's copies carry clicks on the 1024-sample frame grid of YouTube's own re-encode, from
+ * some point in the stream on: YouTube's side is setting up its sound decoder from what it is sent. aac_seq_header_detect makes the
+ * FLV muxer take the description from the sound itself, so the first header is already the complete one (measured: af00 1190 first).
+ * Nothing else changes: the same packets and timestamps.
+ */
+export const SENDER_FLV_FLAGS = 'no_duration_filesize+aac_seq_header_detect'
+
 export function buildSenderArgs(url: string, key: string, totalKbps = 3128, ipv4?: string): string[] {
   const srt = isSrt(url)
   // Classic RTMP over IPv4: connect to the address LeurCast looked up, while telling the service its own name (tcUrl), so it
@@ -255,7 +267,7 @@ export function buildSenderArgs(url: string, key: string, totalKbps = 3128, ipv4
     '-f', 'mpegts', '-i', 'pipe:0',
     '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy',
     '-flush_packets', '1',
-    ...(srt ? ['-f', 'mpegts'] : ['-bsf:a', 'aac_adtstoasc', '-flvflags', 'no_duration_filesize', '-send_buffer_size', String(sendBufferBytes(totalKbps)), '-f', 'flv']),
+    ...(srt ? ['-f', 'mpegts'] : ['-bsf:a', 'aac_adtstoasc', '-flvflags', SENDER_FLV_FLAGS, '-send_buffer_size', String(sendBufferBytes(totalKbps)), '-f', 'flv']),
     ...(v4 ? ['-rtmp_tcurl', url.replace(/\/+$/, '')] : []),
     target
   ]

@@ -28,7 +28,7 @@ describe('streaming: the encoder and the senders', () => {
     expect(a.join(' ')).not.toMatch(/rtmp/)
   })
   it('a sender copies (no second encode) to FLV for RTMP and to MPEG-TS for SRT', () => {
-    expect(buildSenderArgs('rtmps://a.rtmps.youtube.com:443/live2', 'KEY').join(' ')).toMatch(/-c copy -flush_packets 1 -bsf:a aac_adtstoasc -flvflags no_duration_filesize -send_buffer_size \d+ -f flv rtmps:\/\/a\.rtmps\.youtube\.com:443\/live2\/KEY$/)
+    expect(buildSenderArgs('rtmps://a.rtmps.youtube.com:443/live2', 'KEY').join(' ')).toMatch(/-c copy -flush_packets 1 -bsf:a aac_adtstoasc -flvflags no_duration_filesize\+aac_seq_header_detect -send_buffer_size \d+ -f flv rtmps:\/\/a\.rtmps\.youtube\.com:443\/live2\/KEY$/)
     expect(buildSenderArgs('srt://host:9000', '').join(' ')).toMatch(/-c copy -flush_packets 1 -f mpegts srt:\/\/host:9000/)
   })
   it('tells 10054 (the service closed it) apart from 10053 (this computer cut it)', () => {

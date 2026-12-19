@@ -705,6 +705,41 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 129: a complete sound header for YouTube; clickers, the phone and Next/Previous work from every page; Canva and other web slide shows turned by the clicker
+
+**What the user sent.** LeurCast's own backup recording of a stream (`LeurCast-2026-12-19-1241.mkv`), YouTube's copy of the stream and the log. The crinkle had got worse, and it was there with the microphone too. They also asked for presentation clickers on every slide, for clickers to turn Canva and other web slide shows without the mouse, and for Next/Previous to work from any page (keyboard, clicker and phone), with the operator screen, audience screen and stage screen kept in step.
+
+**The crinkle: what LeurCast sends is clean; one thing in how it starts the sound was not as it should be (fixed).**
+- LeurCast's recording is the same stream that goes to YouTube (one encoder feeds both). It is clean. Its sound frames follow each other exactly (within 0.33 ms, no jumps). Sound and picture end within 4 ms of each other. Two separate AAC decoders (ffmpeg's and FAAD2) decode it without an error, and there are no clicks that repeat with the sound frames, with or without the microphone.
+- YouTube's copy has clicks every 21.333 ms. That is one AAC frame at 48 kHz, but these frames are YouTube's own re-encode: the clicks follow its frames, not ours. In speech they are about 36 dB louder than anything at those high frequencies in what we sent.
+- The only fault found in what LeurCast sends YouTube: the sender began the FLV stream with an **empty** AAC sequence header (the sound settings with no settings inside) and only then sent the real one. A direct ffmpeg encode and OBS send one complete header. A server that reads the first header can set up its decoder wrongly.
+- Fix: the sender now writes the header from the sound itself (`-flvflags no_duration_filesize+aac_seq_header_detect`, `SENDER_FLV_FLAGS` in `src/shared/stream.ts`). Checked with the user's own recording sent through the sender, both from the start and joining partway. The first header is now complete, and every sound and video packet and time is the same as before. SRT is unchanged.
+- This is the best fix the evidence supports. Only a stream to YouTube can confirm it. If YouTube's copy still crinkles, the cause is in YouTube's re-encode, and the next step is to try the sound at 44.1 kHz or a different bitrate there.
+- Also seen: music is mixed hot against the limiter (half of the frames at or above 0.70, peaks at 1.0). That is not the crinkle, but leaving a little more room in the Stream sound mixer is kinder to YouTube's encoder.
+
+**Clickers and Next/Previous from every page.**
+- Before: Next/Previous moved the list on the page that was open. On Bible, Media, Themes, Control and other pages there was nothing to move, so a clicker or the phone did nothing, and a page could carry on from its first slide instead of from the live one.
+- Now LeurCast remembers the list the live slide came from (the service or presentation on air). Next/Previous from any page moves that list: keyboard, clicker, phone remote, Control API, MIDI and the Audience/Stage window clickers. Animation build steps still play first. Next item (Ctrl+Page Down) works the same way. A page that holds the live slide opens on it, so Next carries on from there. Slides chosen from another page (a Bible verse, for example) still use Back to the service as before.
+- Page Down / Page Up (what clickers send) work over an open menu or dialog, and in a one-line box such as a search field, where they would do nothing anyway. Multi-line text keeps them.
+- A key pressed while the focus is inside a web page shown in a LeurCast window never reached LeurCast. The main process now catches Page Down/Up and the arrow keys there (`src/main/clickerKeys.ts`, `before-input-event`) and passes them on as Next/Previous. It ignores keys with Ctrl, Alt, Shift or Cmd, auto-repeat, and keys LeurCast itself typed into a page in the last 400 ms, so it cannot loop.
+
+**Canva and other web slide shows.**
+- While a web slide show is live (Canva designs, Google Slides, PowerPoint for the web, OneDrive and SharePoint decks, Figma slides, Adobe Express, Pitch, Prezi, Slides.com, Gamma, Beautiful.ai, Speaker Deck, SlideShare, Sway; `isWebPresentationUrl` in `src/shared/liveNav.ts`), Next/Previous send Right/Left to it. This goes to the audience screen, stage screen and stream copies, through the same trusted-key path the phone's "Control the audience screen" uses. Focus never leaves LeurCast and no mouse is needed. The first press shows how to move on (Next item, or pick a slide). Other web pages (YouTube, news sites) keep moving the service as before.
+
+**Checked in the real app** (built app, fresh profile, under xvfb): 28 of 28 checks.
+- A song live, then Bible and Presentations pages: Page Down, Page Up, Right and Left moved the audience one slide each.
+- Phone Next/Previous from the Bible and Songs pages.
+- Page Down with the cursor in the Bible search box, and with the Help menu open.
+- Clicker keys sent the real way (`sendInputEvent`) with the focus inside an embedded page, in the operator's main page (one slide per press, not two) and on the Audience window.
+- Back on the Songs page, Next carried on from the live slide.
+- The stage display showed the same slide.
+- A live Canva slide: Next kept it on air, showed the note once, made no loop and wrote no errors.
+- A local HTTPS slide-show page on the audience screen received → → ← → and showed slide 3.
+- Canva itself cannot load here (no internet to it), so turning real Canva slides was not seen here. Canva's own viewer turns with the arrow keys.
+- A clicker sends keys to the active window. If another program is in front, the keys go there; LeurCast does not take keys from other programs.
+
+**Tests.** `tests/round129.test.ts` covers the sender flag (rtmp/rtmps, not srt), real ffmpeg output (old flags: empty first header; new: complete, same packets), web slide-show recognition, list stepping, clicker key mapping and its loop guard. `tests/round35.test.ts` was updated for the flag. 1673 unit tests pass, plus the e2e suite.
+
 ## Round 128: the stream's sound kept with its video after a PC stall; camera corner buttons in the bottom bar
 
 **What the user sent.** YouTube Studio's own download of a 4-minute stream (the music video again), the log of that stream, and a screenshot of the bottom bar's Camera panel. They noticed a slight delay between picture and sound.

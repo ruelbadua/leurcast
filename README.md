@@ -705,6 +705,29 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 128: the stream's sound kept with its video after a PC stall; camera corner buttons in the bottom bar
+
+**What the user sent.** YouTube Studio's own download of a 4-minute stream (the music video again), the log of that stream, and a screenshot of the bottom bar's Camera panel. They noticed a slight delay between picture and sound.
+
+**The crinkle: not in YouTube's copy (closed).** YouTube's own download has none of it. Its 30 strongest sharp sounds in a minute of music are all in LeurCast's backup recording at the same moment and strength (they are drum hits). Its spectrum has none of the dense thin lines the earlier screen capture had. So the crinkle came from playing YouTube back while capturing the screen on the same PC, not from LeurCast or YouTube.
+
+**The picture: Round 127's fix confirmed.** The music video shows 24 of its 24 pictures in nearly every second (before: 20–24, with gaps). The one dip is at the moment the log shows the PC itself stalled (18:46:00–06: "maxPaintGapMs 186").
+
+**Lip sync: half a second slip after the PC stalled (fixed).**
+- Measured on YouTube's copy against the backup recording, by matching the sound and the picture's motion separately: until the stall, sound and picture kept their places. After it, the sound ran about 0.5 s later than its picture for the rest of the stream. Around the stall, YouTube's copy has about 0.55 s of silent gaps while the picture froze only about 0.23 s.
+- Cause: on the stalled PC, the stream page's sound processing (Chromium's AudioContext, which takes the video's sound) stopped longer than the video itself. Afterwards the video's sound waiting for it was played late instead of being dropped, and nothing pulled it back.
+- Fix: the stream page now watches every playing video and music track (every 250 ms). It compares how far the video's own clock moved with how far the sound processing moved. When the sound has fallen more than 80 ms behind its video for a whole second, the video is re-seated at its own position (a seek to where it is), which makes Chromium restart its sound exactly with its picture. The log then says "Stream sound had fallen N ms behind its video … lined up again". Loops, seeks, pauses, waiting for data, normal clock jitter and slow drift between the two clocks are all left alone (at most once every 5 s).
+- Tests: the watch's decision logic was tested against normal play for 10 minutes, a looping video, 0.1% clock drift, ±20 ms jitter, a whole-page freeze and a 60 ms hiccup (no action), and the user's stall (one correction of 450–600 ms, within 1.5 s). In the real app here, freezing only the page's audio process for 0.6 s (twice) during a stream did not leave a lasting slip on Linux (Chromium recovered by itself), and the watch correctly did nothing. The Windows case itself could not be reproduced here.
+- The steady timing (a flash-and-beep video through real local streams, every flash checked): in 8 runs the sound always came after its picture, 5–80 ms (about 40 ms on average), varying from run to run. The allowance for the page's sound is now 20 ms (it was 0), which takes each picture 20 ms earlier. In 3 new runs the sound came 0–43 ms after its picture (about 25 ms on average), never ahead of it. Sound up to about 125 ms after its picture is not noticed; sound ahead of it is noticed from about 45 ms, so it is deliberately not pushed further.
+- A new log line after the stream starts gives the page's sound timing ("Stream sound timing: output latency N ms, worked on M ms ahead of what is heard"), for comparing with your PC.
+
+**The video pictures: one safety limit.** Round 127 sends a picture the stream clock would otherwise have lost on the next tick. A picture kept that way is now never older than two frames. Choosing between the kept and the newest picture by time was tried and lost 20% of the pictures again under Windows-like timing, so it was not used.
+
+**Camera panel in the bottom bar (new).**
+- Every named camera shows there as soon as it is added in Settings › Camera. The camera chosen in Settings shows too, before it has a name. The Camera button appears as soon as there is a camera.
+- New Position buttons: Top left, Top right, Bottom left, Bottom right, each with a small corner icon. They move the camera's picture in the stream (or the projector, or both, as chosen at the start of the panel) at once. From a layout without a corner picture they switch to Corner. With Slides in corner they move the slides instead.
+- Moving the camera only changes where its box is drawn: the camera stays open, the video keeps playing, and the stream and recording carry on.
+
 ## Round 127: no video pictures lost between the stream page and the encoder; where the YouTube crinkle comes from
 
 **What the user sent.** The backup recording of a whole stream (LeurCast-2026-12-18-2142.mkv, 4 min 53 s, the same music video as the earlier YouTube capture) and the log of that stream, with Round 126's new sound details.

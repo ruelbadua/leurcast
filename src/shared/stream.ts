@@ -560,7 +560,7 @@ export interface Pacer { push(frame: FrameSource): void; start(): void; pause():
  * frames are not piled up in memory: at most three wait in the connection, the rest are sent as the encoder takes them.
  */
 export class FrameClock implements Pacer {
-  private latest: { src: FrameSource; id: number } | null = null
+  private latest: { src: FrameSource; id: number; at?: number } | null = null
   private nextId = 1
   private lastSentId = 0
   private timer: ReturnType<typeof setInterval> | null = null
@@ -610,7 +610,7 @@ export class FrameClock implements Pacer {
     const l = this.latest
     // Round 127: a picture not sent yet is kept for the next tick instead of being replaced (see keepOne).
     if (this.keepOne && l && l.id !== this.lastSentId) this.held = l
-    this.latest = { src: frame, id: this.nextId++ }
+    this.latest = { src: frame, id: this.nextId++, at: this.now() }
   }
   /**
    * Round 127: the page's paints and this clock are two clocks of the same rate that are not in step. Whenever two paints land
@@ -622,7 +622,14 @@ export class FrameClock implements Pacer {
    * at 720p), so a page that paints faster than the stream still loses its in-between pictures, as before.
    */
   keepOne = false
-  private held: { src: FrameSource; id: number } | null = null
+  private held: { src: FrameSource; id: number; at?: number } | null = null
+  /**
+   * Round 128: a kept picture older than this (two frames) gives way to the newest one, so a run of kept pictures can never hold the
+   * stream's picture further behind its sound. Measured in a simulation of the user's timing: sending a kept picture costs on average
+   * one frame (33 ms) of picture delay; choosing between the kept and the newest picture by time instead, or giving way after 1.25
+   * frames, lost 7 to 20% of the pictures again (the stutter fixed in round 127), so the one-frame carry stays.
+   */
+  keepAgeMs = 0 // 0: two frames at the clock's rate
   /** Round 127: pictures sent on the next tick instead of being lost (keepOne). */
   kept = 0
   /** Frames turned into bytes (a picture painted but replaced before its turn never is). */
@@ -662,7 +669,7 @@ export class FrameClock implements Pacer {
     while (owed > 0) {
       if (this.ready && !this.ready()) { this.skipped++; return }
       const h = this.held
-      const e = h && h.id > this.lastSentId ? h : this.latest
+      const e = h && h.id > this.lastSentId && (h.at === undefined || t - h.at <= (this.keepAgeMs || 2 * this.period)) ? h : this.latest
       if (!this.write(this.bytes(e))) { this.skipped++; return }
       if (e.id === this.lastSentId) this.repeats++
       if (h) { if (e === h) this.kept++; this.held = null }

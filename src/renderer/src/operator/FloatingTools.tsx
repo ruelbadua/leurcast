@@ -30,7 +30,7 @@ function useAvailable(): FloatingTool[] {
   const hidden = useUi().hidden
   const viewerOn = useOperator((s) => !!s.settings.viewerChat?.on)
   const cam = useOperator((s) => s.settings.camera)
-  const camOn = cam.deviceId !== '' || sceneUsesCamera(cam.screen) || sceneUsesCamera(cam.stream) || !!(cam.ptz && cam.ptz.mode !== 'off')
+  const camOn = cam.deviceId !== '' || (cam.sources ?? []).length > 0 || sceneUsesCamera(cam.screen) || sceneUsesCamera(cam.stream) || !!(cam.ptz && cam.ptz.mode !== 'off')
   // Phone chat and viewer chat share one Chat button (with a tab for each), shown when either is in use.
   const chatOn = !hidden.includes('chat') || (viewerOn && !hidden.includes('viewerChat'))
   return FLOATING_STRIPS.filter((t) => t !== 'viewerChat' && (t !== 'chat' || chatOn) && (t === 'chat' || !hidden.includes(t)) && (t !== 'camera' || camOn))

@@ -124,6 +124,35 @@ export function withLayout(c: CameraSettings, target: CameraTarget, layout: Came
   }
 }
 
+/**
+ * Round 128: the corner buttons in the bottom bar's Camera panel. The camera's picture moves to that corner at once; a layout
+ * without a corner picture (slides only, camera only, side by side, words on camera) becomes "Camera in a corner". With "Slides in
+ * a corner" the slides' picture moves instead, as that layout's own corner setting does.
+ */
+export function withCorner(c: CameraSettings, target: CameraTarget, corner: Corner): CameraSettings {
+  const move = (s: CameraScene): CameraScene => ({ ...s, corner, layout: s.layout === 'pip' || s.layout === 'slides' ? s.layout : 'pip' })
+  return {
+    ...c,
+    screen: target === 'screen' || target === 'both' ? move(c.screen) : c.screen,
+    stream: target === 'stream' || target === 'both' ? move(c.stream) : c.stream
+  }
+}
+
+/** Round 128: the corner a target shows now, if its layout has one (and, for both, the same one). */
+export function cornerOf(c: CameraSettings, target: CameraTarget): Corner | null {
+  const one = (s: CameraScene): Corner | null => (s.layout === 'pip' || s.layout === 'slides' ? s.corner : null)
+  if (target !== 'both') return one(target === 'screen' ? c.screen : c.stream)
+  const a = one(c.screen), b = one(c.stream)
+  return a === b ? a : null
+}
+
+/** Round 128: the cameras the bottom bar offers: the named ones, plus the camera chosen in Settings when it has no name yet. */
+export function stripCameras(c: CameraSettings): { id: string; name: string; active: boolean }[] {
+  const list = (c.sources ?? []).map((s) => ({ id: s.id, name: s.name, active: s.deviceId === c.deviceId }))
+  if (c.deviceId !== '' && !list.some((x) => x.active)) list.push({ id: '', name: c.deviceLabel || 'Chosen camera', active: true })
+  return list
+}
+
 // ---------- Where everything goes ----------
 export interface Rect { x: number; y: number; w: number; h: number } // percent of the output
 export interface CameraRects {

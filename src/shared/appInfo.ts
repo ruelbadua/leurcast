@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Sound stays with the picture; camera corners in one click',
+    items: [
+      'If your PC stalls for a moment while streaming, the sound of a playing video could end up about half a second behind its picture for the rest of the stream. The stream page now notices this within about a second and lines the sound up with its picture again (the log says when). The sound also now follows its picture about 20 ms more closely.',
+      'The Camera button in the bottom bar now shows every camera as soon as you add it in Settings › Camera, and has Top left, Top right, Bottom left and Bottom right buttons to move the camera at once, without stopping slides, videos, the stream or the recording.',
+      'YouTube\'s own copy of your stream has no crinkle, and its video now shows every picture: the crinkle came from capturing the screen while YouTube played.'
+    ]
+  },
+  {
     title: 'Smoother video in the stream',
     items: [
       'On Windows a video in the stream could miss a few of its pictures each second (small stutters). The stream page and the stream\'s clock both run 30 times a second but not in step, and whenever two pictures arrived between two ticks the first was lost and the next tick repeated a picture. Both now go out, one per tick.',

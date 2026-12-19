@@ -232,6 +232,29 @@ function build(frame){
 function hex(c){var m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c||'');return m?parseInt(m[1],16)+','+parseInt(m[2],16)+','+parseInt(m[3],16):'0,0,0'}
 `
 
+/**
+ * Round 128: keeps the stream's sound with its video. The user's YouTube copy shows that after a short stall of the PC, the video's
+ * sound reached the stream about half a second later than its picture, for the rest of the stream: the page's sound processing
+ * (the AudioContext) had stopped for longer than the video itself, and the video's sound waiting for it was then played late
+ * instead of being dropped. Every 250 ms the page compares how far each playing video (and music track) moved with how far the
+ * sound processing moved. In normal play both move together (the video's sound is what drives it); a video that waits for data
+ * pauses its own clock, which keeps them together too. Only when the sound processing has fallen behind the video by more than
+ * 80 ms for a whole second is the video re-seated where it is: a seek to its own position makes Chromium restart its sound
+ * exactly with its picture. A slow drift between the two clocks is followed (over about a minute) and never acted on.
+ * swStep(state, wallSeconds, soundSeconds, videoSeconds) returns the milliseconds to correct, or 0.
+ */
+export const SOUND_WATCH_JS = `function swStep(s,w,c,m){
+  if(s.w==null||w<s.w){s.w=w;s.c=c;s.m=m;s.lag=0;s.base=0;s.hi=0;s.cool=0;return 0}
+  var dw=w-s.w,dc=c-s.c,dm=m-s.m;s.w=w;s.c=c;s.m=m;
+  if(w<s.cool)return 0;
+  if(Math.abs(dm-dw)>1.5&&Math.abs(dm-dc)>1.5){s.hi=0;return 0}
+  s.lag=Math.max(0,s.lag+dm-dc);
+  s.base+=(s.lag-s.base)*0.004;
+  if(s.lag-s.base>0.08){if(++s.hi>=4){var ms=Math.round((s.lag-s.base)*1000);s.lag=0;s.base=0;s.hi=0;s.cool=w+5;return ms}}
+  else s.hi=0;
+  return 0
+}`
+
 const OUTPUT_JS = `
 (function(){
 var MOTION=${MOTION_JSON};
@@ -384,6 +407,8 @@ function soundOn(){
           n.port.onmessage=function(e){cap.audio(e.data)};
           amix.connect(n);n.connect(actx.destination);aproc=n; // its output is silence: nothing to this computer's speakers
           try{cap.status&&cap.status('The stream takes its sound on the audio thread (audio worklet, '+actx.sampleRate+' Hz, '+Math.round((actx.baseLatency||0)*1000)+' ms)')}catch(x){}
+          // Round 128: how far ahead of what is heard the page's sound is worked on (for the log; the picture follows what is heard).
+          setTimeout(function(){try{var ts=actx.getOutputTimestamp?actx.getOutputTimestamp():null;cap.status&&cap.status('Stream sound timing: output latency '+Math.round((actx.outputLatency||0)*1000)+' ms, worked on '+(ts&&ts.contextTime?Math.round((actx.currentTime-ts.contextTime)*1000):'?')+' ms ahead of what is heard')}catch(x){}},5000);
         }).catch(useProc);
       }catch(e){useProc(e)}
   }
@@ -393,8 +418,28 @@ function soundOn(){
 function tapSound(v){
   try{
     if(!soundOn())return;
-    v.muted=false;v.removeAttribute('muted');actx.createMediaElementSource(v).connect(vgain);
+    v.muted=false;v.removeAttribute('muted');actx.createMediaElementSource(v).connect(vgain);watchSound(v);
   }catch(e){}
+}
+// Round 128: the stream's sound kept with its video (see SOUND_WATCH_JS in pages.ts).
+${SOUND_WATCH_JS}
+var swEls=[],swT=null;
+function watchSound(e){
+  if(swEls.indexOf(e)<0)swEls.push(e);
+  if(swT)return;
+  swT=setInterval(function(){
+    if(!actx)return;
+    var w=performance.now()/1000,c=actx.currentTime;
+    swEls=swEls.filter(function(x){return !!x.getAttribute('src')});
+    swEls.forEach(function(x){
+      if(x.paused||x.seeking||x.readyState<3||x.playbackRate!==1||actx.state!=='running'){x.lcSw={};return}
+      var st=x.lcSw||(x.lcSw={}),ms=swStep(st,w,c,x.currentTime);
+      if(ms>0){
+        try{x.currentTime=x.currentTime}catch(e){}
+        try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream sound had fallen '+ms+' ms behind its video (this computer paused the sound for a moment); lined up again')}catch(e){}
+      }
+    });
+  },250);
 }
 // Background music for the stream, following the player in the room (the audio playlist, or an audio file from the media bar).
 var music={};
@@ -410,7 +455,7 @@ function syncMusic(ss){
       if(m&&(m.id!==t.assetId||m.token!==t.token)){dropMusic(t.key);m=null}
       if(!m){
         var a=new Audio();a.preload='auto';a.src=mediaUrl(t.assetId);
-        var g=actx.createGain();actx.createMediaElementSource(a).connect(g);g.connect(mgain);
+        var g=actx.createGain();actx.createMediaElementSource(a).connect(g);g.connect(mgain);watchSound(a);
         m=music[t.key]={el:a,g:g,id:t.assetId,token:t.token,fading:false};
         var start=t.positionMs/1000;a.addEventListener('loadedmetadata',function(){try{a.currentTime=start}catch(e){}},{once:true});
       }

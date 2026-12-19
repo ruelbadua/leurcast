@@ -95,7 +95,11 @@ export const WORKLET_PIECE = 1024
  * after the picture is what people do not notice (up to about 125 ms; sound ahead is noticed from about 45 ms, ITU-R BT.1359),
  * so nothing more is taken off: with the old processor the sound was 10–65 ms AHEAD.
  */
-export const WORKLET_SOUND_DELAY_MS = 0
+export const WORKLET_SOUND_DELAY_MS = 20
+// Round 128: in 8 more streams measured here (a flash-and-beep video, every flash checked) the sound still always came after its
+// picture: 5–80 ms, about 40 ms on average, and the user noticed a slight delay. Like PAGE_SOUND_DELAY_MS (round 96: the picture
+// was ahead of its sound, and a positive allowance fixed it), 20 ms now takes each picture 20 ms earlier, so it waits for its
+// sound that much more. Round 123's one run with 20 ms (sound 30–68 ms after) lies within the 30 ms that runs differ by.
 /** A new encoder that takes pictures but gives nothing for this long is stuck from the start (round 43). */
 const START_MS = 10_000
 /**

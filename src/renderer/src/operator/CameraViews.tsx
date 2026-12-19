@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, RefreshCw } from 'lucide-react'
 import { DEFAULT_CHROMA, type ChromaKey } from '@shared/chromaKey'
 import type { PtzCommand } from '@shared/ptz'
-import { activeSource, DEFAULT_PTZ, MAX_CAMERA_SOURCES, withSource, type PtzSettings, CAMERA_LAYOUTS, CAMERA_SIZES, CORNER_LABEL, cameraRects, sceneUsesCamera, withLayout, type CameraLayout, type CameraScene, type CameraSettings, type CameraTarget, type Corner } from '@shared/camera'
+import { activeSource, DEFAULT_PTZ, MAX_CAMERA_SOURCES, withSource, type PtzSettings, CAMERA_LAYOUTS, CAMERA_SIZES, CORNER_LABEL, cameraRects, sceneUsesCamera, withLayout, type CameraLayout, type CameraScene, type CameraSettings, type CameraTarget, type Corner, withCorner, cornerOf, stripCameras } from '@shared/camera'
 import { CameraVideo, useCameraStream } from '../components/CameraLayer'
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
 import { btn, field } from './controlUi'
@@ -303,25 +303,38 @@ function CameraSources({ cam, devices, update }: { cam: CameraSettings; devices:
   )
 }
 
+/** Round 128: a small screen with its corner filled. */
+function CornerIcon({ corner }: { corner: Corner }) {
+  return (
+    <svg width="14" height="10" viewBox="0 0 14 10" aria-hidden className="shrink-0">
+      <rect x="0.5" y="0.5" width="13" height="9" rx="1" fill="none" stroke="currentColor" strokeWidth="1" />
+      <rect x={corner[1] === 'l' ? 1.5 : 7.5} y={corner[0] === 't' ? 1.5 : 5} width="5" height="3.5" rx="0.5" fill="currentColor" />
+    </svg>
+  )
+}
+
 /** Quick switching during the service: one click changes what the stream (or the projector) shows. */
 export function CameraStrip() {
   const cam = useOperator((s) => s.settings.camera)
   const save = useOperator((s) => s.saveSetting)
   const [target, setTarget] = useState<CameraTarget>('stream')
-  if (cam.deviceId === '' && !sceneUsesCamera(cam.screen) && !sceneUsesCamera(cam.stream) && !(cam.ptz && cam.ptz.mode !== 'off')) return null
+  const cams = stripCameras(cam)
+  if (cam.deviceId === '' && cams.length === 0 && !sceneUsesCamera(cam.screen) && !sceneUsesCamera(cam.stream) && !(cam.ptz && cam.ptz.mode !== 'off')) return null
   const current = (t: CameraTarget): CameraLayout | null => (t === 'both' ? (cam.screen.layout === cam.stream.layout ? cam.stream.layout : null) : t === 'screen' ? cam.screen.layout : cam.stream.layout)
   const now = current(target)
+  const corner = cornerOf(cam, target)
+  const chip = (on: boolean): string => `rounded-sm border px-2.5 py-1 hover:border-muted ${on ? 'border-live bg-raised text-ink' : 'border-line bg-raised text-muted'}`
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 text-xs" aria-label="Camera">
       <span className="text-muted">Camera on</span>
       <select aria-label="Which output to change" className="rounded-sm border border-line bg-base px-1.5 py-1 text-xs text-ink" value={target} onChange={(e) => setTarget(e.target.value as CameraTarget)}>
         <option value="stream">the stream</option><option value="screen">the projector</option><option value="both">both</option>
       </select>
-      {(cam.sources ?? []).length > 1 && (
+      {cams.length > 0 && (
         <span role="group" aria-label="Which camera" className="flex items-center gap-1 border-r border-line pr-2">
-          {(cam.sources ?? []).map((s) => (
-            <button key={s.id} aria-pressed={activeSource(cam)?.id === s.id} onClick={() => void save('camera', withSource(cam, s.id))}
-              className={`rounded-sm border px-2.5 py-1 hover:border-muted ${activeSource(cam)?.id === s.id ? 'border-live bg-raised text-ink' : 'border-line bg-raised text-muted'}`}>{s.name}</button>
+          {cams.map((s) => (
+            <button key={s.id || 'chosen'} aria-pressed={s.active} disabled={s.id === ''} title={s.id === '' ? 'The camera chosen in Settings › Camera (give it a name there to switch between cameras)' : `Switch to ${s.name}`}
+              onClick={() => { if (s.id) void save('camera', withSource(cam, s.id)) }} className={chip(s.active)}>{s.name}</button>
           ))}
         </span>
       )}
@@ -330,6 +343,16 @@ export function CameraStrip() {
         <button key={l.layout} aria-pressed={now === l.layout} className={`rounded-sm border px-2.5 py-1 hover:border-muted ${now === l.layout ? 'border-preview bg-raised text-ink' : 'border-line bg-raised text-muted'}`}
           onClick={() => void save('camera', withLayout(cam, target, l.layout))}>{l.short}</button>
       ))}
+      <span role="group" aria-label="Camera position" className="flex items-center gap-1 border-l border-line pl-2">
+        <span className="text-muted">Position</span>
+        {(['tl', 'tr', 'bl', 'br'] as Corner[]).map((c) => (
+          <button key={c} aria-pressed={corner === c} aria-label={CORNER_LABEL[c]}
+            title={`${now === 'slides' ? 'Slides' : 'Camera'} in the ${CORNER_LABEL[c].toLowerCase()} corner (changes at once, without stopping the slides, stream or recording)`}
+            onClick={() => void save('camera', withCorner(cam, target, c))} className={`${chip(corner === c)} flex items-center gap-1`}>
+            <CornerIcon corner={c} />{CORNER_LABEL[c]}
+          </button>
+        ))}
+      </span>
     </div>
   )
 }

@@ -129,6 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 128**
+154. ~~The stream's sound about 0.5 s behind its picture after the PC stalled (YouTube Studio download).~~ Done: the stream page watches each playing video and music track against its sound processing and re-seats a video whose sound fell more than 80 ms behind for a second (SOUND_WATCH_JS in pages.ts). Tested on the decision logic and for no false corrections in real streams here; the Windows stall itself could not be reproduced on Linux.
+155. ~~Cameras added in Settings did not show in the bottom bar's Camera panel; no quick way to move the camera's corner.~~ Done: every named camera and the chosen one show at once; Position buttons (Top left, Top right, Bottom left, Bottom right) move it live.
+- Item 152 (the YouTube crinkle): closed. YouTube's own download is clean; the crinkle came from the screen capture on the same PC.
+- Item 153: confirmed on the user's PC (YouTube's copy shows every picture of the 24 fps video).
+- The steady timing: the sound came 5–80 ms after its picture in 8 local streams; with a 20 ms allowance (WORKLET_SOUND_DELAY_MS) it is 0–43 ms after. Open: why it varies by about 30 ms from one stream start to the next.
+
 **Round 127**
 153. ~~Video pictures missing from the stream (a 24 fps video showed 1–5 fewer pictures in many seconds) on Windows.~~ Done: the stream's clock keeps one unsent picture, so two paints between two ticks both reach the stream instead of one being replaced and the next tick repeating (FrameClock.keepOne, the stream drawing process only). Measured with simulated Windows timing (299 of 300 pictures instead of 233); not yet on the user's PC.
 - Item 152 (the YouTube crinkle): the user's recording shows LeurCast's sound is clean (even timestamps, never ran dry or cut) and the clicks in the YouTube capture are not in it, so they are added after LeurCast. Still open until YouTube's own download shows whether YouTube or the screen capture adds them.

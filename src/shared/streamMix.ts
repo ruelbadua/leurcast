@@ -119,15 +119,34 @@ export function audioPlan(o: { device: boolean; page: boolean; micGain: number; 
   // made louder or quieter). It needs ffmpeg 4.4 or newer for "level", so it is left out for an ffmpeg older than 5.1.
   const limit = o.limiter === false ? '' : `,${LIMITER_FILTER}`
   if (o.device && o.page) {
-    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo[mic];[mic][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}${meter}[aout]`, map: '[aout]' }
+    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo[mic];[mic][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2,${DEVICE_CLOCK_FILTER}${limit}${meter}[aout]`, map: '[aout]' }
   }
-  if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo${limit}${meter}[aout]`, map: '[aout]' }
-  // Only LeurCast's sound, or silence: still measured, so a muted mix shows as silent.
-  return { filter: `[1:a]anull${meter}[aout]`, map: '[aout]' }
+  if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}${limit}${meter}[aout]`, map: '[aout]' }
+  // Only LeurCast's sound, or silence: still measured, so a muted mix shows as silent. Round 123: LeurCast's sound alone (a video or
+  // a song in the stream) gets the limiter too. It had none, and the 16-bit hand-over cut every peak over full scale off flat.
+  return { filter: `[1:a]${o.page ? limit.slice(1) || 'anull' : 'anull'}${meter}[aout]`, map: '[aout]' }
 }
 
-/** Round 101: catches peaks over -0.2 dBFS (5 ms look-ahead, 50 ms release); "level" off, so the loudness is left alone. */
-export const LIMITER_FILTER = 'alimiter=limit=0.977:attack=5:release=50:level=0'
+/**
+ * Round 125: the crinkle heard on YouTube but not in the recording. An audio device (DirectShow on Windows) stamps its sound with
+ * the computer's clock as it arrives, not by counting samples, so the encoded sound's timestamps were uneven: measured with a
+ * device-like input, many AAC frames shared a timestamp and others jumped up to 70 ms (each frame is 21.3 ms long). A player of the
+ * recording plays the frames one after another and ignores this; YouTube places each frame at its timestamp, which cut and
+ * overlapped the sound every few frames (about 800 clicks in 20 s of a test tone placed that way). This turns the device's sound
+ * into one even run of samples on the same timeline: timestamps exactly 1024 samples apart. It follows the device's clock against the
+ * computer's by stretching or squeezing by at most 48 samples a second (0.1%, a pitch change nobody hears; real sound cards are off
+ * by well under that), resampling all the time (flags=res) so starting a correction never cuts the sound. Fills or trims only past
+ * 0.1 s, which a working device never reaches.
+ */
+export const DEVICE_CLOCK_FILTER = 'aresample=async=48:flags=res'
+
+/**
+ * Round 101: catches only the peaks (5 ms look-ahead, 50 ms release); "level" off, so the loudness is left alone. Round 123: at
+ * -2 dBFS (0.794) instead of -0.2: AAC decoding overshoots a peak near full scale (the user's recording peaked at +0.7 dB), which
+ * players clip. Measured on the user's own (very loud) music through ffmpeg's AAC at 160 kb/s: limited at -1 dBFS it still
+ * decoded to 1.017 (16 samples over 0.95); at -2 dBFS to 0.898 (none). -2 dBTP is the AES TD1004 advice for codecs under 256 kb/s.
+ */
+export const LIMITER_FILTER = 'alimiter=limit=0.794:attack=5:release=50:level=0'
 
 // Round 95: the meter groups the stream's sound into 1024-sample pieces (21 ms, one AAC frame), not 4800 (100 ms). ffmpeg 7+ lets the
 // picture run at most 100 ms ahead of the sound, so 100 ms pieces made it take the pictures in batches 8–10 times a second, and the

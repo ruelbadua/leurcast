@@ -167,7 +167,7 @@ export function buildFfmpegArgs(cfg: StreamSettings, key: string, platform: Plat
  * that reconnects can start on any keyframe.
  */
 export interface EncoderOptions {
-  /** LeurCast's own sound (the videos it plays) arrives as 48 kHz stereo 16-bit PCM from this local port, mixed with the audio device. */
+  /** LeurCast's own sound (the videos it plays) arrives as 48 kHz stereo 32-bit float PCM (16-bit before Round 123) from this local port, mixed with the audio device. */
   appAudioPort?: number | null
   /** Seconds to add to every timestamp, so a restarted encoder (a new bitrate) carries on the same timeline for the connected senders. */
   tsOffsetSec?: number
@@ -189,7 +189,7 @@ export interface EncoderOptions {
 export function buildEncoderArgs(cfg: StreamSettings, platform: Platform, o: EncoderOptions = {}): string[] {
   const gop = String(cfg.fps * 2)
   const enc = o.encoder ?? concreteEncoder(cfg.encoder)
-  const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
+  const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
   // Sound (round 55): the audio device at its mix level, LeurCast's own sound (already at its levels), or silence; always metered.
   const mix = mixOf(cfg)
   const device = !!cfg.audioDevice
@@ -606,7 +606,25 @@ export class FrameClock implements Pacer {
   ) { this.period = 1000 / fps }
   // Round 94: only the newest picture is kept. Keeping the last 0.4 s of paints, so that frames sent late could show the picture
   // of their own moment, slowed the page's drawing (29 new pictures a second fell to 21 here): each paint holds a 3.7 MB image.
-  push(frame: FrameSource): void { this.latest = { src: frame, id: this.nextId++ } }
+  push(frame: FrameSource): void {
+    const l = this.latest
+    // Round 127: a picture not sent yet is kept for the next tick instead of being replaced (see keepOne).
+    if (this.keepOne && l && l.id !== this.lastSentId) this.held = l
+    this.latest = { src: frame, id: this.nextId++ }
+  }
+  /**
+   * Round 127: the page's paints and this clock are two clocks of the same rate that are not in step. Whenever two paints land
+   * between two ticks, the first was replaced before its turn (a video frame missing from the stream) and the tick after had
+   * nothing new (the frame before repeated). On Windows, whose timers fire in steps of about 16 ms, that happened 7 to 24 times
+   * every 5 s in the user's log, and the user's recording missed 1 to 5 of a 24 fps video's pictures in many seconds. With
+   * keepOne the earlier of the two goes out on this tick and the newer one on the next (which would have repeated), so no
+   * picture is lost to timing; a picture then goes out at most one frame later. Only the newest two are ever kept (3.7 MB more
+   * at 720p), so a page that paints faster than the stream still loses its in-between pictures, as before.
+   */
+  keepOne = false
+  private held: { src: FrameSource; id: number } | null = null
+  /** Round 127: pictures sent on the next tick instead of being lost (keepOne). */
+  kept = 0
   /** Frames turned into bytes (a picture painted but replaced before its turn never is). */
   converted = 0
   private bytes(e: { src: FrameSource }): Uint8Array {
@@ -643,9 +661,11 @@ export class FrameClock implements Pacer {
     if (owed > 1) this.maxLateMs = Math.max(this.maxLateMs, Math.round((owed - 1) * this.period))
     while (owed > 0) {
       if (this.ready && !this.ready()) { this.skipped++; return }
-      const e = this.latest
+      const h = this.held
+      const e = h && h.id > this.lastSentId ? h : this.latest
       if (!this.write(this.bytes(e))) { this.skipped++; return }
       if (e.id === this.lastSentId) this.repeats++
+      if (h) { if (e === h) this.kept++; this.held = null }
       this.lastSentId = e.id
       if (this.count >= this.prefill) this.flowing = true
       this.count++; this.sent++; owed--
@@ -666,7 +686,7 @@ export class FrameClock implements Pacer {
     if (this.timer) this.cancel(this.timer)
     this.timer = null
   }
-  stop(): void { this.pause(); this.latest = null; this.lastSentId = 0 }
+  stop(): void { this.pause(); this.latest = null; this.held = null; this.lastSentId = 0 }
   /** The figures since the last call (for the log), then starts counting afresh. */
   takeStats(): { sent: number; repeats: number; skipped: number; lost: number; resynced: number; maxLateMs: number } {
     const r = { sent: this.sent, repeats: this.repeats, skipped: this.skipped, lost: this.lost, resynced: this.resynced, maxLateMs: this.maxLateMs }

@@ -7,5 +7,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 contextBridge.exposeInMainWorld('cuedeckCapture', {
   audio: (samples: Float32Array): void => {
     if (samples instanceof Float32Array && samples.length > 0 && samples.length <= 48_000) ipcRenderer.send('capture:audio', samples)
-  }
+  },
+  // Round 123: a line for LeurCast's log about the stream's camera (opened, or why it could not be).
+  status: (text: string): void => { if (typeof text === 'string' && text.length > 0) ipcRenderer.send('capture:status', text.slice(0, 400)) }
 })

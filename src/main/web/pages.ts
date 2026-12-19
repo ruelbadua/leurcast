@@ -50,7 +50,7 @@ body.transparent{background:transparent}
 .text{position:absolute;inset:0;display:flex;box-sizing:border-box}
 .box{position:absolute;display:flex;justify-content:center}
 .t{white-space:pre-wrap;overflow-wrap:anywhere;width:100%}
-#slides{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}
+#slides{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;isolation:isolate}
 #cam{position:absolute;display:none;overflow:hidden;background:#000}
 #cam.round{border-radius:1.2vw;box-shadow:0 .6vw 2vw rgba(0,0,0,.55)}
 #fg{position:absolute;inset:0;pointer-events:none}
@@ -120,17 +120,72 @@ function words(t,text,f,rich){
 }
 function va(f){return f.vAlign==='top'?'flex-start':f.vAlign==='bottom'?'flex-end':'center'}
 function animCss(a){return (!a||a.type==='none')?'':'el-'+a.type+' '+a.durationMs+'ms cubic-bezier(.2,.7,.2,1) '+a.delayMs+'ms both'}
+// Round 124: a moving SVG is painted into a canvas at half size, at most 30 times a second (like the audience screen, round 79).
+// Chromium redraws an animated SVG picture in full on every frame; at 1280 × 720 that alone kept the stream page's painter busy and
+// took frames from the camera and the encoder. The picture stays in the page as one invisible pixel, because Chromium only moves an
+// SVG's animation while it is on screen. When the canvas leaves the page (the next slide), the loop stops and the pixel is removed.
+// Full size and cut to fit wherever the loop sits (the .layer>.media rule only reaches a layer's own children, not a design's).
+var FILL='position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover';
+// look: an own design's colour filter, mirror and slow zoom, painted in with the picture (as the audience screen does, round 124).
+function hasLook(k){return !!(k&&(k.filter||k.mirror||k.zoomSec>0))}
+function lookBox(parent,k){if(!hasLook(k))return parent;var f=el('div','position:absolute;inset:0'+(k.filter?';filter:'+k.filter:'')+(k.mirror?';transform:scaleX(-1)':''),parent);return el('div','position:absolute;inset:0'+(k.zoomSec>0?';animation:ml-zoom '+k.zoomSec+'s ease-in-out infinite':''),f)}
+function zoomAt(ms,sec){return sec>0?1+0.07*(1-Math.cos(2*Math.PI*((ms/1000)%sec)/sec)):1}
+function svgLoop(parent,src,onFail,look){
+  if(THUMB||!window.requestAnimationFrame){var p=el('img',FILL,lookBox(parent,look));p.className='media';p.src=src;return p}
+  var c=el('canvas',FILL+';display:block',parent);c.className='media';var g=null;try{g=c.getContext('2d',{alpha:false})}catch(e){}
+  if(!g){parent.removeChild(c);var p2=el('img',FILL,lookBox(parent,look));p2.className='media';p2.src=src;return p2}
+  var img=new Image();img.decoding='async';img.alt='';img.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  var seen=false,last=0,stop=false,born=Date.now(),buf=null,bg=null;
+  function size(){var w=Math.max(64,Math.round((c.clientWidth||W())*(window.devicePixelRatio||1)*0.5)),h=Math.max(36,Math.round((c.clientHeight||H())*(window.devicePixelRatio||1)*0.5));if(c.width!==w||c.height!==h){c.width=w;c.height=h}}
+  function end(){stop=true;buf=null;img.onload=null;img.onerror=null;if(img.parentNode)img.parentNode.removeChild(img)}
+  function tick(now){
+    if(stop)return;
+    if(c.isConnected)seen=true;else if(seen||Date.now()-born>10000){end();return}
+    requestAnimationFrame(tick);
+    if(!seen||now-last<1000/30-2)return;last=now;
+    try{size();var iw=img.naturalWidth||1920,ih=img.naturalHeight||1080,k=Math.max(c.width/iw,c.height/ih),dw=iw*k,dh=ih*k;if(!hasLook(look))g.drawImage(img,(c.width-dw)/2,(c.height-dh)/2,dw,dh);else{var z=zoomAt(now,look.zoomSec),src2=img;
+      // The SVG is drawn at one fixed size, then zoomed: drawn at a new size each frame, the browser kept a new picture of it
+      // every frame (hundreds of MB until cleared).
+      if(look.zoomSec>0){if(!buf){buf=document.createElement('canvas');bg=buf.getContext('2d',{alpha:false})}if(buf.width!==c.width||buf.height!==c.height){buf.width=c.width;buf.height=c.height}bg.drawImage(img,(c.width-dw)/2,(c.height-dh)/2,dw,dh);src2=buf;dw=c.width;dh=c.height}
+      g.save();g.filter=look.filter||'none';g.translate(c.width/2,c.height/2);g.scale(look.mirror?-z:z,z);g.drawImage(src2,-dw/2,-dh/2,dw,dh);g.restore()}}catch(e){end();var p3=el('img',FILL,null);p3.className='media';p3.src=src;if(c.parentNode){var lb=lookBox(c.parentNode,look);c.parentNode.removeChild(c);lb.appendChild(p3)}}
+  }
+  img.onload=function(){if(!stop)requestAnimationFrame(tick)};
+  img.onerror=function(){end();if(onFail){if(c.parentNode)c.parentNode.removeChild(c);onFail()}};
+  document.body.appendChild(img);img.src=src;
+  return c;
+}
+// An imported loop: a picture (GIF, WebP, SVG…) or, when the file is not a picture, a video. The kind comes from the server.
+function fileLoop(parent,id,svgSrc,look){
+  // A design's changed picture only exists for an SVG; anything else is shown as it is (like the audience screen).
+  if(svgSrc)return svgLoop(parent,svgSrc,function(){fileLoop(parent,id,null,look)},look);
+  var mi=el('img',FILL,lookBox(parent,look));mi.className='media';
+  mi.onerror=function(){var v=el('video',FILL,null);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.className='media';v.src=mediaUrl(id);if(mi.parentNode){mi.parentNode.replaceChild(v,mi);var pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(function(){})}};
+  mi.src=mediaUrl(id);return mi;
+}
+// The sign-in part of this page's file links (key= for the stream and OBS, t= for a phone), taken from mediaUrl.
+function credQ(){var u=mediaUrl(0),i=u.indexOf('?');return i<0?'':u.slice(i+1).split('&')[0]}
+function layersInto(parent,l){var r=el('div',l.root,parent);l.layers.forEach(function(c){el('div',c,r)})}
+function motionInto(L,mid,d){
+  var ml=MOTION[mid],ma=/^a-(\\d+)$/.exec(mid);
+  if(ml){layersInto(L,ml);return}
+  if(/^svg-[a-z0-9-]+$/.test(mid)){svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ());return}
+  if(ma){fileLoop(L,ma[1],null);return}
+  // An own design (motion loop editor): the base with its colours and speed, the colour filter, mirror, slow zoom, extra layer.
+  if(!d||d.id!==mid||!d.base)return;
+  var box=el('div','position:absolute;inset:0;overflow:hidden',L),look={filter:d.filter,mirror:d.mirror,zoomSec:d.zoomSec};
+  var b=d.base,dsrc='/motion-design/'+d.id+'.svg?'+credQ()+'&v='+encodeURIComponent(d.v||'');
+  if(b.layers)layersInto(lookBox(box,look),b.layers);
+  else if(b.svg)svgLoop(box,b.changed?dsrc:'/builtin-motion/'+b.svg+'.svg?'+credQ(),null,look);
+  else if(b.asset)fileLoop(box,String(b.asset),b.changed?dsrc:null,look);
+  if(d.over&&d.over.length){var ov=el('div','position:absolute;inset:0',box);d.over.forEach(function(c){el('div',c,ov)})}
+}
 function build(frame){
   var L=el('div',null,null);L.className='layer';
   if(!transparent){
     L.style.background=frame.background;
     if(frame.media&&frame.media.kind==='motion'){
-      var ml=MOTION[frame.media.motion];
-      if(ml){var mr=el('div',ml.root,L);ml.layers.forEach(function(c){el('div',c,mr)})}
-      else{var mid=String(frame.media.motion||''),ma=/^a-(\d+)$/.exec(mid),mi;
-        // Round 44: built-in motion designs and imported loops are files; a GIF or SVG plays in a picture, a video in a video.
-        if(/^svg-[a-z0-9-]+$/.test(mid)){mi=el('img','object-fit:cover',L);mi.src='/builtin-motion/'+mid+'.svg?'+cred;mi.className='media'}
-        else if(ma){mi=el('img','object-fit:cover',L);mi.className='media';mi.onerror=function(){var v=el('video','object-fit:cover',null);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.className='media';v.src=mediaUrl(ma[1]);if(mi.parentNode)mi.parentNode.replaceChild(v,mi)};mi.src=mediaUrl(ma[1])}}
+      // Round 124: one function draws every kind of loop (layered, built-in moving pictures, imported files and own designs).
+      motionInto(L,String(frame.media.motion||''),frame.media.design||null);
       if(frame.media.dim>0)el('div','background:rgba(0,0,0,'+(frame.media.dim/100)+')',L).className='dim';
     } else if(frame.media){
       var m=frame.media, fit=m.fit==='contain'?'contain':'cover', node;
@@ -193,6 +248,9 @@ var transparent=q.get('bg')==='transparent'||mode==='lyrics';
 var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
 if(transparent)document.body.className='transparent';
 var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
+var fgLast=null;
+// Where the room's video is now: its last report plus the time since (while it plays).
+function fgWant(m){if(!m)return 0;var age=m.at?Date.now()-m.at:0;return m.positionMs/1000+(m.playing&&age>0&&age<5000?age/1000:0)}
 var slidesEl=document.getElementById('slides'), camEl=document.getElementById('cam'), camVid=null, camStream=null, camKey='', camState='off', camTimer=null, lastO=null, areaSig='', camCanvas=null, camKeyStop=null, camChroma=null;
 var stage=document.getElementById('stage'), blackEl=document.getElementById('black'), msgs=document.getElementById('msgs'), propsEl=document.getElementById('props'), cap=document.getElementById('cap'), capLine=cap.querySelector('.line');
 var prevTextAnim=null, creditScale=100, altStyle=null, layoutA=null, lastSig='', layer=null, H=function(){return slidesEl.clientHeight||window.innerHeight}, W=function(){return slidesEl.clientWidth||window.innerWidth}, SH=function(){return window.innerHeight};
@@ -254,22 +312,40 @@ function syncMedia(m){
     if(fgId!==m.assetId){fgEl.textContent='';var pi=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);pi.alt='';pi.onerror=function(){pi.style.visibility='hidden'};pi.src=thumbUrl(m.assetId);fgId=m.assetId}
     return;
   }
+  fgLast=m;
   if(!fgVid||fgId!==m.assetId){
     fgEl.textContent='';
     fgVid=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);
     fgVid.muted=true;fgVid.playsInline=true;fgId=m.assetId;fgSeek=m.seekToken;
     fgVid.src=mediaUrl(m.assetId);tapSound(fgVid);
-    var v=fgVid,start=m.positionMs/1000;
-    v.addEventListener('loadedmetadata',function(){try{v.currentTime=start}catch(e){}},{once:true});
+    // Round 123: start where the room's video is NOW (its report plus the time since), not where it was when loading began: the
+    // stream's copy used to start a few hundred ms behind and then had to be sped up to catch up (see below).
+    var v=fgVid;
+    v.addEventListener('loadedmetadata',function(){try{v.currentTime=fgWant(fgLast)}catch(e){}},{once:true});
+    if(window.cuedeckCapture)v.addEventListener('playing',function(){setTimeout(function(){
+      // One quiet correction right after the start (a seek in the first second and a half is not heard as a jump in the song).
+      if(fgVid===v&&fgLast&&fgLast.playing&&!v.paused&&Math.abs(v.currentTime-fgWant(fgLast))>0.12){try{v.currentTime=fgWant(fgLast)}catch(e){}}
+    },700)},{once:true});
   } else if(m.seekToken!==fgSeek){fgSeek=m.seekToken;fgVid.currentTime=m.positionMs/1000}
   fgVid.loop=m.loop;
   if(m.playing){
     // Follow the room's video gently, as a video mixer does: a small difference is evened out by playing a touch faster or
     // slower; only a big one (over 4 s) jumps, and at most every 10 s, so a slower computer never gets stuck seeking.
     if(fgVid.readyState>0){
-      var age=m.at?Date.now()-m.at:0, want=m.positionMs/1000+(age>0&&age<5000&&!fgVid.paused?age/1000:0), d=fgVid.currentTime-want, t=Date.now();
-      if(Math.abs(d)>4&&t-fgSeekAt>10000){fgSeekAt=t;fgVid.currentTime=want;fgVid.playbackRate=1}
-      else fgVid.playbackRate=Math.abs(d)>0.25?(d>0?0.96:1.04):1;
+      var want=fgWant(m), d=fgVid.currentTime-want, t=Date.now();
+      if(window.cuedeckCapture){
+        // Round 123: the stream's own copy carries the sound, so it always plays at exactly normal speed. Playing it 4% faster or
+        // slower to follow the room made Chromium time-stretch the sound (to keep its pitch), which cuts and splices the waveform
+        // many times a second: heard on music as a crinkling, crumpled-paper noise (measured: 106 glitches a minute on a pure tone,
+        // 0 with this). Picture and sound of this copy come from the same video, so they stay together whatever its position;
+        // only a real gap to the room (over 1.5 s, a stalled decoder) is closed, with one jump, at most every 10 s.
+        if(fgVid.playbackRate!==1)fgVid.playbackRate=1;
+        if(Math.abs(d)>1.5&&t-fgSeekAt>10000){fgSeekAt=t;fgVid.currentTime=want}
+      } else {
+        // A browser source in OBS or vMix (no sound): the picture follows gently by playing a touch faster or slower.
+        if(Math.abs(d)>4&&t-fgSeekAt>10000){fgSeekAt=t;fgVid.currentTime=want;fgVid.playbackRate=1}
+        else fgVid.playbackRate=Math.abs(d)>0.25?(d>0?0.96:1.04):1;
+      }
     }
     var p=fgVid.play();if(p&&p.catch)p.catch(function(){});
   } else fgVid.pause();
@@ -280,17 +356,36 @@ var actx=null,amix=null,aproc=null,vgain=null,mgain=null,cgain=null,soundLv={vid
 function soundOn(){
   var cap=window.cuedeckCapture;if(!cap||!cap.audio)return false;
   if(!actx){
-      actx=new AudioContext({sampleRate:48000});amix=actx.createGain();aproc=actx.createScriptProcessor(2048,2,2);
+      actx=new AudioContext({sampleRate:48000});amix=actx.createGain();
       // Round 55: the stream mixer. Video sound and background music each pass their own level on the way in.
       vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;vgain.connect(amix);mgain.connect(amix);
       cgain=actx.createGain();cgain.gain.value=soundLv.camera;cgain.connect(amix); // Round 56: the camera's own microphone
-      amix.connect(aproc);aproc.connect(actx.destination);
-      aproc.onaudioprocess=function(e){
-        var L=e.inputBuffer.getChannelData(0),R=e.inputBuffer.getChannelData(1),n=L.length,out=new Float32Array(n*2);
-        for(var i=0;i<n;i++){out[2*i]=L[i];out[2*i+1]=R[i]}
-        cap.audio(out);
-        e.outputBuffer.getChannelData(0).fill(0);e.outputBuffer.getChannelData(1).fill(0); // nothing to this computer's speakers
+      // Round 123: the sound is taken on the audio thread itself (an AudioWorklet), 1024 samples (21 ms) at a time, and handed over
+      // without waiting for this page's busy main thread. The ScriptProcessor used before ran its code on the main thread (which also
+      // draws every frame of the stream); whenever that thread was still busy, Chromium left a 128-sample piece of the sound out and
+      // kept stale sound from 4096 samples earlier in its place: a click each time (measured: about 21 a minute on a pure tone),
+      // heard on music as crackle. Its 2 x 2048-sample buffering also made the sound 85 ms late, which the stream had to guess.
+      // Only if the worklet cannot start does the old processor take over.
+      var useProc=function(e){
+        if(aproc)return;
+        try{cap.status&&cap.status('The stream takes its sound with the older sound processor ('+((e&&(e.name+': '+e.message))||'no audio worklet')+')')}catch(x){}
+        aproc=actx.createScriptProcessor(2048,2,2);amix.connect(aproc);aproc.connect(actx.destination);
+        aproc.onaudioprocess=function(e){
+          var L=e.inputBuffer.getChannelData(0),R=e.inputBuffer.getChannelData(1),n=L.length,out=new Float32Array(n*2);
+          for(var i=0;i<n;i++){out[2*i]=L[i];out[2*i+1]=R[i]}
+          cap.audio(out);
+          e.outputBuffer.getChannelData(0).fill(0);e.outputBuffer.getChannelData(1).fill(0); // nothing to this computer's speakers
+        };
       };
+      try{
+        actx.audioWorklet.addModule('/output/sound-tap.js').then(function(){
+          if(aproc)return;
+          var n=new AudioWorkletNode(actx,'leurcast-tap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers'});
+          n.port.onmessage=function(e){cap.audio(e.data)};
+          amix.connect(n);n.connect(actx.destination);aproc=n; // its output is silence: nothing to this computer's speakers
+          try{cap.status&&cap.status('The stream takes its sound on the audio thread (audio worklet, '+actx.sampleRate+' Hz, '+Math.round((actx.baseLatency||0)*1000)+' ms)')}catch(x){}
+        }).catch(useProc);
+      }catch(e){useProc(e)}
   }
   if(actx.state==='suspended')actx.resume();
   return true;
@@ -375,6 +470,23 @@ function stopCam(){
   setKeying(false);
   camKey='';camState='off';
 }
+// Round 124: a camera that stays open but stops sending pictures (a USB hiccup, Windows power saving, another program taking it) left
+// the stream showing one frozen picture of the camera, and the stream page painted nothing new for as long as 35 s (the user's log:
+// "painted 0"). Every new camera picture is noted; when none came for 4 s while the camera is shown, it is closed and opened again
+// (at most every 15 s) and the log says so.
+var camLastFrame=0,camReopenAt=0,camWatch=null;
+function watchCamFrames(){
+  if(!camVid)return;
+  if(camVid.requestVideoFrameCallback&&!camVid.__rvfc){camVid.__rvfc=true;var tick=function(){camLastFrame=Date.now();if(camVid)camVid.requestVideoFrameCallback(tick)};camVid.requestVideoFrameCallback(tick)}
+  if(!camWatch)camWatch=setInterval(function(){
+    if(camState!=='ok'||!camStream||!camVid||camEl.style.display==='none'||document.hidden)return;
+    var still=Date.now()-camLastFrame;
+    if(camVid.requestVideoFrameCallback&&still>4000&&Date.now()-camReopenAt>15000){
+      camReopenAt=Date.now();camSay('The camera sent no new picture for '+Math.round(still/1000)+' s; opening it again');
+      stopCam();camKey='';camLastFrame=Date.now();if(lastO)render(lastO);
+    }
+  },1000);
+}
 function retryCam(){
   if(camTimer)return;
   camTimer=setTimeout(function(){camTimer=null;camKey='';if(lastO)render(lastO)},5000);
@@ -386,21 +498,48 @@ function openCam(c){
   stopCam();camKey=key;
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camState='unavailable';return}
   camState='opening';
-  var dev=c.deviceId?{deviceId:{exact:c.deviceId}}:{};
-  var full={width:{ideal:c.width},height:{ideal:c.height},frameRate:{ideal:c.fps}};for(var k in dev)full[k]=dev[k];
   var mine=key;
-  navigator.mediaDevices.getUserMedia({video:full,audio:false})
-   .catch(function(e){if(e&&e.name==='OverconstrainedError')return navigator.mediaDevices.getUserMedia({video:dev,audio:false});throw e})
+  // Round 123: the camera is found by its name. Its saved id was made by LeurCast's own window, and a browser gives every site and
+  // every profile its own ids for the same camera: the stream's page (its own process and profile since Round 90, and another
+  // site, the built-in server) never had a camera with that id, so opening it always failed and the stream and the recording
+  // showed the slides alone, whatever the camera layout. The id is still tried first (a browser source on this same computer).
+  camFind(c).then(function(id){
+   var dev=id?{deviceId:{exact:id}}:{};
+   var full={width:{ideal:c.width},height:{ideal:c.height},frameRate:{ideal:c.fps}};for(var k in dev)full[k]=dev[k];
+   return navigator.mediaDevices.getUserMedia({video:full,audio:false})
+    .catch(function(e){if(e&&e.name==='OverconstrainedError')return navigator.mediaDevices.getUserMedia({video:dev,audio:false});throw e});
+  })
    .then(function(s){
      if(camKey!==mine){s.getTracks().forEach(function(t){t.stop()});return}
      camStream=s;
      if(!camVid){camVid=document.createElement('video');camVid.muted=true;camVid.autoplay=true;camVid.playsInline=true;camVid.style.cssText='width:100%;height:100%;display:block';camEl.appendChild(camVid)}
      camVid.srcObject=s;var p=camVid.play();if(p&&p.catch)p.catch(function(){});
      s.getVideoTracks()[0].onended=function(){stopCam();camState='lost';retryCam();if(lastO)render(lastO)};
-     camState='ok';if(lastO)render(lastO);
+     camLastFrame=Date.now();watchCamFrames();
+     camState='ok';camSay('The stream shows the camera '+(s.getVideoTracks()[0].label||c.deviceLabel||''));if(lastO)render(lastO);
    })
-   .catch(function(){if(camKey===mine){camState='failed';camKey='';retryCam()}});
+   .catch(function(e){if(camKey===mine){camState='failed';camKey='';camSay('The stream could not open the camera '+(c.deviceLabel||'')+': '+((e&&(e.name+' '+(e.message||'')))||'unknown')+' (the slides fill the picture; trying again in 5 s)');retryCam()}});
 }
+// The camera's id here: the saved one if this page knows it, else the camera with the saved name. Names carry a USB id in brackets
+// on Windows ("HD Webcam (0c45:6713)"), which are compared too; without a match, the computer's first camera is used only when no
+// camera was chosen at all.
+function camFind(c){
+  if(!navigator.mediaDevices.enumerateDevices)return Promise.resolve(c.deviceId||'');
+  return navigator.mediaDevices.enumerateDevices().then(function(list){
+    var cams=list.filter(function(d){return d.kind==='videoinput'});
+    var norm=function(x){return String(x||'').toLowerCase().replace(/\\s+/g,' ').trim()};
+    var base=function(x){return norm(x).replace(/\\s*\\([0-9a-f]{4}:[0-9a-f]{4}\\)$/,'')};
+    var hit=cams.filter(function(d){return c.deviceId&&d.deviceId===c.deviceId})[0]
+      ||cams.filter(function(d){return c.deviceLabel&&norm(d.label)===norm(c.deviceLabel)})[0]
+      ||cams.filter(function(d){return c.deviceLabel&&d.label&&base(d.label)===base(c.deviceLabel)})[0];
+    if(hit)return hit.deviceId;
+    if(c.deviceLabel&&cams.some(function(d){return d.label}))camSay('No camera named '+c.deviceLabel+' here; cameras found: '+cams.map(function(d){return d.label||'(unnamed)'}).join(', '));
+    return c.deviceId||'';
+  },function(){return c.deviceId||''});
+}
+// Round 123: what happened to the stream's camera goes to LeurCast's log (only in LeurCast's own stream window).
+var camSaid='';
+function camSay(t){if(t===camSaid)return;camSaid=t;var b=window.cuedeckCapture;if(b&&b.status)try{b.status(String(t).slice(0,400))}catch(e){}}
 // Green screen: the camera is drawn through the keyer onto a canvas, and the video itself is hidden.
 function setKeying(on){
   if(on&&camVid&&!camKeyStop){
@@ -422,10 +561,13 @@ function applyCamera(o){
   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
   var z=(mode==='frame'&&o.zoom&&o.zoom.scale>1)?o.zoom:null; // live zoom magnifies only the slides, not the messages or the camera
   slidesEl.style.cssText='position:absolute;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)?'visible':'hidden')+(z?';transform:scale('+z.scale+');transform-origin:'+z.x+'% '+z.y+'%':'')+';transition:transform 150ms ease-out';
-  // Slides in a corner over the camera: the camera goes behind them, and the small slides get rounded corners and a shadow.
+  // Round 123: a video from the media bar takes the slides' place in the camera layout (same area, shown when they are), instead of
+  // covering everything: with "camera in a corner" the stream and the recording showed the video alone, without the camera.
+  fgEl.style.cssText='position:absolute;pointer-events:none;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)?'visible':'hidden');
+  // Slides in a corner over the camera: the camera goes behind them (and the video), and the small slides get rounded corners and a shadow.
   var onTop=!!(r&&r.slidesOnTop);
-  if(onTop&&camEl.nextSibling===null&&slidesEl.nextSibling===camEl)slidesEl.parentNode.insertBefore(camEl,slidesEl);
-  if(!onTop&&slidesEl.nextSibling!==camEl&&camEl.nextSibling===slidesEl)slidesEl.parentNode.insertBefore(slidesEl,camEl);
+  var order=onTop?[camEl,slidesEl,fgEl]:[slidesEl,fgEl,camEl], st=slidesEl.parentNode;
+  if(st.firstChild!==order[0]||order[0].nextSibling!==order[1]||order[1].nextSibling!==order[2])order.forEach(function(e){st.appendChild(e)});
   if(onTop)slidesEl.style.cssText+=';border-radius:'+Math.round(window.innerWidth*0.008)+'px;box-shadow:0 8px 30px rgba(0,0,0,.55)';
   if(r&&r.camera){
     var cr=r.camera;
@@ -445,7 +587,7 @@ var fontSig='';
 function loadFonts(list){
   var sig=JSON.stringify(list||[]);if(sig===fontSig||!window.FontFace||!document.fonts)return;fontSig=sig;
   (list||[]).forEach(function(f){
-    if(!/^[a-z0-9-]{1,80}\.(woff2|woff|ttf|otf)$/.test(f.file))return;
+    if(!/^[a-z0-9-]{1,80}\\.(woff2|woff|ttf|otf)$/.test(f.file))return;
     try{var ff=new FontFace(f.family,'url(/fonts/'+f.file+'?'+cred+')',{weight:String(f.weight),style:f.style,unicodeRange:f.range||'U+0-10FFFF'});document.fonts.add(ff);ff.load().then(function(){lastSig='';if(lastO)render(lastO)}).catch(function(){})}catch(e){}
   });
 }
@@ -453,6 +595,7 @@ function render(o){
   lastO=o;
   loadFonts(o.fonts);
   creditScale=o.creditScale||100;altStyle=o.altStyle||null;layoutA=o.layout||null;
+  if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;
   var sig=JSON.stringify([o.frame,o.transition.type,o.transition.ms,o.transition.cut,creditScale,altStyle,layoutA]);
   if(mode==='lyrics'){ setCaption(o.lyrics||'',plate,pos,size); return; }
   syncMedia(o.media);
@@ -525,9 +668,22 @@ var rsT=null;window.addEventListener('resize',function(){clearTimeout(rsT);rsT=s
 connect();
 })();`
 
+/**
+ * Round 123: the stream's sound tap, run on the audio thread (an AudioWorklet), served as /output/sound-tap.js: the page's security
+ * rules let scripts run only with the page's nonce, which a worklet cannot carry, so exactly this one file is allowed besides.
+ * Stereo, interleaved, 1024 samples per message (the buffer is handed over, not copied). A missing input (nothing playing) is
+ * sent as silence, so the stream's sound never has holes.
+ */
+export const SOUND_TAP_JS = `class T extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}
+process(ins){var i=ins[0],L=i&&i[0],R=i&&(i[1]||i[0]),k=L?L.length:128,b=this.b,n=this.n;
+for(var j=0;j<k;j++){b[n++]=L?L[j]:0;b[n++]=R?R[j]:0;if(n===2048){this.port.postMessage(b,[b.buffer]);b=this.b=new Float32Array(2048);n=0}}
+this.n=n;return true}}
+registerProcessor('leurcast-tap',T)
+`
+
 export function outputPage(nonce: string): string {
   return `${HEAD('LeurCast output', nonce, OUTPUT_CSS)}<body>
-<div id="stage"><div id="slides"></div><div id="cam"></div></div><div id="fg"></div><div id="props"></div><div id="msgs"></div>
+<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="props"></div><div id="msgs"></div>
 <div id="cap"><div class="line"></div></div><div id="black"></div>
 <script nonce="${nonce}">${OUTPUT_JS}</script></body></html>`
 }

@@ -28,7 +28,7 @@ function simulate(drift: number, seconds = 60) {
     }
     if (now >= nextPull) {
       const b = pump.pull()
-      for (let i = 0; i + 1 < b.length; i += 4) { const s = b.readInt16LE(i); if (Math.abs(s - last) > 2500) clicks++; last = s }
+      for (let i = 0; i + 3 < b.length; i += 8) { const s = b.readFloatLE(i); if (Math.abs(s - last) > 2500 / 32767) clicks++; last = s }
       maxBuffered = Math.max(maxBuffered, pump.bufferedMs)
       nextPull = now + 20 + Math.floor(rnd() * 16) - 8
     }
@@ -46,7 +46,7 @@ describe('round 101: clean stream sound (no crackle)', () => {
   })
   it('the mix gets a peak limiter (it can be turned off), and the meter reads after it', () => {
     const p = audioPlan({ device: true, page: true, micGain: 1, limiter: true })
-    expect(p.filter).toContain(`volume=2,${LIMITER_FILTER}`)
+    expect(p.filter).toContain(`volume=2,aresample=async=48:flags=res,${LIMITER_FILTER}`) // Round 125: even device timestamps first
     expect(audioPlan({ device: true, page: true, micGain: 1, limiter: false }).filter).not.toContain('alimiter')
     expect(audioPlan({ device: true, page: false, micGain: 1, limiter: true }).filter).toContain('alimiter')
   })

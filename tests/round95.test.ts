@@ -52,7 +52,7 @@ describe('round 95: smooth stream with ffmpeg 7+ and live sound (user log: repea
   })
   it('the stream’s sound goes to the encoder in 21 ms pieces (one AAC frame), not 100 ms', () => {
     const p = audioPlan({ device: true, page: true, micGain: 1 })
-    expect(p.filter).toMatch(/volume=2,(alimiter=[^,]+,)?asetnsamples=n=1024:p=0,astats=/) // round 101: a peak limiter may sit before the meter
+    expect(p.filter).toMatch(/volume=2,(aresample=[^,]+,)?(alimiter=[^,]+,)?asetnsamples=n=1024:p=0,astats=/) // round 101: a peak limiter may sit before the meter
     expect(p.filter).not.toContain('4800')
   })
 })

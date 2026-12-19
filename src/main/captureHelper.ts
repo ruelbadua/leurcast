@@ -71,6 +71,7 @@ export function runCaptureHelper(o: CaptureOptions): void {
       const s = sock
       return !!s && !s.destroyed && s.writableLength < frameBytes * DEPTH
     })
+    pacer.keepOne = true // Round 127: two paints between two ticks both reach the stream (see FrameClock.keepOne)
     const video = createServer((s) => {
       sock?.destroy()
       sock = s
@@ -96,15 +97,15 @@ export function runCaptureHelper(o: CaptureOptions): void {
         lastPaint = t
         painted++; pacer.push(f)
       }
-      capture = startOffscreenCapture(url, o.width, o.height, o.fps, onPicture, o.sound ? (a) => send('A', new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) : undefined, onPicture)
+      capture = startOffscreenCapture(url, o.width, o.height, o.fps, onPicture, o.sound ? (a) => send('A', new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) : undefined, onPicture, (t) => send('C', Buffer.from(t, 'utf8')))
       pacer.start()
       counter = setInterval(() => send('F', Buffer.concat([u32(painted), u32(pacer.sent + pacer.skipped)])), 500)
-      let before = { painted: 0, sent: 0, repeats: 0, skipped: 0, lost: 0, resynced: 0, converted: 0 }
+      let before = { painted: 0, sent: 0, repeats: 0, skipped: 0, lost: 0, resynced: 0, converted: 0, kept: 0 }
       stats = setInterval(() => {
         const st = pacer.takeStats()
-        const now = { painted, sent: st.sent, repeats: st.repeats, skipped: st.skipped, lost: st.lost, resynced: st.resynced, converted: pacer.converted }
+        const now = { painted, sent: st.sent, repeats: st.repeats, skipped: st.skipped, lost: st.lost, resynced: st.resynced, converted: pacer.converted, kept: pacer.kept }
         const d = (k: keyof typeof now) => now[k] - before[k]
-        send('S', Buffer.from(JSON.stringify({ painted: d('painted'), sent: d('sent'), repeats: d('repeats'), waits: d('skipped'), lost: d('lost'), resynced: d('resynced'), converted: d('converted'), maxLateMs: st.maxLateMs, maxPaintGapMs: Math.round(paintGapMs) }), 'utf8'))
+        send('S', Buffer.from(JSON.stringify({ painted: d('painted'), sent: d('sent'), repeats: d('repeats'), waits: d('skipped'), lost: d('lost'), resynced: d('resynced'), converted: d('converted'), kept: d('kept'), maxLateMs: st.maxLateMs, maxPaintGapMs: Math.round(paintGapMs) }), 'utf8'))
         before = now; paintGapMs = 0
       }, 5000)
       // Until the page paints, the encoder gets black, so the stream can start.

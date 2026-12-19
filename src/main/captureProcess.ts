@@ -33,6 +33,8 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       if (type === 'R' && body.length === 2) ev.ready(`tcp://127.0.0.1:${body.readUInt16LE(0)}`)
       else if (type === 'F' && body.length === 8) ev.frames(body.readUInt32LE(0), body.readUInt32LE(4))
       else if (type === 'A' && ev.audio) { const f = floats(body); if (f) ev.audio(f) }
+      // Round 123: notes from the stream page (its camera opened or why not; which sound tap it uses), word for word.
+      else if (type === 'C' && body.length <= 1200) log?.(body.toString('utf8').replace(/[\u0000-\u001f]/g, ' ').slice(0, 400))
       else if (type === 'S' && body.length < 1000) {
         // Round 92: the drawing process's figures for the last 5 s (pictures painted, frames sent, repeats, waits for the encoder).
         try { const st = JSON.parse(body.toString('utf8')) as Record<string, number>; log?.(`Stream drawing, last 5 s: ${Object.entries(st).map(([k, v]) => `${k} ${Number(v)}`).join(', ')}`) } catch { /* not ours */ }
@@ -50,7 +52,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
     // A packaged LeurCast is started again as it is; `electron .` (development, tests) needs the app folder first.
     const args = [...(app.isPackaged ? [] : [app.getAppPath()]), captureArg({ port, token, width, height, fps, sound })]
     // Switches LeurCast itself was started with apply to the drawing process too (development and tests).
-    for (const sw of ['--no-sandbox', '--ignore-certificate-errors']) if (process.argv.includes(sw)) args.push(sw)
+    for (const sw of ['--no-sandbox', '--ignore-certificate-errors', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']) if (process.argv.includes(sw)) args.push(sw)
     try {
       const env = { ...process.env }
       delete env.ELECTRON_RUN_AS_NODE

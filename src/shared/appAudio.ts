@@ -14,13 +14,29 @@
  *  - when it really does run dry (the page stopped sending: a video ended or was paused) it fades out over 5 ms instead of
  *    cutting, and fades in again when sound returns;
  *  - if far too much piles up (the computer froze for a moment) the old part is dropped with a 5 ms crossfade, not a cut.
+ *
+ * Round 123 (user: "crumpling or crinkling-paper-like sound", "audio does not match the video"):
+ *  - the sound goes to ffmpeg as 32-bit float (f32le), not 16-bit. 16-bit needed every sample cut off at full scale here, so a loud
+ *    song (most are mastered right up to full scale) plus the mixer's level was flat-topped: hard clipping, heard as harsh
+ *    distortion. Now nothing is cut here; ffmpeg's limiter brings only the peaks down, smoothly, to -2 dBFS (streamMix.ts).
+ *  - its clock is the monotonic one (performance.now), so a change of the computer's time (an internet time update) cannot make
+ *    it send a burst or a gap; the wall-clock start is still given for lining up the picture (startedAt).
+ *  - a pump left over from an earlier stream used to be asked for all the sound "due" since that stream (hours of it, in one
+ *    piece: "RangeError: Array buffer allocation failed" in the user's log). At most MAX_DUE_MS is made at once now; more than that
+ *    means the computer was asleep or frozen, and the rest is counted as sent.
  */
 export const APP_AUDIO_RATE = 48_000
 const TARGET_MS = 200 // sound kept waiting: bridges a hold-up of about a fifth of a second (a busy computer) without a gap
 const MAX_MS = 600 // more than this waiting: drop down to TARGET_MS (only after the computer froze for a moment)
-const START_MS = 120 // after running dry, wait for this much before playing again
+// After running dry, wait for this much before playing again. Round 123: the full TARGET_MS (it was 120 ms): starting short meant
+// the next 15–20 s were spent playing 0.5% slow to fill up, and the sound drifted 50–70 ms behind the picture meanwhile.
+const START_MS = TARGET_MS
 const FADE = 240 // 5 ms at 48 kHz: fades and crossfades, too short to hear as a fade, long enough to never click
 const MAX_ADJ = 0.005 // the largest speed correction (0.5%)
+const MAX_DUE_MS = 1000 // the most sound made in one call (see above)
+const LIMIT = 8 // only a broken value (Infinity) is cut; real sound over full scale is left to ffmpeg's limiter (+18 dB of room)
+/** Bytes per stereo frame of the pump's output (two 32-bit floats). */
+export const PUMP_FRAME_BYTES = 8
 
 export class PcmPump {
   private q = new Float32Array(APP_AUDIO_RATE * 2) // interleaved stereo, frames [0, len)
@@ -40,7 +56,9 @@ export class PcmPump {
   underruns = 0
   drops = 0
 
-  constructor(private now: () => number = Date.now) {}
+  private wall0 = -1
+  /** `now`: a monotonic clock in ms. `wall`: the wall clock, only for startedAt (the picture is lined up in wall-clock time). */
+  constructor(private now: () => number = () => performance.now(), private wall: () => number = Date.now) {}
 
   private get queued(): number { return Math.max(0, this.len - this.pos) }
 
@@ -57,7 +75,7 @@ export class PcmPump {
       const bigger = new Float32Array(Math.max(this.q.length * 2, (this.len + n) * 2))
       bigger.set(this.q.subarray(0, this.len * 2)); this.q = bigger
     }
-    for (let i = 0; i < n * 2; i++) { const v = samples[i]; this.q[this.len * 2 + i] = v > 1 ? 1 : v < -1 ? -1 : (v || 0) }
+    for (let i = 0; i < n * 2; i++) { const v = samples[i]; this.q[this.len * 2 + i] = v > LIMIT ? LIMIT : v < -LIMIT ? -LIMIT : (v || 0) }
     this.len += n
     const max = (APP_AUDIO_RATE * MAX_MS) / 1000
     if (this.queued > max) {
@@ -69,17 +87,30 @@ export class PcmPump {
   }
 
   get bufferedMs(): number { return (this.queued * 1000) / APP_AUDIO_RATE }
+  private lowMs = Infinity
+  private highMs = 0
+  /**
+   * Round 126: for the log (Stream health): how much sound waited (lowest and highest since the last call), the speed correction
+   * now, and the times it ran dry or dropped sound in all. A cut in the stream's sound made here shows as "ran dry" or "dropped".
+   */
+  stats(): { lowMs: number; highMs: number; speed: number; underruns: number; drops: number } {
+    const r = { lowMs: Number.isFinite(this.lowMs) ? Math.round(this.lowMs) : Math.round(this.bufferedMs), highMs: Math.round(Math.max(this.highMs, this.bufferedMs)), speed: this.rate, underruns: this.underruns, drops: this.drops }
+    this.lowMs = Infinity; this.highMs = 0
+    return r
+  }
   /** Round 96: the wall-clock moment the first sample went out (the start of the sound's timeline in the stream), or -1. */
-  get startedAt(): number { return this.t0 }
+  get startedAt(): number { return this.wall0 }
 
-  /** The sound due since the last call (by the wall clock), as 16-bit little-endian stereo. */
+  /** The sound due since the last call (by the clock), as 32-bit float little-endian stereo (f32le). */
   pull(): Buffer {
     const t = this.now()
-    if (this.t0 < 0) this.t0 = t
-    const due = Math.floor(((t - this.t0) * APP_AUDIO_RATE) / 1000) - this.sent
+    if (this.t0 < 0) { this.t0 = t; this.wall0 = this.wall() }
+    let due = Math.floor(((t - this.t0) * APP_AUDIO_RATE) / 1000) - this.sent
     if (due <= 0) return Buffer.alloc(0)
+    const most = (APP_AUDIO_RATE * MAX_DUE_MS) / 1000
+    if (due > most) { this.sent += due - most; due = most }
     this.sent += due
-    const out = Buffer.alloc(due * 4)
+    const out = Buffer.alloc(due * PUMP_FRAME_BYTES)
     if (!this.playing && this.queued >= (APP_AUDIO_RATE * START_MS) / 1000) {
       // Sound (again): start from silence with a fade-in, about TARGET_MS behind the newest sound.
       this.playing = true
@@ -93,6 +124,7 @@ export class PcmPump {
       const want = 1 + Math.max(-MAX_ADJ, Math.min(MAX_ADJ, err * 0.02))
       this.rate += (want - this.rate) * 0.05
     }
+    if (this.playing) { const b = this.bufferedMs; if (b < this.lowMs) this.lowMs = b; if (b > this.highMs) this.highMs = b }
     for (let i = 0; i < due; i++) {
       let l = 0
       let r = 0
@@ -109,11 +141,10 @@ export class PcmPump {
         if (this.fadeOut > 0) { const g = this.fadeOut / FADE; l = this.holdL * g; r = this.holdR * g; this.fadeOut-- }
       }
       this.lastL = l; this.lastR = r
-      out.writeInt16LE(toInt16(l), i * 4)
-      out.writeInt16LE(toInt16(r), i * 4 + 2)
+      out.writeFloatLE(l, i * 8)
+      out.writeFloatLE(r, i * 8 + 4)
     }
     return out
   }
 }
 
-const toInt16 = (v: number): number => { const c = v > 1 ? 1 : v < -1 ? -1 : v; return Math.round(c < 0 ? c * 0x8000 : c * 0x7fff) }

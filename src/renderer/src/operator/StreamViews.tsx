@@ -146,7 +146,7 @@ function RecordCard() {
       <label className="flex items-start gap-2 text-sm" data-stream-backup>
         <input type="checkbox" className="mt-1" checked={rec.withStream === true} onChange={async (e) => { const want = e.target.checked; if (want && !(await requireFeature('streamBackup'))) return; update({ withStream: want }) }} />
         <span><span className="inline-flex items-center text-ink">Record a backup whenever the stream is on<ProMark tier="studio" /></span><br />
-          <span className="text-xs text-muted">If the stream service loses part of the service, you still have the whole thing on this computer. It starts with the stream and stops when the stream ends; a recording you started yourself is left alone.{rec.withStream && !backupAllowed ? ' Your plan does not include this, so it will not start.' : ''}</span></span>
+          <span className="text-xs text-muted">If the stream service loses part of the service, you still have the whole thing on this computer. It starts with the stream and stops when the stream ends; a recording you started yourself is left alone. It saves exactly what the stream sends (the stream's picture size and quality), so it adds almost no work for the computer.{rec.withStream && !backupAllowed ? ' Your plan does not include this, so it will not start.' : ''}</span></span>
       </label>
     </section>
   )

@@ -13,9 +13,9 @@ check against minimal React/Electron type stubs.
 The React/Electron code has not been compiled yet: expect a few typecheck errors on first run and send them back.
 
 ## Run it (Windows)
-Requirements: Node.js 20 or newer. The included `.npmrc` makes `npm install` download a prebuilt
-Electron binary of better-sqlite3, so Visual Studio Build Tools are not needed.
-If you hit a native-module error, delete `node_modules` and run `npm install` again.
+Requirements: Node.js 22.12 or newer (the version in `.nvmrc` is the one CI uses). There are no native
+modules to compile (the library uses the SQLite built into Electron), so Visual Studio Build Tools are not needed.
+If an install goes wrong, delete `node_modules` and run `npm install` again.
 
     npm install
     npm test          # unit + database tests (uses Node's built-in node:sqlite, Node 22.13+)
@@ -704,6 +704,406 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 **Review**: `docs/REVIEW-ROUND-37.md` lists the duplicated controls, colliding names and crowded areas, with a suggested order of improvements.
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+
+## Round 127: no video pictures lost between the stream page and the encoder; where the YouTube crinkle comes from
+
+**What the user sent.** The backup recording of a whole stream (LeurCast-2026-12-18-2142.mkv, 4 min 53 s, the same music video as the earlier YouTube capture) and the log of that stream, with Round 126's new sound details.
+
+**The sound: clean as it leaves LeurCast.**
+- The log: "LeurCast sound: waiting 157–237 ms, speed 99.91–100.06%, ran dry 0, dropped 0" on every line. The stream's own sound never ran short and was never cut.
+- The recording carries exactly the bytes that went to YouTube. Its sound timestamps are perfectly even (13,747 AAC frames, none off the 1024-sample step, at most 0.3 ms from an even timeline).
+- The same music, lined up between the recording and the earlier YouTube capture (it matches 53.1 s later in the recording): the strongest clicks in the YouTube capture are not in the recording at the same moment where the two line up well (for example 12.7 times the usual level in the capture, 3.3 in the recording, on an ordinary passage). The capture also has about 8 times as many sharp bursts above its top frequency (627 a minute against 74).
+- Conclusion: the crinkle is added after the stream leaves LeurCast: in YouTube's own processing, or in playing the YouTube video back and capturing the screen on the same PC. Only YouTube's own download (YouTube Studio, Download) can tell those two apart; a screen capture cannot.
+
+**The picture: video pictures lost on Windows (fixed).**
+- The recording plays the 24 fps music video with 22–24 of its pictures each second, but in many seconds 1–5 are missing, which shows as small stutters. The YouTube capture showed the same.
+- Root cause: the stream page paints 30 times a second, and the stream's 30 fps clock takes the newest painted picture. The two are not in step. On Windows, whose timers fire in steps of about 16 ms, two paints often land between two ticks: the first was replaced before its turn (lost), and the following tick had nothing new (the picture repeated). The user's log shows this as "repeats 7–24" every 5 s while the page painted exactly 150 pictures in 5 s.
+- Fix: the clock now keeps one picture that was not sent yet. When two paints land between two ticks, the earlier one goes out on this tick and the newer one on the next tick (which would otherwise have repeated a picture). Only the newest two pictures are kept (3.7 MB more at 720p), and only the stream's drawing process uses this; the recording of the screens and every other use of the clock are unchanged.
+- Measured: with Windows-like timing (paints jittering ±12 ms around the tick, the timer in 15.6 ms steps), 299 of 300 pictures reached the stream instead of 233, with 1 repeat instead of 67, and no added delay (54 ms at most, as before). In the real app here, the lip sync test (a flash and a beep every 2 s) measured −2 ms (old version −53 ms, both one run each). This computer's timers are fine-grained, so its runs never had a collision either way ("repeats 0" with both versions) and cannot show the gain; the user's Windows PC can.
+- The log line "Stream drawing" now also has "kept": how many pictures were saved this way in 5 s.
+
+**Also in the log.** Several "Failed to execute 'removeChild'" errors in the operator window at 13:25, before this stream, from the development build (npm run dev). They are not related to streaming. What the user did at that moment is not known, so they are noted and not changed.
+
+Checked: type check, 1656 unit tests, build, 8 app tests, and real-app streams with recording (tone and lip sync videos).
+
+## Round 126: finding the YouTube crinkle (log details, no change in behaviour)
+
+**What the user found.** The crinkle on YouTube was still there after Round 125, and the YouTube video also looked uneven at times. The user sent a new log and a screen capture of the YouTube playback.
+
+**Why Round 125 did not help here.** The log says "The stream has been silent for a while" during the slides and "Sound is reaching the stream again" when the music video starts. No audio device (sound desk) is set for the stream, so the stream's sound is LeurCast's own (the music video playing in the stream page). Round 125 changed only the device sound path, so it had no effect on this setup. LeurCast's own sound path already numbers its sound by counting samples, so its timestamps are even.
+
+**What was checked here.**
+- The user's set-up was reproduced: a video playing with sound from the media bar, the camera over it, stream and recording together, 60 s. A 1 kHz test tone was used in the video so that every cut can be counted. Result: 0 clicks in the stream received over RTMP and 0 in the recording, both idle and with three processor cores kept busy.
+- The user's capture of YouTube: the music has many thin, irregular broadband clicks, sometimes two about 30 ms apart. There are no silent gaps, so these are cuts in the waveform rather than missing sound. In some seconds the picture has the clean 24 fps pattern of the music video, in others only 20–22 new pictures; there is a 15-frame freeze near the end. A screen recording made on the same computer while YouTube plays can add its own stutter and crackle, so this capture cannot tell apart what YouTube received and what the capture added.
+
+**Not yet found.** The cause did not show on this Linux computer. What remains possible on the user's Windows PC: the stream page's video player running short of time under load (Quick Sync, a 5 MP camera, several windows), sound arriving from the stream page in bursts so the handover buffer runs dry or overflows, or the picture being lined up again with the sound too often.
+
+**What changed (logging only).** The "Stream health" line every 30 s now ends with LeurCast's own sound: how much sound waited in the handover buffer (lowest–highest since the last line), the speed correction, how many times it ran dry or had to drop sound, and how many times the picture was lined up again with the sound. The line that says the stream takes its sound on the audio thread now also gives the sound's sample rate and the output latency. Example from a 60 s run here: "LeurCast sound: waiting 130–221 ms, speed 99.98%, ran dry 0, dropped 0; picture lined up again 7 times." Nothing in how the sound or picture is handled was changed.
+
+**Next step.** The backup recording of the same stream (it carries the same bytes as YouTube), YouTube's own download from YouTube Studio instead of a screen capture, and a log from this version.
+
+Checked: type check, 1652 unit tests, build, 8 app tests, and a 60 s real-app stream with recording showing the new line.
+
+## Round 125: no more crinkle in the sound on YouTube
+
+**What the user found.** After Round 124 the recording sounded clean, but the same stream on YouTube had a recurring crinkle, like crumpled paper. The log showed nothing wrong (no lost frames, encoder speed 1.0x, nothing skipped for the network).
+
+**Why the recording was clean but YouTube was not.** The backup recording and the YouTube sender copy exactly the same encoded sound (`-c copy` from the same MPEG-TS). So the sound itself was not damaged. What differed was how it was played back:
+- A player of the recording plays the AAC frames one after another.
+- YouTube re-encodes the stream and places each frame at its **timestamp**.
+
+**Root cause.** An audio device (DirectShow on Windows, PulseAudio here) stamps each piece of sound with the computer's clock as it arrives, not by counting samples. Those stamps reached the encoder as they were, so the AAC frames' timestamps were uneven, although each frame is exactly 1024 samples (21.3 ms). Placed by timestamp, frames overlap or leave gaps: a cut in the waveform each time, heard as crinkling. Earlier tests here used LeurCast's own sound only, whose timestamps count samples, so this never showed.
+
+**Measured before the fix:**
+- With a device-like input (stamped by the clock as it arrives), many frames shared a timestamp and others jumped up to 70 ms. A 1 kHz test tone had 0 clicks played in order, and about 800 clicks in 20 s placed by timestamp.
+- With a real PulseAudio device through the encoder's sound chain: 65 clicks in 20 s placed by timestamp.
+- In the real app, streaming to a local receiver with the PulseAudio "desk" as the sound input: the sound timeline wandered and jumped 26 ms in one minute. Each jump is a cut on YouTube.
+
+**The fix** (`src/shared/streamMix.ts`, `DEVICE_CLOCK_FILTER`). The device's sound, alone or mixed with LeurCast's own sound, now goes through `aresample=async=48:flags=res` before the limiter.
+- This makes one even run of samples: every frame's timestamp is exactly 1024 samples after the last.
+- It follows the device's clock against the computer's by stretching or squeezing at most 48 samples a second (0.1%). That pitch change is far too small to hear, and the sound stays in step with the picture.
+- `flags=res` keeps the resampler running from the start, so beginning a correction never cuts the sound.
+- It fills or trims only past 0.1 s, which a working device does not reach.
+- LeurCast's own sound alone, and the silent case, are unchanged (their timestamps already count samples).
+
+**Measured after the fix:**
+- Device-like input: every step exactly 21.3 ms. 0 clicks played in order and 0 placed by timestamp.
+- Real PulseAudio device: every step 21.3 ms. The only clicks are in the first half second while the device starts.
+- With a device clock 700 ppm fast, over 200 s: 0 clicks. Fill/trim alone (`async=1`) would make one audible jump each time the drift reaches 0.1 s.
+- Real app, stream plus recording with the desk input: 0 uneven steps in either file, within 0.7 ms of an even timeline (the FLV/MKV timestamps are rounded to whole ms). Before, it jumped 26 ms.
+
+**Files:**
+- `src/shared/streamMix.ts`
+- `tests/round125.test.ts` (new)
+- `tests/round101.test.ts` and `tests/round95.test.ts`: they pinned the filter order; they still check that the limiter and the 1024-sample meter come after the mix.
+
+**Checked:** tsc; vitest (188 files, 1648 tests); electron-vite build; `npm run e2e` (8/8); the encoder's sound chain with simulated and real (PulseAudio) devices; the real app streaming and recording with a PulseAudio device, before and after the fix.
+
+**Not tested:** Windows DirectShow and the user's sound device (PulseAudio stood in for it here); real YouTube ingest. "Placed by timestamp" is a model of what YouTube does with the timestamps, not YouTube itself.
+
+## Round 124: motion loops and the camera in the stream, and a lighter Audience Screen
+
+**How this was checked.** Every fix below was first reproduced in the real app (Playwright `_electron`, a fake camera, streaming to a local RTMP receiver with the backup recording on). A matrix script put slides, songs, built-in loops, own designs, imported loops, videos and website slides live, each with the camera off, full, in a corner, split, lower, slides-in-corner, stream-only and screen-only. Each step saved a frame from the Audience Screen, the received stream and the MKV recording side by side.
+
+**Root causes found and fixed**
+1. **Own motion designs (made in the motion loop editor) showed only a plain colour in the stream and recording.** The stream page (`/output`, drawn by the separate capture browser) knew only built-in loops. Now it receives the design: base, colours, speed, mirror, slow zoom and overlays (`src/shared/streamDesign.ts`, `BrowserOutput.design`). A design with a changed SVG base gets its own recoloured, retimed copy from the new `/motion-design/u-….svg` route, which needs the key and is sent with a strict CSP.
+2. **Imported loops (`a-N`) never showed in the stream.** The stream page script is a normal (not raw) template string, so the `\d` in `/^a-(\d+)$/` reached the browser as `d`, and no imported loop ever matched. Round 123's camera-name regexes had the same lost escapes. All are fixed, and a test now parses every page script and checks the escapes.
+3. **The camera disappeared behind website slides (YouTube, Canva…) in the stream.** The website layer's `z-index` escaped the slide box and painted above the camera. `#slides` is now its own stacking context. The stream also used the Audience window's live copy of the website, which already had the *Audience's* camera baked in, so with different camera layouts it showed the wrong camera or none. That copy is now used only when the camera on the Audience Screen sits where the stream wants it, and no other camera box covers the page. Otherwise the stream plays its own copy of the website with its own camera on top.
+4. **A camera that stops sending pictures stayed frozen.** If the shown camera sends no frame for 4 s, the stream page now reopens it (at most every 15 s) and logs why.
+5. **Memory: snow, dust, streak and cloud loops** were drawn with tiled CSS gradients (`background-size` + `repeat`). Chromium turns each tiled gradient into its own bitmap: snow alone had 135 of them, about 500 MB per window. They are now plain, untiled gradient dots, and snow's blur filters are replaced by soft edges.
+6. **Audience Screen frame rate with own designs.** Colour, mirror and slow zoom were CSS filters and transforms over the whole screen, on top of an animating canvas, so the whole screen was filtered again each frame. They are now painted inside the loop's own canvas (`ctx.filter`, translate and scale), in both the Audience Screen and the stream.
+7. **Processor use with a website live.** The website copy for the stream used `beginFrameSubscription`, which copies every frame of the whole Audience window. It now captures only the page's area, 12 times a second, and skips pictures that did not change.
+
+**Measured here** (4 cores, no graphics card, software drawing; the same scenarios on the Round 123 build and this build, each run twice):
+- Audience Screen only, without the stream: same or better frame rate everywhere. For a colour-changed own SVG design, 33 → 42–48 fps; for snow, 22–29 → 29–34 fps. App memory 1310 → 1000 MB with a colour-changed design, and 1290 → 930–1030 MB with snow.
+- Soak (3 cycles of all loops): the capture renderer stays at 240–320 MB (it went up to 736 MB and spiked to 1.8 GB before) and the Audience renderer at about 250 MB (was about 530 MB).
+- While streaming and recording, the stream page painted 170–220 times every 5 s in all 21 scenarios, and the camera opened every time.
+- Honest trade-off: own designs are now really drawn in the stream too (before, the stream showed a plain colour). On this machine, without a graphics card, streaming the heaviest design (SVG base + colour change + mirror + zoom + snow) lowers the Audience Screen from about 30 to about 18 fps, because both windows draw it in software. With a graphics card this drawing is done on the card.
+
+**About the attached log.** "painted 0" for 13–35 s and the long stretches with 45–60 repeats match a stream page that did not draw. That happens with a website slide (the copy of the website with no picture changes), a frozen camera, or a loop the stream page could not draw (causes 1–4). Startup `waits 127/171, maxLateMs 3133` is the first seconds while the encoder starts and is unchanged. "stream silent" means no sound came in from the chosen input, not a fault in drawing.
+
+**Files:** `src/main/web/pages.ts`, `src/shared/streamDesign.ts` (new), `src/shared/browserOutput.ts`, `src/main/network.ts`, `src/main/webServer.ts`, `src/main/webControl.ts`, `src/main/webMirror.ts`, `src/main/index.ts`, `src/renderer/src/components/CameraLayer.tsx`, `src/renderer/src/components/MotionDesignView.tsx`, `src/shared/motionLoops.ts`, `tests/round124.test.ts` (13 tests), `tests/round98.test.ts`.
+
+**Checked:** tsc; vitest (187 files, 1645 tests); electron-vite build; `npm run e2e` (8/8); the real app streaming and recording with the scenario matrix (Audience Screen, received stream and MKV matched in all 21 combinations); before/after runs on the same machine; soak runs over 3 cycles; no false camera reopen with a working camera.
+
+**Not tested:** the user's Windows PC, Intel graphics, Quick Sync and the real HP camera; real YouTube ingest (here an RTMP receiver on this machine); YouTube playback itself (video servers are blocked here, so YouTube pages are still pictures); sessions longer than about 5 minutes; the camera reopen with a camera that really stalls (there is no way to stall the fake camera); this machine has no graphics card, so drawing costs are higher here than on a PC with one. The second streaks layer still uses a 1 px blur.
+
+## Round 123: clean stream sound, sound and picture together, and the camera in the stream
+
+**What the attached recording and log show.** The file (152.9 s, 1280×720, 30 fps, AAC) was saved again by a video editor on Windows, so its sound went through one more encode, but the faults are in it:
+- **Distortion:** the sound peaks at 1.085 of full scale, with 92 samples at or over 0.999. LeurCast's own sound reached the encoder as 16-bit, and every sample over full scale was cut off hard. The page-only sound path had no limiter at all (`anull`).
+- **The crinkle:** only 22 coarse clicks, so the noise is not dropouts. It is made of fine splices in the waveform.
+- **The log:** `uncaughtException RangeError: Array buffer allocation failed at PcmPump.pull` right at the start of the stream.
+
+**Root causes, each reproduced here before it was fixed.** Each was reproduced in the real app, streaming to a local RTMP receiver, with a 1 kHz test tone and a flash/beep sync clip.
+
+1. **The crinkle (main cause).** The stream's copy of the screen kept its video in step with the Audience Screen by playing it at 0.96× or 1.04×. At any rate other than 1, Chromium keeps the pitch with a time-stretch (WSOLA) that cuts the sound into pieces and stitches them back together. Each stitch is a tiny jump in the waveform, heard as crinkling paper. With the tone: **106 glitches a minute**, and the tone's period was 0.27% off.
+2. **The crinkle (second cause).** The page took its sound with a ScriptProcessorNode, which runs on the page's busy main thread. When that thread was late, Chromium handed over stale 128-sample pieces. The glitches sat exactly on those piece boundaries. With cause 1 removed, **25 glitches a minute** remained.
+3. **Distortion.** 16-bit hand-over with a hard cut at ±1, and no limiter when only LeurCast's own sound was streamed.
+4. **The crash at the start of a stream.** The sound pump from the previous stream was reused with that stream's clock. Before ffmpeg had even connected, the pump was asked for every sample "due" since then (hours of sound), and the allocation failed.
+5. **The camera missing from the stream and its recording.** The stream is drawn by a separate browser process with its own profile. It loads the page from `http://127.0.0.1`. Browsers give each profile and each site its own camera ids, so the camera id saved by the operator window never matches there. `getUserMedia({deviceId: exact})` failed (OverconstrainedError) and the page silently showed slides only. A second fault: the full-screen video layer sat above the whole picture, so even an open camera was hidden while a video played.
+
+**The fixes.**
+- **The stream page never changes the video's speed.** It starts the video at the Audience Screen's position. It makes one small correction once the video is playing. After that it seeks only when the two drift more than 1.5 s apart (at most once every 10 s). OBS and vMix browser sources keep the old gentle following, because they take no sound from it.
+- **The sound is taken on the audio thread**, with an AudioWorklet (`/output/sound-tap.js`, 1024-frame pieces). The output page's Content-Security-Policy allows exactly that one script. If a worklet cannot start, the old processor takes over, and the log says which one is in use.
+- **The sound goes to ffmpeg as 32-bit float**, with nothing cut off. Every sound path, including the page's sound alone and the recording, ends in a limiter at −2 dBFS (0.794), which leaves room for the AAC encoder's overshoot. On the user's own music (peaks of 1.085) through AAC at 160 kb/s: at −1 dBFS the decoded sound still reached 1.017; at −2 dBFS it reached 0.898, with nothing over full scale. That follows AES TD1004 (−2 dBTP for codecs under 256 kb/s).
+- **A fresh sound pump for every stream.** It runs on a monotonic clock, asks for nothing before ffmpeg connects, and never makes more than 1 s of sound at once.
+- **The stream finds the camera by its name**: first by id, then by exact label, then by label without the USB "(xxxx:xxxx)" suffix. The log says "The stream shows the camera …", or why it could not open it and that it tries again in 5 s. The video layer now takes exactly the slides' place, so the camera stays over it (corner), beside it (split) or under it ("slides on top"), as in the layout.
+
+Files:
+- `src/main/web/pages.ts` (video following, worklet, camera lookup, layers);
+- `src/main/webServer.ts` (worklet script and CSP);
+- `src/shared/appAudio.ts` (float, clock, limits);
+- `src/shared/streamMix.ts`, `src/shared/stream.ts` and `src/shared/record.ts` (f32le input, limiter);
+- `src/main/streamController.ts` (fresh pump, sound delay by piece size);
+- the capture helper's status messages: `src/preload/capture.ts`, `src/main/streamCapture.ts`, `src/main/captureHelper.ts`, `src/main/captureProcess.ts` and `src/main/index.ts`;
+- Help, What's new;
+- `tests/round123.test.ts`, plus updated tests.
+
+**Measured here (real app, ffmpeg 6.1.1, libx264 in software, local RTMP receiver, backup recording on):**
+
+| | Before | After |
+|---|---|---|
+| Glitches in a 1 kHz tone, 60 s | 106 | 0 in the page's sound (the 5 found in the received stream and in the recording are all at the tone's start) |
+| Tone period (speed) | 0.27% off | 0.004% off |
+| Sound after picture, 60 s | −43 ms median (sound **ahead**, −10 to −65) | +16 to +47 ms |
+| Sound after picture, 5-minute loop | (not measured) | median +22 ms, −22 to +61 ms (stream), −23 to +61 ms (backup recording); the ±33 ms steps are one frame at 30 fps |
+| Memory, 5-minute stream | | 1606–1763 MB, no growth |
+| Drawing, 5-minute stream | | 0 waits, 0 lost frames |
+| Glitches in a 1 kHz tone, 5-minute loop | | 0 apart from the clip's own start and loop points (every 70 s, the clip's length), in the stream and in the recording; tone period 48.002 samples |
+| The user's own music (peaks 1.085, already clipped) | peaks cut hard at full scale | stream and recording peak at 0.85, 0 samples at or over 0.99 |
+| A second stream in the same session | crash risk (old pump) | live at 1.0x, sound present, no error in the log |
+For reference (ITU-R BT.1359): sound ahead of the picture becomes noticeable at about 45 ms, sound behind it at about 125 ms.
+
+Camera (Chromium's fake camera, saved with a different id and only its name matching, layout "Camera in a corner over the slides"): the log said "The stream shows the camera fake_device_0". The camera showed bottom right over the slide, and still showed over a full-screen playing video, in both the received stream and the backup recording.
+
+**Checked:**
+- tsc;
+- the full unit tests (186 files, 1632 tests; 1 file skipped as before);
+- the production build;
+- e2e 8/8;
+- the real-app runs above.
+
+**Not tested:**
+- the user's PC: Intel Quick Sync, a real camera on Windows, Windows sound timing;
+- a real YouTube ingest;
+- sessions longer than 5 minutes.
+
+The sync calibration (no extra delay for the worklet) was measured on this Linux machine only.
+
+## Round 122: streaming no longer makes the computer do everything twice
+
+**What was wrong (root cause).** With the Studio "backup recording" turned on (Settings › Stream › "Record while streaming"), every stream ran **two complete video pipelines**. The stream had its own drawing of the output page and its own encoder. The backup recording added a **second drawing of the same page** (a second decode of every playing video) and a **second encoder** (the recording settings' encoder; on a PC set to Intel Quick Sync, the same iGPU the stream uses). It moved about 110 MB of raw pictures a second through LeurCast's main process, which also feeds the stream's sound. On the logs sent with this round:
+- around 18:28 and again at 18:40 the stream's encoder fell behind ("waits" of about 300 frames per 5 s, frames up to 5 s late, encoder speed 0.86x);
+- the page drew only 17–19 pictures a second.
+
+That matches the attached recording: a 10 s freeze at 19–28 s, then about 15 new pictures a second until 52 s. Note: the first 9 s still is probably just a still slide before the video was played. "painted 0" in the log means "nothing new to draw", not always a stall.
+
+**The fix (as OBS does when a recording uses the stream encoder).** The backup recording now saves **the stream itself**. It takes the stream encoder's output and writes it into an MKV file with `-c copy`: no second drawing, no second encoder, no second sound port. Details:
+- If the stream is not running, it falls back to the old way.
+- If the recording drive cannot keep up (more than 64 MB waiting), it leaves part out with one warning instead of slowing the stream.
+- A manual recording (Record button, no stream) is unchanged and still uses the recording settings.
+- Trade-off: the backup recording now has the stream's picture size and quality, not the recording settings'. Settings and Help say so.
+
+Files:
+- `src/main/streamController.ts`: `tap()`; taps survive an encoder restart.
+- `src/main/recordController.ts`: copy mode, backlog drop, and the status from a copy's progress lines (which have no frame count).
+- `src/shared/record.ts`: `buildCopyRecordArgs`.
+- `src/main/index.ts`: the backup uses the copy.
+- Settings text, Help and What's new.
+- `tests/round122.test.ts`.
+
+**Measured here (real app, real ffmpeg 6.1.1, libx264 in software, 1080p, 60 s stream with backup recording, local RTMP receiver):**
+
+| | Before (Round 121) | After (Round 122) |
+|---|---|---|
+| Processor (app + its ffmpegs) | 198% of one core | 119–130% |
+| Memory (all LeurCast processes) | 1964 MB | 1581–1632 MB |
+| New pictures in the received stream | 77.6% | 92.3–97.0% |
+| New pictures in the backup file | 88.0% | 92.4–96.8% |
+
+**Extended run (5 minutes, After):**
+- the stream stayed live at encoder speed about 1.0x;
+- 0 frames lost, and 61 of 62 drawing reports had no encoder waits;
+- processor 72% of one core over the 5 minutes;
+- memory 1738 MB at 1 minute, then steady at 1564–1573 MB (no growth, so no leak seen);
+- the backup file was saved and the status showed "recording" throughout.
+
+**Checked:**
+- tsc;
+- the full unit tests (185 files, 1622 tests);
+- the production build;
+- e2e 8/8;
+- the real-app stream and backup runs above.
+
+**Not tested:**
+- the user's PC, Intel Quick Sync and the iGPU;
+- a real YouTube ingest;
+- sessions longer than 5 minutes;
+- the operator window's React "removeChild" errors in the logs (not investigated in this round).
+
+The logs show `npm run dev` (the React development build, which is noticeably slower). Please judge smoothness on the installed app or a built app (`npm run build` then `npm run start`).
+
+## Round 121: operator previews put back as they were (still pictures)
+
+After Round 120 the user still found the stream and the audience screen not smooth, and asked for the fully working version back.
+
+**What the new recording and the log (16:59–17:02) show.**
+- **The stream's own path was steady.** In the steady part, the drawing process sent 150 frames every 5 s with 5–25 repeats. Nothing was skipped for the network, the bitrate never changed, and the encoder ran at 1.0x. In the recording, from 16 s to 53 s, 19–23 of every 30 frames were new (the video is 24 fps): smooth.
+- **The page itself stalled.** The stalls (0–2 s and 9–14 s in the recording) come from the stream's copy of the audience screen not moving: "painted 0" for 15 s, and gaps of 21 s and 23.5 s between pictures. The video was not playing on the page at those moments. The encoder and the internet were not the cause.
+- **Round 117 did the same.** The earlier stream that day (10:46, before Rounds 118–120) shows the same thing, with "painted 0" for about two minutes. So Round 117 was not the fully working version; it already had this problem.
+
+**What changed for the screens since the last version the user called good (12 December, Rounds 96–98).** The streaming code changed little after that: the rename (Round 99), the recording and crackling fixes (Round 101) and YouTube (Round 103). The biggest change in video work for the computer came on 17 December: the slide in Preview started playing its video or motion loop by itself on Balanced and Best quality, and a picked video item started playing in Preview by itself with the whole file loaded. During a service, the same video then plays in the operator's Preview as well as on the audience screen, the stage screen and the stream's copy. That load falls on the same graphics chip that draws the audience screen.
+
+**What was done.** That behaviour is back exactly as it was before the "Videos and motion loops play in Preview" change (Round 115) and Round 116. That covers the Preview monitor, the slide cards, the video item panel, the performance profiles and their texts and help, and the two rounds' tests. In Preview a slide shows a still picture unless the profile is Best quality, or the slide is pointed at with moving previews on. A video item can still be played in Preview with its own button (Round 110). The streaming and recording code stays as in Round 120.
+
+**Also seen in the log.**
+- The app was running with `npm run dev` (version v0.1.0, from localhost:5173). That is React's development build, which is slower and checks everything twice. Smoothness should be judged on the installed app, or on `npm run build` followed by running the built app.
+- The operator window logged React "removeChild" errors at times (15 Dec 09:27, 17 Dec 07:29 and 10:24). On two of those occasions its renderer was killed shortly after. That has not been looked into yet.
+
+Checked here: `tsc`; vitest (1618 passed, 3 skipped); electron-vite build; e2e (8 passed); a 30 s stream plus recording of the test clip in the real app (stream 84.4% new pictures for a 25 fps clip at 30 fps, recording 92.9%, never more than 2 repeats in a row; drawing process lost 0 and was never late).
+
+**Not tested here:** the user's PC and its graphics chip, Intel Quick Sync, the user's videos, or YouTube.
+
+## Round 120: streaming and recording put back to Round 117
+
+The user's latest test (a recording of the YouTube stream, plus the log) was worse than ever, and the audience screen was not smooth either. The user asked me to start from the version that worked and compare.
+
+**What the clip and the log show.**
+- Between stalls, the picture moved at the video's own 24 frames a second, as expected.
+- The picture froze for 1, 2, 4 and 7 seconds, mostly while the sound carried on. That matches LeurCast skipping pictures because it judged the connection too slow ("the connection is 2.8 s behind; skipping the picture", "27% of frames were skipped").
+- The log also shows a cascade:
+  - LeurCast lowered the bitrate to 800 kbps and restarted the encoder, reconnecting to YouTube.
+  - The new encoder took about 7 s to start taking pictures (encoder frame 14 after 10 s, speed 0.159x).
+  - The drawing process meanwhile owed frames up to 5 s late (*maxLateMs 4967*).
+- The audience screen is drawn by the app window, not by the stream or the encoder, and its code did not change in Rounds 118 and 119. So its stutter came from the extra load or memory that those rounds' streaming and recording changes put on the computer.
+
+**What was done.** Every runtime file that Rounds 118 and 119 changed is back exactly as it was in Round 117: the stream and recording controllers, the drawing process, the sound pump, the stream's output page, the media position state and the web server. Their tests went back too (`round96`, `streamController`), and `round118` and `round119` were removed. `git diff 10b589b -- src tests` now shows only the *What's new* text.
+
+**Why Rounds 118 and 119 went wrong (my mistake).** I tested them behind my own stand-in for how ffmpeg 7 reads picture and sound, because a real ffmpeg 7 and Windows were not available here. That stand-in said Round 117 would repeat many pictures and that Round 119 was smooth. On the user's PC it was the other way round. Its measurements cannot be relied on for this, so the Round 118 and 119 results in this README should not be trusted.
+
+**What this brings back.** Whatever Round 117 did on the user's PC comes back too. That includes the crackling sound the user reported before Round 118, and the recording sound running behind the picture. Any future change to streaming should be made one change at a time, each tried on the user's PC before the next.
+
+Checked: `tsc`; vitest (1626 passed, 3 skipped); electron-vite build; e2e (8 passed); and a stream plus recording of the test videos in the real app here, with ffmpeg 6.1 and no stand-in: the stream had 83.7% new pictures (the 25 fps clip at 30 fps), the recording 86.3%, never more than 2 repeats in a row; the drawing process lost 0 frames and was never late; sound sat 39 ms ahead of the picture in the stream (median). This is the same picture as Round 117 had here, which only shows the revert is complete, not how it behaves on the user's PC.
+
+**Not tested here:** the user's Windows PC, their ffmpeg, Intel Quick Sync (h264_qsv), their microphone, and YouTube itself.
+
+## Round 119: the picture moves smoothly again (fixing the Round 118 regression)
+
+Round 118 made the stream and recordings worse, and that was my fault. The attached clip (*Streaming issue8.mp4*) was checked frame by frame. Its sound has no dropouts, but the picture changes only about once every 24 frames (0.8 s), and the frames in between are copies. The cause was found in the code and reproduced here before fixing it.
+
+**What went wrong.** The user's ffmpeg (7 or newer, on Windows) reads the picture in step with the sound: it takes a picture only while that picture is at most about 0.1 s ahead of the sound it has read. When the sound comes in large pieces (a sound card that ignores the small buffer asked for) or late (a microphone mixed in), ffmpeg takes the pictures in bursts. LeurCast's video clock copes with that only when it knows where the sound's timeline starts and when enough frames can wait for ffmpeg. Round 118 broke both:
+1. **The line-up came too late.** Round 118 told the clock where the sound's timeline starts only once the page's sound was actually playing. On slides, or with only a microphone, that never happened, so the clock had no shared timeline.
+2. **The recorder let only one frame wait.** Round 118 lined the recorder up with its sound. That turned off its older catch-up rule, while only one frame could wait in ffmpeg's input. Every burst ffmpeg read was then filled with copies of one picture.
+3. **The stream's queue was too small.** It held 0.8 s (24 frames at 30 fps). With a microphone holding the mix back, it overflowed, and the clock repaid the frames it owed with copies. That matches the clip exactly: one new picture per 24 frames.
+
+**The fix.**
+- The picture is lined up with the sound as soon as the sound pump runs, for both the stream and the recorder, whether or not anything is playing. It starts from the 200 ms the pump is built to hold. It is corrected at most once, if the measured figure differs by more than 12 ms after a few seconds of sound, and once more if the page uses the old sound tap. Each move of the line-up costs a frame or so, so it no longer chases small changes.
+- 2 s of frames may wait for the encoder (the stream had 0.8 s, the recorder 1 frame). It is capped at 400 MB, and at least 6 frames. For example: 720p30 is 60 frames (221 MB); 1080p30 and 1080p60 are 50 frames. This memory is used only while the encoder holds frames back.
+- If the encoder keeps the queue full anyway (it holds the picture back for more than 2 s), the clock makes room. It does this a third of the queue at a time, at most one queue in all. The frames then go out on time with their own pictures instead of in bursts of copies. Short or rare overflows are left alone, so picture and sound stay lined up.
+- The log says *Stream picture lined up with its sound (…)* and *Recording picture lined up with its sound (…)* each time the line-up is set.
+
+**How it was tested.** Running a real ffmpeg 7 in this container was not allowed, and Windows was not available. So I put a stand-in in front of ffmpeg 6.1: a small program that hands the picture to ffmpeg only while it is at most 0.1 s ahead of the sound, with the sound delivered in pieces of 85 ms or 500 ms, and optionally held back another 500 ms (like a microphone in the mix). How ffmpeg 7 schedules its inputs is written from memory, not checked against its source here. The real app ran on Xvfb at 1280x720 30 fps. The test video changed its picture every frame and started 10 s after the stream or recording began (so the start was on a still slide, as in the clip). The stream went to a local RTMP receiver, and the file was analysed frame by frame.
+
+| Case (behind the ffmpeg 7 stand-in) | Round 118 | Round 119 |
+|---|---|---|
+| Stream, sound in 500 ms pieces, held back 500 ms (like the clip) | 34% new pictures, runs of up to 16 copies, 56 runs of 3+ | no runs of copies (longest: 1 copy), 0 runs of 3+ (two runs) |
+| Stream, 85 ms pieces | 89% new, no runs | no runs (longest: 1 copy) |
+| Recording, 85 ms pieces | 60% new (708 of 1326 frames copies) | 99–100% new, no runs |
+| Recording, 500 ms pieces | 47% new, runs of 4 | 99% new, no runs |
+| Recording, 500 ms pieces held back 500 ms | not run | 89–92% new, longest 1–2 copies, no runs of 3+ (three runs) |
+| Stream and recording at once, 500 ms held back 500 ms | not run | stream: no runs of 3+ (four runs); recording 89–99% new. In one of the four runs the recording had one run of 10 copies, at the moment the test video loaded (the page painted only once in those 5 s on this software-rendered container); there were none during play |
+
+(*New pictures* counts the frames that differ from the one before, in the middle of each file; the recordings' figures include about 2 s of the still slide before the video. In the stream the share of new pictures varied from 65% to 98% between runs of the same build, also in Round 118: the test video changes 30 times a second and the clock samples it 30 times a second without being locked to it, so neighbours sometimes repeat or skip one picture. *Runs* of 3 or more copies are what a viewer sees as a stall, and that is what the clip showed.)
+
+In the stream's own log, with the stand-in holding the sound back 500 ms: Round 118 repeated 72–98 frames in every 5 s (*repeats*), with frames up to 867 ms late. Round 119 repeats 0–5 frames in 5 s, and none are late.
+
+**Picture and sound in step** (a flash with a beep every 2 s; *sound after picture*, median of 17 flashes; within ±45 ms is not noticeable):
+
+| | no stand-in | stand-in, 85 ms pieces | stand-in, 500 ms + 500 ms held back |
+|---|---|---|---|
+| Stream, Round 119 | +33 ms | −26 ms | +49 ms |
+| Recording, Round 119 (stream running too) | −2 ms | −24 ms | −16 ms |
+| Recording only, Round 119 | −8 ms | | |
+| Stream, Round 118 | +3 ms | −29 ms | |
+| Recording, Round 118 | | +71 ms (copies made the picture early) | |
+
+The flash is found to the nearest frame (33 ms), so a single run moves by a frame either way. A minus sign means the sound comes first. The ITU's threshold of detection (BT.1359) is 45 ms with the sound first and 125 ms with the sound late; every figure above is inside it.
+
+Two adjustments came out of these measurements. Once frames could wait for the encoder, they went out exactly on time. That showed the picture each frame carries is on average half a frame old, and in the recorder, whose capture runs in the app's main process, about a whole frame. The first Round 119 builds put the sound 30 to 60 ms ahead in recordings. The line-up now allows half a frame for the stream and a whole frame for the recorder. Its one correction now also applies when the measured waiting is 12 ms off (the pump here waits 170 to 190 ms against the 200 ms assumed).
+
+The test setup itself was checked by feeding the same flash and beep straight into LeurCast's encoder, sender and receiver commands: 0.7 ms. While measuring, I found and fixed an error in my own sync script: it decoded at a constant frame rate, which padded the stream file's first 0.95 s with copies and made every stream look 1 s off. All the figures above use the corrected script.
+
+Checked: `tsc`; vitest (new `tests/round119.test.ts`, 10 tests: a model of the ffmpeg 7 input gate showing the cause and the fix; the clock making room under long hold-ups and leaving short ones alone; the queue sizes; the line-up given before any sound and corrected only once; the recorder and the stream telling it with no page sound; `streamController` test updated; 1647 passed, 3 skipped); electron-vite build; e2e 8 of 8; and the real-app runs above.
+
+**Not tested here:** Windows; a real sound card or USB microphone (dshow); a real ffmpeg 7 or 8 (only the stand-in); a real YouTube or Facebook ingest; a service longer than a few minutes; and the memory the queue uses on a busy PC (up to 221 MB at 720p30 while the encoder holds frames). Comparing with OBS and vMix was done by design, not by measurement: OBS also runs a fixed-rate video clock and lets frames queue for its encoder (written from memory). If the stream still shows repeated pictures on your PC, the log lines *Stream drawing, last 5 s: … repeats …, resynced …* and *Stream picture lined up …* tell which stage holds it up; please send the log with the recording.
+
+## Round 118: clean sound, steady picture and picture and sound in step (stream and recording)
+
+The attached clip (*Streaming issue7.mp4*, 1280x720 30 fps, AAC 48 kHz) was analysed frame by frame and sample by sample. It showed four separate faults, all found in the code and reproduced here before fixing them. They were measured with test videos: a 1 kHz tone with a frame counter, and a flash with a numbered beep every 2 s.
+
+**1. The video jumped back and froze, and the sound crinkled: the stream's copy of the video chased a stale position.**
+- In the clip, the picture jumped back 5.07 s at 28.27 s, then 10.23 s three times to the same spot, with 400–467 ms freezes: the stream repeated the same 10 s.
+- The stream page plays its own copy of the video and follows the audience screen's position. That position comes from the audience screen's reports, but its timestamp was the moment the output was *sent* (every second), not the moment it was *measured*.
+- When the audience screen stops reporting (closed, or not open), the copy saw an old position as fresh. It played at 0.96 speed (the browser time-stretches the sound, heard as crinkling) and jumped back to the old spot every 10 s. Reproduced here: jumps of −142 and −289 frames every 300 frames, and tone distortion of −20 dB.
+- **Fix**:
+  - The state keeps when the audience screen last reported (`positionAt`); the stream page only follows a report under 3 s old. With no recent report, the copy simply plays on.
+  - It never changes the playback speed. It corrects only a real difference (over 1.5 s, at most every 15 s) with a 30 ms fade around the jump.
+  - Background music follows the same rule.
+
+**2. Dropped and repeated sound blocks: the sound was taken on the page's busy main thread.**
+- A ScriptProcessor (2048-sample blocks) ran on the same thread as the page's drawing. The 1 kHz tone showed phase jumps of exactly ±16 samples, which is a whole block lost or repeated.
+- **Fix**: an AudioWorklet (`/output/sound-tap.js`, served only with the output key and named in the page's script policy) takes the sound on the audio thread in 1024-sample pieces. The old processor stays only as a fallback.
+
+**3. Gritty top end and warble: the pump between the page and ffmpeg.**
+- It read between samples with a straight line (linear interpolation) and nudged its speed on every burst of sound. The tone's pitch wobbled 1.5 times more than in the file.
+- **Fix**: a 16-point windowed-sinc resampler (flat to about 19 kHz).
+  - The buffer level is taken as the peak of each half second, so bursts and short hold-ups are not mistaken for clock drift.
+  - Speed corrections are at most 0.2% and change by at most 0.1% a second.
+  - The pump starts with its full 200 ms waiting, so it no longer plays slow for its first half minute.
+
+**4. In recordings the sound was 1.1 s behind the picture.**
+- The recorder's picture timeline began when ffmpeg first read a picture, and its sound timeline when ffmpeg connected for the sound. Measured on the flash-and-beep video: 1.07 to 1.17 s late in every recording, old build and new.
+- **Fix**: the recorder now lines the picture up with the sound, as the stream has done since Round 96 (`PictureSoundLineUp`, shared). It does this only once the sound really plays, and it allows for which sound tap the page uses (25 ms for the worklet, 85 ms for the old processor, recognised by the piece size).
+- The log says *Recording picture lined up with its sound*, and at the end *Recording frames: … sent, … repeated*.
+
+**Measured here (real app, Xvfb, software rendering, 4 cores):**
+
+| | before | after |
+|---|---|---|
+| Recording, no audience screen (as in the clip): jumps back | 4 in 39 s | 0 |
+| — repeated frames | 90 | 3 |
+| — distortion + noise next to the tone (1020–1100 Hz) | −25.5 dB | −50.3 dB |
+| — noise 1.1–3 kHz / 3–10 kHz | −30.9 / −43.7 dB | −63.4 / −70.3 dB |
+| — sound blocks lost/repeated (phase jumps) after the first second | 142 | 0 |
+| — pitch (tone period, 48.000 = exact) | 48.205 | 48.015 |
+| Recording, audience screen open: distortion + noise next to the tone | −38.2 dB | −49.9 dB |
+| Recording with a page re-drawing every 5 s: noisy 10 ms blocks | 8 | 1 (the fade-in at 0.12 s) |
+| Recording: sound after picture | +1107 to +1142 ms | −1 to −16 ms (median), within one frame |
+| Stream (RTMP to a local receiver): sound after picture | −91 ms | −29, −13, +18 ms (three runs), within one frame |
+| Stream, steady state | | 30 new frames a second, 0 repeats |
+
+The stream and the recording were also run at the same time (1280x720 30 fps stream and a 640x360 recording) without affecting each other: the stream sent 150 frames each 5 s with 0 repeats, and both were in sync. At 1920x1080 60 fps (stream) with a recording at the same time, the sound stayed clean in both (−49.4 dB stream, −53.8 dB recording next to the tone; pitch exact). This container could only paint about 38–46 new pictures a second at 1080p, with no graphics card, so the 60 fps stream repeated frames. It still sent a steady 60 a second and lost none.
+
+Checked: `tsc`, vitest (new `tests/round118.test.ts`, 11 tests: resampler distortion and clicks under drift and bursty delivery, steady speed, the stale-position rule, the worklet tap and its script policy, the recorder's line-up; `round96` updated; 1637 passed, 3 skipped), electron-vite build, e2e 8 of 8, and the real-app measurements above.
+
+**Not tested here**: Windows, a real sound card and graphics card, and a busy church PC. A long service (over 1 hour) was not run; the drift handling was tested over 2 minutes in unit tests. A real YouTube or Facebook ingest was not tested (only a local RTMP receiver). Comparing against OBS and vMix was done by design, not by measurement: the same jitter buffer with a sinc resampler, and audio taken off the drawing thread, which is how OBS's browser source works as far as I know (written from memory). Some frame repeats remain on this software-rendering container when the audience screen also plays the video (about 6–9%; 0 in the stream's steady state): that is the 4-core container running two videos and the encoder with no graphics card.
+
+## Round 117: no more npm config warnings
+
+- **Removed `.npmrc`.** It told npm to fetch an Electron 33 build of `better-sqlite3`, which the app has not used since Round 52 (the library uses `node:sqlite`). It did nothing any more except print *Unknown project config "runtime" / "target" / "disturl"* on every npm command, which the next major npm version will treat as an error.
+- **README**: Node.js 22.12 or newer (as `package.json` `engines` and `.nvmrc` say), not 20; no native modules to compile.
+- The *install scripts blocked* note for `electron-winstaller` (from npm's allowScripts) needs nothing: that package only serves Squirrel installers, and LeurCast builds NSIS (`npm run dist`). It was left as it is.
+
+Checked: fresh `npm ci` without `.npmrc` (no config warnings), `tsc`, vitest, electron-vite build, e2e, and the Windows installer config still targets NSIS only. Not tested here: `npm install` on Windows itself.
+
+## Round 116: the Light profile keeps the Preview still
+
+- **Why**: Round 115 made the slide in Preview move on every profile. On an older computer that costs a little CPU (measured here: about +1–2% for a motion loop, +5–7% and +35 MB for a 720p video), and the Light profile is meant to keep such a computer quick.
+- **Now** one rule decides (`previewMoves` in `src/shared/performance.ts`, hook `usePreviewMoves` in `perfStore.ts`):
+  - **Light** (also **Auto** when it picks Light: 4 cores or fewer, 8 GB or less, or no graphics acceleration): the slide in Preview shows a still picture; a video item waits for Play in preview.
+  - **Balanced** and **Best quality** (also Auto when it picks one of them): the slide in Preview moves as in Round 115.
+  - With Auto, the Preview stays still until the computer's hardware has been read (a moment after start), so a slow computer never starts a video first.
+- Used by the Preview slide card (`SlideCollection.tsx`), the Preview monitor (`Monitors.tsx`) and the video item page (`PlaylistBody.tsx`: `autoPlay` and `preload` follow it; its note says to press play with Light). The audience screens are unchanged on every profile.
+- Light profile blurb, the *Play videos and motion loops in previews* hint, help and What's new updated.
+
+Checked: `tsc`, vitest (new `tests/round116.test.ts`, 5 tests; `round115` updated; 1626 passed, 3 skipped), electron-vite build, e2e 8 of 8. Real app (Xvfb, fresh profile, Auto, which picks Light here: 4 cores, no graphics acceleration), playlist with a 20 s video and a Sunset Horizon loop slide. Auto/Light: the video stayed paused (0 s in 1.5 s), the loop's Preview card and monitor had 0 running animations. After switching to Balanced in the running app: the video played (1.5 s in 1.5 s), the card and monitor had 3 running animations each.
+
+Not tested here: pressing Play in preview under Light (Round 110 button, unchanged); a real older laptop.
+
+## Round 115: videos and motion loops play in Preview
+
+- **Cause**: the operator's previews followed one setting, *Play videos and motion loops in previews* (`livePreviews`). The Auto performance profile picks Balanced or Light on most computers (6 cores or fewer, 12 GB or less, or no graphics acceleration), and both turn that setting off; Auto also turns it off by itself when the computer stays very busy. With it off, the slide in Preview showed a still picture, and a video item stood still until Play in preview was pressed. A fresh profile here had it off too.
+- **Now the slide in Preview always moves**, whatever the profile:
+  - the slide card marked PREVIEW plays its motion loop or video (`SlideCollection.tsx`: `previewed || (livePreviews && pointed)`);
+  - the Preview monitor plays its video or loop (`Monitors.tsx`);
+  - a video item starts playing in the preview as soon as it is picked (`autoPlay`, on this computer only, without sound unless the headphones button is on). Pause, back to the start, loop and the position bar from Round 110 still work, and nothing reaches the audience screen until Play on the audience screen or Go Live.
+- The setting now only decides whether the other slide cards (when pointed at) and the Live monitor move. That keeps the lighter profiles light: one preview copy instead of every card. When the video in Preview is also on the audience screen, the preview still shows its still picture (Round 77, to avoid judder).
+- Settings hint and help updated.
+
+Checked: `tsc`, vitest (new `tests/round115.test.ts`, 3 tests; 1621 passed, 3 skipped), electron-vite build, e2e 8 of 8. Real app (Xvfb, fresh profile, Auto, `livePreviews` off), playlist with a 20 s video and a slide with the Sunset Horizon loop. Before: the video in Preview was paused (moved 0 s in 1.5 s), and the loop's Preview card had 0 running animations. After: the video played (1.5 s in 1.5 s), and the Preview card had 3 running animations; no other card moved.
+
+Not tested here: a weak computer's speed with the moving preview (one copy, as with Best quality); a presentation slide with a video background in Preview (same card code).
 
 ## Round 114: text size up to 2000%, a value box on every text and effect slider
 

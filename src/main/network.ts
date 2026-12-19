@@ -5,6 +5,9 @@ import type { PtzCommand } from '@shared/ptz'
 import type { VmixAction, VmixState } from '@shared/vmix'
 import type { ObsCommand, ObsState } from '@shared/obs'
 import { randomBytes, randomInt } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import { motionAssetId, svgMotion } from '@shared/motionDesigns'
+import { designSvg } from '@shared/streamDesign'
 import { activeMessages, allTimers, hiddenFromAudience } from '@shared/overlays'
 import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
 import { browserMusicOf, gainOf, mixOf, musicSignature } from '@shared/streamMix'
@@ -137,6 +140,7 @@ export class NetworkManager {
       photos: d.photos ? () => d.photos!() : undefined,
       fontPath: (f) => d.fontPath?.(f) ?? null,
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
+      motionDesignSvg: (id) => this.motionDesignSvg(id),
       bible: d.bible,
       snapshot: d.snapshot ? () => d.snapshot!() : undefined,
       web: d.web ? (c) => d.web!.control(c) : undefined,
@@ -144,6 +148,25 @@ export class NetworkManager {
       webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,
       auth: this.auth
     })
+  }
+
+  /** Round 124: the SVG of an own design's base with the design's colours and speed (built-in moving pictures and imported SVGs). */
+  private async motionDesignSvg(id: string): Promise<string | null> {
+    const d = (this.d.settings.get('motionDesigns') ?? []).find((x) => x.id === id)
+    if (!d) return null
+    let file: string | null = null
+    if (svgMotion(d.base)) file = this.d.builtinMotionPath?.(`${d.base}.svg`) ?? null
+    else {
+      const asset = motionAssetId(d.base)
+      const f = asset !== null ? await this.d.mediaFile(asset) : null
+      if (f && f.mime === 'image/svg+xml') file = f.path
+    }
+    if (!file) return null
+    try {
+      const st = await stat(file)
+      if (st.size > 8 * 1024 * 1024) return null
+      return designSvg(d, await readFile(file, 'utf8'))
+    } catch { return null }
   }
 
   /** Overlays as the audience may see them: hidden while the operator is rehearsing. */
@@ -154,7 +177,7 @@ export class NetworkManager {
     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
-      props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [],
+      props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
       streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
     })
   }

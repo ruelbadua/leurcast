@@ -2,8 +2,11 @@ import type { BrowserWindow, WebContents, WebFrameMain } from 'electron'
 import { KEY_INFO, mediaScript, muteScript, type WebControlCommand, type WebControlResult, type WebSnapshot } from '@shared/webControl'
 
 /** Where the live web page sits in a window, in window pixels. */
-interface Rect { x: number; y: number; width: number; height: number; /** Round 98: the window's width in the same (page) pixels. */ vw?: number }
-const FIND = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height, vw: innerWidth } })()`
+interface Rect { x: number; y: number; width: number; height: number; /** Round 98: the window's width in the same (page) pixels. */ vw?: number; /** Round 124: the screen's camera covers part of the page. */ cam?: boolean }
+// Round 124: also whether the screen's own camera picture (CameraBox, data-shepherd-cam) lies over the page: the mirror copies the
+// window as painted, so that camera would be in the stream's picture of the page too. Only a camera drawn OVER the page counts (with
+// the slides in a corner of the camera, the camera is behind them).
+const FIND = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (!f) return null; const r = f.getBoundingClientRect(); let cam = false; for (const c of document.querySelectorAll('[data-shepherd-cam]')) { const b = c.getBoundingClientRect(); const w = Math.min(b.right, r.right) - Math.max(b.left, r.left), h = Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top); if (w > 2 && h > 2 && w * h > 0.01 * r.width * r.height) { const px = Math.max(b.left, r.left) + w / 2, py = Math.max(b.top, r.top) + h / 2; const l = document.elementsFromPoint(px, py); const ci = l.findIndex((e) => c.contains(e)), fi = l.indexOf(f); if (ci >= 0 && (fi < 0 || ci < fi)) cam = true } } return { x: r.left, y: r.top, width: r.width, height: r.height, vw: innerWidth, cam } })()`
 
 const FOCUS = `(() => { const f = document.querySelector('iframe[data-shepherd-web]'); if (f && document.activeElement !== f) f.focus(); return true })()`
 

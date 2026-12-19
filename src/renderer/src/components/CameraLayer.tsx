@@ -76,7 +76,7 @@ export function CameraBox({ stream, rects, mirror, w, chroma }: { stream: MediaS
   if (!rects.camera) return null
   const keyed = !!chroma?.on
   return (
-    <div style={{ ...pct(rects.camera), overflow: 'hidden', background: keyed ? 'transparent' : '#000', borderRadius: rects.rounded ? w * 0.012 : 0, boxShadow: rects.rounded && !keyed ? `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` : 'none' }}>
+    <div data-shepherd-cam="" style={{ ...pct(rects.camera), overflow: 'hidden', background: keyed ? 'transparent' : '#000', borderRadius: rects.rounded ? w * 0.012 : 0, boxShadow: rects.rounded && !keyed ? `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` : 'none' }}>
       <CameraVideo stream={stream} mirror={mirror} fit={rects.fit} chroma={chroma} />
     </div>
   )

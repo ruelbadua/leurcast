@@ -28,23 +28,22 @@ describe('round 98: the stream shows the web page on the audience screen itself'
     expect(cropBox({ width: 1280, height: 720 }, { x: 1279, y: 0, width: 400, height: 720 }, 1280)).toBeNull()
   })
 
+  // Round 124: the box is copied with capturePage a few times a second (no frame subscription any more).
   function fakeWindow(rect: () => unknown) {
-    let paint: ((img: NativeImage) => void) | null = null
-    const calls = { invalidate: 0, end: 0, crops: [] as unknown[] }
+    let pic = 'jpeg'
+    const calls = { captures: [] as unknown[] }
     const img = (w: number, h: number): NativeImage => ({
       isEmpty: () => false, getSize: () => ({ width: w, height: h }),
-      crop: (b: unknown) => { calls.crops.push(b); return img(1, 1) }, resize: () => img(1, 1), toJPEG: () => Buffer.from('jpeg')
+      resize: () => img(1, 1), toJPEG: () => Buffer.from(pic)
     }) as unknown as NativeImage
     const win = {
       isDestroyed: () => false, getContentBounds: () => ({ width: 1280, height: 720 }),
       webContents: {
         executeJavaScript: async () => rect(),
-        beginFrameSubscription: (_o: boolean, cb: (i: NativeImage) => void) => { paint = cb },
-        endFrameSubscription: () => { calls.end++; paint = null },
-        invalidate: () => { calls.invalidate++ }
+        capturePage: async (b: { width: number; height: number }) => { calls.captures.push(b); return img(b.width * 2, b.height * 2) }
       }
     } as unknown as BrowserWindow
-    return { win, calls, paint: (w = 2560, h = 1440) => paint?.(img(w, h)) }
+    return { win, calls, change: (p: string) => { pic = p } }
   }
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -56,17 +55,17 @@ describe('round 98: the stream shows the web page on the audience screen itself'
     const v: MirrorViewer = { frame: (j) => got.push(j.toString()), end: () => got.push('end') }
     const off = await m.watch(v)
     expect(off).toBeTypeOf('function')
-    expect(f.calls.invalidate).toBe(1) // the first picture is asked for
-    f.paint()
     await wait(60)
     expect(got).toEqual(['jpeg'])
-    expect(f.calls.crops[0]).toEqual({ x: 128, y: 72, width: 2304, height: 1296 }) // a 2× display
-    await wait(60)
+    expect(f.calls.captures[0]).toEqual({ x: 64, y: 36, width: 1152, height: 648 }) // only the page's box, in window pixels
+    await wait(80)
     expect(got).toEqual(['jpeg']) // a still page sends nothing new
+    f.change('jpeg2')
+    await wait(60)
+    expect(got).toEqual(['jpeg', 'jpeg2'])
     rect = null // the slide changed: no page on the audience screen
     await wait(2600)
     expect(got[got.length - 1]).toBe('end')
-    expect(f.calls.end).toBe(1)
     expect(m.watching).toBe(false)
   })
 
@@ -86,7 +85,6 @@ describe('round 98: the stream shows the web page on the audience screen itself'
     expect(m.watching).toBe(true)
     b!()
     expect(m.watching).toBe(false)
-    expect(f.calls.end).toBe(1)
   })
 })
 

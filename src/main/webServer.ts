@@ -13,7 +13,7 @@ import { parseRemoteCommand, phoneAskedSeconds, type NetworkSettings, type Remot
 import type { StagePayload } from '../shared/stagePayload'
 import { RemoteAuth, safeEqual } from './remoteAuth'
 import { ALL_PERMISSIONS, commandAllowed, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
-import { appManifest, outputPage, remotePage, stagePage } from './web/pages'
+import { SOUND_TAP_JS, appManifest, outputPage, remotePage, stagePage } from './web/pages'
 import { APP_ICON_PNG, NOSLEEP_MP4 } from './web/keepAwake'
 import { commandFromPath, controlKeyFrom, controlStatus, doSegments, KeyGuard, MAX_CONTROL_LIVE_CLIENTS, parseControlMessage } from '../shared/controlApi'
 import type { Duplex } from 'node:stream'
@@ -48,6 +48,8 @@ export interface WebServerDeps {
   fontPath?(file: string): string | null
   /** Round 44: a built-in motion design file (svg-<name>.svg), for slides with one behind them. */
   builtinMotionPath?(file: string): string | null
+  /** Round 124: an own motion design's moving picture with its colours and speed (SVG text), null when it has none. */
+  motionDesignSvg?(id: string): Promise<string | null>
   auth: RemoteAuth
   /** Round 47: false when the licence does not include remote users (then only the shared PIN signs in). */
   usersAllowed?(): boolean
@@ -249,10 +251,10 @@ export class WebServer {
    * `frames`: 'https' lets the stage page show a web page that is on air (https only, in a sandboxed frame); 'self' lets the phone
    * remote show its own live screen (this server's output page). `framed`: this page may be shown inside this server's own pages.
    */
-  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' = false, framed = false): void {
+  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' = false, framed = false, extraScript = ''): void {
     res.writeHead(200, this.baseHeaders({
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
     }))
     res.end(body)
   }
@@ -596,7 +598,13 @@ export class WebServer {
       const phone = !this.keyOk(url) && this.phoneOk(url)
       if (!phone && !this.keyOk(url)) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
-      return this.html(res, nonce, outputPage(nonce), 'https', phone)
+      // Round 123: the stream's sound tap (an audio worklet) is the one script allowed besides the page's own.
+      const host = /^[\w.:[\]-]+$/.test(req.headers.host ?? '') ? req.headers.host : null
+      return this.html(res, nonce, outputPage(nonce), 'https', phone, host ? `http://${host}/output/sound-tap.js` : '')
+    }
+    if (path === '/output/sound-tap.js' && method === 'GET') {
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' }))
+      return void res.end(SOUND_TAP_JS)
     }
     if (path === '/api/output/webmirror' && method === 'GET') {
       // Round 98: the web page on the audience screen as a moving picture (MJPEG), so the stream follows it whatever moves it.
@@ -658,6 +666,14 @@ export class WebServer {
       if (!p) return this.fail(res, 404, 'Not found.')
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
       return void createReadStream(p).on('error', () => res.destroy()).pipe(res)
+    }
+    const dm = /^\/motion-design\/(u-[a-z0-9]{4,24})\.svg$/.exec(path)
+    if (dm && method === 'GET') {
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+      const svg = await this.deps.motionDesignSvg?.(dm[1]).catch(() => null)
+      if (!svg) return this.fail(res, 404, 'Not found.')
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
+      return void res.end(svg)
     }
     const fm = /^\/fonts\/([a-z0-9-]{1,80}\.(?:woff2|woff|ttf|otf))$/.exec(path)
     if (fm && method === 'GET') {

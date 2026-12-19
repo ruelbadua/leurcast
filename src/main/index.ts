@@ -75,7 +75,7 @@ import { registerAppInfo } from './appInfo'
 import { remoteVideo } from '@shared/remote'
 import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMirrors, webMute } from './webControl'
 import { liveWebUrl } from '@shared/webControl'
-import { WebMirror } from './webMirror'
+import { sameCameraPlace, WebMirror } from './webMirror'
 import { computeView } from '@shared/liveReducer'
 import { routeAddress } from './lanRoute'
 import { LicenseManager, registerLicense } from './license'
@@ -206,7 +206,7 @@ app.whenReady().then(async () => {
   else log('warn', `Key store: ${osStoreName()} does not protect saved keys, so stream and API keys are kept until LeurCast closes`)
   const pexels = new PexelsService(pexelsKey, join(app.getPath('temp'), 'shepherd-pexels'))
   // One hidden window draws the output for the stream and the recorder when they want the same size.
-  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio))
+  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => log('info', t)))
   let streamAwake: number | null = null
   // Round 52 (Studio): a backup recording that follows the stream. `backupOurs` marks a recording the stream started.
   let streamWasActive = false
@@ -315,12 +315,21 @@ app.whenReady().then(async () => {
     if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m))
     try { recorder.start() } catch (e) { await network.needOutput('record', false); throw e }
   }
+  /**
+   * Round 122: the backup recording saves the stream's own encoded output. Before, it drew the output page a second time in this
+   * process and encoded it again with a second encoder: during every stream the computer did the work twice, and this process
+   * (which also feeds the stream its sound) carried 110 MB of pictures a second.
+   */
+  const startBackupRecord = async (): Promise<void> => {
+    if (isRecording(recorder.get())) return
+    recorder.start({ fromStream: (write) => streamController.tap(write) })
+  }
   const stopRecord = (): void => { backupOurs = false; recorder.stop() }
   backup = (was, now) => {
     const step = backupStep(was, now, { enabled: settings.get('recording').withStream === true, licensed: license.can('streamBackup'), recording: isRecording(recorder.get()), ours: backupOurs })
     if (step === 'start') {
       log('info', 'Stream started: starting the backup recording')
-      startRecord().then(() => { backupOurs = isRecording(recorder.get()) }).catch((e: Error) => windows.sendOperator('app:message', { kind: 'notice', text: `The backup recording could not start: ${e.message}` }))
+      startBackupRecord().then(() => { backupOurs = isRecording(recorder.get()) }).catch((e: Error) => windows.sendOperator('app:message', { kind: 'notice', text: `The backup recording could not start: ${e.message}` }))
     } else if (step === 'stop') {
       log('info', 'Stream ended: stopping the backup recording')
       backupOurs = false
@@ -456,7 +465,7 @@ app.whenReady().then(async () => {
   app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') log('warn', `A LeurCast helper process stopped: ${d.type} ${d.reason} (exit code ${d.exitCode})`) })
 
   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
-  const webMirror = new WebMirror(() => windows.outputWindows())
+  const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
   network = new NetworkManager({
     settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },

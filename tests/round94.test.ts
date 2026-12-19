@@ -129,7 +129,7 @@ describe.skipIf(!HAS)('round 94: real ffmpeg, live sound that starts 2 s late an
     const a = await listen((s) => {
       s.on('error', () => {})
       // the sound device takes 2 s to open, then delivers live sound in 0.5 s pieces
-      setTimeout(() => { s.write(Buffer.alloc(96000)); feeder = setInterval(() => { if (!s.destroyed) s.write(Buffer.alloc(96000)) }, 500) }, 2000)
+      setTimeout(() => { s.write(Buffer.alloc(192000)); feeder = setInterval(() => { if (!s.destroyed) s.write(Buffer.alloc(192000)) }, 500) }, 2000) // 0.5 s of 48 kHz stereo f32 (Round 123)
     })
     const cfg = { ...DEFAULT_STREAM, width: W, height: H, fps: 30, videoKbps: 400, encoder: 'libx264' as const, audioDevice: '' }
     const args = buildEncoderArgs(cfg, 'linux', { videoInput: `tcp://127.0.0.1:${v.port}`, appAudioPort: a.port, meter: false })

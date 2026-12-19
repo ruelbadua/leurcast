@@ -75,7 +75,7 @@ describe('round 96: the sound and the picture line up (user: "the audio plays ah
   })
   it('PcmPump.startedAt is the moment of the first pull, -1 before', () => {
     let t = 500
-    const p = new PcmPump(() => t)
+    const p = new PcmPump(() => t, () => t)
     expect(p.startedAt).toBe(-1)
     p.pull(); t = 900; p.pull()
     expect(p.startedAt).toBe(500)

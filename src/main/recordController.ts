@@ -1,5 +1,5 @@
-import { FrameClock, noFpsMode, parseProgress, redactKey, type Pacer } from '@shared/stream'
-import { MIN_FREE_BYTES, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
+import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, type Pacer } from '@shared/stream'
+import { MIN_FREE_BYTES, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
 import type { CaptureHandle, ChildLike } from './streamController'
 
@@ -26,7 +26,11 @@ export interface RecordDeps {
   pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
 }
 
+/** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
+export type StreamTap = (write: (chunk: Uint8Array) => void) => (() => void) | null
+
 const TAIL = 4000
+const COPY_BACKLOG = 64 * 1024 * 1024 // the disk not keeping up: beyond this much waiting, data is left out rather than held in memory
 const FINISH_MS = 15_000 // how long ffmpeg gets to close the file properly (it ends by itself once the picture input closes)
 const FORCE_MS = 5_000
 
@@ -41,6 +45,9 @@ export class RecordController {
   private stopping = false
   private tail = ''
   private needDrain = false
+  private source: StreamTap | null = null
+  private untap: (() => void) | null = null
+  private copyFull = false
   constructor(private d: RecordDeps) {}
 
   get(): RecordStatus { return this.status }
@@ -52,8 +59,9 @@ export class RecordController {
   private cancelTimer(): void { if (this.timer !== null) { if (this.d.cancel) this.d.cancel(this.timer); else clearTimeout(this.timer as never); this.timer = null } }
 
   /** Starts recording. A problem is shown in the status and thrown, so the operator always learns why nothing started. */
-  start(): void {
+  start(o: { fromStream?: StreamTap } = {}): void {
     if (isRecording(this.status)) return
+    this.source = o.fromStream ?? null
     const fail = (message: string): never => { this.set({ type: 'fail', message }); throw new Error(message) }
     const ffmpeg = this.d.findFfmpeg(this.d.ffmpegPath())
     if (!ffmpeg) return fail('ffmpeg was not found. Streaming and recording both need it: set its location in the streaming settings.')
@@ -75,6 +83,7 @@ export class RecordController {
 
   /** Starts ffmpeg and the picture feed for `file` (again with -vsync when this ffmpeg turned out to be older than 5.1). */
   private launch(ffmpeg: string, rec: RecordSettings, file: string): void {
+    if (this.source && this.launchCopy(ffmpeg, rec, file, this.source)) return
     let child: ChildLike
     const port = this.d.appAudio?.port() ?? null
     try {
@@ -98,6 +107,40 @@ export class RecordController {
     this.rec = rec
     this.ffmpeg = ffmpeg
   }
+  /**
+   * Round 122: records the stream's own encoded output (see buildCopyRecordArgs). False when there is no stream to read (the
+   * recording is then drawn and encoded on its own, as before).
+   */
+  private launchCopy(ffmpeg: string, rec: RecordSettings, file: string, source: StreamTap): boolean {
+    let child: ChildLike
+    try {
+      child = this.d.spawn(ffmpeg, buildCopyRecordArgs(file))
+    } catch (e) {
+      this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
+      throw new Error(this.status.message ?? 'ffmpeg could not be started')
+    }
+    this.copyFull = false
+    const untap = source((chunk) => {
+      if (this.child !== child) return
+      if ((child.stdin.writableLength ?? 0) > COPY_BACKLOG) {
+        if (!this.copyFull) { this.copyFull = true; this.d.log?.('warn', 'The recording drive is not keeping up; part of the backup recording is left out') }
+        return
+      }
+      child.stdin.write(chunk)
+    })
+    if (!untap) { try { child.kill('SIGKILL') } catch { /* gone */ } return false }
+    this.child = child
+    this.untap = untap
+    child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
+    child.stderr.on('data', (c) => this.onStderr(c.toString('utf8')))
+    child.on('error', (e) => { this.tail += `\n${e.message}`; this.onExit(child, null) })
+    child.on('exit', (code) => this.onExit(child, code))
+    this.file = file
+    this.rec = rec
+    this.ffmpeg = ffmpeg
+    this.d.log?.('info', 'The backup recording saves the stream itself (no second drawing or encoder)')
+    return true
+  }
   private file = ''
   private rec: RecordSettings | null = null
   private ffmpeg = ''
@@ -112,7 +155,9 @@ export class RecordController {
   private onStderr(text: string): void {
     this.tail = (this.tail + redactKey(text, '')).slice(-TAIL)
     for (const line of text.split(/[\r\n]+/)) {
-      const p = parseProgress(line)
+      // A copy (Round 122) prints `size= time= bitrate= speed=` with no frame count: that is progress too.
+      const c = parseProgress(line) ? null : parseSenderProgress(line)
+      const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
       if (p) this.set({ type: 'progress', progress: p, now: (this.d.now ?? Date.now)() })
     }
   }
@@ -133,6 +178,7 @@ export class RecordController {
   }
 
   private teardown(): void {
+    this.untap?.(); this.untap = null
     this.pacer?.stop(); this.pacer = null
     this.capture?.stop(); this.capture = null
   }
@@ -145,6 +191,7 @@ export class RecordController {
     const c = this.child
     if (!c) { this.teardown(); this.set({ type: 'exit', stderr: '', stopping: true }); return }
     this.pacer?.stop()
+    this.untap?.(); this.untap = null
     try { c.stdin.end() } catch { /* already closed */ }
     this.timer = this.later(() => {
       try { c.kill('SIGTERM') } catch { /* gone */ }

@@ -8,7 +8,7 @@ import { muteScript } from '@shared/webControl'
  * Draws the output page in a hidden window and hands every painted frame (raw BGRA) to the encoder.
  * The page is the same one OBS and vMix use, so the stream always matches what those would show.
  */
-export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void, onLazyFrame?: (bytes: () => Uint8Array) => void): CaptureHandle {
+export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void, onLazyFrame?: (bytes: () => Uint8Array) => void, onStatus?: (text: string) => void): CaptureHandle {
   // Round 93: the hidden window is laid out at exactly width x height and paints at a scale of 1, whatever the display's scale.
   // Earlier Electron painted offscreen windows at the display's scale, so the window was made smaller by it (round 3x); Electron
   // now paints them at 1 (offscreen.deviceScaleFactor), so at 125% or 150% (most Windows laptops) the page was laid out at
@@ -32,6 +32,7 @@ export function startOffscreenCapture(url: string, width: number, height: number
     const f = new Float32Array(bytes.byteLength / 4); new Uint8Array(f.buffer).set(bytes)
     onAudio(f)
   })
+  wc.ipc.on('capture:status', (_e, text: unknown) => { if (onStatus && typeof text === 'string') onStatus(text.slice(0, 400)) })
   wc.setAudioMuted(false)
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.on('will-navigate', (e) => e.preventDefault())

@@ -129,6 +129,57 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 127**
+153. ~~Video pictures missing from the stream (a 24 fps video showed 1–5 fewer pictures in many seconds) on Windows.~~ Done: the stream's clock keeps one unsent picture, so two paints between two ticks both reach the stream instead of one being replaced and the next tick repeating (FrameClock.keepOne, the stream drawing process only). Measured with simulated Windows timing (299 of 300 pictures instead of 233); not yet on the user's PC.
+- Item 152 (the YouTube crinkle): the user's recording shows LeurCast's sound is clean (even timestamps, never ran dry or cut) and the clicks in the YouTube capture are not in it, so they are added after LeurCast. Still open until YouTube's own download shows whether YouTube or the screen capture adds them.
+
+**Round 126**
+152. A crinkle in the sound and an uneven picture on YouTube with LeurCast's own sound (a music video, no sound desk). Not reproduced here (0 clicks on a test tone in the stream and the recording, idle and under load). Logging only so far: the Stream health line now shows the sound handover buffer (waiting range, speed, ran dry, dropped) and how often the picture was lined up again with the sound, and the sound's sample rate is logged. Open until the user's recording, the YouTube Studio download and a new log show where the cut happens.
+
+**Round 125**
+151. ~~A recurring crinkle in the sound on YouTube while the recording of the same stream was clean.~~ Done: the audio device's sound (stamped with the computer's clock as it arrives) is turned into one even run of samples (`aresample=async=48:flags=res`) before it is encoded, so every AAC frame's timestamp is exactly 1024 samples after the last; YouTube places sound by timestamp, a player plays the recording in order. Measured here with simulated and real (PulseAudio) devices and in the real app; not yet with DirectShow on Windows or real YouTube ingest.
+
+**Round 124**
+150. ~~Motion loops missing or plain in the stream and recording (own designs, imported loops, with and without the camera); the camera hidden under website slides in the stream; a heavy Audience Screen; high processor and memory use.~~ Done: the stream page draws own designs (colours, speed, mirror, zoom, overlays) and imported loops (a lost `\\d` escape); the camera sits above website slides (stacking context) and the web copy is used only when its camera matches the stream's; tiled snow/dust/streak/cloud gradients replaced (about 250 MB less per window); look effects painted inside the loop's canvas; the web copy captures just the page at 12 fps; a camera that stops sending pictures is opened again. Measured here on a computer without a graphics card, not yet on the user's PC (Quick Sync, a real camera, YouTube ingest).
+
+**Round 123**
+149. ~~Crinkling noise, distortion and loose sync in the stream's sound; the camera missing from the stream and its recording.~~ Done: the stream page no longer changes the video's speed (Chromium's time-stretch was the crinkle) and takes its sound with an AudioWorklet; float sound into ffmpeg with a −2 dBFS limiter instead of a hard clip; a fresh sound pump per stream (the start-up crash); the camera is found by name in the stream's own browser profile and sits above a playing video. Measured here, not yet on the user's PC (Quick Sync, a real camera on Windows, YouTube ingest).
+
+**Round 122**
+148. ~~The stream stalled and the computer worked hard while the Studio backup recording drew and encoded the output a second time.~~ Done: the backup recording now copies the stream's own encoded output (no second drawing or encoder). Measured here: about a third less processor and about 330 MB less memory. Still to look into: the "removeChild" errors in the operator window, and Quick Sync on the user's PC.
+
+**Round 121**
+147. ~~The audience screen and the stream's copy of it stalled while the same video also played in the operator's Preview.~~ Done: Preview is still again, as before Round 115 (moving only on Best quality, or with the Play in preview button). Still to look into: the operator window's React "removeChild" errors after which its renderer was killed, and smoothness measured on the installed app rather than `npm run dev`.
+
+**Round 120**
+146. ~~Rounds 118 and 119 made the stream, recordings and audience screen less smooth on the user's PC.~~ Done: streaming, recording, the sound pump and the output page are back to Round 117 exactly. The crackling reported before Round 118 is open again (item 144); any new fix will be tried on the user's PC, one change at a time.
+
+**Round 119**
+145. ~~Round 118 made the stream and recordings worse: one new picture about every 0.8 s, the rest copies.~~ Fixed:
+    - The picture is lined up with the sound as soon as the sound pump runs, not only once the page's sound plays.
+    - The line-up moves at most twice (the second time only if the measured figure is more than 12 ms off).
+    - The line-up allows for the age of the picture each frame carries (half a frame for the stream, a whole frame for the recorder's in-process capture), measured with a flash-and-beep video.
+    - The recorder lets 2 s of frames wait for ffmpeg, as the stream does (it was 1 frame).
+    - The queue is 2 s (0.8 s before), capped at 400 MB.
+    - The clock makes room when the encoder keeps the queue full.
+    - Reproduced and checked with a stand-in for ffmpeg 7's way of reading the picture in step with the sound.
+
+**Round 118**
+144. ~~Crackling, crinkling sound and jumps or freezes in the stream; sound out of step with the picture in recordings.~~ Done:
+    - The stream page no longer chases a stale position (only a report under 3 s old, no speed changes, faded corrections).
+    - The sound is taken on the audio thread (AudioWorklet).
+    - A sinc resampler with slow drift control.
+    - The recorder lines its picture up with its sound (it was 1.1 s late).
+
+**Round 117**
+143. ~~Every npm command printed "Unknown project config runtime / target / disturl" from a leftover `.npmrc` (for better-sqlite3, unused since Round 52).~~ Done (`.npmrc` removed; README says Node.js 22.12 or newer).
+
+**Round 116**
+142. ~~The moving Preview from Round 115 also ran on the Light profile, costing an older computer some CPU.~~ Done (Light, and Auto when it picks Light, keeps the slide in Preview still; Balanced and Best quality keep it moving).
+
+**Round 115**
+141. ~~Videos and motion loops stood still in Preview on the Balanced and Light profiles (Auto on most computers).~~ Done (the slide in Preview always moves; a video item plays in the preview when picked; the setting now covers the other cards and the Live monitor).
+
 **Round 114**
 140. ~~Text size stopped at 1000%; only Size had a box to type the value.~~ Done (up to 2000%; a shared value box beside Size, Line spacing, Safe margin, Letter spacing, Transparency and every object effect slider).
 

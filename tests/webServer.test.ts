@@ -114,6 +114,15 @@ describe('phone remote', () => {
 })
 
 describe('browser-source output', () => {
+  it('Round 123: serves the sound tap (audio worklet) and allows exactly that script besides its own', async () => {
+    const r = await fetch(base + `/output?key=${KEY}`)
+    const csp = r.headers.get('content-security-policy') ?? ''
+    expect(csp).toMatch(new RegExp(`script-src 'nonce-[^']+' ${base.replace(/[.]/g, '\\.')}/output/sound-tap\\.js;`))
+    const js = await fetch(base + '/output/sound-tap.js')
+    expect(js.status).toBe(200)
+    expect(js.headers.get('content-type')).toContain('text/javascript')
+    expect(await js.text()).toContain("registerProcessor('leurcast-tap'")
+  })
   it('needs the output key and the output switch', async () => {
     expect((await fetch(base + '/output')).status).toBe(404)
     expect((await fetch(base + '/output?key=wrong')).status).toBe(404)

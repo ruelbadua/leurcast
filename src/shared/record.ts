@@ -39,7 +39,7 @@ export function recordFileName(date: Date, taken: (name: string) => boolean): st
 }
 
 export interface RecordOptions {
-  /** Round 101: LeurCast's own sound (the videos it plays), 48 kHz stereo 16-bit PCM from this local port, mixed with the device. */
+  /** Round 101: LeurCast's own sound (the videos it plays), 48 kHz stereo 32-bit float PCM (16-bit before Round 123) from this local port, mixed with the device. */
   appAudioPort?: number | null
   /** ffmpeg before 5.1 has no -fps_mode, only -vsync (see EncoderOptions.legacyVsync). */
   legacyVsync?: boolean
@@ -63,7 +63,7 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
     : rec.encoder === 'h264_nvenc' ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', String(crf + 3)]
       : rec.encoder === 'h264_qsv' ? ['-c:v', 'h264_qsv', '-global_quality', String(crf)]
         : ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', String(crf), '-qp_p', String(crf)]
-  const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
+  const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
   const device = !!audioDevice
   const inputs = device ? [...audioInputArgs(audioDevice, platform), ...app] : app.length ? app : audioInputArgs('', platform)
   // The sound card's own timestamps are replaced by one continuous timeline from 0; small drift is evened out by stretching the
@@ -72,7 +72,7 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
   const limit = `,${LIMITER_FILTER}` // alimiter is in every ffmpeg LeurCast supports (4.x and later)
   const filter = device && app.length
     ? `[1:a]${fix}[mic];[2:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
-    : `[1:a]${fix}${device ? limit : ''}[aout]`
+    : `[1:a]${fix}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '2', '-y',
     '-thread_queue_size', '64',
@@ -82,6 +82,20 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
     ...video, '-pix_fmt', 'yuv420p', '-r', String(rec.fps), o.legacyVsync ? '-vsync' : '-fps_mode', 'cfr',
     '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
     '-shortest', '-f', 'matroska', outFile
+  ]
+}
+
+/**
+ * Round 122: the backup recording during a stream saves the stream's own encoded picture and sound (MPEG-TS from LeurCast's
+ * stream encoder) into the file unchanged (-c copy), as OBS does when it records with the stream's encoder. Nothing is drawn or
+ * encoded a second time, so the computer does the work of one stream, not of a stream and a recording.
+ */
+export function buildCopyRecordArgs(outFile: string): string[] {
+  return [
+    '-hide_banner', '-loglevel', 'info', '-stats_period', '2', '-y',
+    '-f', 'mpegts', '-i', 'pipe:0',
+    '-map', '0:v:0?', '-map', '0:a:0?', '-c', 'copy',
+    '-f', 'matroska', outFile
   ]
 }
 

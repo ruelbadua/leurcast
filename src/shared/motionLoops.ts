@@ -93,12 +93,32 @@ const blobCss = (o: Blob): string => {
 }
 
 /** A field of small dots at fixed places (stable between renders, so nothing jumps when the slide changes). */
-function dots(color: string, n: number, seed: number, maxPx: number): string {
+/** `soft`: extra pixels of soft edge (round 124: in place of a small blur filter on a moving layer, which redrew every frame). */
+function dots(color: string, n: number, seed: number, maxPx: number, soft = 0, twice = false): string {
   let s = seed
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280)
   const parts: string[] = []
-  for (let i = 0; i < n; i++) parts.push(`radial-gradient(circle at ${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%,${color} 0,${color} ${(0.6 + rnd() * maxPx).toFixed(1)}px,transparent ${(1.6 + rnd() * maxPx).toFixed(1)}px)`)
+  for (let i = 0; i < n; i++) {
+    const x = (rnd() * 100).toFixed(1), y = rnd() * 100, r1 = (0.6 + rnd() * maxPx).toFixed(1), r2 = (1.6 + soft + rnd() * maxPx).toFixed(1)
+    const at = (yy: string) => `radial-gradient(circle at ${x}% ${yy}%,${color} 0,${color} ${r1}px,transparent ${r2}px)`
+    // Round 124: on a layer twice the screen's height the field is drawn in both halves (see TALL), instead of a tiled background.
+    if (twice) parts.push(at((y / 2).toFixed(2)), at((50 + y / 2).toFixed(2)))
+    else parts.push(at(y.toFixed(1)))
+  }
   return parts.join(',')
+}
+
+/**
+ * Round 124: the moving fields (snow, dust, shimmer, streaks, clouds) are layers twice the screen's size that slide by half and
+ * start again, so the pattern must repeat once. It used to repeat as a tiled background (background-size 50%, repeat), and for a
+ * tiled gradient Chromium paints every gradient into its own picture the size of the tile: snow's 135 flakes kept about 500 MB per
+ * window (audience screen and the stream each). Now every dot is placed twice on the one big layer, which is painted once.
+ */
+const TALL = 'position:absolute;left:0;top:0;width:100%;height:200%'
+const WIDE = 'position:absolute;left:0;top:0;width:200%;height:100%'
+/** A field of ellipses (`ellipse W% H% at X% Y%`) drawn in both halves of a layer twice the width. */
+function twiceWide(parts: { w: number; h: number; x: number; y: number; stops: string }[]): string {
+  return parts.flatMap((p) => [p.x / 2, 50 + p.x / 2].map((x) => `radial-gradient(ellipse ${(p.w / 2).toFixed(2)}% ${p.h.toFixed(2)}% at ${x.toFixed(2)}% ${p.y.toFixed(1)}%,${p.stops})`)).join(',')
 }
 
 /** Round 44: one effect's moving layers on their own, for a design's extra layer over any loop. */
@@ -137,7 +157,7 @@ function effectCss(m: MotionLoop): string[] {
       // Tiny particles drifting upward; the pattern repeats every half of the layer, so the loop has no seam.
       const c2 = m.effectColor2 ?? c
       const field = (col: string, n: number, seed: number, px: number, sec: number, op: number) =>
-        `position:absolute;left:0;top:0;width:100%;height:200%;background:${dots(col, n, seed, px)};background-size:100% 50%;background-repeat:repeat-y;opacity:${op};animation:ml-rise ${sec}s linear infinite`
+        `${TALL};background:${dots(col, n, seed, px, 0, true)};opacity:${op};animation:ml-rise ${sec}s linear infinite`
       const twinkle = m.effect === 'shimmer'
         ? [`position:absolute;inset:0;background:${dots(c2, 28, 71, 3.5)};animation:ml-twinkle 3.5s ease-in-out infinite`, `position:absolute;inset:0;background:${dots(c, 24, 83, 4)};animation:ml-twinkle 5s ease-in-out 1.7s infinite`]
         : []
@@ -145,9 +165,9 @@ function effectCss(m: MotionLoop): string[] {
     }
     case 'snow':
       return [
-        `position:absolute;left:0;top:0;width:100%;height:200%;background:${dots(c, 70, 5, 2)};background-size:100% 50%;background-repeat:repeat-y;opacity:.85;animation:ml-fall 26s linear infinite`,
-        `position:absolute;left:-5%;top:0;width:110%;height:200%;background:${dots(c, 40, 41, 3.4)};background-size:100% 50%;background-repeat:repeat-y;opacity:.6;filter:blur(1px);animation:ml-fall 17s linear infinite`,
-        `position:absolute;left:0;top:0;width:100%;height:200%;background:${dots(c, 25, 77, 5)};background-size:100% 50%;background-repeat:repeat-y;opacity:.35;filter:blur(2px);animation:ml-fall 11s linear infinite`
+        `${TALL};background:${dots(c, 70, 5, 2, 0, true)};opacity:.85;animation:ml-fall 26s linear infinite`,
+        `position:absolute;left:-5%;top:0;width:110%;height:200%;background:${dots(c, 40, 41, 3.4, 2, true)};opacity:.6;animation:ml-fall 17s linear infinite`,
+        `${TALL};background:${dots(c, 25, 77, 5, 4, true)};opacity:.35;animation:ml-fall 11s linear infinite`
       ]
     case 'grid': {
       // A glowing floor running towards the viewer, under a soft horizon.
@@ -164,11 +184,11 @@ function effectCss(m: MotionLoop): string[] {
       const lines = (col: string, n: number, seed: number) => {
         let s = seed
         const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280)
-        return Array.from({ length: n }, () => `radial-gradient(ellipse ${(4 + rnd() * 10).toFixed(1)}% ${(0.18 + rnd() * 0.25).toFixed(2)}% at ${(rnd() * 100).toFixed(1)}% ${(rnd() * 100).toFixed(1)}%,${col},transparent)`).join(',')
+        return twiceWide(Array.from({ length: n }, () => ({ w: Number((4 + rnd() * 10).toFixed(1)), h: Number((0.18 + rnd() * 0.25).toFixed(2)), x: Number((rnd() * 100).toFixed(1)), y: Number((rnd() * 100).toFixed(1)), stops: `${col},transparent` })))
       }
       return [
-        `position:absolute;left:0;top:0;width:200%;height:100%;background:${lines(c, 26, 3)};background-size:50% 100%;background-repeat:repeat-x;opacity:.9;animation:ml-wave 7s linear infinite`,
-        `position:absolute;left:0;top:0;width:200%;height:100%;background:${lines(c2, 18, 37)};background-size:50% 100%;background-repeat:repeat-x;opacity:.55;filter:blur(1px);animation:ml-wave 12s linear infinite`
+        `${WIDE};background:${lines(c, 26, 3)};opacity:.9;animation:ml-wave 7s linear infinite`,
+        `${WIDE};background:${lines(c2, 18, 37)};opacity:.55;filter:blur(1px);animation:ml-wave 12s linear infinite`
       ]
     }
     case 'cuedeck': {
@@ -185,8 +205,8 @@ function effectCss(m: MotionLoop): string[] {
       return [0, 1].map((i) => {
         let s = 11 + i * 29
         const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280)
-        const puffs = Array.from({ length: 9 }, () => `radial-gradient(ellipse ${(10 + rnd() * 14).toFixed(1)}% ${(6 + rnd() * 8).toFixed(1)}% at ${(rnd() * 100).toFixed(1)}% ${(15 + rnd() * 70).toFixed(1)}%,${c}${i ? '99' : 'cc'},transparent 70%)`).join(',')
-        return `position:absolute;left:0;top:${i * 8}%;width:200%;height:100%;background:${puffs};background-size:50% 100%;background-repeat:repeat-x;filter:blur(${14 + i * 10}px);opacity:${0.8 - i * 0.25};animation:ml-wave ${150 + i * 70}s linear infinite`
+        const puffs = twiceWide(Array.from({ length: 9 }, () => ({ w: Number((10 + rnd() * 14).toFixed(1)), h: Number((6 + rnd() * 8).toFixed(1)), x: Number((rnd() * 100).toFixed(1)), y: Number((15 + rnd() * 70).toFixed(1)), stops: `${c}${i ? '99' : 'cc'},transparent 70%` })))
+        return `position:absolute;left:0;top:${i * 8}%;width:200%;height:100%;background:${puffs};filter:blur(${14 + i * 10}px);opacity:${0.8 - i * 0.25};animation:ml-wave ${150 + i * 70}s linear infinite`
       })
     case 'lattice':
       return [`position:absolute;left:-50%;top:-50%;width:200%;height:200%;opacity:.22;` +

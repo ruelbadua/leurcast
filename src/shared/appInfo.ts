@@ -22,6 +22,64 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Smoother video in the stream',
+    items: [
+      'On Windows a video in the stream could miss a few of its pictures each second (small stutters). The stream page and the stream\'s clock both run 30 times a second but not in step, and whenever two pictures arrived between two ticks the first was lost and the next tick repeated a picture. Both now go out, one per tick.',
+      'Your backup recording shows the stream\'s sound leaves LeurCast clean: it never ran short or was cut, and the clicks heard on YouTube are not in it.'
+    ]
+  },
+  {
+    title: 'More detail on the stream sound in the log',
+    items: [
+      'The Stream health line in the log now also shows how LeurCast\'s own sound (videos, music) is handed to the stream: how much sound waited, the speed correction, and whether the sound ever ran dry or had to be cut. This helps find the crinkle some streams have on YouTube. How the sound and picture are handled has not changed.'
+    ]
+  },
+  {
+    title: 'Clean sound on YouTube',
+    items: [
+      'The crinkling-paper noise heard on YouTube (but not in the recording) is gone. The sound desk input stamps its sound with the computer\'s clock, so the sound\'s timestamps were slightly uneven; a player plays the recording in order, but YouTube places the sound by its timestamps and cut it at every unevenness. The desk sound is now made into one even run before it is encoded, following the desk\'s clock by an amount too small to hear.'
+    ]
+  },
+  {
+    title: 'Motion loops and the camera in the stream, and a lighter Audience Screen',
+    items: [
+      'Your own motion designs (made in the motion loop editor) and imported loops now show in the stream and the recording as on the Audience Screen, with their colours, speed, mirror, slow zoom and overlays. They used to show only the plain background colour there.',
+      'The camera now shows over a website slide (YouTube, Canva and others) in the stream, where the stream\'s camera layout puts it, also when the Audience Screen has no camera or has it in another place.',
+      'If the camera stops sending pictures, the stream opens it again by itself after 4 seconds and the log says so.',
+      'Motion loops with snow, dust, streaks or clouds use far less memory (about 250 MB less per screen) and play smoother. Colour, mirror and zoom on your own designs are now drawn in one step instead of over the whole screen, so the Audience Screen keeps a steadier frame rate.',
+      'The stream\'s copy of a website takes a picture of just the page 12 times a second instead of copying every frame of the whole Audience window, which saves processor time while a website is live.'
+    ]
+  },
+  {
+    title: 'Clean stream sound, and the camera in the stream',
+    items: [
+      'The crinkling-paper noise in the stream and its recording is gone. It came from the stream\'s copy of the screen speeding the video up or slowing it down a little to keep pace (the browser then cuts the sound into pieces and stitches them), and from the sound being picked up on a busy part of the browser. The stream now plays the video at normal speed and takes its sound on the browser\'s audio thread.',
+      'Loud videos no longer distort: the sound goes to the encoder at full precision and a limiter keeps it just under full scale (it used to be cut off hard).',
+      'Sound and picture stay together: on a 5-minute test stream the sound came a median 22 ms after the picture (between 22 ms before and 61 ms after), inside what viewers notice.',
+      'The camera now shows in the stream and the backup recording as set (for example in a corner over the slides), also over a playing video. The stream finds the camera by its name; the log says which camera it shows or why it could not open it.',
+      'Fixed a crash at the start of a second stream in the same session ("Array buffer allocation failed").'
+    ]
+  },
+  {
+    title: 'Streaming takes far less of the computer',
+    items: [
+      'The backup recording during a stream now saves the stream itself, as OBS does when it records with the stream encoder. Before, it drew everything a second time and encoded it with a second encoder, so the computer did the work twice while streaming. On the test computer this cut the processor use of streaming by about a third and memory by about 330 MB, and the stream got fewer repeated pictures.',
+      'The backup recording has the stream\'s picture size and quality. A recording you start yourself still uses the recording settings.'
+    ]
+  },
+  {
+    title: 'Previews lighter again, for a smooth audience screen and stream',
+    items: [
+      'The slide in Preview no longer plays its video or motion loop by itself; it shows a still picture as it did before, so the computer does not play the same video twice while it is on the audience screen and in the stream. To see it move, use Play in preview on a video item, or choose the Best quality performance profile.'
+    ]
+  },
+  {
+    title: 'Streaming and recording back to how they worked before',
+    items: [
+      'The last two updates changed how the stream and recordings handle video and sound, and made the stream, the recordings and the audience screen less smooth. Those changes have been taken out: streaming, recording and the audience screen work exactly as they did before them.'
+    ]
+  },
+  {
     title: 'Text size up to 2000%, type exact values',
     items: [
       'Text can now be up to 2000% in size.',

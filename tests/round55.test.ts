@@ -47,7 +47,7 @@ describe('the encoder\'s sound', () => {
     expect(p.filter).toContain('astats=metadata=1')
     expect(p.map).toBe('[aout]')
     expect(audioPlan({ device: true, page: false, micGain: 0 }).filter).toMatch(/^\[1:a\]volume=0,/) // muted: silence, still metered
-    expect(audioPlan({ device: false, page: true, micGain: 1 }).filter).toMatch(/^\[1:a\]anull,/)
+    expect(audioPlan({ device: false, page: true, micGain: 1 }).filter).toMatch(/^\[1:a\]alimiter=limit=0\.794:/) // Round 123: the page's sound alone is limited too
     expect(audioPlan({ device: false, page: false, micGain: 1, meter: false }).filter).toBe('[1:a]anull[aout]')
   })
   it('puts the mic level into the encoder command line', () => {
@@ -237,8 +237,8 @@ describe.skipIf(!HAS)('with the real ffmpeg', () => {
     const server = createServer((sock) => {
       let ph = 0
       const t = setInterval(() => {
-        const n = 4800, b = Buffer.alloc(n * 4)
-        for (let k = 0; k < n; k++) { const v = Math.round(0.25 * Math.sin(ph) * 0x7fff); ph += (2 * Math.PI * 440) / 48000; b.writeInt16LE(v, k * 4); b.writeInt16LE(v, k * 4 + 2) }
+        const n = 4800, b = Buffer.alloc(n * 8)
+        for (let k = 0; k < n; k++) { const v = 0.25 * Math.sin(ph); ph += (2 * Math.PI * 440) / 48000; b.writeFloatLE(v, k * 8); b.writeFloatLE(v, k * 8 + 4) }
         if (!sock.destroyed) sock.write(b)
       }, 100)
       sock.on('close', () => clearInterval(t)); sock.on('error', () => clearInterval(t))

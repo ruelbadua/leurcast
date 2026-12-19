@@ -44,7 +44,29 @@ function svgText(url: string): Promise<string | null> {
 export const SVG_LOOP_SCALE = 0.5
 export const SVG_LOOP_FPS = 30
 
-function SvgCanvasLoop({ src, style }: { src: string; style: CSSProperties }) {
+/**
+ * Round 124: how an own design changes its picture (colour filter, mirror, slow zoom). On a moving SVG this is done while the
+ * picture is painted into its half-size canvas, 30 times a second, instead of a CSS filter and transforms over the full-size screen
+ * 60 times a second (a full-screen filter over a changing picture had the audience screen at 25 frames a second here).
+ */
+export interface LoopLook { filter: string; mirror: boolean; zoomSec: number }
+
+/** The slow zoom as the ml-zoom keyframes draw it: 1 → 1.14 → 1, eased, over `sec` seconds. */
+export const zoomAt = (ms: number, sec: number): number => (sec > 0 ? 1 + 0.07 * (1 - Math.cos((2 * Math.PI * (ms / 1000 % sec)) / sec)) : 1)
+
+/** The same look as CSS, for a picture or video that is not painted into a canvas. */
+function LookBox({ look, children }: { look?: LoopLook; children: React.ReactNode }) {
+  if (!look || (!look.filter && !look.mirror && !look.zoomSec)) return <>{children}</>
+  return (
+    <div style={{ position: 'absolute', inset: 0, filter: look.filter || undefined, transform: look.mirror ? 'scaleX(-1)' : undefined }}>
+      <div style={{ position: 'absolute', inset: 0, animation: look.zoomSec ? `ml-zoom ${look.zoomSec}s ease-in-out infinite` : undefined }}>{children}</div>
+    </div>
+  )
+}
+
+function SvgCanvasLoop({ src, style, look }: { src: string; style: CSSProperties; look?: LoopLook }) {
+  const lookRef = useRef(look)
+  lookRef.current = look
   const canvas = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -58,6 +80,7 @@ function SvgCanvasLoop({ src, style }: { src: string; style: CSSProperties }) {
     img.alt = ''
     img.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none'
     let raf = 0, last = 0, stop = false
+    let buf: HTMLCanvasElement | null = null, bufG: CanvasRenderingContext2D | null = null
     const size = (): void => {
       const r = c.getBoundingClientRect()
       const w = Math.max(64, Math.round((r.width || 1920) * window.devicePixelRatio * SVG_LOOP_SCALE))
@@ -73,7 +96,26 @@ function SvgCanvasLoop({ src, style }: { src: string; style: CSSProperties }) {
         // Cover: fill the canvas, cutting off what does not fit (like object-fit: cover).
         const iw = img.naturalWidth || 1920, ih = img.naturalHeight || 1080
         const k = Math.max(c.width / iw, c.height / ih), dw = iw * k, dh = ih * k
-        g.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh)
+        const lk = lookRef.current
+        if (!lk || (!lk.filter && !lk.mirror && !lk.zoomSec)) g.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh)
+        else {
+          const z = zoomAt(now, lk.zoomSec)
+          let pic: CanvasImageSource = img, pw = dw, ph = dh
+          if (lk.zoomSec > 0) {
+            // Drawn at one fixed size, then zoomed: an SVG drawn at a new size each frame made the browser keep a new picture of
+            // it every frame (hundreds of MB until it cleared them).
+            if (!buf) { buf = document.createElement('canvas'); bufG = buf.getContext('2d', { alpha: false }) }
+            if (buf.width !== c.width || buf.height !== c.height) { buf.width = c.width; buf.height = c.height }
+            bufG?.drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh)
+            pic = buf; pw = c.width; ph = c.height
+          }
+          g.save()
+          g.filter = lk.filter || 'none'
+          g.translate(c.width / 2, c.height / 2)
+          g.scale(lk.mirror ? -z : z, z)
+          g.drawImage(pic, -pw / 2, -ph / 2, pw, ph)
+          g.restore()
+        }
       } catch { stop = true; setFailed(true) }
     }
     img.onload = () => { if (stop) return; size(); raf = requestAnimationFrame(tick) }
@@ -84,12 +126,12 @@ function SvgCanvasLoop({ src, style }: { src: string; style: CSSProperties }) {
     ro?.observe(c)
     return () => { stop = true; cancelAnimationFrame(raf); ro?.disconnect(); img.onload = null; img.onerror = null; img.remove() }
   }, [src])
-  if (failed) return <img src={src} alt="" draggable={false} style={style} />
+  if (failed) return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} /></LookBox>
   return <canvas ref={canvas} data-svg-loop style={{ ...style, objectFit: undefined, display: 'block' }} />
 }
 
 /** An SVG (or picture) with a design's colours and speed. Only an SVG can change; anything else is shown as it is. */
-function PictureLoop({ url, still, stillUrl, colors, speed, svg = false }: { url: string; still: boolean; stillUrl?: string; colors?: Record<string, string>; speed: number; svg?: boolean }) {
+function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }: { url: string; still: boolean; stillUrl?: string; colors?: Record<string, string>; speed: number; svg?: boolean; look?: LoopLook }) {
   const changed = !!(colors && Object.keys(colors).length) || speed !== 100
   const [src, setSrc] = useState<string | null>(changed ? null : url)
   const [video, setVideo] = useState(false)
@@ -113,12 +155,12 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false }: { url
     return () => { live = false; if (made) URL.revokeObjectURL(made) }
   }, [url, changed, colors, speed])
   const style: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
-  if (still && stillUrl && !changed) return <img src={stillUrl} alt="" draggable={false} style={style} />
+  if (still && stillUrl && !changed) return <LookBox look={look}><img src={stillUrl} alt="" draggable={false} style={style} /></LookBox>
   // An imported background video has the same kind of id; when the file is not a picture, it plays as a video instead.
-  if (video) return <video src={url} autoPlay={!still} muted loop playsInline style={style} />
+  if (video) return <LookBox look={look}><video src={url} autoPlay={!still} muted loop playsInline style={style} /></LookBox>
   if (!src) return null
-  if (!still && (isSvg || changed)) return <SvgCanvasLoop key={src} src={src} style={style} />
-  return <img src={src} alt="" draggable={false} style={style} onError={() => { if (!changed) setVideo(true) }} />
+  if (!still && (isSvg || changed)) return <SvgCanvasLoop key={src} src={src} style={style} look={look} />
+  return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} onError={() => { if (!changed) setVideo(true) }} /></LookBox>
 }
 
 /** The layered loops as HTML, with a design's colours and speed. Built only from the app's presets and #rrggbb colours. */
@@ -130,12 +172,12 @@ function layerHtml(id: string, still: boolean, colors?: Record<string, string>, 
 }
 
 /** The loop itself (no design): a layered loop, a built-in motion design or an imported file. */
-function BaseLoop({ id, still, colors, speed = 100 }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number }) {
+function BaseLoop({ id, still, colors, speed = 100, look }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number; look?: LoopLook }) {
   const html = useMemo(() => (isLayerLoopId(id) ? layerHtml(id, still, colors, speed) : ''), [id, still, colors, speed])
-  if (html) return <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} />
-  if (svgMotion(id)) return <PictureLoop url={svgMotionUrl(id)} stillUrl={svgMotionThumbUrl(id)} still={still} colors={colors} speed={speed} svg />
+  if (html) return <LookBox look={look}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} /></LookBox>
+  if (svgMotion(id)) return <PictureLoop url={svgMotionUrl(id)} stillUrl={svgMotionThumbUrl(id)} still={still} colors={colors} speed={speed} svg look={look} />
   const asset = motionAssetId(id)
-  if (asset !== null) return <PictureLoop url={`media://asset/${asset}`} still={still} colors={colors} speed={speed} />
+  if (asset !== null) return <PictureLoop url={`media://asset/${asset}`} still={still} colors={colors} speed={speed} look={look} />
   return null
 }
 
@@ -151,14 +193,12 @@ export function AnyMotionLoop({ id, still = false }: { id: string; still?: boole
 export function DesignedLoop({ design: d, still = false }: { design: MotionDesign; still?: boolean }) {
   const filter = designFilter(d)
   const over = useMemo(() => effectLayers(d.overlay, d.overlayColor, d.overlayColor2).map((x) => retime(x, d.speed)), [d.overlay, d.overlayColor, d.overlayColor2, d.speed])
-  const zoomSec = Math.round((24 * 100) / d.speed)
+  const zoomSec = d.zoom ? Math.round((24 * 100) / d.speed) : 0
+  // Round 124: the look goes down to whatever draws the base (a canvas paints it in; anything else gets it as CSS, as before).
+  const look = useMemo<LoopLook>(() => ({ filter, mirror: d.mirror, zoomSec }), [filter, d.mirror, zoomSec])
   return (
     <div className={still ? 'ml-still' : undefined} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} data-motion-design={d.id}>
-      <div style={{ position: 'absolute', inset: 0, filter: filter || undefined, transform: d.mirror ? 'scaleX(-1)' : undefined }}>
-        <div style={{ position: 'absolute', inset: 0, animation: d.zoom ? `ml-zoom ${zoomSec}s ease-in-out infinite` : undefined }}>
-          <BaseLoop id={d.base} still={still} colors={d.colors} speed={d.speed} />
-        </div>
-      </div>
+      <BaseLoop id={d.base} still={still} colors={d.colors} speed={d.speed} look={look} />
       {over.length > 0 && <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: over.map((x) => `<div style="${x}"></div>`).join('') }} />}
     </div>
   )

@@ -87,6 +87,15 @@ export const START_SLOW_MS = 30_000
  * ahead of its sound without this allowance.
  */
 export const PAGE_SOUND_DELAY_MS = 85
+/** Round 123: the page's sound taken by its AudioWorklet, in pieces of this many samples (see pages.ts SOUND_TAP). */
+export const WORKLET_PIECE = 1024
+/**
+ * Round 123: how late the worklet's sound reaches the stream, beyond what waits in the pump. Measured here with a flash-and-beep
+ * video through a real stream: at 0 the sound comes 16–47 ms after its picture (20 ms more put it 30–68 ms after). Sound a little
+ * after the picture is what people do not notice (up to about 125 ms; sound ahead is noticed from about 45 ms, ITU-R BT.1359),
+ * so nothing more is taken off: with the old processor the sound was 10–65 ms AHEAD.
+ */
+export const WORKLET_SOUND_DELAY_MS = 0
 /** A new encoder that takes pictures but gives nothing for this long is stuck from the start (round 43). */
 const START_MS = 10_000
 /**
@@ -144,6 +153,8 @@ export class StreamController {
   private encoder: ChildLike | null = null
   private senders: Sender[] = []
   private relay = new TsRelay()
+  /** Round 122: other readers of the encoded stream (the backup recording), kept across encoder restarts. */
+  private taps = new Set<RelaySink>()
   private capture: CaptureHandle | null = null
   private pacer: Pacer | null = null
   /** Round 93: the encoder really used ('auto' resolved), the x264 speed step, and how many encoder reports in a row were slow. */
@@ -303,7 +314,7 @@ export class StreamController {
   private startOwnCapture(cfg: StreamSettings, wantSound: boolean): void {
     this.direct = false
     this.videoInput = null
-    this.capture = this.d.startCapture(cfg.width, cfg.height, cfg.fps, (f) => { this.framesIn++; this.pacer?.push(f) }, wantSound ? (a) => this.pump.push(a) : undefined)
+    this.capture = this.d.startCapture(cfg.width, cfg.height, cfg.fps, (f) => { this.framesIn++; this.pacer?.push(f) }, wantSound ? (a) => this.pageSound(a) : undefined)
   }
 
   /** Round 90: the stream drawn by its own process. `then` is called once, when it is ready or when LeurCast draws it itself instead. */
@@ -329,7 +340,7 @@ export class StreamController {
     const handle = this.d.startDirectCapture!(cfg.width, cfg.height, cfg.fps, wantSound, {
       ready: (input) => { if (this.capture === handle && !done) { this.videoInput = input; once() } },
       frames: (painted, offered) => { if (this.capture === handle) { this.framesIn = painted; this.directOffered = offered } },
-      audio: wantSound ? (a) => { if (this.capture === handle) this.pump.push(a) } : undefined,
+      audio: wantSound ? (a) => { if (this.capture === handle) this.pageSound(a) } : undefined,
       gone: (why) => { if (this.capture === handle) fallBack(why) }
     })
     this.capture = handle
@@ -364,6 +375,12 @@ export class StreamController {
    * silence included, so the encoder never waits for sound. If the port cannot be opened, the stream goes on without it.
    */
   private openAudio(then: () => void): void {
+    // Round 123: a fresh pump for every stream. The one left from the last stream still had that stream's clock, and the timer
+    // below asked it for all the sound "due" since then (hours of it) before ffmpeg had even connected: the user's log shows
+    // "RangeError: Array buffer allocation failed" at the start of a stream.
+    this.pump = new PcmPump()
+    this.relined = 0
+    this.pageDelayMs = WORKLET_SOUND_DELAY_MS
     const server = createServer((sock) => {
       this.audioSocket?.destroy()
       this.audioSocket = sock
@@ -378,18 +395,46 @@ export class StreamController {
       this.audioPort = (server.address() as { port: number }).port
       this.pumpTimer = setInterval(() => {
         const sock = this.audioSocket
+        // The pump's clock starts when the encoder connects (Round 123: it is not asked for anything before).
+        if (!sock || sock.destroyed) return
         const pcm = this.pump.pull()
-        if (sock && pcm.length && !sock.destroyed && sock.writableLength < 1_000_000) sock.write(pcm)
-        if (sock && !sock.destroyed) this.shareTimeline()
+        if (pcm.length && sock.writableLength < 2_000_000) sock.write(pcm)
+        this.shareTimeline()
       }, 20)
       then()
     })
   }
 
+  /**
+   * Round 122: the encoded stream itself (MPEG-TS: H.264 picture and AAC sound), for the backup recording, as OBS records with the
+   * stream's encoder. The reader joins at the next keyframe (after the table of contents) and is never held back for the network.
+   * Returns how to stop reading, or null when there is no stream. Nothing is drawn or encoded a second time.
+   */
+  tap(write: (chunk: Uint8Array) => void): (() => void) | null {
+    if (!isActive(this.status)) return null
+    const sink: RelaySink = { write }
+    this.taps.add(sink)
+    this.relay.add(sink)
+    return () => { this.taps.delete(sink); this.relay.remove(sink) }
+  }
+
   /** Round 97: a control of the live web page, for the stream's own copy of it (while streaming). */
   webControl(c: WebControlCommand): void { if (isActive(this.status)) this.capture?.web?.(c) }
 
+  /**
+   * Round 123: the page's sound, and how late it comes. The page takes its sound with an AudioWorklet (1024-sample pieces, on the
+   * audio thread, about WORKLET_SOUND_DELAY_MS late); only where that cannot start does the old ScriptProcessor (2048-sample
+   * pieces, PAGE_SOUND_DELAY_MS late) take over. The size of the pieces says which one it is.
+   */
+  private pageDelayMs = WORKLET_SOUND_DELAY_MS
+  private pageSound(a: Float32Array): void {
+    this.pageDelayMs = a.length === WORKLET_PIECE * 2 ? WORKLET_SOUND_DELAY_MS : PAGE_SOUND_DELAY_MS
+    this.pump.push(a)
+  }
+
   private lagMs = -1
+  /** Round 126: times the picture was lined up with the sound again after the first time (for the log). */
+  private relined = 0
   private sharedOrigin = NaN
   private sharedAt = 0
   /**
@@ -409,9 +454,10 @@ export class StreamController {
     const b = this.pump.bufferedMs
     this.lagMs = this.lagMs < 0 ? b : this.lagMs * 0.97 + b * 0.03
     const t = this.now()
-    const origin = Math.round(start - this.lagMs - PAGE_SOUND_DELAY_MS)
+    const origin = Math.round(start - this.lagMs - this.pageDelayMs)
     if (Number.isNaN(this.sharedOrigin) || (Math.abs(origin - this.sharedOrigin) > 15 && t - this.sharedAt >= 1000)) {
-      if (Number.isNaN(this.sharedOrigin)) this.d.log?.('info', `Stream picture lined up with its sound (sound waiting ${Math.round(this.lagMs)} ms here, ${PAGE_SOUND_DELAY_MS} ms in the page)`)
+      if (Number.isNaN(this.sharedOrigin)) this.d.log?.('info', `Stream picture lined up with its sound (sound waiting ${Math.round(this.lagMs)} ms here, ${this.pageDelayMs} ms in the page)`)
+      if (!Number.isNaN(this.sharedOrigin)) this.relined++
       this.sharedOrigin = origin; this.sharedAt = t
       tell(origin)
     }
@@ -449,6 +495,7 @@ export class StreamController {
     this.relay = new TsRelay(() => this.now())
     this.encLine = ''
     for (const s of this.senders) if (s.sink) this.relay.add(s.sink) // connected senders rejoin at the new stream's first keyframe
+    for (const t of this.taps) this.relay.add(t) // Round 122: so does the backup recording
     let child: ChildLike
     try {
       const t = this.now()
@@ -893,7 +940,13 @@ export class StreamController {
   /** One line for the log: what moved at each stage. */
   private diag(): string {
     const net = this.senders.map((s) => `${s.main ? 'stream' : s.label} skipped ${s.dropped}${s.congested ? ' (behind)' : ''}${s.lagging ? ' (lagging)' : ''}`).join(', ')
-    return `${this.direct ? 'Drawn by its own process. ' : ''}Encoder ${this.encoderNow}${this.encoderNow === 'libx264' ? ` ${this.x264Preset}` : ''}. Page pictures ${this.framesIn}, to encoder ${this.direct ? this.directOffered : this.framesOut} (waits ${this.pacer?.skipped ?? 0}), encoded ${Math.round(this.encBytes / 1024)} KB, keyframes ${this.relay.keyframes}; encoder frame ${this.enc.frame}, speed ${this.enc.speed ?? 0}x, repeated ${this.enc.dup ?? 0}, dropped ${this.enc.dropped}; frames skipped for the network: ${net || 'none'}.`
+    return `${this.direct ? 'Drawn by its own process. ' : ''}Encoder ${this.encoderNow}${this.encoderNow === 'libx264' ? ` ${this.x264Preset}` : ''}. Page pictures ${this.framesIn}, to encoder ${this.direct ? this.directOffered : this.framesOut} (waits ${this.pacer?.skipped ?? 0}), encoded ${Math.round(this.encBytes / 1024)} KB, keyframes ${this.relay.keyframes}; encoder frame ${this.enc.frame}, speed ${this.enc.speed ?? 0}x, repeated ${this.enc.dup ?? 0}, dropped ${this.enc.dropped}; frames skipped for the network: ${net || 'none'}.${this.soundDiag()}`
+  }
+  /** Round 126: the stream's own sound (the videos LeurCast plays) on its way to the encoder; empty when there is none. */
+  private soundDiag(): string {
+    if (this.audioPort == null) return ''
+    const p = this.pump.stats()
+    return ` LeurCast sound: waiting ${p.lowMs}–${p.highMs} ms, speed ${(p.speed * 100).toFixed(2)}%, ran dry ${p.underruns}, dropped ${p.drops}; picture lined up again ${this.relined} times.`
   }
   /**
    * Round 93: "Encoding overloaded", as OBS calls it. When software x264 keeps encoding fewer frames than real time needs, the

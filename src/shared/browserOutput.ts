@@ -7,6 +7,8 @@ import type { AudienceLayout } from './audienceLayout'
 import type { LiveState, MediaState, OutputFrame, OverlayState, PropDef, SecondLanguageSettings, TimerDef, TransitionType, ZoomState } from './types'
 import { activeMessages, clockText, timerText } from './overlays'
 import { motionCss, outDurationMs, type TextMotion } from './textMotion'
+import { streamDesignFor, type StreamDesign } from './streamDesign'
+import type { MotionDesign } from './motionDesigns'
 
 /**
  * Everything an OBS/vMix browser source (or the streaming renderer) needs to draw the live output.
@@ -40,6 +42,8 @@ export interface BrowserOutput {
   props: BrowserProp[]
   /** The slide's text IN / OUT effects as CSS animations for the whole text (browser sources move the text as one block). */
   textAnim?: { in?: string; out?: string; outMs: number }
+  /** Round 124: the operator's own motion design behind this slide (u-…), worked out for the page. */
+  design?: StreamDesign
   /**
    * Round 55: the stream mixer's levels for the sound LeurCast's own stream page hands over (video sound and background music,
    * as multipliers), and the music it plays. Pages in OBS or vMix have no way to hand sound over and ignore this.
@@ -51,7 +55,7 @@ export interface BrowserProp {
   text: string; text2?: string; accent?: string; assetId?: number | null; teams?: PropDef['teams']; period?: string; clock?: string
 }
 
-export interface BrowserOutputOptions { fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound'] }
+export interface BrowserOutputOptions { fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[] }
 
 /** Only a video has a picture to show; background music is heard, not seen. */
 export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
@@ -79,6 +83,7 @@ export function lyricsOf(frame: OutputFrame): string {
 
 export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: BrowserOutputOptions): BrowserOutput {
   const frame = computeView(live)
+  const design = frame.media?.kind === 'motion' ? streamDesignFor(frame.media.motion, o.motionDesigns) : null
   return {
     revision: live.revision * 100000 + overlay.revision,
     width: o.width, height: o.height, frame, ...(live.zoom.scale > 1 && !frame.test ? { zoom: live.zoom } : {}),
@@ -96,7 +101,8 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     layout: o.layout ?? null,
     props: browserProps(overlay, o.props ?? [], o.timers ?? [], o.now ?? Date.now()),
     ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {}),
-    ...(o.streamSound ? { streamSound: o.streamSound } : {})
+    ...(o.streamSound ? { streamSound: o.streamSound } : {}),
+    ...(design ? { design } : {})
   }
 }
 

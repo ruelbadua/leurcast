@@ -1,7 +1,7 @@
 {
   "name": "worship-presenter",
   "productName": "LeurCast",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "LeurCast: offline worship presentation for churches",
   "main": "./out/main/index.js",
   "author": "Ruel Badua",

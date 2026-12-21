@@ -65,7 +65,7 @@ export interface WebServerDeps {
    * cannot keep up (it then skips video until the next keyframe), `end` closes its connection. Returns how to stop reading, or why
    * the feed cannot start.
    */
-  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void): (() => void) | string
+  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void, who?: string): (() => void) | string
 }
 
 /**
@@ -79,15 +79,43 @@ export const FEED_RESUME_BYTES = 256 * 1024
 export const FEED_BEHIND_MS = 20_000
 /** ...and one this far behind (it has stopped reading) is disconnected at once, so it cannot fill the memory. */
 export const FEED_HARD_CAP = 48 * 1024 * 1024
+/**
+ * Round 138: at a high bitrate a fixed 2 MB was barely more than a second of program (12 Mbit/s is 1.5 MB a second). OBS reads its
+ * Media Source in bursts (it fills its network buffer, then plays it), so a reader that was not slow at all crossed it and lost
+ * pictures (the user saw frame drops in OBS). The limits now also scale with the program's own rate: behind means more than
+ * FEED_BEHIND_SECONDS of it waiting, caught up means less than FEED_RESUME_SECONDS.
+ */
+export const FEED_BEHIND_SECONDS = 4
+export const FEED_RESUME_SECONDS = 1
 
 /** Round 137: whether a program-feed reader is behind (see FEED_BACKLOG_BYTES), from the bytes waiting for it. */
 export class FeedBehind {
   private since: number | null = null // when it fell behind
+  private rate = 0 // the program's bytes a second (measured from what it sends, whether the reader takes it or not)
+  private winStart: number | null = null
+  private winBytes = 0
   constructor(private now: () => number = Date.now) {}
+  /** Round 138: the program sent `n` bytes for this reader. */
+  sent(n: number): void {
+    const t = this.now()
+    if (this.winStart === null) { this.winStart = t; this.winBytes = 0 }
+    this.winBytes += n
+    const ms = t - this.winStart
+    if (ms >= 2000) {
+      const r = (this.winBytes * 1000) / ms
+      this.rate = this.rate ? this.rate * 0.5 + r * 0.5 : r
+      this.winStart = t; this.winBytes = 0
+    }
+  }
+  /** Bytes waiting that count as behind, and as caught up again. */
+  get limits(): { behind: number; resume: number } {
+    return { behind: Math.max(FEED_BACKLOG_BYTES, this.rate * FEED_BEHIND_SECONDS), resume: Math.max(FEED_RESUME_BYTES, this.rate * FEED_RESUME_SECONDS) }
+  }
   /** `waiting`: bytes not yet taken by the reader. True while it is behind. */
   update(waiting: number): boolean {
-    if (this.since === null && waiting > FEED_BACKLOG_BYTES) this.since = this.now()
-    else if (this.since !== null && waiting < FEED_RESUME_BYTES) this.since = null
+    const l = this.limits
+    if (this.since === null && waiting > l.behind) this.since = this.now()
+    else if (this.since !== null && waiting < l.resume) this.since = null
     return this.since !== null
   }
   /** Behind for longer than FEED_BEHIND_MS: it cannot keep up even without video. */
@@ -680,10 +708,11 @@ export class WebServer {
         write: (chunk) => {
           if (!open) return
           if (res.writableLength > FEED_HARD_CAP || behind.hopeless) { close(); return }
+          behind.sent(chunk.byteLength)
           res.write(chunk)
         },
         congested: () => behind.update(res.writableLength)
-      }, close)
+      }, close, `the program at ${String(req.socket.remoteAddress ?? 'unknown').replace(/^::ffff:/, '')}`)
       if (typeof stop === 'string') { open = false; return this.fail(res, 503, stop) }
       // A live stream: no length and no chunks, the connection simply carries it until either side closes (as a TV stream server).
       res.removeHeader('Transfer-Encoding')

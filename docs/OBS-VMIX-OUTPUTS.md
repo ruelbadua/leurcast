@@ -1,7 +1,8 @@
 # OBS and vMix outputs: audit and recommendation (Round 136)
 
-**Status:** the program feed (1) is built in Round 137; see "Setting up the program feed" at the end. The audience output (2) and SRT
-are not built yet.
+**Status:** the program feed (1) is built in Round 137; see "Setting up the program feed" at the end. Round 138 added the audience
+page (`/output?view=audience&key=…`), SRT and the offline recording of the program; see "SRT (Round 138)" at the end. The audience
+feed with sound (a second drawing and encoder) is not built.
 
 This is the audit asked for before changing how OBS and vMix take LeurCast in. It describes what exists, why OBS and vMix do not show
 the full production, and the architecture recommended to fix it. Nothing below is built yet; see the last section for the plan.
@@ -97,7 +98,7 @@ Round B: `/output?view=audience`, and the audience feed if wanted. Round C: SRT,
 3. Sound: the feed carries LeurCast's sound (videos, music) and the audio input chosen in Settings › Streaming. If OBS or vMix also
    take the room sound from the mixer, choose no audio input in LeurCast or mute it in OBS/vMix, or the microphone is heard twice.
 4. **OBS** (from memory): Sources › + › **Media Source** › untick **Local File** › **Input**: the address › **Input Format**: `mpegts`.
-   Leave "Restart playback when source becomes active" off; "Network Buffering" 1 MB or less keeps the delay short. Use it in the
+   Leave "Restart playback when source becomes active" off; leave "Network Buffering" at 2 MB or more (Round 138: less made OBS drop pictures whenever the computer was busy). Use it in the
    streaming scene and the recording scene alike: OBS's stream and its recording both come from it.
 5. **vMix** (from memory): **Add Input › Stream / SRT**, stream type for a URL (not RTMP or SRT), paste the address.
 6. The feed starts when the first program connects (about a second) and stops 20 s after the last one leaves. Starting or stopping
@@ -105,3 +106,27 @@ Round B: `/output?view=audience`, and the audience feed if wanted. Round C: SRT,
    the stream restarts the feed with the new settings; OBS and vMix connect again by themselves (OBS's Media Source retries; from
    memory).
 7. Another computer must reach this one on the web server's port; Remote › Firewall check helps on Windows.
+
+## SRT (Round 138)
+
+1. Remote › Phone, OBS and vMix › Program feed: tick **Also send it over SRT**. Choose the UDP port (default 9710) and the latency
+   (default 200 ms; 500-1000 ms over Wi-Fi). The card shows the SRT addresses (`srt://<address>:<port>?mode=caller&latency=…&passphrase=…`);
+   the passphrase is the first 16 characters of the output key.
+2. **OBS** (from memory): Media Source › untick Local File › Input: the SRT address › Input Format: `mpegts`.
+3. **vMix** (from memory): Add Input › Stream / SRT › Stream Type **SRT (Caller)**: hostname = this computer's address, port, latency,
+   passphrase, key length 16.
+4. One program at a time can use the SRT address; others can use the HTTP feed at the same time. While SRT is on, LeurCast keeps the
+   program running so a caller is answered at once.
+5. The SRT port is answered by ffmpeg, not LeurCast: the first time, Windows may ask whether ffmpeg may use the network; allow it,
+   or callers on other computers cannot connect. Remote › Firewall check covers only LeurCast's own TCP rule (not checked on Windows here).
+
+How LeurCast answers a caller: it holds the UDP port itself until the caller's first packet, then hands it to a fresh copy-only
+ffmpeg that gets the program from its last keyframe at once, and the caller's retry connects. A listener started ahead of time gave
+the caller a jump in time and its sound 0.19-1 s away from the picture (measured here); this way the SRT copy measured the same as the
+HTTP feed and the recording.
+
+**Audience page.** `/output?view=audience&key=…` in a Browser source: the audience screen's slides and layout, without the stream's
+camera layout (the slide in a camera corner is only for the stream picture).
+
+**Offline recording.** Start recording in LeurCast saves this same program into an `.mkv` (no second drawing or encoder), so a
+recording exists even when OBS streams and LeurCast does not.

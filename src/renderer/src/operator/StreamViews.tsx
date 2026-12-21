@@ -5,14 +5,14 @@ import { Mic, Music, Film, Video, VolumeX } from 'lucide-react'
 import { AlertTriangle, CheckCircle2, QrCode, Circle, Copy, FolderOpen, Info, Radio, RefreshCw, Smartphone, Square, XCircle } from 'lucide-react'
 import { encodeQr, qrSvgPath } from '@shared/qr'
 import { overall, type CheckItem } from '@shared/selfCheck'
-import { isRecording, megabytesPerMinute, QUALITY_LABEL, type RecordQuality, type RecordSettings } from '@shared/record'
+import { isRecording, megabytesPerMinute, QUALITY_LABEL, recordsProgram, type RecordQuality, type RecordSettings } from '@shared/record'
 import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type StreamEncoder, type VideoEncoder } from '@shared/stream'
 import { btn, field } from './controlUi'
 import { describeSchedule, isStreamSchedules, MAX_SCHEDULES, nextStart, type StreamSchedule } from '@shared/streamSchedule'
 import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } from '@shared/viewerChat'
 import { useControl } from './controlStore'
 import { useOperator } from './store'
-import { phoneQuickSeconds, type NetworkInfo } from '@shared/remote'
+import { phoneQuickSeconds, DEFAULT_SRT_PORT, DEFAULT_SRT_LATENCY_MS, type NetworkInfo, type NetworkSettings } from '@shared/remote'
 import { firewallMessage, type FirewallReport } from '@shared/firewall'
 import { QUICK_DURATIONS } from '@shared/chat'
 import { confirmAsk } from './confirm'
@@ -101,7 +101,10 @@ function RecordCard() {
   const now = useSecondTick(status.state === 'recording')
   const update = (p: Partial<RecordSettings>): void => { void save('recording', { ...rec, ...p }) }
   const mb = status.sizeKb / 1024
-  const perMin = megabytesPerMinute(rec)
+  const stream = useOperator((s) => s.settings.stream)
+  const program = recordsProgram(rec)
+  // Round 138: the program's size comes from the streaming bitrates (kilobits a second → megabytes a minute).
+  const perMin = program ? Math.round(((stream.videoKbps + stream.audioKbps) * 60) / 8 / 1024) : megabytesPerMinute(rec)
   const backupAllowed = useCan('streamBackup')
   return (
     <section className={`flex flex-col gap-3 rounded-sm border p-3 ${status.state === 'recording' ? 'border-live' : status.state === 'error' ? 'border-warn' : 'border-line'}`} aria-label="Recording">
@@ -118,6 +121,12 @@ function RecordCard() {
           ? <button className={btn} onClick={() => void recordStart()}><Circle size={14} className="fill-live text-live" /> Start recording</button>
           : <button className={btn} disabled={status.state === 'stopping'} onClick={async () => { if (await confirmAsk('Stop recording? The file will be finished and saved.')) void recordStop() }}><Square size={14} /> Stop recording</button>}
       </div>
+      <fieldset disabled={active} className="flex flex-col gap-1 text-sm" data-record-source>
+        <label className="flex items-start gap-2"><input type="radio" className="mt-1" name="record-source" checked={program} onChange={() => update({ source: 'program' })} />
+          <span><span className="text-ink">The program</span> <span className="text-xs text-muted">(recommended) Exactly what the stream and the feed for OBS and vMix carry: the same picture, sound and lip sync, at the streaming settings' size and quality ({stream.height}p, {stream.fps} fps). Works with no stream and while OBS or vMix reads the feed, and adds almost no work for the computer.</span></span></label>
+        <label className="flex items-start gap-2"><input type="radio" className="mt-1" name="record-source" checked={!program} onChange={() => update({ source: 'own' })} />
+          <span><span className="text-ink">Its own size and quality</span> <span className="text-xs text-muted">Drawn and encoded a second time, so it can be sharper than the stream. This doubles the work for the computer while the stream or the feed runs.</span></span></label>
+      </fieldset>
       <fieldset disabled={active} className="grid grid-cols-4 gap-3">
         <div className="col-span-4 flex flex-col gap-1 text-xs text-muted">
           <span>Save to</span>
@@ -127,7 +136,7 @@ function RecordCard() {
             {rec.folder && <button className={btn} onClick={() => update({ folder: '' })}>Use default</button>}
           </div>
         </div>
-        <label className="flex flex-col gap-1 text-xs text-muted">Size
+        {!program && <><label className="flex flex-col gap-1 text-xs text-muted">Size
           <select className={field} value={`${rec.width}x${rec.height}`} onChange={(e) => { const [w, h] = e.target.value.split('x').map(Number); update({ width: w, height: h }) }}>
             {RESOLUTIONS.map(([w, h]) => <option key={w} value={`${w}x${h}`}>{h}p</option>)}
           </select>
@@ -140,7 +149,7 @@ function RecordCard() {
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted">Encoder
           <select className={field} value={rec.encoder} onChange={(e) => update({ encoder: e.target.value as VideoEncoder })}>{ENCODERS.map(([v, l]) => <option key={v} value={v}>{l.split(' (')[0]}</option>)}</select>
-        </label>
+        </label></>}
       </fieldset>
       <p className="text-xs text-muted">About {perMin} MB per minute (roughly {Math.round((perMin * 90) / 1024 * 10) / 10} GB for a 90-minute service), saved as .mkv.</p>
       <label className="flex items-start gap-2 text-sm" data-stream-backup>
@@ -710,7 +719,7 @@ export function NetworkTab() {
 
       <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />
 
-      {net.outputEnabled && info && (info.feedUrls?.length ?? 0) > 0 && <ProgramFeedCard info={info} />}
+      {net.outputEnabled && info && (info.feedUrls?.length ?? 0) > 0 && <ProgramFeedCard info={info} net={net} set={set} />}
 
       {net.outputEnabled && info && info.outputUrls.length > 0 && <BrowserSourceCard info={info} size={size} regenerateKey={regenerateKey} />}
 
@@ -727,7 +736,7 @@ export function NetworkTab() {
  * Round 137: the program feed: LeurCast's own stream (camera, web pages, videos with their sound in sync, loops, transitions),
  * already drawn and encoded, for OBS or vMix to read as one source. Recommended over browser sources for the full production.
  */
-function ProgramFeedCard({ info }: { info: NetworkInfo }) {
+function ProgramFeedCard({ info, net, set }: { info: NetworkInfo; net: NetworkSettings; set: (p: Partial<NetworkSettings>) => void }) {
   const [app, setApp] = useState<'obs' | 'vmix'>('obs')
   const st = useOperator((s) => s.settings.stream)
   const urls = info.feedUrls ?? []
@@ -748,7 +757,8 @@ function ProgramFeedCard({ info }: { info: NetworkInfo }) {
         <ol className="list-decimal pl-5 text-xs text-muted">
           <li>In OBS, under Sources, add a <b className="text-ink">Media Source</b>.</li>
           <li>Untick <b className="text-ink">Local File</b>, paste the address into <b className="text-ink">Input</b> and type <code>mpegts</code> in <b className="text-ink">Input Format</b>.</li>
-          <li>Leave <b className="text-ink">Restart playback when source becomes active</b> off. Set <b className="text-ink">Network Buffering</b> to 1 MB or less for a short delay.</li>
+          <li>Leave <b className="text-ink">Restart playback when source becomes active</b> off, and leave <b className="text-ink">Network Buffering</b> at 2 MB or more: with less, OBS drops pictures whenever the computer is busy.</li>
+          <li>If the slides and videos look late next to a camera that OBS takes itself, that is the feed's delay (encoding and buffering, about 1–2 s): delay that camera in OBS (a Render Delay filter) rather than the feed. The feed's own picture and sound stay together; when the room sound comes into OBS separately, set its <b className="text-ink">Sync Offset</b> in Advanced Audio Properties to match.</li>
           <li>Use the <b className="text-ink">This PC</b> address when OBS runs here, the <b className="text-ink">Network</b> one from another computer.</li>
         </ol>
       ) : (
@@ -759,8 +769,59 @@ function ProgramFeedCard({ info }: { info: NetworkInfo }) {
         </ol>
       )}
       <p className="text-xs text-muted">Size, frame rate, bitrate, encoder and sound come from the streaming settings ({st.height}p, {st.fps} fps, {st.videoKbps} kbps). On a wired network 8000–12000 kbps at 1080p keeps it sharp after OBS or vMix encodes it again.{st.audioDevice ? ` The audio input “${st.audioDevice}” is mixed into the feed too: if OBS or vMix also takes the room sound, mute one of them or the microphone is heard twice.` : ''}</p>
+      <SrtSection info={info} net={net} set={set} app={app} />
       <p className="text-xs text-muted" data-feed-readers>{readers === 0 ? 'Nothing is reading the feed now.' : `${readers} program${readers === 1 ? '' : 's'} reading the feed now.`}</p>
     </section>
+  )
+}
+
+/**
+ * Round 138: the program over SRT. LeurCast listens and OBS or vMix calls it; SRT resends lost packets within its latency, so it
+ * suits Wi-Fi and a second computer better than the HTTP address. While it is on, LeurCast keeps the program running.
+ */
+function SrtSection({ info, net, set, app }: { info: NetworkInfo; net: NetworkSettings; set: (p: Partial<NetworkSettings>) => void; app: 'obs' | 'vmix' }) {
+  const on = net.srtOn === true
+  const port = net.srtPort ?? DEFAULT_SRT_PORT
+  const latency = net.srtLatencyMs ?? DEFAULT_SRT_LATENCY_MS
+  const st = info.srt
+  const urls = info.srtUrls ?? []
+  const pass = urls[0] ? decodeURIComponent((/passphrase=([^&]+)/.exec(urls[0]) ?? [])[1] ?? '') : ''
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-2" data-srt>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={on} onChange={(e) => set({ srtOn: e.target.checked })} />
+        <span><span className="text-ink">Also send it over SRT</span><br />
+          <span className="text-xs text-muted">SRT resends what the network loses and never falls behind, so it is the better choice over Wi-Fi or from another computer. While it is on, LeurCast keeps the program running, ready for OBS or vMix to connect.</span></span>
+      </label>
+      {on && (
+        <>
+          <div className="flex flex-wrap items-end gap-3 text-xs text-muted">
+            <label className="flex flex-col gap-1">UDP port
+              <input type="number" min={1024} max={65535} className={`${field} w-24`} defaultValue={port} key={`p${port}`} onBlur={(e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1024 && v <= 65535 && v !== port) set({ srtPort: v }) }} data-srt-port />
+            </label>
+            <label className="flex flex-col gap-1">Latency
+              <select className={field} value={latency} onChange={(e) => set({ srtLatencyMs: Number(e.target.value) })} data-srt-latency>
+                {[120, 200, 500, 1000, 2000].map((v) => <option key={v} value={v}>{v} ms{v === 200 ? ' (wired network)' : v === 500 ? ' (Wi-Fi)' : v === 2000 ? ' (over the internet)' : ''}</option>)}
+              </select>
+            </label>
+            <span className="pb-1.5" data-srt-state>{!st || st.state === 'off' ? 'Off' : st.state === 'waiting' ? 'Waiting for OBS or vMix to connect' : st.state === 'connected' ? 'Connected: sending the program' : st.state === 'error' ? `Problem: ${st.message}` : ''}</span>
+          </div>
+          {urls.map((u, i) => <CopyRow key={u} label={i === 0 ? 'This PC' : i === 1 ? 'Network' : 'Or'} url={u} />)}
+          {app === 'obs' ? (
+            <ol className="list-decimal pl-5 text-xs text-muted">
+              <li>In OBS, add a <b className="text-ink">Media Source</b>, untick <b className="text-ink">Local File</b> and paste an SRT address into <b className="text-ink">Input</b>. Type <code>mpegts</code> in <b className="text-ink">Input Format</b>.</li>
+              <li>One program at a time can use the SRT address; others can use the HTTP addresses above at the same time.</li>
+            </ol>
+          ) : (
+            <ol className="list-decimal pl-5 text-xs text-muted">
+              <li>In vMix choose <b className="text-ink">Add Input › Stream / SRT</b> and the type <b className="text-ink">SRT (Caller)</b>.</li>
+              <li>Hostname: this computer's address ({(info.addresses[0] ?? '127.0.0.1')}, or 127.0.0.1 on this PC). Port: {port}. Latency: {latency} ms. Passphrase: <code className="select-all">{pass}</code> (key length 16).</li>
+            </ol>
+          )}
+          <p className="text-xs text-muted">The first time, Windows may ask whether ffmpeg may use the network: allow it on private networks, or OBS and vMix on other computers cannot connect. A new address key (below) changes the passphrase too.</p>
+        </>
+      )}
+    </div>
   )
 }
 
@@ -777,14 +838,15 @@ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; s
           ))}
         </div>
       </div>
-      {info.outputUrls.map((u) => <CopyRow key={u} label="Full output" url={u} />)}
+      {info.outputUrls.map((u) => <CopyRow key={u} label="Stream picture" url={u} />)}
+      {(info.audienceUrls ?? []).map((u) => <CopyRow key={u} label="Audience screen" url={u} />)}
       {info.lyricsUrls.map((u) => <CopyRow key={u} label="Lyrics only" url={u} />)}
       {app === 'obs' ? (
         <ol className="list-decimal pl-5 text-xs text-muted">
           <li>Quickest: turn on <b className="text-ink">OBS control</b> below and press <b className="text-ink">Add LeurCast to this scene</b>.</li>
           <li>By hand: in OBS, under Sources, add a <b className="text-ink">Browser</b> source and paste an address.</li>
           <li>Set its width and height to {size} to match the output.</li>
-          <li><b className="text-ink">Full output</b> is the same picture as the audience screen. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
+          <li><b className="text-ink">Stream picture</b> is what LeurCast's stream shows, with your camera layout. <b className="text-ink">Audience screen</b> is what the room sees: the same slides, videos, messages and props, without the camera. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
           <li>Browser sources carry no sound. Bring the room sound into OBS from your mixer.</li>
         </ol>
       ) : (

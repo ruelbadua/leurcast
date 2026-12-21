@@ -27,7 +27,13 @@ export interface RecordDeps {
 }
 
 /** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
-export type StreamTap = (write: (chunk: Uint8Array) => void) => (() => void) | null
+export type StreamTap = (write: (chunk: Uint8Array) => void, end: () => void) => (() => void) | null
+/**
+ * Round 138: what a recording from the encoded program is. 'backup' follows the stream (Round 122); 'program' is the Record
+ * button's offline recording, which reads the same encoded program as OBS, vMix and the stream (and starts it when nothing else is
+ * using it, with no stream to a service).
+ */
+export type CopyKind = 'backup' | 'program'
 
 const TAIL = 4000
 const COPY_BACKLOG = 64 * 1024 * 1024 // the disk not keeping up: beyond this much waiting, data is left out rather than held in memory
@@ -48,6 +54,9 @@ export class RecordController {
   private source: StreamTap | null = null
   private untap: (() => void) | null = null
   private copyFull = false
+  private kind: CopyKind = 'backup'
+  /** Round 138: true when the last recording ended because the program it read stopped (not because someone pressed Stop). */
+  sourceEnded = false
   constructor(private d: RecordDeps) {}
 
   get(): RecordStatus { return this.status }
@@ -59,9 +68,11 @@ export class RecordController {
   private cancelTimer(): void { if (this.timer !== null) { if (this.d.cancel) this.d.cancel(this.timer); else clearTimeout(this.timer as never); this.timer = null } }
 
   /** Starts recording. A problem is shown in the status and thrown, so the operator always learns why nothing started. */
-  start(o: { fromStream?: StreamTap } = {}): void {
+  start(o: { fromStream?: StreamTap; kind?: CopyKind } = {}): void {
     if (isRecording(this.status)) return
     this.source = o.fromStream ?? null
+    this.kind = o.kind ?? 'backup'
+    this.sourceEnded = false
     const fail = (message: string): never => { this.set({ type: 'fail', message }); throw new Error(message) }
     const ffmpeg = this.d.findFfmpeg(this.d.ffmpegPath())
     if (!ffmpeg) return fail('ffmpeg was not found. Streaming and recording both need it: set its location in the streaming settings.')
@@ -120,13 +131,20 @@ export class RecordController {
       throw new Error(this.status.message ?? 'ffmpeg could not be started')
     }
     this.copyFull = false
+    const what = this.kind === 'program' ? 'recording' : 'backup recording'
     const untap = source((chunk) => {
       if (this.child !== child) return
       if ((child.stdin.writableLength ?? 0) > COPY_BACKLOG) {
-        if (!this.copyFull) { this.copyFull = true; this.d.log?.('warn', 'The recording drive is not keeping up; part of the backup recording is left out') }
+        if (!this.copyFull) { this.copyFull = true; this.d.log?.('warn', `The recording drive is not keeping up; part of the ${what} is left out`) }
         return
       }
       child.stdin.write(chunk)
+    }, () => {
+      // Round 138: the program this recording reads stopped (its settings changed, or it failed): the file is finished properly.
+      if (this.child !== child || this.stopping) return
+      this.sourceEnded = true
+      this.d.log?.('warn', `The program the ${what} reads stopped; the file is finished and saved`)
+      this.stop()
     })
     if (!untap) { try { child.kill('SIGKILL') } catch { /* gone */ } return false }
     this.child = child
@@ -138,7 +156,9 @@ export class RecordController {
     this.file = file
     this.rec = rec
     this.ffmpeg = ffmpeg
-    this.d.log?.('info', 'The backup recording saves the stream itself (no second drawing or encoder)')
+    this.d.log?.('info', this.kind === 'program'
+      ? 'The recording saves the encoded program (the same picture and sound as the feed for OBS and vMix and the stream; no second drawing or encoder)'
+      : 'The backup recording saves the stream itself (no second drawing or encoder)')
     return true
   }
   private file = ''

@@ -269,6 +269,9 @@ var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=
 var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
 var transparent=q.get('bg')==='transparent'||mode==='lyrics';
 var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
+// Round 138: view=audience is the audience screen as the room sees it: the slides, videos, messages and props, without the
+// stream's camera layout (which the full output shows, because it is the stream's picture).
+var AUDIENCE=q.get('view')==='audience';
 if(transparent)document.body.className='transparent';
 var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
 // Round 130: in LeurCast's own stream window the video's SOUND comes from a separate audio-only player of the same file (fgAud),
@@ -689,7 +692,7 @@ function setKeying(on){
 }
 function applyCamera(o){
   // If the camera is missing or has failed, the slides simply fill the screen again: the stream never shows a black hole.
-  var c=(mode==='frame'&&!transparent&&!phone)?o.camera:null;
+  var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;
   if(c)openCam(c);else if(camStream||camState!=='off')stopCam();
   var r=(c&&camState==='ok')?c.rects:null;
   var sr=r?r.slides:{x:0,y:0,w:100,h:100};

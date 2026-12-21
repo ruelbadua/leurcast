@@ -24,7 +24,15 @@ export interface NetworkSettings {
   users?: import('./remoteUsers').RemoteUser[] // people with their own access code and permissions (older settings have none)
   controlApi?: boolean // Round 52 (Pro): the Control API for Stream Deck / Companion is on (older settings: off)
   quickSeconds?: number // Round 76: how long a phone's To audience / To stage announcement stays (older settings: 20)
+  /** Round 138: the program over SRT for OBS and vMix (LeurCast listens; they call). Needs outputEnabled. Older settings: off. */
+  srtOn?: boolean
+  srtPort?: number // UDP, 1024-65535 (older settings: 9710)
+  srtLatencyMs?: number // 20-8000 (older settings: 200)
 }
+export const DEFAULT_SRT_PORT = 9710
+export const DEFAULT_SRT_LATENCY_MS = 200
+/** Round 138: what the SRT output shows the operator. */
+export type SrtStatus = { state: 'off' } | { state: 'waiting' } | { state: 'connected'; since: number } | { state: 'error'; message: string }
 export const DEFAULT_NETWORK: NetworkSettings = { remoteEnabled: false, outputEnabled: false, allowStream: false, allowOverlay: false, port: 8686, pin: '' }
 
 export function isNetworkSettings(x: unknown): x is NetworkSettings {
@@ -35,7 +43,10 @@ export function isNetworkSettings(x: unknown): x is NetworkSettings {
     typeof n.port === 'number' && Number.isInteger(n.port) && n.port >= 1024 && n.port <= 65535 &&
     typeof n.pin === 'string' && (n.pin === '' || /^\d{4,8}$/.test(n.pin)) && (n.users === undefined || areRemoteUsers(n.users, n.pin)) &&
     (n.controlApi === undefined || typeof n.controlApi === 'boolean') &&
-    (n.quickSeconds === undefined || (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number))
+    (n.quickSeconds === undefined || (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number)) &&
+    (n.srtOn === undefined || typeof n.srtOn === 'boolean') &&
+    (n.srtPort === undefined || (typeof n.srtPort === 'number' && Number.isInteger(n.srtPort) && n.srtPort >= 1024 && n.srtPort <= 65535)) &&
+    (n.srtLatencyMs === undefined || (typeof n.srtLatencyMs === 'number' && Number.isInteger(n.srtLatencyMs) && n.srtLatencyMs >= 20 && n.srtLatencyMs <= 8000))
 }
 /** Round 76: how long a phone announcement stays (the operator chooses it; a phone cannot ask for longer). */
 export const phoneQuickSeconds = (n: Pick<NetworkSettings, 'quickSeconds'> | null | undefined): number =>
@@ -60,6 +71,11 @@ export interface NetworkInfo {
   remoteUrls: string[]
   outputUrls: string[]
   lyricsUrls: string[]
+  /** Round 138: the audience screen without the stream's camera layout. */
+  audienceUrls?: string[]
+  /** Round 138: the SRT addresses OBS or vMix call (this computer first), and how the SRT output is doing. */
+  srtUrls?: string[]
+  srt?: SrtStatus
   stageUrls: string[]
   /** Round 137: the program feed (LeurCast's own encoded stream as MPEG-TS over HTTP) for OBS's Media Source or a vMix stream input. */
   feedUrls?: string[]

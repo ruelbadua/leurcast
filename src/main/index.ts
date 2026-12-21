@@ -43,7 +43,8 @@ import { PexelsService } from './pexels'
 import { StreamController } from './streamController'
 import { CaptureHub } from './captureHub'
 import { AppAudioFeed } from './appAudioFeed'
-import { RecordController } from './recordController'
+import { RecordController, type StreamTap } from './recordController'
+import { SrtOutput, type SrtConfig } from './srtOutput'
 import { builtinDir, isBuiltinFileName } from './builtinFiles'
 import { accessSync, constants, existsSync, mkdirSync, statfsSync } from 'node:fs'
 import { release, type as osType } from 'node:os'
@@ -62,7 +63,7 @@ import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
 import { isActive } from '@shared/stream'
-import { backupStep, isRecording } from '@shared/record'
+import { backupStep, isRecording, recordsProgram } from '@shared/record'
 import { AutoBackup } from './autoBackup'
 import { StorageCleanup } from './storageCleanup'
 import { DEFAULT_AUTO_BACKUP } from '@shared/autoBackup'
@@ -73,7 +74,7 @@ import { Splash } from './splash'
 import { promises as dnsPromises } from 'dns'
 import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
-import { remoteVideo } from '@shared/remote'
+import { remoteVideo, DEFAULT_SRT_PORT, DEFAULT_SRT_LATENCY_MS } from '@shared/remote'
 import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMirrors, webMute } from './webControl'
 import { liveWebUrl } from '@shared/webControl'
 import { sameCameraPlace, WebMirror } from './webMirror'
@@ -155,6 +156,7 @@ app.whenReady().then(async () => {
   const windows = new WindowManager(engine, settings)
   // Round 47: what this computer's licence (or trial) unlocks; paid features are checked here when they start.
   let licenseChanged = (): void => {} // set once the web server exists: the Control API follows the licence
+  let srtOutput: SrtOutput | null = null // Round 138: the program over SRT (made once the stream controller exists)
   const license = new LicenseManager((s) => { windows.sendOperator('license:state', s); licenseChanged() })
   const licenseTimer = setInterval(() => license.refresh(), 60 * 60 * 1000)
   licenseTimer.unref?.()
@@ -317,11 +319,41 @@ app.whenReady().then(async () => {
     appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
     emit: (s) => {
       windows.broadcast('record:status', s)
-      if (!isRecording(s)) { backupOurs = false; recordAudio.close(); void network.needOutput('record', false) }
+      if (!isRecording(s)) {
+        backupOurs = false; recordAudio.close(); void network.needOutput('record', false)
+        // Round 138: the program an offline recording read was started again (new streaming settings, or after a failure):
+        // recording carries on in a new file instead of stopping for good.
+        if (s.state === 'idle' && recorder.sourceEnded && resumeProgram) {
+          resumeProgram = false
+          setTimeout(() => {
+            if (isRecording(recorder.get())) return
+            log('info', 'Recording again in a new file, from the restarted program')
+            startRecord().catch((e: Error) => windows.sendOperator('app:message', { kind: 'notice', text: `Recording stopped and could not start again: ${e.message}` }))
+          }, 3000)
+        }
+      }
     },
     log: (level, message) => log(level, message)
   })
+  let resumeProgram = false
   const startRecord = async (): Promise<void> => {
+    // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
+    // uses it. Only if it cannot be started is the recording drawn and encoded on its own (as with the "own size and quality" choice).
+    if (recordsProgram(settings.get('recording')) && !isRecording(recorder.get())) {
+      // The recording joins the program first (which starts it if needed); the recorder then takes the joined reader over. Nothing
+      // is lost in between: the program's data arrives later, from ffmpeg, never during this call.
+      let write: ((c: Uint8Array) => void) | null = null
+      let end: (() => void) | null = null
+      const joined = streamController.feedTap({ write: (c) => write?.(c) }, () => end?.(), 'the recording', false)
+      if (typeof joined !== 'string') {
+        const tap: StreamTap = (w, e) => { write = w; end = e; return joined }
+        try { recorder.start({ fromStream: tap, kind: 'program' }) } catch (e) { joined(); throw e }
+        if (isRecording(recorder.get())) resumeProgram = true
+        else joined()
+        return
+      }
+      log('warn', `The recording could not read the program (${joined}); it is drawn and encoded on its own instead`)
+    }
     await network.needOutput('record', true)
     if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m))
     try { recorder.start() } catch (e) { await network.needOutput('record', false); throw e }
@@ -335,7 +367,7 @@ app.whenReady().then(async () => {
     if (isRecording(recorder.get())) return
     recorder.start({ fromStream: (write) => streamController.tap(write) })
   }
-  const stopRecord = (): void => { backupOurs = false; recorder.stop() }
+  const stopRecord = (): void => { backupOurs = false; resumeProgram = false; recorder.stop() }
   backup = (was, now) => {
     const step = backupStep(was, now, { enabled: settings.get('recording').withStream === true, licensed: license.can('streamBackup'), recording: isRecording(recorder.get()), ours: backupOurs })
     if (step === 'start') {
@@ -520,15 +552,35 @@ app.whenReady().then(async () => {
       mirror: (v) => webMirror.watch(v)
     },
     // Round 137: the program feed for OBS and vMix: LeurCast's own stream (already drawn and encoded), read over HTTP.
-    programFeed: (sink, end) => streamController.feedTap(sink, end),
+    programFeed: (sink, end, who) => streamController.feedTap(sink, end, who),
     feedReaders: () => streamController.feedReaderCount,
+    srt: () => { const c = srtConfig(); return c ? { status: srtOutput?.get() ?? { state: 'off' }, config: c } : null },
     log: (level, message, e) => log(level, message, e)
   })
   // Round 86: the page's sound button follows a phone's mute (and the phone follows the operator's, through its state).
   webMute.onChange((muted) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('web:mutedChanged', muted) })
+  // Round 138: the program over SRT (LeurCast listens, OBS or vMix calls). Its passphrase is part of the output key, so a new
+  // address key also locks out anyone who had the old SRT address.
+  const srtConfig = (): SrtConfig | null => {
+    const n = settings.get('network')
+    const key = settings.get('outputKey')
+    if (!n.outputEnabled || n.srtOn !== true || !key) return null
+    return { port: n.srtPort ?? DEFAULT_SRT_PORT, latencyMs: n.srtLatencyMs ?? DEFAULT_SRT_LATENCY_MS, passphrase: key.slice(0, 16) }
+  }
+  srtOutput = new SrtOutput({
+    config: srtConfig,
+    findFfmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath),
+    spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
+    feedTap: (sink, end, who, http, now) => streamController.feedTap(sink, end, who, http, now),
+    keepGop: (on) => streamController.setKeepGop(on),
+    log: (level, message) => log(level, message)
+  })
+  srtOutput.apply()
+  app.on('will-quit', () => srtOutput?.dispose())
   licenseChanged = () => { void network.apply() }
   settings.onChange((key) => {
-    if (key === 'network' || key === 'outputKey' || key === 'controlKey') void network.apply()
+    if (key === 'network' || key === 'outputKey' || key === 'controlKey') { void network.apply(); srtOutput?.apply() }
+    if (key === 'stream') srtOutput?.apply()
     if (key === 'viewerChat') viewerChat.apply()
     if (key === 'dmx') dmx.apply()
     if (key === 'vmix') vmix.apply()

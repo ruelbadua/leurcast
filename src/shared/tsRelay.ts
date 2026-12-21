@@ -23,6 +23,8 @@ const MAX_WAIT_PACKETS = 25_000
  * never saw a recognised keyframe got nothing, was declared stalled and reconnected again and again.
  */
 export const MAX_WAIT_MS = 3000
+/** Round 138: the most the relay keeps since the last keyframe (keepGop). */
+const GOP_MAX = 16 * 1024 * 1024
 
 export class TsRelay {
   private rest = new Uint8Array(0)
@@ -37,6 +39,13 @@ export class TsRelay {
   droppedFrames = 0
   /** Bytes the encoder has handed over (for the log when something stops). */
   bytesIn = 0
+  /**
+   * Round 138: keep everything since the last keyframe (a "GOP cache", at most GOP_MAX bytes), so a reader can start at once with
+   * addFromLastKeyframe instead of waiting up to a keyframe interval. The SRT output needs that: a caller gives up after about 3 s.
+   */
+  keepGop = false
+  private gop: Uint8Array[] = []
+  private gopBytes = 0
 
   constructor(private now: () => number = Date.now) {}
 
@@ -50,6 +59,16 @@ export class TsRelay {
     if (!s || s.firstPts < 0 || s.lastPts < 0) return 0
     const d = s.lastPts - s.firstPts
     return (d < 0 ? d + 2 ** 33 : d) / 90_000 // the 33-bit clock wraps after about 26 hours
+  }
+  /**
+   * Round 138: a reader that starts at once: the tables, then everything since the last keyframe (a second or two old), then the
+   * live stream, with no gap in its timestamps. Without a cached keyframe it joins as add() does.
+   */
+  addFromLastKeyframe(sink: RelaySink): void {
+    if (!this.gop.length || !this.pat || !this.pmt) { this.add(sink); return }
+    this.slots.push({ sink, waiting: false, waitedPackets: 0, since: this.now(), videoOn: true, firstPts: -1, lastPts: -1 })
+    sink.write(this.pat); sink.write(this.pmt)
+    for (const c of this.gop) sink.write(c)
   }
   remove(sink: RelaySink): void { this.slots = this.slots.filter((s) => s.sink !== sink) }
   get size(): number { return this.slots.length }
@@ -70,16 +89,26 @@ export class TsRelay {
     const end = start + whole * TS_PACKET
     this.rest = data.slice(end)
     if (whole === 0) return
-    let firstKey = -1, firstKeyPts = -1, lastPts = -1
+    let firstKey = -1, firstKeyPts = -1, lastPts = -1, lastKey = -1
     for (let i = start; i < end; i += TS_PACKET) {
       if (data[i] !== 0x47) continue
       const pid = ((data[i + 1] & 0x1f) << 8) | data[i + 2]
       if (pid !== 0 && pid !== this.pmtPid) { const p = ptsAt(data, i); if (p >= 0) { lastPts = p; if (i === firstKey) firstKeyPts = p } }
       if (pid === 0) { this.pat = data.slice(i, i + TS_PACKET); this.readPat(this.pat) }
       else if (pid === this.pmtPid) { this.pmt = data.slice(i, i + TS_PACKET); this.readPmt(this.pmt) }
-      else if (pid === this.videoPid && firstKey < 0 && isKeyframeStart(data, i)) { firstKey = i; firstKeyPts = ptsAt(data, i); this.keyframes++ }
+      else if (pid === this.videoPid && (firstKey < 0 || this.keepGop) && isKeyframeStart(data, i)) {
+        lastKey = i
+        if (firstKey < 0) { firstKey = i; firstKeyPts = ptsAt(data, i); this.keyframes++ }
+      }
     }
     const all = data.subarray(start, end)
+    if (this.keepGop) {
+      if (lastKey >= 0) { this.gop = [data.slice(lastKey, end)]; this.gopBytes = end - lastKey }
+      else if (this.gop.length) {
+        this.gop.push(data.slice(start, end)); this.gopBytes += end - start
+        if (this.gopBytes > GOP_MAX) { this.gop = []; this.gopBytes = 0 } // no keyframe for far too long: readers wait for one
+      }
+    } else if (this.gop.length) { this.gop = []; this.gopBytes = 0 }
     for (const s of this.slots) {
       if (s.waiting) {
         s.waitedPackets += whole

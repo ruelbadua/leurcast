@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Offline recording of the program, audience page and SRT',
+    items: [
+      'Start recording now saves the program itself: the same picture and sound OBS, vMix and the stream get, with no second drawing or encoder. It works while OBS is used and LeurCast does not stream. Settings › Recording can still make its own recording with another size.',
+      'Fewer dropped pictures in OBS: the feed gives a busy OBS more time before it leaves frames out, and the log says which program missed frames. In OBS, set the Media Source’s Network Buffering to 2 MB or more.',
+      'The audience page for a Browser source: the slides as the audience screen shows them, without the stream’s camera.',
+      'SRT: Program feed › Also send it over SRT. OBS or vMix call LeurCast with the SRT address; it recovers lost packets on Wi-Fi or a busy network. The steps for OBS and vMix are written from memory.'
+    ]
+  },
+  {
     title: 'Program feed for OBS and vMix',
     items: [
       'OBS and vMix can now take LeurCast’s whole stream as one source, with its sound: the camera, web pages, videos with their sound in step, motion loops and transitions. Remote › Phone, OBS and vMix › Program feed has the address and the steps (OBS: Media Source; vMix: Stream / SRT input).',

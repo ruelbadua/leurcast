@@ -12,7 +12,15 @@ export interface RecordSettings {
   quality: RecordQuality
   encoder: VideoEncoder
   withStream?: boolean // Round 52 (Studio): record a backup whenever the stream is on (older settings: off)
+  /**
+   * Round 138: what Start recording saves. 'program' (the default, also for older settings): the encoded program that the stream,
+   * OBS and vMix get (streaming settings' size and quality), with or without a stream. 'own': drawn and encoded a second time at
+   * this recording's own size and quality (before Round 138 the only way).
+   */
+  source?: 'program' | 'own'
 }
+/** Round 138: whether Start recording saves the encoded program (see RecordSettings.source). */
+export const recordsProgram = (r: RecordSettings): boolean => r.source !== 'own'
 export const DEFAULT_RECORD: RecordSettings = { folder: '', width: 1920, height: 1080, fps: 30, quality: 'standard', encoder: 'libx264' }
 
 export const QUALITY_LABEL: Record<RecordQuality, string> = { high: 'High (large files)', standard: 'Standard', small: 'Small files' }
@@ -26,7 +34,8 @@ export function isRecordSettings(x: unknown): x is RecordSettings {
   return typeof r.folder === 'string' && r.folder.length <= 400 && !/[\u0000-\u001f\u007f]/.test(r.folder) &&
     int(r.width, 320, 3840) && int(r.height, 180, 2160) && (r.width as number) % 2 === 0 && (r.height as number) % 2 === 0 && int(r.fps, 10, 60) &&
     (r.quality === 'high' || r.quality === 'standard' || r.quality === 'small') &&
-    ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(r.encoder as string) && (r.withStream === undefined || typeof r.withStream === 'boolean')
+    ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(r.encoder as string) && (r.withStream === undefined || typeof r.withStream === 'boolean') &&
+    (r.source === undefined || r.source === 'program' || r.source === 'own')
 }
 
 /** LeurCast-2026-11-18-1030.mkv, or -2, -3… when that name is taken (two recordings in one minute). */

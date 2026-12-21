@@ -1,3 +1,5 @@
+import { srtCallerUrl, type SrtConfig } from './srtOutput'
+import type { SrtStatus } from '../shared/remote'
 import type { ControlInfo } from '../shared/controlApi'
 import { computeView } from '@shared/liveReducer'
 import type { FontFile } from '@shared/fonts'
@@ -84,8 +86,10 @@ export interface NetworkDeps {
   web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean; mirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null> }
   interfaces(): Ifaces
   /** Round 137: the program feed for OBS and vMix (see StreamController.feedTap), and how many programs read it now. */
-  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void): (() => void) | string
+  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void, who?: string): (() => void) | string
   feedReaders?(): number
+  /** Round 138: the SRT output's settings and state while it is on. */
+  srt?(): { status: SrtStatus; config: SrtConfig } | null
   /** Round 85: the address of the adapter this computer uses for its router (lanRoute.ts); phones are most likely on that one. */
   routeAddress?(): Promise<string | null>
   log?: (level: 'info' | 'warn' | 'error', message: string, e?: unknown) => void
@@ -149,7 +153,7 @@ export class NetworkManager {
       web: d.web ? (c) => d.web!.control(c) : undefined,
       webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
       webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,
-      programFeed: d.programFeed ? (sink, end) => d.programFeed!(sink, end) : undefined,
+      programFeed: d.programFeed ? (sink, end, who) => d.programFeed!(sink, end, who) : undefined,
       auth: this.auth
     })
   }
@@ -373,12 +377,21 @@ export class NetworkManager {
       remoteUrls: n.remoteEnabled ? urls('/') : [],
       outputUrls: n.outputEnabled && key ? urls(`/output?key=${key}`) : [],
       lyricsUrls: n.outputEnabled && key ? urls(`/output?mode=lyrics&plate=1&key=${key}`) : [],
+      audienceUrls: n.outputEnabled && key ? urls(`/output?view=audience&key=${key}`) : [],
       stageUrls: n.outputEnabled && key ? urls(`/stage?key=${key}`) : [],
       // Round 137: the program feed, for OBS or vMix on this computer first, then on others on the network.
       feedUrls: n.outputEnabled && key && st.running && this.d.programFeed ? [`http://127.0.0.1:${st.port}/feed/program.ts?key=${key}`, ...urls(`/feed/program.ts?key=${key}`)] : [],
       feedReaders: this.d.feedReaders?.() ?? 0,
+      ...this.srtInfo(addresses),
       clients: this.server.clients, sessions: this.auth.activeSessions, stageClients: this.server.stageClients
     }
+  }
+
+  /** Round 138: the SRT addresses OBS or vMix call: this computer first, then this computer's network addresses. */
+  private srtInfo(addresses: string[]): Pick<NetworkInfo, 'srt' | 'srtUrls'> {
+    const s = this.d.srt?.()
+    if (!s) return {}
+    return { srt: s.status, srtUrls: ['127.0.0.1', ...addresses].map((h) => srtCallerUrl(h, s.config)) }
   }
 
   /** A short announcement from a phone. While the operator rehearses, the audience screen ignores it like any other message. */

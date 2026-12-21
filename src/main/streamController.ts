@@ -92,6 +92,8 @@ export function addressHasKey(url: string): boolean {
 const GRACE_MS = 3000
 /** Round 137: how long the program feed's pipeline keeps running after the last reader left (OBS reconnecting, a scene switch). */
 export const FEED_LINGER_MS = 20_000
+/** Round 138: how often, at most, the log says how many pictures a slow feed reader missed. */
+export const FEED_DROP_LOG_MS = 10_000
 const TAIL = 4000
 /** A sender with no progress for this long is restarted (a connection can hang without an error). */
 const SENDER_STALL_MS = 15_000
@@ -246,7 +248,15 @@ export class StreamController {
   /** True while the pipeline runs: for a stream to a service, or for the program feed alone. */
   private get running(): boolean { return isActive(this.status) || this.feedOn }
   /** Round 137: how many programs (OBS, vMix…) read the program feed now. */
-  get feedReaderCount(): number { return this.feedReaders.size }
+  /**
+   * Round 138: the relay keeps the packets since the last keyframe, so a reader can start at once (feedTap with now = true). On
+   * while the SRT output is on.
+   */
+  private keepGop = false
+  setKeepGop(on: boolean): void { this.keepGop = on; this.relay.keepGop = on }
+  /** Readers of the HTTP feed (programs such as OBS and vMix); the recording and the SRT output are not counted. */
+  get feedReaderCount(): number { return this.httpReaders.size }
+  private httpReaders = new Set<RelaySink>()
 
   private later(fn: () => void, ms: number): unknown { return this.d.schedule ? this.d.schedule(fn, ms) : setTimeout(fn, ms) }
   private cancelTimer(t: unknown): void { if (t) { if (this.d.cancel) this.d.cancel(t); else clearTimeout(t as never) } }
@@ -488,40 +498,64 @@ export class StreamController {
    * the last reader left. A reader too slow to keep up skips video until the next keyframe (the sound goes on), as a slow stream
    * connection does. Returns how to stop reading, or why the feed cannot start.
    */
-  feedTap(sink: RelaySink, end: () => void): (() => void) | string {
+  feedTap(reader: RelaySink, end: () => void, who = 'a program', http = true, now = false): ((() => void) & { rejoin: () => void }) | string {
     if (this.stopping) return 'The feed is restarting; try again in a few seconds.'
     if (!this.running) {
-      const err = this.startFeed()
+      const err = this.startFeed(who)
       if (err) return err
     }
     this.feedOn = true
     this.cancelTimer(this.feedLinger); this.feedLinger = null
+    // Round 138: pictures left out for a reader that could not keep up are counted and written to the log (at most every
+    // FEED_DROP_LOG_MS), so a log tells whether frame drops seen in OBS or vMix happened here or in that program.
+    let skipped = 0
+    let saidAt = 0
+    const say = (): void => {
+      if (!skipped) return
+      this.d.log?.('warn', `Feed for OBS and vMix: ${who} did not take the program as fast as it came, so ${skipped} video frame(s) were left out for it (its sound went on). In OBS, raise the Media Source's Network Buffering.`)
+      skipped = 0
+      saidAt = (this.d.now ?? Date.now)()
+    }
+    const sink: RelaySink = {
+      write: (c) => reader.write(c),
+      ...(reader.congested ? { congested: () => reader.congested!() } : {}),
+      dropped: (n) => {
+        reader.dropped?.(n)
+        skipped += n
+        if ((this.d.now ?? Date.now)() - saidAt >= FEED_DROP_LOG_MS) say()
+      }
+    }
     this.feedReaders.set(sink, end)
+    if (http) this.httpReaders.add(sink)
     this.taps.add(sink)
-    this.relay.add(sink)
-    this.d.log?.('info', `Feed for OBS and vMix: a program started reading it (${this.feedReaders.size} reading)`)
+    if (now) this.relay.addFromLastKeyframe(sink); else this.relay.add(sink)
+    this.d.log?.('info', `Feed for OBS and vMix: ${who} started reading it (${this.feedReaders.size} reading)`)
     let gone = false
-    return () => {
+    const leave = (): void => {
       if (gone) return
       gone = true
+      say()
       this.taps.delete(sink)
       this.relay.remove(sink)
+      this.httpReaders.delete(sink)
       if (!this.feedReaders.delete(sink)) return
-      this.d.log?.('info', `Feed for OBS and vMix: a program stopped reading it (${this.feedReaders.size} reading)`)
+      this.d.log?.('info', `Feed for OBS and vMix: ${who} stopped reading it (${this.feedReaders.size} reading)`)
       if (this.feedReaders.size === 0 && this.feedOn) {
         this.cancelTimer(this.feedLinger)
         this.feedLinger = this.later(() => this.feedIdle(), FEED_LINGER_MS)
       }
     }
+    // Round 138: the reader starts again cleanly (the tables, then the next keyframe), e.g. when an SRT caller has just connected.
+    return Object.assign(leave, { rejoin: () => { if (!gone && this.taps.has(sink)) { this.relay.remove(sink); this.relay.add(sink) } } })
   }
 
   /** Round 137: starts the pipeline for the program feed alone (no stream to a service). Returns why it cannot, or null. */
-  private startFeed(): string | null {
+  private startFeed(who: string): string | null {
     const cfg = this.d.settings()
     const ffmpeg = this.d.findFfmpeg(cfg.ffmpegPath)
     if (!ffmpeg) return 'ffmpeg was not found. Choose its location in LeurCast\'s streaming settings.'
     this.feedOn = true
-    this.d.log?.('info', 'Feed for OBS and vMix: starting (a program asked for it)')
+    this.d.log?.('info', `Feed for OBS and vMix: starting (${who} asked for it)`)
     this.boot(cfg, ffmpeg, '', [], false)
     return null
   }
@@ -841,6 +875,7 @@ export class StreamController {
     this.encBlocks = new ProgressBlocks()
     
     this.relay = new TsRelay(() => this.now())
+    this.relay.keepGop = this.keepGop
     this.encLine = ''
     for (const s of this.senders) if (s.sink) this.relay.add(s.sink) // connected senders rejoin at the new stream's first keyframe
     for (const t of this.taps) this.relay.add(t) // Round 122: so does the backup recording
@@ -1377,7 +1412,7 @@ export class StreamController {
     this.cancelTimer(this.feedLinger); this.feedLinger = null
     this.feedOn = false
     const readers = [...this.feedReaders]
-    this.feedReaders.clear()
+    this.feedReaders.clear(); this.httpReaders.clear()
     for (const [sink, end] of readers) { this.taps.delete(sink); try { end() } catch { /* already closed */ } }
   }
 

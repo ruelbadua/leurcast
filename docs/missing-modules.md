@@ -129,9 +129,17 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 138**
+179. ~~Offline recording while OBS is used.~~ Start recording saves the encoded program (copy into `.mkv`, no second drawing or encoder); a stopped program finishes the file and recording goes on in a new file. "Its own size and quality" keeps the old recording.
+180. ~~Frame drops on the feed.~~ The behind limit follows the program's rate (4 s, at least 2 MB; resume under 1 s, at least 256 KB); each reader's dropped frames are logged with its address. OBS advice: Network Buffering 2 MB or more.
+181. ~~SRT output.~~ LeurCast listens (one caller); the UDP "doorbell" and the relay's last-keyframe cache fix a 0.19-1 s lip offset the plain ffmpeg listener gave the caller.
+182. Open: an audience feed with sound (`/feed/audience.ts`): needs a second drawing process and encoder. The audience page (`/output?view=audience`) is there for a Browser source.
+183. Open: the OBS and vMix SRT and Media Source steps are written from memory; to be checked on the user's computers.
+184. Open: the program's lip offset differed between app starts here (-8 to 91 ms, once 248 ms) on the flash test video, which the lip sync check (Round 135) cannot match. To be measured on the user's recordings (OBS's and LeurCast's offline recording of the same service).
+
 **Round 137**
 177. ~~Program feed for OBS and vMix.~~ `/feed/program.ts`: LeurCast's own encoded stream as live MPEG-TS over HTTP, on demand (feed-only mode when not streaming, 20 s linger), several readers, stream start/stop without a break, slow readers skip video (2 MB / 256 KB / 20 s). Card with addresses and steps in Remote › Phone, OBS and vMix; help topic. Checked with ffmpeg as the reader (two readers, lip sync 23-30 ms, 10-minute run, slow reader); not checked against a real OBS or vMix.
-178. Open: the audience-only page (`/output?view=audience`) and an optional audience feed (Round B), SRT (Round C), and checking the OBS Media Source and vMix Stream input steps on the user's computers (written from memory).
+178. ~~Open: the audience-only page (`/output?view=audience`)~~ (Round 138) and an optional audience feed (still open, see 182), ~~SRT~~ (Round 138), and checking the OBS Media Source and vMix Stream input steps on the user's computers (written from memory; still open, see 183).
 
 **Round 136**
 175. ~~OBS (and vMix) showed LeurCast as CueDeck.~~ The Browser source / input name saved before the rename stayed "CueDeck"; migration 016 changes the saved name, and LeurCast renames the old source in OBS and the old input in vMix when it connects. Companion module renamed (`leurcast-presenter`, old id kept as a legacy id). Visible internal names renamed; the ones kept for compatibility are listed in the README (Round 136).

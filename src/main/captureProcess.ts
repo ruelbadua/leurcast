@@ -33,6 +33,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       }
       if (type === 'R' && body.length === 2) ev.ready(`tcp://127.0.0.1:${body.readUInt16LE(0)}`)
       else if (type === 'F' && body.length === 8) ev.frames(body.readUInt32LE(0), body.readUInt32LE(4))
+      else if (type === 'P' && body.length === 8) ev.pictureOffset?.(body.readDoubleLE(0))
       else if (type === 'A' && ev.audio) { const f = floats(body); if (f) ev.audio(f) }
       // Round 123: notes from the stream page (its camera opened or why not; which sound tap it uses), word for word.
       // Round 131: the page's lip-sync reports (which moment of the video its picture showed when) go to the stream, not the log.

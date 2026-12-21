@@ -36,7 +36,7 @@ export function roomAt(m: RoomVideo, now: number): number {
 /** Right after a start or a seek the room's video is still finding its feet: the clock follows it closely for this long. */
 export const SETTLE_MS = 3000
 /** Difference to the room the clock follows while it settles (a jump in the first seconds is not heard as one). */
-export const SETTLE_GAP = 0.15
+export const SETTLE_GAP = 0.25 // round 133: 0.15 before
 /** Afterwards, drift to the room is let go up to this much (a jump mid-song is heard); see round 131. */
 export const DRIFT_GAP = 5
 

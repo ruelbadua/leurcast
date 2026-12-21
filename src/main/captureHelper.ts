@@ -90,6 +90,7 @@ export function runCaptureHelper(o: CaptureOptions): void {
     let stats: ReturnType<typeof setInterval> | null = null
     let capture: ReturnType<typeof startOffscreenCapture> | null = null
     let counter: ReturnType<typeof setInterval> | null = null
+    let offsetTimer: ReturnType<typeof setInterval> | null = null
     const begin = (url: string): void => {
       if (capture) return
       const onPicture = (f: Uint8Array | (() => Uint8Array)): void => {
@@ -101,6 +102,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
       capture = startOffscreenCapture(url, o.width, o.height, o.fps, onPicture, o.sound ? (a) => send('A', new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) : undefined, onPicture, (t) => send('C', Buffer.from(t, 'utf8')))
       pacer.start()
       counter = setInterval(() => send('F', Buffer.concat([u32(painted), u32(pacer.sent + pacer.skipped)])), 500)
+      // Round 133: once a second, how much later than their place on the timeline the pictures sent went out (see pictureOffset).
+      offsetTimer = setInterval(() => { const o = pacer.pictureOffset(); if (o !== null && Number.isFinite(o)) { const b = Buffer.alloc(8); b.writeDoubleLE(o, 0); send('P', b) } }, 1000)
       let before = { painted: 0, sent: 0, repeats: 0, skipped: 0, lost: 0, resynced: 0, converted: 0, kept: 0 }
       stats = setInterval(() => {
         const st = pacer.takeStats()
@@ -130,6 +133,6 @@ export function runCaptureHelper(o: CaptureOptions): void {
     ctl.on('data', (chunk) => { if (!reader.push(chunk)) quit() })
     video.on('error', quit)
     video.listen(0, '127.0.0.1', () => send('R', u16((video.address() as { port: number }).port)))
-    app.on('before-quit', () => { if (stats) clearInterval(stats); if (counter) clearInterval(counter); pacer.stop(); capture?.stop(); sock?.destroy(); video.close() })
+    app.on('before-quit', () => { if (stats) clearInterval(stats); if (counter) clearInterval(counter); if (offsetTimer) clearInterval(offsetTimer); pacer.stop(); capture?.stop(); sock?.destroy(); video.close() })
   })
 }

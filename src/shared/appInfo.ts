@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'A smooth start for videos in the stream',
+    items: [
+      'In your recording the video started with two short sound gaps and a choppy picture at 0:17-0:19. The stream started the video\'s clock as soon as it was told to play, while the audience screen was still loading it, then set it back twice. The clock now waits until the video really plays, so picture and sound start together.',
+      'Your recording also showed the picture a steady 0.44 s ahead of the sound. LeurCast now measures how late the pictures reach the encoder on your PC and places the video\'s sound to match. The log says how late they went out ("the pictures went out X ms after their place on the timeline").'
+    ]
+  },
+  {
     title: 'The stream\'s video sound now comes from LeurCast itself',
     items: [
       'Your recording showed the video\'s picture 1.7 s ahead of its sound, and 3 s after a short silence at 2:56. The picture was on time; the sound got held up inside the browser on your PC, by a different amount after every hiccup, so the last update\'s correction never caught it. Now LeurCast reads the video\'s sound straight from the file and puts it into the stream at exactly the moment the picture shows, using one clock for both. A busy computer can no longer push them apart.',

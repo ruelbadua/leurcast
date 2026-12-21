@@ -38,7 +38,7 @@ export interface CaptureHandle {
  * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
  * `frames` the pictures painted and the pictures offered to the encoder so far; `gone` that the process ended or could not start.
  */
-export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void; /** Round 131: what the stream page's video picture showed when (round 132: checks the picture keeps to its clock). */ picture?(r: PictureReport): void }
+export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void; /** Round 131: what the stream page's video picture showed when (round 132: checks the picture keeps to its clock). */ picture?(r: PictureReport): void; /** Round 133: how much later than their place on the timeline the pictures went out (ms, middle of the last second). */ pictureOffset?(ms: number): void }
 /** Round 90: how long the drawing process may take to be ready before LeurCast draws the stream itself, as before. */
 export const DIRECT_READY_MS = 15_000
 
@@ -358,6 +358,7 @@ export class StreamController {
       frames: (painted, offered) => { if (this.capture === handle) { this.framesIn = painted; this.directOffered = offered } },
       audio: wantSound ? (a) => { if (this.capture === handle) this.pageSound(a) } : undefined,
       picture: wantSound ? (r) => { if (this.capture === handle) this.onPicture(r) } : undefined,
+      pictureOffset: (ms) => { if (this.capture === handle) this.onPictureOffset(ms) },
       gone: (why) => { if (this.capture === handle) fallBack(why) }
     })
     this.capture = handle
@@ -398,6 +399,7 @@ export class StreamController {
     this.pump = new PcmPump()
     this.relined = 0
     this.followErr = []
+    this.picOffsetMs = 0; this.picOffsetSeen = []
     this.pageDelayMs = WORKLET_SOUND_DELAY_MS
     const server = createServer((sock) => {
       this.audioSocket?.destroy()
@@ -518,7 +520,7 @@ export class StreamController {
     const f0 = this.pump.sentFrames - n
     const cur = this.vclock, prev = this.prevClock
     const posAt = (i: number): number | null => {
-      const w = origin + ((f0 + i) * 1000) / VS_RATE
+      const w = origin + this.picOffsetMs + ((f0 + i) * 1000) / VS_RATE
       const c = cur && w >= cur.w ? cur : prev && prev.id === cur?.id && w < (cur?.w ?? 0) ? prev : cur
       if (!c || c.id !== tr.id || !c.on) return null
       return clockAt(c, w)
@@ -538,6 +540,20 @@ export class StreamController {
     return res
   }
 
+  /**
+   * Round 133: the pictures go out this much later (ms) than their place on the stream's timeline, so the video's sound is put that
+   * much later too (smoothed; the sound reader evens out small changes). Measured on the user's PC: 440 ms, the whole song.
+   */
+  private picOffsetMs = 0
+  private picOffsetSeen: number[] = []
+  private onPictureOffset(ms: number): void {
+    if (!Number.isFinite(ms)) return
+    const m = Math.max(-500, Math.min(3000, ms))
+    this.picOffsetSeen.push(m)
+    if (this.picOffsetSeen.length > 60) this.picOffsetSeen.shift()
+    this.picOffsetMs = this.picOffsetMs === 0 && this.picOffsetSeen.length === 1 ? m : this.picOffsetMs + (m - this.picOffsetMs) * 0.3
+  }
+
   /** What the stream page's picture showed when: how far it is from its clock, logged every 30 s while a video plays. */
   private onPicture(r: PictureReport): void {
     const c = this.vclock
@@ -551,7 +567,7 @@ export class StreamController {
       this.followLoggedAt = t
       const s = [...this.followErr].sort((a, b) => a - b), mid = s[s.length >> 1]
       const tr = this.track
-      this.d.log?.('info', `Stream lip sync: the video's sound is made by LeurCast from the file on the stream's clock; the stream page's picture kept within ${Math.round(Math.abs(mid) * 1000)} ms of it (${mid >= 0 ? 'behind' : 'ahead'}, middle of ${s.length} checks)${tr ? `; sound decoder started ${tr.starts}×, waited for it ${Math.round((tr.reader.starved / VS_RATE) * 1000)} ms` : ''}`)
+      this.d.log?.('info', `Stream lip sync: the video's sound is made by LeurCast from the file on the stream's clock; the stream page's picture kept within ${Math.round(Math.abs(mid) * 1000)} ms of it (${mid >= 0 ? 'behind' : 'ahead'}, middle of ${s.length} checks); the pictures went out ${Math.round(this.picOffsetMs)} ms after their place on the timeline and the sound follows them${tr ? `; sound decoder started ${tr.starts}×, waited for it ${Math.round((tr.reader.starved / VS_RATE) * 1000)} ms` : ''}`)
       this.followErr = []
     }
   }

@@ -705,6 +705,30 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 133: a smooth start for the stream's video, and the sound placed where the pictures really went out
+
+**What the user sent.** "Looks good now but small thing I noticed in the video from 0:17 to 0:19", with the recording and log (v0.5.2, graphics-card encoder).
+
+**Measured against the original video.** Lip sync now held all song long, with no drift and no growing gap, but the picture was a steady **0.41-0.47 s ahead** of the sound. At 0:17-0:19, where the video starts, the sound had two holes (90 ms at 18.23 and 100 ms at 18.73), and the picture moved at 5-15 new pictures per second instead of 24-30. The log said the page kept to the clock within 12-26 ms, so both problems came after the page.
+
+**Cause 1, the start (0:17-0:19).** The stream's video clock started as soon as the video was *told* to play, while the audience screen was still loading it. The sound began on that clock; when the video really started, the clock was set back to it twice. Each time, the sound jumped (the two holes) and the picture waited and then caught up (the choppy second). Reproduced here: in round 132's test the sound started 0.7 s before the picture moved, with a 0.1 s hole. **Fix:** the clock now starts only once the audience screen reports the video as *playing*. A small difference (under 0.25 s, before 0.15 s) during the first 3 s is no longer set back. Measured here after the fix: while the video loads, the picture is still and the sound silent for about 1 s, then both start together with no hole and at 20-25 pictures per second.
+
+**Cause 2, the steady 0.44 s.** The drawing process gives the encoder frame *n* at its place on the stream's timeline (start + n/30 s), with the newest picture. If the encoder takes frames late, as the log suggests on the user's PC ("waits 197", the picture up to 3.6 s late at the start), each frame goes out late but still carries the newest picture. It shows a moment later than its timestamp says, so the picture runs ahead of the sound by however late the frames go out. **Fix:** the drawing process now measures how late the frames went to the encoder, sending the middle of each second's values. The video's sound is then placed by the same amount, so it follows the pictures. The log line "Stream lip sync" now adds "the pictures went out X ms after their place on the timeline and the sound follows them".
+
+**A wrong first try, found by the real-app test.** At first, the measurement counted the age of each picture. The page's own delay is already on the timeline, so that counted it twice and put the picture 70-90 ms ahead in a test stream. It now counts only how late the frame went to the encoder, which is 6-9 ms here.
+
+**Checked here.**
+- Real-app streams (Song.mp4, 75 s, libx264):
+  - picture 0.02-0.07 s from the sound;
+  - an ffmpeg stand-in that holds the sound back 0.44 s: -0.03 to -0.01 s.
+- Unit tests:
+  - the offset reads about 0 with an encoder that takes every frame on time;
+  - it reads 380-480 ms with one that holds frames 0.44 s.
+
+**Not checked here.**
+- The user's PC and its graphics-card encoder. The stand-in did not make frames go to the encoder late, so the correction itself was only run in the unit test.
+- Whether the 0.44 s on the user's PC comes from frames going out late. If the new log line shows the pictures going out on time (a few ms) while the recording is still ahead, the cause is elsewhere.
+
 ## Round 132: the stream's video sound is made by LeurCast, not the browser; picture and sound share one clock
 
 **What the user sent.** A new recording made with round 131 and its log: "same issue as before or became worse".

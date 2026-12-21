@@ -297,7 +297,9 @@ app.whenReady().then(async () => {
 
   const recordFolder = (): string => settings.get('recording').folder || join(app.getPath('videos'), 'LeurCast Recordings')
   // Round 101: the recording carries LeurCast's own sound too (videos, songs with audio), as the stream does.
-  roomVideo = (st) => streamController.roomVideo(browserMediaOf(st), (st.durationMs || 0) / 1000)
+  // Round 133: the stream's clock runs only once the audience screen really plays (not while it is still loading the video): it
+  // ran from the moment Play was pressed and then jumped back twice to meet the room (user's recording, 0:17-0:19).
+  roomVideo = (st) => { const m = browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000) }
   const recordAudio = new AppAudioFeed()
   const recorder = new RecordController({
     settings: () => settings.get('recording'),

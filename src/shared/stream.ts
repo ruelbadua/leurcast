@@ -683,6 +683,8 @@ export class FrameClock implements Pacer {
       const h = this.held
       const e = h && h.id > this.lastSentId && (h.at === undefined || t - h.at <= (this.keepAgeMs || 2 * this.period)) ? h : this.latest
       if (!this.write(this.bytes(e))) { this.skipped++; return }
+      // Round 133: how much later than its place on the timeline this frame went to the encoder (see pictureOffset).
+      if (this.aligned && this.offsets.length < 600) this.offsets.push(t - (this.t0 + this.count * this.period))
       if (e.id === this.lastSentId) this.repeats++
       if (h) { if (e === h) this.kept++; this.held = null }
       this.lastSentId = e.id
@@ -698,6 +700,23 @@ export class FrameClock implements Pacer {
   align(origin: number): void {
     this.aligned = true
     this.t0 = origin
+  }
+  private offsets: number[] = []
+  /**
+   * Round 133: the middle of how much later (ms) than their place on the stream's timeline the frames since the last call went to
+   * the encoder, or null when none was sent on the sound's timeline. Frame n belongs to origin + n / fps; when the encoder cannot take
+   * frames as fast as they are due, each goes out late and carries the newest picture, painted that much later (measured on the
+   * user's PC: the stream's picture 0.44 s ahead of its sound all song long, while the page kept to its clock within 26 ms).
+   * LeurCast puts the video's sound at the same place, so picture and sound still match. The age of the picture itself is not
+   * counted: the page's own delay is already on the timeline (shareTimeline), and counting it again put the picture 70-90 ms ahead
+   * in a test here. On time this reads 0 to one tick (a few ms).
+   */
+  pictureOffset(): number | null {
+    const a = this.offsets
+    this.offsets = []
+    if (a.length === 0) return null
+    a.sort((x, y) => x - y)
+    return a[a.length >> 1]
   }
   private resync(frames: number): void { this.t0 += frames * this.period; this.resynced += frames }
   /** Stops the clock but keeps the last picture: a new encoder gets it at once (a still slide paints nothing new). */

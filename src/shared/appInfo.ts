@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Video picture and sound in step when a microphone is used',
+    items: [
+      'Your last recording still had the picture about 0.27 s ahead of the sound. With an audio device (a microphone or mixer) in the stream, the stream followed the device\'s clock for all its sound. When the device started a little late, silence went in front of everything, so the video\'s sound stayed that much behind its picture until the end. LeurCast\'s own sound now sets the stream\'s timing, and only the device is adjusted to it.',
+      'The log now says at the start of a stream whether an audio device is mixed in.'
+    ]
+  },
+  {
     title: 'A smooth start for videos in the stream',
     items: [
       'In your recording the video started with two short sound gaps and a choppy picture at 0:17-0:19. The stream started the video\'s clock as soon as it was told to play, while the audience screen was still loading it, then set it back twice. The clock now waits until the video really plays, so picture and sound start together.',

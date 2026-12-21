@@ -50,3 +50,17 @@ describe('round 133: LeurCast uses it', () => {
     expect(SETTLE_GAP).toBe(0.25)
   })
 })
+
+describe('round 134: the audio device no longer sets the timing of LeurCast\'s sound', () => {
+  it('LeurCast\'s sound leads the mix; the device\'s clock is evened out on its own branch', async () => {
+    const { audioPlan, DEVICE_CLOCK_FILTER } = await import('../src/shared/streamMix')
+    const f = audioPlan({ device: true, page: true, micGain: 1 }).filter!
+    expect(f).toContain(`aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}[mic];[2:a][mic]amix=inputs=2:duration=first`)
+    expect(f.indexOf(DEVICE_CLOCK_FILTER)).toBeLessThan(f.indexOf('amix'))
+  })
+  it('reports when the browser expects each picture on screen, and parses it', async () => {
+    const { parsePictureReport } = await import('../src/shared/avSync')
+    expect(parsePictureReport('LCSYNC {"w":5,"p":1.5,"id":2,"k":0,"e":28}')).toEqual({ w: 5, p: 1.5, id: 2, k: 0, e: 28 })
+    expect(parsePictureReport('LCSYNC {"w":5,"p":1.5,"id":2,"k":0}')).toEqual({ w: 5, p: 1.5, id: 2, k: 0 })
+  })
+})

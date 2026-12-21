@@ -74,7 +74,7 @@ describe('round 131: the stream page', () => {
     const page = outputPage('N')
     expect(page).toContain('window.__lcHoldBack=function(x)')
     expect(page).toContain("var dur=a.duration,tg=a.currentTime-fgHold;")
-    expect(page).toContain("cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK}))")
+    expect(page).toContain("cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK,e:fgShown.e}))") // round 134 adds e
     expect(page).toContain('v.requestVideoFrameCallback(cb)')
     expect(page).toContain('var FG_GAP=5;')
     expect(page).toContain('Math.abs(d)>FG_GAP&&t-fgSeekAt>10000')

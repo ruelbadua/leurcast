@@ -46,7 +46,7 @@ describe('round 101: clean stream sound (no crackle)', () => {
   })
   it('the mix gets a peak limiter (it can be turned off), and the meter reads after it', () => {
     const p = audioPlan({ device: true, page: true, micGain: 1, limiter: true })
-    expect(p.filter).toContain(`volume=2,aresample=async=48:flags=res,${LIMITER_FILTER}`) // Round 125: even device timestamps first
+    expect(p.filter).toContain(`volume=2,${LIMITER_FILTER}`) // Round 134: device timestamps are evened out on the device's own branch
     expect(audioPlan({ device: true, page: true, micGain: 1, limiter: false }).filter).not.toContain('alimiter')
     expect(audioPlan({ device: true, page: false, micGain: 1, limiter: true }).filter).toContain('alimiter')
   })

@@ -129,6 +129,10 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 134**
+171. ~~Picture a steady 0.27 s (before 0.44 s) ahead of the sound in the user's streams; frames measured going to the encoder on time (8 ms).~~ Cause: the audio device led the encoder's mix, and its clock was evened out on the mixed sound, so a jump in its timestamps as it started put silence before all of LeurCast's sound for the whole stream. LeurCast's sound now leads the mix, and the device's clock is evened out on its own branch. Reproduced and fixed with the app's own filter in ffmpeg (0.307 s late before, 0.005 s after).
+172. Still open: not run on the user's PC. If the user has no audio device chosen, the lead has another cause; the start line of the stream log now says which. A video takes about 1 s to start in the stream.
+
 **Round 133**
 169. ~~Video start choppy with two short sound gaps at 0:17-0:19 in the stream, and picture a steady 0.44 s ahead of the sound.~~ The stream's video clock started when the video was told to play, while the audience screen still loaded it, and was set back twice. It now starts on status "playing", and a gap under 0.25 s in the first 3 s is no longer set back. The drawing process measures how late frames go to the encoder (each late frame carries a newer picture), and the video's sound is placed by that amount.
 170. Still open: not run on the user's PC. The late-encoder correction was only exercised in unit tests, because the ffmpeg stand-in here did not make frames go out late. A video takes about 1 s to start in the stream (a still picture and silence while it loads).

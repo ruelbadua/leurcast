@@ -43,7 +43,8 @@ describe('mix settings', () => {
 describe('the encoder\'s sound', () => {
   it('mixes the audio device at its level with LeurCast\'s sound, and meters the result', () => {
     const p = audioPlan({ device: true, page: true, micGain: 0.5 })
-    expect(p.filter).toMatch(/^\[1:a\]volume=0\.5,aformat=channel_layouts=stereo\[mic\];\[mic\]\[2:a\]amix=inputs=2/)
+    // Round 134: LeurCast's sound comes first in the mix (its timeline leads); the device's clock is evened out on its own branch.
+    expect(p.filter).toMatch(/^\[1:a\]volume=0\.5,aformat=channel_layouts=stereo,aresample=async=48:flags=res\[mic\];\[2:a\]\[mic\]amix=inputs=2/)
     expect(p.filter).toContain('astats=metadata=1')
     expect(p.map).toBe('[aout]')
     expect(audioPlan({ device: true, page: false, micGain: 0 }).filter).toMatch(/^\[1:a\]volume=0,/) // muted: silence, still metered

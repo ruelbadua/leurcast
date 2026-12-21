@@ -705,6 +705,34 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 134: the steady 0.27-0.44 s picture lead came from the audio device's clock
+
+**What the user sent.** A new recording and log with round 133.
+
+**Measured against the original video.**
+- The start was smooth, and there was no drift.
+- The picture was still a steady **0.24-0.31 s ahead** of the sound, the whole song.
+- The new log line said the pictures went to the encoder **8-9 ms** after their place on the timeline. So frames going out late (round 133's guess for the 0.44 s) was not the cause. That measurement stays; it costs nothing.
+
+**Cause.** With an audio device chosen in the stream settings, the encoder mixed the device (first) with LeurCast's own sound, then evened out the device's clock on the *mixed* sound (round 125, against the crinkle on YouTube). The mix's timestamps were the device's. The device stamps its sound with the computer's clock as it arrives, and when such timestamps jump by more than 0.1 s, as they can while a device starts, `aresample` fills the gap with silence. That silence went in front of *everything*, LeurCast's sound and the video's sound included. Every sound in the stream then stayed that much behind its picture until the stream ended, by a different amount each stream (0.44 s, then 0.27 s). The tests here never had an audio device, so they never saw it.
+
+**Reproduced here with the app's own filter, AAC and MPEG-TS.**
+- A device whose timestamps jump 0.3 s 0.2 s after it starts, and a click in LeurCast's sound at 1.000 s of picture time.
+- Before: the click came out at 1.307 s.
+- After: 1.005 s (the limiter's 5 ms look-ahead).
+- In both, the sound's timestamps stay exactly 1024 samples apart, so round 125's fix is kept.
+
+**Fix.**
+- LeurCast's sound goes first in the mix, so the mix keeps LeurCast's timeline, counted in samples like the pictures.
+- The device's clock is evened out on the device's own branch, before the mix. A device that starts late or jumps now only shifts the microphone, not the video or the music.
+- A recording made on its own already worked this way.
+- "Streaming started" in the log now says whether an audio device is mixed in.
+- A new log line, "Stream page timing", says how far ahead the browser expects each video picture to be on screen (about 30 ms here).
+
+**Not checked here.**
+- The user's PC and its audio device. This container has no sound device, so the device was simulated in ffmpeg (timestamps with a jump and random jitter).
+- If the user streams with **no** audio device chosen, this was not the cause, and the next log line "Streaming started (…; sound: …)" will show that.
+
 ## Round 133: a smooth start for the stream's video, and the sound placed where the pictures really went out
 
 **What the user sent.** "Looks good now but small thing I noticed in the video from 0:17 to 0:19", with the recording and log (v0.5.2, graphics-card encoder).

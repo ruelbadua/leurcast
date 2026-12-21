@@ -303,14 +303,14 @@ function fgFollowClock(){
   if(Math.abs(d)>0.75){v.playbackRate=1;if(t-fgVSeekAt>3000){fgVSeekAt=t;fgK++;try{v.currentTime=tg+(d<0?0.15:0)}catch(e){}}}
   else{var r=Math.abs(d)<0.03?1:Math.max(0.85,Math.min(1.25,1-d*1.5));if(Math.abs(v.playbackRate-r)>0.004)v.playbackRate=r}
   if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
-  else if(c&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK}))}catch(e){}}
+  else if(c&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK,e:fgShown.e}))}catch(e){}}
   if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); the sound of the video went on and the picture caught up')}catch(e){}fgWaits=0}
 }
 // Which picture of the video was really put on screen, and when (requestVideoFrameCallback): currentTime runs about 0.1 s ahead
 // of the frame actually drawn, which made the measured lip sync 0.1 s off (measured here).
 // Round 132: Date.now() less how long ago the frame was due, not performance.timeOrigin + that time: the two clocks can differ by
 // seconds on Windows, and LeurCast compares these times with its own Date.now().
-function fgWatchFrames(v){if(!v.requestVideoFrameCallback)return;var cb=function(now,md){if(fgVid!==v)return;fgShown={w:Date.now()-(performance.now()-(md.expectedDisplayTime||now)),p:md.mediaTime,k:fgK};v.requestVideoFrameCallback(cb)};v.requestVideoFrameCallback(cb)}
+function fgWatchFrames(v){if(!v.requestVideoFrameCallback)return;var cb=function(now,md){if(fgVid!==v)return;var pn=performance.now();fgShown={w:Date.now()-(pn-(md.expectedDisplayTime||now)),p:md.mediaTime,k:fgK,e:Math.round((md.expectedDisplayTime||now)-pn)};v.requestVideoFrameCallback(cb)};v.requestVideoFrameCallback(cb)}
 window.__lcHoldBack=function(x){x=Number(x);if(isFinite(x)&&x>=0&&x<=2.5)fgHold=x};
 function fgStopAud(){if(fgAudNode){try{fgAudNode.disconnect()}catch(e){}fgAudNode=null}if(fgAud){try{fgAud.pause();fgAud.removeAttribute('src');fgAud.load()}catch(e){}fgAud=null}}
 function fgFollow(){
@@ -330,7 +330,7 @@ function fgFollow(){
   var r=Math.abs(d)<0.03?1:Math.max(0.85,Math.min(1.25,1-d*1.5));
   if(Math.abs(v.playbackRate-r)>0.004)v.playbackRate=r;
   if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
-  else if(v.playbackRate===1&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK}))}catch(e){}}
+  else if(v.playbackRate===1&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK,e:fgShown.e}))}catch(e){}}
   if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); its sound went on without gaps and the picture caught up')}catch(e){}fgWaits=0}
 }
 var fgLast=null;

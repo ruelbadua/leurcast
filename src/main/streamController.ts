@@ -555,6 +555,7 @@ export class StreamController {
   }
 
   /** What the stream page's picture showed when: how far it is from its clock, logged every 30 s while a video plays. */
+  private aheadSeen: number[] = []
   private onPicture(r: PictureReport): void {
     const c = this.vclock
     if (!c || c.id !== r.id || !c.on || r.w < c.w + 1500) return
@@ -562,13 +563,16 @@ export class StreamController {
     if (c.loop && c.dur > 0) { if (d > c.dur / 2) d -= c.dur; else if (d < -c.dur / 2) d += c.dur }
     if (Math.abs(d) > 30) return
     this.followErr.push(d)
+    if (r.e !== undefined) this.aheadSeen.push(r.e)
     const t = this.now()
     if (this.followErr.length >= 8 && t - this.followLoggedAt > 30_000) {
       this.followLoggedAt = t
       const s = [...this.followErr].sort((a, b) => a - b), mid = s[s.length >> 1]
       const tr = this.track
       this.d.log?.('info', `Stream lip sync: the video's sound is made by LeurCast from the file on the stream's clock; the stream page's picture kept within ${Math.round(Math.abs(mid) * 1000)} ms of it (${mid >= 0 ? 'behind' : 'ahead'}, middle of ${s.length} checks); the pictures went out ${Math.round(this.picOffsetMs)} ms after their place on the timeline and the sound follows them${tr ? `; sound decoder started ${tr.starts}×, waited for it ${Math.round((tr.reader.starved / VS_RATE) * 1000)} ms` : ''}`)
-      this.followErr = []
+      const ah = [...this.aheadSeen].sort((a, b) => a - b)
+      if (ah.length) this.d.log?.('info', `Stream page timing: the browser expected each video picture on screen ${ah[ah.length >> 1]} ms after it was drawn (middle of ${ah.length}, ${ah[0]}–${ah[ah.length - 1]} ms)`)
+      this.followErr = []; this.aheadSeen = []
     }
   }
 
@@ -655,7 +659,7 @@ export class StreamController {
     this.capture?.refresh?.()
     this.armEncoderWatchdog(child)
     this.watchEncoderStart(child)
-    this.d.log?.('info', `Streaming started (${cfg.width}x${cfg.height} @ ${cfg.fps} fps, ${cfg.videoKbps} kbps, ${this.senders.length} destination${this.senders.length === 1 ? '' : 's'})`)
+    this.d.log?.('info', `Streaming started (${cfg.width}x${cfg.height} @ ${cfg.fps} fps, ${cfg.videoKbps} kbps, ${this.senders.length} destination${this.senders.length === 1 ? '' : 's'}; sound: ${cfg.audioDevice ? 'an audio device mixed with LeurCast\'s sound' : 'LeurCast\'s sound only'})`)
   }
 
   private writeFrame(frame: Uint8Array): boolean {

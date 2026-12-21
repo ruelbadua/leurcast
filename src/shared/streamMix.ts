@@ -119,7 +119,11 @@ export function audioPlan(o: { device: boolean; page: boolean; micGain: number; 
   // made louder or quieter). It needs ffmpeg 4.4 or newer for "level", so it is left out for an ffmpeg older than 5.1.
   const limit = o.limiter === false ? '' : `,${LIMITER_FILTER}`
   if (o.device && o.page) {
-    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo[mic];[mic][2:a]amix=inputs=2:duration=first:dropout_transition=0,volume=2,${DEVICE_CLOCK_FILTER}${limit}${meter}[aout]`, map: '[aout]' }
+    // Round 134: the device's clock is evened out on its own branch, and LeurCast's sound comes first, so the mix keeps LeurCast's
+    // timeline (counted in samples, the same timeline as the pictures). Before, the device's timestamps ran the whole mix: a jump in
+    // them as the device started (tested: 0.3 s) was filled with silence before everything, which put all of LeurCast's sound, the
+    // video's included, that much behind its picture for the whole stream (the user's recordings: a steady 0.27 and 0.44 s).
+    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}[mic];[2:a][mic]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}${meter}[aout]`, map: '[aout]' }
   }
   if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}${limit}${meter}[aout]`, map: '[aout]' }
   // Only LeurCast's sound, or silence: still measured, so a muted mix shows as silent. Round 123: LeurCast's sound alone (a video or

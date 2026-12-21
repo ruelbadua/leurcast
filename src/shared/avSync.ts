@@ -76,7 +76,7 @@ export function findInFile(ref: Float32Array, refStartSec: number, seg: Float32A
 }
 
 /** What the stream page says about its picture: the wall-clock moment, the video's time shown then, its id and seek count. */
-export interface PictureReport { w: number; p: number; id: number; k: number }
+export interface PictureReport { w: number; p: number; id: number; k: number; e?: number }
 
 /** A report line from the stream page: `LCSYNC {"w":…,"p":…,"id":…,"k":…}`; null when it is not one. */
 export function parsePictureReport(line: string): PictureReport | null {
@@ -85,7 +85,8 @@ export function parsePictureReport(line: string): PictureReport | null {
     const o = JSON.parse(line.slice(7)) as Record<string, unknown>
     const w = Number(o.w), p = Number(o.p), id = Number(o.id), k = Number(o.k)
     if (![w, p, id, k].every(Number.isFinite) || p < 0 || id < 0) return null
-    return { w, p, id, k }
+    const e = Number(o.e)
+    return Number.isFinite(e) ? { w, p, id, k, e } : { w, p, id, k }
   } catch { return null }
 }
 

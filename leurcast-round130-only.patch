@@ -1,0 +1,463 @@
+From 44f4370f3c076679af400bd62523604e9e71276e Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Mon, 21 Dec 2026 05:47:34 +0000
+Subject: [PATCH] Round 130: stream keeps normal speed on a busy computer;
+ clickers over dialogs and text fields
+
+- Root cause of the slow video, sound silences and 10 s jumps (same in the
+  recording and YouTube's copy): the stream page's AudioContext lost its
+  ~10 ms audio turns on a busy computer and ran at 0.74-0.87 of real time.
+  It now works in 0.1 s pieces (latencyHint 0.1); measured under load:
+  0.97-1.02, the sound pump no longer runs dry. Lip sync unchanged.
+- The stream copy of a video takes its sound from its own audio-only
+  player; the muted picture follows it.
+- Next/Previous from clickers, keys and the phone work with menus,
+  dialogs and the confirm question open and from search boxes; typing,
+  multi-line boxes, sliders, lists and the shortcut recorder keep their
+  keys (clickerAction in shared/liveNav.ts).
+- Tests, help, What's new, README, missing-modules.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     | 17 +++++
+ docs/missing-modules.md                       |  6 ++
+ src/main/web/pages.ts                         | 72 ++++++++++++++-----
+ src/renderer/src/operator/Operator.tsx        | 45 +++++++++---
+ src/renderer/src/operator/ShortcutsDialog.tsx |  3 +-
+ src/shared/appInfo.ts                         |  8 +++
+ src/shared/help.ts                            |  5 +-
+ src/shared/liveNav.ts                         | 34 +++++++++
+ tests/round123.test.ts                        |  3 +-
+ tests/round130.test.ts                        | 56 +++++++++++++++
+ 10 files changed, 218 insertions(+), 31 deletions(-)
+ create mode 100644 tests/round130.test.ts
+
+diff --git a/README.md b/README.md
+index 5d4c69e..52aa82d 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,23 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 130: the stream keeps normal speed on a busy computer; clickers and the phone work over dialogs and search boxes
++
++**What the user sent.** LeurCast's own recording of a stream (`LeurCast-2026-12-20-0836.mkv`) and YouTube's copy of it, no log. Stutters, slow video, dropped frames and jumps of several seconds; and clicker / phone Next and Previous stopped working with a menu, dialog or pop-up open or with the cursor in a search box.
++
++**Where the faults come from.** YouTube's sound is the recording's sound shifted by a constant 1.99 s (drift 6 ms over 97 s); every freeze and jump in YouTube's copy is in the recording 2 s earlier. So the faults were made inside LeurCast, not on the way to YouTube. In 106-122 s and 157-192 s of the recording the 24 fps music video showed only 15-18 new pictures a second, played at about two thirds of its speed (matched frame by frame against an earlier recording of the same video), jumped ahead 1.6-3.4 s every 10 s (the stream page's 10-second catch-up), and its sound had 0.22-0.31 s silences about every 0.85 s (57 of them, none elsewhere).
++
++**Reproduced and measured here.** Playing a video into a local RTMP receiver while 8 busy processes loaded the 4-core test machine gave the same signature (silences of 0.2-0.27 s every 0.7-1.3 s, speed 0.77-0.86, jumps of 1 and 2.2 s). Stalling the main process on a cycle did not. A measurement inside the stream page showed why: under load the page's AudioContext itself ran at 0.74-0.87 of real time. Its sound is made in ~10 ms pieces on an audio thread that must be served on time; a busy computer missed many of those turns, each missed turn was lost, and the video element plays by that clock. The stream's sound pump (which needs 48,000 samples every second) then ran dry ("ran dry 16" in Stream health) and refilled with silence.
++
++**Fixed.**
++- The stream page's AudioContext now works in 0.1 s pieces (`latencyHint: 0.1`; nothing is heard from that page, so the longer buffer costs nothing). Same load: clock 0.97-1.02, "ran dry 0", one 0.14 s gap at the moment the load started (was 22 gaps), playback speed 0.97-1.02 outside that moment. Lip sync measured with the Round 128 flash/beep clip: within about ±45 ms, as before.
++- The stream copy of a video takes its sound from its own audio-only player; the muted picture follows that player (0.85-1.25× speed, a jump only beyond 0.75 s, at most every 3 s), so a slow picture decoder cannot hold the sound up. Status line in the log when the picture had to wait.
++- Clickers and the phone: one decision in the capture phase, before any menu, dialog or the confirm question can keep the key (`clickerAction` in `shared/liveNav.ts`). Page Down / Page Up turn the slides from anywhere, also from a one-line text field; the arrows turn them from an empty one-line field (not when held), move the caret once there are words; multi-line boxes, sliders, lists, tabs and menus keep their keys; the shortcut editor records the key instead. The older key handler no longer runs Next/Previous on its own (it turned the slide from a list box). The phone remote always turns the slides.
++
++**Checked.** 40/40 real-app checks (`Settings` dialog, menu, confirm question, empty and filled search boxes, a field in Settings, textarea, slider, list box, held arrow, shortcut editor, phone relay, real key path through the main process) and the 28/28 Round 129 checks (pages, embedded-page focus, stage, audience window, a live Canva slide). Unit tests, type check, build and e2e pass.
++
++**Not proven / still open.** What loads the user's PC is not known without a log (likely three decoders of the same video: audience, stream page, and the Live monitor unless Settings › Performance has it on "still"; plus the camera and the encoder). The fix was proven under artificial load here, not on that PC. The stream picture still freezes for 3-4 s at the moment a heavy load starts (in every load run, before and after). An open native drop-down keeps the keys, and a clicker reaches LeurCast only when one of its windows is active.
++
+ ## Round 129: a complete sound header for YouTube; clickers, the phone and Next/Previous work from every page; Canva and other web slide shows turned by the clicker
+ 
+ **What the user sent.** LeurCast's own backup recording of a stream (`LeurCast-2026-12-19-1241.mkv`), YouTube's copy of the stream and the log. The crinkle had got worse, and it was there with the microphone too. They also asked for presentation clickers on every slide, for clickers to turn Canva and other web slide shows without the mouse, and for Next/Previous to work from any page (keyboard, clicker and phone), with the operator screen, audience screen and stage screen kept in step.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 7032f28..db84cbe 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 130**
++160. ~~Stream video slow, sound silences about every second, 1.6-3.4 s jumps.~~ Root cause found by comparing the recording with YouTube (identical faults, YouTube 2 s later: they come from LeurCast) and reproduced here under CPU load: the stream page's AudioContext ran at 0.74-0.87 of real time because its ~10 ms audio callbacks were missed; the video element follows that clock. Fixed with a 0.1 s audio buffer (`latencyHint: 0.1`): same load, clock 0.97-1.02, the pump never ran dry (16 times before). Lip sync measured unchanged.
++161. ~~Video sound and picture from one player.~~ The stream copy's sound now comes from a separate audio-only element; the muted picture follows it (rate 0.85-1.25, a jump only past 0.75 s). Not separately proven under load here (the clock fix above was what removed the gaps).
++162. ~~Clicker and phone Next/Previous blocked by dialogs, the confirm question and text fields.~~ Done: one capture-phase decision (`clickerAction`) before any dialog; typing rules for one-line fields, multi-line boxes, sliders, lists and the shortcut recorder. 40 real-app checks.
++163. Still open: the picture of the stream still freezes for 3-4 s at the moment a heavy load starts (seen in every load run here, before and after); an open native drop-down (select) keeps the keys; a clicker reaches LeurCast only when one of its windows is active.
++
+ **Round 129**
+ 156. ~~YouTube crinkle (worse; also with the microphone).~~ LeurCast's own recording proved clean (exact frame timing, two decoders, no frame-locked clicks). Fixed the one fault found in what is sent: an empty AAC sequence header before the real one (now `aac_seq_header_detect`). Item 152 is reopened until a YouTube stream confirms it.
+ 157. ~~Presentation clickers on every slide.~~ Done: Page Down/Up and the arrows work over menus and dialogs, in one-line boxes, and with the focus inside an embedded page (main-process catch with a loop guard).
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index 48504ae..cbb7764 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -271,6 +271,29 @@ var transparent=q.get('bg')==='transparent'||mode==='lyrics';
+ var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
+ if(transparent)document.body.className='transparent';
+ var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
++// Round 130: in LeurCast's own stream window the video's SOUND comes from a separate audio-only player of the same file (fgAud),
++// and the picture (fgVid, muted) follows it. Before, one video player gave both: whenever this busy PC could not decode the
++// picture fast enough, Chromium paused that player (picture AND sound) until it had caught up, many times a second. The stream
++// then had 0.2-0.3 s silences about every second, the video ran at about two thirds of its speed, and every 10 s it jumped
++// ahead by 1.5-3.5 s to catch up with the room (measured on the user's recording, and reproduced here by loading the processor).
++// Sound alone is cheap to decode and never waits for the picture, so it stays whole; the picture keeps up by playing a little
++// faster or slower (it is muted, so no sound is stretched), and only jumps if it is more than 0.75 s away (at most every 3 s).
++var fgAud=null, fgAudNode=null, fgVSeekAt=0, fgFollowT=null, fgWaits=0, fgWaitLog=0;
++function fgStopAud(){if(fgAudNode){try{fgAudNode.disconnect()}catch(e){}fgAudNode=null}if(fgAud){try{fgAud.pause();fgAud.removeAttribute('src');fgAud.load()}catch(e){}fgAud=null}}
++function fgFollow(){
++  var a=fgAud,v=fgVid;if(!a||!v)return;
++  if(a.paused||a.seeking||v.seeking||a.readyState<2||v.readyState<1){if(v.playbackRate!==1)v.playbackRate=1;return}
++  // The tapped sound is the sound worked on now, which is ahead of what this page would play to speakers by the output buffer
++  // (about 0.1 s, see latencyHint); the picture is lined up with the sound as it is taken, not as it would be heard.
++  var dur=a.duration,d=v.currentTime-a.currentTime;
++  if(a.loop&&isFinite(dur)&&dur>0){if(d>dur/2)d-=dur;else if(d<-dur/2)d+=dur}
++  var t=Date.now();
++  if(Math.abs(d)>0.75){v.playbackRate=1;if(t-fgVSeekAt>3000){fgVSeekAt=t;try{v.currentTime=a.currentTime+(d<0?0.15:0)}catch(e){}}return}
++  var r=Math.abs(d)<0.03?1:Math.max(0.85,Math.min(1.25,1-d*1.5));
++  if(Math.abs(v.playbackRate-r)>0.004)v.playbackRate=r;
++  if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
++  if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); its sound went on without gaps and the picture caught up')}catch(e){}fgWaits=0}
++}
+ var fgLast=null;
+ // Where the room's video is now: its last report plus the time since (while it plays).
+ function fgWant(m){if(!m)return 0;var age=m.at?Date.now()-m.at:0;return m.positionMs/1000+(m.playing&&age>0&&age<5000?age/1000:0)}
+@@ -327,6 +350,7 @@ function syncMedia(m){
+   // The full-screen video the operator plays from the media bar. Muted: browser sources carry no sound.
+   if(transparent||!m){
+     if(fgVid){fgVid.pause();fgVid.removeAttribute('src');fgVid.load();fgVid=null}
++    fgStopAud();
+     if(fgId!==null){fgEl.textContent='';fgId=null}
+     return;
+   }
+@@ -337,33 +361,40 @@ function syncMedia(m){
+   }
+   fgLast=m;
+   if(!fgVid||fgId!==m.assetId){
+-    fgEl.textContent='';
++    fgEl.textContent='';fgStopAud();
+     fgVid=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);
+     fgVid.muted=true;fgVid.playsInline=true;fgId=m.assetId;fgSeek=m.seekToken;
+-    fgVid.src=mediaUrl(m.assetId);tapSound(fgVid);
++    fgVid.src=mediaUrl(m.assetId);
++    if(window.cuedeckCapture&&soundOn()){
++      fgAud=document.createElement('audio');fgAud.preload='auto';fgAud.src=mediaUrl(m.assetId);fgAudNode=tapSound(fgAud);
++      if(!fgAudNode){fgStopAud()}
++      else{fgVid.addEventListener('waiting',function(){fgWaits++});if(!fgFollowT)fgFollowT=setInterval(fgFollow,200)}
++    }
+     // Round 123: start where the room's video is NOW (its report plus the time since), not where it was when loading began: the
+     // stream's copy used to start a few hundred ms behind and then had to be sped up to catch up (see below).
+-    var v=fgVid;
++    var v=fgVid,a=fgAud,lead=a||v;
+     v.addEventListener('loadedmetadata',function(){try{v.currentTime=fgWant(fgLast)}catch(e){}},{once:true});
+-    if(window.cuedeckCapture)v.addEventListener('playing',function(){setTimeout(function(){
++    if(a)a.addEventListener('loadedmetadata',function(){try{a.currentTime=fgWant(fgLast)}catch(e){}},{once:true});
++    if(window.cuedeckCapture)lead.addEventListener('playing',function(){setTimeout(function(){
+       // One quiet correction right after the start (a seek in the first second and a half is not heard as a jump in the song).
+-      if(fgVid===v&&fgLast&&fgLast.playing&&!v.paused&&Math.abs(v.currentTime-fgWant(fgLast))>0.12){try{v.currentTime=fgWant(fgLast)}catch(e){}}
++      if((fgAud||fgVid)===lead&&fgLast&&fgLast.playing&&!lead.paused&&Math.abs(lead.currentTime-fgWant(fgLast))>0.12){try{lead.currentTime=fgWant(fgLast)}catch(e){}}
+     },700)},{once:true});
+-  } else if(m.seekToken!==fgSeek){fgSeek=m.seekToken;fgVid.currentTime=m.positionMs/1000}
+-  fgVid.loop=m.loop;
++  } else if(m.seekToken!==fgSeek){fgSeek=m.seekToken;fgVid.currentTime=m.positionMs/1000;if(fgAud)fgAud.currentTime=m.positionMs/1000}
++  fgVid.loop=m.loop;if(fgAud)fgAud.loop=m.loop;
+   if(m.playing){
+     // Follow the room's video gently, as a video mixer does: a small difference is evened out by playing a touch faster or
+     // slower; only a big one (over 4 s) jumps, and at most every 10 s, so a slower computer never gets stuck seeking.
+-    if(fgVid.readyState>0){
+-      var want=fgWant(m), d=fgVid.currentTime-want, t=Date.now();
++    var lead2=fgAud||fgVid;
++    if(lead2.readyState>0){
++      var want=fgWant(m), d=lead2.currentTime-want, t=Date.now();
+       if(window.cuedeckCapture){
+         // Round 123: the stream's own copy carries the sound, so it always plays at exactly normal speed. Playing it 4% faster or
+         // slower to follow the room made Chromium time-stretch the sound (to keep its pitch), which cuts and splices the waveform
+         // many times a second: heard on music as a crinkling, crumpled-paper noise (measured: 106 glitches a minute on a pure tone,
+-        // 0 with this). Picture and sound of this copy come from the same video, so they stay together whatever its position;
+-        // only a real gap to the room (over 1.5 s, a stalled decoder) is closed, with one jump, at most every 10 s.
+-        if(fgVid.playbackRate!==1)fgVid.playbackRate=1;
+-        if(Math.abs(d)>1.5&&t-fgSeekAt>10000){fgSeekAt=t;fgVid.currentTime=want}
++        // 0 with this). Only a real gap to the room (over 1.5 s) is closed, with one jump, at most every 10 s. Round 130: the
++        // sound player is the one that follows the room; the picture follows the sound (fgFollow).
++        if(lead2.playbackRate!==1)lead2.playbackRate=1;
++        if(Math.abs(d)>1.5&&t-fgSeekAt>10000){fgSeekAt=t;lead2.currentTime=want;if(fgAud){fgVSeekAt=t;fgVid.currentTime=want}}
+       } else {
+         // A browser source in OBS or vMix (no sound): the picture follows gently by playing a touch faster or slower.
+         if(Math.abs(d)>4&&t-fgSeekAt>10000){fgSeekAt=t;fgVid.currentTime=want;fgVid.playbackRate=1}
+@@ -371,7 +402,8 @@ function syncMedia(m){
+       }
+     }
+     var p=fgVid.play();if(p&&p.catch)p.catch(function(){});
+-  } else fgVid.pause();
++    if(fgAud){var pa=fgAud.play();if(pa&&pa.catch)pa.catch(function(){})}
++  } else {fgVid.pause();if(fgAud)fgAud.pause()}
+ }
+ // Inside LeurCast's own stream window only (it has the cuedeckCapture bridge): the video's sound goes to the stream. Browser
+ // sources in OBS or vMix do not have the bridge, so their video stays muted as before.
+@@ -379,7 +411,14 @@ var actx=null,amix=null,aproc=null,vgain=null,mgain=null,cgain=null,soundLv={vid
+ function soundOn(){
+   var cap=window.cuedeckCapture;if(!cap||!cap.audio)return false;
+   if(!actx){
+-      actx=new AudioContext({sampleRate:48000});amix=actx.createGain();
++      // Round 130: a 0.1 s output buffer (latencyHint) instead of the default ~10 ms. The page's whole sound (and with it the clock
++      // its videos play by) is made in small pieces on an audio thread that must be served on time; with 10 ms pieces a busy computer
++      // missed many of those turns, and each missed turn was simply lost: the page's sound clock then ran at 0.74-0.87 of real time
++      // (measured here under load), the video played at about two thirds of its speed, the stream's sound had a 0.2-0.3 s silence
++      // about every second and the picture jumped ahead every 10 s: exactly the user's recording. With 0.1 s pieces the same load
++      // left the clock at 0.97-1.02 and no silences. Nothing is heard from this page (its output is silent), so the longer buffer
++      // costs nothing; the sound is taken before it (the worklet) and lip sync was measured unchanged.
++      actx=new AudioContext({sampleRate:48000,latencyHint:0.1});amix=actx.createGain();
+       // Round 55: the stream mixer. Video sound and background music each pass their own level on the way in.
+       vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;vgain.connect(amix);mgain.connect(amix);
+       cgain=actx.createGain();cgain.gain.value=soundLv.camera;cgain.connect(amix); // Round 56: the camera's own microphone
+@@ -418,8 +457,9 @@ function soundOn(){
+ function tapSound(v){
+   try{
+     if(!soundOn())return;
+-    v.muted=false;v.removeAttribute('muted');actx.createMediaElementSource(v).connect(vgain);watchSound(v);
++    v.muted=false;v.removeAttribute('muted');var n=actx.createMediaElementSource(v);n.connect(vgain);watchSound(v);return n;
+   }catch(e){}
++  return null;
+ }
+ // Round 128: the stream's sound kept with its video (see SOUND_WATCH_JS in pages.ts).
+ ${SOUND_WATCH_JS}
+diff --git a/src/renderer/src/operator/Operator.tsx b/src/renderer/src/operator/Operator.tsx
+index f47fcdf..7639dcd 100644
+--- a/src/renderer/src/operator/Operator.tsx
++++ b/src/renderer/src/operator/Operator.tsx
+@@ -1,4 +1,5 @@
+ import { Output2Editor } from './Output2Editor'
++import { clickerAction, type KeyFocus } from '@shared/liveNav'
+ import { ShrinkProgress } from './ShrinkProgress'
+ import { CountdownDesigner } from './CountdownDesigner'
+ import { PlanningCenterDialog } from './PlanningCenterDialog'
+@@ -111,16 +112,24 @@ function isTyping(t: EventTarget | null): boolean {
+   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+ }
+ 
+-/** Round 129: typing text (not a slider, tick box or button that happens to have focus). */
+-function isTypingText(t: EventTarget | null): boolean {
+-  // Round 129: only multi-line text uses Page Up / Page Down (to scroll). A one-line box (a search field) does nothing with them,
+-  // so a clicker still turns the slides while the cursor sits in one.
+-  const el = t as HTMLElement | null
+-  if (!el) return false
+-  return el.tagName === 'TEXTAREA' || el.isContentEditable
++/** Round 130: where the keyboard focus is, for clicker keys (see clickerAction in @shared/liveNav). */
++const ARROW_ROLES = new Set(['slider', 'tab', 'tablist', 'menu', 'menubar', 'menuitem', 'menuitemradio', 'menuitemcheckbox', 'option', 'listbox', 'radio', 'radiogroup', 'spinbutton', 'combobox', 'grid', 'gridcell', 'tree', 'treeitem', 'treegrid'])
++const BUTTONISH = /^(checkbox|button|submit|reset|color|file|image|hidden)$/i
++function keyFocus(t: EventTarget | null): KeyFocus {
++  if (document.body.dataset.keyCapture) return { kind: 'capture' }
++  const el = t instanceof HTMLElement ? t : null
++  if (!el) return { kind: 'other' }
++  if (el.tagName === 'TEXTAREA' || el.isContentEditable) return { kind: 'multiline' }
++  if (el.tagName === 'SELECT') return { kind: 'arrows' }
++  if (el.tagName === 'INPUT') {
++    const i = el as HTMLInputElement
++    if (i.type === 'range' || i.type === 'radio') return { kind: 'arrows' }
++    if (!BUTTONISH.test(i.type)) return { kind: 'text', empty: i.value === '' }
++  }
++  const role = el.getAttribute('role')
++  if (role && ARROW_ROLES.has(role)) return { kind: 'arrows' }
++  return { kind: 'other' }
+ }
+-/** Round 129: the keys a wireless clicker sends for Next / Previous. They work over an open dialog and a focused control too. */
+-const CLICKER_COMBOS = new Set(['PageDown', 'PageUp'])
+ 
+ /**
+  * Item and slide hotkeys: a slide in the open list with that key goes live; otherwise a service item with that key goes live from its
+@@ -174,7 +183,9 @@ function useShortcuts() {
+       const combo = eventToCombo(e)
+       if (!combo) return
+       const id = lookup.get(combo)
+-      if (id && (id === 'next' || id === 'previous') && CLICKER_COMBOS.has(combo) && !isTypingText(e.target)) { e.preventDefault(); runAction(id, s); return }
++      // Round 130: Next and Previous are decided in onClicker alone. When it leaves the key (a list, a slider, words being typed),
++      // the key belongs to that control, so it must not turn the slide here either.
++      if (id === 'next' || id === 'previous') return
+       if (s.dialog) return
+       if (!id) { if (!isTyping(e.target) && runHotkey(combo, s)) e.preventDefault(); return }
+       if (isTyping(e.target) && !(ACTION_BY_ID[id].whileTyping && combo.includes('Ctrl+'))) return
+@@ -185,9 +196,21 @@ function useShortcuts() {
+     const onKeyUp = (e: KeyboardEvent) => {
+       if (e.key === ' ' && !useOperator.getState().dialog && !isTyping(e.target)) e.preventDefault()
+     }
++    // Round 130: clicker keys are looked at first (capture phase, before any menu, pop-up, dialog or question can keep them),
++    // so Next / Previous work wherever the focus is. clickerAction keeps typing, sliders, lists and menus working as before.
++    const onClicker = (e: KeyboardEvent) => {
++      const combo = eventToCombo(e)
++      const id = combo ? lookup.get(combo) : undefined
++      const move = id === 'next' || id === 'previous' ? id : null
++      const act = clickerAction({ key: e.key, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, repeat: e.repeat }, move, keyFocus(e.target))
++      if (!act) return
++      e.preventDefault(); e.stopImmediatePropagation()
++      useOperator.getState().step(act === 'next' ? 1 : -1)
++    }
++    window.addEventListener('keydown', onClicker, true)
+     window.addEventListener('keydown', onKey)
+     window.addEventListener('keyup', onKeyUp)
+-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp) }
++    return () => { window.removeEventListener('keydown', onClicker, true); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp) }
+   }, [overrides])
+ }
+ 
+diff --git a/src/renderer/src/operator/ShortcutsDialog.tsx b/src/renderer/src/operator/ShortcutsDialog.tsx
+index 3f1972f..9a7c580 100644
+--- a/src/renderer/src/operator/ShortcutsDialog.tsx
++++ b/src/renderer/src/operator/ShortcutsDialog.tsx
+@@ -32,7 +32,8 @@ export function ShortcutsDialog() {
+       setCapturing(null)
+     }
+     window.addEventListener('keydown', onKey, true)
+-    return () => window.removeEventListener('keydown', onKey, true)
++    document.body.dataset.keyCapture = '1' // Round 130: Page Down and the arrows are recorded here, not taken as clicker keys
++    return () => { window.removeEventListener('keydown', onKey, true); delete document.body.dataset.keyCapture }
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [capturing, overrides])
+ 
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 1195fb6..ed03804 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Smooth video and sound in the stream on a busy computer; clickers with dialogs and search boxes',
++    items: [
++      'Your recording and YouTube showed the same faults, so they came from LeurCast, not from YouTube: on a busy computer the stream\'s video slowed to about two thirds of its speed, its sound had short silences about every second, and every 10 seconds it jumped ahead. The cause: the stream\'s sound was made in tiny pieces that a busy computer could not always serve in time, and every late piece slowed the clock the video plays by. The pieces are now ten times longer, and under the same load the video and its sound kept normal speed with no silences.',
++      'The stream\'s copy of a video now takes its sound from its own sound-only player; the picture follows it, so a slow picture can no longer hold the sound up.',
++      'Next and Previous from a clicker, the keyboard or the phone now work with a dialog, menu or question open and from a search box. Page Down and Page Up always turn the slides; the arrows turn them from an empty field and move the cursor once you have typed. Multi-line text boxes, sliders and lists keep their keys, and the key you press while setting a shortcut is recorded, not used.'
++    ]
++  },
+   {
+     title: 'Clickers everywhere; Canva turned by the clicker; a cleaner start for YouTube\'s sound',
+     items: [
+diff --git a/src/shared/help.ts b/src/shared/help.ts
+index f28ef4e..d71764f 100644
+--- a/src/shared/help.ts
++++ b/src/shared/help.ts
+@@ -259,10 +259,11 @@ export const HELP_TOPICS: HelpTopic[] = [
+     body: ['Remote in the top bar opens the Phone, OBS and vMix settings straight away: the phone remote QR code and PIN, people and permissions, the stage display QR code for tablets, and the OBS / vMix addresses.', 'A green dot on it means a phone or tablet is connected now. Hide it under Customise the screen > Top bar.'] },
+   { id: 'presenter-qr', title: 'A QR code for the pastor, presider or guest speaker', keywords: 'presenter pastor preacher presider guest speaker qr code clicker stage display phone notes timer clock next slide bluetooth',
+     body: ['In Phone, OBS and vMix > People and permissions, press Presenter QR (type their name first if you like). Their QR code opens the remote on their phone and signs them in.', 'They land on Stage: the clock, the running timers, a picture of the screen, the words now on screen and what comes next, their slide notes and sermon notes, and big Previous / Next buttons that work as a clicker. A Bluetooth presentation clicker paired with the phone works too.', 'A presenter can move through the slides and chat with you. They cannot blank the screen, change the stream or send Bible passages. Turn off Allowed in, or make a new code, to take the access away; their phone signs out within a moment.'] },
+-  { id: 'clicker', title: 'Presentation clickers (wireless remotes)', keywords: 'clicker presentation remote wireless logitech spotlight r400 r500 page up page down next previous blank period b black screen canva google slides powerpoint web presentation global any page',
++  { id: 'clicker', title: 'Presentation clickers (wireless remotes)', keywords: 'clicker presentation remote wireless logitech spotlight r400 r500 page up page down next previous blank period b black screen canva google slides powerpoint web presentation global any page dialog menu popup search box text field typing',
+     body: ['A presentation clicker sends Page Down / Page Up (some send the arrows). In LeurCast these move to the next or previous slide, also while live, and the button that sends a period or B blacks the screen.', 'They work whether the operator window, the audience screen or the stage screen has focus, on every page of LeurCast (Bible, Media, Songs, Settings…), with a menu or dialog open, and while you click inside a web page shown in the app. Next and Previous always move what is live: the service or presentation on air, even when another page is open. The phone remote does the same. Moving to the next or previous service item is Ctrl+Page Down / Ctrl+Page Up.',
+       'Web slide shows (Canva, Google Slides, PowerPoint for the web, Figma slides, Pitch, Prezi and similar): while one is live, Next and Previous turn the slides inside it, on the audience screen, the stage screen and the stream, from the keyboard, a clicker, the phone or the Control API. No mouse is needed and the focus never has to leave LeurCast. To move on to the next service item, use Ctrl+Page Down or pick the next slide.',
+-      'A clicker only reaches LeurCast while a LeurCast window is the active window on the computer, as with any presentation program.',
++      'While you type: Page Down and Page Up still turn the slides from a search box or any one-line field (they do nothing to the words). The arrow keys turn the slides from an empty one-line field; once you have typed in it they move the cursor instead. In a multi-line text box (notes, song words) and on sliders and lists the keys keep their usual job. While you set a key under Keyboard shortcuts, the key you press is recorded, not used. The phone remote always turns the slides.',
++      'A clicker only reaches LeurCast while a LeurCast window is the active window on the computer, as with any presentation program. An open drop-down list of the operating system (a select box) keeps the keys until it closes.',
+       'Change the keys under ? > Keyboard shortcuts.'] },
+   { id: 'stream-ipv4', title: 'Classic RTMP keeps reconnecting, or the stream lags', keywords: 'rtmp 1935 rtmps 443 disconnect reconnect lag delay ipv4 ipv6 scaling 150% display stream laggy cpu',
+     body: ['Connect over IPv4 (on by default, in the stream settings) makes classic RTMP connect to the server’s IPv4 address. Many networks have IPv6 that half works, which looks like a strong connection that keeps dropping.', 'On Windows with display scaling (125%, 150%, 200%) the stream picture used to be resized on every frame, which took most of the processor LeurCast uses to send the stream and made it laggy and late. It is now drawn at the right size.', 'If RTMPS still lags, lower the bitrate a step or turn on Adjust the bitrate to the connection.'] },
+diff --git a/src/shared/liveNav.ts b/src/shared/liveNav.ts
+index f43e685..0a75e59 100644
+--- a/src/shared/liveNav.ts
++++ b/src/shared/liveNav.ts
+@@ -63,3 +63,37 @@ export function clickerMove(input: { type?: string; key: string; control?: boole
+     default: return null
+   }
+ }
++
++/**
++ * Round 130: what has the keyboard focus, as far as clicker keys care.
++ * - multiline: a text area or editable text (Page Up / Page Down scroll it, the arrows move the cursor);
++ * - text: a one-line box (search, title, number…); `empty` when nothing is typed in it;
++ * - arrows: a control that uses the arrow keys itself (slider, drop-down list, tabs, menu items, radio buttons, lists, grids);
++ * - capture: the shortcut editor is waiting for a key to record;
++ * - other: anything else (the page, a button, a dialog's background, a link…).
++ */
++export type KeyFocus = { kind: 'multiline' | 'text' | 'arrows' | 'capture' | 'other'; empty?: boolean }
++
++/**
++ * Round 130: whether a clicker key (Page Down / Page Up, and the Right / Left arrows) moves the live presentation, wherever the
++ * focus is and whatever menu, pop-up or dialog is open. The safeguards keep typing and the app's own controls working:
++ * - a key with Ctrl, Alt or the Windows/Command key is never a clicker (it is somebody's shortcut);
++ * - Page Down / Page Up move the slides everywhere except in text being written over several lines (a song's lyrics, notes);
++ * - the arrows move the slides except where they already do something: moving the cursor in a box that has text in it, or a
++ *   slider, drop-down, tab row, menu or list. In an empty search box they move the slides (there is no cursor to move);
++ * - a held-down arrow in a text box never moves the slides (that is someone moving the cursor);
++ * - nothing happens while the shortcut editor is recording a key.
++ * `move` is what the key is bound to (Next slide / Previous slide, from the customisable shortcuts), or null.
++ */
++export function clickerAction(e: { key: string; ctrl?: boolean; alt?: boolean; meta?: boolean; repeat?: boolean }, move: ClickerMove | null, focus: KeyFocus): ClickerMove | null {
++  if (!move || e.ctrl || e.alt || e.meta) return null
++  const page = e.key === 'PageDown' || e.key === 'PageUp'
++  const arrow = e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp'
++  if (!page && !arrow) return null
++  switch (focus.kind) {
++    case 'capture': case 'multiline': return null
++    case 'arrows': return page ? move : null
++    case 'text': return page || (focus.empty && !e.repeat) ? move : null
++    default: return move
++  }
++}
+diff --git a/tests/round123.test.ts b/tests/round123.test.ts
+index 3524c44..f38193a 100644
+--- a/tests/round123.test.ts
++++ b/tests/round123.test.ts
+@@ -86,7 +86,8 @@ describe('round 123: the stream page', () => {
+   })
+   it('never changes the video\'s playback rate in the stream (the time-stretch was the crinkle)', () => {
+     const page = outputPage('N')
+-    expect(page).toContain('if(fgVid.playbackRate!==1)fgVid.playbackRate=1;')
++    expect(page).toContain('if(lead2.playbackRate!==1)lead2.playbackRate=1;')
++    expect(page).toContain('var lead2=fgAud||fgVid;')
+   })
+   it('finds the camera by its name when the saved id does not fit, and keeps the camera above the video', () => {
+     const page = outputPage('N')
+diff --git a/tests/round130.test.ts b/tests/round130.test.ts
+new file mode 100644
+index 0000000..790388a
+--- /dev/null
++++ b/tests/round130.test.ts
+@@ -0,0 +1,56 @@
++import { describe, expect, it } from 'vitest'
++import { clickerAction, type KeyFocus } from '../src/shared/liveNav'
++import { outputPage } from '../src/main/web/pages'
++
++const k = (key: string, extra: Partial<{ ctrl: boolean; alt: boolean; meta: boolean; repeat: boolean }> = {}) => ({ key, ...extra })
++const F = (kind: KeyFocus['kind'], empty?: boolean): KeyFocus => ({ kind, empty })
++
++describe('Round 130: clicker keys wherever the focus is', () => {
++  it('Page Down / Page Up move the slides over menus, dialogs, buttons, one-line boxes and controls', () => {
++    for (const f of [F('other'), F('text', false), F('text', true), F('arrows')]) {
++      expect(clickerAction(k('PageDown'), 'next', f)).toBe('next')
++      expect(clickerAction(k('PageUp'), 'previous', f)).toBe('previous')
++    }
++  })
++  it('never while writing text over several lines, or while a shortcut is being recorded', () => {
++    for (const f of [F('multiline'), F('capture')]) {
++      expect(clickerAction(k('PageDown'), 'next', f)).toBeNull()
++      expect(clickerAction(k('ArrowRight'), 'next', f)).toBeNull()
++    }
++  })
++  it('the arrows move the slides unless they already do something where the focus is', () => {
++    expect(clickerAction(k('ArrowRight'), 'next', F('other'))).toBe('next')
++    expect(clickerAction(k('ArrowLeft'), 'previous', F('other'))).toBe('previous')
++    expect(clickerAction(k('ArrowRight'), 'next', F('arrows'))).toBeNull() // slider, list, tabs, menu, drop-down
++    expect(clickerAction(k('ArrowRight'), 'next', F('text', false))).toBeNull() // moves the cursor in the typed text
++    expect(clickerAction(k('ArrowRight'), 'next', F('text', true))).toBe('next') // an empty search box
++    expect(clickerAction(k('ArrowRight', { repeat: true }), 'next', F('text', true))).toBeNull() // held down: cursor keys
++  })
++  it('only keys bound to Next / Previous, and never with Ctrl, Alt or the Windows key', () => {
++    expect(clickerAction(k('PageDown'), null, F('other'))).toBeNull()
++    expect(clickerAction(k('Space'), 'next', F('other'))).toBeNull() // Space keeps its normal rules (it presses buttons)
++    expect(clickerAction(k('b'), 'next', F('other'))).toBeNull()
++    for (const m of [{ ctrl: true }, { alt: true }, { meta: true }]) expect(clickerAction(k('PageDown', m), 'next', F('other'))).toBeNull()
++    expect(clickerAction(k('PageDown', { repeat: true }), 'next', F('other'))).toBe('next') // holding Page Down still steps, as before
++  })
++})
++
++describe('round 130: the stream page keeps its sound clock under load', () => {
++  it('works its sound in 0.1 s pieces, so a busy computer does not slow the clock its videos play by', () => {
++    const page = outputPage('N')
++    expect(page).toContain("new AudioContext({sampleRate:48000,latencyHint:0.1})")
++  })
++  it('takes a video\'s sound from its own audio player and lets the muted picture follow it', () => {
++    const page = outputPage('N')
++    expect(page).toContain("fgAud=document.createElement('audio')")
++    expect(page).toContain('function fgFollow(')
++    expect(page).toContain('Math.max(0.85,Math.min(1.25,1-d*1.5))')
++    expect(page).toContain('fgStopAud()')
++  })
++  it('the page script still parses', () => {
++    const page = outputPage('N')
++    const scripts = [...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.trim() && !s.includes('registerProcessor'))
++    expect(scripts.length).toBeGreaterThan(0)
++    for (const s of scripts) expect(() => new Function(s)).not.toThrow()
++  })
++})
+-- 
+2.43.0
+

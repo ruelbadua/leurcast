@@ -7,6 +7,8 @@ import { PcmPump } from '@shared/appAudio'
 import type { PictureReport } from '@shared/avSync'
 import { RoomFollower, clockAt, VS_RATE, type RoomVideo, type VideoClock } from '@shared/videoClock'
 import { VideoSoundTrack } from './videoSound'
+import { LipProbe } from './lipProbe'
+import { LipFix } from '@shared/lipProbe'
 import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
 import { TsRelay, type RelaySink } from '@shared/tsRelay'
 import type { WebControlCommand } from '@shared/webControl'
@@ -422,6 +424,7 @@ export class StreamController {
         if (pcm.length && sock.writableLength < 2_000_000) sock.write(pcm)
         this.shareTimeline()
         this.tellClockNow()
+        this.lipTick()
       }, 20)
       then()
     })
@@ -497,6 +500,52 @@ export class StreamController {
     if (file && this.ffmpeg && isActive(this.status)) this.track = new VideoSoundTrack(this.ffmpeg, file, id)
   }
 
+  /**
+   * Round 135: lip sync measured on the stream itself (shared/lipProbe.ts). While a video with sound plays, about 8 s of what the
+   * encoder sends are kept every 20 s (every 60 s once two checks in a row found it in step), decoded, and matched with the video
+   * file: the picture's moment against the sound's, on the stream's own timeline. Two measurements in a row that agree move the
+   * video's sound by what they found (LipFix), and that stays for the next streams while LeurCast runs.
+   */
+  private lip = (() => { const f = new LipFix(); const t = Number(process.env.LEURCAST_TEST_LIP_MS); if (Number.isFinite(t) && t) f.ms = t; return f })() // the test hook starts it off by that much
+  private probe: LipProbe | null = null
+  private probeAt = 0
+  private probeStart = 0
+  private probeClock: VideoClock | null = null
+  private lipSteady = 0
+  private lipFailLoggedAt = 0
+  private lipTick(): void {
+    const t = this.now(), c = this.vclock
+    const can = this.videoSoundHere && !!c && c.on && !!this.track && !!this.ffmpeg && isActive(this.status) && !!this.d.videoFile
+    if (!can || !c) { if (this.probe?.collecting) this.probe.cancel(); return }
+    const p = this.probe ?? (this.probe = new LipProbe(this.ffmpeg!))
+    if (p.busy) return
+    if (p.collecting) {
+      if (c !== this.probeClock) { p.cancel(); return }
+      if (t - this.probeStart < 8000) return
+      const from = Math.max(0, clockAt(c, this.probeStart - 6000))
+      const to = c.dur > 0 ? Math.min(c.dur, clockAt(c, t) + 1.5) : clockAt(c, t) + 1.5
+      const file = this.d.videoFile!(c.id)
+      if (!file || to - from < 6 || to - from > 30) { p.cancel(); return } // a loop that wrapped meanwhile: try again later
+      this.probeAt = t
+      void p.measure(file, from, to).then((r) => this.onLip(r, c))
+      return
+    }
+    if (t - c.w < 8000 || t - this.probeAt < (this.lipSteady >= 2 ? 60_000 : 12_000)) return
+    this.probeClock = c; this.probeStart = t; p.start()
+  }
+  private onLip(r: { lead: number; pictures: number; soundScore: number } | { fail: string }, c: VideoClock): void {
+    if ('fail' in r) {
+      const t = this.now()
+      if (t - this.lipFailLoggedAt > 120_000) { this.lipFailLoggedAt = t; this.d.log?.('info', `Stream lip sync check: ${r.fail}`) }
+      return
+    }
+    if (this.vclock !== c) return
+    const ms = Math.round(r.lead * 1000)
+    this.lipSteady = Math.abs(ms) < 40 ? this.lipSteady + 1 : 0
+    const ch = Math.round(this.lip.add(r.lead))
+    this.d.log?.('info', `Stream lip sync measured on the stream itself: the picture was ${Math.abs(ms)} ms ${ms >= 0 ? 'ahead of' : 'behind'} its sound (${r.pictures} pictures matched with the video file, sound match ${r.soundScore.toFixed(2)})${ch ? `; the video's sound was moved ${ch > 0 ? 'earlier' : 'later'} by ${Math.abs(ch)} ms to match (now ${Math.round(this.lip.ms)} ms)` : this.lip.ms ? ` (the video's sound is moved by ${Math.round(this.lip.ms)} ms)` : ''}`)
+  }
+
   /** The clock is told again every 2 s, so a stream page that (re)loaded meanwhile has it too. */
   private tellClockNow(): void {
     const t = this.now()
@@ -520,7 +569,7 @@ export class StreamController {
     const f0 = this.pump.sentFrames - n
     const cur = this.vclock, prev = this.prevClock
     const posAt = (i: number): number | null => {
-      const w = origin + this.picOffsetMs + ((f0 + i) * 1000) / VS_RATE
+      const w = origin + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE
       const c = cur && w >= cur.w ? cur : prev && prev.id === cur?.id && w < (cur?.w ?? 0) ? prev : cur
       if (!c || c.id !== tr.id || !c.on) return null
       return clockAt(c, w)
@@ -651,7 +700,7 @@ export class StreamController {
     }
     this.encoder = child
     child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
-    child.stdout?.on('data', (chunk) => { if (this.encoder !== child) return; this.encBytes += chunk.length; this.relay.push(chunk); this.encAlive(child) })
+    child.stdout?.on('data', (chunk) => { if (this.encoder !== child) return; this.encBytes += chunk.length; this.relay.push(chunk); this.probe?.push(chunk); this.encAlive(child) })
     child.stderr.on('data', (chunk) => this.onEncoderStderr(child, chunk.toString('utf8')))
     child.on('error', (e) => { this.encTail += `\n${e.message}`; this.onEncoderExit(child, null) })
     child.on('exit', (code) => this.onEncoderExit(child, code))
@@ -1134,6 +1183,7 @@ export class StreamController {
   private teardown(): void {
     this.cancelTimer(this.mixTimer); this.mixTimer = null
     this.track?.stop(); this.track = null
+    this.probe?.cancel()
     this.meter.reset()
     if (this.status.level !== undefined) { this.status = { ...this.status, level: undefined, silentSec: undefined }; this.d.emit(this.status) }
     this.cancelTimer(this.firstFrameTimer); this.firstFrameTimer = null

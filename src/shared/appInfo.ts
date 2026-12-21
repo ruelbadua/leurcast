@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'LeurCast checks lip sync on the stream it sends, and corrects it',
+    items: [
+      'Your last recording still had the picture about 0.2 s ahead of the sound, although every timing report inside LeurCast said all was in step. Something on your PC moves the picture in a way none of those reports can see.',
+      'So while a video with sound plays, LeurCast now keeps a few seconds of the stream it sends every 20 s, finds which moment of the video file the picture shows and which moment the sound plays, and moves the video\'s sound by the difference once two checks agree. It stays corrected while LeurCast runs, also for the next streams.',
+      'The log shows each check: "Stream lip sync measured on the stream itself: the picture was … ms ahead of its sound", and the correction when it is made.'
+    ]
+  },
+  {
     title: 'Video picture and sound in step when a microphone is used',
     items: [
       'Your last recording still had the picture about 0.27 s ahead of the sound. With an audio device (a microphone or mixer) in the stream, the stream followed the device\'s clock for all its sound. When the device started a little late, silence went in front of everything, so the video\'s sound stayed that much behind its picture until the end. LeurCast\'s own sound now sets the stream\'s timing, and only the device is adjusted to it.',

@@ -106,7 +106,7 @@ describe('round 132: the stream page and LeurCast', () => {
     expect(idx).toContain('startCaptureProcess(network.internalOutputUrl(false)')
   })
   it('LeurCast adds the video sound by the same clock, on the stream timeline', () => {
-    expect(ctl).toContain('const w = origin + this.picOffsetMs + ((f0 + i) * 1000) / VS_RATE')
+    expect(ctl).toContain('const w = origin + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE')
     expect(ctl).toContain('if (pcm.length) pcm = this.addVideoSound(pcm)')
     expect(ctl).toContain('this.makesVideoSound && this.direct && !this.directFailed')
   })

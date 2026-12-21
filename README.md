@@ -705,6 +705,44 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 135: lip sync measured on the stream itself, and corrected
+
+The v0.5.4 recording still had the stream's picture ahead of its sound, now by 0.19-0.20 s, with an audio device mixed in. The log
+said what all logs since round 131 said: the stream page's picture within 7-19 ms of the video clock, pictures going to the encoder
+8-9 ms late. So the part that moves the picture on the user's PC is one none of LeurCast's own reports can see (the graphics-card
+encoder, the browser's video drawing on that PC, or something else). It could not be reproduced here.
+
+**What changed.** LeurCast now does on the stream what was done by hand with the user's recordings (`src/shared/lipProbe.ts`,
+`src/main/lipProbe.ts`, `StreamController.lipTick`). While a video with sound plays in the stream:
+
+- About 8 s of what the encoder sends (MPEG-TS) are kept every 20 s (every 68 s once two checks in a row found it in step).
+- ffmpeg decodes them, with their own times (`-copyts`), into 64x36 grey pictures and 8 kHz sound. The video file is decoded the same
+  way around the moment that was playing (its sound from the file start, because a seek into AAC sound was 42 ms off here).
+- The picture: each moving frame of the file is looked for in the stream (correlation at least 0.9, matched in one place only), and
+  the largest group of matches agreeing within 20 ms is taken. It must be at least 12 frames and three times any other group,
+  because frames of the file from outside the kept stream find look-alikes somewhere (this was why most checks failed at first).
+- The sound: 2 s pieces of the stream's sound found in the file's sound (`findInFile`, score at least 0.6), half of them agreeing
+  within 20 ms.
+- The lead is the sound's offset minus the picture's. Two checks in a row agreeing within 60 ms and over 40 ms move the video's sound
+  by their middle value (`LipFix`, at most ±1.5 s), and that is kept while LeurCast runs.
+
+Every check is logged: "Stream lip sync measured on the stream itself: the picture was N ms ahead of its sound (… pictures matched
+with the video file, sound match …)", with "; the video's sound was moved earlier by N ms to match" when it corrects. A failed check
+is logged at most every 2 minutes ("Stream lip sync check: …").
+
+**Checked here.** The video's sound was put 250 ms early on purpose (`LEURCAST_TEST_LIP_MS=-250`, a test hook). In the real app with
+real ffmpeg: checks read 247 and 240 ms, the sound was moved 243 ms 47 s into the stream, and the next three checks read 20, 24 and
+29 ms. The stream's recording, measured separately: 0.25-0.29 s before, 0.01-0.04 s after (that tool reads 42 ms high, see below).
+The same code on the user's recordings gives 0.19-0.21 s, matching the hand measurement.
+
+**A correction to rounds 131-134.** The offline tool used for the user's recordings decoded the stream's picture without
+`-fps_mode passthrough`, which doubled one frame and made the picture read 42 ms more ahead than it was. Round 134's "0.27 s" was
+about 0.23 s; the v0.5.4 lead was 0.19-0.20 s, not 0.23 s. The direction and the conclusions are unchanged.
+
+**Limits.** Not run on the user's PC. A check needs a video that moves and fills enough of the stream picture, and its sound clearly
+heard (with a loud microphone over it a check can fail; it is tried again). The correction comes 30-50 s into the first video, and
+the video's sound jumps once when it is made. The cause on the user's PC is measured and corrected, not found.
+
 ## Round 134: the steady 0.27-0.44 s picture lead came from the audio device's clock
 
 **What the user sent.** A new recording and log with round 133.

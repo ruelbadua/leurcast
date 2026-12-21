@@ -88,10 +88,10 @@ describe('streaming keeps going', () => {
   it('explains an old ffmpeg, and gives up only after about ten minutes', () => {
     expect(classifyFailure("Unrecognized option 'stats_period'.")).toMatchObject({ fatal: true })
     expect(classifyFailure("Unrecognized option 'stats_period'.").message).toMatch(/4\.4/)
-    expect(classifyFailure('CUEDECK_STALLED')).toMatchObject({ fatal: false })
+    expect(classifyFailure('LEURCAST_STALLED')).toMatchObject({ fatal: false })
   })
   it('keeps what the encoder said, without progress lines, to copy', () => {
-    expect(lastLines('frame= 1 fps=0\nOpening rtmp://x/••••\nConnection reset by peer\nCUEDECK_STALLED')).toBe('Opening rtmp://x/••••\nConnection reset by peer')
+    expect(lastLines('frame= 1 fps=0\nOpening rtmp://x/••••\nConnection reset by peer\nLEURCAST_STALLED')).toBe('Opening rtmp://x/••••\nConnection reset by peer')
     const s = reduceStream(reduceStream(initialStream, { type: 'start' }), { type: 'exit', stderr: 'Server returned 403 Forbidden', stopping: false })
     expect(s).toMatchObject({ state: 'error', detail: 'Server returned 403 Forbidden' })
   })

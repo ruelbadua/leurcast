@@ -166,7 +166,7 @@ describe('Round 65: progress while a large loop is made smaller', () => {
       expect(seen[seen.length - 1]).toEqual({ attempt: 0, fraction: 1 })
       expect(seen.some((p) => p.fraction > 0 && p.fraction < 1 || p.fraction === 1)).toBe(true)
       for (let i = 1; i < seen.length; i++) expect(seen[i].fraction).toBeGreaterThanOrEqual(seen[i - 1].fraction)
-      expect((await fs.readdir(dir)).filter((f) => f.startsWith('cuedeck-shrink-'))).toEqual([])
+      expect((await fs.readdir(dir)).filter((f) => f.startsWith('leurcast-shrink-'))).toEqual([])
     } finally { await fs.rm(dir, { recursive: true, force: true }) }
   }, 60_000)
   it('the export sends it to the operator window, which shows a progress bar', () => {

@@ -373,7 +373,7 @@ let firstSection: Section = 'general'
 export function openSettingsAt(s: Section, anchor?: string): void {
   firstSection = pageOf(s)
   const open = useOperator.getState().dialog === 'settings'
-  if (open) window.dispatchEvent(new CustomEvent('cuedeck:settings-page', { detail: pageOf(s) }))
+  if (open) window.dispatchEvent(new CustomEvent('leurcast:settings-page', { detail: pageOf(s) }))
   else useOperator.getState().setDialog('settings')
   void jumpTo(anchor ?? `section-${s}`)
 }
@@ -385,8 +385,8 @@ export function SettingsDialog() {
   const [section, setSection] = useState<Section>(() => { const s = firstSection; firstSection = 'general'; return s })
   useEffect(() => {
     const go = (e: Event) => { const p = (e as CustomEvent<Section>).detail; firstSection = 'general'; setSection(p) }
-    window.addEventListener('cuedeck:settings-page', go)
-    return () => window.removeEventListener('cuedeck:settings-page', go)
+    window.addEventListener('leurcast:settings-page', go)
+    return () => window.removeEventListener('leurcast:settings-page', go)
   }, [])
   const [displayTab, setDisplayTab] = useState<DisplayTab>('screens')
   const show = (part: Section): boolean => (SECTIONS.find((g) => g.id === section)?.members ?? [section]).includes(part)

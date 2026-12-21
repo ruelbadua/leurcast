@@ -56,12 +56,12 @@ describe('round 43: stream output lines and failure messages', () => {
     expect(splitLines('\n\n').lines).toEqual([])
   })
   it('the two new stall markers say the internet is not the cause and do not stop the stream', () => {
-    for (const m of ['CUEDECK_NOPICTURE', 'CUEDECK_ENCODER_STALLED']) {
+    for (const m of ['LEURCAST_NOPICTURE', 'LEURCAST_ENCODER_STALLED']) {
       const f = classifyFailure(`something\n${m}\n`)
       expect(f.fatal).toBe(false)
       expect(f.message).toMatch(/internet connection is not the cause/)
     }
-    expect(classifyFailure('x\nCUEDECK_STALLED').message).toMatch(/connection to the streaming service/)
+    expect(classifyFailure('x\nLEURCAST_STALLED').message).toMatch(/connection to the streaming service/)
   })
 })
 

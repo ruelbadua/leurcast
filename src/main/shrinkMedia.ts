@@ -91,7 +91,7 @@ function run(ffmpeg: string, args: string[], timeoutMs: number, onOutSeconds?: (
  * deleted afterwards.
  */
 export async function shrinkFile(ffmpeg: string, input: string, kind: ShrinkKind, limit: number, tmpDir: string, timeoutMs = 10 * 60_000, onProgress?: (p: ShrinkProgress) => void, signal?: AbortSignal): Promise<Buffer> {
-  const out = join(tmpDir, `cuedeck-shrink-${randomBytes(6).toString('hex')}.${shrunkExt(kind)}`)
+  const out = join(tmpDir, `leurcast-shrink-${randomBytes(6).toString('hex')}.${shrunkExt(kind)}`)
   // Round 65: for a video, how far ffmpeg has come against the loop's length (a picture is done in a moment).
   const length = onProgress && kind === 'video' ? await probeDuration(ffmpeg, input) : 0
   try {

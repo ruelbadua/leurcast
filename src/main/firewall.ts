@@ -18,7 +18,7 @@ const MINE = `Get-NetFirewallApplicationFilter | Where-Object { [Environment]::E
 
 export const CHECK_SCRIPT = [
   `$ErrorActionPreference = 'SilentlyContinue'`,
-  `$p = $env:CUEDECK_EXE`,
+  `$p = $env:LEURCAST_EXE`,
   `$rules = @(${MINE} | Where-Object { [string]$_.Enabled -eq 'True' -and [string]$_.Direction -eq 'Inbound' } | ForEach-Object { $f = $_ | Get-NetFirewallPortFilter; [pscustomobject]@{ action = [string]$_.Action; profile = [string]$_.Profile; protocol = [string]$f.Protocol; port = [string]($f.LocalPort -join ',') } })`,
   `$nets = @(Get-NetConnectionProfile | ForEach-Object { [string]$_.NetworkCategory })`,
   `$on = @(Get-NetFirewallProfile | Where-Object { [string]$_.Enabled -eq 'True' } | ForEach-Object { [string]$_.Name })`,
@@ -51,7 +51,7 @@ export function allowScript(exe: string): string {
 
 /** Starts the allow script with Windows' administrator prompt; exit code 5 when the prompt was declined. */
 export function elevateScript(): string {
-  return `try { $x = Start-Process -FilePath ${psQuote(powershell())} -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',$env:CUEDECK_FIX; exit $x.ExitCode } catch { exit 5 }`
+  return `try { $x = Start-Process -FilePath ${psQuote(powershell())} -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',$env:LEURCAST_FIX; exit $x.ExitCode } catch { exit 5 }`
 }
 
 export type Run = (script: string, env: Record<string, string>, timeoutMs: number) => Promise<{ code: number; out: string }>
@@ -75,7 +75,7 @@ export class Firewall {
     if (!this.supported) return Promise.resolve({ supported: false, status: 'ok', closed: [], networks: [], checkedAt: this.now() })
     if (!fresh && this.last && this.now() - this.last.checkedAt < 60_000) return Promise.resolve(this.last)
     this.running ??= (async () => {
-      const r = await (this.o.run ?? runPowerShell)(CHECK_SCRIPT, { CUEDECK_EXE: this.o.exe }, 30_000)
+      const r = await (this.o.run ?? runPowerShell)(CHECK_SCRIPT, { LEURCAST_EXE: this.o.exe }, 30_000)
       let report: FirewallReport
       try {
         const raw = JSON.parse(r.out.trim()) as FirewallRaw
@@ -95,7 +95,7 @@ export class Firewall {
    */
   async allow(): Promise<FirewallReport> {
     if (!this.supported) throw new Error('Only Windows has this firewall.')
-    const r = await (this.o.run ?? runPowerShell)(elevateScript(), { CUEDECK_FIX: encode(allowScript(this.o.exe)) }, 120_000)
+    const r = await (this.o.run ?? runPowerShell)(elevateScript(), { LEURCAST_FIX: encode(allowScript(this.o.exe)) }, 120_000)
     if (r.code === 5) throw new Error('Windows did not get permission (the administrator question was declined). Nothing was changed.')
     if (r.code !== 0) throw new Error('Windows could not change the firewall. Ask whoever looks after this computer to allow LeurCast in Windows Security › Firewall › Allow an app through firewall, for private and public networks.')
     return this.check(true)

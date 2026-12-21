@@ -11,7 +11,7 @@ import { smokeText, smokeVerdict, type SmokeCheck, type SmokeReport } from '@sha
 
 /** Round 53: see shared/smokeTest.ts. Everything happens in a temporary folder that is removed afterwards. */
 export async function runSmokeTest(outFile: string): Promise<SmokeReport> {
-  const work = mkdtempSync(join(tmpdir(), 'cuedeck-smoke-'))
+  const work = mkdtempSync(join(tmpdir(), 'leurcast-smoke-'))
   const checks: SmokeCheck[] = []
   const check = async (name: string, required: boolean, fn: () => Promise<string> | string): Promise<void> => {
     try { checks.push({ name, ok: true, detail: await fn(), required }) } catch (e) { checks.push({ name, ok: false, detail: e instanceof Error ? e.message : String(e), required }) }

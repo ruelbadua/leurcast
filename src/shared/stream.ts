@@ -405,11 +405,11 @@ export function classifyFailure(stderr: string): StreamFailure {
   const rules: [RegExp, StreamFailure][] = [
     [/Unrecognized option 'stats_period'|Unrecognized option 'thread_queue_size'/i,
       { message: 'This copy of ffmpeg is too old for streaming (it needs version 4.4 or newer). Download a current Windows build of ffmpeg and choose it in the streaming settings.', fatal: true }],
-    [/CUEDECK_NOPICTURE/,
+    [/LEURCAST_NOPICTURE/,
       { message: 'The picture for the stream stopped (the hidden page that draws it sent nothing), so LeurCast restarted it. Your internet connection is not the cause.', fatal: false }],
-    [/CUEDECK_ENCODER_STALLED/,
+    [/LEURCAST_ENCODER_STALLED/,
       { message: 'LeurCast\'s video encoder stopped producing the stream, so LeurCast restarted it. Your internet connection is not the cause.', fatal: false }],
-    [/CUEDECK_STALLED/,
+    [/LEURCAST_STALLED/,
       { message: 'The connection to the streaming service stopped moving (no data went out for several seconds), so LeurCast reconnected.', fatal: false }],
     [/No space left|ENOSPC|disk full|not enough space/i,
       { message: 'The disk is full.', fatal: true }],
@@ -422,11 +422,11 @@ export function classifyFailure(stderr: string): StreamFailure {
       { message: 'The audio device could not be opened. Choose another one in the streaming settings, or pick “No audio”.', fatal: true }],
     [/403 Forbidden|Server returned 4\d\d|Handshake.*failed|rejected|Invalid stream key|stream key|Unauthorized|RTMP_Connect.*failed.*auth/i,
       { message: 'The service refused the stream. Check the stream key (it may have expired or been reset) and that your event is ready to receive video.', fatal: true }],
-    [/Failed to resolve hostname|resolve for the supplied parameters|No such host|nodename nor servname|Name or service not known|getaddrinfo|CUEDECK_DNS/i,
+    [/Failed to resolve hostname|resolve for the supplied parameters|No such host|nodename nor servname|Name or service not known|getaddrinfo|LEURCAST_DNS/i,
       { message: 'This computer could not look up the streaming address (DNS). The internet connection or the router dropped out for a moment; LeurCast keeps trying.', fatal: false }],
     [/Cannot open connection|Connection refused|Connection timed out|Network is unreachable|No route to host|Failed to resolve|Name or service not known|getaddrinfo|Could not resolve/i,
       { message: 'Could not reach the streaming service. Check this computer’s internet connection and the address.', fatal: false }],
-    [/CUEDECK_BEHIND/,
+    [/LEURCAST_BEHIND/,
       { message: 'The internet upload could not keep up, so LeurCast started the connection again at the live point.', fatal: false }],
     [/-10054|WSAECONNRESET|Connection reset by peer/i,
       { message: 'The streaming service closed the connection (Windows error 10054). Check that nothing else is streaming with the same key (OBS, another LeurCast or a phone app: the service drops one of them), and that the event in YouTube Studio is still open. LeurCast reconnects by itself.', fatal: false }],
@@ -486,7 +486,7 @@ export type StreamEvent =
 
 /** ffmpeg's last few meaningful lines (no progress lines), for the operator to copy. */
 export function lastLines(stderr: string, n = 6): string | null {
-  const lines = stderr.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => l && !/^frame=\s*\d+/.test(l) && !/CUEDECK_[A-Z_]+/.test(l))
+  const lines = stderr.split(/[\r\n]+/).map((l) => l.trim()).filter((l) => l && !/^frame=\s*\d+/.test(l) && !/LEURCAST_[A-Z_]+/.test(l))
   return lines.length ? lines.slice(-n).join('\n').slice(-1200) : null
 }
 

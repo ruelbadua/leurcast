@@ -18,7 +18,7 @@ import { cleanClock } from '@shared/videoClock'
  * audience screens smooth; a lower priority starved the stream.
  */
 export function runCaptureHelper(o: CaptureOptions): void {
-  app.setPath('userData', join(app.getPath('temp'), 'cuedeck-capture-profile'))
+  app.setPath('userData', join(app.getPath('temp'), 'leurcast-capture-profile'))
   app.commandLine.appendSwitch('disable-renderer-backgrounding')
   // The window is never shown: without these, Chromium may treat it as hidden and slow its timers and drawing down.
   app.commandLine.appendSwitch('disable-background-timer-throttling')

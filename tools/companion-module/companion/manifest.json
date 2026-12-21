@@ -1,21 +1,21 @@
 {
 	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
 	"type": "connection",
-	"id": "cuedeck-presenter",
-	"name": "cuedeck-presenter",
-	"shortname": "cuedeck",
+	"id": "leurcast-presenter",
+	"name": "leurcast-presenter",
+	"shortname": "leurcast",
 	"description": "LeurCast church presentation software: slides, black, macros, timers, props, stage layouts, Bible passages and the stream, with live button feedback.",
 	"version": "0.0.0",
 	"license": "MIT",
-	"repository": "git+https://github.com/bitfocus/companion-module-cuedeck-presenter.git",
-	"bugs": "https://github.com/bitfocus/companion-module-cuedeck-presenter/issues",
+	"repository": "git+https://github.com/bitfocus/companion-module-leurcast-presenter.git",
+	"bugs": "https://github.com/bitfocus/companion-module-leurcast-presenter/issues",
 	"maintainers": [
 		{
 			"name": "Ruel Badua",
 			"url": "https://ruel.badua.uk/"
 		}
 	],
-	"legacyIds": [],
+	"legacyIds": ["cuedeck-presenter"],
 	"runtime": {
 		"type": "node22",
 		"api": "nodejs-ipc",

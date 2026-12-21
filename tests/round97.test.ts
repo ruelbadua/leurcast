@@ -10,7 +10,7 @@ describe('round 97: web pages on a slide are drawn in the stream', () => {
   const page = outputPage('n')
   it('the stream page shows the page itself, in a sandboxed frame, only in LeurCast’s own stream window', () => {
     // Round 98: the copy is now the fallback when the audience screen's picture is not there (see round98.test.ts)
-    expect(page).toContain("if(window.cuedeckCapture){var f=document.createElement('iframe');f.setAttribute('data-shepherd-web','')") // the controls find the frame by this
+    expect(page).toContain("if(window.leurcastCapture){var f=document.createElement('iframe');f.setAttribute('data-shepherd-web','')") // the controls find the frame by this
     expect(page).toContain("f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation')")
     expect(page).toContain("protocol!=='https:'") // never anything but https
     // OBS and vMix browser sources (no bridge) keep the card

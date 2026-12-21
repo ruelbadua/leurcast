@@ -96,7 +96,7 @@ describe('Round 66: cancel the smaller copy', () => {
       const p = shrinkFile(ffmpeg, src, 'video', 50_000_000, dir, 60_000, (x) => { if (x.fraction > 0 && ++seen === 1) ac.abort() }, ac.signal)
       await expect(p).rejects.toBeInstanceOf(ShrinkCancelled)
       expect(Date.now() - t0).toBeLessThan(15_000)
-      expect((await fs.readdir(dir)).filter((f) => f.startsWith('cuedeck-shrink-'))).toEqual([])
+      expect((await fs.readdir(dir)).filter((f) => f.startsWith('leurcast-shrink-'))).toEqual([])
       // Already cancelled: nothing starts.
       await expect(shrinkFile(ffmpeg, src, 'video', 50_000_000, dir, 60_000, undefined, ac.signal)).rejects.toBeInstanceOf(ShrinkCancelled)
     } finally { await fs.rm(dir, { recursive: true, force: true }) }

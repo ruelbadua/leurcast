@@ -107,7 +107,7 @@ describe('background music in the stream page', () => {
     if (out) expect(out.streamSound).toEqual({ video: 1, music: 0.5, tracks: [] })
     const page = outputPage('n')
     expect(page).toContain('syncMusic(o.streamSound)')
-    expect(page).toContain("if(!window.cuedeckCapture||!ss)return;") // pages in OBS or vMix never play the music
+    expect(page).toContain("if(!window.leurcastCapture||!ss)return;") // pages in OBS or vMix never play the music
     expect(page).toContain('connect(vgain)') // video sound passes the video level
   })
 })

@@ -31,9 +31,9 @@ black, streaming, recording. OBS: connected, LeurCast source showing, a scene on
 
 ### Variables
 
-`$(cuedeck:title)`, `$(cuedeck:section)`, `$(cuedeck:position)`, `$(cuedeck:current)`, `$(cuedeck:next)`, `$(cuedeck:stream)`,
-`$(cuedeck:record)`, `$(cuedeck:audio_track)`, `$(cuedeck:vmix_program)`, `$(cuedeck:vmix_preview)`,
-`$(cuedeck:obs_program)`, `$(cuedeck:obs_preview)`, and `$(cuedeck:timer_<id>)` for each timer (e.g. `4:32`).
+`$(leurcast:title)`, `$(leurcast:section)`, `$(leurcast:position)`, `$(leurcast:current)`, `$(leurcast:next)`, `$(leurcast:stream)`,
+`$(leurcast:record)`, `$(leurcast:audio_track)`, `$(leurcast:vmix_program)`, `$(leurcast:vmix_preview)`,
+`$(leurcast:obs_program)`, `$(leurcast:obs_preview)`, and `$(leurcast:timer_<id>)` for each timer (e.g. `4:32`).
 
 ### Presets
 

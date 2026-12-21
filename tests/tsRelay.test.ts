@@ -8,7 +8,7 @@ import { TsRelay } from '../src/shared/tsRelay'
 import { buildEncoderArgs, DEFAULT_STREAM } from '../src/shared/stream'
 
 const HAS = spawnSync('ffmpeg', ['-version']).status === 0
-const dir = mkdtempSync(join(tmpdir(), 'cuedeck-ts-'))
+const dir = mkdtempSync(join(tmpdir(), 'leurcast-ts-'))
 
 describe.skipIf(!HAS)('TS relay', () => {
   // The encoder's own output options, on a test picture.

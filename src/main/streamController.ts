@@ -815,7 +815,7 @@ export class StreamController {
         ? `The audio device “${device}” sent no sound, which held the stream up, so the stream goes on without it (LeurCast's own sound still goes out). Check the device in the streaming settings. Your internet connection is not the cause.`
         : 'LeurCast\'s video encoder stopped producing the stream, so LeurCast restarted it. Your internet connection is not the cause.'
     this.d.log?.('warn', `No output from the encoder for ${Math.round(ms / 1000)} s; restarting it${dropDevice ? ' without the audio device' : ''}. ${this.diag()}`)
-    this.encTail += noPicture ? '\nCUEDECK_NOPICTURE' : '\nCUEDECK_ENCODER_STALLED'
+    this.encTail += noPicture ? '\nLEURCAST_NOPICTURE' : '\nLEURCAST_ENCODER_STALLED'
     this.set({ type: 'warn', message: m })
     if (noPicture) this.capture?.refresh?.()
     try { child.kill('SIGKILL') } catch { /* already gone */ }
@@ -889,7 +889,7 @@ export class StreamController {
     }, (e: Error) => {
       if (token !== s.token || this.stopping || !isActive(this.status)) return
       this.d.log?.('warn', `Could not look up ${host}: ${e.message}`)
-      this.senderDown(s, `CUEDECK_DNS ${host}: ${e.message}`)
+      this.senderDown(s, `LEURCAST_DNS ${host}: ${e.message}`)
     })
   }
 
@@ -913,7 +913,7 @@ export class StreamController {
         if (s.child !== child) return
         if ((child.stdin.writableLength ?? 0) > HARD_CAP) {
           this.d.log?.('warn', `${s.main ? 'The stream' : s.label}: the connection stopped taking data; reconnecting`)
-          s.tail += '\nCUEDECK_BEHIND'
+          s.tail += '\nLEURCAST_BEHIND'
           try { child.kill('SIGKILL') } catch { /* gone */ }
           return
         }
@@ -1008,7 +1008,7 @@ export class StreamController {
         return
       }
       this.d.log?.('warn', `${s.main ? 'The stream' : s.label}: no data moved for ${SENDER_STALL_MS / 1000} s; reconnecting. Given ${Math.round((s.fedBytes ?? 0) / 1024)} KB, ${s.reports ?? 0} reports, ${Math.round((child.stdin.writableLength ?? 0) / 1024)} KB waiting. ${this.diag()}`)
-      s.tail += '\nCUEDECK_STALLED'
+      s.tail += '\nLEURCAST_STALLED'
       try { child.kill('SIGKILL') } catch { /* already gone */ }
     }, SENDER_STALL_MS)
   }
@@ -1118,7 +1118,7 @@ export class StreamController {
 
   /** ffmpeg's last meaningful line, for a message on the screen (keys are already removed from the tails). */
   private lastLine(tail: string): string {
-    const l = tail.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !/^[a-z_]+=/.test(x) && !/^CUEDECK_/.test(x)).pop()
+    const l = tail.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !/^[a-z_]+=/.test(x) && !/^LEURCAST_/.test(x)).pop()
     return l ? ` (ffmpeg: “${l.slice(0, 160)}”)` : ''
   }
 

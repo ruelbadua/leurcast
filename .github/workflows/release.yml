@@ -54,7 +54,7 @@ jobs:
           npx electron-builder --win nsis --x64 --publish never "${SIGN_ARGS[@]}"
       - name: Check it before publishing (install, smoke test, uninstall, tamper refusal, signatures)
         shell: bash
-        run: node scripts/check-packaged.mjs --out "$RUNNER_TEMP/cuedeck-check" $([ "$SIGN_MODE" != none ] && echo --signed)
+        run: node scripts/check-packaged.mjs --out "$RUNNER_TEMP/leurcast-check" $([ "$SIGN_MODE" != none ] && echo --signed)
       - name: Publish exactly the files that were checked
         shell: bash
         run: |
@@ -69,4 +69,4 @@ jobs:
           name: cuedeck-release-checks-${{ github.ref_name }}
           retention-days: 30
           if-no-files-found: ignore
-          path: ${{ runner.temp }}/cuedeck-check/*.json
+          path: ${{ runner.temp }}/leurcast-check/*.json

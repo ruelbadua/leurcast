@@ -99,7 +99,7 @@ describe('round 132: the stream page and LeurCast', () => {
   it('the stream\'s own drawing process plays no video sound and follows LeurCast\'s clock', () => {
     expect(page).toContain("var VSND=q.get('vsnd')==='1'")
     expect(page).toContain('if(VSND){fgVid.addEventListener')
-    expect(page).toContain('else if(window.cuedeckCapture&&soundOn()){')
+    expect(page).toContain('else if(window.leurcastCapture&&soundOn()){')
     expect(page).toContain('window.__lcVideoClock=function(c)')
     expect(page).toContain('var pn=performance.now();fgShown={w:Date.now()-(pn-(md.expectedDisplayTime||now))') // round 134: one reading of the clock
     expect(net).toContain("pageVideoSound ? '' : '&vsnd=1'")

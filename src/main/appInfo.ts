@@ -5,7 +5,7 @@ import type { AppInfo, StorageUse } from '@shared/appInfo'
 import { contactUrl } from '@shared/contact'
 import { logFile } from './log'
 
-declare const __CUEDECK_BUILD__: { commit: string; date: string } | undefined
+declare const __LEURCAST_BUILD__: { commit: string; date: string } | undefined
 
 /** Total size of a folder (and everything in it). A missing folder is 0. */
 export async function folderSize(dir: string): Promise<number> {
@@ -23,7 +23,7 @@ export async function folderSize(dir: string): Promise<number> {
 }
 
 export function appInfo(): AppInfo {
-  const build = typeof __CUEDECK_BUILD__ !== 'undefined' ? __CUEDECK_BUILD__ : { commit: '', date: '' }
+  const build = typeof __LEURCAST_BUILD__ !== 'undefined' ? __LEURCAST_BUILD__ : { commit: '', date: '' }
   return {
     version: app.getVersion(), build, electron: process.versions.electron ?? '', chrome: process.versions.chrome ?? '', node: process.versions.node,
     platform: process.platform, arch: process.arch, dataFolder: app.getPath('userData')

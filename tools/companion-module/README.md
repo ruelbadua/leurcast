@@ -26,13 +26,13 @@ to vMix or OBS); `tests/round59companion.test.ts` checks that every one sends an
 ## Using it before it is in Companion's module store
 
 1. Install Node 22 and Yarn 4 (`corepack enable`), then in this folder: `yarn install`, then `yarn package` (makes
-   `cuedeck-presenter-<version>.tgz`). `yarn check` runs Bitfocus's `companion-module-check`.
+   `leurcast-presenter-<version>.tgz`). `yarn check` runs Bitfocus's `companion-module-check`.
 2. In Companion: **Settings › Developer › Developer modules path**, or **Modules › Import module package** with the `.tgz`.
 3. Add a **LeurCast** connection, and fill in the address, port and key from LeurCast (Settings › Remote › Phone and OBS).
 
 ## Publishing
 
 The folder follows Bitfocus's JavaScript module template, so it can be pushed as it is to
-`bitfocus/companion-module-cuedeck-presenter` and submitted in the Bitfocus Developer Portal. The steps, with the request to
+`bitfocus/companion-module-leurcast-presenter` and submitted in the Bitfocus Developer Portal. The steps, with the request to
 send Bitfocus, are in LeurCast's `docs/COMPANION-PUBLISHING.md`. To release a new version: raise `version` in `package.json`,
 commit, tag `v<version>`, push, then **Submit Version** in the portal.

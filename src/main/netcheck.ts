@@ -18,7 +18,7 @@ export const WIN_SCRIPT = [
   `$nets = @(Get-NetConnectionProfile | ForEach-Object { [pscustomobject]@{ alias = [string]$_.InterfaceAlias; category = [string]$_.NetworkCategory; name = [string]$_.Name } })`,
   `$fws = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct | ForEach-Object { [string]$_.displayName })`,
   `$ads = @(Get-NetAdapter | Where-Object { [string]$_.Status -eq 'Up' } | ForEach-Object { [pscustomobject]@{ alias = [string]$_.Name; desc = [string]$_.InterfaceDescription } })`,
-  `$nb = $null; if ($env:CUEDECK_PHONE) { $n = Get-NetNeighbor -IPAddress $env:CUEDECK_PHONE | Select-Object -First 1; if ($n) { $nb = [string]$n.State } }`,
+  `$nb = $null; if ($env:LEURCAST_PHONE) { $n = Get-NetNeighbor -IPAddress $env:LEURCAST_PHONE | Select-Object -First 1; if ($n) { $nb = [string]$n.State } }`,
   `ConvertTo-Json -Compress -Depth 4 -InputObject ([pscustomobject]@{ profiles = $profiles; nets = $nets; firewalls = $fws; adapters = $ads; neighbor = $nb })`
 ].join('\n')
 
@@ -82,7 +82,7 @@ export class NetCheck {
     let win: NetCheckRaw['win']
     let descs: { alias: string; desc: string }[] = []
     if (this.platform === 'win32') {
-      const r = await (this.d.run ?? runPowerShell)(WIN_SCRIPT, ip ? { CUEDECK_PHONE: ip } : {}, 30_000)
+      const r = await (this.d.run ?? runPowerShell)(WIN_SCRIPT, ip ? { LEURCAST_PHONE: ip } : {}, 30_000)
       try {
         const w = JSON.parse(r.out.trim()) as WinRaw
         descs = list(w.adapters)
@@ -114,7 +114,7 @@ export class NetCheck {
       if (aliases.length === 0) return
       script = `try { foreach ($a in @(${aliases.map(psQuote).join(',')})) { Set-NetConnectionProfile -InterfaceAlias $a -NetworkCategory Private -ErrorAction Stop }; exit 0 } catch { exit 1 }`
     } else { await this.d.firewall.allow(); return }
-    const r = await (this.d.run ?? runPowerShell)(elevateScript(), { CUEDECK_FIX: Buffer.from(script, 'utf16le').toString('base64') }, 120_000)
+    const r = await (this.d.run ?? runPowerShell)(elevateScript(), { LEURCAST_FIX: Buffer.from(script, 'utf16le').toString('base64') }, 120_000)
     if (r.code === 5) throw new Error('Windows did not get permission (the administrator question was declined). Nothing was changed.')
     if (r.code !== 0) throw new Error('Windows did not allow the change; an organisation policy may control this setting. Ask whoever manages this computer.')
   }

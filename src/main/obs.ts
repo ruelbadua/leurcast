@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { legacySourceToRename } from '@shared/legacyName'
 import {
   buildObsState, identifyMessage, isObsStreamAction, obsAuth, obsError, obsRequestError, obsRequests, obsUrl, OBS_OP, OBS_RPC_VERSION,
   parseObsMessage, readHello, readObsEvent, readSceneList, requestMessage, type ObsCommand, type ObsSettings, type ObsState, type ObsStatus
@@ -220,6 +221,7 @@ export class ObsLink {
     this.retry = setTimeout(() => { this.retry = null; void this.ensure() }, this.d.retryMs ?? 3000)
   }
 
+  private renamedLegacy = false
   private async read(session: ObsSession): Promise<ObsStatus> {
     const s = this.d.settings()
     const [version, list, studio, stream, record, inputs] = await Promise.all([
@@ -228,7 +230,17 @@ export class ObsLink {
       session.request('GetInputList')
     ])
     const scenes = readSceneList(list)
-    const names = Array.isArray(inputs.inputs) ? (inputs.inputs as { inputName?: unknown }[]).map((i) => i.inputName) : []
+    let names = Array.isArray(inputs.inputs) ? (inputs.inputs as { inputName?: unknown }[]).map((i) => i.inputName) : []
+    // Round 136: a source added before the app was renamed is still called CueDeck in OBS; it becomes LeurCast.
+    const old = legacySourceToRename(names.filter((n): n is string => typeof n === 'string'), s.sourceName)
+    if (old && !this.renamedLegacy) {
+      this.renamedLegacy = true
+      try {
+        await session.request('SetInputName', { inputName: old, newInputName: s.sourceName })
+        names = names.map((n) => (n === old ? s.sourceName : n))
+        this.d.log?.('info', `OBS: renamed the source “${old}” (LeurCast's earlier name) to “${s.sourceName}”`)
+      } catch (e) { this.d.log?.('warn', `OBS: could not rename the source “${old}” to “${s.sourceName}”: ${(e as Error).message}`) }
+    }
     let item: ObsStatus['item'] = null
     if (scenes.program) {
       try {

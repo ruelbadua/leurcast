@@ -26,17 +26,17 @@ const read = (f: string): string => readFileSync(join(root, f), 'utf8')
 // ---------------------------------------------------------------------------------------------------------------------------
 
 describe('round 86: Windows Firewall on a computer where LeurCast was just installed', () => {
-  const nsh = read('build/cuedeck-installer.nsh')
+  const nsh = read('build/leurcast-installer.nsh')
   it('the per-user installer asks Windows for permission when netsh alone cannot add the rule (Round 85 silently failed there)', () => {
-    expect(read('electron-builder.yml')).toMatch(/perMachine: false[\s\S]*include: build\/cuedeck-installer\.nsh/)
+    expect(read('electron-builder.yml')).toMatch(/perMachine: false[\s\S]*include: build\/leurcast-installer\.nsh/)
     const install = nsh.slice(nsh.indexOf('!macro customInstall'), nsh.indexOf('!macroend'))
     // First the direct way (works as administrator), and only when it failed: never during a silent (automatic) update.
     // (Round 87: with the local-network address list, then a plain rule as the fallback, before asking.)
-    expect(install).toMatch(/protocol=TCP \$\{CUEDECK_LAN\}'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" cuedeck_fw_ping\s*\n\s*nsExec::Exec '[^']*protocol=TCP'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" cuedeck_fw_ping\s*\n\s*IfSilent cuedeck_fw_done/)
-    expect(install).toMatch(/MessageBox MB_YESNO[^\n]*\/SD IDNO IDNO cuedeck_fw_done/)
+    expect(install).toMatch(/protocol=TCP \$\{LEURCAST_LAN\}'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" leurcast_fw_ping\s*\n\s*nsExec::Exec '[^']*protocol=TCP'\s*\n\s*Pop \$0\s*\n\s*StrCmp \$0 "0" leurcast_fw_ping\s*\n\s*IfSilent leurcast_fw_done/)
+    expect(install).toMatch(/MessageBox MB_YESNO[^\n]*\/SD IDNO IDNO leurcast_fw_done/)
     // Then the same two commands with Windows' administrator prompt: old (block) rules out first, then one allow rule.
     expect(install).toMatch(/ExecShellWait "runas" "\$SYSDIR\\cmd\.exe" '\/c netsh advfirewall firewall delete rule name=all dir=in program="[^"]+" & \(netsh advfirewall firewall add rule name="LeurCast" dir=in action=allow [^']*profile=any protocol=TCP[^']*\)[^']*' SW_HIDE/)
-    expect(install).toMatch(/cuedeck_fw_done:\s*$/)
+    expect(install).toMatch(/leurcast_fw_done:\s*$/)
   })
   it('LeurCast itself says when phones are shut out, without anyone opening Remote', () => {
     const r = (status: FirewallReport['status'], supported = true): FirewallReport => ({ supported, status, closed: [], networks: [], checkedAt: 0 })

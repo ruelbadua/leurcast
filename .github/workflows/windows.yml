@@ -44,7 +44,7 @@ jobs:
       - name: End-to-end tests (drives the real app with a fresh library)
         run: npm run e2e
         env:
-          E2E_OUT: ${{ runner.temp }}/cuedeck-e2e
+          E2E_OUT: ${{ runner.temp }}/leurcast-e2e
       - name: How the installer is signed
         shell: bash
         run: |
@@ -57,7 +57,7 @@ jobs:
           npx electron-builder --win nsis --x64 --publish never "${SIGN_ARGS[@]}"
       - name: Check the packaged app, install, uninstall and tamper refusal
         shell: bash
-        run: node scripts/check-packaged.mjs --out "$RUNNER_TEMP/cuedeck-check" $([ "$SIGN_MODE" != none ] && echo --signed)
+        run: node scripts/check-packaged.mjs --out "$RUNNER_TEMP/leurcast-check" $([ "$SIGN_MODE" != none ] && echo --signed)
       - name: Build and check the Licence Maker
         shell: bash
         run: |
@@ -72,8 +72,8 @@ jobs:
           if-no-files-found: ignore
           path: |
             dist/LeurCast Setup *.exe
-            ${{ runner.temp }}/cuedeck-check/*.json
-            ${{ runner.temp }}/cuedeck-e2e/*.png
+            ${{ runner.temp }}/leurcast-check/*.json
+            ${{ runner.temp }}/leurcast-e2e/*.png
 
   linux:
     # Round 54: the same tests on Linux, under a virtual screen; quicker feedback than the Windows job.
@@ -93,11 +93,11 @@ jobs:
       - name: End-to-end tests
         run: xvfb-run -a npm run e2e
         env:
-          E2E_OUT: ${{ runner.temp }}/cuedeck-e2e
+          E2E_OUT: ${{ runner.temp }}/leurcast-e2e
       - name: Keep screenshots of failures
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: cuedeck-e2e-linux-${{ github.sha }}
+          name: leurcast-e2e-linux-${{ github.sha }}
           retention-days: 14
-          path: ${{ runner.temp }}/cuedeck-e2e/*.png
+          path: ${{ runner.temp }}/leurcast-e2e/*.png

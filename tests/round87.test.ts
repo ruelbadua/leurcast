@@ -96,8 +96,8 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
     expect(s).toMatch(/-DisplayName 'LeurCast \(ping\)'[^\n]*-Protocol ICMPv4 -IcmpType 8 -Profile Any -RemoteAddress LocalSubnet/)
     // Old rules (a block rule from a cancelled Windows question) go first, the ping rule too, so a second run does not duplicate.
     expect(s.indexOf('Remove-NetFirewallRule')).toBeLessThan(s.indexOf('New-NetFirewallRule'))
-    const nsh = read('build/cuedeck-installer.nsh')
-    expect(nsh).toContain('!define CUEDECK_LAN "remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,fc00::/7,fe80::/10"')
+    const nsh = read('build/leurcast-installer.nsh')
+    expect(nsh).toContain('!define LEURCAST_LAN "remoteip=localsubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,fc00::/7,fe80::/10"')
     expect(nsh).toContain('add rule name="LeurCast (ping)" dir=in action=allow protocol=icmpv4:8,any remoteip=localsubnet profile=any enable=yes')
     const un = nsh.slice(nsh.indexOf('!macro customUnInstall'))
     expect(un).toContain('delete rule name="LeurCast (ping)"')
@@ -105,7 +105,7 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
   })
 
   it('the Windows part of the check: what it reads, how it is parsed, and the phone address it is given', async () => {
-    for (const k of ['-PolicyStore ActiveStore', 'AllowLocalFirewallRules', 'AllowInboundRules', 'DefaultOutboundAction', 'Get-NetConnectionProfile', 'root/SecurityCenter2 -ClassName FirewallProduct', 'Get-NetNeighbor -IPAddress $env:CUEDECK_PHONE', 'InterfaceDescription']) expect(WIN_SCRIPT).toContain(k)
+    for (const k of ['-PolicyStore ActiveStore', 'AllowLocalFirewallRules', 'AllowInboundRules', 'DefaultOutboundAction', 'Get-NetConnectionProfile', 'root/SecurityCenter2 -ClassName FirewallProduct', 'Get-NetNeighbor -IPAddress $env:LEURCAST_PHONE', 'InterfaceDescription']) expect(WIN_SCRIPT).toContain(k)
     const calls: { script: string; env: Record<string, string> }[] = []
     const out = { profiles: prof('Public', { inboundRules: 'False' }), nets: { alias: 'Wi-Fi', category: 'Public', name: 'Church' }, firewalls: 'Windows Defender Firewall', adapters: [{ alias: 'Wi-Fi', desc: 'Intel Wi-Fi' }, { alias: 'Ethernet 3', desc: 'PANGP Virtual Ethernet Adapter' }], neighbor: 'Incomplete' }
     const run: Run = async (script, env) => { calls.push({ script, env }); return script === WIN_SCRIPT ? { code: 0, out: JSON.stringify(out) } : { code: 0, out: JSON.stringify({ rules: [{ action: 'Allow', profile: 'Any', protocol: 'TCP', port: 'Any' }], nets: ['Public'], on: ['Public'] }) } }
@@ -118,7 +118,7 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
     })
     const r = await nc.run(' 192.168.1.77 ')
     expect(pinged).toEqual(['192.168.1.77'])
-    expect(calls.find((c) => c.script === WIN_SCRIPT)?.env).toEqual({ CUEDECK_PHONE: '192.168.1.77' })
+    expect(calls.find((c) => c.script === WIN_SCRIPT)?.env).toEqual({ LEURCAST_PHONE: '192.168.1.77' })
     expect(r.raw.adapters.find((a) => a.name === 'Ethernet 3')?.vpn).toBe(true) // known by its description, not its name
     expect(r.findings.map((f) => f.id)).toEqual(expect.arrayContaining(['inboundRules', 'isolated', 'vpn', 'public']))
     await expect(nc.run('192.168.1.77 & calc')).rejects.toThrow(/four numbers/)
@@ -128,7 +128,7 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
   it('the fixes change only the setting named, with Windows’ administrator prompt', async () => {
     const seen: string[] = []
     let code = 0
-    const run: Run = async (_s, env) => { if (env.CUEDECK_FIX) seen.push(Buffer.from(env.CUEDECK_FIX, 'base64').toString('utf16le')); return { code, out: '' } }
+    const run: Run = async (_s, env) => { if (env.LEURCAST_FIX) seen.push(Buffer.from(env.LEURCAST_FIX, 'base64').toString('utf16le')); return { code, out: '' } }
     const nc = new NetCheck({ firewall: new Firewall({ exe: 'x', port: () => 1, platform: 'win32', run }), server: () => ({ running: true, host: '0.0.0.0', port: 1 }), address: () => null, platform: 'win32', run })
     const raw = base({ win: { profiles: [prof('Public', { inboundRules: 'False' }), prof('Private')], nets: [{ alias: "Wi-Fi 'Hall'", category: 'Public', name: 'Church' }, { alias: 'Ethernet', category: 'Private', name: 'Office' }], firewalls: [] } })
     await nc.fix('inboundRules', raw)

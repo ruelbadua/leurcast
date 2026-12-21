@@ -613,7 +613,7 @@ export class WebServer {
       // Each picture is followed at once by the next part's boundary and headers: Chromium shows a part only once the next part's
       // headers have come (a boundary alone is not enough), so without this the stream stays one picture behind: a page moved once
       // shows nothing until it moves again. The headers therefore carry no length (checked in Chromium, round 98).
-      const NEXT = '\r\n--cuedeckframe\r\nContent-Type: image/jpeg\r\n\r\n'
+      const NEXT = '\r\n--leurcastframe\r\nContent-Type: image/jpeg\r\n\r\n'
       const send = (jpeg: Buffer): void => { res.write(jpeg); res.write(NEXT) }
       const unwatch = await this.deps.webMirror({
         frame: (jpeg) => {
@@ -622,13 +622,13 @@ export class WebServer {
           if (res.writableLength > 2_000_000) return // a slow viewer skips pictures rather than piling them up
           send(jpeg)
         },
-        end: () => { if (open) { open = false; if (headed) { res.write(MIRROR_END_JPEG); res.end('\r\n--cuedeckframe--\r\n') } } },
+        end: () => { if (open) { open = false; if (headed) { res.write(MIRROR_END_JPEG); res.end('\r\n--leurcastframe--\r\n') } } },
       }).catch(() => null)
       if (!unwatch) return this.fail(res, 404, 'No web page on the audience screen.')
       if (!open) { unwatch(); return this.fail(res, 404, 'No web page on the audience screen.') }
-      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'multipart/x-mixed-replace; boundary=cuedeckframe', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'multipart/x-mixed-replace; boundary=leurcastframe', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
       headed = true
-      res.write('--cuedeckframe\r\nContent-Type: image/jpeg\r\n\r\n')
+      res.write('--leurcastframe\r\nContent-Type: image/jpeg\r\n\r\n')
       if (first) send(first)
       req.on('close', () => { open = false; unwatch() })
       return

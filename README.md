@@ -705,6 +705,52 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 136: LeurCast, not CueDeck, in OBS and vMix; the OBS/vMix outputs audited
+
+**Lip sync on the user's PC.** The v0.5.5 recording and log: the stream measured itself at 573 and 567 ms (picture ahead), moved the
+video's sound 570 ms, and the recording, measured separately, has the picture 0.61-0.62 s ahead before and 0.04-0.05 s after (the
+offline tool reads 42 ms high, so about 0.57 s before and 0-10 ms after). One check in between could not match the sound (an audio
+device was mixed in) and was tried again.
+
+**Why OBS and vMix showed CueDeck.** obs-websocket does not send an app name; what OBS shows is the name of LeurCast's Browser
+source. It was added as "CueDeck" before the rename (Round 99), and the name saved in LeurCast's settings stayed "CueDeck", so every
+later "Add to scene" kept using it. The same for the vMix input.
+
+- Migration 016 changes a saved OBS source name or vMix input name of "CueDeck" to "LeurCast" (a name the operator chose is kept).
+- When LeurCast connects and OBS has a source "CueDeck" but none called "LeurCast", it renames it (`SetInputName`); the scenes keep
+  it. vMix's input is renamed the same way (`SetInputName`). Each is logged; a source the operator named themselves is never touched.
+- The Companion module is now `leurcast-presenter` 1.2.0, with `legacyIds: ["cuedeck-presenter"]` so connections made with the old id
+  carry over (Companion's mechanism, from memory). Presets use the connection's own name, so old connections ("cuedeck") and new ones
+  ("leurcast") both work. The OBS preset reads "OBS LEURCAST".
+- Names people could see were renamed: the stream process's command-line switch (`--leurcast-capture`, shown in Task Manager), its
+  temporary profile and other temporary files (`leurcast-…`), the page bridge (`leurcastCapture`), the web mirror's boundary, the
+  installer script (`build/leurcast-installer.nsh`), internal markers, CI artefact names, and the "Leave … running" checks in
+  docs/missing-modules.md.
+- `LEURCAST_STREAM_IN_PROCESS=1` works, and so does the older `CUEDECK_STREAM_IN_PROCESS=1`.
+
+**Kept on purpose (renaming them would break existing installs, files or licences).** Saved ids: the accent theme, the slide
+background style and the motion loop `cuedeck` (shown as "LeurCast"), vMix action ids `cueDeckToProgram`/`cueDeckToPreview` (stored in
+macros and buttons). File formats: `cuedeck-countdown`, `cuedeck-countdown-pack`, `cuedeck/bundled-bibles`, `cuedeck/plans`.
+Licences: the `cuedeck-license-v1` and `cuedeck-activation-v1` hash prefixes (machine ids and activation keys), the licence server's
+`CUEDECK_LICENSE_DIR`/`CUEDECK_ADMIN_TOKEN` and its deployment names, the Licence Maker's app id. Compatibility: the old data folder
+`CueDeck`, the `X-CueDeck-Key` header, the firewall clean-up of "CueDeck (ping)", the app id `org.church.worshippresenter` and package
+name `worship-presenter` (so updates install over old copies), the migration marker `-- cuedeck: foreign-keys-off`. Test-only switches
+`CUEDECK_E2E` and the stand-in service addresses. Help and What's new say "CueDeck is now LeurCast" on purpose; older README rounds
+are history. A test (`tests/round136.test.ts`) fails if any other "CueDeck" appears in `src/`.
+
+**OBS and vMix outputs.** Audited before building anything, as asked; the findings and the recommendation are in
+`docs/OBS-VMIX-OUTPUTS.md`. In short: a Browser source redraws the production in OBS's or vMix's own browser, often on another
+computer, where the camera cannot be opened (not a secure address, or the camera already held by OBS), most websites refuse to be
+shown (so they appear as the audience screen's moving picture, only while it shows them), and there is no sound by design. The
+recommendation is a program feed: OBS and vMix read the production LeurCast already composes and encodes once (camera, real web
+pages, videos with their sound in step, loops, transitions) as a live MPEG-TS feed from LeurCast's web server, plus an audience-only
+Browser source address. Not built in this round.
+
+**Checked.** Unit tests (the OBS rename against the stand-in OBS, the vMix rename, migration 016, the Companion manifest, and a scan
+for any CueDeck left in `src/`), the end-to-end tests, and a real stream with the renamed stream process: the page's reports arrive,
+and the lip-sync check corrected a 250 ms offset put in on purpose (241 and 268 ms measured, then 18 ms). Not checked against a real
+OBS or vMix (none here).
+
 ## Round 135: lip sync measured on the stream itself, and corrected
 
 The v0.5.4 recording still had the stream's picture ahead of its sound, now by 0.19-0.20 s, with an audio device mixed in. The log

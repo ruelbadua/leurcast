@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'OBS and vMix show LeurCast, not CueDeck',
+    items: [
+      'A Browser source in OBS or an input in vMix that was added while the app was still called CueDeck is renamed to LeurCast the next time LeurCast connects to it, and LeurCast uses that name from now on. A name you chose yourself is left alone.',
+      'The Companion module is now called LeurCast too (version 1.2.0); buttons made with the old module keep working.',
+      'Your last recording: LeurCast measured the picture 0.57 s ahead of the sound on its own stream and corrected it; afterwards picture and sound were in step.'
+    ]
+  },
+  {
     title: 'LeurCast checks lip sync on the stream it sends, and corrects it',
     items: [
       'Your last recording still had the picture about 0.2 s ahead of the sound, although every timing report inside LeurCast said all was in step. Something on your PC moves the picture in a way none of those reports can see.',

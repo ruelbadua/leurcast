@@ -15,7 +15,7 @@ describe('round 98: the stream shows the web page on the audience screen itself'
     expect(page).toContain('if(THUMB||!webWant)return false') // a phone’s live screen keeps the card
     expect(page).toContain('if(i===0)webMirror(n);else webFallback(n)')
     // the fallback: LeurCast’s stream window loads its own copy, OBS or vMix show the card
-    expect(page).toContain("if(window.cuedeckCapture){var f=document.createElement('iframe')")
+    expect(page).toContain("if(window.leurcastCapture){var f=document.createElement('iframe')")
     expect(page).toContain('placeholder(c,n.e)')
     // a picture 4 pixels wide means the page has left the audience screen
     expect(page).toContain('im.naturalWidth>0&&im.naturalWidth<=4')
@@ -113,15 +113,15 @@ describe('round 98: the moving picture address', () => {
     mirror = async (v) => { viewer = v; v.frame(Buffer.from('first')); return () => { left++ } }
     const r = await fetch(`${base}/api/output/webmirror?key=${KEY}`)
     expect(r.status).toBe(200)
-    expect(r.headers.get('content-type')).toBe('multipart/x-mixed-replace; boundary=cuedeckframe')
+    expect(r.headers.get('content-type')).toBe('multipart/x-mixed-replace; boundary=leurcastframe')
     viewer!.frame(Buffer.from('second'))
     viewer!.end()
     const body = Buffer.from(await r.arrayBuffer())
     const text = body.toString('latin1')
-    const head = '--cuedeckframe\r\nContent-Type: image/jpeg\r\n\r\n'
+    const head = '--leurcastframe\r\nContent-Type: image/jpeg\r\n\r\n'
     // the next part's boundary and headers come straight after each picture, so a browser shows it at once
     expect(text.startsWith(`${head}first\r\n${head}second\r\n${head}`)).toBe(true)
-    expect(text.endsWith('\r\n--cuedeckframe--\r\n')).toBe(true)
+    expect(text.endsWith('\r\n--leurcastframe--\r\n')).toBe(true)
     expect(body.includes(MIRROR_END_JPEG)).toBe(true)
     await new Promise((res) => setTimeout(res, 50))
     expect(left).toBe(1)

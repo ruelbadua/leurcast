@@ -303,8 +303,8 @@ function fgFollowClock(){
   if(Math.abs(d)>0.75){v.playbackRate=1;if(t-fgVSeekAt>3000){fgVSeekAt=t;fgK++;try{v.currentTime=tg+(d<0?0.15:0)}catch(e){}}}
   else{var r=Math.abs(d)<0.03?1:Math.max(0.85,Math.min(1.25,1-d*1.5));if(Math.abs(v.playbackRate-r)>0.004)v.playbackRate=r}
   if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
-  else if(c&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK,e:fgShown.e}))}catch(e){}}
-  if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); the sound of the video went on and the picture caught up')}catch(e){}fgWaits=0}
+  else if(c&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.leurcastCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK,e:fgShown.e}))}catch(e){}}
+  if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.leurcastCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); the sound of the video went on and the picture caught up')}catch(e){}fgWaits=0}
 }
 // Which picture of the video was really put on screen, and when (requestVideoFrameCallback): currentTime runs about 0.1 s ahead
 // of the frame actually drawn, which made the measured lip sync 0.1 s off (measured here).
@@ -330,8 +330,8 @@ function fgFollow(){
   var r=Math.abs(d)<0.03?1:Math.max(0.85,Math.min(1.25,1-d*1.5));
   if(Math.abs(v.playbackRate-r)>0.004)v.playbackRate=r;
   if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
-  else if(v.playbackRate===1&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK,e:fgShown.e}))}catch(e){}}
-  if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); its sound went on without gaps and the picture caught up')}catch(e){}fgWaits=0}
+  else if(v.playbackRate===1&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.leurcastCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK,e:fgShown.e}))}catch(e){}}
+  if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.leurcastCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); its sound went on without gaps and the picture caught up')}catch(e){}fgWaits=0}
 }
 var fgLast=null;
 // Round 131: how far the stream's copy of a video may drift from the room's before it jumps to it. It was 1.5 s: on the user's
@@ -346,7 +346,7 @@ var stage=document.getElementById('stage'), blackEl=document.getElementById('bla
 var prevTextAnim=null, creditScale=100, altStyle=null, layoutA=null, lastSig='', layer=null, H=function(){return slidesEl.clientHeight||window.innerHeight}, W=function(){return slidesEl.clientWidth||window.innerWidth}, SH=function(){return window.innerHeight};
 function mediaUrl(id){return '/media/'+id+'?'+cred}
 function thumbUrl(id){return '/media/'+id+'?'+cred+'&thumb=1'}
-// Round 97: in LeurCast's own stream window (it has the cuedeckCapture bridge) a web page on the slide is shown for real, in a
+// Round 97: in LeurCast's own stream window (it has the leurcastCapture bridge) a web page on the slide is shown for real, in a
 // sandboxed frame; LeurCast lets the sites that forbid framing into it there. Round 98: that copy followed LeurCast's controls but
 // not everything done on the audience screen (it stayed on Canva's first slide), so the stream, OBS and vMix now show a live
 // picture of the page on the audience screen itself (/api/output/webmirror, a moving JPEG). Only when no audience screen shows the
@@ -362,7 +362,7 @@ function liveWeb(e){
 // What shows when the audience screen's picture is not there: the stream window's own copy, or the card.
 function webFallback(n){
   if(n.fb)return;
-  if(window.cuedeckCapture){var f=document.createElement('iframe');f.setAttribute('data-shepherd-web','');f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');f.setAttribute('allow','autoplay; fullscreen; encrypted-media');f.setAttribute('scrolling','no');f.title='Web page';f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff';f.src=n.url;n.fb=f;n.appendChild(f)}
+  if(window.leurcastCapture){var f=document.createElement('iframe');f.setAttribute('data-shepherd-web','');f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');f.setAttribute('allow','autoplay; fullscreen; encrypted-media');f.setAttribute('scrolling','no');f.title='Web page';f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff';f.src=n.url;n.fb=f;n.appendChild(f)}
   else{var c=document.createElement('div');c.className='box';c.style.cssText='position:absolute;inset:0';placeholder(c,n.e);n.fb=c;n.appendChild(c)}
 }
 // The audience screen's picture of the page. The first try comes as the slide changes there too, so a miss is tried again soon;
@@ -410,7 +410,7 @@ function syncMedia(m){
     fgVid.muted=true;fgVid.playsInline=true;fgId=m.assetId;fgSeek=m.seekToken;fgK++;
     fgVid.src=mediaUrl(m.assetId);
     if(VSND){fgVid.addEventListener('waiting',function(){fgWaits++});fgWatchFrames(fgVid);if(!fgFollowT)fgFollowT=setInterval(fgFollowClock,200)}
-    else if(window.cuedeckCapture&&soundOn()){
+    else if(window.leurcastCapture&&soundOn()){
       fgAud=document.createElement('audio');fgAud.preload='auto';fgAud.src=mediaUrl(m.assetId);fgAudNode=tapSound(fgAud);
       if(!fgAudNode){fgStopAud()}
       else{fgVid.addEventListener('waiting',function(){fgWaits++});fgWatchFrames(fgVid);if(!fgFollowT)fgFollowT=setInterval(fgFollow,200)}
@@ -420,7 +420,7 @@ function syncMedia(m){
     var v=fgVid,a=fgAud,lead=a||v;
     v.addEventListener('loadedmetadata',function(){var cp=fgClockNow();try{v.currentTime=cp!==null?cp:Math.max(0,fgWant(fgLast)-(fgAud?fgHold:0))}catch(e){}},{once:true});
     if(a)a.addEventListener('loadedmetadata',function(){try{a.currentTime=fgWant(fgLast)}catch(e){}},{once:true});
-    if(window.cuedeckCapture&&!VSND)lead.addEventListener('playing',function(){setTimeout(function(){
+    if(window.leurcastCapture&&!VSND)lead.addEventListener('playing',function(){setTimeout(function(){
       // One quiet correction right after the start (a seek in the first second and a half is not heard as a jump in the song).
       if((fgAud||fgVid)===lead&&fgLast&&fgLast.playing&&!lead.paused&&Math.abs(lead.currentTime-fgWant(fgLast))>0.12){try{lead.currentTime=fgWant(fgLast)}catch(e){}}
     },700)},{once:true});
@@ -436,7 +436,7 @@ function syncMedia(m){
     var lead2=fgAud||fgVid;
     if(lead2.readyState>0){
       var want=fgWant(m), d=lead2.currentTime-want, t=Date.now();
-      if(window.cuedeckCapture){
+      if(window.leurcastCapture){
         // Round 123: the stream's own copy carries the sound, so it always plays at exactly normal speed. Playing it 4% faster or
         // slower to follow the room made Chromium time-stretch the sound (to keep its pitch), which cuts and splices the waveform
         // many times a second: heard on music as a crinkling, crumpled-paper noise (measured: 106 glitches a minute on a pure tone,
@@ -454,11 +454,11 @@ function syncMedia(m){
     if(fgAud){var pa=fgAud.play();if(pa&&pa.catch)pa.catch(function(){})}
   } else {fgVid.pause();if(fgAud)fgAud.pause()}
 }
-// Inside LeurCast's own stream window only (it has the cuedeckCapture bridge): the video's sound goes to the stream. Browser
+// Inside LeurCast's own stream window only (it has the leurcastCapture bridge): the video's sound goes to the stream. Browser
 // sources in OBS or vMix do not have the bridge, so their video stays muted as before.
 var actx=null,amix=null,aproc=null,vgain=null,mgain=null,cgain=null,soundLv={video:1,music:0,camera:0};
 function soundOn(){
-  var cap=window.cuedeckCapture;if(!cap||!cap.audio)return false;
+  var cap=window.leurcastCapture;if(!cap||!cap.audio)return false;
   if(!actx){
       // Round 130: a 0.1 s output buffer (latencyHint) instead of the default ~10 ms. The page's whole sound (and with it the clock
       // its videos play by) is made in small pieces on an audio thread that must be served on time; with 10 ms pieces a busy computer
@@ -525,7 +525,7 @@ function watchSound(e){
       var st=x.lcSw||(x.lcSw={}),ms=swStep(st,w,c,x.currentTime);
       if(ms>0){
         try{x.currentTime=x.currentTime}catch(e){}
-        try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream sound had fallen '+ms+' ms behind its video (this computer paused the sound for a moment); lined up again')}catch(e){}
+        try{var cp=window.leurcastCapture;cp&&cp.status&&cp.status('Stream sound had fallen '+ms+' ms behind its video (this computer paused the sound for a moment); lined up again')}catch(e){}
       }
     });
   },250);
@@ -533,7 +533,7 @@ function watchSound(e){
 // Background music for the stream, following the player in the room (the audio playlist, or an audio file from the media bar).
 var music={};
 function syncMusic(ss){
-  if(!window.cuedeckCapture||!ss)return;
+  if(!window.leurcastCapture||!ss)return;
   try{
     if(!soundOn())return;
     soundLv={video:ss.video,music:ss.music,camera:ss.camera||0};
@@ -563,7 +563,7 @@ function syncMusic(ss){
 // while that camera is shown and its channel is up; its sound goes to the stream only, like the rest of this page.
 var camAud=null,camAudSrc=null,camAudKey='';
 function syncCamSound(ss){
-  if(!window.cuedeckCapture||!ss)return;
+  if(!window.leurcastCapture||!ss)return;
   try{
     if(!soundOn())return;
     cgain.gain.setTargetAtTime(ss.camera||0,actx.currentTime,0.05);
@@ -673,7 +673,7 @@ function camFind(c){
 }
 // Round 123: what happened to the stream's camera goes to LeurCast's log (only in LeurCast's own stream window).
 var camSaid='';
-function camSay(t){if(t===camSaid)return;camSaid=t;var b=window.cuedeckCapture;if(b&&b.status)try{b.status(String(t).slice(0,400))}catch(e){}}
+function camSay(t){if(t===camSaid)return;camSaid=t;var b=window.leurcastCapture;if(b&&b.status)try{b.status(String(t).slice(0,400))}catch(e){}}
 // Green screen: the camera is drawn through the keyer onto a canvas, and the video itself is hidden.
 function setKeying(on){
   if(on&&camVid&&!camKeyStop){

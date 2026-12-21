@@ -260,6 +260,8 @@ export default class LeurCastInstance extends InstanceBase {
 	}
 
 	definePresets() {
+		// The connection's own name: "leurcast" for a new one, still "cuedeck" for one added before the module was renamed.
+		const v = this.label || 'leurcast'
 		/** @returns {import('@companion-module/base').CompanionSimplePresetDefinition} */
 		const button = (name, text, actionId, options, feedback, bg = BLACK) => ({
 			type: 'simple',
@@ -296,8 +298,8 @@ export default class LeurCastInstance extends InstanceBase {
 			),
 			hide_overlays: button('Hide overlays', 'HIDE\\nOVERLAYS', 'hide_overlays', {}),
 			live_words: {
-				...button('What is on screen (press for next)', '$(cuedeck:section)\\n$(cuedeck:position)', 'next', {}, null),
-				style: { text: '$(cuedeck:section)\\n$(cuedeck:position)', size: 'auto', color: WHITE, bgcolor: BLACK },
+				...button('What is on screen (press for next)', `$(${v}:section)\\n$(${v}:position)`, 'next', {}, null),
+				style: { text: `$(${v}:section)\\n$(${v}:position)`, size: 'auto', color: WHITE, bgcolor: BLACK },
 			},
 			stream_start: button(
 				'Start stream (lights red while live)',
@@ -324,7 +326,7 @@ export default class LeurCastInstance extends InstanceBase {
 			presets[`timer_${t.id}`] = {
 				...button(
 					`Timer: ${t.label}`,
-					`${t.label.slice(0, 12)}\\n$(cuedeck:timer_${t.id.replace(/[^\w-]/g, '_')})`,
+					`${t.label.slice(0, 12)}\\n$(${v}:timer_${t.id.replace(/[^\w-]/g, '_')})`,
 					'timer',
 					{ timer: t.id, timerOp: 'start' },
 				),
@@ -370,7 +372,7 @@ export default class LeurCastInstance extends InstanceBase {
 		if (this.status?.obs) {
 			presets.obs_source = button(
 				'OBS: LeurCast source (lights while showing)',
-				'OBS\\nCUEDECK',
+				'OBS\\nLEURCAST',
 				'obs',
 				{ obsOp: 'source-toggle' },
 				'obs_source_on',

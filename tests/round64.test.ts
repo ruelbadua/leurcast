@@ -156,7 +156,7 @@ describe('Round 64: a smaller copy of a picture or loop for export', () => {
       expect(small.length).toBeLessThan(big / 4)
       expect(small.toString('latin1', 4, 8)).toBe('ftyp')
       await expect(shrinkFile(ff!, src, 'video', 100, dir)).rejects.toThrow(/too large/)
-      expect((await readdir(dir)).filter((f) => f.startsWith('cuedeck-shrink'))).toEqual([]) // copies cleaned up
+      expect((await readdir(dir)).filter((f) => f.startsWith('leurcast-shrink'))).toEqual([]) // copies cleaned up
     } finally { await rm(dir, { recursive: true, force: true }) }
   }, 120_000)
 })

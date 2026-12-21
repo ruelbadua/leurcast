@@ -309,7 +309,7 @@ export async function readCountdownDesignFile(db: SqlDb, dirs: MediaDirs, path: 
 
 /** Puts a file carried inside a design file into the media library (checked by its contents, like any import); returns its asset. */
 async function addCarried(db: SqlDb, part: CdFilePicture, how: (tmp: string) => Promise<MediaImportResult>, what: string): Promise<MediaAsset> {
-  const tmp = join(tmpdir(), `cuedeck-cd-${process.pid}-${Date.now()}-${part.name}`)
+  const tmp = join(tmpdir(), `leurcast-cd-${process.pid}-${Date.now()}-${part.name}`)
   try {
     await fs.writeFile(tmp, Buffer.from(part.base64, 'base64'))
     const res = await how(tmp)
@@ -317,7 +317,7 @@ async function addCarried(db: SqlDb, part: CdFilePicture, how: (tmp: string) => 
     if (!asset) throw new Error(res.errors[0] ?? `the ${what} could not be added`)
     return asset
   } catch (e) {
-    throw new Error((e as Error).message.replace(/^[^:]*cuedeck-cd-[^:]*: /, ''))
+    throw new Error((e as Error).message.replace(/^[^:]*leurcast-cd-[^:]*: /, ''))
   } finally { await fs.rm(tmp, { force: true }) }
 }
 

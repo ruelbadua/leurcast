@@ -16,9 +16,9 @@ const require = createRequire(import.meta.url)
 const { _electron } = require('playwright-core')
 const electronPath = require('electron') // the path of the Electron binary
 const root = resolve(import.meta.dirname, '..')
-const out = process.env.E2E_OUT ?? mkdtempSync(join(tmpdir(), 'cuedeck-e2e-out-'))
+const out = process.env.E2E_OUT ?? mkdtempSync(join(tmpdir(), 'leurcast-e2e-out-'))
 mkdirSync(out, { recursive: true })
-const profile = mkdtempSync(join(tmpdir(), 'cuedeck-e2e-profile-'))
+const profile = mkdtempSync(join(tmpdir(), 'leurcast-e2e-profile-'))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 let app = null

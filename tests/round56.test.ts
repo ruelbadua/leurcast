@@ -93,6 +93,6 @@ describe('camera sound in the stream mixer', () => {
     expect(page).toMatch(/function stopCam\(\)\{\s*stopCamSound\(\);/)
     expect(page).toContain("d.kind==='audioinput'&&gid&&d.groupId===gid")
     expect(page).toContain('echoCancellation:false')
-    expect(page).toMatch(/if\(!window\.cuedeckCapture\|\|!ss\)return;\s*try\{\s*if\(!soundOn\(\)\)return;\s*cgain/)
+    expect(page).toMatch(/if\(!window\.leurcastCapture\|\|!ss\)return;\s*try\{\s*if\(!soundOn\(\)\)return;\s*cgain/)
   })
 })

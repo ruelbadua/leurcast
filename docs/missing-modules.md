@@ -1,4 +1,4 @@
-# What CueDeck does not have yet (checked against the code)
+# What LeurCast does not have yet (checked against the code)
 
 _Last reviewed in Round 59 (December 2026)._
 
@@ -45,16 +45,16 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Design and show control (Round 58)**
 21. ~~A countdown designer.~~ Done (Pro: own designs with text, timer, shape and progress boxes; five starters).
 22. ~~Names for the screens.~~ Done (own names in the editors, the top bar and, with Identify, on the screen itself).
-23. ~~vMix control.~~ Done over vMix's Web API (add CueDeck as an input; overlay, cut, fade, fade to black, stream and recording from the app, phone, macros and the Control API). Written from vMix's published API without a real vMix here: try it with `docs/hardware-checklist.md` before relying on it. **OBS control** (OBS WebSocket: switch scenes, start OBS's stream) is still absent; OBS takes CueDeck as a Browser source only.
+23. ~~vMix control.~~ Done over vMix's Web API (add LeurCast as an input; overlay, cut, fade, fade to black, stream and recording from the app, phone, macros and the Control API). Written from vMix's published API without a real vMix here: try it with `docs/hardware-checklist.md` before relying on it. **OBS control** (OBS WebSocket: switch scenes, start OBS's stream) is still absent; OBS takes LeurCast as a Browser source only.
 
 **Switchers (Round 59)**
-24. ~~OBS control.~~ Done over obs-websocket 5 (OBS 28+): scenes, Studio Mode preview and transition, the CueDeck source on/off, add CueDeck to a scene, OBS's stream and recording, from the app, phone, macros and the Control API. Tested against a stand-in that follows the published protocol, not a real OBS.
-25. ~~vMix and OBS in the Companion module.~~ Done (actions, feedbacks, variables and presets that appear once CueDeck is linked; `companion-module-check` passes).
+24. ~~OBS control.~~ Done over obs-websocket 5 (OBS 28+): scenes, Studio Mode preview and transition, the LeurCast source on/off, add LeurCast to a scene, OBS's stream and recording, from the app, phone, macros and the Control API. Tested against a stand-in that follows the published protocol, not a real OBS.
+25. ~~vMix and OBS in the Companion module.~~ Done (actions, feedbacks, variables and presets that appear once LeurCast is linked; `companion-module-check` passes).
 
 **Countdowns and OBS (Round 60)**
 26. ~~Animation in the Countdown designer.~~ Done (per box: an entrance with delay and length, a loop or per-second movement, a last-ten-seconds alert for timer boxes; Replay and Last seconds in the preview).
 27. ~~Customising the built-in countdowns.~~ Done (a built-in design, with its animation, colours and words, as the background of a design of your own: more text boxes, shapes, progress, darkening, its digits hidden for a timer box of your own).
-28. ~~OBS events.~~ Done (CueDeck subscribes to scene, input, output, scene item and Studio Mode events and reads OBS at once; the regular read is now every 5 s as a safety net). The event names and subscription bits are from memory of obs-websocket 5, like the rest of the OBS protocol: check them against a real OBS.
+28. ~~OBS events.~~ Done (LeurCast subscribes to scene, input, output, scene item and Studio Mode events and reads OBS at once; the regular read is now every 5 s as a safety net). The event names and subscription bits are from memory of obs-websocket 5, like the rest of the OBS protocol: check them against a real OBS.
 
 **Countdowns (Round 61)**
 29. ~~Words that change during the countdown.~~ Done (each box can show for a window of time left; a "Changing message" starter).
@@ -66,7 +66,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 **Round 63**
 33. ~~Several countdown designs in one file.~~ Done (Several… in the designer; a pack file holds up to 60 designs and 150 MB of pictures and loops; a damaged design in a pack is skipped with a note).
-34. ~~Fonts in countdown design files.~~ Done for fonts CueDeck added from Google Fonts (open licences; added to the font library on import, and a still-missing font is looked for on Google Fonts). Fonts installed on the computer are deliberately not carried: their licences cannot be checked.
+34. ~~Fonts in countdown design files.~~ Done for fonts LeurCast added from Google Fonts (open licences; added to the font library on import, and a still-missing font is looked for on Google Fonts). Fonts installed on the computer are deliberately not carried: their licences cannot be checked.
 35. ~~Video loops in countdown design files.~~ Done (up to 40 MB each, checked as video on import). Shrinking a larger loop on export is not done.
 
 **Round 64**
@@ -128,6 +128,10 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 71. ~~Bug: a phone announcement stayed on the phone remote picture.~~ Fixed (expired messages leave the state at their time and every output is pushed).
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+
+**Round 136**
+175. ~~OBS (and vMix) showed LeurCast as CueDeck.~~ The Browser source / input name saved before the rename stayed "CueDeck"; migration 016 changes the saved name, and LeurCast renames the old source in OBS and the old input in vMix when it connects. Companion module renamed (`leurcast-presenter`, old id kept as a legacy id). Visible internal names renamed; the ones kept for compatibility are listed in the README (Round 136).
+176. Open, waiting for the user's choice: separate outputs for OBS and vMix (program feed with sound, audience-only page, recording). Audit and recommendation in `docs/OBS-VMIX-OUTPUTS.md`. Not checked against a real OBS or vMix here.
 
 **Round 135**
 173. ~~Picture still a steady 0.2 s ahead of the sound in the user's stream (v0.5.4, an audio device mixed in), while every report inside LeurCast said it was in step.~~ LeurCast now measures it on the stream it sends: about 8 s of the encoder's output every 20 s (every 68 s once in step), decoded and matched with the video file (picture by 64x36 grey frames, sound by 2 s pieces), on the stream's own timeline. Two agreeing checks move the video's sound by what they found. Checked here with the video's sound put 250 ms early on purpose: the first two checks read 247 and 240 ms, the sound was moved 243 ms, the next three read 20-29 ms; the recording confirms it (offline 0.25-0.29 s before, 0.01-0.04 s after, which reads 42 ms high, see below). The user's own recordings gave 0.19-0.21 s through the same code.
@@ -272,10 +276,10 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 124. ~~Bug: the stream stayed on a Canva design's first slide (10 slides; user's seventh recording).~~ Fixed (the stream, OBS and vMix show a live picture of the page on the audience screen itself, cut from that window's own paints, at most 12 a second; the stream's own copy or the card only when no audience screen shows the page). Still open: the page's own sound in the stream; a check with Canva itself, a real second display and the CPU cost on Windows.
 
 **Round 97**
-123. ~~Bug: a live web page (Canva) showed as a card with the site's name in the stream.~~ Fixed (CueDeck's own stream window shows the page in a sandboxed frame with the framing rules relaxed, as the audience screen does, and follows the same controls; OBS/vMix browser sources keep the card). Still open: the page's own sound in the stream; copying mouse actions made directly on the audience screen; a check with Canva itself on Windows.
+123. ~~Bug: a live web page (Canva) showed as a card with the site's name in the stream.~~ Fixed (LeurCast's own stream window shows the page in a sandboxed frame with the framing rules relaxed, as the audience screen does, and follows the same controls; OBS/vMix browser sources keep the card). Still open: the page's own sound in the stream; copying mouse actions made directly on the audience screen; a check with Canva itself on Windows.
 
 **Round 96**
-122. ~~Bug: the stream's sound played ahead of its picture (smooth video, user's fifth recording).~~ Fixed (the stream's video clock counts from the moment the sound timeline began, minus the sound still waiting in CueDeck and in the page; measured +4 to +26 ms here with a flash-and-beep video). Still open: a real check with ffmpeg 7+ on Windows; microphone/camera delay against the picture.
+122. ~~Bug: the stream's sound played ahead of its picture (smooth video, user's fifth recording).~~ Fixed (the stream's video clock counts from the moment the sound timeline began, minus the sound still waiting in LeurCast and in the page; measured +4 to +26 ms here with a flash-and-beep video). Still open: a real check with ffmpeg 7+ on Windows; microphone/camera delay against the picture.
 
 **Round 95**
 121. ~~Bug: with a microphone and ffmpeg 7+ the stream still showed about 8 new pictures a second (log: repeats 110 of 150, maxLateMs 333).~~ Fixed (the meter groups the stream's sound into 21 ms pieces instead of 100 ms; the connection to the encoder holds 0.8 s of frames instead of 0.2 s). Still open: a real check with ffmpeg 7+ on Windows.
@@ -293,7 +297,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 117. ~~Bug: with ffmpeg 7 or later the stream's picture froze between keyframes (bursts of a few frames every 2–3 s).~~ Fixed (the "connection is behind" measure is taken only while the picture flows; ffmpeg 7+ reports the trailing stream as sent).
 
 **Round 90**
-116. ~~Bug: streaming made the audience screen’s video drop frames, stutter or stop.~~ Fixed (the stream is drawn by its own lower-priority process that feeds the encoder directly; the encoder runs below normal priority; CueDeck draws it itself if that process fails).
+116. ~~Bug: streaming made the audience screen’s video drop frames, stutter or stop.~~ Fixed (the stream is drawn by its own lower-priority process that feeds the encoder directly; the encoder runs below normal priority; LeurCast draws it itself if that process fails).
 
 **Round 89**
 115. ~~Bug: with ffmpeg 8 every stream stopped at start with “Option not found”.~~ Fixed (`-fps_mode cfr` instead of the removed `-vsync`; falls back to `-vsync` for ffmpeg older than 5.1).
@@ -302,25 +306,25 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 114. ~~Bug: Start streaming stuck on “Starting…” with no message.~~ Fixed (stops after 3 failed encoder starts with ffmpeg’s words; says what it waits for after 30 s).
 
 **Round 87**
-111. ~~Bug: the new workstation cannot ping the phones and the phone remote cannot be reached.~~ Outgoing pings are not stopped by Windows Firewall, so the cause is the network between them or something on the workstation. Remote › Check the connection finds which (other network, Wi-Fi isolation, VPN, security program, organisation policy, “Block all incoming”, firewall rule, CueDeck’s server) and fixes what the PC can fix.
+111. ~~Bug: the new workstation cannot ping the phones and the phone remote cannot be reached.~~ Outgoing pings are not stopped by Windows Firewall, so the cause is the network between them or something on the workstation. Remote › Check the connection finds which (other network, Wi-Fi isolation, VPN, security program, organisation policy, “Block all incoming”, firewall rule, LeurCast’s server) and fixes what the PC can fix.
 112. ~~Firewall rule for any address.~~ Only the local subnet and private ranges; a ping rule for the same subnet; both removed on uninstall.
 113. ~~Main-process messages with “Error invoking remote method” in front in the firewall card.~~ Fixed.
 
 **Round 86**
-108. ~~Bug: phone remote “cannot be reached” on another PC.~~ Root cause: the per-user installer has no administrator rights, so its firewall rule silently failed, and Windows’ own prompt allows Private networks only (Cancel blocks). The installer now removes old rules and asks for administrator permission once; CueDeck shows a card with Let phones through Windows Firewall when phones are still blocked. Windows CI runs the real firewall check.
+108. ~~Bug: phone remote “cannot be reached” on another PC.~~ Root cause: the per-user installer has no administrator rights, so its firewall rule silently failed, and Windows’ own prompt allows Private networks only (Cancel blocks). The installer now removes old rules and asks for administrator permission once; LeurCast shows a card with Let phones through Windows Firewall when phones are still blocked. Windows CI runs the real firewall check.
 109. ~~Control the audience screen from the phone for a live web page.~~ Done (Back/Next, mute, reload, scroll, play/pause, a tappable and swipeable picture of the page, keys; Move through the slides permission; mute in step with the operator).
 110. ~~The first key sent to a live web page was lost.~~ Fixed (the page’s frame gets focus first).
 
 **Round 85**
 105. ~~Bug: videos freeze and drop frames when played from the phone remote.~~ Found by measuring the audience screen: a dialog left open on the operator (on a new computer, the first-service checklist opens by itself) blurred the whole window, and the blur was redrawn all the time under the LIVE pulse while a video played. Audience screen: about 57% of frames dropped with the old build, 1 of 600 now. Dialogs dim without blurring.
 106. ~~The phone downloaded the whole playing video (45 MB for a 45-second clip) and the audience screen was photographed for the phone under a covering video.~~ The phone gets the video’s picture; screen pictures stop while a video covers the screen; the slide under a full-screen video is hidden.
-107. ~~Bug: phone remote unreachable on another computer.~~ The address shown first is the adapter that reaches the network (Wi-Fi/Ethernet, named), ahead of virtual and VPN adapters. The installer adds a Windows Firewall rule for CueDeck on every network type; Remote checks the firewall and offers Let phones through Windows Firewall. A taken port moves to the next free one and Remote says so.
+107. ~~Bug: phone remote unreachable on another computer.~~ The address shown first is the adapter that reaches the network (Wi-Fi/Ethernet, named), ahead of virtual and VPN adapters. The installer adds a Windows Firewall rule for LeurCast on every network type; Remote checks the firewall and offers Let phones through Windows Firewall. A taken port moves to the next free one and Remote says so.
 
 **Round 84**
 101. ~~Bug: the video drops frames (the speed check said 78.6% skipped).~~ Heavy videos (bigger than 1920 × 1080, AV1/VP9/HEVC, 10-bit, above 60 frames a second) get a 1080p H.264 copy on import. Videos already in the library get it from a button in the Media library or the speed check. A video bigger than 1920 × 1080 plays only on the audience screen by default. Not yet measured on the church computer.
 102. ~~Bug: two LIVE items while a video plays.~~ While a video plays, only its own item is LIVE (service order and Up next), and the bottom line names the video.
 103. ~~Font change and style emphasis as a pulse.~~ Italic and change font from PowerPoint are lasting effects.
-104. ~~No warning when CueDeck runs as npm run dev.~~ The speed check says the development version is slower.
+104. ~~No warning when LeurCast runs as npm run dev.~~ The speed check says the development version is slower.
 
 **Round 83**
 99. ~~Bug: video still not playing on the audience display (since Round 79).~~ Fixed the real cause: under npm run dev (React development mode), the audience screen emptied the video it was about to play (Round 79 memory clean-up) and then paused it as if it had reloaded (Round 80). Reproduced and checked under npm run dev.
@@ -371,19 +375,19 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - On the new workstation: install this build, open Remote, type a phone’s address, press Check the connection, and send the list (or a screenshot). Do the same on the development PC and compare the first line (the subnet).
 - If the check says the Wi-Fi keeps devices apart: turn off client/AP isolation for that Wi-Fi in the router, or connect the workstation to the same Wi-Fi name as the PC that works.
 - Let a phone that cannot connect test the way itself: a tiny page the phone can open from the PC’s address once it does connect, and a QR code that shows the PC’s address so the phone’s own browser error can be read.
-- Keep phone sign-ins across a CueDeck restart.
-- Find CueDeck from the phone without the QR code (mDNS).
+- Keep phone sign-ins across a LeurCast restart.
+- Find LeurCast from the phone without the QR code (mDNS).
 - Stage tablets: picture-only choice for videos.
 - Try vMix and OBS control against the real programs (written from remembered documentation).
 - Owner steps: Companion module publishing and the licence server.
 
 ## Next candidates (Round 86 review)
 - On the church PC and the other workstation: install this build, answer Yes to the phone question and the Windows prompt, then scan the QR code from a phone on the same Wi-Fi. If a phone still cannot connect, check the card in the corner and Remote’s firewall line, and whether the Wi-Fi isolates guests.
-- On a PC that already has CueDeck installed: install over it and check that the old Block rule is replaced.
+- On a PC that already has LeurCast installed: install over it and check that the old Block rule is replaced.
 - Have the uninstaller remove the rule with administrator permission too (now it can fail silently like the old install step).
 - Try the phone’s Control the audience screen with a real Canva and Google Slides presentation.
-- Keep phone sign-ins across a CueDeck restart.
-- Find CueDeck from the phone without the QR code (mDNS).
+- Keep phone sign-ins across a LeurCast restart.
+- Find LeurCast from the phone without the QR code (mDNS).
 - Stage tablets: picture-only choice for videos.
 - Try vMix and OBS control against the real programs (written from remembered documentation).
 - Owner steps: Companion module publishing and the licence server.
@@ -391,8 +395,8 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 ## Next candidates (Round 85 review)
 - On the church computer and the other PC: open Remote and read the first address (adapter name) and the firewall line; scan the QR code and play a video from the phone with a dialog open and closed.
 - Stage tablets still play the video over the network (the phone no longer does); give them the same picture-only choice.
-- Keep phone sign-ins across a CueDeck restart, so a phone does not ask for the PIN again after the computer restarts.
-- Find CueDeck from the phone without the QR code (a short name on the network, mDNS).
+- Keep phone sign-ins across a LeurCast restart, so a phone does not ask for the PIN again after the computer restarts.
+- Find LeurCast from the phone without the QR code (a short name on the network, mDNS).
 - Pause background videos that a full-screen video covers.
 - Try vMix and OBS control against the real programs. (The protocols were written from their documentation as remembered, not tested against the programs.)
 - Owner steps: Companion module publishing and the licence server.
@@ -407,7 +411,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - Owner steps: Companion module publishing and the licence server.
 
 ## Next candidates (Round 83 review)
-- On the church computer: start CueDeck as usual, Go Live on the trailer, and check the audience screen, the Live monitor and the media bar (Playing, the time moving).
+- On the church computer: start LeurCast as usual, Go Live on the trailer, and check the audience screen, the Live monitor and the media bar (Playing, the time moving).
 - Run the real-app checks under `npm run dev` as well as the production build every round, so a development-mode-only fault cannot pass again.
 - For the church computer, use the installer (or `npm run build` and start the built app) rather than `npm run dev`: development mode is slower and checks everything twice.
 - With a single display in duplicate mode, offer a clear choice: a preview-only mode, or the audience full screen with a keyboard shortcut back.
@@ -483,7 +487,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - Let the phone choose between the operator's time and shorter for each announcement (today it always uses the operator's time).
 - Try the phone's announcements and Take it down on a real phone over Wi-Fi during a service, and each role's own phone with its QR code.
 - Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service.
-- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, and restore it on a second computer.
+- Leave LeurCast running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, and restore it on a second computer.
 - Try the sound routes with real sound cards on the church computer.
 - Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
 - Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
@@ -497,7 +501,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - A phone with Announce can only send 20-second announcements; let the operator choose that time in Phone settings.
 - Try the phone's announcements and Take it down on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used), and each role's own phone with its QR code.
 - Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
-- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Leave LeurCast running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
 - Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
 - Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
@@ -512,7 +516,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - The operator's own quick lower third (Quick show › Lower third) has no time limit; offer "hide after" seconds like the phone's 20.
 - Try the phone's announcements and Take it down on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used), and each role's own phone with its QR code.
 - Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
-- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Leave LeurCast running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
 - Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
 - Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
@@ -527,7 +531,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - A Stage Manager can put a full-screen text or photo on screen from Announce on screen but cannot clear it (Clear needs Screen); offer "Remove what I put on screen" on the phone, the same way the video card now works.
 - Try the phone's video controls on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used), and each role's own phone with its QR code.
 - Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
-- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Leave LeurCast running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
 - Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
 - Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
@@ -542,7 +546,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - The operator window's media bar does not say that the phone changed the volume; a small toast or the slider moving there would make it clear who changed it.
 - Try the phone's video sound controls on a real phone over Wi-Fi during a service (here a phone-sized browser page on the same computer was used).
 - Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
-- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Leave LeurCast running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
 - Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
 - Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
@@ -556,7 +560,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - The phone's live picture says "Nothing live" while a Quick show video plays (the video is not a slide); show the video's name there instead.
 - A volume slider for the screen video on the phone, like the background music card.
 - Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
-- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Leave LeurCast running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
 - Run the Speed and quality check on the real projector computer with the projector connected, and send the table.
 - Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions. (The protocols were written from their documentation as remembered, not tested against the programs.)
@@ -568,7 +572,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Next candidates (Round 70 review)
 - Try the second screen on a real computer with two and three displays: the button, Esc, unplugging and plugging the projector back in during a service. (Here the displays were faked inside the app.)
-- Leave CueDeck running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
+- Leave LeurCast running over a day with the backup folder on a real OneDrive, Google Drive or Dropbox, check the backup appears there by itself, and restore it on a second computer.
 - Video posters for the phone picker when ffmpeg made none (today such a video shows a grey tile with its name).
 - From the phone: pause or stop a video it started (today the operator's playback bar does that).
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
@@ -582,7 +586,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Next candidates (Round 69 review)
 - Try the second screen on a real computer with two and with three displays: the button, Esc, and unplugging a display while it is full screen. (Here Xvfb has one monitor, so the displays were faked inside the app.)
-- Leave CueDeck running over a day and check the automatic backup appears on its own; point the folder at a cloud-synced folder (OneDrive, Google Drive) and restore from it on a second computer.
+- Leave LeurCast running over a day and check the automatic backup appears on its own; point the folder at a cloud-synced folder (OneDrive, Google Drive) and restore from it on a second computer.
 - Quick show a video from the phone (the photo list could show videos with a play badge).
 - Show how much disk the media folder uses in Storage cleanup, beside what can be freed.
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent.
@@ -610,7 +614,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - Try the sound routes with real sound cards on the church computer: each row's Test, then a video, an audio slide, the camera, the music and the preview, each heard only where it was sent. (Here the container has no sound cards; the routes were checked by the sink id each element was given.)
 - Quick show: a "lower third" option (the words in a strip at the bottom over the current slide) and a font size, if the plain full-screen text is not enough.
 - Quick show from the phone remote (type words or pick a photo on the phone).
-- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in LeurCast within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
 - Soak test: run a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC, and note the frame rate (`data-fps` on the canvas) and the CPU; adjust Automatic's 40 fps threshold if needed.
 - Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
 - Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
@@ -618,7 +622,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - NDI output (needs the proprietary NDI SDK, excluded for now).
 
 ## Next candidates (Round 66 review)
-- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in LeurCast within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
 - Soak test: run a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC, and note the frame rate (`data-fps` on the canvas) and the CPU; adjust Automatic's 40 fps threshold if needed.
 - Add several fonts from one collection at once (tick the ones wanted instead of adding the file again).
 - Photo colour for the original Scenes designs (Christmas, Forest…): they are drawn shapes, not photos, so it would need a filter over the whole design except the digits.
@@ -628,7 +632,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - NDI output (needs the proprietary NDI SDK, excluded for now).
 
 ## Next candidates (Round 65 review)
-- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in LeurCast within a moment. (The protocols were written from their documentation as remembered, not tested against the programs.)
 - Soak test: run a premium live countdown in Full and in Lighter for 15–20 minutes on the real projector PC, and note the frame rate (the canvas shows it as `data-fps`) and the CPU; adjust Automatic's 40 fps threshold if it turns light too soon or too late.
 - Scene colour for the photo designs too (a hue turn on the SVG), and a brightness control for live scenes.
 - Let a running export be cancelled from the progress card (stop ffmpeg and leave the loop out).
@@ -639,7 +643,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - NDI output (needs the proprietary NDI SDK, excluded for now).
 
 ## Next candidates (Round 64 review)
-- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in LeurCast within a moment.
 - Run a premium live countdown for a whole pre-service (15–20 minutes) on the real projector PC and watch the frame rate and CPU; if a modest PC struggles, offer a lighter mode (fewer sparks, 30 frames a second).
 - Live designs: let the operator change more than the two ring colours (the scene's own sky and light colours are drawn in code, so they stay as designed).
 - Read a font file's own name, weight and style from its name table (TTF/OTF, and WOFF/WOFF2 after unpacking) instead of guessing from the file name.
@@ -650,10 +654,10 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - NDI output (needs the proprietary NDI SDK, excluded for now).
 
 ## Next candidates (Round 63 review)
-- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in CueDeck within a moment.
+- Try vMix and OBS control against a real vMix and a real OBS 28+ (with and without passwords), and note the versions; include a scene switched in OBS itself, which should light up in LeurCast within a moment.
 - Countdown designs: offer to shrink a picture or video loop over 40 MB (ffmpeg) so it can travel.
 - Countdown designer: the Name field keeps what it showed when a design is renamed from elsewhere (another window, an import of settings); make it follow the saved name.
-- Let the operator add a font file of their own to CueDeck's font library (with a tick to confirm its licence allows sharing), so it can travel with designs.
+- Let the operator add a font file of their own to LeurCast's font library (with a tick to confirm its licence allows sharing), so it can travel with designs.
 - Owner steps: ask Bitfocus for the module repository, push both tags, submit v1.0.0 and then v1.1.0 (`docs/COMPANION-PUBLISHING.md`); deploy the licence server, connect the shop's webhook and set `LICENSE_SERVER` (`tools/license-server/README.md`).
 - Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
 - Elvanto import once its API can be checked against a real account.

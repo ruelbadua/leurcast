@@ -6,7 +6,7 @@ import { execSync } from 'child_process'
 
 /** Which build this is: the commit and the day it was built (shown in Settings > Application). */
 const commit = (() => { try { return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch { return '' } })()
-const build = { __CUEDECK_BUILD__: JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10) }) }
+const build = { __LEURCAST_BUILD__: JSON.stringify({ commit, date: new Date().toISOString().slice(0, 10) }) }
 
 const shared = { '@shared': resolve('src/shared') }
 

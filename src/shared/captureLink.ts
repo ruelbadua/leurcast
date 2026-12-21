@@ -8,7 +8,7 @@
  * 'F' pictures drawn so far (4 bytes), 'A' sound (32-bit float stereo samples).
  * From LeurCast: 'U' the page to draw (its address), 'r' draw again now.
  */
-export const CAPTURE_FLAG = '--cuedeck-capture'
+export const CAPTURE_FLAG = '--leurcast-capture'
 
 export interface CaptureOptions { port: number; token: string; width: number; height: number; fps: number; sound: boolean }
 

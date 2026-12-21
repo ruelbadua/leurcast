@@ -118,7 +118,7 @@ export const FEEDBACKS = {
 	obs_recording: { name: 'OBS is recording', test: (s) => !!s?.obs?.recording },
 }
 
-/** Companion variables ($(cuedeck:title) and so on) and their values from a status. */
+/** Companion variables ($(leurcast:title) and so on) and their values from a status. */
 export const VARIABLES = {
 	title: 'Live item title',
 	section: 'Live section (Verse 1, Chorus…)',
@@ -151,7 +151,7 @@ export function variableValues(s) {
 		obs_program: one(s?.obs?.program),
 		obs_preview: one(s?.obs?.preview),
 	}
-	// One variable per timer, by id: $(cuedeck:timer_<id>) shows "4:32".
+	// One variable per timer, by id: $(leurcast:timer_<id>) shows "4:32".
 	for (const t of s?.timers ?? []) values[`timer_${safeId(t.id)}`] = t.text
 	return values
 }

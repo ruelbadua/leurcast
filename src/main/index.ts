@@ -88,7 +88,7 @@ import { parseCaptureArg } from '@shared/captureLink'
 import { runCaptureHelper } from './captureHelper'
 import { startCaptureProcess } from './captureProcess'
 
-// Round 90: started with --cuedeck-capture=…, this process only draws the stream for the LeurCast that started it (see
+// Round 90: started with --leurcast-capture=…, this process only draws the stream for the LeurCast that started it (see
 // shared/captureLink.ts): no library, no windows, no single-instance lock.
 const captureOptions = parseCaptureArg(process.argv)
 if (captureOptions) runCaptureHelper(captureOptions)
@@ -100,7 +100,7 @@ registerMediaScheme() // must happen before the app is ready
 applyGpuChoice() // the graphics card can be turned off in Settings > Performance (after a restart)
 // Round 53: `--smoke-test=<file.json>` checks this computer (key store, database, licence) and quits; see shared/smokeTest.ts.
 const smokeFile = smokeTarget(process.argv)
-if (smokeFile) app.setPath('userData', join(app.getPath('temp'), 'cuedeck-smoke-profile')) // never the real library
+if (smokeFile) app.setPath('userData', join(app.getPath('temp'), 'leurcast-smoke-profile')) // never the real library
 const profileDir = smokeFile ? null : profileTarget(process.argv)
 if (profileDir) app.setPath('userData', profileDir) // Round 54: a separate library (tests, training); the single-instance lock is per profile
 if (!smokeFile && !app.requestSingleInstanceLock()) app.quit()
@@ -235,8 +235,8 @@ app.whenReady().then(async () => {
       } catch { done(false) }
     }),
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
-    // CUEDECK_STREAM_IN_PROCESS=1 draws the stream inside LeurCast as before round 90 (for comparison and support).
-    startDirectCapture: process.env.CUEDECK_STREAM_IN_PROCESS === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => log('info', m)),
+    // LEURCAST_STREAM_IN_PROCESS=1 (or the older CUEDECK_STREAM_IN_PROCESS=1) draws the stream inside LeurCast as before round 90 (for comparison and support).
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => log('info', m)),
     appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)

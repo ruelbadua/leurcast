@@ -4,7 +4,9 @@ The module lives in `tools/companion-module`. It is laid out like Bitfocus's own
 `LICENSE`, `companion/HELP.md`, `companion/manifest.json`, the Bitfocus check and release workflows in `.github/`), and
 `companion-module-check` and `companion-module-build` pass on it (Round 57).
 
-Its Companion id is **`cuedeck-presenter`**, so its repository is **`bitfocus/companion-module-cuedeck-presenter`**: Bitfocus
+Its Companion id is **`leurcast-presenter`** since Round 136 (version 1.2.0; before that `cuedeck-presenter`, kept in the manifest's
+`legacyIds` so a Companion connection made with the old id carries over), so its repository is
+**`bitfocus/companion-module-leurcast-presenter`**: Bitfocus
 requires the id to be the repository name without `companion-module-`, and published modules live in the `bitfocus`
 organisation on GitHub.
 
@@ -16,11 +18,11 @@ lifecycle). Steps 1 and 4 need you: your Slack account and your Bitfocus Develop
 Join the Bitfocus Slack (link on companion.free) and post in **#module-development**:
 
 > Hello! I'd like a module repository for LeurCast, church presentation software (https://leurcast.badua.uk/).
-> Module name: **cuedeck-presenter** (manufacturer LeurCast, product LeurCast). My GitHub username: **<your username>**.
+> Module name: **leurcast-presenter** (manufacturer LeurCast, product LeurCast). My GitHub username: **<your username>**.
 > The module is ready: Companion module API 2.1, it uses LeurCast's local WebSocket API with live feedbacks, variables and presets,
 > and `companion-module-check` passes.
 
-They create `bitfocus/companion-module-cuedeck-presenter` and give your GitHub account write access.
+They create `bitfocus/companion-module-leurcast-presenter` and give your GitHub account write access.
 
 ## 2. Push the module
 
@@ -30,8 +32,8 @@ Push both, but **submit only v1.0.0 first**; submit v1.1.0 once v1.0.0 is approv
 review v1.1.0 straight away). Or make it yourself from `tools/companion-module` (everything in that folder, including the dot-files).
 
 ```
-cd companion-module-cuedeck-presenter
-git remote add origin https://github.com/bitfocus/companion-module-cuedeck-presenter.git
+cd companion-module-leurcast-presenter
+git remote add origin https://github.com/bitfocus/companion-module-leurcast-presenter.git
 git push -u origin main
 git push origin v1.0.0 v1.1.0
 ```
@@ -49,7 +51,7 @@ users or reviewers to reach you that way (it is public).
 ## 4. Submit the version
 
 1. Open the **Bitfocus Developer Portal** (developer.bitfocus.io) and log in with GitHub.
-2. **My Connections** › **cuedeck-presenter** › **Submit Version** (bottom of the page).
+2. **My Connections** › **leurcast-presenter** › **Submit Version** (bottom of the page).
 3. Choose the tag **v1.0.0** and click **Submit**. The status shows **Pending**.
 4. After v1.0.0 is approved, **Submit Version** again with the tag **v1.1.0**.
 
@@ -64,5 +66,5 @@ the module needs Companion 5.0 or later for module API 2.1).
 
 ## Before Bitfocus approves it
 
-Anyone can use the module already. Run `yarn package` in `tools/companion-module` (or use `cuedeck-presenter-1.1.0.tgz`), then in
+Anyone can use the module already. Run `yarn package` in `tools/companion-module` (the older `cuedeck-presenter-1.1.0.tgz` still works), then in
 Companion choose **Modules › Import module package**.

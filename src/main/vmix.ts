@@ -1,3 +1,4 @@
+import { legacySourceToRename } from '@shared/legacyName'
 import {
   addInputCall, buildVmixState, findLeurCastInput, isVmixStreamAction, parseVmixXml, renameInputCall, vmixCall, vmixError, vmixUrl,
   type VmixAction, type VmixCall, type VmixSettings, type VmixState, type VmixStatus
@@ -85,6 +86,7 @@ export class VmixLink {
     return text
   }
 
+  private renamedLegacy = false
   private async poll(): Promise<void> {
     if (this.busy) return
     this.busy = true
@@ -93,6 +95,17 @@ export class VmixLink {
       const st = parseVmixXml(await this.request(s))
       if (!st) throw new Error('That address answered, but not like vMix. Check the port (vMix uses 8088).')
       this.status = st; this.error = null; this.lastErrorLogged = ''
+      // Round 136: an input added before the app was renamed is still called CueDeck in vMix; it becomes LeurCast.
+      const old = this.renamedLegacy ? null : legacySourceToRename(st.inputs.map((i) => i.title), s.inputName)
+      const input = old ? st.inputs.find((i) => i.title === old) : undefined
+      if (input) {
+        this.renamedLegacy = true
+        try {
+          await this.request(s, renameInputCall(input.key, s.inputName))
+          input.title = s.inputName
+          this.d.log?.('info', `vMix: renamed the input “${old}” (LeurCast's earlier name) to “${s.inputName}”`)
+        } catch (e) { this.d.log?.('warn', `vMix: could not rename the input “${old}” to “${s.inputName}”: ${(e as Error).message}`) }
+      }
     } catch (e) {
       this.status = null
       this.error = (e as Error).message

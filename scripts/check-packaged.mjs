@@ -22,7 +22,7 @@ import { join, resolve } from 'node:path'
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback }
 const dist = resolve(arg('--dist', 'dist'))
-const out = resolve(arg('--out', mkdtempSync(join(tmpdir(), 'cuedeck-check-'))))
+const out = resolve(arg('--out', mkdtempSync(join(tmpdir(), 'leurcast-check-'))))
 const wantSigned = process.argv.includes('--signed')
 const win = process.platform === 'win32'
 mkdirSync(out, { recursive: true })

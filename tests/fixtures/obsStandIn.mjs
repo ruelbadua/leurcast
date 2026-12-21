@@ -65,6 +65,14 @@ export async function startObsStandIn({ password = '', scenes = ['Camera', 'Slid
         obs.inputs.push({ inputName: d.inputName, inputKind: d.inputKind }); obs.created.push({ ...d })
         const id = obs.nextItemId++; s.items.push({ id, source: d.inputName, enabled: d.sceneItemEnabled !== false }); return ok({ sceneItemId: id })
       }
+      case 'SetInputName': { // Round 136
+        const it = obs.inputs.find((i) => i.inputName === d.inputName)
+        if (!it) return fail(600, 'No source was found by the name')
+        if (obs.inputs.some((i) => i.inputName === d.newInputName)) return fail(601, 'A source already exists by that new input name.')
+        it.inputName = d.newInputName
+        for (const sc of obs.scenes) for (const x of sc.items) if (x.source === d.inputName) x.source = d.newInputName
+        return ok()
+      }
       case 'CreateSceneItem': { const s = scene(d.sceneName); if (!s || !obs.inputs.some((i) => i.inputName === d.sourceName)) return fail(600, 'not found'); const id = obs.nextItemId++; s.items.push({ id, source: d.sourceName, enabled: d.sceneItemEnabled !== false }); return ok({ sceneItemId: id }) }
       default: return fail(204, `Unknown request type ${type}`)
     }

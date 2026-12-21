@@ -1,6 +1,6 @@
 {
-	"name": "companion-module-cuedeck-presenter",
-	"version": "1.1.0",
+	"name": "companion-module-leurcast-presenter",
+	"version": "1.2.0",
 	"description": "Bitfocus Companion module for LeurCast: run slides, black, macros, timers and the stream from a Stream Deck, with buttons that light up as things change",
 	"main": "src/main.js",
 	"type": "module",
@@ -12,7 +12,7 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/bitfocus/companion-module-cuedeck-presenter.git"
+		"url": "git+https://github.com/bitfocus/companion-module-leurcast-presenter.git"
 	},
 	"engines": {
 		"node": "^22.20",

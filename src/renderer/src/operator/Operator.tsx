@@ -1,4 +1,5 @@
 import { Output2Editor } from './Output2Editor'
+import { clickerAction, type KeyFocus } from '@shared/liveNav'
 import { ShrinkProgress } from './ShrinkProgress'
 import { CountdownDesigner } from './CountdownDesigner'
 import { PlanningCenterDialog } from './PlanningCenterDialog'
@@ -111,16 +112,24 @@ function isTyping(t: EventTarget | null): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
 
-/** Round 129: typing text (not a slider, tick box or button that happens to have focus). */
-function isTypingText(t: EventTarget | null): boolean {
-  // Round 129: only multi-line text uses Page Up / Page Down (to scroll). A one-line box (a search field) does nothing with them,
-  // so a clicker still turns the slides while the cursor sits in one.
-  const el = t as HTMLElement | null
-  if (!el) return false
-  return el.tagName === 'TEXTAREA' || el.isContentEditable
+/** Round 130: where the keyboard focus is, for clicker keys (see clickerAction in @shared/liveNav). */
+const ARROW_ROLES = new Set(['slider', 'tab', 'tablist', 'menu', 'menubar', 'menuitem', 'menuitemradio', 'menuitemcheckbox', 'option', 'listbox', 'radio', 'radiogroup', 'spinbutton', 'combobox', 'grid', 'gridcell', 'tree', 'treeitem', 'treegrid'])
+const BUTTONISH = /^(checkbox|button|submit|reset|color|file|image|hidden)$/i
+function keyFocus(t: EventTarget | null): KeyFocus {
+  if (document.body.dataset.keyCapture) return { kind: 'capture' }
+  const el = t instanceof HTMLElement ? t : null
+  if (!el) return { kind: 'other' }
+  if (el.tagName === 'TEXTAREA' || el.isContentEditable) return { kind: 'multiline' }
+  if (el.tagName === 'SELECT') return { kind: 'arrows' }
+  if (el.tagName === 'INPUT') {
+    const i = el as HTMLInputElement
+    if (i.type === 'range' || i.type === 'radio') return { kind: 'arrows' }
+    if (!BUTTONISH.test(i.type)) return { kind: 'text', empty: i.value === '' }
+  }
+  const role = el.getAttribute('role')
+  if (role && ARROW_ROLES.has(role)) return { kind: 'arrows' }
+  return { kind: 'other' }
 }
-/** Round 129: the keys a wireless clicker sends for Next / Previous. They work over an open dialog and a focused control too. */
-const CLICKER_COMBOS = new Set(['PageDown', 'PageUp'])
 
 /**
  * Item and slide hotkeys: a slide in the open list with that key goes live; otherwise a service item with that key goes live from its
@@ -174,7 +183,9 @@ function useShortcuts() {
       const combo = eventToCombo(e)
       if (!combo) return
       const id = lookup.get(combo)
-      if (id && (id === 'next' || id === 'previous') && CLICKER_COMBOS.has(combo) && !isTypingText(e.target)) { e.preventDefault(); runAction(id, s); return }
+      // Round 130: Next and Previous are decided in onClicker alone. When it leaves the key (a list, a slider, words being typed),
+      // the key belongs to that control, so it must not turn the slide here either.
+      if (id === 'next' || id === 'previous') return
       if (s.dialog) return
       if (!id) { if (!isTyping(e.target) && runHotkey(combo, s)) e.preventDefault(); return }
       if (isTyping(e.target) && !(ACTION_BY_ID[id].whileTyping && combo.includes('Ctrl+'))) return
@@ -185,9 +196,21 @@ function useShortcuts() {
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === ' ' && !useOperator.getState().dialog && !isTyping(e.target)) e.preventDefault()
     }
+    // Round 130: clicker keys are looked at first (capture phase, before any menu, pop-up, dialog or question can keep them),
+    // so Next / Previous work wherever the focus is. clickerAction keeps typing, sliders, lists and menus working as before.
+    const onClicker = (e: KeyboardEvent) => {
+      const combo = eventToCombo(e)
+      const id = combo ? lookup.get(combo) : undefined
+      const move = id === 'next' || id === 'previous' ? id : null
+      const act = clickerAction({ key: e.key, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, repeat: e.repeat }, move, keyFocus(e.target))
+      if (!act) return
+      e.preventDefault(); e.stopImmediatePropagation()
+      useOperator.getState().step(act === 'next' ? 1 : -1)
+    }
+    window.addEventListener('keydown', onClicker, true)
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKeyUp)
-    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp) }
+    return () => { window.removeEventListener('keydown', onClicker, true); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKeyUp) }
   }, [overrides])
 }
 

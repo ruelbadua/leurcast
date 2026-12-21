@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Smooth video and sound in the stream on a busy computer; clickers with dialogs and search boxes',
+    items: [
+      'Your recording and YouTube showed the same faults, so they came from LeurCast, not from YouTube: on a busy computer the stream\'s video slowed to about two thirds of its speed, its sound had short silences about every second, and every 10 seconds it jumped ahead. The cause: the stream\'s sound was made in tiny pieces that a busy computer could not always serve in time, and every late piece slowed the clock the video plays by. The pieces are now ten times longer, and under the same load the video and its sound kept normal speed with no silences.',
+      'The stream\'s copy of a video now takes its sound from its own sound-only player; the picture follows it, so a slow picture can no longer hold the sound up.',
+      'Next and Previous from a clicker, the keyboard or the phone now work with a dialog, menu or question open and from a search box. Page Down and Page Up always turn the slides; the arrows turn them from an empty field and move the cursor once you have typed. Multi-line text boxes, sliders and lists keep their keys, and the key you press while setting a shortcut is recorded, not used.'
+    ]
+  },
+  {
     title: 'Clickers everywhere; Canva turned by the clicker; a cleaner start for YouTube\'s sound',
     items: [
       'Next and Previous, from the keyboard, a presentation clicker or the phone remote, now move what is live from every page of LeurCast (Bible, Media, Songs, Settings…), also with a menu open or while you click in a web page. The audience screen, stage screen and your screen stay in step.',

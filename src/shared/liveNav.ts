@@ -63,3 +63,37 @@ export function clickerMove(input: { type?: string; key: string; control?: boole
     default: return null
   }
 }
+
+/**
+ * Round 130: what has the keyboard focus, as far as clicker keys care.
+ * - multiline: a text area or editable text (Page Up / Page Down scroll it, the arrows move the cursor);
+ * - text: a one-line box (search, title, number…); `empty` when nothing is typed in it;
+ * - arrows: a control that uses the arrow keys itself (slider, drop-down list, tabs, menu items, radio buttons, lists, grids);
+ * - capture: the shortcut editor is waiting for a key to record;
+ * - other: anything else (the page, a button, a dialog's background, a link…).
+ */
+export type KeyFocus = { kind: 'multiline' | 'text' | 'arrows' | 'capture' | 'other'; empty?: boolean }
+
+/**
+ * Round 130: whether a clicker key (Page Down / Page Up, and the Right / Left arrows) moves the live presentation, wherever the
+ * focus is and whatever menu, pop-up or dialog is open. The safeguards keep typing and the app's own controls working:
+ * - a key with Ctrl, Alt or the Windows/Command key is never a clicker (it is somebody's shortcut);
+ * - Page Down / Page Up move the slides everywhere except in text being written over several lines (a song's lyrics, notes);
+ * - the arrows move the slides except where they already do something: moving the cursor in a box that has text in it, or a
+ *   slider, drop-down, tab row, menu or list. In an empty search box they move the slides (there is no cursor to move);
+ * - a held-down arrow in a text box never moves the slides (that is someone moving the cursor);
+ * - nothing happens while the shortcut editor is recording a key.
+ * `move` is what the key is bound to (Next slide / Previous slide, from the customisable shortcuts), or null.
+ */
+export function clickerAction(e: { key: string; ctrl?: boolean; alt?: boolean; meta?: boolean; repeat?: boolean }, move: ClickerMove | null, focus: KeyFocus): ClickerMove | null {
+  if (!move || e.ctrl || e.alt || e.meta) return null
+  const page = e.key === 'PageDown' || e.key === 'PageUp'
+  const arrow = e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp'
+  if (!page && !arrow) return null
+  switch (focus.kind) {
+    case 'capture': case 'multiline': return null
+    case 'arrows': return page ? move : null
+    case 'text': return page || (focus.empty && !e.repeat) ? move : null
+    default: return move
+  }
+}

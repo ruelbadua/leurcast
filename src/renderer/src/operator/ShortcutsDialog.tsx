@@ -32,7 +32,8 @@ export function ShortcutsDialog() {
       setCapturing(null)
     }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    document.body.dataset.keyCapture = '1' // Round 130: Page Down and the arrows are recorded here, not taken as clicker keys
+    return () => { window.removeEventListener('keydown', onKey, true); delete document.body.dataset.keyCapture }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [capturing, overrides])
 

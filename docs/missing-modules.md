@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 130**
+160. ~~Stream video slow, sound silences about every second, 1.6-3.4 s jumps.~~ Root cause found by comparing the recording with YouTube (identical faults, YouTube 2 s later: they come from LeurCast) and reproduced here under CPU load: the stream page's AudioContext ran at 0.74-0.87 of real time because its ~10 ms audio callbacks were missed; the video element follows that clock. Fixed with a 0.1 s audio buffer (`latencyHint: 0.1`): same load, clock 0.97-1.02, the pump never ran dry (16 times before). Lip sync measured unchanged.
+161. ~~Video sound and picture from one player.~~ The stream copy's sound now comes from a separate audio-only element; the muted picture follows it (rate 0.85-1.25, a jump only past 0.75 s). Not separately proven under load here (the clock fix above was what removed the gaps).
+162. ~~Clicker and phone Next/Previous blocked by dialogs, the confirm question and text fields.~~ Done: one capture-phase decision (`clickerAction`) before any dialog; typing rules for one-line fields, multi-line boxes, sliders, lists and the shortcut recorder. 40 real-app checks.
+163. Still open: the picture of the stream still freezes for 3-4 s at the moment a heavy load starts (seen in every load run here, before and after); an open native drop-down (select) keeps the keys; a clicker reaches LeurCast only when one of its windows is active.
+
 **Round 129**
 156. ~~YouTube crinkle (worse; also with the microphone).~~ LeurCast's own recording proved clean (exact frame timing, two decoders, no frame-locked clicks). Fixed the one fault found in what is sent: an empty AAC sequence header before the real one (now `aac_seq_header_detect`). Item 152 is reopened until a YouTube stream confirms it.
 157. ~~Presentation clickers on every slide.~~ Done: Page Down/Up and the arrows work over menus and dialogs, in one-line boxes, and with the focus inside an embedded page (main-process catch with a loop guard).

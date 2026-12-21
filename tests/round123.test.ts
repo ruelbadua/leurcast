@@ -86,7 +86,8 @@ describe('round 123: the stream page', () => {
   })
   it('never changes the video\'s playback rate in the stream (the time-stretch was the crinkle)', () => {
     const page = outputPage('N')
-    expect(page).toContain('if(fgVid.playbackRate!==1)fgVid.playbackRate=1;')
+    expect(page).toContain('if(lead2.playbackRate!==1)lead2.playbackRate=1;')
+    expect(page).toContain('var lead2=fgAud||fgVid;')
   })
   it('finds the camera by its name when the saved id does not fit, and keeps the camera above the video', () => {
     const page = outputPage('N')

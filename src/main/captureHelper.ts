@@ -122,6 +122,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
       else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
       else if (type === 'r') capture?.refresh?.()
+      // Round 131: how far the page holds a video's picture behind its sound (measured lip sync).
+      else if (type === 'V' && body.length === 8) capture?.holdBack?.(body.readDoubleLE(0))
       else if (type === 'W') { let c = null; try { c = parseWebControl(JSON.parse(body.toString('utf8'))) } catch { c = null } if (c) capture?.web?.(c) }
     })
     ctl.on('data', (chunk) => { if (!reader.push(chunk)) quit() })

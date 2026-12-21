@@ -98,6 +98,8 @@ export class PcmPump {
     this.lowMs = Infinity; this.highMs = 0
     return r
   }
+  /** Round 131: stereo frames sent out so far (the next frame's place on the sound's timeline, from startedAt). */
+  get sentFrames(): number { return this.sent }
   /** Round 96: the wall-clock moment the first sample went out (the start of the sound's timeline in the stream), or -1. */
   get startedAt(): number { return this.wall0 }
 

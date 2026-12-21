@@ -268,6 +268,7 @@ var q=new URLSearchParams(location.search), key=q.get('key')||'', tok=q.get('t')
 var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=!!tok, THUMB=phone;
 var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
 var transparent=q.get('bg')==='transparent'||mode==='lyrics';
+var SDELAY=Math.max(0,Math.min(3,(Number(q.get('sdelay'))||0)/1000)); // Round 131: tests only (see network.ts internalOutputUrl)
 var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
 if(transparent)document.body.className='transparent';
 var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
@@ -279,22 +280,41 @@ var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekA
 // Sound alone is cheap to decode and never waits for the picture, so it stays whole; the picture keeps up by playing a little
 // faster or slower (it is muted, so no sound is stretched), and only jumps if it is more than 0.75 s away (at most every 3 s).
 var fgAud=null, fgAudNode=null, fgVSeekAt=0, fgFollowT=null, fgWaits=0, fgWaitLog=0;
+// Round 131: lip sync, measured. The picture is held fgHold seconds behind the sound player, because the sound needs that much
+// longer than the picture to reach the stream. LeurCast measures it by matching the stream's sound against the video file (see
+// shared/avSync.ts) and tells this page (__lcHoldBack); the page reports which moment its picture shows (LCSYNC, every 2 s).
+var fgHold=0, fgK=0, fgRepAt=0, fgShown=null;
+// Which picture of the video was really put on screen, and when (requestVideoFrameCallback): currentTime runs about 0.1 s ahead
+// of the frame actually drawn, which made the measured lip sync 0.1 s off (measured here).
+function fgWatchFrames(v){if(!v.requestVideoFrameCallback)return;var cb=function(now,md){if(fgVid!==v)return;fgShown={w:performance.timeOrigin+(md.expectedDisplayTime||now),p:md.mediaTime,k:fgK};v.requestVideoFrameCallback(cb)};v.requestVideoFrameCallback(cb)}
+window.__lcHoldBack=function(x){x=Number(x);if(isFinite(x)&&x>=0&&x<=2.5)fgHold=x};
 function fgStopAud(){if(fgAudNode){try{fgAudNode.disconnect()}catch(e){}fgAudNode=null}if(fgAud){try{fgAud.pause();fgAud.removeAttribute('src');fgAud.load()}catch(e){}fgAud=null}}
 function fgFollow(){
   var a=fgAud,v=fgVid;if(!a||!v)return;
   if(a.paused||a.seeking||v.seeking||a.readyState<2||v.readyState<1){if(v.playbackRate!==1)v.playbackRate=1;return}
   // The tapped sound is the sound worked on now, which is ahead of what this page would play to speakers by the output buffer
   // (about 0.1 s, see latencyHint); the picture is lined up with the sound as it is taken, not as it would be heard.
-  var dur=a.duration,d=v.currentTime-a.currentTime;
+  var dur=a.duration,tg=a.currentTime-fgHold;
+  if(tg<0){
+    if(a.loop&&isFinite(dur)&&dur>0)tg+=dur;
+    else{if(!v.paused)v.pause();if(v.currentTime>0.05){try{v.currentTime=0}catch(e){}}return} // the first picture waits for its sound
+  }
+  var d=v.currentTime-tg;
   if(a.loop&&isFinite(dur)&&dur>0){if(d>dur/2)d-=dur;else if(d<-dur/2)d+=dur}
   var t=Date.now();
-  if(Math.abs(d)>0.75){v.playbackRate=1;if(t-fgVSeekAt>3000){fgVSeekAt=t;try{v.currentTime=a.currentTime+(d<0?0.15:0)}catch(e){}}return}
+  if(Math.abs(d)>0.75){v.playbackRate=1;if(t-fgVSeekAt>3000){fgVSeekAt=t;fgK++;try{v.currentTime=tg+(d<0?0.15:0)}catch(e){}}return}
   var r=Math.abs(d)<0.03?1:Math.max(0.85,Math.min(1.25,1-d*1.5));
   if(Math.abs(v.playbackRate-r)>0.004)v.playbackRate=r;
   if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
+  else if(v.playbackRate===1&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK}))}catch(e){}}
   if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); its sound went on without gaps and the picture caught up')}catch(e){}fgWaits=0}
 }
 var fgLast=null;
+// Round 131: how far the stream's copy of a video may drift from the room's before it jumps to it. It was 1.5 s: on the user's
+// busy PC the audience screen's video fell 1.7 s behind in two minutes, and the stream (whose own sound kept perfect time) jumped
+// back 1.7 s to meet it, mid-song: a 0.9 s silence and the same two seconds again. Pausing, seeking and starting a video still
+// line the stream up at once (seekToken, play, pause); only drift is let go up to this much.
+var FG_GAP=5;
 // Where the room's video is now: its last report plus the time since (while it plays).
 function fgWant(m){if(!m)return 0;var age=m.at?Date.now()-m.at:0;return m.positionMs/1000+(m.playing&&age>0&&age<5000?age/1000:0)}
 var slidesEl=document.getElementById('slides'), camEl=document.getElementById('cam'), camVid=null, camStream=null, camKey='', camState='off', camTimer=null, lastO=null, areaSig='', camCanvas=null, camKeyStop=null, camChroma=null;
@@ -363,23 +383,23 @@ function syncMedia(m){
   if(!fgVid||fgId!==m.assetId){
     fgEl.textContent='';fgStopAud();
     fgVid=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);
-    fgVid.muted=true;fgVid.playsInline=true;fgId=m.assetId;fgSeek=m.seekToken;
+    fgVid.muted=true;fgVid.playsInline=true;fgId=m.assetId;fgSeek=m.seekToken;fgK++;
     fgVid.src=mediaUrl(m.assetId);
     if(window.cuedeckCapture&&soundOn()){
       fgAud=document.createElement('audio');fgAud.preload='auto';fgAud.src=mediaUrl(m.assetId);fgAudNode=tapSound(fgAud);
       if(!fgAudNode){fgStopAud()}
-      else{fgVid.addEventListener('waiting',function(){fgWaits++});if(!fgFollowT)fgFollowT=setInterval(fgFollow,200)}
+      else{fgVid.addEventListener('waiting',function(){fgWaits++});fgWatchFrames(fgVid);if(!fgFollowT)fgFollowT=setInterval(fgFollow,200)}
     }
     // Round 123: start where the room's video is NOW (its report plus the time since), not where it was when loading began: the
     // stream's copy used to start a few hundred ms behind and then had to be sped up to catch up (see below).
     var v=fgVid,a=fgAud,lead=a||v;
-    v.addEventListener('loadedmetadata',function(){try{v.currentTime=fgWant(fgLast)}catch(e){}},{once:true});
+    v.addEventListener('loadedmetadata',function(){try{v.currentTime=Math.max(0,fgWant(fgLast)-(fgAud?fgHold:0))}catch(e){}},{once:true});
     if(a)a.addEventListener('loadedmetadata',function(){try{a.currentTime=fgWant(fgLast)}catch(e){}},{once:true});
     if(window.cuedeckCapture)lead.addEventListener('playing',function(){setTimeout(function(){
       // One quiet correction right after the start (a seek in the first second and a half is not heard as a jump in the song).
       if((fgAud||fgVid)===lead&&fgLast&&fgLast.playing&&!lead.paused&&Math.abs(lead.currentTime-fgWant(fgLast))>0.12){try{lead.currentTime=fgWant(fgLast)}catch(e){}}
     },700)},{once:true});
-  } else if(m.seekToken!==fgSeek){fgSeek=m.seekToken;fgVid.currentTime=m.positionMs/1000;if(fgAud)fgAud.currentTime=m.positionMs/1000}
+  } else if(m.seekToken!==fgSeek){fgSeek=m.seekToken;fgK++;fgVid.currentTime=Math.max(0,m.positionMs/1000-(fgAud?fgHold:0));if(fgAud)fgAud.currentTime=m.positionMs/1000}
   fgVid.loop=m.loop;if(fgAud)fgAud.loop=m.loop;
   if(m.playing){
     // Follow the room's video gently, as a video mixer does: a small difference is evened out by playing a touch faster or
@@ -391,10 +411,10 @@ function syncMedia(m){
         // Round 123: the stream's own copy carries the sound, so it always plays at exactly normal speed. Playing it 4% faster or
         // slower to follow the room made Chromium time-stretch the sound (to keep its pitch), which cuts and splices the waveform
         // many times a second: heard on music as a crinkling, crumpled-paper noise (measured: 106 glitches a minute on a pure tone,
-        // 0 with this). Only a real gap to the room (over 1.5 s) is closed, with one jump, at most every 10 s. Round 130: the
+        // 0 with this). Only a real gap to the room (over FG_GAP: 5 s since round 131, 1.5 s before) is closed, with one jump, at most every 10 s. Round 130: the
         // sound player is the one that follows the room; the picture follows the sound (fgFollow).
         if(lead2.playbackRate!==1)lead2.playbackRate=1;
-        if(Math.abs(d)>1.5&&t-fgSeekAt>10000){fgSeekAt=t;lead2.currentTime=want;if(fgAud){fgVSeekAt=t;fgVid.currentTime=want}}
+        if(Math.abs(d)>FG_GAP&&t-fgSeekAt>10000){fgSeekAt=t;fgK++;lead2.currentTime=want;if(fgAud){fgVSeekAt=t;fgVid.currentTime=Math.max(0,want-fgHold)}}
       } else {
         // A browser source in OBS or vMix (no sound): the picture follows gently by playing a touch faster or slower.
         if(Math.abs(d)>4&&t-fgSeekAt>10000){fgSeekAt=t;fgVid.currentTime=want;fgVid.playbackRate=1}
@@ -420,7 +440,7 @@ function soundOn(){
       // costs nothing; the sound is taken before it (the worklet) and lip sync was measured unchanged.
       actx=new AudioContext({sampleRate:48000,latencyHint:0.1});amix=actx.createGain();
       // Round 55: the stream mixer. Video sound and background music each pass their own level on the way in.
-      vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;vgain.connect(amix);mgain.connect(amix);
+      vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;if(SDELAY>0){var sdn=actx.createDelay(3);sdn.delayTime.value=SDELAY;vgain.connect(sdn);sdn.connect(amix)}else vgain.connect(amix);mgain.connect(amix);
       cgain=actx.createGain();cgain.gain.value=soundLv.camera;cgain.connect(amix); // Round 56: the camera's own microphone
       // Round 123: the sound is taken on the audio thread itself (an AudioWorklet), 1024 samples (21 ms) at a time, and handed over
       // without waiting for this page's busy main thread. The ScriptProcessor used before ran its code on the main thread (which also

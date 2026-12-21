@@ -3,6 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { createServer, type Server, type Socket } from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { MessageReader, captureArg, floats, message } from '@shared/captureLink'
+import { parsePictureReport } from '@shared/avSync'
 import type { CaptureHandle, DirectCaptureEvents } from './streamController'
 
 /**
@@ -34,6 +35,8 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       else if (type === 'F' && body.length === 8) ev.frames(body.readUInt32LE(0), body.readUInt32LE(4))
       else if (type === 'A' && ev.audio) { const f = floats(body); if (f) ev.audio(f) }
       // Round 123: notes from the stream page (its camera opened or why not; which sound tap it uses), word for word.
+      // Round 131: the page's lip-sync reports (which moment of the video its picture showed when) go to the stream, not the log.
+      else if (type === 'C' && body.length <= 1200 && body.toString('utf8').startsWith('LCSYNC ')) { const r = parsePictureReport(body.toString('utf8')); if (r) ev.picture?.(r) }
       else if (type === 'C' && body.length <= 1200) log?.(body.toString('utf8').replace(/[\u0000-\u001f]/g, ' ').slice(0, 400))
       else if (type === 'S' && body.length < 1000) {
         // Round 92: the drawing process's figures for the last 5 s (pictures painted, frames sent, repeats, waits for the encoder).
@@ -74,6 +77,11 @@ export function startCaptureProcess(url: string, width: number, height: number, 
     stop,
     refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
     web: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('W', Buffer.from(JSON.stringify(c), 'utf8'))) },
+    holdBack: (sec: number) => {
+      if (!ctl || ctl.destroyed || !Number.isFinite(sec)) return
+      const b = Buffer.alloc(8); b.writeDoubleLE(sec, 0)
+      ctl.write(message('V', b))
+    },
     timeline: (originMs: number) => {
       if (!ctl || ctl.destroyed) return
       const b = Buffer.alloc(8); b.writeDoubleLE(originMs, 0)

@@ -129,6 +129,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 131**
+164. ~~Picture about 1 s ahead of the sound in the stream (0.4 s with round 129).~~ Root cause: the sound's time from the page's player to the stream was a fixed guess (20 ms); on the user's Windows PC it is about a second longer. Now measured against the video file while streaming (ffmpeg decodes the file's sound; the stream's sound is matched to it) and the page holds the picture back by it. Proven with an artificial 1 s delay: 1.0 s → 0.03-0.08 s.
+165. ~~Picture and sound cut out and repeated (2:55-2:57).~~ The stream jumped 1.7 s back to the audience screen's video, which had fallen behind; it now follows the room only for gaps over 5 s.
+166. Still open: the hold-back is not remembered after LeurCast closes (about 15-30 s to measure at the start of a video); a video with no sound in the mix is not measured; the in-process fallback drawing does not measure; sound gaps in the first seconds while a video starts.
+
 **Round 130**
 160. ~~Stream video slow, sound silences about every second, 1.6-3.4 s jumps.~~ Root cause found by comparing the recording with YouTube (identical faults, YouTube 2 s later: they come from LeurCast) and reproduced here under CPU load: the stream page's AudioContext ran at 0.74-0.87 of real time because its ~10 ms audio callbacks were missed; the video element follows that clock. Fixed with a 0.1 s audio buffer (`latencyHint: 0.1`): same load, clock 0.97-1.02, the pump never ran dry (16 times before). Lip sync measured unchanged.
 161. ~~Video sound and picture from one player.~~ The stream copy's sound now comes from a separate audio-only element; the muted picture follows it (rate 0.85-1.25, a jump only past 0.75 s). Not separately proven under load here (the clock fix above was what removed the gaps).

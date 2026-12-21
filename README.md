@@ -705,6 +705,24 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 131: lip sync measured against the video itself; no more jumps to follow the audience screen
+
+**What the user sent.** The original music video (the reference), LeurCast's recording of the stream and the log (YouTube's copy is the same as the recording, as measured in round 130). Playback was much smoother; the picture was about a second ahead of the sound, and at 2:55-2:57 picture and sound cut out and repeated.
+
+**Measured against the original.** The recording's sound is a perfect copy of the video's sound: its offset to the original held to 1 ms over two minutes. Frame by frame, the picture was **1.01-1.10 s ahead of the sound for the whole song**. The recording made with the round 129 build (same song) was already **0.38-0.45 s** ahead. So the fault is older than round 130, and round 130's larger audio buffer made it bigger. The stream lined its picture up with its sound by how long the sound takes from the page's player to the stream, and the page's share of that was a fixed guess (20 ms). On this Linux test machine that is about right (every earlier lip-sync test passed here); on the user's Windows PC the sound needs about a second longer. At 2:58 of the recording (2:55-2:57 as the user saw it) the picture jumped back 1.7 s and the sound had a 0.9 s silence and then repeated 1.73 s. The stream's own sound had kept perfect time; the audience screen's video had fallen 1.7 s behind on the busy PC, and the stream's 1.5-second "follow the room" rule jumped back to meet it.
+
+**Fixed.**
+- Lip sync is measured while streaming (shared/avSync.ts). Every 2 s the stream page says which frame of the video it actually put on screen and when (requestVideoFrameCallback; `currentTime` alone was 0.1 s off). Every few seconds LeurCast takes the last 3 s of the sound it really sent, decodes 9 s of the video file's sound around that moment with ffmpeg, and finds exactly which moment of the video was heard. The difference is how far the picture is ahead. Three measurements in a row that agree (within 80 ms) move the hold-back, when they say more than 45 ms. The stream page then holds its muted copy of the picture back by that much (the sound player and the picture have been separate since round 130, so the picture can be delayed without touching the sound). It keeps measuring, so it follows any computer. A line in the log says what it measured and how far the picture is held back.
+- The stream only jumps to the audience screen's video for a gap of more than 5 s (it was 1.5 s). Starting, pausing and seeking a video still line the stream up at once.
+
+**Checked here.** The user's original video streamed through the real app into a local receiver, then analysed with the same frame and sound matching against the original:
+- With 1 s of extra sound delay (a test-only switch that does in the page what the user's PC does): 0.94-1.05 s ahead before the correction, **0.03-0.08 s** after it (corrected about 30 s into the song). The app's own measurement agreed with the analysis within about 50 ms.
+- Without extra delay: −0.03 to +0.06 s, and no correction made.
+- No sound gaps while the song played; the only gaps were in the first 8 s, while the video loaded and started.
+- Unit tests for the matching, the report checks and the hold-back rule; type check, build and e2e pass.
+
+**Not proven / still open.** The correction was proven with an artificial 1 s delay here, not on the user's PC. It needs a video with sound in the stream mix (a muted or silent video has nothing to measure, and its picture is not held back). The first measurement takes about 15-30 s from the start of a video, and the hold-back is not kept after LeurCast closes. A microphone loud over the video lowers the match; below 50% a measurement is not used. Only the stream's own drawing process (the default) measures; the in-process fallback does not. After a gap larger than 5 s the stream still jumps to the audience screen.
+
 ## Round 130: the stream keeps normal speed on a busy computer; clickers and the phone work over dialogs and search boxes
 
 **What the user sent.** LeurCast's own recording of a stream (`LeurCast-2026-12-20-0836.mkv`) and YouTube's copy of it, no log. Stutters, slow video, dropped frames and jumps of several seconds; and clicker / phone Next and Previous stopped working with a menu, dialog or pop-up open or with the cursor in a search box.

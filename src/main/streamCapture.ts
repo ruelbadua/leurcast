@@ -82,6 +82,10 @@ export function startOffscreenCapture(url: string, width: number, height: number
   return {
     web: (c) => { if (c.type !== 'mute' && !win.isDestroyed()) void controlWeb([win], c).catch(() => undefined) },
     stop: () => { if (timer) clearTimeout(timer); timer = null; pending = null; if (!win.isDestroyed()) win.destroy() },
-    refresh: () => { if (!win.isDestroyed()) wc.invalidate() }
+    refresh: () => { if (!win.isDestroyed()) wc.invalidate() },
+    holdBack: (sec: number) => {
+      const x = Math.max(0, Math.min(2.5, Number(sec) || 0))
+      if (!win.isDestroyed()) void wc.executeJavaScript(`window.__lcHoldBack&&window.__lcHoldBack(${x.toFixed(3)})`).catch(() => undefined)
+    }
   }
 }

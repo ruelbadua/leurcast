@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'The stream\'s picture and sound are lined up by measuring them',
+    items: [
+      'Checked against your original video: in the stream the picture was about a second ahead of its sound (and 0.4 s before the last update). LeurCast guessed how long the sound takes to reach the stream; on your PC it takes about a second longer than that guess. Now it measures it while you stream: it compares the sound that really went out with the video file\'s own sound, and holds the stream\'s picture back by exactly the difference. It keeps checking, so it fits any computer. In our test it went from 1 s ahead to within 0.03-0.08 s.',
+      'The stream no longer jumps back and repeats a few seconds of the song when the audience screen\'s video falls a little behind on a busy computer. Starting, pausing and moving a video still line the stream up at once.'
+    ]
+  },
+  {
     title: 'Smooth video and sound in the stream on a busy computer; clickers with dialogs and search boxes',
     items: [
       'Your recording and YouTube showed the same faults, so they came from LeurCast, not from YouTube: on a busy computer the stream\'s video slowed to about two thirds of its speed, its sound had short silences about every second, and every 10 seconds it jumped ahead. The cause: the stream\'s sound was made in tiny pieces that a busy computer could not always serve in time, and every late piece slowed the clock the video plays by. The pieces are now ten times longer, and under the same load the video and its sound kept normal speed with no silences.',

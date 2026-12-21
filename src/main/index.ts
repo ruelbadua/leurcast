@@ -206,7 +206,7 @@ app.whenReady().then(async () => {
   else log('warn', `Key store: ${osStoreName()} does not protect saved keys, so stream and API keys are kept until LeurCast closes`)
   const pexels = new PexelsService(pexelsKey, join(app.getPath('temp'), 'shepherd-pexels'))
   // One hidden window draws the output for the stream and the recorder when they want the same size.
-  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => log('info', t)))
+  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ')) log('info', t) }))
   let streamAwake: number | null = null
   // Round 52 (Studio): a backup recording that follows the stream. `backupOurs` marks a recording the stream started.
   let streamWasActive = false
@@ -246,6 +246,30 @@ app.whenReady().then(async () => {
       if (now !== streamWasActive) { const was = streamWasActive; streamWasActive = now; backup?.(was, now) }
     },
     log: (level, message) => log(level, message),
+    // Round 131: a few seconds of a video's sound (8 kHz mono float), decoded from the same file the stream page plays, so the
+    // stream's lip sync is measured against the video itself (shared/avSync.ts). Never more than 12 s, and given up after 8 s.
+    mediaAudio: (id, startSec, durSec) => new Promise<Float32Array | null>((done) => {
+      const a = mediaRepo.getAsset(db, id)
+      const ff = findFfmpeg(settings.get('stream').ffmpegPath)
+      if (!a || a.deleted || a.type !== 'video' || !ff) { done(null); return }
+      const args = ['-hide_banner', '-v', 'error', '-ss', Math.max(0, startSec).toFixed(3), '-t', Math.min(12, Math.max(1, durSec)).toFixed(3), '-i', assetPath(dirs, a.fileName), '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', 'pipe:1']
+      const parts: Buffer[] = []
+      let size = 0
+      try {
+        const c = spawn(ff, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+        const t = setTimeout(() => { try { c.kill() } catch { /* gone */ } }, 8000)
+        c.stdout.on('data', (b: Buffer) => { if (size < 8000 * 4 * 13) { parts.push(b); size += b.length } })
+        c.on('error', () => { clearTimeout(t); done(null) })
+        c.on('close', (code) => {
+          clearTimeout(t)
+          if (code !== 0 || size < 4) { done(null); return }
+          const all = Buffer.concat(parts)
+          const f = new Float32Array(Math.floor(all.length / 4))
+          for (let i = 0; i < f.length; i++) f[i] = all.readFloatLE(i * 4)
+          done(f)
+        })
+      } catch { done(null) }
+    }),
     // The IPv4 address when the name has one (classic RTMP connects to it: half-working IPv6 resets connections on many home
     // networks); otherwise whatever the system finds. Fails when the name cannot be looked up at all.
     lookup: (host) => dnsPromises.lookup(host, { family: 4 }).then((r) => r.address, () => dnsPromises.lookup(host).then(() => undefined))

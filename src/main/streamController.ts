@@ -4,6 +4,7 @@ import {
 } from '@shared/stream'
 import { createServer, type Server, type Socket } from 'node:net'
 import { PcmPump } from '@shared/appAudio'
+import { SoundHistory, SYNC_RATE, findInFile, pictureAt, HoldBack, type PictureReport } from '@shared/avSync'
 import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
 import { TsRelay, type RelaySink } from '@shared/tsRelay'
 import type { WebControlCommand } from '@shared/webControl'
@@ -28,12 +29,14 @@ export interface CaptureHandle {
   timeline?(originMs: number): void
   /** Round 97: a control of the live web page (next slide, scroll…) for the stream's own copy of it. */
   web?(c: WebControlCommand): void
+  /** Round 131: how far (seconds) the stream page holds the picture of a video with sound behind that sound (measured lip sync). */
+  holdBack?(sec: number): void
 }
 /**
  * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
  * `frames` the pictures painted and the pictures offered to the encoder so far; `gone` that the process ended or could not start.
  */
-export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void }
+export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void; /** Round 131: what the stream page's video picture showed when (lip-sync measurement). */ picture?(r: PictureReport): void }
 /** Round 90: how long the drawing process may take to be ready before LeurCast draws the stream itself, as before. */
 export const DIRECT_READY_MS = 15_000
 
@@ -63,6 +66,11 @@ export interface StreamDeps {
   schedule?: (fn: () => void, ms: number) => unknown // returns a handle that cancel understands
   cancel?: (handle: unknown) => void
   log?: (level: 'info' | 'warn' | 'error', message: string) => void
+  /**
+   * Round 131: the sound of media asset `id` from `startSec` for `durSec`, as 8 kHz mono float samples (decoded with ffmpeg), for
+   * measuring the stream's lip sync. Without it the picture is lined up by the fixed estimate only.
+   */
+  mediaAudio?: (id: number, startSec: number, durSec: number) => Promise<Float32Array | null>
   pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
   /** Looks up a host name before a sender connects; rejects when it cannot be found (the internet or DNS is down for a moment). */
   /** Resolves `host` (rejects when it cannot be found). The IPv4 address, when there is one, lets classic RTMP avoid IPv6. */
@@ -345,6 +353,7 @@ export class StreamController {
       ready: (input) => { if (this.capture === handle && !done) { this.videoInput = input; once() } },
       frames: (painted, offered) => { if (this.capture === handle) { this.framesIn = painted; this.directOffered = offered } },
       audio: wantSound ? (a) => { if (this.capture === handle) this.pageSound(a) } : undefined,
+      picture: wantSound ? (r) => { if (this.capture === handle) this.onPicture(r) } : undefined,
       gone: (why) => { if (this.capture === handle) fallBack(why) }
     })
     this.capture = handle
@@ -384,11 +393,13 @@ export class StreamController {
     // "RangeError: Array buffer allocation failed" at the start of a stream.
     this.pump = new PcmPump()
     this.relined = 0
+    this.pictures = []
     this.pageDelayMs = WORKLET_SOUND_DELAY_MS
     const server = createServer((sock) => {
       this.audioSocket?.destroy()
       this.audioSocket = sock
       this.pump = new PcmPump()
+      this.history = new SoundHistory()
       this.lagMs = -1; this.sharedOrigin = NaN; this.sharedAt = 0
       sock.on('error', () => { /* the encoder closed it */ })
       sock.on('close', () => { if (this.audioSocket === sock) this.audioSocket = null })
@@ -401,8 +412,10 @@ export class StreamController {
         const sock = this.audioSocket
         // The pump's clock starts when the encoder connects (Round 123: it is not asked for anything before).
         if (!sock || sock.destroyed) return
+        const frame0 = this.pump.sentFrames
         const pcm = this.pump.pull()
         if (pcm.length && sock.writableLength < 2_000_000) sock.write(pcm)
+        if (pcm.length && this.d.mediaAudio) this.history.push(pcm.byteOffset % 4 === 0 ? new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4) : new Float32Array(new Uint8Array(pcm).buffer), frame0)
         this.shareTimeline()
       }, 20)
       then()
@@ -434,6 +447,49 @@ export class StreamController {
   private pageSound(a: Float32Array): void {
     this.pageDelayMs = a.length === WORKLET_PIECE * 2 ? WORKLET_SOUND_DELAY_MS : PAGE_SOUND_DELAY_MS
     this.pump.push(a)
+  }
+
+  // ---------- Round 131: measured lip sync (see shared/avSync.ts)
+  private history = new SoundHistory()
+  private pictures: PictureReport[] = []
+  private hold = new HoldBack()
+  private measuring = false
+  private measuredAt = 0
+  private syncLogged = 0
+  private onPicture(r: PictureReport): void {
+    this.pictures = [...this.pictures.filter((x) => r.w - x.w < 12_000), r]
+    // A held-back picture already in place is told to a new page (the page starts at 0 after it was loaded again).
+    if (this.pictures.length === 1 && this.hold.sec > 0) this.capture?.holdBack?.(this.hold.sec)
+    const t = this.now()
+    if (this.measuring || !this.d.mediaAudio || t - this.measuredAt < 4000 || Number.isNaN(this.sharedOrigin)) return
+    const start = this.pump.startedAt
+    if (start < 0) return
+    // The sound that went out between 3.5 and 0.5 s ago, and which moment of the video the picture showed for it: the picture
+    // stamped with the same time in the stream was drawn (start - sharedOrigin) earlier than that sound went out.
+    const n = 3 * SYNC_RATE
+    const from = this.history.written - n - Math.round(0.5 * SYNC_RATE)
+    const seg = this.history.slice(from, n)
+    if (!seg) return
+    const segWall = start + (from / SYNC_RATE) * 1000
+    const shift = start - this.sharedOrigin
+    const pic = pictureAt(this.pictures, segWall - shift)
+    if (pic === null || pic < 0) return
+    this.measuring = true; this.measuredAt = t
+    const refStart = Math.max(0, pic - 3)
+    void this.d.mediaAudio(r.id, refStart, 9).then((ref) => {
+      if (!ref) return
+      const hit = findInFile(ref, refStart, seg)
+      if (!hit || hit.score < 0.5) return
+      const lead = pic - hit.mediaSec
+      const next = this.hold.add(lead)
+      if (next !== null) {
+        this.capture?.holdBack?.(next)
+        if (t - this.syncLogged > 20_000 || Math.abs(lead) > 0.1) {
+          this.syncLogged = t
+          this.d.log?.('info', `Stream lip sync: the video's picture was ${Math.abs(Math.round(lead * 1000))} ms ${lead >= 0 ? 'ahead of' : 'behind'} its sound (matched against the video file, ${Math.round(hit.score * 100)}% alike); the stream's picture is now held back ${Math.round(next * 1000)} ms`)
+        }
+      }
+    }).catch(() => undefined).finally(() => { this.measuring = false })
   }
 
   private lagMs = -1

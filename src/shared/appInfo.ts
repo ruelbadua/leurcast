@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'The stream\'s video sound now comes from LeurCast itself',
+    items: [
+      'Your recording showed the video\'s picture 1.7 s ahead of its sound, and 3 s after a short silence at 2:56. The picture was on time; the sound got held up inside the browser on your PC, by a different amount after every hiccup, so the last update\'s correction never caught it. Now LeurCast reads the video\'s sound straight from the file and puts it into the stream at exactly the moment the picture shows, using one clock for both. A busy computer can no longer push them apart.',
+      'Music, the camera\'s sound and the microphone are unchanged. The log says every 30 s how closely the picture kept to its sound.'
+    ]
+  },
+  {
     title: 'The stream\'s picture and sound are lined up by measuring them',
     items: [
       'Checked against your original video: in the stream the picture was about a second ahead of its sound (and 0.4 s before the last update). LeurCast guessed how long the sound takes to reach the stream; on your PC it takes about a second longer than that guess. Now it measures it while you stream: it compares the sound that really went out with the video file\'s own sound, and holds the stream\'s picture back by exactly the difference. It keeps checking, so it fits any computer. In our test it went from 1 s ahead to within 0.03-0.08 s.',

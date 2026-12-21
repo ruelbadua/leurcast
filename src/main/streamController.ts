@@ -4,7 +4,9 @@ import {
 } from '@shared/stream'
 import { createServer, type Server, type Socket } from 'node:net'
 import { PcmPump } from '@shared/appAudio'
-import { SoundHistory, SYNC_RATE, findInFile, pictureAt, HoldBack, type PictureReport } from '@shared/avSync'
+import type { PictureReport } from '@shared/avSync'
+import { RoomFollower, clockAt, VS_RATE, type RoomVideo, type VideoClock } from '@shared/videoClock'
+import { VideoSoundTrack } from './videoSound'
 import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
 import { TsRelay, type RelaySink } from '@shared/tsRelay'
 import type { WebControlCommand } from '@shared/webControl'
@@ -29,14 +31,14 @@ export interface CaptureHandle {
   timeline?(originMs: number): void
   /** Round 97: a control of the live web page (next slide, scroll…) for the stream's own copy of it. */
   web?(c: WebControlCommand): void
-  /** Round 131: how far (seconds) the stream page holds the picture of a video with sound behind that sound (measured lip sync). */
-  holdBack?(sec: number): void
+  /** Round 132: the clock the stream page's video picture follows (the same one the video's sound is made by), or null. */
+  videoClock?(c: VideoClock | null): void
 }
 /**
  * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
  * `frames` the pictures painted and the pictures offered to the encoder so far; `gone` that the process ended or could not start.
  */
-export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void; /** Round 131: what the stream page's video picture showed when (lip-sync measurement). */ picture?(r: PictureReport): void }
+export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void; /** Round 131: what the stream page's video picture showed when (round 132: checks the picture keeps to its clock). */ picture?(r: PictureReport): void }
 /** Round 90: how long the drawing process may take to be ready before LeurCast draws the stream itself, as before. */
 export const DIRECT_READY_MS = 15_000
 
@@ -67,10 +69,12 @@ export interface StreamDeps {
   cancel?: (handle: unknown) => void
   log?: (level: 'info' | 'warn' | 'error', message: string) => void
   /**
-   * Round 131: the sound of media asset `id` from `startSec` for `durSec`, as 8 kHz mono float samples (decoded with ffmpeg), for
-   * measuring the stream's lip sync. Without it the picture is lined up by the fixed estimate only.
+   * Round 132: the video file of media asset `id` (its sound is decoded for the stream), or null. Without it the stream page gives
+   * the video's sound, as before.
    */
-  mediaAudio?: (id: number, startSec: number, durSec: number) => Promise<Float32Array | null>
+  videoFile?: (id: number) => string | null
+  /** Round 132: the stream mixer's level for video sound (a multiplier, 0 when muted). */
+  videoGain?: () => number
   pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
   /** Looks up a host name before a sender connects; rejects when it cannot be found (the internet or DNS is down for a moment). */
   /** Resolves `host` (rejects when it cannot be found). The IPv4 address, when there is one, lets classic RTMP avoid IPv6. */
@@ -393,13 +397,12 @@ export class StreamController {
     // "RangeError: Array buffer allocation failed" at the start of a stream.
     this.pump = new PcmPump()
     this.relined = 0
-    this.pictures = []
+    this.followErr = []
     this.pageDelayMs = WORKLET_SOUND_DELAY_MS
     const server = createServer((sock) => {
       this.audioSocket?.destroy()
       this.audioSocket = sock
       this.pump = new PcmPump()
-      this.history = new SoundHistory()
       this.lagMs = -1; this.sharedOrigin = NaN; this.sharedAt = 0
       sock.on('error', () => { /* the encoder closed it */ })
       sock.on('close', () => { if (this.audioSocket === sock) this.audioSocket = null })
@@ -412,11 +415,11 @@ export class StreamController {
         const sock = this.audioSocket
         // The pump's clock starts when the encoder connects (Round 123: it is not asked for anything before).
         if (!sock || sock.destroyed) return
-        const frame0 = this.pump.sentFrames
-        const pcm = this.pump.pull()
+        let pcm = this.pump.pull()
+        if (pcm.length) pcm = this.addVideoSound(pcm)
         if (pcm.length && sock.writableLength < 2_000_000) sock.write(pcm)
-        if (pcm.length && this.d.mediaAudio) this.history.push(pcm.byteOffset % 4 === 0 ? new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4) : new Float32Array(new Uint8Array(pcm).buffer), frame0)
         this.shareTimeline()
+        this.tellClockNow()
       }, 20)
       then()
     })
@@ -449,47 +452,108 @@ export class StreamController {
     this.pump.push(a)
   }
 
-  // ---------- Round 131: measured lip sync (see shared/avSync.ts)
-  private history = new SoundHistory()
-  private pictures: PictureReport[] = []
-  private hold = new HoldBack()
-  private measuring = false
-  private measuredAt = 0
-  private syncLogged = 0
-  private onPicture(r: PictureReport): void {
-    this.pictures = [...this.pictures.filter((x) => r.w - x.w < 12_000), r]
-    // A held-back picture already in place is told to a new page (the page starts at 0 after it was loaded again).
-    if (this.pictures.length === 1 && this.hold.sec > 0) this.capture?.holdBack?.(this.hold.sec)
+  // ---------- Round 132: the video's sound, made here by the stream's own video clock (see shared/videoClock.ts)
+  private follower = new RoomFollower()
+  private vclock: VideoClock | null = null
+  private prevClock: VideoClock | null = null // the clock before the last change, for sound still due from before it
+  private track: VideoSoundTrack | null = null
+  private trackFailedLogged = ''
+  private clockToldAt = 0
+  private followErr: number[] = []
+  private followLoggedAt = 0
+
+  /** True when LeurCast makes the video's sound itself (the stream page then leaves it out; see network.ts internalOutputUrl). */
+  get makesVideoSound(): boolean { return !!this.d.videoFile && !!this.d.appAudio }
+  /** Only the stream's own drawing process leaves the video's sound out of its page; drawn here (the fallback), the page gives it. */
+  private get videoSoundHere(): boolean { return this.makesVideoSound && this.direct && !this.directFailed }
+
+  /**
+   * The room's video (several times a second, from the audience screen's reports), and its length in seconds (0 unknown).
+   * Starts, stops or moves the stream's video clock.
+   */
+  roomVideo(m: RoomVideo | null, durSec: number): void {
+    if (!this.makesVideoSound) return
+    const had = this.follower.clock
+    const c = this.follower.update(m, durSec, this.now())
+    if (c) this.setClock(c)
+    else if (had && !this.follower.clock) this.setClock(null)
+  }
+
+  private setClock(c: VideoClock | null): void {
+    this.prevClock = this.vclock
+    this.vclock = c
+    if (!c || c.id !== this.track?.id) {
+      this.track?.stop(); this.track = null
+      if (c) this.openTrack(c.id)
+    }
+    this.followErr = []
+    this.capture?.videoClock?.(c); this.clockToldAt = this.now()
+  }
+
+  private openTrack(id: number): void {
+    const file = this.d.videoFile?.(id)
+    if (file && this.ffmpeg && isActive(this.status)) this.track = new VideoSoundTrack(this.ffmpeg, file, id)
+  }
+
+  /** The clock is told again every 2 s, so a stream page that (re)loaded meanwhile has it too. */
+  private tellClockNow(): void {
     const t = this.now()
-    if (this.measuring || !this.d.mediaAudio || t - this.measuredAt < 4000 || Number.isNaN(this.sharedOrigin)) return
-    const start = this.pump.startedAt
-    if (start < 0) return
-    // The sound that went out between 3.5 and 0.5 s ago, and which moment of the video the picture showed for it: the picture
-    // stamped with the same time in the stream was drawn (start - sharedOrigin) earlier than that sound went out.
-    const n = 3 * SYNC_RATE
-    const from = this.history.written - n - Math.round(0.5 * SYNC_RATE)
-    const seg = this.history.slice(from, n)
-    if (!seg) return
-    const segWall = start + (from / SYNC_RATE) * 1000
-    const shift = start - this.sharedOrigin
-    const pic = pictureAt(this.pictures, segWall - shift)
-    if (pic === null || pic < 0) return
-    this.measuring = true; this.measuredAt = t
-    const refStart = Math.max(0, pic - 3)
-    void this.d.mediaAudio(r.id, refStart, 9).then((ref) => {
-      if (!ref) return
-      const hit = findInFile(ref, refStart, seg)
-      if (!hit || hit.score < 0.5) return
-      const lead = pic - hit.mediaSec
-      const next = this.hold.add(lead)
-      if (next !== null) {
-        this.capture?.holdBack?.(next)
-        if (t - this.syncLogged > 20_000 || Math.abs(lead) > 0.1) {
-          this.syncLogged = t
-          this.d.log?.('info', `Stream lip sync: the video's picture was ${Math.abs(Math.round(lead * 1000))} ms ${lead >= 0 ? 'ahead of' : 'behind'} its sound (matched against the video file, ${Math.round(hit.score * 100)}% alike); the stream's picture is now held back ${Math.round(next * 1000)} ms`)
-        }
-      }
-    }).catch(() => undefined).finally(() => { this.measuring = false })
+    if (t - this.clockToldAt < 2000 || !this.makesVideoSound) return
+    this.clockToldAt = t
+    this.capture?.videoClock?.(this.vclock)
+  }
+
+  /**
+   * Adds the video's sound to a piece of the stream's sound. Stream sample f goes out with the picture the page drew at
+   * sharedOrigin + f / 48 kHz (shareTimeline), so it carries the video's moment at that same wall-clock time, by the clock the
+   * page's picture follows.
+   */
+  private trackTriedAt = 0
+  private addVideoSound(pcm: Buffer): Buffer {
+    if (!this.track && this.vclock && this.now() - this.trackTriedAt > 1000) { this.trackTriedAt = this.now(); this.openTrack(this.vclock.id) }
+    const tr = this.track
+    const origin = this.sharedOrigin
+    if (!tr || Number.isNaN(origin) || !this.videoSoundHere) return pcm
+    const n = pcm.length / 8
+    const f0 = this.pump.sentFrames - n
+    const cur = this.vclock, prev = this.prevClock
+    const posAt = (i: number): number | null => {
+      const w = origin + ((f0 + i) * 1000) / VS_RATE
+      const c = cur && w >= cur.w ? cur : prev && prev.id === cur?.id && w < (cur?.w ?? 0) ? prev : cur
+      if (!c || c.id !== tr.id || !c.on) return null
+      return clockAt(c, w)
+    }
+    const first = posAt(0)
+    if (first !== null) tr.prepare(first)
+    const out = new Float32Array(n * 2)
+    for (let i = 0; i < out.length; i++) out[i] = pcm.readFloatLE(i * 4)
+    const g = this.d.videoGain ? this.d.videoGain() : 1
+    tr.reader.read(out, n, posAt, g)
+    const res = Buffer.alloc(pcm.length)
+    for (let i = 0; i < out.length; i++) { const v = out[i]; res.writeFloatLE(v > 1 ? 1 : v < -1 ? -1 : v, i * 4) }
+    if (tr.failed && this.trackFailedLogged !== tr.file) {
+      this.trackFailedLogged = tr.file
+      this.d.log?.('warn', `Stream: the video's sound could not be read from its file (${tr.failed})`)
+    }
+    return res
+  }
+
+  /** What the stream page's picture showed when: how far it is from its clock, logged every 30 s while a video plays. */
+  private onPicture(r: PictureReport): void {
+    const c = this.vclock
+    if (!c || c.id !== r.id || !c.on || r.w < c.w + 1500) return
+    let d = clockAt(c, r.w) - r.p
+    if (c.loop && c.dur > 0) { if (d > c.dur / 2) d -= c.dur; else if (d < -c.dur / 2) d += c.dur }
+    if (Math.abs(d) > 30) return
+    this.followErr.push(d)
+    const t = this.now()
+    if (this.followErr.length >= 8 && t - this.followLoggedAt > 30_000) {
+      this.followLoggedAt = t
+      const s = [...this.followErr].sort((a, b) => a - b), mid = s[s.length >> 1]
+      const tr = this.track
+      this.d.log?.('info', `Stream lip sync: the video's sound is made by LeurCast from the file on the stream's clock; the stream page's picture kept within ${Math.round(Math.abs(mid) * 1000)} ms of it (${mid >= 0 ? 'behind' : 'ahead'}, middle of ${s.length} checks)${tr ? `; sound decoder started ${tr.starts}×, waited for it ${Math.round((tr.reader.starved / VS_RATE) * 1000)} ms` : ''}`)
+      this.followErr = []
+    }
   }
 
   private lagMs = -1
@@ -1006,7 +1070,7 @@ export class StreamController {
   private soundDiag(): string {
     if (this.audioPort == null) return ''
     const p = this.pump.stats()
-    return ` LeurCast sound: waiting ${p.lowMs}–${p.highMs} ms, speed ${(p.speed * 100).toFixed(2)}%, ran dry ${p.underruns}, dropped ${p.drops}; picture lined up again ${this.relined} times.`
+    return ` LeurCast sound: waiting ${p.lowMs}–${p.highMs} ms, speed ${(p.speed * 100).toFixed(2)}%, ran dry ${p.underruns}, dropped ${p.drops}; picture lined up again ${this.relined} times.${this.track ? ` Video sound made here: decoder started ${this.track.starts}×, waited for it ${Math.round((this.track.reader.starved / VS_RATE) * 1000)} ms.` : ''}`
   }
   /**
    * Round 93: "Encoding overloaded", as OBS calls it. When software x264 keeps encoding fewer frames than real time needs, the
@@ -1049,6 +1113,7 @@ export class StreamController {
 
   private teardown(): void {
     this.cancelTimer(this.mixTimer); this.mixTimer = null
+    this.track?.stop(); this.track = null
     this.meter.reset()
     if (this.status.level !== undefined) { this.status = { ...this.status, level: undefined, silentSec: undefined }; this.d.emit(this.status) }
     this.cancelTimer(this.firstFrameTimer); this.firstFrameTimer = null

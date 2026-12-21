@@ -705,6 +705,27 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 132: the stream's video sound is made by LeurCast, not the browser; picture and sound share one clock
+
+**What the user sent.** A new recording made with round 131 and its log: "same issue as before or became worse".
+
+**Measured against the original video.** The picture was **1.7-1.9 s ahead** of the sound from the start. At 2:56 in the song there was a **1.1 s silence** after which the sound went on from where it stopped, so from there the picture was **3.0 s ahead**. Small silences (0.1 s) added to it on the way. The picture itself kept perfect time with the clock all along: only the video's sound arriving through the stream page fell behind, and by more after every hiccup. The log has no "Stream lip sync" line: round 131's measurement never ran on that PC (the page's frame times were compared with LeurCast's clock using a different clock, performance.timeOrigin, which on Windows can be far from Date.now), so nothing was corrected. "ran dry 0-5, dropped 0": LeurCast's own sound pump kept perfect time; the delay is before it, in Chromium's player → Web Audio → audio thread path on that PC.
+
+**Fixed: the browser no longer gives the stream a video's sound** (shared/videoClock.ts, main/videoSound.ts).
+- One clock for the room's video: which moment of the video belongs to which moment of the wall clock. It starts again at a new video, play, pause, seek or loop change; it follows the audience screen closely in the first 3 s (while that video finds its feet), afterwards only for a drift over 5 s.
+- LeurCast decodes the video file's sound with ffmpeg (48 kHz stereo, decoding up to 20 s ahead, started again only after a jump) and makes every stream sample from the clock at that sample's own place on the stream's timeline, at the stream mixer's video level. Sound is made when it is due, so it cannot fall behind, and a hiccup of the computer cannot shift it.
+- The stream page plays no video sound in the stream's own drawing process (`vsnd=1`) and its muted picture follows the same clock (a little faster or slower for small differences, one jump for more than 0.75 s). A slow picture catches up with the clock; the sound never waits for it.
+- Every 30 s while a video plays, the log says how close the page's picture kept to the clock and whether the sound decoder ever had to be waited for ("Stream lip sync: …").
+- Page frame times are now taken in Date.now() time (round 131 used performance.timeOrigin).
+- Background music, the camera's sound and the microphone go the way they did. When LeurCast has to draw the stream itself (the fallback) and for a recording without a stream, the page still gives the video's sound as before.
+
+**Checked here.** The user's original video streamed through the real app into a local receiver and analysed frame by frame and by sound against the original:
+- Normal load: picture **0.001-0.030 s** from its sound over the song; the app's own log: picture within 11-25 ms of the clock; sound gaps only in the first 7 s (the video starting).
+- With the computer overloaded (8 busy processes on 4 cores for 40 s, software encoder) during the song: the sound stayed exact the whole time; the picture stuttered and was 0.3-1.4 s off while the overload lasted, and 0.02 s again after it. The software encoder could not keep up, LeurCast switched it to a faster setting and restarted it, which left a 3.5 s hole in the stream (picture and sound alike; on the user's PC the graphics-card encoder is used).
+- Unit tests for the clock, the room following, the reader (exact reading, small changes evened out, fades instead of clicks, silence) and the page; type check, build and e2e pass.
+
+**Not proven / still open.** Not run on the user's Windows PC. If the video file cannot be read by ffmpeg the stream has no video sound (the log says so once). A seek or a new video starts its sound up to about 0.1-0.3 s late (ffmpeg starting). Round 131's measurement (avSync) is no longer used by the stream; the page's old sound player remains only for the fallback drawing.
+
 ## Round 131: lip sync measured against the video itself; no more jumps to follow the audience screen
 
 **What the user sent.** The original music video (the reference), LeurCast's recording of the stream and the log (YouTube's copy is the same as the recording, as measured in round 130). Playback was much smoother; the picture was about a second ahead of the sound, and at 2:55-2:57 picture and sound cut out and repeated.

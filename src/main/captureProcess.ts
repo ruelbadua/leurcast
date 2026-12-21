@@ -77,11 +77,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
     stop,
     refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
     web: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('W', Buffer.from(JSON.stringify(c), 'utf8'))) },
-    holdBack: (sec: number) => {
-      if (!ctl || ctl.destroyed || !Number.isFinite(sec)) return
-      const b = Buffer.alloc(8); b.writeDoubleLE(sec, 0)
-      ctl.write(message('V', b))
-    },
+    videoClock: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('K', Buffer.from(JSON.stringify(c), 'utf8'))) },
     timeline: (originMs: number) => {
       if (!ctl || ctl.destroyed) return
       const b = Buffer.alloc(8); b.writeDoubleLE(originMs, 0)

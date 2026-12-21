@@ -7,7 +7,7 @@ import { closeDb, openDb } from './db'
 import { SettingsStore } from './settings'
 import { LiveEngine } from './liveEngine'
 import { hiddenFromAudience } from '@shared/overlays'
-import type { OverlayState } from '@shared/types'
+import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
 import { registerServiceTools, trackSession } from './serviceTools'
@@ -54,7 +54,8 @@ import { lanAddresses } from './network'
 import { installPermissionHandlers } from './permissions'
 import { withLayout, withSource, type CameraLayout, type CameraTarget } from '@shared/camera'
 import { startOffscreenCapture } from './streamCapture'
-import { mixOf } from '@shared/streamMix'
+import { gainOf, mixOf } from '@shared/streamMix'
+import { browserMediaOf } from '@shared/browserOutput'
 import { findFfmpeg } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
 import * as mediaRepo from './mediaRepo'
@@ -157,7 +158,8 @@ app.whenReady().then(async () => {
   const license = new LicenseManager((s) => { windows.sendOperator('license:state', s); licenseChanged() })
   const licenseTimer = setInterval(() => license.refresh(), 60 * 60 * 1000)
   licenseTimer.unref?.()
-  const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s) })
+  let roomVideo = (_s: MediaState): void => {} // Round 132: set once the stream controller exists
+  const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s); roomVideo(s) })
   windows.onAudienceCrash = () => media.markCrash()
   let feed: StageFeed = EMPTY_FEED
   let network!: NetworkManager // created below; the pieces that need each other are connected through these closures
@@ -234,7 +236,7 @@ app.whenReady().then(async () => {
     }),
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
     // CUEDECK_STREAM_IN_PROCESS=1 draws the stream inside LeurCast as before round 90 (for comparison and support).
-    startDirectCapture: process.env.CUEDECK_STREAM_IN_PROCESS === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(), w, h, fps, sound, ev, (m) => log('info', m)),
+    startDirectCapture: process.env.CUEDECK_STREAM_IN_PROCESS === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => log('info', m)),
     appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)
@@ -246,30 +248,12 @@ app.whenReady().then(async () => {
       if (now !== streamWasActive) { const was = streamWasActive; streamWasActive = now; backup?.(was, now) }
     },
     log: (level, message) => log(level, message),
-    // Round 131: a few seconds of a video's sound (8 kHz mono float), decoded from the same file the stream page plays, so the
-    // stream's lip sync is measured against the video itself (shared/avSync.ts). Never more than 12 s, and given up after 8 s.
-    mediaAudio: (id, startSec, durSec) => new Promise<Float32Array | null>((done) => {
+    // Round 132: the stream's video sound is decoded by LeurCast from the video file (shared/videoClock.ts, main/videoSound.ts).
+    videoFile: (id) => {
       const a = mediaRepo.getAsset(db, id)
-      const ff = findFfmpeg(settings.get('stream').ffmpegPath)
-      if (!a || a.deleted || a.type !== 'video' || !ff) { done(null); return }
-      const args = ['-hide_banner', '-v', 'error', '-ss', Math.max(0, startSec).toFixed(3), '-t', Math.min(12, Math.max(1, durSec)).toFixed(3), '-i', assetPath(dirs, a.fileName), '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', 'pipe:1']
-      const parts: Buffer[] = []
-      let size = 0
-      try {
-        const c = spawn(ff, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
-        const t = setTimeout(() => { try { c.kill() } catch { /* gone */ } }, 8000)
-        c.stdout.on('data', (b: Buffer) => { if (size < 8000 * 4 * 13) { parts.push(b); size += b.length } })
-        c.on('error', () => { clearTimeout(t); done(null) })
-        c.on('close', (code) => {
-          clearTimeout(t)
-          if (code !== 0 || size < 4) { done(null); return }
-          const all = Buffer.concat(parts)
-          const f = new Float32Array(Math.floor(all.length / 4))
-          for (let i = 0; i < f.length; i++) f[i] = all.readFloatLE(i * 4)
-          done(f)
-        })
-      } catch { done(null) }
-    }),
+      return a && !a.deleted && a.type === 'video' ? assetPath(dirs, a.fileName) : null
+    },
+    videoGain: () => gainOf(mixOf(settings.get('stream')).video),
     // The IPv4 address when the name has one (classic RTMP connects to it: half-working IPv6 resets connections on many home
     // networks); otherwise whatever the system finds. Fails when the name cannot be looked up at all.
     lookup: (host) => dnsPromises.lookup(host, { family: 4 }).then((r) => r.address, () => dnsPromises.lookup(host).then(() => undefined))
@@ -313,6 +297,7 @@ app.whenReady().then(async () => {
 
   const recordFolder = (): string => settings.get('recording').folder || join(app.getPath('videos'), 'LeurCast Recordings')
   // Round 101: the recording carries LeurCast's own sound too (videos, songs with audio), as the stream does.
+  roomVideo = (st) => streamController.roomVideo(browserMediaOf(st), (st.durationMs || 0) / 1000)
   const recordAudio = new AppAudioFeed()
   const recorder = new RecordController({
     settings: () => settings.get('recording'),

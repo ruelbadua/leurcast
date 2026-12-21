@@ -6,6 +6,7 @@ import { MessageReader, message, u16, u32, type CaptureOptions } from '@shared/c
 import { startOffscreenCapture } from './streamCapture'
 import { EMBED_URLS, YOUTUBE_PAGE_URLS, relaxFraming, withEmbedReferer, youtubePlayerFor } from './frameHeaders'
 import { parseWebControl } from '@shared/webControl'
+import { cleanClock } from '@shared/videoClock'
 
 /**
  * Round 90: the helper process that draws the stream (see shared/captureLink.ts). It never touches LeurCast's library: it has its
@@ -122,8 +123,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
       else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
       else if (type === 'r') capture?.refresh?.()
-      // Round 131: how far the page holds a video's picture behind its sound (measured lip sync).
-      else if (type === 'V' && body.length === 8) capture?.holdBack?.(body.readDoubleLE(0))
+      // Round 132: the clock the stream page's video picture follows (the video's sound is made by it in LeurCast).
+      else if (type === 'K') { let c = null; try { c = cleanClock(JSON.parse(body.toString('utf8'))) } catch { c = null } capture?.videoClock?.(c) }
       else if (type === 'W') { let c = null; try { c = parseWebControl(JSON.parse(body.toString('utf8'))) } catch { c = null } if (c) capture?.web?.(c) }
     })
     ctl.on('data', (chunk) => { if (!reader.push(chunk)) quit() })

@@ -268,7 +268,6 @@ var q=new URLSearchParams(location.search), key=q.get('key')||'', tok=q.get('t')
 var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=!!tok, THUMB=phone;
 var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
 var transparent=q.get('bg')==='transparent'||mode==='lyrics';
-var SDELAY=Math.max(0,Math.min(3,(Number(q.get('sdelay'))||0)/1000)); // Round 131: tests only (see network.ts internalOutputUrl)
 var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
 if(transparent)document.body.className='transparent';
 var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
@@ -284,9 +283,34 @@ var fgAud=null, fgAudNode=null, fgVSeekAt=0, fgFollowT=null, fgWaits=0, fgWaitLo
 // longer than the picture to reach the stream. LeurCast measures it by matching the stream's sound against the video file (see
 // shared/avSync.ts) and tells this page (__lcHoldBack); the page reports which moment its picture shows (LCSYNC, every 2 s).
 var fgHold=0, fgK=0, fgRepAt=0, fgShown=null;
+// Round 132: in the stream's own drawing process (vsnd=1) the page plays no video sound at all. LeurCast decodes the video's sound
+// from the file and puts it on the stream's timeline by its video clock (shared/videoClock.ts); this page's muted picture follows
+// the same clock (__lcVideoClock: the video moment p at the time w, moving on or not). On the user's Windows PC the sound through
+// this page's player reached the stream 1.7-3 s after its picture, by an amount that kept changing.
+var VSND=q.get('vsnd')==='1', fgClock=null;
+window.__lcVideoClock=function(c){fgClock=c&&typeof c==='object'?c:null};
+function fgClockPos(c,t){var x=c.on?c.p+(t-c.w)/1000:c.p,d=c.dur>0?c.dur:(fgVid&&isFinite(fgVid.duration)?fgVid.duration:0);if(d>0){if(c.loop)x=((x%d)+d)%d;else x=Math.min(x,d)}return Math.max(0,x)}
+function fgClockNow(){return VSND&&fgClock&&fgClock.id===fgId?fgClockPos(fgClock,Date.now()):null}
+// The picture keeps to the clock (or, until LeurCast has sent one, to the room's video): a little faster or slower for small
+// differences (it is muted, nothing is heard), one jump for more than 0.75 s (at most every 3 s).
+function fgFollowClock(){
+  var v=fgVid;if(!v||v.readyState<1||v.seeking)return;
+  var c=fgClock&&fgClock.id===fgId?fgClock:null,t=Date.now(),tg;
+  if(c){tg=fgClockPos(c,t);if(!c.on){if(v.playbackRate!==1)v.playbackRate=1;if(!v.paused)v.pause();if(Math.abs(v.currentTime-tg)>0.1){try{v.currentTime=tg}catch(e){}}return}}
+  else if(fgLast&&fgLast.playing)tg=fgWant(fgLast);else return;
+  var dur=v.duration,d=v.currentTime-tg;
+  if(v.loop&&isFinite(dur)&&dur>0){if(d>dur/2)d-=dur;else if(d<-dur/2)d+=dur}
+  if(Math.abs(d)>0.75){v.playbackRate=1;if(t-fgVSeekAt>3000){fgVSeekAt=t;fgK++;try{v.currentTime=tg+(d<0?0.15:0)}catch(e){}}}
+  else{var r=Math.abs(d)<0.03?1:Math.max(0.85,Math.min(1.25,1-d*1.5));if(Math.abs(v.playbackRate-r)>0.004)v.playbackRate=r}
+  if(v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){})}
+  else if(c&&v.readyState>=3&&t-fgRepAt>=2000&&fgShown&&fgShown.k===fgK&&t-fgShown.w<500){fgRepAt=t;try{var cq=window.cuedeckCapture;cq&&cq.status&&cq.status('LCSYNC '+JSON.stringify({w:Math.round(fgShown.w),p:fgShown.p,id:fgId,k:fgK}))}catch(e){}}
+  if(fgWaits>=3&&t-fgWaitLog>30000){fgWaitLog=t;try{var cp=window.cuedeckCapture;cp&&cp.status&&cp.status('Stream: this computer could not decode the video picture fast enough ('+fgWaits+' short waits); the sound of the video went on and the picture caught up')}catch(e){}fgWaits=0}
+}
 // Which picture of the video was really put on screen, and when (requestVideoFrameCallback): currentTime runs about 0.1 s ahead
 // of the frame actually drawn, which made the measured lip sync 0.1 s off (measured here).
-function fgWatchFrames(v){if(!v.requestVideoFrameCallback)return;var cb=function(now,md){if(fgVid!==v)return;fgShown={w:performance.timeOrigin+(md.expectedDisplayTime||now),p:md.mediaTime,k:fgK};v.requestVideoFrameCallback(cb)};v.requestVideoFrameCallback(cb)}
+// Round 132: Date.now() less how long ago the frame was due, not performance.timeOrigin + that time: the two clocks can differ by
+// seconds on Windows, and LeurCast compares these times with its own Date.now().
+function fgWatchFrames(v){if(!v.requestVideoFrameCallback)return;var cb=function(now,md){if(fgVid!==v)return;fgShown={w:Date.now()-(performance.now()-(md.expectedDisplayTime||now)),p:md.mediaTime,k:fgK};v.requestVideoFrameCallback(cb)};v.requestVideoFrameCallback(cb)}
 window.__lcHoldBack=function(x){x=Number(x);if(isFinite(x)&&x>=0&&x<=2.5)fgHold=x};
 function fgStopAud(){if(fgAudNode){try{fgAudNode.disconnect()}catch(e){}fgAudNode=null}if(fgAud){try{fgAud.pause();fgAud.removeAttribute('src');fgAud.load()}catch(e){}fgAud=null}}
 function fgFollow(){
@@ -385,7 +409,8 @@ function syncMedia(m){
     fgVid=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);
     fgVid.muted=true;fgVid.playsInline=true;fgId=m.assetId;fgSeek=m.seekToken;fgK++;
     fgVid.src=mediaUrl(m.assetId);
-    if(window.cuedeckCapture&&soundOn()){
+    if(VSND){fgVid.addEventListener('waiting',function(){fgWaits++});fgWatchFrames(fgVid);if(!fgFollowT)fgFollowT=setInterval(fgFollowClock,200)}
+    else if(window.cuedeckCapture&&soundOn()){
       fgAud=document.createElement('audio');fgAud.preload='auto';fgAud.src=mediaUrl(m.assetId);fgAudNode=tapSound(fgAud);
       if(!fgAudNode){fgStopAud()}
       else{fgVid.addEventListener('waiting',function(){fgWaits++});fgWatchFrames(fgVid);if(!fgFollowT)fgFollowT=setInterval(fgFollow,200)}
@@ -393,15 +418,19 @@ function syncMedia(m){
     // Round 123: start where the room's video is NOW (its report plus the time since), not where it was when loading began: the
     // stream's copy used to start a few hundred ms behind and then had to be sped up to catch up (see below).
     var v=fgVid,a=fgAud,lead=a||v;
-    v.addEventListener('loadedmetadata',function(){try{v.currentTime=Math.max(0,fgWant(fgLast)-(fgAud?fgHold:0))}catch(e){}},{once:true});
+    v.addEventListener('loadedmetadata',function(){var cp=fgClockNow();try{v.currentTime=cp!==null?cp:Math.max(0,fgWant(fgLast)-(fgAud?fgHold:0))}catch(e){}},{once:true});
     if(a)a.addEventListener('loadedmetadata',function(){try{a.currentTime=fgWant(fgLast)}catch(e){}},{once:true});
-    if(window.cuedeckCapture)lead.addEventListener('playing',function(){setTimeout(function(){
+    if(window.cuedeckCapture&&!VSND)lead.addEventListener('playing',function(){setTimeout(function(){
       // One quiet correction right after the start (a seek in the first second and a half is not heard as a jump in the song).
       if((fgAud||fgVid)===lead&&fgLast&&fgLast.playing&&!lead.paused&&Math.abs(lead.currentTime-fgWant(fgLast))>0.12){try{lead.currentTime=fgWant(fgLast)}catch(e){}}
     },700)},{once:true});
+  } else if(m.seekToken!==fgSeek&&VSND){fgSeek=m.seekToken;fgK++;var cs=fgClockNow();fgVid.currentTime=cs!==null?cs:m.positionMs/1000
   } else if(m.seekToken!==fgSeek){fgSeek=m.seekToken;fgK++;fgVid.currentTime=Math.max(0,m.positionMs/1000-(fgAud?fgHold:0));if(fgAud)fgAud.currentTime=m.positionMs/1000}
   fgVid.loop=m.loop;if(fgAud)fgAud.loop=m.loop;
-  if(m.playing){
+  if(VSND){
+    // The picture follows LeurCast's clock (fgFollowClock); here only started or stopped with the room.
+    if(m.playing){var pv=fgVid.play();if(pv&&pv.catch)pv.catch(function(){})}else fgVid.pause();
+  } else if(m.playing){
     // Follow the room's video gently, as a video mixer does: a small difference is evened out by playing a touch faster or
     // slower; only a big one (over 4 s) jumps, and at most every 10 s, so a slower computer never gets stuck seeking.
     var lead2=fgAud||fgVid;
@@ -440,7 +469,7 @@ function soundOn(){
       // costs nothing; the sound is taken before it (the worklet) and lip sync was measured unchanged.
       actx=new AudioContext({sampleRate:48000,latencyHint:0.1});amix=actx.createGain();
       // Round 55: the stream mixer. Video sound and background music each pass their own level on the way in.
-      vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;if(SDELAY>0){var sdn=actx.createDelay(3);sdn.delayTime.value=SDELAY;vgain.connect(sdn);sdn.connect(amix)}else vgain.connect(amix);mgain.connect(amix);
+      vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;vgain.connect(amix);mgain.connect(amix);
       cgain=actx.createGain();cgain.gain.value=soundLv.camera;cgain.connect(amix); // Round 56: the camera's own microphone
       // Round 123: the sound is taken on the audio thread itself (an AudioWorklet), 1024 samples (21 ms) at a time, and handed over
       // without waiting for this page's busy main thread. The ScriptProcessor used before ran its code on the main thread (which also

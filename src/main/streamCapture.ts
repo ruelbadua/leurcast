@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { CaptureHandle } from './streamController'
 import { HIDE_CURSOR, controlWeb, pageFrames } from './webControl'
 import { muteScript } from '@shared/webControl'
+import { cleanClock, clockScript } from '@shared/videoClock'
 
 /**
  * Draws the output page in a hidden window and hands every painted frame (raw BGRA) to the encoder.
@@ -83,9 +84,6 @@ export function startOffscreenCapture(url: string, width: number, height: number
     web: (c) => { if (c.type !== 'mute' && !win.isDestroyed()) void controlWeb([win], c).catch(() => undefined) },
     stop: () => { if (timer) clearTimeout(timer); timer = null; pending = null; if (!win.isDestroyed()) win.destroy() },
     refresh: () => { if (!win.isDestroyed()) wc.invalidate() },
-    holdBack: (sec: number) => {
-      const x = Math.max(0, Math.min(2.5, Number(sec) || 0))
-      if (!win.isDestroyed()) void wc.executeJavaScript(`window.__lcHoldBack&&window.__lcHoldBack(${x.toFixed(3)})`).catch(() => undefined)
-    }
+    videoClock: (c) => { if (!win.isDestroyed()) void wc.executeJavaScript(clockScript(cleanClock(c))).catch(() => undefined) }
   }
 }

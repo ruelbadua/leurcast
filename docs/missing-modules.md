@@ -129,6 +129,10 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 132**
+167. ~~Picture 1.7-3 s ahead of the sound after round 131 (the measurement never ran on that PC; a 1.1 s silence at 2:56 pushed the sound further back).~~ Root cause: the video's sound went through the stream page's browser player and Web Audio, which on the user's Windows PC held it back by a changing amount; the picture was on time. Now LeurCast decodes the video's sound from the file with ffmpeg and places every sample by one video clock that the page's muted picture also follows. Checked here: picture 0.001-0.03 s from its sound over the song; with the computer overloaded (8 busy processes on 4 cores, software encoder) the sound stayed exact throughout, the picture stuttered 0.3-1.4 s off while the overload lasted and was back to 0.02 s after it.
+168. Still open: not yet run on the user's PC; a seek or new video starts its stream sound up to about 0.1-0.3 s late; the fallback drawing (in LeurCast's own process) and recording without a stream still take the video's sound from the page; an encoder restart leaves a hole of a few seconds in the stream (both picture and sound; seen here only with the software encoder overloaded).
+
 **Round 131**
 164. ~~Picture about 1 s ahead of the sound in the stream (0.4 s with round 129).~~ Root cause: the sound's time from the page's player to the stream was a fixed guess (20 ms); on the user's Windows PC it is about a second longer. Now measured against the video file while streaming (ffmpeg decodes the file's sound; the stream's sound is matched to it) and the page holds the picture back by it. Proven with an artificial 1 s delay: 1.0 s → 0.03-0.08 s.
 165. ~~Picture and sound cut out and repeated (2:55-2:57).~~ The stream jumped 1.7 s back to the audience screen's video, which had fallen behind; it now follows the room only for gaps over 5 s.

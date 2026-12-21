@@ -330,11 +330,12 @@ export class NetworkManager {
   }
 
   /** Where the stream renderer loads the output page from. */
-  internalOutputUrl(): string {
-    // Round 131, end-to-end tests only (CUEDECK_E2E=1): the stream page delays a video's sound by this much, as the audio path on
-    // some Windows PCs does, so the measured lip sync can be tested on any computer.
-    const d = process.env.CUEDECK_E2E === '1' && /^\d{1,4}$/.test(process.env.CUEDECK_TEST_SOUND_DELAY_MS ?? '') ? `&sdelay=${process.env.CUEDECK_TEST_SOUND_DELAY_MS}` : ''
-    return `http://127.0.0.1:${this.server.status.port}/output?key=${this.d.settings.get('outputKey')}${d}`
+  /**
+   * The page LeurCast's own stream is drawn from. Round 132: `videoSound` false means LeurCast makes the video's sound itself (the
+   * stream's own drawing process): the page then plays no video sound, and its picture follows LeurCast's video clock.
+   */
+  internalOutputUrl(pageVideoSound = true): string {
+    return `http://127.0.0.1:${this.server.status.port}/output?key=${this.d.settings.get('outputKey')}${pageVideoSound ? '' : '&vsnd=1'}`
   }
   get serverRunning(): boolean { return this.server.status.running }
 

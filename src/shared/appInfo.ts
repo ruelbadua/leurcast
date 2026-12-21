@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Program feed for OBS and vMix',
+    items: [
+      'OBS and vMix can now take LeurCast’s whole stream as one source, with its sound: the camera, web pages, videos with their sound in step, motion loops and transitions. Remote › Phone, OBS and vMix › Program feed has the address and the steps (OBS: Media Source; vMix: Stream / SRT input).',
+      'LeurCast draws and encodes it once, the same as its own stream, so nothing is drawn twice. It starts when OBS or vMix connects and stops 20 seconds after the last one leaves; several programs can read it at once.',
+      'Starting LeurCast’s own stream while OBS reads the feed adds the stream to it without a restart, and stopping the stream leaves the feed running.'
+    ]
+  },
+  {
     title: 'OBS and vMix show LeurCast, not CueDeck',
     items: [
       'A Browser source in OBS or an input in vMix that was added while the app was still called CueDeck is renamed to LeurCast the next time LeurCast connects to it, and LeurCast uses that name from now on. A name you chose yourself is left alone.',

@@ -519,6 +519,9 @@ app.whenReady().then(async () => {
       // Round 98: the stream (and OBS/vMix) shows a live picture of the web page on the audience screen itself.
       mirror: (v) => webMirror.watch(v)
     },
+    // Round 137: the program feed for OBS and vMix: LeurCast's own stream (already drawn and encoded), read over HTTP.
+    programFeed: (sink, end) => streamController.feedTap(sink, end),
+    feedReaders: () => streamController.feedReaderCount,
     log: (level, message, e) => log(level, message, e)
   })
   // Round 86: the page's sound button follows a phone's mute (and the phone follows the operator's, through its state).

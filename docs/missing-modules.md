@@ -129,9 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 137**
+177. ~~Program feed for OBS and vMix.~~ `/feed/program.ts`: LeurCast's own encoded stream as live MPEG-TS over HTTP, on demand (feed-only mode when not streaming, 20 s linger), several readers, stream start/stop without a break, slow readers skip video (2 MB / 256 KB / 20 s). Card with addresses and steps in Remote › Phone, OBS and vMix; help topic. Checked with ffmpeg as the reader (two readers, lip sync 23-30 ms, 10-minute run, slow reader); not checked against a real OBS or vMix.
+178. Open: the audience-only page (`/output?view=audience`) and an optional audience feed (Round B), SRT (Round C), and checking the OBS Media Source and vMix Stream input steps on the user's computers (written from memory).
+
 **Round 136**
 175. ~~OBS (and vMix) showed LeurCast as CueDeck.~~ The Browser source / input name saved before the rename stayed "CueDeck"; migration 016 changes the saved name, and LeurCast renames the old source in OBS and the old input in vMix when it connects. Companion module renamed (`leurcast-presenter`, old id kept as a legacy id). Visible internal names renamed; the ones kept for compatibility are listed in the README (Round 136).
-176. Open, waiting for the user's choice: separate outputs for OBS and vMix (program feed with sound, audience-only page, recording). Audit and recommendation in `docs/OBS-VMIX-OUTPUTS.md`. Not checked against a real OBS or vMix here.
+176. ~~Open, waiting for the user's choice:~~ (the program feed was chosen and built in Round 137; see 177-178) separate outputs for OBS and vMix (program feed with sound, audience-only page, recording). Audit and recommendation in `docs/OBS-VMIX-OUTPUTS.md`. Not checked against a real OBS or vMix here.
 
 **Round 135**
 173. ~~Picture still a steady 0.2 s ahead of the sound in the user's stream (v0.5.4, an audio device mixed in), while every report inside LeurCast said it was in step.~~ LeurCast now measures it on the stream it sends: about 8 s of the encoder's output every 20 s (every 68 s once in step), decoded and matched with the video file (picture by 64x36 grey frames, sound by 2 s pieces), on the stream's own timeline. Two agreeing checks move the video's sound by what they found. Checked here with the video's sound put 250 ms early on purpose: the first two checks read 247 and 240 ms, the sound was moved 243 ms, the next three read 20-29 ms; the recording confirms it (offline 0.25-0.29 s before, 0.01-0.04 s after, which reads 42 ms high, see below). The user's own recordings gave 0.19-0.21 s through the same code.

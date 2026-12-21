@@ -710,6 +710,8 @@ export function NetworkTab() {
 
       <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />
 
+      {net.outputEnabled && info && (info.feedUrls?.length ?? 0) > 0 && <ProgramFeedCard info={info} />}
+
       {net.outputEnabled && info && info.outputUrls.length > 0 && <BrowserSourceCard info={info} size={size} regenerateKey={regenerateKey} />}
 
       <ObsCard outputOn={net.outputEnabled} turnOnOutput={() => set({ outputEnabled: true })} />
@@ -718,6 +720,47 @@ export function NetworkTab() {
 
       <ControlApiCard on={net.controlApi === true} turn={(on) => set({ controlApi: on })} />
     </div>
+  )
+}
+
+/**
+ * Round 137: the program feed: LeurCast's own stream (camera, web pages, videos with their sound in sync, loops, transitions),
+ * already drawn and encoded, for OBS or vMix to read as one source. Recommended over browser sources for the full production.
+ */
+function ProgramFeedCard({ info }: { info: NetworkInfo }) {
+  const [app, setApp] = useState<'obs' | 'vmix'>('obs')
+  const st = useOperator((s) => s.settings.stream)
+  const urls = info.feedUrls ?? []
+  const readers = info.feedReaders ?? 0
+  return (
+    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" data-program-feed>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-xs font-semibold text-ink">Program feed for OBS and vMix (recommended)</h3>
+        <div className="ml-auto inline-flex rounded-sm border border-line p-0.5" role="tablist" aria-label="Steps for">
+          {(['obs', 'vmix'] as const).map((a) => (
+            <button key={a} type="button" role="tab" aria-selected={app === a} className={`rounded-sm px-2 py-0.5 text-xs ${app === a ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`} onClick={() => setApp(a)} data-feed-app={a}>{a === 'obs' ? 'OBS' : 'vMix'}</button>
+          ))}
+        </div>
+      </div>
+      <p className="text-xs text-muted">Everything your stream shows, with its sound: the camera, web pages, videos with their sound in sync, motion loops and transitions. LeurCast draws and encodes it once; OBS or vMix only plays it, so nothing is drawn twice. It starts when a program connects and stops 20 seconds after the last one leaves. Several programs can read it at once.</p>
+      {urls.map((u, i) => <CopyRow key={u} label={i === 0 ? 'This PC' : i === 1 ? 'Network' : 'Or'} url={u} />)}
+      {app === 'obs' ? (
+        <ol className="list-decimal pl-5 text-xs text-muted">
+          <li>In OBS, under Sources, add a <b className="text-ink">Media Source</b>.</li>
+          <li>Untick <b className="text-ink">Local File</b>, paste the address into <b className="text-ink">Input</b> and type <code>mpegts</code> in <b className="text-ink">Input Format</b>.</li>
+          <li>Leave <b className="text-ink">Restart playback when source becomes active</b> off. Set <b className="text-ink">Network Buffering</b> to 1 MB or less for a short delay.</li>
+          <li>Use the <b className="text-ink">This PC</b> address when OBS runs here, the <b className="text-ink">Network</b> one from another computer.</li>
+        </ol>
+      ) : (
+        <ol className="list-decimal pl-5 text-xs text-muted">
+          <li>In vMix choose <b className="text-ink">Add Input › Stream / SRT</b>.</li>
+          <li>Choose the stream type for a URL (not RTMP or SRT) and paste the address.</li>
+          <li>Use the <b className="text-ink">This PC</b> address when vMix runs here, the <b className="text-ink">Network</b> one from another computer.</li>
+        </ol>
+      )}
+      <p className="text-xs text-muted">Size, frame rate, bitrate, encoder and sound come from the streaming settings ({st.height}p, {st.fps} fps, {st.videoKbps} kbps). On a wired network 8000–12000 kbps at 1080p keeps it sharp after OBS or vMix encodes it again.{st.audioDevice ? ` The audio input “${st.audioDevice}” is mixed into the feed too: if OBS or vMix also takes the room sound, mute one of them or the microphone is heard twice.` : ''}</p>
+      <p className="text-xs text-muted" data-feed-readers>{readers === 0 ? 'Nothing is reading the feed now.' : `${readers} program${readers === 1 ? '' : 's'} reading the feed now.`}</p>
+    </section>
   )
 }
 

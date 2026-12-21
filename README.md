@@ -705,6 +705,22 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 137: program feed for OBS and vMix
+
+The recommended output from Round 136's audit (`docs/OBS-VMIX-OUTPUTS.md`). OBS and vMix read LeurCast's own encoded stream (the one that goes to YouTube) as live MPEG-TS over HTTP: `http://<address>:<port>/feed/program.ts?key=<output key>`. Camera layout, real web pages, videos with their sound on the stream's clock, motion loops, transitions, props and music come through as LeurCast composed them; OBS or vMix only decode it.
+
+- **No second drawing or encoding.** The feed is one more reader of the stream's relay (`TsRelay`), like a destination or the backup recording. A reader joins at the next keyframe after the PAT/PMT; a reader more than 3 MB behind skips video until it catches up (sound continues), and one 48 MB behind is disconnected.
+- **On demand.** No new setting: the feed exists while "Web pages for OBS, vMix and stage tablets" is on, with the output key. The first reader starts the drawing process, sound pump and encoder in a feed-only mode (no destinations; the stream status stays idle and problems go to the log, not to the stream's status). They stop 20 s (`FEED_LINGER_MS`) after the last reader leaves.
+- **With the stream.** Starting the stream while the feed runs adds the destinations to the running encoder (no break for OBS). A new bitrate or audio device restarts only the encoder on the same timeline (readers continue at its first keyframe); a new size, frame rate, encoder or ffmpeg restarts everything and the readers are disconnected so they reconnect. Stopping the stream while the feed is read ends only the senders. A main destination that refuses the stream also ends only the senders.
+- **HTTP.** `GET /feed/program.ts` (and `HEAD`) answers `video/mp2t` with no length and no chunked encoding (a plain live stream until either side closes), 404 without the output key or with the web pages off, 503 with the reason when the feed cannot start (no ffmpeg).
+- **UI.** Remote › Phone, OBS and vMix › "Program feed for OBS and vMix (recommended)": the address for this computer (127.0.0.1) and for the network, copy buttons, the OBS and vMix steps, the quality used and a warning that the streaming settings' audio input goes into the feed, and how many programs read it now. Help topic "Program feed".
+- **OBS/vMix steps from memory.** OBS: Media Source, Local File off, Input = the address, Input Format = `mpegts`. vMix: Add Input › Stream / SRT with a URL. Not checked against a real OBS or vMix here.
+
+Checked here with the built app and `/usr/bin/ffmpeg` 6.1.1 reading the feed the way OBS's Media Source does (`-f mpegts -i http://…`): two readers at once (identical bytes), the stream status idle in feed-only mode, the stream started and stopped while the feed ran (no break in the reader, the RTMP copy received the stream), a video with sound plus the camera corner, the real YouTube page, a motion loop, and the linger stop. Lip sync measured on the feed with a flash-and-beep video: sound 23-30 ms after the picture (median), the same as the RTMP copy.
+
+- **Long run.** One reader for 10 minutes: 600.0 s of picture (exactly 18,000 frames at 30 fps) and 600.0 s of sound, no gap and no decode error; LeurCast's memory flat (all its processes about 1.65-1.78 GB, the main process 204-239 MB, sampled every 30 s).
+- **A slow reader.** The first build let a reader slower than the stream fall further and further behind: it went back to the picture as soon as its backlog was under the limit, so the backlog never emptied (a reader limited to 60 KB/s got 14 s of stream in 120 s). Now a reader with more than 2 MB waiting skips video until under 256 KB (the sound goes on), and one still behind after 20 s is disconnected, so OBS reconnects at the live point. Measured: a reader limited to 300 KB/s on a 4000 kbps feed got continuous sound and 76% of the pictures, and was about 17 s behind after 75 s, most of it data held in the system's network buffers, which LeurCast cannot see. On a link slower than the feed, lower the bitrate or use a cable.
+
 ## Round 136: LeurCast, not CueDeck, in OBS and vMix; the OBS/vMix outputs audited
 
 **Lip sync on the user's PC.** The v0.5.5 recording and log: the stream measured itself at 573 and 567 ms (picture ahead), moved the

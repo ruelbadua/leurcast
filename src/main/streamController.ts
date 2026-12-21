@@ -90,6 +90,8 @@ export function addressHasKey(url: string): boolean {
 }
 
 const GRACE_MS = 3000
+/** Round 137: how long the program feed's pipeline keeps running after the last reader left (OBS reconnecting, a scene switch). */
+export const FEED_LINGER_MS = 20_000
 const TAIL = 4000
 /** A sender with no progress for this long is restarted (a connection can hang without an error). */
 const SENDER_STALL_MS = 15_000
@@ -231,14 +233,31 @@ export class StreamController {
   private meterShownAt = 0
   private mixTimer: unknown = null
 
+  // Round 137: the program feed for OBS and vMix (/feed/program.ts): the encoded stream read over HTTP. `feedOn` while it is being
+  // read (or for FEED_LINGER_MS after the last reader left); the pipeline then runs even without a stream to a service.
+  private feedOn = false
+  private feedReaders = new Map<RelaySink, () => void>() // each reader, and how to end its connection
+  private feedLinger: unknown = null
+
   constructor(private d: StreamDeps) {}
 
   get(): StreamStatus { return this.status }
+
+  /** True while the pipeline runs: for a stream to a service, or for the program feed alone. */
+  private get running(): boolean { return isActive(this.status) || this.feedOn }
+  /** Round 137: how many programs (OBS, vMix…) read the program feed now. */
+  get feedReaderCount(): number { return this.feedReaders.size }
 
   private later(fn: () => void, ms: number): unknown { return this.d.schedule ? this.d.schedule(fn, ms) : setTimeout(fn, ms) }
   private cancelTimer(t: unknown): void { if (t) { if (this.d.cancel) this.d.cancel(t); else clearTimeout(t as never) } }
 
   private set(e: StreamEvent): void {
+    // Round 137: while the pipeline runs only for the program feed, its problems go to the log, not to the stream's status (the
+    // operator is not streaming); a start or stop of the stream itself always counts.
+    if (this.feedOn && !isActive(this.status) && e.type !== 'start' && e.type !== 'stop') {
+      if (e.type === 'warn' || e.type === 'fail') this.d.log?.('warn', `Feed for OBS and vMix: ${e.message}`)
+      return
+    }
     const next = reduceStream(this.status, e)
     if (next !== this.status) { this.status = next; this.d.emit(next) }
   }
@@ -256,6 +275,21 @@ export class StreamController {
       const m = 'ffmpeg was not found. Install it (or place ffmpeg.exe next to LeurCast) and choose its location in the streaming settings.'
       this.set({ type: 'fail', message: m }); throw new Error(m)
     }
+    if (this.feedOn) { this.joinFeed(cfg, ffmpeg, key, extras); return }
+    this.boot(cfg, ffmpeg, key, extras, true)
+  }
+
+  private makeSenders(cfg: StreamSettings, key: string, extras: { label: string; url: string; key: string }[]): Sender[] {
+    return [{ label: 'Main', url: cfg.url, key }, ...extras].map((x, i) => ({
+      main: i === 0, label: x.label, url: x.url, key: x.key, child: null, sink: null, tail: '', up: false, timer: null, watchdog: null, token: 0, attempt: 0, warned: false, last: null, congested: false, lagging: false, base: null, dropped: 0, quiet: false
+    }))
+  }
+
+  /**
+   * Starts the whole pipeline: the drawing, the sound and the encoder, and (`withDestinations`) a sender per destination. Round 137:
+   * without destinations it runs for the program feed alone (OBS and vMix reading /feed/program.ts) and the stream status stays idle.
+   */
+  private boot(cfg: StreamSettings, ffmpeg: string, key: string, extras: { label: string; url: string; key: string }[], withDestinations: boolean): void {
     this.cfg = cfg
     this.ffmpeg = ffmpeg
     this.key = key
@@ -266,10 +300,8 @@ export class StreamController {
     this.lastDropAt = this.now()
     this.lastChange = this.now()
     this.encEpoch = -1
-    this.set({ type: 'start' })
-    this.senders = [{ label: 'Main', url: cfg.url, key }, ...extras].map((x, i) => ({
-      main: i === 0, label: x.label, url: x.url, key: x.key, child: null, sink: null, tail: '', up: false, timer: null, watchdog: null, token: 0, attempt: 0, warned: false, last: null, congested: false, lagging: false, base: null, dropped: 0, quiet: false
-    }))
+    if (withDestinations) this.set({ type: 'start' })
+    this.senders = withDestinations ? this.makeSenders(cfg, key, extras) : []
     this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(cfg.fps, (f) => this.writeFrame(f))
     const wantSound = this.d.appAudio === true // levels and mutes are applied in the page, so they can change while live
     this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false; this.diagAt = 0
@@ -288,6 +320,18 @@ export class StreamController {
     else this.startOwnCapture(cfg, wantSound)
     this.watchFirstFrame(cfg.width, cfg.height)
     this.encFails = 0
+    if (withDestinations) this.armStartTimer()
+    const go = () => {
+      if (!this.running || this.stopping) return
+      this.startEncoder()
+      for (const s of this.senders) this.connect(s)
+    }
+    if (wantSound) this.openAudio(ready)
+    ready()
+  }
+
+  /** Round 88: a start still not on air after START_SLOW_MS says why on the screen. */
+  private armStartTimer(): void {
     this.cancelTimer(this.startTimer)
     this.startTimer = this.later(() => {
       this.startTimer = null
@@ -299,13 +343,6 @@ export class StreamController {
       this.d.log?.('warn', `Still starting after ${START_SLOW_MS / 1000} s: ${why}. ${this.diag()}`)
       this.set({ type: 'warn', message: `Still not on air after ${START_SLOW_MS / 1000} seconds: ${why}. Check the stream key and the encoder in the streaming settings, or stop and start again.` })
     }, START_SLOW_MS)
-    const go = () => {
-      if (!isActive(this.status) || this.stopping) return
-      this.startEncoder()
-      for (const s of this.senders) this.connect(s)
-    }
-    if (wantSound) this.openAudio(ready)
-    ready()
   }
 
   /**
@@ -340,7 +377,7 @@ export class StreamController {
     let done = false
     const once = (): void => { if (!done) { done = true; this.cancelTimer(this.readyTimer); this.readyTimer = null; then() } }
     const fallBack = (why: string): void => {
-      if (!this.direct || this.stopping || !isActive(this.status)) return
+      if (!this.direct || this.stopping || !this.running) return
       this.directFailed = true
       this.d.log?.('warn', `Stream drawing process: ${why}; LeurCast draws the stream itself instead`)
       const old = this.capture
@@ -378,7 +415,7 @@ export class StreamController {
     this.cancelTimer(this.firstFrameTimer)
     this.firstFrameTimer = this.later(() => {
       this.firstFrameTimer = null
-      if (!isActive(this.status) || this.stopping || this.framesIn > 0) return
+      if (!this.running || this.stopping || this.framesIn > 0) return
       if (tries === 0 && !this.direct) {
         this.d.log?.('warn', 'The stream page has not drawn a picture yet; sending black until it does')
         const black = new Uint8Array(w * h * 4)
@@ -443,8 +480,126 @@ export class StreamController {
     return () => { this.taps.delete(sink); this.relay.remove(sink) }
   }
 
+  /**
+   * Round 137: a reader of the program feed (OBS's Media Source or a vMix stream input reading /feed/program.ts). It gets the
+   * stream's own encoded MPEG-TS from the next keyframe on, exactly what goes to YouTube: nothing is drawn or encoded a second
+   * time, and any number of programs can read it. With no stream running, the first reader starts the drawing and the encoder for
+   * the feed alone, with the streaming settings (size, frame rate, bitrate, encoder, audio device); they stop FEED_LINGER_MS after
+   * the last reader left. A reader too slow to keep up skips video until the next keyframe (the sound goes on), as a slow stream
+   * connection does. Returns how to stop reading, or why the feed cannot start.
+   */
+  feedTap(sink: RelaySink, end: () => void): (() => void) | string {
+    if (this.stopping) return 'The feed is restarting; try again in a few seconds.'
+    if (!this.running) {
+      const err = this.startFeed()
+      if (err) return err
+    }
+    this.feedOn = true
+    this.cancelTimer(this.feedLinger); this.feedLinger = null
+    this.feedReaders.set(sink, end)
+    this.taps.add(sink)
+    this.relay.add(sink)
+    this.d.log?.('info', `Feed for OBS and vMix: a program started reading it (${this.feedReaders.size} reading)`)
+    let gone = false
+    return () => {
+      if (gone) return
+      gone = true
+      this.taps.delete(sink)
+      this.relay.remove(sink)
+      if (!this.feedReaders.delete(sink)) return
+      this.d.log?.('info', `Feed for OBS and vMix: a program stopped reading it (${this.feedReaders.size} reading)`)
+      if (this.feedReaders.size === 0 && this.feedOn) {
+        this.cancelTimer(this.feedLinger)
+        this.feedLinger = this.later(() => this.feedIdle(), FEED_LINGER_MS)
+      }
+    }
+  }
+
+  /** Round 137: starts the pipeline for the program feed alone (no stream to a service). Returns why it cannot, or null. */
+  private startFeed(): string | null {
+    const cfg = this.d.settings()
+    const ffmpeg = this.d.findFfmpeg(cfg.ffmpegPath)
+    if (!ffmpeg) return 'ffmpeg was not found. Choose its location in LeurCast\'s streaming settings.'
+    this.feedOn = true
+    this.d.log?.('info', 'Feed for OBS and vMix: starting (a program asked for it)')
+    this.boot(cfg, ffmpeg, '', [], false)
+    return null
+  }
+
+  /** Round 137: nothing has read the feed for FEED_LINGER_MS: the pipeline stops, unless a stream to a service still uses it. */
+  private feedIdle(): void {
+    this.feedLinger = null
+    if (this.feedReaders.size > 0 || !this.feedOn) return
+    this.feedOn = false
+    if (isActive(this.status)) return
+    this.d.log?.('info', `Feed for OBS and vMix stopped (nothing has read it for ${FEED_LINGER_MS / 1000} s)`)
+    this.stopping = true
+    this.cancelTimer(this.encRetry); this.encRetry = null
+    this.cancelTimer(this.encWatchdog); this.encWatchdog = null
+    this.pacer?.stop()
+    const enc = this.encoder
+    if (!enc) { this.maybeFinished(); return }
+    try { enc.stdin.end() } catch { /* closed */ }
+    try { enc.kill('SIGTERM') } catch { /* gone */ }
+    this.killTimer = this.later(() => { this.killTimer = null; try { enc.kill('SIGKILL') } catch { /* gone */ } }, GRACE_MS)
+  }
+
+  /**
+   * Round 137: the stream starts while the program feed runs. The destinations join the running encoder (OBS and vMix keep
+   * reading without a break). A new bitrate or audio device restarts only the encoder, on the same timeline (the readers carry on
+   * at its first keyframe); a new picture size, frame rate, encoder or ffmpeg starts everything again with them, and the feed's
+   * readers connect again.
+   */
+  private joinFeed(cfg: StreamSettings, ffmpeg: string, key: string, extras: { label: string; url: string; key: string }[]): void {
+    const cur = this.cfg
+    if (!cur || this.stopping || cur.width !== cfg.width || cur.height !== cfg.height || cur.fps !== cfg.fps || cur.encoder !== cfg.encoder || ffmpeg !== this.ffmpeg) {
+      this.d.log?.('info', 'Feed for OBS and vMix: the streaming settings changed since it started, so it starts again with the stream')
+      this.endAll()
+      this.boot(cfg, ffmpeg, key, extras, true)
+      return
+    }
+    const restart = encodingOf(cur) !== encodingOf(cfg)
+    this.cfg = cfg
+    this.key = key
+    this.extras = extras
+    this.kbps = cfg.videoKbps
+    this.window = []
+    this.lastDropAt = this.now()
+    this.lastChange = this.now()
+    this.encFails = 0
+    this.set({ type: 'start' })
+    this.senders = this.makeSenders(cfg, key, extras)
+    this.armStartTimer()
+    if (restart && this.encoder && !this.restarting) {
+      this.d.log?.('info', 'Streaming: the encoding settings differ from the feed\'s, so the encoder restarts with them (the feed carries on)')
+      this.restarting = true
+      try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
+    }
+    this.d.log?.('info', `Streaming started on the running feed for OBS and vMix (${this.senders.length} destination${this.senders.length === 1 ? '' : 's'})`)
+    for (const s of this.senders) this.connect(s)
+  }
+
+  /** Round 137: the stream to the services ends but the encoder goes on for the program feed: only the senders finish. */
+  private retireSenders(): void {
+    const old = this.senders
+    this.senders = []
+    for (const s of old) {
+      s.token++
+      this.cancelTimer(s.timer); s.timer = null
+      this.cancelTimer(s.watchdog); s.watchdog = null
+      if (s.sink) { this.relay.remove(s.sink); s.sink = null }
+      const c = s.child
+      s.child = null // its exit is no longer reported
+      if (!c) continue
+      try { c.stdin.end() } catch { /* closed */ } // it sends what it has and closes the connection
+      this.later(() => { try { c.kill('SIGKILL') } catch { /* gone */ } }, GRACE_MS)
+    }
+    this.cancelTimer(this.startTimer); this.startTimer = null
+    this.window = []
+  }
+
   /** Round 97: a control of the live web page, for the stream's own copy of it (while streaming). */
-  webControl(c: WebControlCommand): void { if (isActive(this.status)) this.capture?.web?.(c) }
+  webControl(c: WebControlCommand): void { if (this.running) this.capture?.web?.(c) }
 
   /**
    * Round 123: the page's sound, and how late it comes. The page takes its sound with an AudioWorklet (1024-sample pieces, on the
@@ -497,7 +652,7 @@ export class StreamController {
 
   private openTrack(id: number): void {
     const file = this.d.videoFile?.(id)
-    if (file && this.ffmpeg && isActive(this.status)) this.track = new VideoSoundTrack(this.ffmpeg, file, id)
+    if (file && this.ffmpeg && this.running) this.track = new VideoSoundTrack(this.ffmpeg, file, id)
   }
 
   /**
@@ -515,7 +670,7 @@ export class StreamController {
   private lipFailLoggedAt = 0
   private lipTick(): void {
     const t = this.now(), c = this.vclock
-    const can = this.videoSoundHere && !!c && c.on && !!this.track && !!this.ffmpeg && isActive(this.status) && !!this.d.videoFile
+    const can = this.videoSoundHere && !!c && c.on && !!this.track && !!this.ffmpeg && this.running && !!this.d.videoFile
     if (!can || !c) { if (this.probe?.collecting) this.probe.cancel(); return }
     const p = this.probe ?? (this.probe = new LipProbe(this.ffmpeg!))
     if (p.busy) return
@@ -708,7 +863,7 @@ export class StreamController {
     this.capture?.refresh?.()
     this.armEncoderWatchdog(child)
     this.watchEncoderStart(child)
-    this.d.log?.('info', `Streaming started (${cfg.width}x${cfg.height} @ ${cfg.fps} fps, ${cfg.videoKbps} kbps, ${this.senders.length} destination${this.senders.length === 1 ? '' : 's'}; sound: ${cfg.audioDevice ? 'an audio device mixed with LeurCast\'s sound' : 'LeurCast\'s sound only'})`)
+    this.d.log?.('info', `${this.senders.length === 0 && this.feedOn ? 'Feed for OBS and vMix started' : 'Streaming started'} (${cfg.width}x${cfg.height} @ ${cfg.fps} fps, ${cfg.videoKbps} kbps, ${this.senders.length} destination${this.senders.length === 1 ? '' : 's'}; sound: ${cfg.audioDevice ? 'an audio device mixed with LeurCast\'s sound' : 'LeurCast\'s sound only'})`)
   }
 
   private writeFrame(frame: Uint8Array): boolean {
@@ -753,6 +908,7 @@ export class StreamController {
   }
 
   private showLevel(): void {
+    if (!isActive(this.status)) return // round 137: the feed alone shows no stream level
     const level = this.meter.peak
     const silentSec = this.meter.silentSec(this.now())
     if (this.status.level === level && (this.status.silentSec ?? 0) === silentSec) return
@@ -766,14 +922,14 @@ export class StreamController {
    * Several changes in a row (a slider being dragged) make one restart.
    */
   mixChanged(mix: StreamMix): void {
-    if (!isActive(this.status) || this.stopping || !this.cfg) return
+    if (!this.running || this.stopping || !this.cfg) return
     const before = gainOf(mixOf(this.cfg).mic)
     this.cfg = { ...this.cfg, mix }
     if (gainOf(mix.mic) === before || !this.cfg.audioDevice || this.noDevice) return
     this.cancelTimer(this.mixTimer)
     this.mixTimer = this.later(() => {
       this.mixTimer = null
-      if (!isActive(this.status) || this.stopping || !this.encoder || this.restarting) return
+      if (!this.running || this.stopping || !this.encoder || this.restarting) return
       this.d.log?.('info', `The audio device's stream level changed to ${mix.mic.muted ? 'off' : `${mix.mic.db} dB`}; restarting the encoder`)
       this.restarting = true
       try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
@@ -874,7 +1030,7 @@ export class StreamController {
       this.fatal(`The video encoder stopped ${this.encFails} times while starting, so the stream did not start${this.lastLine(this.encTail)}. If you chose a graphics-card encoder (NVIDIA, Intel or AMD), switch it to “Software (x264)” in the streaming settings; otherwise check the audio device there.`)
       return
     }
-    this.encRetry = this.later(() => { this.encRetry = null; if (isActive(this.status) && !this.stopping) this.startEncoder() }, 1000)
+    this.encRetry = this.later(() => { this.encRetry = null; if (this.running && !this.stopping) this.startEncoder() }, 1000)
   }
 
   // ---------- the senders
@@ -1031,6 +1187,8 @@ export class StreamController {
       this.set({ type: 'exit', stderr: tail, stopping: false })
       if (this.status.state === 'reconnecting' && this.status.retryInMs !== null) {
         s.timer = this.later(() => { s.timer = null; if (this.status.state === 'reconnecting' && !this.stopping) this.connect(s) }, this.status.retryInMs)
+      } else if (this.feedOn) {
+        this.retireSenders() // round 137: the program feed carries on
       } else {
         this.endAll() // refused (a wrong key) or gave up: stop everything
       }
@@ -1084,6 +1242,14 @@ export class StreamController {
   /** Stops streaming: the encoder finishes, the senders send what they have and close the connection, then everything ends. */
   stop(): void {
     if (!isActive(this.status)) { if (this.status.state === 'error') this.set({ type: 'stop' }); return }
+    if (this.feedOn && !this.stopping) {
+      // Round 137: OBS or vMix still read the program feed: the connections to the services end, the encoder goes on.
+      this.retireSenders()
+      this.d.log?.('info', 'Streaming stopped (the feed for OBS and vMix carries on)')
+      this.set({ type: 'stop' })
+      this.set({ type: 'exit', stderr: '', stopping: true })
+      return
+    }
     this.stopping = true
     this.set({ type: 'stop' })
     this.cancelTimer(this.encRetry); this.encRetry = null
@@ -1101,8 +1267,7 @@ export class StreamController {
   private maybeFinished(): void {
     if (!this.stopping || this.encoder || this.senders.some((s) => s.child)) return
     this.cancelTimer(this.killTimer); this.killTimer = null
-    this.d.log?.('info', 'Streaming stopped')
-    this.set({ type: 'exit', stderr: '', stopping: true })
+    if (isActive(this.status)) { this.d.log?.('info', 'Streaming stopped'); this.set({ type: 'exit', stderr: '', stopping: true }) }
     this.teardown()
   }
 
@@ -1123,8 +1288,10 @@ export class StreamController {
   }
 
   private fatal(message: string): void {
+    const feedOnly = this.feedOn && !isActive(this.status)
     this.endAll()
-    this.set({ type: 'fail', message })
+    if (feedOnly) this.d.log?.('error', `Feed for OBS and vMix stopped: ${message}`)
+    else this.set({ type: 'fail', message })
   }
 
   /** Pictures offered to the encoder, taken or not (a stuck encoder stops taking them, but they are still there to take). */
@@ -1149,7 +1316,8 @@ export class StreamController {
    * started: a microphone that took 2 s to open, or one short hold-up, kept it under 0.9 long after the encoder had caught up.
    */
   private overload(frame: number): void {
-    if (this.encoderNow !== 'libx264' || this.status.state !== 'live' || this.restarting || !this.encoder || !(frame >= 0)) return
+    const feedOnly = this.feedOn && !isActive(this.status) // round 137: the feed alone is checked too
+    if (this.encoderNow !== 'libx264' || (this.status.state !== 'live' && !feedOnly) || this.restarting || !this.encoder || !(frame >= 0)) return
     const t = this.now()
     if (!this.ovAt || frame < this.ovFrame) { this.ovAt = t; this.ovFrame = frame; return }
     if (t - this.ovAt < 5000) return
@@ -1205,12 +1373,26 @@ export class StreamController {
     this.key = ''
     this.extras = []
     this.stopping = false
+    // Round 137: the program feed ends with the pipeline; OBS and vMix see the end of the stream and can connect again.
+    this.cancelTimer(this.feedLinger); this.feedLinger = null
+    this.feedOn = false
+    const readers = [...this.feedReaders]
+    this.feedReaders.clear()
+    for (const [sink, end] of readers) { this.taps.delete(sink); try { end() } catch { /* already closed */ } }
   }
 
   /** Something outside the encoder needs the operator's attention while live (YouTube ended the broadcast, for example). */
   notice(message: string): void { if (isActive(this.status)) this.set({ type: 'warn', message }) }
 
   dispose(): void { try { this.stop() } catch { /* shutting down */ } }
+}
+
+/** Round 137: the settings that shape the encoded stream (not where it goes), to tell whether a new stream needs a new encoder. */
+function encodingOf(c: StreamSettings): string {
+  const { url: _url, mix: _mix, ...rest } = c as StreamSettings & { mix?: unknown }
+  const r = rest as Record<string, unknown>
+  delete r.extras; delete r.preset; delete r.dynamicBitrate
+  return JSON.stringify(r)
 }
 
 /** Whole lines from text that pipes deliver in arbitrary pieces; the unfinished end is kept for the next piece. */

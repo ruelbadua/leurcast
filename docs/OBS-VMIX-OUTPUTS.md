@@ -1,5 +1,8 @@
 # OBS and vMix outputs: audit and recommendation (Round 136)
 
+**Status:** the program feed (1) is built in Round 137; see "Setting up the program feed" at the end. The audience output (2) and SRT
+are not built yet.
+
 This is the audit asked for before changing how OBS and vMix take LeurCast in. It describes what exists, why OBS and vMix do not show
 the full production, and the architecture recommended to fix it. Nothing below is built yet; see the last section for the plan.
 
@@ -51,8 +54,9 @@ to several readers. The recommendation is to let OBS and vMix be one more reader
 - OBS: **Media Source**, untick *Local file*, *Input* = that address, *Input format* = `mpegts` (OBS's Media Source is built on ffmpeg,
   like LeurCast). vMix: **Add Input › Stream / SRT** with the same address (from memory; to be checked on the user's vMix).
 - Picture and sound arrive together and in step (the lip-sync measurement of Round 135 keeps working on it).
-- It runs whether or not LeurCast streams to YouTube itself ("Feed for OBS and vMix" switch), at its own quality (for example 1080p,
-  12 Mbps, a keyframe every second), so OBS's re-encode starts from a clean picture.
+- It runs whether or not LeurCast streams to YouTube itself. As built in Round 137 it needs no switch of its own (it follows "Web
+  pages for OBS, vMix and stage tablets") and uses the streaming settings' quality; a separate feed quality was left out because it
+  would need a second encoder whenever the two differ.
 - Several readers can take it at once (OBS's stream scene and its recording, or OBS and vMix), with no extra drawing or encoding.
 - Delay: estimated at 0.5-1 s (to be measured); right for streaming and recording, not for a screen in the room.
 
@@ -82,3 +86,22 @@ sound (lip sync measured), a motion loop, a web page, the camera layout, switchi
 run for memory and disconnections. OBS and vMix themselves can only be checked on the user's computers.
 
 Round B: `/output?view=audience`, and the audience feed if wanted. Round C: SRT, if the user's ffmpeg has it.
+
+## Setting up the program feed (Round 137)
+
+1. In LeurCast: Remote › Phone, OBS and vMix: turn on **Web pages for OBS, vMix and stage tablets**. The card **Program feed for OBS
+   and vMix** shows two addresses: *This PC* (`http://127.0.0.1:<port>/feed/program.ts?key=…`) and *Network*
+   (`http://<this computer's address>:<port>/feed/program.ts?key=…`).
+2. Quality comes from Settings › Streaming (size, frame rate, bitrate, encoder, audio input). OBS and vMix encode the feed again, so
+   use a high bitrate on a wired network: 8000-12000 kbps at 1080p.
+3. Sound: the feed carries LeurCast's sound (videos, music) and the audio input chosen in Settings › Streaming. If OBS or vMix also
+   take the room sound from the mixer, choose no audio input in LeurCast or mute it in OBS/vMix, or the microphone is heard twice.
+4. **OBS** (from memory): Sources › + › **Media Source** › untick **Local File** › **Input**: the address › **Input Format**: `mpegts`.
+   Leave "Restart playback when source becomes active" off; "Network Buffering" 1 MB or less keeps the delay short. Use it in the
+   streaming scene and the recording scene alike: OBS's stream and its recording both come from it.
+5. **vMix** (from memory): **Add Input › Stream / SRT**, stream type for a URL (not RTMP or SRT), paste the address.
+6. The feed starts when the first program connects (about a second) and stops 20 s after the last one leaves. Starting or stopping
+   LeurCast's own stream does not interrupt it. Changing the size, frame rate or encoder in Settings › Streaming and then starting
+   the stream restarts the feed with the new settings; OBS and vMix connect again by themselves (OBS's Media Source retries; from
+   memory).
+7. Another computer must reach this one on the web server's port; Remote › Firewall check helps on Windows.

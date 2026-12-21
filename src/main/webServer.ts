@@ -60,6 +60,38 @@ export interface WebServerDeps {
   webSnapshot?(): Promise<Buffer | null>
   /** Round 98: a live picture of the web page on the audience screen, for the stream and OBS/vMix; null when none is showing. */
   webMirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null>
+  /**
+   * Round 137: the program feed (/feed/program.ts): a reader of LeurCast's own encoded stream (MPEG-TS). `congested` says the reader
+   * cannot keep up (it then skips video until the next keyframe), `end` closes its connection. Returns how to stop reading, or why
+   * the feed cannot start.
+   */
+  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void): (() => void) | string
+}
+
+/**
+ * Round 137: a program-feed reader with this many bytes waiting for it (about 2 s at 8 Mbit/s) skips video, as a slow stream
+ * connection does, until the wait is under FEED_RESUME_BYTES and the next keyframe comes; the sound goes on meanwhile. Without the
+ * gap between the two, a reader slower than the stream resumed at once, filled up again, and fell further behind real time.
+ */
+export const FEED_BACKLOG_BYTES = 2_000_000
+export const FEED_RESUME_BYTES = 256 * 1024
+/** ...one still behind after this long cannot keep up even without video: it is disconnected, so OBS reconnects at the live point. */
+export const FEED_BEHIND_MS = 20_000
+/** ...and one this far behind (it has stopped reading) is disconnected at once, so it cannot fill the memory. */
+export const FEED_HARD_CAP = 48 * 1024 * 1024
+
+/** Round 137: whether a program-feed reader is behind (see FEED_BACKLOG_BYTES), from the bytes waiting for it. */
+export class FeedBehind {
+  private since: number | null = null // when it fell behind
+  constructor(private now: () => number = Date.now) {}
+  /** `waiting`: bytes not yet taken by the reader. True while it is behind. */
+  update(waiting: number): boolean {
+    if (this.since === null && waiting > FEED_BACKLOG_BYTES) this.since = this.now()
+    else if (this.since !== null && waiting < FEED_RESUME_BYTES) this.since = null
+    return this.since !== null
+  }
+  /** Behind for longer than FEED_BEHIND_MS: it cannot keep up even without video. */
+  get hopeless(): boolean { return this.since !== null && this.now() - this.since > FEED_BEHIND_MS }
 }
 
 /** What a phone may read of the Bible: everything is read only, and a passage is limited to what one request can show. */
@@ -631,6 +663,37 @@ export class WebServer {
       res.write('--leurcastframe\r\nContent-Type: image/jpeg\r\n\r\n')
       if (first) send(first)
       req.on('close', () => { open = false; unwatch() })
+      return
+    }
+
+    if (path === '/feed/program.ts' && (method === 'GET' || method === 'HEAD')) {
+      // Round 137: the program feed for OBS (Media Source, “Local File” off) and vMix (a stream input): exactly what LeurCast streams,
+      // already drawn and encoded (camera, web pages, videos with their sound, loops, transitions), as live MPEG-TS over HTTP. Only
+      // with “Web pages for OBS, vMix and stage tablets” on and the output key.
+      if (!this.deps.network().outputEnabled || !this.keyOk(url) || !this.deps.programFeed) return this.fail(res, 404, 'Not found.')
+      const headers = this.baseHeaders({ 'Content-Type': 'video/mp2t', 'Cache-Control': 'no-cache, no-store', Connection: 'close', 'X-Accel-Buffering': 'no' })
+      if (method === 'HEAD') { res.writeHead(200, headers); return void res.end() }
+      let open = true
+      const behind = new FeedBehind()
+      const close = (): void => { if (open) { open = false; res.end() } }
+      const stop = this.deps.programFeed({
+        write: (chunk) => {
+          if (!open) return
+          if (res.writableLength > FEED_HARD_CAP || behind.hopeless) { close(); return }
+          res.write(chunk)
+        },
+        congested: () => behind.update(res.writableLength)
+      }, close)
+      if (typeof stop === 'string') { open = false; return this.fail(res, 503, stop) }
+      // A live stream: no length and no chunks, the connection simply carries it until either side closes (as a TV stream server).
+      res.removeHeader('Transfer-Encoding')
+      res.writeHead(200, headers)
+      res.flushHeaders() // the program sees the answer at once, before the first keyframe comes
+      res.socket?.setNoDelay(true)
+      let left = false
+      const leave = (): void => { open = false; if (!left) { left = true; stop() } }
+      req.on('close', leave)
+      res.on('close', leave)
       return
     }
 

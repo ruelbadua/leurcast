@@ -83,6 +83,9 @@ export interface NetworkDeps {
    */
   web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean; mirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null> }
   interfaces(): Ifaces
+  /** Round 137: the program feed for OBS and vMix (see StreamController.feedTap), and how many programs read it now. */
+  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void): (() => void) | string
+  feedReaders?(): number
   /** Round 85: the address of the adapter this computer uses for its router (lanRoute.ts); phones are most likely on that one. */
   routeAddress?(): Promise<string | null>
   log?: (level: 'info' | 'warn' | 'error', message: string, e?: unknown) => void
@@ -146,6 +149,7 @@ export class NetworkManager {
       web: d.web ? (c) => d.web!.control(c) : undefined,
       webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
       webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,
+      programFeed: d.programFeed ? (sink, end) => d.programFeed!(sink, end) : undefined,
       auth: this.auth
     })
   }
@@ -370,6 +374,9 @@ export class NetworkManager {
       outputUrls: n.outputEnabled && key ? urls(`/output?key=${key}`) : [],
       lyricsUrls: n.outputEnabled && key ? urls(`/output?mode=lyrics&plate=1&key=${key}`) : [],
       stageUrls: n.outputEnabled && key ? urls(`/stage?key=${key}`) : [],
+      // Round 137: the program feed, for OBS or vMix on this computer first, then on others on the network.
+      feedUrls: n.outputEnabled && key && st.running && this.d.programFeed ? [`http://127.0.0.1:${st.port}/feed/program.ts?key=${key}`, ...urls(`/feed/program.ts?key=${key}`)] : [],
+      feedReaders: this.d.feedReaders?.() ?? 0,
       clients: this.server.clients, sessions: this.auth.activeSessions, stageClients: this.server.stageClients
     }
   }

@@ -61,6 +61,10 @@ export interface NetworkInfo {
   outputUrls: string[]
   lyricsUrls: string[]
   stageUrls: string[]
+  /** Round 137: the program feed (LeurCast's own encoded stream as MPEG-TS over HTTP) for OBS's Media Source or a vMix stream input. */
+  feedUrls?: string[]
+  /** Round 137: programs reading the program feed right now. */
+  feedReaders?: number
   clients: number // OBS / vMix / stream renderers currently connected
   sessions: number // phones signed in
   stageClients?: number // stage display tablets connected right now (round 41)

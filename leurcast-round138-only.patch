@@ -1,0 +1,1711 @@
+From 128ac8c032622f485eb797f346d4e1a50014991e Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Mon, 21 Dec 2026 20:21:09 +0000
+Subject: [PATCH] Round 138: offline recording of the program, audience page,
+ SRT, feed frame drops
+
+- Start recording saves the encoded program by default (copy into .mkv, no
+  second drawing or encoder; works while OBS is used and LeurCast does not
+  stream). A stopped program finishes the file and recording continues in a
+  new file. "Its own size and quality" keeps the separate recording.
+- Feed frame drops: the behind limit follows the program's rate (4 s, at
+  least 2 MB; resume under 1 s, at least 256 KB). Each reader's skipped
+  frames are logged with its address, throttled to every 10 s.
+- Audience page for a Browser source: /output?view=audience (no stream
+  camera layout), listed in Remote > Phone, OBS and vMix.
+- SRT output (listener, one caller): a UDP doorbell holds the port until a
+  caller knocks, then a fresh copy-only ffmpeg gets the program from its
+  last keyframe (TsRelay keepGop / addFromLastKeyframe). A listener started
+  ahead of time gave callers a 0.19-1 s lip offset (timestamp jump).
+- Docs: README, What's new, help, OBS-VMIX-OUTPUTS, missing-modules 179-184.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                 |  13 +
+ docs/OBS-VMIX-OUTPUTS.md                  |  31 +-
+ docs/missing-modules.md                   |  10 +-
+ src/main/index.ts                         |  66 +++-
+ src/main/network.ts                       |  17 +-
+ src/main/recordController.ts              |  28 +-
+ src/main/srtOutput.ts                     | 295 +++++++++++++++
+ src/main/streamController.ts              |  55 ++-
+ src/main/web/pages.ts                     |   5 +-
+ src/main/webServer.ts                     |  37 +-
+ src/renderer/src/operator/StreamViews.tsx |  82 ++++-
+ src/shared/appInfo.ts                     |   9 +
+ src/shared/help.ts                        |   4 +-
+ src/shared/record.ts                      |  11 +-
+ src/shared/remote.ts                      |  18 +-
+ src/shared/tsRelay.ts                     |  33 +-
+ tests/round138.test.ts                    | 427 ++++++++++++++++++++++
+ 17 files changed, 1094 insertions(+), 47 deletions(-)
+ create mode 100644 src/main/srtOutput.ts
+ create mode 100644 tests/round138.test.ts
+
+diff --git a/README.md b/README.md
+index c9fa91a..bb0b942 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,19 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 138: offline recording of the program, audience page, SRT, and feed frame drops
++
++Asked for after Round 137: "small issue with the video and audio synchronization and some frame drops", an offline recording while OBS is used (LeurCast did not record then), the audience page, and SRT.
++
++- **Offline recording of the program.** Start recording now saves the encoded program by default (Settings › Recording › "The program (recommended)"): the same picture and sound as the feed for OBS and vMix and the stream, copied into an `.mkv` with no second drawing or encoder (`RecordController` kind `program`, `buildCopyRecordArgs`). It is one more reader of the relay; it starts the program in feed-only mode when nothing else runs it. If the program stops (new streaming size, an error), the file is finished and saved and recording continues in a new file 3 s later. "Its own size and quality" keeps the separate recording (its own drawing and encoder) as before. Older settings record the program (`recordsProgram`: `source !== 'own'`).
++- **Frame drops on the feed.** A reader counted as behind at a fixed 3 MB, about 6 s at 4000 kbps but under 2 s at 12000 kbps, so OBS skipped pictures whenever the computer was busy for a moment at high bitrates. `FeedBehind` now measures the program's rate and allows 4 s of it (at least 2 MB) before skipping video, and resumes under 1 s (at least 256 KB). Each reader's skipped frames go to the log with who it is ("the program at 192.168.1.20 did not take the program as fast as it came, so N video frame(s) were left out for it"), at most every 10 s and when it leaves, so a drop can be traced to OBS, the network or LeurCast. OBS advice: Network Buffering 2 MB or more.
++- **Audience page.** `/output?view=audience&key=…` is the audience screen for a Browser source: the slide and the screen's own layout, without the stream's camera layout. Remote › Phone, OBS and vMix lists it next to "Stream picture" and "Lyrics only".
++- **SRT.** Program feed card › "Also send it over SRT" (UDP port, default 9710; latency 120-2000 ms, default 200; the passphrase is the first 16 characters of the output key). OBS or vMix call LeurCast (`srt://<address>:<port>?mode=caller&latency=…&passphrase=…`). One caller at a time. A copy-only ffmpeg sends the same encoded program (`SrtOutput`, `buildSrtArgs`).
++  - *A bug found and fixed while building it:* an ffmpeg SRT listener probes its input first and only then listens. Started ahead of time and left waiting, it held the program from before the wait and then went on from much later; the caller got a jump in its timestamps and its sound came out 0.19 to 1 s away from the picture (measured three times, different every time). Now LeurCast itself holds the UDP port until a caller's first handshake packet (the "doorbell", `udpDoorbell`); then a fresh ffmpeg gets the program at once from its last keyframe (`TsRelay.keepGop` / `addFromLastKeyframe`), probes it in about 0.4 s (`-analyzeduration 500000`) and listens, and the caller's handshake retry connects. While SRT is on, the program keeps running so a caller is answered at once. A knock that does not connect in 10 s (a wrong passphrase) is let go.
++- **OBS/vMix SRT steps from memory.** OBS: Media Source, Local File off, Input = the SRT address, Input Format `mpegts`. vMix: Add Input › Stream / SRT › SRT (Caller), hostname, port, latency, passphrase, key length 16. Not checked against a real OBS or vMix here.
++
++Checked here with the built app and `/usr/bin/ffmpeg` 6.1.1: the recording, an OBS-like HTTP reader and an SRT caller (ffmpeg) at once, on a flash-and-beep video with the camera corner. The SRT caller connected 0.25 s after its knock and received 40 s, 1200 frames at 30 fps; the recording 42.1 s, 1264 frames; no frames left out, no decode errors. CPU about 154% for all three. With the doorbell, the SRT copy, the HTTP feed and the recording measured exactly the same lip offset (before it, the SRT copy was about 1 s off); three SRT callers in a row on a looped test program: sound 8-11 ms after the picture. The lip offset of the program itself differed between app starts: -8, -3, 17, 91 and once 248 ms (sound after the picture). The built-in lip sync check (Round 135) corrects this on real videos but cannot match the flash test video, so it did not correct it here; this variation is not solved in this round.
++
+ ## Round 137: program feed for OBS and vMix
+ 
+ The recommended output from Round 136's audit (`docs/OBS-VMIX-OUTPUTS.md`). OBS and vMix read LeurCast's own encoded stream (the one that goes to YouTube) as live MPEG-TS over HTTP: `http://<address>:<port>/feed/program.ts?key=<output key>`. Camera layout, real web pages, videos with their sound on the stream's clock, motion loops, transitions, props and music come through as LeurCast composed them; OBS or vMix only decode it.
+diff --git a/docs/OBS-VMIX-OUTPUTS.md b/docs/OBS-VMIX-OUTPUTS.md
+index aa2b6d6..208f3e1 100644
+--- a/docs/OBS-VMIX-OUTPUTS.md
++++ b/docs/OBS-VMIX-OUTPUTS.md
+@@ -1,7 +1,8 @@
+ # OBS and vMix outputs: audit and recommendation (Round 136)
+ 
+-**Status:** the program feed (1) is built in Round 137; see "Setting up the program feed" at the end. The audience output (2) and SRT
+-are not built yet.
++**Status:** the program feed (1) is built in Round 137; see "Setting up the program feed" at the end. Round 138 added the audience
++page (`/output?view=audience&key=…`), SRT and the offline recording of the program; see "SRT (Round 138)" at the end. The audience
++feed with sound (a second drawing and encoder) is not built.
+ 
+ This is the audit asked for before changing how OBS and vMix take LeurCast in. It describes what exists, why OBS and vMix do not show
+ the full production, and the architecture recommended to fix it. Nothing below is built yet; see the last section for the plan.
+@@ -97,7 +98,7 @@ Round B: `/output?view=audience`, and the audience feed if wanted. Round C: SRT,
+ 3. Sound: the feed carries LeurCast's sound (videos, music) and the audio input chosen in Settings › Streaming. If OBS or vMix also
+    take the room sound from the mixer, choose no audio input in LeurCast or mute it in OBS/vMix, or the microphone is heard twice.
+ 4. **OBS** (from memory): Sources › + › **Media Source** › untick **Local File** › **Input**: the address › **Input Format**: `mpegts`.
+-   Leave "Restart playback when source becomes active" off; "Network Buffering" 1 MB or less keeps the delay short. Use it in the
++   Leave "Restart playback when source becomes active" off; leave "Network Buffering" at 2 MB or more (Round 138: less made OBS drop pictures whenever the computer was busy). Use it in the
+    streaming scene and the recording scene alike: OBS's stream and its recording both come from it.
+ 5. **vMix** (from memory): **Add Input › Stream / SRT**, stream type for a URL (not RTMP or SRT), paste the address.
+ 6. The feed starts when the first program connects (about a second) and stops 20 s after the last one leaves. Starting or stopping
+@@ -105,3 +106,27 @@ Round B: `/output?view=audience`, and the audience feed if wanted. Round C: SRT,
+    the stream restarts the feed with the new settings; OBS and vMix connect again by themselves (OBS's Media Source retries; from
+    memory).
+ 7. Another computer must reach this one on the web server's port; Remote › Firewall check helps on Windows.
++
++## SRT (Round 138)
++
++1. Remote › Phone, OBS and vMix › Program feed: tick **Also send it over SRT**. Choose the UDP port (default 9710) and the latency
++   (default 200 ms; 500-1000 ms over Wi-Fi). The card shows the SRT addresses (`srt://<address>:<port>?mode=caller&latency=…&passphrase=…`);
++   the passphrase is the first 16 characters of the output key.
++2. **OBS** (from memory): Media Source › untick Local File › Input: the SRT address › Input Format: `mpegts`.
++3. **vMix** (from memory): Add Input › Stream / SRT › Stream Type **SRT (Caller)**: hostname = this computer's address, port, latency,
++   passphrase, key length 16.
++4. One program at a time can use the SRT address; others can use the HTTP feed at the same time. While SRT is on, LeurCast keeps the
++   program running so a caller is answered at once.
++5. The SRT port is answered by ffmpeg, not LeurCast: the first time, Windows may ask whether ffmpeg may use the network; allow it,
++   or callers on other computers cannot connect. Remote › Firewall check covers only LeurCast's own TCP rule (not checked on Windows here).
++
++How LeurCast answers a caller: it holds the UDP port itself until the caller's first packet, then hands it to a fresh copy-only
++ffmpeg that gets the program from its last keyframe at once, and the caller's retry connects. A listener started ahead of time gave
++the caller a jump in time and its sound 0.19-1 s away from the picture (measured here); this way the SRT copy measured the same as the
++HTTP feed and the recording.
++
++**Audience page.** `/output?view=audience&key=…` in a Browser source: the audience screen's slides and layout, without the stream's
++camera layout (the slide in a camera corner is only for the stream picture).
++
++**Offline recording.** Start recording in LeurCast saves this same program into an `.mkv` (no second drawing or encoder), so a
++recording exists even when OBS streams and LeurCast does not.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 5b65e6d..5258fcc 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,9 +129,17 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 138**
++179. ~~Offline recording while OBS is used.~~ Start recording saves the encoded program (copy into `.mkv`, no second drawing or encoder); a stopped program finishes the file and recording goes on in a new file. "Its own size and quality" keeps the old recording.
++180. ~~Frame drops on the feed.~~ The behind limit follows the program's rate (4 s, at least 2 MB; resume under 1 s, at least 256 KB); each reader's dropped frames are logged with its address. OBS advice: Network Buffering 2 MB or more.
++181. ~~SRT output.~~ LeurCast listens (one caller); the UDP "doorbell" and the relay's last-keyframe cache fix a 0.19-1 s lip offset the plain ffmpeg listener gave the caller.
++182. Open: an audience feed with sound (`/feed/audience.ts`): needs a second drawing process and encoder. The audience page (`/output?view=audience`) is there for a Browser source.
++183. Open: the OBS and vMix SRT and Media Source steps are written from memory; to be checked on the user's computers.
++184. Open: the program's lip offset differed between app starts here (-8 to 91 ms, once 248 ms) on the flash test video, which the lip sync check (Round 135) cannot match. To be measured on the user's recordings (OBS's and LeurCast's offline recording of the same service).
++
+ **Round 137**
+ 177. ~~Program feed for OBS and vMix.~~ `/feed/program.ts`: LeurCast's own encoded stream as live MPEG-TS over HTTP, on demand (feed-only mode when not streaming, 20 s linger), several readers, stream start/stop without a break, slow readers skip video (2 MB / 256 KB / 20 s). Card with addresses and steps in Remote › Phone, OBS and vMix; help topic. Checked with ffmpeg as the reader (two readers, lip sync 23-30 ms, 10-minute run, slow reader); not checked against a real OBS or vMix.
+-178. Open: the audience-only page (`/output?view=audience`) and an optional audience feed (Round B), SRT (Round C), and checking the OBS Media Source and vMix Stream input steps on the user's computers (written from memory).
++178. ~~Open: the audience-only page (`/output?view=audience`)~~ (Round 138) and an optional audience feed (still open, see 182), ~~SRT~~ (Round 138), and checking the OBS Media Source and vMix Stream input steps on the user's computers (written from memory; still open, see 183).
+ 
+ **Round 136**
+ 175. ~~OBS (and vMix) showed LeurCast as CueDeck.~~ The Browser source / input name saved before the rename stayed "CueDeck"; migration 016 changes the saved name, and LeurCast renames the old source in OBS and the old input in vMix when it connects. Companion module renamed (`leurcast-presenter`, old id kept as a legacy id). Visible internal names renamed; the ones kept for compatibility are listed in the README (Round 136).
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 9b8b0d6..76be7ce 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -43,7 +43,8 @@ import { PexelsService } from './pexels'
+ import { StreamController } from './streamController'
+ import { CaptureHub } from './captureHub'
+ import { AppAudioFeed } from './appAudioFeed'
+-import { RecordController } from './recordController'
++import { RecordController, type StreamTap } from './recordController'
++import { SrtOutput, type SrtConfig } from './srtOutput'
+ import { builtinDir, isBuiltinFileName } from './builtinFiles'
+ import { accessSync, constants, existsSync, mkdirSync, statfsSync } from 'node:fs'
+ import { release, type as osType } from 'node:os'
+@@ -62,7 +63,7 @@ import * as mediaRepo from './mediaRepo'
+ import { assetPath } from './mediaFiles'
+ import { EMPTY_FEED } from '@shared/stage'
+ import { isActive } from '@shared/stream'
+-import { backupStep, isRecording } from '@shared/record'
++import { backupStep, isRecording, recordsProgram } from '@shared/record'
+ import { AutoBackup } from './autoBackup'
+ import { StorageCleanup } from './storageCleanup'
+ import { DEFAULT_AUTO_BACKUP } from '@shared/autoBackup'
+@@ -73,7 +74,7 @@ import { Splash } from './splash'
+ import { promises as dnsPromises } from 'dns'
+ import { checkStreamConnection } from './streamCheck'
+ import { registerAppInfo } from './appInfo'
+-import { remoteVideo } from '@shared/remote'
++import { remoteVideo, DEFAULT_SRT_PORT, DEFAULT_SRT_LATENCY_MS } from '@shared/remote'
+ import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMirrors, webMute } from './webControl'
+ import { liveWebUrl } from '@shared/webControl'
+ import { sameCameraPlace, WebMirror } from './webMirror'
+@@ -155,6 +156,7 @@ app.whenReady().then(async () => {
+   const windows = new WindowManager(engine, settings)
+   // Round 47: what this computer's licence (or trial) unlocks; paid features are checked here when they start.
+   let licenseChanged = (): void => {} // set once the web server exists: the Control API follows the licence
++  let srtOutput: SrtOutput | null = null // Round 138: the program over SRT (made once the stream controller exists)
+   const license = new LicenseManager((s) => { windows.sendOperator('license:state', s); licenseChanged() })
+   const licenseTimer = setInterval(() => license.refresh(), 60 * 60 * 1000)
+   licenseTimer.unref?.()
+@@ -317,11 +319,41 @@ app.whenReady().then(async () => {
+     appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
+     emit: (s) => {
+       windows.broadcast('record:status', s)
+-      if (!isRecording(s)) { backupOurs = false; recordAudio.close(); void network.needOutput('record', false) }
++      if (!isRecording(s)) {
++        backupOurs = false; recordAudio.close(); void network.needOutput('record', false)
++        // Round 138: the program an offline recording read was started again (new streaming settings, or after a failure):
++        // recording carries on in a new file instead of stopping for good.
++        if (s.state === 'idle' && recorder.sourceEnded && resumeProgram) {
++          resumeProgram = false
++          setTimeout(() => {
++            if (isRecording(recorder.get())) return
++            log('info', 'Recording again in a new file, from the restarted program')
++            startRecord().catch((e: Error) => windows.sendOperator('app:message', { kind: 'notice', text: `Recording stopped and could not start again: ${e.message}` }))
++          }, 3000)
++        }
++      }
+     },
+     log: (level, message) => log(level, message)
+   })
++  let resumeProgram = false
+   const startRecord = async (): Promise<void> => {
++    // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
++    // uses it. Only if it cannot be started is the recording drawn and encoded on its own (as with the "own size and quality" choice).
++    if (recordsProgram(settings.get('recording')) && !isRecording(recorder.get())) {
++      // The recording joins the program first (which starts it if needed); the recorder then takes the joined reader over. Nothing
++      // is lost in between: the program's data arrives later, from ffmpeg, never during this call.
++      let write: ((c: Uint8Array) => void) | null = null
++      let end: (() => void) | null = null
++      const joined = streamController.feedTap({ write: (c) => write?.(c) }, () => end?.(), 'the recording', false)
++      if (typeof joined !== 'string') {
++        const tap: StreamTap = (w, e) => { write = w; end = e; return joined }
++        try { recorder.start({ fromStream: tap, kind: 'program' }) } catch (e) { joined(); throw e }
++        if (isRecording(recorder.get())) resumeProgram = true
++        else joined()
++        return
++      }
++      log('warn', `The recording could not read the program (${joined}); it is drawn and encoded on its own instead`)
++    }
+     await network.needOutput('record', true)
+     if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m))
+     try { recorder.start() } catch (e) { await network.needOutput('record', false); throw e }
+@@ -335,7 +367,7 @@ app.whenReady().then(async () => {
+     if (isRecording(recorder.get())) return
+     recorder.start({ fromStream: (write) => streamController.tap(write) })
+   }
+-  const stopRecord = (): void => { backupOurs = false; recorder.stop() }
++  const stopRecord = (): void => { backupOurs = false; resumeProgram = false; recorder.stop() }
+   backup = (was, now) => {
+     const step = backupStep(was, now, { enabled: settings.get('recording').withStream === true, licensed: license.can('streamBackup'), recording: isRecording(recorder.get()), ours: backupOurs })
+     if (step === 'start') {
+@@ -520,15 +552,35 @@ app.whenReady().then(async () => {
+       mirror: (v) => webMirror.watch(v)
+     },
+     // Round 137: the program feed for OBS and vMix: LeurCast's own stream (already drawn and encoded), read over HTTP.
+-    programFeed: (sink, end) => streamController.feedTap(sink, end),
++    programFeed: (sink, end, who) => streamController.feedTap(sink, end, who),
+     feedReaders: () => streamController.feedReaderCount,
++    srt: () => { const c = srtConfig(); return c ? { status: srtOutput?.get() ?? { state: 'off' }, config: c } : null },
+     log: (level, message, e) => log(level, message, e)
+   })
+   // Round 86: the page's sound button follows a phone's mute (and the phone follows the operator's, through its state).
+   webMute.onChange((muted) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('web:mutedChanged', muted) })
++  // Round 138: the program over SRT (LeurCast listens, OBS or vMix calls). Its passphrase is part of the output key, so a new
++  // address key also locks out anyone who had the old SRT address.
++  const srtConfig = (): SrtConfig | null => {
++    const n = settings.get('network')
++    const key = settings.get('outputKey')
++    if (!n.outputEnabled || n.srtOn !== true || !key) return null
++    return { port: n.srtPort ?? DEFAULT_SRT_PORT, latencyMs: n.srtLatencyMs ?? DEFAULT_SRT_LATENCY_MS, passphrase: key.slice(0, 16) }
++  }
++  srtOutput = new SrtOutput({
++    config: srtConfig,
++    findFfmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath),
++    spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
++    feedTap: (sink, end, who, http, now) => streamController.feedTap(sink, end, who, http, now),
++    keepGop: (on) => streamController.setKeepGop(on),
++    log: (level, message) => log(level, message)
++  })
++  srtOutput.apply()
++  app.on('will-quit', () => srtOutput?.dispose())
+   licenseChanged = () => { void network.apply() }
+   settings.onChange((key) => {
+-    if (key === 'network' || key === 'outputKey' || key === 'controlKey') void network.apply()
++    if (key === 'network' || key === 'outputKey' || key === 'controlKey') { void network.apply(); srtOutput?.apply() }
++    if (key === 'stream') srtOutput?.apply()
+     if (key === 'viewerChat') viewerChat.apply()
+     if (key === 'dmx') dmx.apply()
+     if (key === 'vmix') vmix.apply()
+diff --git a/src/main/network.ts b/src/main/network.ts
+index 8629e35..27d4949 100644
+--- a/src/main/network.ts
++++ b/src/main/network.ts
+@@ -1,3 +1,5 @@
++import { srtCallerUrl, type SrtConfig } from './srtOutput'
++import type { SrtStatus } from '../shared/remote'
+ import type { ControlInfo } from '../shared/controlApi'
+ import { computeView } from '@shared/liveReducer'
+ import type { FontFile } from '@shared/fonts'
+@@ -84,8 +86,10 @@ export interface NetworkDeps {
+   web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean; mirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null> }
+   interfaces(): Ifaces
+   /** Round 137: the program feed for OBS and vMix (see StreamController.feedTap), and how many programs read it now. */
+-  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void): (() => void) | string
++  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void, who?: string): (() => void) | string
+   feedReaders?(): number
++  /** Round 138: the SRT output's settings and state while it is on. */
++  srt?(): { status: SrtStatus; config: SrtConfig } | null
+   /** Round 85: the address of the adapter this computer uses for its router (lanRoute.ts); phones are most likely on that one. */
+   routeAddress?(): Promise<string | null>
+   log?: (level: 'info' | 'warn' | 'error', message: string, e?: unknown) => void
+@@ -149,7 +153,7 @@ export class NetworkManager {
+       web: d.web ? (c) => d.web!.control(c) : undefined,
+       webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
+       webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,
+-      programFeed: d.programFeed ? (sink, end) => d.programFeed!(sink, end) : undefined,
++      programFeed: d.programFeed ? (sink, end, who) => d.programFeed!(sink, end, who) : undefined,
+       auth: this.auth
+     })
+   }
+@@ -373,14 +377,23 @@ export class NetworkManager {
+       remoteUrls: n.remoteEnabled ? urls('/') : [],
+       outputUrls: n.outputEnabled && key ? urls(`/output?key=${key}`) : [],
+       lyricsUrls: n.outputEnabled && key ? urls(`/output?mode=lyrics&plate=1&key=${key}`) : [],
++      audienceUrls: n.outputEnabled && key ? urls(`/output?view=audience&key=${key}`) : [],
+       stageUrls: n.outputEnabled && key ? urls(`/stage?key=${key}`) : [],
+       // Round 137: the program feed, for OBS or vMix on this computer first, then on others on the network.
+       feedUrls: n.outputEnabled && key && st.running && this.d.programFeed ? [`http://127.0.0.1:${st.port}/feed/program.ts?key=${key}`, ...urls(`/feed/program.ts?key=${key}`)] : [],
+       feedReaders: this.d.feedReaders?.() ?? 0,
++      ...this.srtInfo(addresses),
+       clients: this.server.clients, sessions: this.auth.activeSessions, stageClients: this.server.stageClients
+     }
+   }
+ 
++  /** Round 138: the SRT addresses OBS or vMix call: this computer first, then this computer's network addresses. */
++  private srtInfo(addresses: string[]): Pick<NetworkInfo, 'srt' | 'srtUrls'> {
++    const s = this.d.srt?.()
++    if (!s) return {}
++    return { srt: s.status, srtUrls: ['127.0.0.1', ...addresses].map((h) => srtCallerUrl(h, s.config)) }
++  }
++
+   /** A short announcement from a phone. While the operator rehearses, the audience screen ignores it like any other message. */
+   quick(q: QuickRequest, byPerson = false): void {
+     // The main PIN follows the "announcements" switch; a person with the Announce permission was allowed by the operator.
+diff --git a/src/main/recordController.ts b/src/main/recordController.ts
+index 5379565..644f544 100644
+--- a/src/main/recordController.ts
++++ b/src/main/recordController.ts
+@@ -27,7 +27,13 @@ export interface RecordDeps {
+ }
+ 
+ /** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
+-export type StreamTap = (write: (chunk: Uint8Array) => void) => (() => void) | null
++export type StreamTap = (write: (chunk: Uint8Array) => void, end: () => void) => (() => void) | null
++/**
++ * Round 138: what a recording from the encoded program is. 'backup' follows the stream (Round 122); 'program' is the Record
++ * button's offline recording, which reads the same encoded program as OBS, vMix and the stream (and starts it when nothing else is
++ * using it, with no stream to a service).
++ */
++export type CopyKind = 'backup' | 'program'
+ 
+ const TAIL = 4000
+ const COPY_BACKLOG = 64 * 1024 * 1024 // the disk not keeping up: beyond this much waiting, data is left out rather than held in memory
+@@ -48,6 +54,9 @@ export class RecordController {
+   private source: StreamTap | null = null
+   private untap: (() => void) | null = null
+   private copyFull = false
++  private kind: CopyKind = 'backup'
++  /** Round 138: true when the last recording ended because the program it read stopped (not because someone pressed Stop). */
++  sourceEnded = false
+   constructor(private d: RecordDeps) {}
+ 
+   get(): RecordStatus { return this.status }
+@@ -59,9 +68,11 @@ export class RecordController {
+   private cancelTimer(): void { if (this.timer !== null) { if (this.d.cancel) this.d.cancel(this.timer); else clearTimeout(this.timer as never); this.timer = null } }
+ 
+   /** Starts recording. A problem is shown in the status and thrown, so the operator always learns why nothing started. */
+-  start(o: { fromStream?: StreamTap } = {}): void {
++  start(o: { fromStream?: StreamTap; kind?: CopyKind } = {}): void {
+     if (isRecording(this.status)) return
+     this.source = o.fromStream ?? null
++    this.kind = o.kind ?? 'backup'
++    this.sourceEnded = false
+     const fail = (message: string): never => { this.set({ type: 'fail', message }); throw new Error(message) }
+     const ffmpeg = this.d.findFfmpeg(this.d.ffmpegPath())
+     if (!ffmpeg) return fail('ffmpeg was not found. Streaming and recording both need it: set its location in the streaming settings.')
+@@ -120,13 +131,20 @@ export class RecordController {
+       throw new Error(this.status.message ?? 'ffmpeg could not be started')
+     }
+     this.copyFull = false
++    const what = this.kind === 'program' ? 'recording' : 'backup recording'
+     const untap = source((chunk) => {
+       if (this.child !== child) return
+       if ((child.stdin.writableLength ?? 0) > COPY_BACKLOG) {
+-        if (!this.copyFull) { this.copyFull = true; this.d.log?.('warn', 'The recording drive is not keeping up; part of the backup recording is left out') }
++        if (!this.copyFull) { this.copyFull = true; this.d.log?.('warn', `The recording drive is not keeping up; part of the ${what} is left out`) }
+         return
+       }
+       child.stdin.write(chunk)
++    }, () => {
++      // Round 138: the program this recording reads stopped (its settings changed, or it failed): the file is finished properly.
++      if (this.child !== child || this.stopping) return
++      this.sourceEnded = true
++      this.d.log?.('warn', `The program the ${what} reads stopped; the file is finished and saved`)
++      this.stop()
+     })
+     if (!untap) { try { child.kill('SIGKILL') } catch { /* gone */ } return false }
+     this.child = child
+@@ -138,7 +156,9 @@ export class RecordController {
+     this.file = file
+     this.rec = rec
+     this.ffmpeg = ffmpeg
+-    this.d.log?.('info', 'The backup recording saves the stream itself (no second drawing or encoder)')
++    this.d.log?.('info', this.kind === 'program'
++      ? 'The recording saves the encoded program (the same picture and sound as the feed for OBS and vMix and the stream; no second drawing or encoder)'
++      : 'The backup recording saves the stream itself (no second drawing or encoder)')
+     return true
+   }
+   private file = ''
+diff --git a/src/main/srtOutput.ts b/src/main/srtOutput.ts
+new file mode 100644
+index 0000000..e98563d
+--- /dev/null
++++ b/src/main/srtOutput.ts
+@@ -0,0 +1,295 @@
++import { createSocket } from 'node:dgram'
++import { FeedBehind } from './webServer'
++import type { RelaySink } from '../shared/tsRelay'
++import type { SrtStatus } from '../shared/remote'
++
++/**
++ * Round 138: the program over SRT, for OBS (Media Source) and vMix (SRT input) on this or another computer. LeurCast is the SRT
++ * listener: OBS or vMix calls it (mode=caller). A copy-only ffmpeg reads the encoded program (the same bytes as the HTTP feed, the
++ * stream and the recording; nothing is drawn or encoded again) and sends it over SRT, which, unlike HTTP, recovers lost packets
++ * within its latency.
++ *
++ * How a caller is let in (ffmpeg 6.1 behaviour, checked here with /usr/bin/ffmpeg):
++ * - An ffmpeg SRT listener first reads and probes its input, and only then listens. A listener started ahead of time and left
++ *   waiting held the program from before the wait, then went on from much later: the caller got that jump in its timestamps, and
++ *   its sound came out away from the picture (measured here: 0.19 to 1 s, different every time).
++ * - So until a caller knocks, LeurCast itself holds the UDP port (the "doorbell"). The first packet of a caller's handshake rings
++ *   it: the port is handed to a fresh ffmpeg, which gets the program from its last keyframe at once (TsRelay keeps it), probes it in
++ *   a fraction of a second and listens; the caller's next handshake attempt (it retries for about 3 s) connects. From then on the
++ *   program reaches it without a break, picture and sound together.
++ * - When the caller goes, ffmpeg ends and the doorbell listens again. While SRT is on, the program keeps running (so a caller is
++ *   answered at once).
++ */
++
++export interface SrtConfig { port: number; latencyMs: number; passphrase: string }
++interface ChildLike {
++  stdin: { write(c: Uint8Array): boolean; end(): void; writableLength?: number; on(e: 'error', f: (e: Error) => void): void }
++  stderr: { on(e: 'data', f: (c: Buffer) => void): void }
++  on(e: 'exit', f: (code: number | null) => void): void
++  on(e: 'error', f: (e: Error) => void): void
++  kill(sig?: string): void
++}
++type Joined = () => void
++/** Holds the UDP port until a caller knocks: `knock` on its first packet, `fail` when the port cannot be had. Returns how to let go. */
++export type Doorbell = (port: number, knock: () => void, fail: (message: string) => void) => () => void
++export interface SrtDeps {
++  /** The SRT settings while SRT is on (and the web pages for OBS and vMix are on), else null. */
++  config(): SrtConfig | null
++  findFfmpeg(): string | null
++  spawn(cmd: string, args: string[]): ChildLike
++  /** Reads the program. `now`: start at once from the last keyframe (needs keepGop). */
++  feedTap(sink: RelaySink, end: () => void, who: string, http: false, now: boolean): Joined | string
++  /** The program keeps what it sent since its last keyframe (on while SRT is on). */
++  keepGop(on: boolean): void
++  doorbell?: Doorbell
++  log?(level: 'info' | 'warn' | 'error', message: string): void
++  schedule?(fn: () => void, ms: number): unknown
++  cancel?(t: unknown): void
++  now?(): number
++}
++
++/** A caller this far behind has stopped taking anything: it is let go. */
++const HARD_CAP = 32 * 1024 * 1024
++/** A knock that does not become a connection in this long (a wrong passphrase, a stray packet): the doorbell listens again. */
++export const SRT_CONNECT_MS = 10_000
++const AGAIN_MS = 300
++const RETRY_MS = 5000
++
++/** The real doorbell: a UDP socket on the port, on every network address. */
++export const udpDoorbell: Doorbell = (port, knock, fail) => {
++  const sock = createSocket({ type: 'udp4', reuseAddr: false })
++  let open = true
++  const close = (): void => { if (open) { open = false; try { sock.close() } catch { /* closed */ } } }
++  sock.on('message', () => { if (!open) return; close(); knock() })
++  sock.on('error', (e: NodeJS.ErrnoException) => { if (!open) return; close(); fail(e.code === 'EADDRINUSE' ? `UDP port ${port} is in use by another program. Choose another SRT port.` : `UDP port ${port} cannot be used (${e.message}).`) })
++  sock.bind(port, '0.0.0.0')
++  return close
++}
++
++/** The ffmpeg arguments for an SRT listener that sends the program (MPEG-TS from pipe:0) as it is. */
++export function buildSrtArgs(c: SrtConfig): string[] {
++  const q = [`mode=listener`, `latency=${Math.round(c.latencyMs * 1000)}`, `pkt_size=1316`]
++  if (c.passphrase) q.push(`passphrase=${encodeURIComponent(c.passphrase)}`, 'pbkeylen=16')
++  return [
++    '-hide_banner', '-loglevel', 'info', '-nostats',
++    // A short look at the program before listening (it is there at once, from the last keyframe): the caller is waiting.
++    '-analyzeduration', '500000', '-probesize', '1000000',
++    '-f', 'mpegts', '-i', 'pipe:0',
++    '-map', '0', '-c', 'copy', '-f', 'mpegts',
++    `srt://0.0.0.0:${c.port}?${q.join('&')}`
++  ]
++}
++
++/** The address OBS or vMix calls (mode=caller). latency is in microseconds there too (OBS passes the address to ffmpeg). */
++export function srtCallerUrl(host: string, c: SrtConfig): string {
++  const q = ['mode=caller', `latency=${Math.round(c.latencyMs * 1000)}`]
++  if (c.passphrase) q.push(`passphrase=${encodeURIComponent(c.passphrase)}`)
++  return `srt://${host}:${c.port}?${q.join('&')}`
++}
++
++const sameConfig = (a: SrtConfig | null, b: SrtConfig | null): boolean => !!a && !!b && a.port === b.port && a.latencyMs === b.latencyMs && a.passphrase === b.passphrase
++
++export class SrtOutput {
++  private cfg: SrtConfig | null = null
++  private child: ChildLike | null = null
++  private joined: Joined | null = null
++  private ready: Joined | null = null // keeps the program running while SRT is on
++  private bell: (() => void) | null = null
++  private connected = false
++  private timer: unknown = null
++  private readyTimer: unknown = null
++  private connectTimer: unknown = null
++  private status: SrtStatus = { state: 'off' }
++  private tail = ''
++  private connectedAt = 0
++  constructor(private d: SrtDeps) {}
++
++  get(): SrtStatus { return this.status }
++  private later(fn: () => void, ms: number): unknown { return this.d.schedule ? this.d.schedule(fn, ms) : setTimeout(fn, ms) }
++  private cancel(t: unknown): void { if (t !== null) { if (this.d.cancel) this.d.cancel(t); else clearTimeout(t as never) } }
++  private now(): number { return (this.d.now ?? Date.now)() }
++
++  /** Follows the settings: starts, restarts (new port, latency or passphrase) or stops the SRT output. */
++  apply(): void {
++    const next = this.d.config()
++    if (!next) {
++      if (this.cfg) { this.d.log?.('info', 'SRT output turned off'); this.stopAll() }
++      this.cfg = null
++      this.status = { state: 'off' }
++      return
++    }
++    if (sameConfig(next, this.cfg)) return
++    const was = this.cfg
++    if (was) this.stopAll()
++    this.cfg = next
++    this.status = { state: 'waiting' }
++    this.d.log?.('info', `SRT output ${was ? 'settings changed' : 'turned on'}: listening on UDP port ${next.port} (latency ${next.latencyMs} ms${next.passphrase ? ', with a passphrase' : ''})`)
++    this.d.keepGop(true)
++    this.holdProgram()
++    this.listen()
++  }
++
++  dispose(): void { if (this.cfg) this.stopAll(); this.cfg = null }
++
++  private stopAll(): void {
++    this.cancel(this.timer); this.timer = null
++    this.cancel(this.readyTimer); this.readyTimer = null
++    this.endCaller()
++    this.bell?.(); this.bell = null
++    const r = this.ready; this.ready = null; r?.()
++    this.d.keepGop(false)
++  }
++
++  /** While SRT is on, the program runs, so a caller gets it at once. */
++  private holdProgram(): void {
++    if (!this.cfg || this.ready) return
++    const r = this.d.feedTap({ write: () => {} }, () => {
++      // The program stopped (new streaming settings, or it failed): it is started again shortly.
++      if (this.ready !== r) return
++      this.ready = null
++      this.retryHold()
++    }, 'the SRT output', false, false)
++    if (typeof r === 'string') {
++      this.status = { state: 'error', message: r }
++      this.retryHold()
++      return
++    }
++    this.ready = r
++  }
++  private retryHold(): void {
++    this.cancel(this.readyTimer)
++    this.readyTimer = this.later(() => {
++      this.readyTimer = null
++      this.holdProgram()
++      if (this.ready && this.status.state === 'error' && this.bell) this.status = { state: 'waiting' }
++    }, RETRY_MS)
++  }
++
++  /** The doorbell: LeurCast holds the port until a caller's first packet. */
++  private listen(): void {
++    const cfg = this.cfg
++    if (!cfg || this.bell || this.child) return
++    const ring = this.d.doorbell ?? udpDoorbell
++    let done = false
++    const bell = ring(cfg.port, () => {
++      if (done) return
++      done = true
++      if (this.bell === bell) this.bell = null
++      if (this.cfg === cfg) this.launch()
++    }, (message) => {
++      if (done) return
++      done = true
++      if (this.bell === bell) this.bell = null
++      if (this.cfg !== cfg) return
++      if (this.status.state !== 'error' || this.status.message !== message) this.d.log?.('warn', `SRT output: ${message}`)
++      this.status = { state: 'error', message }
++      this.again(RETRY_MS * 2)
++    })
++    if (!done) this.bell = bell
++    if (!done && this.ready) this.status = { state: 'waiting' }
++  }
++
++  private again(ms: number): void {
++    this.cancel(this.timer)
++    this.timer = this.later(() => { this.timer = null; this.listen() }, ms)
++  }
++
++  /** Stops the caller's ffmpeg and its reading of the program. */
++  private endCaller(): void {
++    this.cancel(this.connectTimer); this.connectTimer = null
++    const c = this.child
++    this.child = null
++    this.connected = false
++    const j = this.joined
++    this.joined = null
++    j?.()
++    if (c) { try { c.stdin.end() } catch { /* closed */ } try { c.kill('SIGKILL') } catch { /* gone */ } }
++  }
++
++  /** A caller knocked: a fresh ffmpeg gets the program from its last keyframe and listens on the port. */
++  private launch(): void {
++    const cfg = this.cfg
++    if (!cfg) return
++    const ffmpeg = this.d.findFfmpeg()
++    if (!ffmpeg) { this.status = { state: 'error', message: 'ffmpeg was not found. Choose its location in the streaming settings.' }; this.again(RETRY_MS * 6); return }
++    let child: ChildLike
++    try { child = this.d.spawn(ffmpeg, buildSrtArgs(cfg)) } catch (e) {
++      this.status = { state: 'error', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` }
++      this.again(RETRY_MS); return
++    }
++    this.child = child
++    this.connected = false
++    this.tail = ''
++    const behind = new FeedBehind(() => this.now())
++    const sink: RelaySink = {
++      write: (chunk) => {
++        if (this.child !== child) return
++        if ((child.stdin.writableLength ?? 0) > HARD_CAP) { this.d.log?.('warn', 'SRT output: the caller stopped taking the program; it is let go'); try { child.kill('SIGKILL') } catch { /* gone */ } return }
++        behind.sent(chunk.byteLength)
++        child.stdin.write(chunk)
++      },
++      congested: () => this.child === child && this.connected && behind.update(child.stdin.writableLength ?? 0)
++    }
++    child.stdin.on('error', () => { /* the exit handler reports it */ })
++    const joined = this.d.feedTap(sink, () => {
++      if (this.child !== child) return
++      this.endCaller()
++      this.status = { state: 'waiting' }
++      this.again(RETRY_MS)
++    }, 'the SRT caller', false, true)
++    if (typeof joined === 'string') {
++      this.child = null
++      try { child.kill('SIGKILL') } catch { /* gone */ }
++      this.status = { state: 'error', message: joined }
++      this.again(RETRY_MS)
++      return
++    }
++    this.joined = joined
++    this.status = { state: 'waiting' }
++    this.connectTimer = this.later(() => {
++      this.connectTimer = null
++      if (this.child !== child || this.connected) return
++      this.d.log?.('info', 'SRT output: a program knocked but did not connect (a wrong passphrase?); listening again')
++      this.endCaller()
++      this.again(AGAIN_MS)
++    }, SRT_CONNECT_MS)
++    child.stderr.on('data', (b) => {
++      if (this.child !== child) return
++      this.tail = (this.tail + b.toString('utf8')).slice(-2000)
++      if (!this.connected && /Output #0/.test(this.tail)) {
++        this.connected = true
++        this.connectedAt = this.now()
++        this.cancel(this.connectTimer); this.connectTimer = null
++        this.status = { state: 'connected', since: this.connectedAt }
++        this.d.log?.('info', 'SRT output: a program connected and receives the program')
++      }
++    })
++    const exited = (code: number | null): void => {
++      if (this.child !== child) return
++      this.cancel(this.connectTimer); this.connectTimer = null
++      this.child = null
++      const j = this.joined; this.joined = null; j?.()
++      const was = this.connected
++      this.connected = false
++      if (!this.cfg) return
++      if (/Address already in use|Permission denied/i.test(this.tail) && !was) {
++        const message = `UDP port ${this.cfg.port} is in use by another program. Choose another SRT port.`
++        if (this.status.state !== 'error' || this.status.message !== message) this.d.log?.('warn', `SRT output: ${message}`)
++        this.status = { state: 'error', message }
++        this.again(RETRY_MS * 2)
++        return
++      }
++      if (was) this.d.log?.('info', `SRT output: the program disconnected after ${Math.round((this.now() - this.connectedAt) / 1000)} s; listening again`)
++      else if (code !== 0) this.d.log?.('warn', `SRT output: the listener stopped (code ${code ?? 'none'}): ${lastLine(this.tail)}; listening again`)
++      this.status = { state: 'waiting' }
++      this.again(AGAIN_MS)
++    }
++    child.on('error', (e) => { this.tail += `\n${e.message}`; exited(null) })
++    child.on('exit', exited)
++  }
++}
++
++function lastLine(t: string): string {
++  const lines = t.split(/[\r\n]+/).map((l) => l.trim()).filter(Boolean)
++  return (lines[lines.length - 1] ?? 'no message').replace(/passphrase=[^&\s']+/g, 'passphrase=…').slice(0, 200)
++}
+diff --git a/src/main/streamController.ts b/src/main/streamController.ts
+index 173bad8..6026628 100644
+--- a/src/main/streamController.ts
++++ b/src/main/streamController.ts
+@@ -92,6 +92,8 @@ export function addressHasKey(url: string): boolean {
+ const GRACE_MS = 3000
+ /** Round 137: how long the program feed's pipeline keeps running after the last reader left (OBS reconnecting, a scene switch). */
+ export const FEED_LINGER_MS = 20_000
++/** Round 138: how often, at most, the log says how many pictures a slow feed reader missed. */
++export const FEED_DROP_LOG_MS = 10_000
+ const TAIL = 4000
+ /** A sender with no progress for this long is restarted (a connection can hang without an error). */
+ const SENDER_STALL_MS = 15_000
+@@ -246,7 +248,15 @@ export class StreamController {
+   /** True while the pipeline runs: for a stream to a service, or for the program feed alone. */
+   private get running(): boolean { return isActive(this.status) || this.feedOn }
+   /** Round 137: how many programs (OBS, vMix…) read the program feed now. */
+-  get feedReaderCount(): number { return this.feedReaders.size }
++  /**
++   * Round 138: the relay keeps the packets since the last keyframe, so a reader can start at once (feedTap with now = true). On
++   * while the SRT output is on.
++   */
++  private keepGop = false
++  setKeepGop(on: boolean): void { this.keepGop = on; this.relay.keepGop = on }
++  /** Readers of the HTTP feed (programs such as OBS and vMix); the recording and the SRT output are not counted. */
++  get feedReaderCount(): number { return this.httpReaders.size }
++  private httpReaders = new Set<RelaySink>()
+ 
+   private later(fn: () => void, ms: number): unknown { return this.d.schedule ? this.d.schedule(fn, ms) : setTimeout(fn, ms) }
+   private cancelTimer(t: unknown): void { if (t) { if (this.d.cancel) this.d.cancel(t); else clearTimeout(t as never) } }
+@@ -488,40 +498,64 @@ export class StreamController {
+    * the last reader left. A reader too slow to keep up skips video until the next keyframe (the sound goes on), as a slow stream
+    * connection does. Returns how to stop reading, or why the feed cannot start.
+    */
+-  feedTap(sink: RelaySink, end: () => void): (() => void) | string {
++  feedTap(reader: RelaySink, end: () => void, who = 'a program', http = true, now = false): ((() => void) & { rejoin: () => void }) | string {
+     if (this.stopping) return 'The feed is restarting; try again in a few seconds.'
+     if (!this.running) {
+-      const err = this.startFeed()
++      const err = this.startFeed(who)
+       if (err) return err
+     }
+     this.feedOn = true
+     this.cancelTimer(this.feedLinger); this.feedLinger = null
++    // Round 138: pictures left out for a reader that could not keep up are counted and written to the log (at most every
++    // FEED_DROP_LOG_MS), so a log tells whether frame drops seen in OBS or vMix happened here or in that program.
++    let skipped = 0
++    let saidAt = 0
++    const say = (): void => {
++      if (!skipped) return
++      this.d.log?.('warn', `Feed for OBS and vMix: ${who} did not take the program as fast as it came, so ${skipped} video frame(s) were left out for it (its sound went on). In OBS, raise the Media Source's Network Buffering.`)
++      skipped = 0
++      saidAt = (this.d.now ?? Date.now)()
++    }
++    const sink: RelaySink = {
++      write: (c) => reader.write(c),
++      ...(reader.congested ? { congested: () => reader.congested!() } : {}),
++      dropped: (n) => {
++        reader.dropped?.(n)
++        skipped += n
++        if ((this.d.now ?? Date.now)() - saidAt >= FEED_DROP_LOG_MS) say()
++      }
++    }
+     this.feedReaders.set(sink, end)
++    if (http) this.httpReaders.add(sink)
+     this.taps.add(sink)
+-    this.relay.add(sink)
+-    this.d.log?.('info', `Feed for OBS and vMix: a program started reading it (${this.feedReaders.size} reading)`)
++    if (now) this.relay.addFromLastKeyframe(sink); else this.relay.add(sink)
++    this.d.log?.('info', `Feed for OBS and vMix: ${who} started reading it (${this.feedReaders.size} reading)`)
+     let gone = false
+-    return () => {
++    const leave = (): void => {
+       if (gone) return
+       gone = true
++      say()
+       this.taps.delete(sink)
+       this.relay.remove(sink)
++      this.httpReaders.delete(sink)
+       if (!this.feedReaders.delete(sink)) return
+-      this.d.log?.('info', `Feed for OBS and vMix: a program stopped reading it (${this.feedReaders.size} reading)`)
++      this.d.log?.('info', `Feed for OBS and vMix: ${who} stopped reading it (${this.feedReaders.size} reading)`)
+       if (this.feedReaders.size === 0 && this.feedOn) {
+         this.cancelTimer(this.feedLinger)
+         this.feedLinger = this.later(() => this.feedIdle(), FEED_LINGER_MS)
+       }
+     }
++    // Round 138: the reader starts again cleanly (the tables, then the next keyframe), e.g. when an SRT caller has just connected.
++    return Object.assign(leave, { rejoin: () => { if (!gone && this.taps.has(sink)) { this.relay.remove(sink); this.relay.add(sink) } } })
+   }
+ 
+   /** Round 137: starts the pipeline for the program feed alone (no stream to a service). Returns why it cannot, or null. */
+-  private startFeed(): string | null {
++  private startFeed(who: string): string | null {
+     const cfg = this.d.settings()
+     const ffmpeg = this.d.findFfmpeg(cfg.ffmpegPath)
+     if (!ffmpeg) return 'ffmpeg was not found. Choose its location in LeurCast\'s streaming settings.'
+     this.feedOn = true
+-    this.d.log?.('info', 'Feed for OBS and vMix: starting (a program asked for it)')
++    this.d.log?.('info', `Feed for OBS and vMix: starting (${who} asked for it)`)
+     this.boot(cfg, ffmpeg, '', [], false)
+     return null
+   }
+@@ -841,6 +875,7 @@ export class StreamController {
+     this.encBlocks = new ProgressBlocks()
+     
+     this.relay = new TsRelay(() => this.now())
++    this.relay.keepGop = this.keepGop
+     this.encLine = ''
+     for (const s of this.senders) if (s.sink) this.relay.add(s.sink) // connected senders rejoin at the new stream's first keyframe
+     for (const t of this.taps) this.relay.add(t) // Round 122: so does the backup recording
+@@ -1377,7 +1412,7 @@ export class StreamController {
+     this.cancelTimer(this.feedLinger); this.feedLinger = null
+     this.feedOn = false
+     const readers = [...this.feedReaders]
+-    this.feedReaders.clear()
++    this.feedReaders.clear(); this.httpReaders.clear()
+     for (const [sink, end] of readers) { this.taps.delete(sink); try { end() } catch { /* already closed */ } }
+   }
+ 
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index f0c1969..a23797b 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -269,6 +269,9 @@ var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=
+ var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
+ var transparent=q.get('bg')==='transparent'||mode==='lyrics';
+ var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
++// Round 138: view=audience is the audience screen as the room sees it: the slides, videos, messages and props, without the
++// stream's camera layout (which the full output shows, because it is the stream's picture).
++var AUDIENCE=q.get('view')==='audience';
+ if(transparent)document.body.className='transparent';
+ var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
+ // Round 130: in LeurCast's own stream window the video's SOUND comes from a separate audio-only player of the same file (fgAud),
+@@ -689,7 +692,7 @@ function setKeying(on){
+ }
+ function applyCamera(o){
+   // If the camera is missing or has failed, the slides simply fill the screen again: the stream never shows a black hole.
+-  var c=(mode==='frame'&&!transparent&&!phone)?o.camera:null;
++  var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;
+   if(c)openCam(c);else if(camStream||camState!=='off')stopCam();
+   var r=(c&&camState==='ok')?c.rects:null;
+   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
+diff --git a/src/main/webServer.ts b/src/main/webServer.ts
+index cdbcbe2..179adf4 100644
+--- a/src/main/webServer.ts
++++ b/src/main/webServer.ts
+@@ -65,7 +65,7 @@ export interface WebServerDeps {
+    * cannot keep up (it then skips video until the next keyframe), `end` closes its connection. Returns how to stop reading, or why
+    * the feed cannot start.
+    */
+-  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void): (() => void) | string
++  programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void, who?: string): (() => void) | string
+ }
+ 
+ /**
+@@ -79,15 +79,43 @@ export const FEED_RESUME_BYTES = 256 * 1024
+ export const FEED_BEHIND_MS = 20_000
+ /** ...and one this far behind (it has stopped reading) is disconnected at once, so it cannot fill the memory. */
+ export const FEED_HARD_CAP = 48 * 1024 * 1024
++/**
++ * Round 138: at a high bitrate a fixed 2 MB was barely more than a second of program (12 Mbit/s is 1.5 MB a second). OBS reads its
++ * Media Source in bursts (it fills its network buffer, then plays it), so a reader that was not slow at all crossed it and lost
++ * pictures (the user saw frame drops in OBS). The limits now also scale with the program's own rate: behind means more than
++ * FEED_BEHIND_SECONDS of it waiting, caught up means less than FEED_RESUME_SECONDS.
++ */
++export const FEED_BEHIND_SECONDS = 4
++export const FEED_RESUME_SECONDS = 1
+ 
+ /** Round 137: whether a program-feed reader is behind (see FEED_BACKLOG_BYTES), from the bytes waiting for it. */
+ export class FeedBehind {
+   private since: number | null = null // when it fell behind
++  private rate = 0 // the program's bytes a second (measured from what it sends, whether the reader takes it or not)
++  private winStart: number | null = null
++  private winBytes = 0
+   constructor(private now: () => number = Date.now) {}
++  /** Round 138: the program sent `n` bytes for this reader. */
++  sent(n: number): void {
++    const t = this.now()
++    if (this.winStart === null) { this.winStart = t; this.winBytes = 0 }
++    this.winBytes += n
++    const ms = t - this.winStart
++    if (ms >= 2000) {
++      const r = (this.winBytes * 1000) / ms
++      this.rate = this.rate ? this.rate * 0.5 + r * 0.5 : r
++      this.winStart = t; this.winBytes = 0
++    }
++  }
++  /** Bytes waiting that count as behind, and as caught up again. */
++  get limits(): { behind: number; resume: number } {
++    return { behind: Math.max(FEED_BACKLOG_BYTES, this.rate * FEED_BEHIND_SECONDS), resume: Math.max(FEED_RESUME_BYTES, this.rate * FEED_RESUME_SECONDS) }
++  }
+   /** `waiting`: bytes not yet taken by the reader. True while it is behind. */
+   update(waiting: number): boolean {
+-    if (this.since === null && waiting > FEED_BACKLOG_BYTES) this.since = this.now()
+-    else if (this.since !== null && waiting < FEED_RESUME_BYTES) this.since = null
++    const l = this.limits
++    if (this.since === null && waiting > l.behind) this.since = this.now()
++    else if (this.since !== null && waiting < l.resume) this.since = null
+     return this.since !== null
+   }
+   /** Behind for longer than FEED_BEHIND_MS: it cannot keep up even without video. */
+@@ -680,10 +708,11 @@ export class WebServer {
+         write: (chunk) => {
+           if (!open) return
+           if (res.writableLength > FEED_HARD_CAP || behind.hopeless) { close(); return }
++          behind.sent(chunk.byteLength)
+           res.write(chunk)
+         },
+         congested: () => behind.update(res.writableLength)
+-      }, close)
++      }, close, `the program at ${String(req.socket.remoteAddress ?? 'unknown').replace(/^::ffff:/, '')}`)
+       if (typeof stop === 'string') { open = false; return this.fail(res, 503, stop) }
+       // A live stream: no length and no chunks, the connection simply carries it until either side closes (as a TV stream server).
+       res.removeHeader('Transfer-Encoding')
+diff --git a/src/renderer/src/operator/StreamViews.tsx b/src/renderer/src/operator/StreamViews.tsx
+index 93ea67d..859b067 100644
+--- a/src/renderer/src/operator/StreamViews.tsx
++++ b/src/renderer/src/operator/StreamViews.tsx
+@@ -5,14 +5,14 @@ import { Mic, Music, Film, Video, VolumeX } from 'lucide-react'
+ import { AlertTriangle, CheckCircle2, QrCode, Circle, Copy, FolderOpen, Info, Radio, RefreshCw, Smartphone, Square, XCircle } from 'lucide-react'
+ import { encodeQr, qrSvgPath } from '@shared/qr'
+ import { overall, type CheckItem } from '@shared/selfCheck'
+-import { isRecording, megabytesPerMinute, QUALITY_LABEL, type RecordQuality, type RecordSettings } from '@shared/record'
++import { isRecording, megabytesPerMinute, QUALITY_LABEL, recordsProgram, type RecordQuality, type RecordSettings } from '@shared/record'
+ import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type StreamEncoder, type VideoEncoder } from '@shared/stream'
+ import { btn, field } from './controlUi'
+ import { describeSchedule, isStreamSchedules, MAX_SCHEDULES, nextStart, type StreamSchedule } from '@shared/streamSchedule'
+ import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } from '@shared/viewerChat'
+ import { useControl } from './controlStore'
+ import { useOperator } from './store'
+-import { phoneQuickSeconds, type NetworkInfo } from '@shared/remote'
++import { phoneQuickSeconds, DEFAULT_SRT_PORT, DEFAULT_SRT_LATENCY_MS, type NetworkInfo, type NetworkSettings } from '@shared/remote'
+ import { firewallMessage, type FirewallReport } from '@shared/firewall'
+ import { QUICK_DURATIONS } from '@shared/chat'
+ import { confirmAsk } from './confirm'
+@@ -101,7 +101,10 @@ function RecordCard() {
+   const now = useSecondTick(status.state === 'recording')
+   const update = (p: Partial<RecordSettings>): void => { void save('recording', { ...rec, ...p }) }
+   const mb = status.sizeKb / 1024
+-  const perMin = megabytesPerMinute(rec)
++  const stream = useOperator((s) => s.settings.stream)
++  const program = recordsProgram(rec)
++  // Round 138: the program's size comes from the streaming bitrates (kilobits a second → megabytes a minute).
++  const perMin = program ? Math.round(((stream.videoKbps + stream.audioKbps) * 60) / 8 / 1024) : megabytesPerMinute(rec)
+   const backupAllowed = useCan('streamBackup')
+   return (
+     <section className={`flex flex-col gap-3 rounded-sm border p-3 ${status.state === 'recording' ? 'border-live' : status.state === 'error' ? 'border-warn' : 'border-line'}`} aria-label="Recording">
+@@ -118,6 +121,12 @@ function RecordCard() {
+           ? <button className={btn} onClick={() => void recordStart()}><Circle size={14} className="fill-live text-live" /> Start recording</button>
+           : <button className={btn} disabled={status.state === 'stopping'} onClick={async () => { if (await confirmAsk('Stop recording? The file will be finished and saved.')) void recordStop() }}><Square size={14} /> Stop recording</button>}
+       </div>
++      <fieldset disabled={active} className="flex flex-col gap-1 text-sm" data-record-source>
++        <label className="flex items-start gap-2"><input type="radio" className="mt-1" name="record-source" checked={program} onChange={() => update({ source: 'program' })} />
++          <span><span className="text-ink">The program</span> <span className="text-xs text-muted">(recommended) Exactly what the stream and the feed for OBS and vMix carry: the same picture, sound and lip sync, at the streaming settings' size and quality ({stream.height}p, {stream.fps} fps). Works with no stream and while OBS or vMix reads the feed, and adds almost no work for the computer.</span></span></label>
++        <label className="flex items-start gap-2"><input type="radio" className="mt-1" name="record-source" checked={!program} onChange={() => update({ source: 'own' })} />
++          <span><span className="text-ink">Its own size and quality</span> <span className="text-xs text-muted">Drawn and encoded a second time, so it can be sharper than the stream. This doubles the work for the computer while the stream or the feed runs.</span></span></label>
++      </fieldset>
+       <fieldset disabled={active} className="grid grid-cols-4 gap-3">
+         <div className="col-span-4 flex flex-col gap-1 text-xs text-muted">
+           <span>Save to</span>
+@@ -127,7 +136,7 @@ function RecordCard() {
+             {rec.folder && <button className={btn} onClick={() => update({ folder: '' })}>Use default</button>}
+           </div>
+         </div>
+-        <label className="flex flex-col gap-1 text-xs text-muted">Size
++        {!program && <><label className="flex flex-col gap-1 text-xs text-muted">Size
+           <select className={field} value={`${rec.width}x${rec.height}`} onChange={(e) => { const [w, h] = e.target.value.split('x').map(Number); update({ width: w, height: h }) }}>
+             {RESOLUTIONS.map(([w, h]) => <option key={w} value={`${w}x${h}`}>{h}p</option>)}
+           </select>
+@@ -140,7 +149,7 @@ function RecordCard() {
+         </label>
+         <label className="flex flex-col gap-1 text-xs text-muted">Encoder
+           <select className={field} value={rec.encoder} onChange={(e) => update({ encoder: e.target.value as VideoEncoder })}>{ENCODERS.map(([v, l]) => <option key={v} value={v}>{l.split(' (')[0]}</option>)}</select>
+-        </label>
++        </label></>}
+       </fieldset>
+       <p className="text-xs text-muted">About {perMin} MB per minute (roughly {Math.round((perMin * 90) / 1024 * 10) / 10} GB for a 90-minute service), saved as .mkv.</p>
+       <label className="flex items-start gap-2 text-sm" data-stream-backup>
+@@ -710,7 +719,7 @@ export function NetworkTab() {
+ 
+       <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />
+ 
+-      {net.outputEnabled && info && (info.feedUrls?.length ?? 0) > 0 && <ProgramFeedCard info={info} />}
++      {net.outputEnabled && info && (info.feedUrls?.length ?? 0) > 0 && <ProgramFeedCard info={info} net={net} set={set} />}
+ 
+       {net.outputEnabled && info && info.outputUrls.length > 0 && <BrowserSourceCard info={info} size={size} regenerateKey={regenerateKey} />}
+ 
+@@ -727,7 +736,7 @@ export function NetworkTab() {
+  * Round 137: the program feed: LeurCast's own stream (camera, web pages, videos with their sound in sync, loops, transitions),
+  * already drawn and encoded, for OBS or vMix to read as one source. Recommended over browser sources for the full production.
+  */
+-function ProgramFeedCard({ info }: { info: NetworkInfo }) {
++function ProgramFeedCard({ info, net, set }: { info: NetworkInfo; net: NetworkSettings; set: (p: Partial<NetworkSettings>) => void }) {
+   const [app, setApp] = useState<'obs' | 'vmix'>('obs')
+   const st = useOperator((s) => s.settings.stream)
+   const urls = info.feedUrls ?? []
+@@ -748,7 +757,8 @@ function ProgramFeedCard({ info }: { info: NetworkInfo }) {
+         <ol className="list-decimal pl-5 text-xs text-muted">
+           <li>In OBS, under Sources, add a <b className="text-ink">Media Source</b>.</li>
+           <li>Untick <b className="text-ink">Local File</b>, paste the address into <b className="text-ink">Input</b> and type <code>mpegts</code> in <b className="text-ink">Input Format</b>.</li>
+-          <li>Leave <b className="text-ink">Restart playback when source becomes active</b> off. Set <b className="text-ink">Network Buffering</b> to 1 MB or less for a short delay.</li>
++          <li>Leave <b className="text-ink">Restart playback when source becomes active</b> off, and leave <b className="text-ink">Network Buffering</b> at 2 MB or more: with less, OBS drops pictures whenever the computer is busy.</li>
++          <li>If the slides and videos look late next to a camera that OBS takes itself, that is the feed's delay (encoding and buffering, about 1–2 s): delay that camera in OBS (a Render Delay filter) rather than the feed. The feed's own picture and sound stay together; when the room sound comes into OBS separately, set its <b className="text-ink">Sync Offset</b> in Advanced Audio Properties to match.</li>
+           <li>Use the <b className="text-ink">This PC</b> address when OBS runs here, the <b className="text-ink">Network</b> one from another computer.</li>
+         </ol>
+       ) : (
+@@ -759,11 +769,62 @@ function ProgramFeedCard({ info }: { info: NetworkInfo }) {
+         </ol>
+       )}
+       <p className="text-xs text-muted">Size, frame rate, bitrate, encoder and sound come from the streaming settings ({st.height}p, {st.fps} fps, {st.videoKbps} kbps). On a wired network 8000–12000 kbps at 1080p keeps it sharp after OBS or vMix encodes it again.{st.audioDevice ? ` The audio input “${st.audioDevice}” is mixed into the feed too: if OBS or vMix also takes the room sound, mute one of them or the microphone is heard twice.` : ''}</p>
++      <SrtSection info={info} net={net} set={set} app={app} />
+       <p className="text-xs text-muted" data-feed-readers>{readers === 0 ? 'Nothing is reading the feed now.' : `${readers} program${readers === 1 ? '' : 's'} reading the feed now.`}</p>
+     </section>
+   )
+ }
+ 
++/**
++ * Round 138: the program over SRT. LeurCast listens and OBS or vMix calls it; SRT resends lost packets within its latency, so it
++ * suits Wi-Fi and a second computer better than the HTTP address. While it is on, LeurCast keeps the program running.
++ */
++function SrtSection({ info, net, set, app }: { info: NetworkInfo; net: NetworkSettings; set: (p: Partial<NetworkSettings>) => void; app: 'obs' | 'vmix' }) {
++  const on = net.srtOn === true
++  const port = net.srtPort ?? DEFAULT_SRT_PORT
++  const latency = net.srtLatencyMs ?? DEFAULT_SRT_LATENCY_MS
++  const st = info.srt
++  const urls = info.srtUrls ?? []
++  const pass = urls[0] ? decodeURIComponent((/passphrase=([^&]+)/.exec(urls[0]) ?? [])[1] ?? '') : ''
++  return (
++    <div className="flex flex-col gap-2 border-t border-line pt-2" data-srt>
++      <label className="flex items-start gap-2 text-sm">
++        <input type="checkbox" className="mt-1" checked={on} onChange={(e) => set({ srtOn: e.target.checked })} />
++        <span><span className="text-ink">Also send it over SRT</span><br />
++          <span className="text-xs text-muted">SRT resends what the network loses and never falls behind, so it is the better choice over Wi-Fi or from another computer. While it is on, LeurCast keeps the program running, ready for OBS or vMix to connect.</span></span>
++      </label>
++      {on && (
++        <>
++          <div className="flex flex-wrap items-end gap-3 text-xs text-muted">
++            <label className="flex flex-col gap-1">UDP port
++              <input type="number" min={1024} max={65535} className={`${field} w-24`} defaultValue={port} key={`p${port}`} onBlur={(e) => { const v = Number(e.target.value); if (Number.isInteger(v) && v >= 1024 && v <= 65535 && v !== port) set({ srtPort: v }) }} data-srt-port />
++            </label>
++            <label className="flex flex-col gap-1">Latency
++              <select className={field} value={latency} onChange={(e) => set({ srtLatencyMs: Number(e.target.value) })} data-srt-latency>
++                {[120, 200, 500, 1000, 2000].map((v) => <option key={v} value={v}>{v} ms{v === 200 ? ' (wired network)' : v === 500 ? ' (Wi-Fi)' : v === 2000 ? ' (over the internet)' : ''}</option>)}
++              </select>
++            </label>
++            <span className="pb-1.5" data-srt-state>{!st || st.state === 'off' ? 'Off' : st.state === 'waiting' ? 'Waiting for OBS or vMix to connect' : st.state === 'connected' ? 'Connected: sending the program' : st.state === 'error' ? `Problem: ${st.message}` : ''}</span>
++          </div>
++          {urls.map((u, i) => <CopyRow key={u} label={i === 0 ? 'This PC' : i === 1 ? 'Network' : 'Or'} url={u} />)}
++          {app === 'obs' ? (
++            <ol className="list-decimal pl-5 text-xs text-muted">
++              <li>In OBS, add a <b className="text-ink">Media Source</b>, untick <b className="text-ink">Local File</b> and paste an SRT address into <b className="text-ink">Input</b>. Type <code>mpegts</code> in <b className="text-ink">Input Format</b>.</li>
++              <li>One program at a time can use the SRT address; others can use the HTTP addresses above at the same time.</li>
++            </ol>
++          ) : (
++            <ol className="list-decimal pl-5 text-xs text-muted">
++              <li>In vMix choose <b className="text-ink">Add Input › Stream / SRT</b> and the type <b className="text-ink">SRT (Caller)</b>.</li>
++              <li>Hostname: this computer's address ({(info.addresses[0] ?? '127.0.0.1')}, or 127.0.0.1 on this PC). Port: {port}. Latency: {latency} ms. Passphrase: <code className="select-all">{pass}</code> (key length 16).</li>
++            </ol>
++          )}
++          <p className="text-xs text-muted">The first time, Windows may ask whether ffmpeg may use the network: allow it on private networks, or OBS and vMix on other computers cannot connect. A new address key (below) changes the passphrase too.</p>
++        </>
++      )}
++    </div>
++  )
++}
++
+ /** The browser-source addresses, with the steps for OBS or vMix (round 58: one switch for the two programs). */
+ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; size: string; regenerateKey: () => Promise<void> | void }) {
+   const [app, setApp] = useState<'obs' | 'vmix'>('obs')
+@@ -777,14 +838,15 @@ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; s
+           ))}
+         </div>
+       </div>
+-      {info.outputUrls.map((u) => <CopyRow key={u} label="Full output" url={u} />)}
++      {info.outputUrls.map((u) => <CopyRow key={u} label="Stream picture" url={u} />)}
++      {(info.audienceUrls ?? []).map((u) => <CopyRow key={u} label="Audience screen" url={u} />)}
+       {info.lyricsUrls.map((u) => <CopyRow key={u} label="Lyrics only" url={u} />)}
+       {app === 'obs' ? (
+         <ol className="list-decimal pl-5 text-xs text-muted">
+           <li>Quickest: turn on <b className="text-ink">OBS control</b> below and press <b className="text-ink">Add LeurCast to this scene</b>.</li>
+           <li>By hand: in OBS, under Sources, add a <b className="text-ink">Browser</b> source and paste an address.</li>
+           <li>Set its width and height to {size} to match the output.</li>
+-          <li><b className="text-ink">Full output</b> is the same picture as the audience screen. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
++          <li><b className="text-ink">Stream picture</b> is what LeurCast's stream shows, with your camera layout. <b className="text-ink">Audience screen</b> is what the room sees: the same slides, videos, messages and props, without the camera. <b className="text-ink">Lyrics only</b> has a see-through background, for words over your camera. Add <code>&amp;pos=top</code>, <code>&amp;size=120</code> or remove <code>&amp;plate=1</code> to change it.</li>
+           <li>Browser sources carry no sound. Bring the room sound into OBS from your mixer.</li>
+         </ol>
+       ) : (
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 9fc7ca6..f8e312c 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Offline recording of the program, audience page and SRT',
++    items: [
++      'Start recording now saves the program itself: the same picture and sound OBS, vMix and the stream get, with no second drawing or encoder. It works while OBS is used and LeurCast does not stream. Settings › Recording can still make its own recording with another size.',
++      'Fewer dropped pictures in OBS: the feed gives a busy OBS more time before it leaves frames out, and the log says which program missed frames. In OBS, set the Media Source’s Network Buffering to 2 MB or more.',
++      'The audience page for a Browser source: the slides as the audience screen shows them, without the stream’s camera.',
++      'SRT: Program feed › Also send it over SRT. OBS or vMix call LeurCast with the SRT address; it recovers lost packets on Wi-Fi or a busy network. The steps for OBS and vMix are written from memory.'
++    ]
++  },
+   {
+     title: 'Program feed for OBS and vMix',
+     items: [
+diff --git a/src/shared/help.ts b/src/shared/help.ts
+index 575f947..3aaaf73 100644
+--- a/src/shared/help.ts
++++ b/src/shared/help.ts
+@@ -430,7 +430,9 @@ export const HELP_TOPICS: HelpTopic[] = [
+   { id: 'screen-editors', title: 'The Audience, Stage and Second Screen editors', keywords: 'audience stage second screen editor layout guides safe area preview look mirror words fill key',
+     body: ['The three editors share one layout: the screen’s name, what it is and whether it is open at the top (with Identify and Open or Close screen), what is on the screen on the left, the preview in the middle with Where it shows under it, and the details of the picked item on the right. On a narrow window the panels go above and below the preview.', 'Guides above the preview draws the safe margins and the centre lines, to line things up. They never show on the real screen.', 'The Second Screen editor (Audience workspace › Second Screen, or Settings › Displays & output › Second screen) shows each look with a preview: the same picture, slides only, big words, or fill and key for a vision mixer, with the text size and key style beside it. It is part of LeurCast Pro.'] },
+   { id: 'program-feed', title: 'Program feed: the whole stream in OBS or vMix', keywords: 'obs vmix program feed media source stream input mpegts ts camera web page video sound loops transitions full production second computer',
+-    body: ['Remote › Phone, OBS and vMix › Program feed for OBS and vMix (shown once Web pages for OBS, vMix and stage tablets is on). It is everything LeurCast’s own stream shows, with its sound: the camera layout, real web pages, videos with their sound in step, motion loops and transitions. LeurCast draws and encodes it once; OBS or vMix only plays it.', 'OBS: add a Media Source, untick Local File, paste the address into Input and type mpegts in Input Format. vMix: Add Input › Stream / SRT, choose the URL stream type and paste the address. Use the This PC address when OBS or vMix runs on this computer, the Network one from another computer.', 'The feed starts when OBS or vMix connects and stops 20 seconds after the last one leaves. Several programs can read it at once (OBS and vMix, or two scenes). Starting LeurCast’s own stream to YouTube while OBS reads the feed adds YouTube to the same encoder; stopping it leaves the feed running.', 'Size, frame rate, bitrate, encoder and sound come from Settings › Streaming. Because OBS or vMix encode it again, use a high bitrate on a wired network (8000–12000 kbps at 1080p). The audio input chosen there is mixed into the feed: if OBS or vMix also take the room sound, mute one, or the microphone is heard twice. The feed is a second or so behind the audience screen, which is right for streaming and recording but not for a screen in the room.'] },
++    body: ['Remote › Phone, OBS and vMix › Program feed for OBS and vMix (shown once Web pages for OBS, vMix and stage tablets is on). It is everything LeurCast’s own stream shows, with its sound: the camera layout, real web pages, videos with their sound in step, motion loops and transitions. LeurCast draws and encodes it once; OBS or vMix only plays it.', 'OBS: add a Media Source, untick Local File, paste the address into Input and type mpegts in Input Format. vMix: Add Input › Stream / SRT, choose the URL stream type and paste the address. Use the This PC address when OBS or vMix runs on this computer, the Network one from another computer.', 'The feed starts when OBS or vMix connects and stops 20 seconds after the last one leaves. Several programs can read it at once (OBS and vMix, or two scenes). Starting LeurCast’s own stream to YouTube while OBS reads the feed adds YouTube to the same encoder; stopping it leaves the feed running.', 'Size, frame rate, bitrate, encoder and sound come from Settings › Streaming. Because OBS or vMix encode it again, use a high bitrate on a wired network (8000–12000 kbps at 1080p). The audio input chosen there is mixed into the feed: if OBS or vMix also take the room sound, mute one, or the microphone is heard twice. The feed is a second or so behind the audience screen, which is right for streaming and recording but not for a screen in the room.', 'In OBS, leave Network Buffering at 2 MB or more: with less, OBS drops pictures whenever the computer is busy. If a slow reader misses pictures on LeurCast’s side, the log says so (Feed for OBS and vMix: … video frames were left out). The feed’s own picture and sound stay together; if they look late next to a camera OBS takes itself, delay that camera in OBS (Render Delay filter), and if the room sound comes into OBS separately, set its Sync Offset to match.', 'Also send it over SRT (Round 138): LeurCast listens on a UDP port and OBS or vMix calls it. SRT resends what the network loses, so it suits Wi-Fi and a second computer. OBS: Media Source with the SRT address in Input and mpegts as Input Format. vMix: Add Input › Stream / SRT, type SRT (Caller), with the hostname, port, latency and passphrase shown. One program at a time can use SRT; while it is on, LeurCast keeps the program running. Windows may ask once whether ffmpeg may use the network: allow it on private networks.'] },
++  { id: 'audience-page', title: 'Audience screen page for OBS and vMix', keywords: 'audience page view browser source obs vmix without camera room screen slides only',
++    body: ['Remote › Phone, OBS and vMix › Browser sources: the Audience screen address (view=audience) is what the room sees: the slides, videos, messages and props, without the stream’s camera layout. Stream picture is the stream’s picture with the camera layout; Lyrics only is the words on a see-through background.', 'Like every browser source, it carries no sound. For the stream’s picture with its sound use the program feed.'] },
+   { id: 'vmix', title: 'vMix: control it from LeurCast', keywords: 'vmix web api overlay cut fade fade to black stream record input browser add switcher 8088 password control',
+     body: ['Remote › Phone, OBS and vMix › vMix control. Turn it on, type the vMix computer’s address (127.0.0.1 when vMix runs on this computer) and the Web Controller port (8088), and press Test connection. In vMix, turn on Settings › Web Controller. If it has a password, type the user name and password; the password is kept encrypted on this computer.', 'Add LeurCast to vMix adds LeurCast’s output page as a Web Browser input named LeurCast (it turns on the web pages for OBS and vMix if needed). Then the buttons put LeurCast on an overlay channel over the camera, in preview or full screen, and run Cut, Fade (with the fade length chosen here), Fade to black, and vMix’s own stream and recording.', 'The status line shows what vMix has on program and preview and whether it is streaming or recording, and the buttons light up to match. The same buttons are on the phone remote (vMix section, for people with the Camera permission), in macros (vMix step) and in the Control API (do/vmix/overlay-toggle, do/vmix/cut, do/vmix/fade-to-black…). Starting or stopping vMix’s stream or recording from a phone or the API also needs the stream switch on the same page.', 'OBS takes LeurCast as a Browser source: the OBS / vMix switch on the browser sources card shows the steps for each.'] },
+   { id: 'obs-control', title: 'OBS: control it from LeurCast', keywords: 'obs studio websocket scene switch source browser studio mode preview transition stream record 4455 password control add',
+diff --git a/src/shared/record.ts b/src/shared/record.ts
+index 479fda3..e39158f 100644
+--- a/src/shared/record.ts
++++ b/src/shared/record.ts
+@@ -12,7 +12,15 @@ export interface RecordSettings {
+   quality: RecordQuality
+   encoder: VideoEncoder
+   withStream?: boolean // Round 52 (Studio): record a backup whenever the stream is on (older settings: off)
++  /**
++   * Round 138: what Start recording saves. 'program' (the default, also for older settings): the encoded program that the stream,
++   * OBS and vMix get (streaming settings' size and quality), with or without a stream. 'own': drawn and encoded a second time at
++   * this recording's own size and quality (before Round 138 the only way).
++   */
++  source?: 'program' | 'own'
+ }
++/** Round 138: whether Start recording saves the encoded program (see RecordSettings.source). */
++export const recordsProgram = (r: RecordSettings): boolean => r.source !== 'own'
+ export const DEFAULT_RECORD: RecordSettings = { folder: '', width: 1920, height: 1080, fps: 30, quality: 'standard', encoder: 'libx264' }
+ 
+ export const QUALITY_LABEL: Record<RecordQuality, string> = { high: 'High (large files)', standard: 'Standard', small: 'Small files' }
+@@ -26,7 +34,8 @@ export function isRecordSettings(x: unknown): x is RecordSettings {
+   return typeof r.folder === 'string' && r.folder.length <= 400 && !/[\u0000-\u001f\u007f]/.test(r.folder) &&
+     int(r.width, 320, 3840) && int(r.height, 180, 2160) && (r.width as number) % 2 === 0 && (r.height as number) % 2 === 0 && int(r.fps, 10, 60) &&
+     (r.quality === 'high' || r.quality === 'standard' || r.quality === 'small') &&
+-    ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(r.encoder as string) && (r.withStream === undefined || typeof r.withStream === 'boolean')
++    ['libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(r.encoder as string) && (r.withStream === undefined || typeof r.withStream === 'boolean') &&
++    (r.source === undefined || r.source === 'program' || r.source === 'own')
+ }
+ 
+ /** LeurCast-2026-11-18-1030.mkv, or -2, -3… when that name is taken (two recordings in one minute). */
+diff --git a/src/shared/remote.ts b/src/shared/remote.ts
+index e694269..2bc2504 100644
+--- a/src/shared/remote.ts
++++ b/src/shared/remote.ts
+@@ -24,7 +24,15 @@ export interface NetworkSettings {
+   users?: import('./remoteUsers').RemoteUser[] // people with their own access code and permissions (older settings have none)
+   controlApi?: boolean // Round 52 (Pro): the Control API for Stream Deck / Companion is on (older settings: off)
+   quickSeconds?: number // Round 76: how long a phone's To audience / To stage announcement stays (older settings: 20)
++  /** Round 138: the program over SRT for OBS and vMix (LeurCast listens; they call). Needs outputEnabled. Older settings: off. */
++  srtOn?: boolean
++  srtPort?: number // UDP, 1024-65535 (older settings: 9710)
++  srtLatencyMs?: number // 20-8000 (older settings: 200)
+ }
++export const DEFAULT_SRT_PORT = 9710
++export const DEFAULT_SRT_LATENCY_MS = 200
++/** Round 138: what the SRT output shows the operator. */
++export type SrtStatus = { state: 'off' } | { state: 'waiting' } | { state: 'connected'; since: number } | { state: 'error'; message: string }
+ export const DEFAULT_NETWORK: NetworkSettings = { remoteEnabled: false, outputEnabled: false, allowStream: false, allowOverlay: false, port: 8686, pin: '' }
+ 
+ export function isNetworkSettings(x: unknown): x is NetworkSettings {
+@@ -35,7 +43,10 @@ export function isNetworkSettings(x: unknown): x is NetworkSettings {
+     typeof n.port === 'number' && Number.isInteger(n.port) && n.port >= 1024 && n.port <= 65535 &&
+     typeof n.pin === 'string' && (n.pin === '' || /^\d{4,8}$/.test(n.pin)) && (n.users === undefined || areRemoteUsers(n.users, n.pin)) &&
+     (n.controlApi === undefined || typeof n.controlApi === 'boolean') &&
+-    (n.quickSeconds === undefined || (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number))
++    (n.quickSeconds === undefined || (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number)) &&
++    (n.srtOn === undefined || typeof n.srtOn === 'boolean') &&
++    (n.srtPort === undefined || (typeof n.srtPort === 'number' && Number.isInteger(n.srtPort) && n.srtPort >= 1024 && n.srtPort <= 65535)) &&
++    (n.srtLatencyMs === undefined || (typeof n.srtLatencyMs === 'number' && Number.isInteger(n.srtLatencyMs) && n.srtLatencyMs >= 20 && n.srtLatencyMs <= 8000))
+ }
+ /** Round 76: how long a phone announcement stays (the operator chooses it; a phone cannot ask for longer). */
+ export const phoneQuickSeconds = (n: Pick<NetworkSettings, 'quickSeconds'> | null | undefined): number =>
+@@ -60,6 +71,11 @@ export interface NetworkInfo {
+   remoteUrls: string[]
+   outputUrls: string[]
+   lyricsUrls: string[]
++  /** Round 138: the audience screen without the stream's camera layout. */
++  audienceUrls?: string[]
++  /** Round 138: the SRT addresses OBS or vMix call (this computer first), and how the SRT output is doing. */
++  srtUrls?: string[]
++  srt?: SrtStatus
+   stageUrls: string[]
+   /** Round 137: the program feed (LeurCast's own encoded stream as MPEG-TS over HTTP) for OBS's Media Source or a vMix stream input. */
+   feedUrls?: string[]
+diff --git a/src/shared/tsRelay.ts b/src/shared/tsRelay.ts
+index 41c121c..5129e9f 100644
+--- a/src/shared/tsRelay.ts
++++ b/src/shared/tsRelay.ts
+@@ -23,6 +23,8 @@ const MAX_WAIT_PACKETS = 25_000
+  * never saw a recognised keyframe got nothing, was declared stalled and reconnected again and again.
+  */
+ export const MAX_WAIT_MS = 3000
++/** Round 138: the most the relay keeps since the last keyframe (keepGop). */
++const GOP_MAX = 16 * 1024 * 1024
+ 
+ export class TsRelay {
+   private rest = new Uint8Array(0)
+@@ -37,6 +39,13 @@ export class TsRelay {
+   droppedFrames = 0
+   /** Bytes the encoder has handed over (for the log when something stops). */
+   bytesIn = 0
++  /**
++   * Round 138: keep everything since the last keyframe (a "GOP cache", at most GOP_MAX bytes), so a reader can start at once with
++   * addFromLastKeyframe instead of waiting up to a keyframe interval. The SRT output needs that: a caller gives up after about 3 s.
++   */
++  keepGop = false
++  private gop: Uint8Array[] = []
++  private gopBytes = 0
+ 
+   constructor(private now: () => number = Date.now) {}
+ 
+@@ -51,6 +60,16 @@ export class TsRelay {
+     const d = s.lastPts - s.firstPts
+     return (d < 0 ? d + 2 ** 33 : d) / 90_000 // the 33-bit clock wraps after about 26 hours
+   }
++  /**
++   * Round 138: a reader that starts at once: the tables, then everything since the last keyframe (a second or two old), then the
++   * live stream, with no gap in its timestamps. Without a cached keyframe it joins as add() does.
++   */
++  addFromLastKeyframe(sink: RelaySink): void {
++    if (!this.gop.length || !this.pat || !this.pmt) { this.add(sink); return }
++    this.slots.push({ sink, waiting: false, waitedPackets: 0, since: this.now(), videoOn: true, firstPts: -1, lastPts: -1 })
++    sink.write(this.pat); sink.write(this.pmt)
++    for (const c of this.gop) sink.write(c)
++  }
+   remove(sink: RelaySink): void { this.slots = this.slots.filter((s) => s.sink !== sink) }
+   get size(): number { return this.slots.length }
+   /** Round 91: true while this sender gets the picture (false while it is skipped for congestion, or before it has joined). */
+@@ -70,16 +89,26 @@ export class TsRelay {
+     const end = start + whole * TS_PACKET
+     this.rest = data.slice(end)
+     if (whole === 0) return
+-    let firstKey = -1, firstKeyPts = -1, lastPts = -1
++    let firstKey = -1, firstKeyPts = -1, lastPts = -1, lastKey = -1
+     for (let i = start; i < end; i += TS_PACKET) {
+       if (data[i] !== 0x47) continue
+       const pid = ((data[i + 1] & 0x1f) << 8) | data[i + 2]
+       if (pid !== 0 && pid !== this.pmtPid) { const p = ptsAt(data, i); if (p >= 0) { lastPts = p; if (i === firstKey) firstKeyPts = p } }
+       if (pid === 0) { this.pat = data.slice(i, i + TS_PACKET); this.readPat(this.pat) }
+       else if (pid === this.pmtPid) { this.pmt = data.slice(i, i + TS_PACKET); this.readPmt(this.pmt) }
+-      else if (pid === this.videoPid && firstKey < 0 && isKeyframeStart(data, i)) { firstKey = i; firstKeyPts = ptsAt(data, i); this.keyframes++ }
++      else if (pid === this.videoPid && (firstKey < 0 || this.keepGop) && isKeyframeStart(data, i)) {
++        lastKey = i
++        if (firstKey < 0) { firstKey = i; firstKeyPts = ptsAt(data, i); this.keyframes++ }
++      }
+     }
+     const all = data.subarray(start, end)
++    if (this.keepGop) {
++      if (lastKey >= 0) { this.gop = [data.slice(lastKey, end)]; this.gopBytes = end - lastKey }
++      else if (this.gop.length) {
++        this.gop.push(data.slice(start, end)); this.gopBytes += end - start
++        if (this.gopBytes > GOP_MAX) { this.gop = []; this.gopBytes = 0 } // no keyframe for far too long: readers wait for one
++      }
++    } else if (this.gop.length) { this.gop = []; this.gopBytes = 0 }
+     for (const s of this.slots) {
+       if (s.waiting) {
+         s.waitedPackets += whole
+diff --git a/tests/round138.test.ts b/tests/round138.test.ts
+new file mode 100644
+index 0000000..ae6b641
+--- /dev/null
++++ b/tests/round138.test.ts
+@@ -0,0 +1,427 @@
++import { describe, expect, it } from 'vitest'
++import { EventEmitter } from 'node:events'
++import { spawn, spawnSync } from 'node:child_process'
++import { readFileSync } from 'node:fs'
++import { StreamController, FEED_DROP_LOG_MS, type ChildLike, type StreamDeps } from '../src/main/streamController'
++import { DEFAULT_STREAM, type StreamSettings } from '../src/shared/stream'
++import { TsRelay, type RelaySink } from '../src/shared/tsRelay'
++import { FeedBehind, FEED_BACKLOG_BYTES, FEED_RESUME_BYTES } from '../src/main/webServer'
++import { RecordController, type RecordDeps } from '../src/main/recordController'
++import { DEFAULT_RECORD, isRecordSettings, recordsProgram, buildCopyRecordArgs, type RecordSettings, type RecordStatus } from '../src/shared/record'
++import { SrtOutput, SRT_CONNECT_MS, buildSrtArgs, srtCallerUrl, udpDoorbell, type SrtConfig, type SrtDeps } from '../src/main/srtOutput'
++import { DEFAULT_NETWORK, isNetworkSettings } from '../src/shared/remote'
++
++const HAS = spawnSync('ffmpeg', ['-version']).status === 0
++const HAS_SRT = HAS && /\bsrt\b/.test(spawnSync('ffmpeg', ['-hide_banner', '-protocols']).stdout?.toString() ?? '')
++const TS = HAS
++  ? spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000', '-t', '2',
++    '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '15', '-c:a', 'aac', '-f', 'mpegts', 'pipe:1'], { maxBuffer: 64 * 1024 * 1024 }).stdout as Buffer
++  : Buffer.alloc(0)
++
++class FakeChild extends EventEmitter {
++  stderr = new EventEmitter()
++  stdout = new EventEmitter()
++  ended = false
++  killed: string[] = []
++  written: Uint8Array[] = []
++  writableLength = 0
++  stdinEvents = new EventEmitter()
++  stdin = {
++    write: (c: Uint8Array) => { this.written.push(c); return true }, end: () => { this.ended = true },
++    once: (e: string, cb: () => void) => this.stdinEvents.once(e, cb), on: (e: string, cb: () => void) => this.stdinEvents.on(e, cb),
++    get writableLength() { return 0 }
++  }
++  constructor() { super(); const self = this; Object.defineProperty(this.stdin, 'writableLength', { get: () => self.writableLength }) }
++  kill(sig?: NodeJS.Signals) { this.killed.push(sig ?? 'SIGTERM'); return true }
++  out(b: Uint8Array) { this.stdout.emit('data', Buffer.from(b)) }
++  say(t: string) { this.stderr.emit('data', Buffer.from(t)) }
++  die(code: number | null = 0) { this.emit('exit', code) }
++}
++
++function makeStream(over: Partial<StreamSettings> = {}) {
++  const cfg: StreamSettings = { ...DEFAULT_STREAM, url: 'rtmp://live.example.com/app', ...over }
++  const encoders: FakeChild[] = []
++  const timers: { fn: () => void; ms: number; live: boolean }[] = []
++  const logs: string[] = []
++  let now = 10_000
++  const d: StreamDeps = {
++    settings: () => cfg, key: () => 'SECRET123', platform: 'win32', findFfmpeg: () => 'ffmpeg',
++    spawn: () => { const c = new FakeChild(); encoders.push(c); return c as unknown as ChildLike },
++    startCapture: () => ({ stop() {} }), emit: () => {}, now: () => now,
++    schedule: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t as never },
++    cancel: (t) => { (t as unknown as { live: boolean }).live = false },
++    log: (_l, m) => logs.push(m),
++    pacer: () => ({ push() {}, start() {}, stop() {}, pause() {}, running: true, sent: 0, skipped: 0 }) as never
++  }
++  return { c: new StreamController(d), encoders, logs, timers, tick: (ms: number) => { now += ms } }
++}
++
++describe('Round 138: frame drops on the feed', () => {
++  it('a reader counts as behind only past 4 s of the program (at least 2 MB), and as caught up under 1 s (at least 256 KB)', () => {
++    let t = 0
++    const b = new FeedBehind(() => t)
++    expect(b.limits).toEqual({ behind: FEED_BACKLOG_BYTES, resume: FEED_RESUME_BYTES }) // nothing measured yet
++    // 12 Mbit/s (1.5 MB a second): OBS reading in bursts with 3 MB waiting was "behind" before and lost pictures
++    for (let i = 0; i < 40; i++) { b.sent(150_000); t += 100 }
++    const l = b.limits
++    expect(l.behind).toBeGreaterThan(5_500_000)
++    expect(l.behind).toBeLessThan(6_500_000)
++    expect(l.resume).toBeGreaterThan(1_300_000)
++    expect(b.update(3_000_000)).toBe(false)
++    expect(b.update(7_000_000)).toBe(true)
++    expect(b.update(2_000_000)).toBe(true) // between the two limits: still behind
++    expect(b.update(1_000_000)).toBe(false)
++    // a low bitrate keeps the old minimums
++    let u = 0
++    const s = new FeedBehind(() => u)
++    for (let i = 0; i < 40; i++) { s.sent(20_000); u += 100 }
++    expect(s.limits).toEqual({ behind: FEED_BACKLOG_BYTES, resume: FEED_RESUME_BYTES })
++  })
++
++  it.skipIf(!HAS)('pictures left out for a slow reader are written to the log with who it was, at most every 10 s, and when it leaves', () => {
++    const h = makeStream()
++    let congested = true
++    const stop = h.c.feedTap({ write: () => {}, congested: () => congested }, () => {}, 'the program at 192.168.1.20')
++    expect(typeof stop).toBe('function')
++    h.encoders[0].out(TS)
++    h.encoders[0].out(TS)
++    const said = h.logs.filter((l) => /the program at 192\.168\.1\.20 did not take the program as fast as it came, so \d+ video frame\(s\) were left out/.test(l))
++    expect(said.length).toBe(1)
++    expect(said[0]).toMatch(/Network Buffering/)
++    h.encoders[0].out(TS)
++    expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(1) // not again within 10 s
++    h.tick(FEED_DROP_LOG_MS)
++    h.encoders[0].out(TS)
++    expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(2)
++    h.encoders[0].out(TS)
++    congested = false
++    ;(stop as () => void)()
++    expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(3) // the rest is told when it leaves
++  })
++
++  it.skipIf(!HAS)('the recording and the SRT output are not counted as programs reading the feed; rejoin starts a reader cleanly', () => {
++    const h = makeStream()
++    const got: Uint8Array[] = []
++    const r = h.c.feedTap({ write: (b) => got.push(b) }, () => {}, 'the recording', false)
++    if (typeof r === 'string') throw new Error(r)
++    expect(h.c.feedReaderCount).toBe(0)
++    const o = h.c.feedTap({ write: () => {} }, () => {}, 'the program at 127.0.0.1')
++    expect(h.c.feedReaderCount).toBe(1)
++    h.encoders[0].out(TS)
++    const before = got.length
++    expect(before).toBeGreaterThan(0)
++    r.rejoin()
++    h.encoders[0].out(TS)
++    const first = got[before]
++    expect(((first[1] & 0x1f) << 8) | first[2]).toBe(0) // a rejoined reader starts again with the tables (PAT), then a keyframe
++    expect(h.logs.some((l) => l.includes('the recording started reading it'))).toBe(true)
++    ;(o as () => void)(); r()
++  })
++})
++
++function makeRec(rec: RecordSettings = DEFAULT_RECORD) {
++  const children: FakeChild[] = []; const spawned: string[][] = []; const statuses: RecordStatus[] = []; const logs: string[] = []
++  const timers: { fn: () => void; ms: number; live: boolean }[] = []
++  const cap = { starts: 0 }
++  const d: RecordDeps = {
++    settings: () => rec, audioDevice: () => '', ffmpegPath: () => '', platform: 'win32', findFfmpeg: () => 'ffmpeg',
++    folder: () => 'D:\\Rec', ensureFolder: () => {}, freeBytes: () => 50 * 1024 ** 3, exists: () => false, joinPath: (f, n) => `${f}\\${n}`,
++    spawn: (_c, a) => { const c = new FakeChild(); children.push(c); spawned.push(a); return c as unknown as never },
++    startCapture: () => { cap.starts++; return { stop: () => {} } },
++    emit: (s) => statuses.push(s), now: () => new Date(2026, 11, 21, 10, 0).getTime(), log: (_l, m) => logs.push(m),
++    schedule: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t }, cancel: (t) => { (t as { live: boolean }).live = false },
++    pacer: () => ({ push() {}, start() {}, stop() {}, running: true, sent: 0, skipped: 0 }) as never
++  }
++  return { c: new RecordController(d), children, spawned, statuses, logs, cap }
++}
++
++describe('Round 138: the offline recording saves the program', () => {
++  it('Start recording saves the program by default (older settings too); "own" keeps the separate recording', () => {
++    expect(recordsProgram(DEFAULT_RECORD)).toBe(true)
++    expect(recordsProgram({ ...DEFAULT_RECORD, source: 'program' })).toBe(true)
++    expect(recordsProgram({ ...DEFAULT_RECORD, source: 'own' })).toBe(false)
++    expect(isRecordSettings({ ...DEFAULT_RECORD, source: 'own' })).toBe(true)
++    expect(isRecordSettings({ ...DEFAULT_RECORD, source: 'other' })).toBe(false)
++  })
++
++  it('copies the program into the file without drawing or encoding again; the program stopping finishes the file', () => {
++    const h = makeRec()
++    let write: ((c: Uint8Array) => void) | null = null
++    let end: (() => void) | null = null
++    let left = 0
++    h.c.start({ kind: 'program', fromStream: (w, e) => { write = w; end = e; return () => { left++ } } })
++    expect(h.spawned[0]).toEqual(buildCopyRecordArgs('D:\\Rec\\LeurCast-2026-12-21-1000.mkv'))
++    expect(h.cap.starts).toBe(0)
++    expect(h.logs.some((l) => /saves the encoded program \(the same picture and sound as the feed for OBS and vMix/.test(l))).toBe(true)
++    write!(new Uint8Array([0x47, 0, 0]))
++    expect(h.children[0].written).toHaveLength(1)
++    h.children[0].say('size=       1kB time=00:00:01.05 bitrate=   7.7kbits/s speed=2.02x    \r')
++    expect(h.c.get().state).toBe('recording')
++    end!()
++    expect(h.c.sourceEnded).toBe(true)
++    expect(h.c.get().state).toBe('stopping')
++    expect(h.children[0].ended).toBe(true) // ffmpeg finishes the file properly
++    expect(left).toBe(1)
++    expect(h.logs.some((l) => /The program the recording reads stopped; the file is finished and saved/.test(l))).toBe(true)
++    h.children[0].die(0)
++    expect(h.c.get().state).toBe('idle')
++  })
++
++  it('pressing Stop is not a stopped program', () => {
++    const h = makeRec()
++    let end: (() => void) | null = null
++    h.c.start({ kind: 'program', fromStream: (_w, e) => { end = e; return () => {} } })
++    h.c.stop()
++    end!()
++    expect(h.c.sourceEnded).toBe(false)
++  })
++})
++
++function makeSrt(cfg: SrtConfig | null = { port: 9710, latencyMs: 200, passphrase: '0123456789abcdef' }) {
++  const children: FakeChild[] = []; const spawned: string[][] = []; const logs: string[] = []
++  const timers: { fn: () => void; ms: number; live: boolean }[] = []
++  const taps: { sink: RelaySink; end: () => void; who: string; now: boolean; left: boolean }[] = []
++  const bells: { port: number; knock: () => void; fail: (m: string) => void; closed: boolean }[] = []
++  const gop: boolean[] = []
++  let tapError: string | null = null
++  let conf = cfg
++  const d: SrtDeps = {
++    config: () => conf, findFfmpeg: () => 'ffmpeg',
++    spawn: (_c, a) => { const c = new FakeChild(); children.push(c); spawned.push(a); return c as never },
++    feedTap: (sink, end, who, _http, now) => {
++      if (tapError) return tapError
++      const t = { sink, end, who, now, left: false }
++      taps.push(t)
++      return () => { t.left = true }
++    },
++    keepGop: (on) => { gop.push(on) },
++    doorbell: (port, knock, fail) => {
++      // like the real one: it lets go of the port before it rings or fails
++      const b = { port, knock: () => { b.closed = true; knock() }, fail: (m: string) => { b.closed = true; fail(m) }, closed: false }
++      bells.push(b); return () => { b.closed = true }
++    },
++    log: (_l, m) => logs.push(m),
++    schedule: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t }, cancel: (t) => { (t as { live: boolean }).live = false }
++  }
++  const fire = (ms?: number) => timers.filter((t) => t.live && (ms === undefined || t.ms === ms)).forEach((t) => { t.live = false; t.fn() })
++  const openBells = () => bells.filter((b) => !b.closed)
++  return {
++    s: new SrtOutput(d), children, spawned, logs, taps, bells, openBells, gop, fire,
++    callers: () => taps.filter((t) => t.who === 'the SRT caller'),
++    setConf: (c: SrtConfig | null) => { conf = c }, failTap: (e: string | null) => { tapError = e }
++  }
++}
++
++describe('Round 138: the program over SRT', () => {
++  it('builds an ffmpeg SRT listener that copies the program, and the caller addresses (latency in microseconds)', () => {
++    const c = { port: 9710, latencyMs: 200, passphrase: '0123456789abcdef' }
++    const a = buildSrtArgs(c)
++    expect(a.join(' ')).toContain('-f mpegts -i pipe:0 -map 0 -c copy -f mpegts')
++    expect(a[a.length - 1]).toBe('srt://0.0.0.0:9710?mode=listener&latency=200000&pkt_size=1316&passphrase=0123456789abcdef&pbkeylen=16')
++    expect(a).toContain('-analyzeduration')
++    expect(srtCallerUrl('192.168.1.5', c)).toBe('srt://192.168.1.5:9710?mode=caller&latency=200000&passphrase=0123456789abcdef')
++    expect(buildSrtArgs({ ...c, passphrase: '' }).join(' ')).not.toContain('passphrase')
++  })
++
++  it('holds the port until a caller knocks, then gives it the program from the last keyframe at once; listens again when it leaves', () => {
++    const h = makeSrt()
++    h.s.apply()
++    expect(h.s.get().state).toBe('waiting')
++    expect(h.gop).toEqual([true]) // the program keeps its last keyframe on hand
++    expect(h.taps).toHaveLength(1) // the program runs, so a caller is answered at once…
++    expect(h.taps[0]).toMatchObject({ who: 'the SRT output', now: false })
++    expect(h.children).toHaveLength(0) // …but no ffmpeg waits with an old start of the program
++    expect(h.openBells().map((b) => b.port)).toEqual([9710])
++    h.bells[0].knock() // a caller's first handshake packet
++    expect(h.children).toHaveLength(1)
++    const caller = h.callers()[0]
++    expect(caller.now).toBe(true) // from the last keyframe, without waiting for the next one
++    const child = h.children[0]
++    child.writableLength = 2 * 1024 * 1024
++    caller.sink.write(new Uint8Array(188))
++    expect(child.written).toHaveLength(1) // while ffmpeg waits for the caller to come back, everything is kept: no jump in time
++    expect(caller.sink.congested?.()).toBe(false)
++    child.writableLength = 0
++    child.say("Output #0, mpegts, to 'srt://0.0.0.0:9710?mode=listener&latency=200000&passphrase=0123456789abcdef':\n")
++    expect(h.s.get().state).toBe('connected')
++    expect(h.logs.some((l) => l.includes('a program connected'))).toBe(true)
++    caller.sink.write(new Uint8Array(188))
++    expect(child.written).toHaveLength(2)
++    child.say('Error writing trailer: Input/output error\nConversion failed!\n')
++    child.die(1)
++    expect(caller.left).toBe(true)
++    expect(h.s.get().state).toBe('waiting')
++    expect(h.logs.some((l) => /disconnected after \d+ s; listening again/.test(l))).toBe(true)
++    expect(h.openBells()).toHaveLength(0)
++    h.fire()
++    expect(h.openBells()).toHaveLength(1) // the doorbell again
++    expect(h.logs.join('\n')).not.toContain('0123456789abcdef') // the passphrase is never written to the log
++  })
++
++  it('a knock that does not connect (a wrong passphrase) is let go after a while', () => {
++    const h = makeSrt()
++    h.s.apply()
++    h.bells[0].knock()
++    expect(h.children).toHaveLength(1)
++    h.fire(SRT_CONNECT_MS)
++    expect(h.children[0].killed).toContain('SIGKILL')
++    expect(h.callers()[0].left).toBe(true)
++    expect(h.logs.some((l) => l.includes('did not connect'))).toBe(true)
++    h.children[0].die(null) // its exit after the kill changes nothing
++    h.fire()
++    expect(h.openBells()).toHaveLength(1)
++    expect(h.s.get().state).toBe('waiting')
++  })
++
++  it('says when the port is taken, keeps trying, and follows the settings (new port restarts, off stops)', () => {
++    const h = makeSrt()
++    h.s.apply()
++    h.bells[0].fail('UDP port 9710 is in use by another program. Choose another SRT port.')
++    expect(h.s.get()).toEqual({ state: 'error', message: 'UDP port 9710 is in use by another program. Choose another SRT port.' })
++    expect(h.logs.filter((l) => l.includes('in use'))).toHaveLength(1)
++    h.fire()
++    expect(h.bells).toHaveLength(2)
++    expect(h.s.get().state).toBe('waiting')
++    h.s.apply() // same settings: nothing restarts
++    expect(h.bells).toHaveLength(2)
++    h.bells[1].knock()
++    h.setConf({ port: 9800, latencyMs: 500, passphrase: '0123456789abcdef' })
++    h.s.apply()
++    expect(h.children[0].killed).toContain('SIGKILL')
++    expect(h.openBells().map((b) => b.port)).toEqual([9800])
++    h.openBells()[0].knock()
++    expect(h.spawned[1].join(' ')).toContain('srt://0.0.0.0:9800?mode=listener&latency=500000')
++    h.setConf(null)
++    h.s.apply()
++    expect(h.s.get().state).toBe('off')
++    expect(h.children[1].killed).toContain('SIGKILL')
++    expect(h.taps.every((t) => t.left)).toBe(true)
++    expect(h.gop[h.gop.length - 1]).toBe(false)
++    h.fire()
++    expect(h.openBells()).toHaveLength(0)
++    expect(h.children).toHaveLength(2)
++  })
++
++  it('the program stopping or not starting: it tries again later', () => {
++    const h = makeSrt()
++    h.failTap('The feed is restarting; try again in a few seconds.')
++    h.s.apply()
++    expect(h.s.get()).toEqual({ state: 'error', message: 'The feed is restarting; try again in a few seconds.' })
++    h.failTap(null)
++    h.fire()
++    expect(h.s.get().state).toBe('waiting')
++    h.openBells()[0].knock()
++    const caller = h.callers()[0]
++    caller.end() // the program restarted with new streaming settings
++    expect(h.children[0].killed).toContain('SIGKILL')
++    expect(h.s.get().state).toBe('waiting')
++    h.fire()
++    expect(h.openBells()).toHaveLength(1)
++  })
++
++  it('settings: SRT is off in older settings, and its port and latency are checked', () => {
++    expect(isNetworkSettings(DEFAULT_NETWORK)).toBe(true)
++    expect(isNetworkSettings({ ...DEFAULT_NETWORK, srtOn: true, srtPort: 9710, srtLatencyMs: 200 })).toBe(true)
++    expect(isNetworkSettings({ ...DEFAULT_NETWORK, srtPort: 80 })).toBe(false)
++    expect(isNetworkSettings({ ...DEFAULT_NETWORK, srtLatencyMs: 10 })).toBe(false)
++  })
++
++  it.skipIf(!HAS_SRT)('with the real ffmpeg: an SRT caller (as OBS or vMix) receives the program, picture and sound', async () => {
++    const relay = new TsRelay()
++    const cfg = { port: 19710 + Math.floor(Math.random() * 500), latencyMs: 120, passphrase: 'abcdef0123456789' }
++    const logs: string[] = []
++    const s = new SrtOutput({
++      config: () => cfg, findFfmpeg: () => 'ffmpeg', log: (_l, m) => logs.push(m),
++      spawn: (c, a) => spawn(c, a, { stdio: ['pipe', 'ignore', 'pipe'] }) as never,
++      keepGop: (on) => { relay.keepGop = on },
++      feedTap: (sink, _end, _who, _http, now) => { if (now) relay.addFromLastKeyframe(sink); else relay.add(sink); return () => relay.remove(sink) }
++    })
++    s.apply()
++    // the "encoder": the test program, looped, in real time
++    let i = 0
++    const pace = setInterval(() => { const step = 188 * 120; relay.push(TS.subarray(i, i + step)); i += step; if (i >= TS.length) i = 0 }, 20)
++    try {
++      await new Promise((r) => setTimeout(r, 1500))
++      expect(s.get().state).toBe('waiting')
++      // asynchronously: the "encoder" above must keep running while the caller reads
++      const rx = await new Promise<{ status: number | null; stdout: Buffer; stderr: string }>((resolve) => {
++        const p = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', srtCallerUrl('127.0.0.1', cfg), '-t', '2', '-c', 'copy', '-f', 'mpegts', 'pipe:1'])
++        const out: Buffer[] = []; let err = ''
++        p.stdout.on('data', (b: Buffer) => out.push(b)); p.stderr.on('data', (b: Buffer) => { err += b.toString() })
++        const t = setTimeout(() => p.kill('SIGKILL'), 15000)
++        p.on('exit', (code) => { clearTimeout(t); resolve({ status: code, stdout: Buffer.concat(out), stderr: err }) })
++      })
++      if (rx.status !== 0) console.log(rx.stderr, logs)
++      expect(rx.status).toBe(0)
++      const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', '-i', 'pipe:0'], { input: rx.stdout })
++      expect([...new Set(probe.stdout.toString().trim().split(/\s+/))].sort()).toEqual(['audio', 'video'])
++      expect(logs.some((l) => l.includes('a program connected'))).toBe(true)
++    } finally { clearInterval(pace); s.dispose() }
++  }, 30000)
++})
++
++describe('Round 138: the relay keeps the program since its last keyframe (for SRT)', () => {
++  const pid = (b: Uint8Array, at = 0) => ((b[at + 1] & 0x1f) << 8) | b[at + 2]
++  it.skipIf(!HAS)('a reader added "from the last keyframe" gets the program table and that keyframe at once', () => {
++    const relay = new TsRelay()
++    relay.keepGop = true
++    const half = Math.floor(TS.length / 2 / 188) * 188
++    relay.push(TS.subarray(0, half))
++    const got: Uint8Array[] = []
++    relay.addFromLastKeyframe({ write: (c) => got.push(c) })
++    expect(got.length).toBeGreaterThanOrEqual(3)
++    expect(pid(got[0])).toBe(0) // PAT
++    const third = got[2]
++    expect(pid(third)).not.toBe(0)
++    expect(third[1] & 0x40).toBe(0x40) // the keyframe's first packet starts a picture
++    const before = got.reduce((n, c) => n + c.byteLength, 0)
++    relay.push(TS.subarray(half, half + 188 * 10))
++    expect(got.reduce((n, c) => n + c.byteLength, 0)).toBe(before + 188 * 10) // then the program goes on without a gap
++    // the same with a keyframe a reader would have waited for: an ordinary reader gets nothing until the next keyframe
++    const plain: Uint8Array[] = []
++    relay.add({ write: (c) => plain.push(c) })
++    expect(plain.length).toBeLessThan(3)
++  })
++
++  it.skipIf(!HAS)('without keepGop nothing is kept, and a reader waits for the next keyframe as before', () => {
++    const relay = new TsRelay()
++    relay.push(TS.subarray(0, 188 * 400))
++    const got: Uint8Array[] = []
++    relay.addFromLastKeyframe({ write: (c) => got.push(c) })
++    expect(got.length).toBe(0)
++  })
++})
++
++describe('Round 138: the SRT doorbell (a real UDP port)', () => {
++  it('rings on the first packet and lets the port go; says when the port is taken', async () => {
++    const { createSocket } = await import('node:dgram')
++    const port = 20710 + Math.floor(Math.random() * 500)
++    let knocked = 0
++    const fails: string[] = []
++    udpDoorbell(port, () => { knocked++ }, (m) => fails.push(m))
++    await new Promise((r) => setTimeout(r, 100))
++    const second: string[] = []
++    udpDoorbell(port, () => {}, (m) => second.push(m))
++    await new Promise((r) => setTimeout(r, 100))
++    expect(second).toEqual([`UDP port ${port} is in use by another program. Choose another SRT port.`])
++    const tx = createSocket('udp4')
++    await new Promise<void>((r) => tx.send(Buffer.from('hi'), port, '127.0.0.1', () => r()))
++    await new Promise((r) => setTimeout(r, 200))
++    expect(knocked).toBe(1)
++    expect(fails).toEqual([])
++    // the port is free again for ffmpeg
++    const again = createSocket('udp4')
++    await new Promise<void>((resolve, reject) => { again.once('error', reject); again.bind(port, '0.0.0.0', () => resolve()) })
++    again.close(); tx.close()
++  })
++})
++
++describe('Round 138: the audience page', () => {
++  it('view=audience leaves the stream\'s camera layout out', () => {
++    const src = readFileSync('src/main/web/pages.ts', 'utf8')
++    expect(src).toContain("var AUDIENCE=q.get('view')==='audience';")
++    expect(src).toContain("var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;")
++    const net = readFileSync('src/main/network.ts', 'utf8')
++    expect(net).toContain('audienceUrls: n.outputEnabled && key ? urls(`/output?view=audience&key=${key}`) : [],')
++  })
++})
+-- 
+2.43.0
+

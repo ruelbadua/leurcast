@@ -12,7 +12,10 @@ import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
 import { StreamProgramEngine } from './streamProgramEngine'
 import { parseDuration } from './shrinkMedia'
-import { streamProgramLabel, streamOwnOf, streamVideoMedia } from '@shared/streamProgram'
+import { streamProgramLabel, streamOwnOf, streamSlideProblem, streamVideoMedia } from '@shared/streamProgram'
+import { getPresentation } from './presentationRepo'
+import { liveSlideOf } from '@shared/slideElements'
+import { countdownTimer, runtimeOf, timerValue } from '@shared/overlays'
 import { registerServiceTools, trackSession } from './serviceTools'
 import { ensureDirs } from './mediaFiles'
 import { MediaController } from './mediaController'
@@ -188,6 +191,23 @@ app.whenReady().then(async () => {
       const r = await runProcess(ff, ['-hide_banner', '-i', assetPath(dirs, a.fileName)], 15_000)
       return Math.round(parseDuration(r.stderr) * 1000)
     },
+    // Round 145: pre-service scenes: the saved scenes, their slides and videos as they are now, and the countdown screen's timer.
+    scene: (id) => (settings.get('streamScenes') ?? []).find((x) => x.id === id) ?? null,
+    resolver: {
+      slides: (id) => { const p = getPresentation(db, id); return p ? p.slides.map((x) => liveSlideOf(p, x)) : null },
+      video: (id) => { const a = mediaRepo.getAsset(db, id); return a && !a.deleted && a.type === 'video' ? { title: a.name } : null },
+      problem: streamSlideProblem
+    },
+    countdownLeft: () => {
+      const cd = settings.get('countdown'), def = countdownTimer(cd), rt = runtimeOf(overlay.get(), def.id)
+      if (cd.mode === 'clock' || (cd.mode === 'duration' && rt.status === 'stopped')) return null
+      return timerValue(def, rt, Date.now()).ms
+    },
+    startCountdown: () => {
+      const cd = settings.get('countdown'), def = countdownTimer(cd)
+      if (cd.mode === 'duration' && runtimeOf(overlay.get(), def.id).status === 'stopped') overlay.dispatch({ type: 'timerStart', id: def.id })
+    },
+    log: (level, msg) => log(level, msg),
     onChange: (s, before) => {
       windows.sendOperator('streamProgram:state', s)
       network?.pushOutput()

@@ -1,5 +1,6 @@
 import { computeView, initialLive, reduceLive } from './liveReducer'
 import type { LiveState, OutputFrame, PropDef, Slide } from './types'
+import type { SceneInfo } from './streamScenes'
 
 /**
  * Round 142: what the stream shows, independently of the audience screen.
@@ -27,6 +28,10 @@ export interface StreamProgramState {
    * (shared/videoClock.ts), exactly as they follow the audience screen's video, so they stay in step the same way.
    */
   video?: StreamVideo | null
+  /** Round 145: the stream shows the countdown screen (its own; the audience screen may show something else). */
+  countdown?: boolean
+  /** Round 145: a pre-service scene playing on the stream (shared/streamScenes.ts); the engine in main moves it on. */
+  scene?: SceneInfo | null
   revision: number
 }
 
@@ -42,6 +47,10 @@ export type StreamProgramCommand =
   | { type: 'video'; op: StreamVideoOp } // the stream's own video: play, pause, from the start, loop on/off
   | { type: 'videoEnded' } // (main only) the stream's own video reached its end
   | { type: 'videoLength'; assetId: number; durMs: number } // (main only) its length, read from the file when the library had none
+  | { type: 'countdown' } // Round 145: the countdown screen on the stream only (switches to own)
+  | { type: 'scene'; id: string } // Round 145: play a saved pre-service scene on the stream (the engine in main runs it)
+  | { type: 'stopScene' } // Round 145: stop the scene; the stream keeps what it shows now
+  | { type: 'sceneInfo'; scene: SceneInfo | null } // (main only) where the running scene is
 
 /** What the reducer needs besides the command: the time, and a video's length and name (from the media library). */
 export interface StreamProgramEnv { now: number; videoInfo?(id: number): { durMs: number; title: string } | null }
@@ -87,10 +96,21 @@ export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramComma
       if (sv && !info) return s // not in the media library (any more)
       const live = reduceLive(s.mode === 'own' ? s.live : { ...initialLive, revision: s.live.revision }, { type: 'goLive', slide: c.slide, ...(c.cut ? { cut: true } : {}) })
       const video: StreamVideo | null = sv && info ? { assetId: sv.id, title: info.title || sv.title, playing: true, loop: false, positionMs: 0, at: now, seekToken: (v?.seekToken ?? 0) + 1, durMs: Math.max(0, info.durMs) } : null
-      return { mode: 'own', live, video, revision: s.revision + 1 }
+      return { mode: 'own', live, video, countdown: false, scene: s.scene ?? null, revision: s.revision + 1 }
     }
+    case 'countdown': {
+      if (s.mode === 'own' && s.countdown) return s
+      // Nothing behind the countdown screen (it covers the whole picture). Like sending a slide, it lifts the stream's black.
+      const live: LiveState = { ...initialLive, revision: s.live.revision + 1 }
+      return { mode: 'own', live, video: null, countdown: true, scene: s.scene ?? null, revision: s.revision + 1 }
+    }
+    case 'scene':
+    case 'stopScene':
+      return s // the engine in main runs scenes
+    case 'sceneInfo':
+      return (s.scene ?? null) === c.scene ? s : { ...s, scene: c.scene, revision: s.revision + 1 }
     case 'follow':
-      return s.mode === 'follow' ? s : { mode: 'follow', live: { ...initialLive, revision: s.live.revision + 1 }, video: null, revision: s.revision + 1 }
+      return s.mode === 'follow' && !s.scene ? s : { mode: 'follow', live: { ...initialLive, revision: s.live.revision + 1 }, video: null, countdown: false, scene: null, revision: s.revision + 1 }
     case 'black':
       return s.mode === 'own' ? { ...s, live: reduceLive(s.live, { type: 'black' }), revision: s.revision + 1 } : s
     case 'video': {
@@ -116,12 +136,12 @@ export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramComma
 }
 
 /** What the stream's page draws in place of the audience frame (null while following). */
-export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string; media: ReturnType<typeof streamVideoMedia> }
+export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string; media: ReturnType<typeof streamVideoMedia>; countdown?: boolean }
 
 export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) => string, now = Date.now()): StreamOwn | null {
   if (s.mode !== 'own') return null
   const frame = computeView(s.live)
-  return { frame, revision: s.revision, cut: s.live.cut, label: s.live.current?.label ?? '', lyrics: lyricsOf(frame), media: streamVideoMedia(s.video, now) }
+  return { frame, revision: s.revision, cut: s.live.cut, label: s.countdown ? 'Countdown' : s.live.current?.label ?? '', lyrics: s.countdown ? '' : lyricsOf(frame), media: streamVideoMedia(s.video, now), ...(s.countdown ? { countdown: true } : {}) }
 }
 
 /** One line for the operator: what the stream shows now. */
@@ -129,14 +149,18 @@ export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) =>
 export function remoteStreamContent(s: StreamProgramState, now: number): import('./remote').RemoteStreamContent {
   const v = s.mode === 'own' ? s.video ?? null : null
   return {
-    mode: s.mode, black: s.mode === 'own' && s.live.black, label: s.mode === 'own' ? streamProgramLabel(s).replace(/^Stream (shows its own content|plays its own video|): ?/, '').replace(/^Stream: /, '') : '',
-    video: v ? { title: v.title, playing: v.playing, loop: v.loop, positionMs: Math.round(streamVideoPos(v, now)), durationMs: v.durMs } : null
+    mode: s.mode, black: s.mode === 'own' && s.live.black, label: s.mode !== 'own' ? '' : s.live.black ? 'black (its own content)' : s.scene ? `${s.scene.name}: ${s.scene.label}`.slice(0, 120) : s.countdown ? 'Countdown screen' : streamProgramLabel(s).replace(/^Stream (shows its own content|plays its own video|): ?/, '').replace(/^Stream: /, ''),
+    video: v ? { title: v.title, playing: v.playing, loop: v.loop, positionMs: Math.round(streamVideoPos(v, now)), durationMs: v.durMs } : null,
+    ...(s.mode === 'own' && s.countdown ? { countdown: true } : {}),
+    ...(s.scene ? { scene: { id: s.scene.id, name: s.scene.name, step: s.scene.step, steps: s.scene.steps, label: s.scene.label } } : {})
   }
 }
 
 /** Round 144: a phone or Control API request on the stream's own content, as a stream program command; an Error says why not. */
 export function streamContentCommand(op: import('./remote').StreamContentOp, s: StreamProgramState): StreamProgramCommand | Error {
   if (op === 'follow') return { type: 'follow' }
+  if (op === 'countdown') return { type: 'countdown' }
+  if (op === 'stopScene') return s.scene ? { type: 'stopScene' } : new Error('No scene is playing on the stream.')
   if (s.mode !== 'own') return new Error('The stream follows the audience screen. Send something to the stream first.')
   if (op === 'black') return { type: 'black' }
   if (!s.video) return new Error('The stream is not playing a video of its own.')
@@ -147,6 +171,8 @@ export function streamContentCommand(op: import('./remote').StreamContentOp, s: 
 export function streamProgramLabel(s: StreamProgramState): string {
   if (s.mode === 'follow') return 'Stream follows the audience screen'
   if (s.live.black) return 'Stream: black (its own content)'
+  if (s.scene) return `Stream plays the scene "${s.scene.name}": ${s.scene.label.slice(0, 60)}`
+  if (s.countdown) return 'Stream shows the countdown screen (its own)'
   if (s.video) return `Stream plays its own video: ${s.video.title.slice(0, 60)}`
   const l = s.live.current?.label || s.live.current?.text.split('\n')[0] || 'a slide'
   return `Stream shows its own content: ${l.slice(0, 60)}`

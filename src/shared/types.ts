@@ -194,6 +194,8 @@ export interface Settings {
   countdown: CountdownScreen // the full-screen countdown (edited in the Countdown window)
   messages: MessageDef[]
   props: PropDef[]
+  /** Round 145: pre-service scenes the stream plays on its own (shared/streamScenes.ts). */
+  streamScenes: import('./streamScenes').StreamScene[]
   bible: BibleSettings
   videoAutoplay: boolean // a file picked in the Media library starts at once (Go Live on a video item always starts it, Round 81)
   advanceAfterMedia: boolean // move to the next slide when a video or audio file finishes

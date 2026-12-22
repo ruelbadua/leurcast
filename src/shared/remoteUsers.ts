@@ -76,7 +76,7 @@ export function commandAllowed(cmd: RemoteCommand, permissions: readonly RemoteP
 export function commandPermission(cmd: RemoteCommand): RemotePermission {
   switch (cmd.type) {
     case 'next': case 'previous': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
-    case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': case 'streamContent': case 'streamSend': return 'screen' // round 144: what the stream shows is part of the screens
+    case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': case 'streamContent': case 'streamSend': case 'streamScene': return 'screen' // round 144: what the stream shows is part of the screens
     case 'timer': case 'message': case 'prop': return 'overlays'
     case 'macro': return 'macros'
     case 'audio': return 'audio'

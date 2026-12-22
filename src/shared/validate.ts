@@ -24,6 +24,7 @@ import { validAudioGenres, validAudioPlaylists } from './audioBin'
 import { isMotionId } from './motionLoops'
 import { countdownDesign, isDesignLook } from './countdownDesigns'
 import { isMotionDesign } from './motionDesigns'
+import { isStreamScenes } from './streamScenes'
 import { isTextMotion } from './textMotion'
 import { DEFAULT_REMOTE_DESIGN, isRemoteDesign } from './remoteDesign'
 import { validCues, validLooks, validMacros } from './macros'
@@ -200,6 +201,7 @@ export const DEFAULT_SETTINGS: Settings = {
   countdown: DEFAULT_COUNTDOWN,
   messages: [],
   props: [],
+  streamScenes: [],
   bible: DEFAULT_BIBLE_SETTINGS,
   videoAutoplay: true,
   advanceAfterMedia: false,
@@ -320,6 +322,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'storageCleanup': return isCleanupSettings(value) ? { ok: true } : bad('Invalid storage cleanup settings.')
     case 'liveCountdowns': return value === 'auto' || value === 'full' || value === 'light' ? { ok: true } : bad('Invalid setting.')
     case 'autoCountdown': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
+    case 'streamScenes': return isStreamScenes(value) ? { ok: true } : bad('Invalid scenes.')
     case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')
     case 'output2': return isOutput2Settings(value) ? { ok: true } : bad('Invalid second screen settings.')

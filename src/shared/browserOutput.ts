@@ -10,6 +10,7 @@ import { motionCss, outDurationMs, type TextMotion } from './textMotion'
 import { streamDesignFor, type StreamDesign } from './streamDesign'
 import type { MotionDesign } from './motionDesigns'
 import type { StreamOwn } from './streamProgram'
+import type { BrowserCountdown } from './streamCountdown'
 
 /**
  * Everything an OBS/vMix browser source (or the streaming renderer) needs to draw the live output.
@@ -56,7 +57,9 @@ export interface BrowserOutput {
    * Round 142: the stream's own content ("Send to stream"). Only LeurCast's stream page (and the stream page in OBS or vMix) draws
    * it, in place of `frame`; the audience page, the lyrics page and phones ignore it. Absent while the stream follows the audience.
    */
-  streamOwn?: StreamOwn & { design?: StreamDesign }
+  streamOwn?: Omit<StreamOwn, 'countdown'> & { design?: StreamDesign; countdown?: BrowserCountdown }
+  /** Round 145: the countdown screen while the audience screen shows it (pages draw it over the slide, as the projector does). */
+  countdown?: BrowserCountdown
 }
 export interface BrowserProp {
   target?: 'both' | 'audience' | 'stream'
@@ -64,7 +67,9 @@ export interface BrowserProp {
   text: string; text2?: string; accent?: string; assetId?: number | null; teams?: PropDef['teams']; period?: string; clock?: string
 }
 
-export interface BrowserOutputOptions { streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[] }
+export interface BrowserOutputOptions { streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[]
+  /** Round 145: the countdown screen as pages draw it, and whether the audience screen shows it (else only a stream showing its own countdown uses it). */
+  countdown?: BrowserCountdown | null; countdownOnAudience?: boolean }
 
 /** Only a video has a picture to show; background music is heard, not seen. */
 export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
@@ -122,13 +127,15 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {}),
     ...(o.streamSound ? { streamSound: o.streamSound } : {}),
     ...(design ? { design } : {}),
-    ...(o.streamOwn ? { streamOwn: withDesign(o.streamOwn, o.motionDesigns) } : {})
+    ...(o.countdown && o.countdownOnAudience ? { countdown: o.countdown } : {}),
+    ...(o.streamOwn ? { streamOwn: withDesign(o.streamOwn, o.motionDesigns, o.countdown ?? null) } : {})
   }
 }
 
-function withDesign(s: StreamOwn, designs: MotionDesign[] | undefined): StreamOwn & { design?: StreamDesign } {
+function withDesign(s: StreamOwn, designs: MotionDesign[] | undefined, cd: BrowserCountdown | null): NonNullable<BrowserOutput['streamOwn']> {
   const d = s.frame.media?.kind === 'motion' ? streamDesignFor(s.frame.media.motion, designs) : null
-  return d ? { ...s, design: d } : s
+  const { countdown, ...rest } = s
+  return { ...rest, ...(d ? { design: d } : {}), ...(countdown && cd ? { countdown: cd } : {}) }
 }
 
 export function browserProps(overlay: OverlayState, defs: PropDef[], timers: TimerDef[], now: number): BrowserProp[] {

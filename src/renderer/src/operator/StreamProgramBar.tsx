@@ -1,6 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { Cast, EyeOff, Link2, Pause, Play, Repeat, RotateCcw, Send } from 'lucide-react'
+import { Cast, Clapperboard, EyeOff, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
+import { StreamScenesDialog } from './StreamScenes'
+import { countdownFallback } from '@shared/streamCountdown'
 import { computeView } from '@shared/liveReducer'
 import { initialStreamProgram, streamProgramLabel, streamSlideProblem, streamVideoPos, type StreamProgramCommand, type StreamProgramState, type StreamVideo } from '@shared/streamProgram'
 import { mediaUrl, OutputView, Stage } from '../components/OutputView'
@@ -32,6 +34,39 @@ async function run(c: StreamProgramCommand): Promise<void> {
 }
 
 const btn = (on = false) => `flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold ${on ? 'border-preview bg-preview text-onaccent' : 'border-line bg-raised text-ink hover:border-muted'} disabled:opacity-35`
+
+/**
+ * Round 145: pre-service scenes: pick one and play it on the stream; while one plays, where it is and Stop scene. The pencil opens
+ * the scenes to make or change them.
+ */
+function SceneRow({ s }: { s: StreamProgramState }) {
+  const scenes = useOperator((x) => x.settings.streamScenes) ?? []
+  const [pick, setPick] = useState('')
+  const [editing, setEditing] = useState(false)
+  const chosen = scenes.find((x) => x.id === pick) ?? scenes[0] ?? null
+  const sc = s.scene ?? null
+  return (
+    <div className="flex flex-col gap-1.5" data-stream-scene={sc ? sc.name : ''}>
+      {sc ? (
+        <div className="flex items-center gap-1.5 rounded-md border border-warn/60 bg-warn/10 px-2 py-1 text-[11px]" title={sc.note ?? undefined}>
+          <Clapperboard size={13} aria-hidden className="shrink-0 text-warn" />
+          <span className="min-w-0 flex-1 truncate"><b>{sc.name}</b> · {sc.step}/{sc.steps} · {sc.label}</span>
+          <button className={`${btn()} !h-6 !flex-none`} data-stop-scene title="Stop the scene. The stream keeps what it shows now." onClick={() => void run({ type: 'stopScene' })}><Square size={12} aria-hidden /> Stop</button>
+        </div>
+      ) : (
+        <div className="flex gap-1.5">
+          <select className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-raised px-1.5 text-xs text-ink" aria-label="Pre-service scene" value={chosen?.id ?? ''} disabled={scenes.length === 0} onChange={(e) => setPick(e.target.value)}>
+            {scenes.length === 0 && <option value="">No scenes yet</option>}
+            {scenes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+          <button className={`${btn()} !flex-none`} data-play-scene disabled={!chosen} title={chosen ? `Play "${chosen.name}" on the stream only, round and round` : 'Make a scene first'} onClick={() => chosen && void run({ type: 'scene', id: chosen.id })}><Clapperboard size={14} aria-hidden /> Play</button>
+          <button className={`${btn()} !flex-none`} data-edit-scenes aria-label="Pre-service scenes" title="Make or change pre-service scenes" onClick={() => setEditing(true)}><Settings2 size={14} aria-hidden /></button>
+        </div>
+      )}
+      {editing && <StreamScenesDialog onClose={() => setEditing(false)} startId={chosen?.id ?? null} />}
+    </div>
+  )
+}
 
 const clock = (ms: number): string => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
 
@@ -70,13 +105,18 @@ export function StreamProgramBar() {
   return (
     <div className={`flex flex-col gap-2 rounded-lg border p-2 ${own ? 'border-warn/70 bg-warn/5' : 'border-line'}`} data-stream-program={s.mode}>
       <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${own ? 'text-warn' : 'text-muted'}`} title={streamProgramLabel(s)}>
-        <Cast size={13} aria-hidden /> <span className="truncate">{own ? (s.live.black ? 'Stream: black' : s.video ? 'Stream: own video' : 'Stream: own content') : 'Stream follows audience'}</span>
+        <Cast size={13} aria-hidden /> <span className="truncate">{own ? (s.live.black ? 'Stream: black' : s.scene ? 'Stream: scene' : s.countdown ? 'Stream: countdown' : s.video ? 'Stream: own video' : 'Stream: own content') : 'Stream follows audience'}</span>
       </div>
       {own && (
         <div className="overflow-hidden rounded-sm border border-warn/60" aria-label="What the stream shows">
           <Stage w={w} h={h}>
             <OutputView frame={computeView(s.live)} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={s.live.cut} creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={settings.livePreviews === false} playMedia={settings.livePreviews !== false} motion={settings.livePreviews !== false}
-              foreground={s.video && !s.live.black ? (
+              foreground={s.countdown && !s.live.black ? (
+                // Round 145: the stream's own countdown screen (the stream page draws it; here, its name and time).
+                <div style={{ position: 'absolute', inset: 0, background: settings.countdown.bgColor, display: 'grid', placeItems: 'center', color: settings.countdown.color, fontSize: 90, fontWeight: 700, textAlign: 'center' }}>
+                  <div>Countdown screen<div style={{ fontSize: 48, fontWeight: 400, opacity: 0.8 }}>{settings.countdown.caption}</div></div>
+                </div>
+              ) : s.video && !s.live.black ? (
                 // The operator window never decodes the stream's video (the stream page plays it): its poster and name instead.
                 <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'grid', placeItems: 'center' }}>
                   <img src={mediaUrl('thumb', s.video.assetId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
@@ -87,11 +127,15 @@ export function StreamProgramBar() {
         </div>
       )}
       {own && s.video && <StreamVideoControls v={s.video} />}
+      <SceneRow s={s} />
       <div className="flex gap-1.5">
         <button className={btn()} disabled={!preview || !!problem} data-send-stream
           title={problem ?? (preview ? 'Show the Preview slide on the stream, the feed for OBS and vMix and the recording only. The audience screen does not change.' : 'Pick a slide first')}
           onClick={() => preview && void run({ type: 'send', slide: preview })}><Send size={14} aria-hidden /> <span className="truncate">Send to stream</span></button>
-        {own && <button className={btn(s.live.black)} aria-pressed={s.live.black} title="The stream's own content to black and back" onClick={() => void run({ type: 'black' })}><EyeOff size={14} aria-hidden /></button>}
+        <button className={`${btn(own && !!s.countdown)} !w-9 !flex-none`} data-stream-countdown aria-label="Countdown on the stream" aria-pressed={own && !!s.countdown}
+          title={`Show the countdown screen on the stream only (as set up in the Countdown window). The audience screen does not change.${countdownFallback(settings.countdown) ? ' ' + countdownFallback(settings.countdown) : ''}`}
+          onClick={() => void run({ type: 'countdown' })}><Timer size={14} aria-hidden /></button>
+        {own && <button className={`${btn(s.live.black)} !w-9 !flex-none`} aria-pressed={s.live.black} title="The stream's own content to black and back" onClick={() => void run({ type: 'black' })}><EyeOff size={14} aria-hidden /></button>}
         {own && <button className={btn()} data-follow-audience title="The stream shows what the audience screen shows again" onClick={() => void run({ type: 'follow' })}><Link2 size={14} aria-hidden /> <span className="truncate">Follow audience</span></button>}
       </div>
     </div>

@@ -33,6 +33,7 @@ import { RemoteAuth } from './remoteAuth'
 import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
 import { liveWebUrl, remoteWebOf, type WebControlCommand, type WebControlResult } from '@shared/webControl'
 import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
+import { browserCountdown, countdownOnAudience } from '@shared/streamCountdown'
 
 /**
  * IPv4 addresses that other devices on the same network can reach, best first (round 85: the Wi-Fi or Ethernet adapter the
@@ -187,11 +188,17 @@ export class NetworkManager {
 
   output(): BrowserOutput {
     const s = this.d.settings
+    const own = this.d.streamOwn?.() ?? null
+    // Round 145: the countdown screen, for the audience screen (and so a stream following it) and for a stream showing its own.
+    const ov = this.audienceOverlay(), cds = s.get('countdown')
+    const onAudience = countdownOnAudience(ov, cds)
+    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns')) : null
     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
-      streamOwn: this.d.streamOwn?.() ?? null,
+      streamOwn: own,
+      ...(cd ? { countdown: cd, countdownOnAudience: onAudience } : {}),
       streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
     })
   }
@@ -204,7 +211,7 @@ export class NetworkManager {
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
     const vmix = this.d.vmix?.state()
     const obs = this.d.obs?.state()
-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: remoteStreamContent(this.d.streamProgram.get(), Date.now()) } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: { ...remoteStreamContent(this.d.streamProgram.get(), Date.now()), scenes: (s.get('streamScenes') ?? []).map((x) => ({ id: x.id, name: x.name })) } } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
   }
 
   /** Round 86: the web page on the audience screen (what the audience sees, so not the operator's rehearsal), for the phone. */
@@ -434,6 +441,12 @@ export class NetworkManager {
         const c = streamContentCommand(cmd.op, this.d.streamProgram.get())
         if (c instanceof Error) throw c
         this.d.streamProgram.dispatch(c)
+        return
+      }
+      // Round 145: a saved pre-service scene on the stream.
+      case 'streamScene': {
+        if (!this.d.streamProgram) throw new Error('The stream program is not available.')
+        this.d.streamProgram.dispatch({ type: 'scene', id: cmd.id })
         return
       }
       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })

@@ -1,0 +1,118 @@
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowDown, ArrowUp, Clapperboard, Film, Layers, Plus, Timer, Trash2, X } from 'lucide-react'
+import { DEFAULT_SCENE_SECONDS, MAX_SCENE_ITEMS, MAX_STREAM_SCENES, newScene, SCENE_SECONDS, sceneItemLabel, type StreamScene, type StreamSceneItem } from '@shared/streamScenes'
+import type { MediaAsset, PresentationSummary } from '@shared/types'
+import { useOperator } from './store'
+import { toast } from './Toasts'
+
+const field = 'h-8 rounded-md border border-line bg-base px-2 text-xs text-ink'
+const small = 'flex h-8 items-center gap-1.5 rounded-md border border-line bg-raised px-2 text-xs font-semibold text-ink hover:border-muted disabled:opacity-40'
+const newId = (): string => `sc-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+const clampSec = (n: number): number => Math.max(SCENE_SECONDS.min, Math.min(SCENE_SECONDS.max, Math.round(Number.isFinite(n) ? n : SCENE_SECONDS.min)))
+
+/**
+ * Round 145: pre-service scenes, made here and played on the stream from the stream bar (or a phone, the Control API, Companion).
+ * Each scene is a list played in turn, round and round: the countdown screen for some seconds, a video from the media library to its
+ * end, the slides of a presentation (announcements) some seconds each.
+ */
+export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; startId?: string | null }) {
+  const saved = useOperator((x) => x.settings.streamScenes) ?? []
+  const saveSetting = useOperator((x) => x.saveSetting)
+  const [scenes, setScenes] = useState<StreamScene[]>(saved)
+  const [sel, setSel] = useState<string | null>(startId ?? saved[0]?.id ?? null)
+  const [videos, setVideos] = useState<MediaAsset[]>([])
+  const [pres, setPres] = useState<PresentationSummary[]>([])
+  const [dirty, setDirty] = useState(false)
+  useEffect(() => {
+    void window.api.media.list({ query: '', type: 'video', category: null, trashed: false }).then(setVideos).catch(() => {})
+    void window.api.presentations.list({ query: '', templates: false, trashed: false }).then(setPres).catch(() => {})
+  }, [])
+  useEffect(() => {
+    const k = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  const cur = scenes.find((s) => s.id === sel) ?? null
+  const change = (f: (s: StreamScene) => StreamScene): void => { if (!cur) return; setScenes((l) => l.map((s) => (s.id === cur.id ? f(s) : s))); setDirty(true) }
+  const setItems = (f: (items: StreamSceneItem[]) => StreamSceneItem[]): void => change((s) => ({ ...s, items: f(s.items).slice(0, MAX_SCENE_ITEMS) }))
+  const move = (i: number, d: number): void => setItems((it) => { const a = [...it]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a })
+  const save = async (): Promise<void> => {
+    const clean = scenes.map((s) => ({ ...s, name: s.name.trim().slice(0, 80) || 'Pre-service' }))
+    try { await saveSetting('streamScenes', clean); setScenes(clean); setDirty(false); toast('Scenes saved.', 'ok') } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn') }
+  }
+  const add = (): void => { const s = newScene(scenes, newId); setScenes((l) => [...l, s]); setSel(s.id); setDirty(true) }
+  const remove = (): void => { if (!cur) return; const rest = scenes.filter((s) => s.id !== cur.id); setScenes(rest); setSel(rest[0]?.id ?? null); setDirty(true) }
+  const v0 = videos[0], p0 = pres[0]
+  return createPortal(
+    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div role="dialog" aria-modal="true" aria-label="Pre-service scenes" data-stream-scenes className="flex max-h-[90vh] w-full max-w-3xl flex-col gap-3 overflow-hidden rounded-xl border border-line bg-panel p-4 text-sm text-ink shadow-2xl">
+        <div className="flex items-center gap-2">
+          <Clapperboard size={16} aria-hidden /><b className="flex-1">Pre-service scenes</b>
+          <button className={small} aria-label="Close" onClick={onClose}><X size={14} aria-hidden /></button>
+        </div>
+        <p className="text-xs text-muted">A scene plays on the stream only (the stream, the feed for OBS and vMix and the recording), round and round, while the audience screen shows something else. It stops when you send something else to the stream, press Follow audience or Stop scene, or, if you tick it, when the countdown reaches zero.</p>
+        <div className="flex min-h-0 flex-1 gap-3">
+          <div className="flex w-44 shrink-0 flex-col gap-1.5 overflow-y-auto">
+            {scenes.map((s) => (
+              <button key={s.id} data-scene-tab={s.name} className={`truncate rounded-md border px-2 py-1.5 text-left text-xs ${s.id === sel ? 'border-preview bg-preview/15 font-semibold' : 'border-line bg-raised hover:border-muted'}`} onClick={() => setSel(s.id)}>{s.name || 'Untitled'}</button>
+            ))}
+            <button className={small} disabled={scenes.length >= MAX_STREAM_SCENES} onClick={add} data-scene-new><Plus size={14} aria-hidden /> New scene</button>
+          </div>
+          {cur ? (
+            <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-y-auto">
+              <div className="flex items-center gap-2">
+                <input className={`${field} min-w-0 flex-1`} aria-label="Scene name" value={cur.name} maxLength={80} onChange={(e) => change((s) => ({ ...s, name: e.target.value }))} />
+                <button className={small} title="Delete this scene" onClick={remove}><Trash2 size={14} aria-hidden /> Delete</button>
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={cur.followAtZero} onChange={(e) => change((s) => ({ ...s, followAtZero: e.target.checked }))} data-scene-follow-zero />
+                When the countdown reaches zero, stop the scene and let the stream follow the audience screen
+              </label>
+              <ol className="flex flex-col gap-1.5" aria-label="What the scene plays, in turn">
+                {cur.items.length === 0 && <li className="rounded-md border border-dashed border-line p-3 text-center text-xs text-muted">Empty. Add the countdown, a video or slides below.</li>}
+                {cur.items.map((it, i) => (
+                  <li key={i} className="flex items-center gap-1.5 rounded-md border border-line bg-raised p-1.5" data-scene-item={it.kind}>
+                    <span className="w-5 text-center text-[11px] tabular-nums text-muted">{i + 1}</span>
+                    {it.kind === 'countdown' ? <Timer size={14} aria-hidden /> : it.kind === 'video' ? <Film size={14} aria-hidden /> : <Layers size={14} aria-hidden />}
+                    {it.kind === 'video' ? (
+                      <select className={`${field} min-w-0 flex-1`} aria-label="Video" value={it.assetId} onChange={(e) => { const v = videos.find((x) => x.id === Number(e.target.value)); if (v) setItems((l) => l.map((x, j) => (j === i ? { kind: 'video', assetId: v.id, title: v.name.slice(0, 200) } : x))) }}>
+                        {!videos.some((v) => v.id === it.assetId) && <option value={it.assetId}>{it.title} (not in the library)</option>}
+                        {videos.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                      </select>
+                    ) : it.kind === 'slides' ? (
+                      <select className={`${field} min-w-0 flex-1`} aria-label="Presentation" value={it.presentationId} onChange={(e) => { const p = pres.find((x) => x.id === Number(e.target.value)); if (p) setItems((l) => l.map((x, j) => (j === i && x.kind === 'slides' ? { ...x, presentationId: p.id, title: p.title.slice(0, 200) } : x))) }}>
+                        {!pres.some((p) => p.id === it.presentationId) && <option value={it.presentationId}>{it.title} (gone)</option>}
+                        {pres.map((p) => <option key={p.id} value={p.id}>{p.title} ({p.slideCount} slide{p.slideCount === 1 ? '' : 's'})</option>)}
+                      </select>
+                    ) : <span className="min-w-0 flex-1 truncate text-xs">Countdown screen (as set up in the Countdown window)</span>}
+                    {it.kind !== 'video' ? (
+                      <label className="flex items-center gap-1 text-[11px] text-muted">
+                        <input type="number" className={`${field} w-16`} min={SCENE_SECONDS.min} max={SCENE_SECONDS.max} aria-label={it.kind === 'slides' ? 'Seconds on each slide' : 'Seconds'} value={it.seconds}
+                          onChange={(e) => { const n = clampSec(Number(e.target.value)); setItems((l) => l.map((x, j) => (j === i && x.kind !== 'video' ? { ...x, seconds: n } : x))) }} />
+                        {it.kind === 'slides' ? 's each' : 's'}
+                      </label>
+                    ) : <span className="text-[11px] text-muted">to its end</span>}
+                    <button className={small} aria-label="Earlier" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={13} aria-hidden /></button>
+                    <button className={small} aria-label="Later" disabled={i === cur.items.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} aria-hidden /></button>
+                    <button className={small} aria-label={`Remove ${sceneItemLabel(it)}`} onClick={() => setItems((l) => l.filter((_, j) => j !== i))}><Trash2 size={13} aria-hidden /></button>
+                  </li>
+                ))}
+              </ol>
+              <div className="flex flex-wrap gap-1.5">
+                <button className={small} disabled={cur.items.length >= MAX_SCENE_ITEMS} data-scene-add="countdown" onClick={() => setItems((l) => [...l, { kind: 'countdown', seconds: DEFAULT_SCENE_SECONDS.countdown }])}><Timer size={14} aria-hidden /> Countdown</button>
+                <button className={small} disabled={!v0 || cur.items.length >= MAX_SCENE_ITEMS} data-scene-add="video" title={v0 ? 'A video from the media library, played to its end' : 'There are no videos in the media library'} onClick={() => v0 && setItems((l) => [...l, { kind: 'video', assetId: v0.id, title: v0.name.slice(0, 200) }])}><Film size={14} aria-hidden /> Video</button>
+                <button className={small} disabled={!p0 || cur.items.length >= MAX_SCENE_ITEMS} data-scene-add="slides" title={p0 ? 'The slides of a presentation, a few seconds each (announcements)' : 'There are no presentations yet'} onClick={() => p0 && setItems((l) => [...l, { kind: 'slides', presentationId: p0.id, title: p0.title.slice(0, 200), seconds: DEFAULT_SCENE_SECONDS.slides }])}><Layers size={14} aria-hidden /> Slides</button>
+              </div>
+              <p className="text-[11px] text-muted">Videos play with their sound on the stream. Web pages in slides are left out (they show on the stream only as the audience window shows them). A countdown that uses a design shows on the stream in its plain look.</p>
+            </div>
+          ) : <div className="flex flex-1 items-center justify-center text-xs text-muted">No scenes yet. Press New scene.</div>}
+        </div>
+        <div className="flex justify-end gap-2">
+          <button className={small} onClick={onClose}>{dirty ? 'Cancel' : 'Close'}</button>
+          <button className={`${small} border-preview bg-preview text-onaccent`} disabled={!dirty} data-scenes-save onClick={() => void save()}>Save scenes</button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}

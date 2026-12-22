@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Pre-service scenes on the stream',
+    items: [
+      'The countdown screen now shows on the stream, the feed for OBS and vMix and the recording (a design shows there in its plain look).',
+      'Stream bar: the countdown on the stream only, and pre-service scenes: the countdown, a promo video and announcement slides, round and round, while the audience screen shows something else.',
+      'A scene can hand the stream back to the audience screen by itself when the countdown reaches zero. Phone remote, Control API and Companion 1.4.0 can play and stop scenes.'
+    ]
+  },
+  {
     title: 'The stream from the phone and Stream Deck',
     items: [
       'Phone remote: a "What the stream shows" card with Follow audience, Stream black and the stream\'s own video (play / pause, from the start, loop).',

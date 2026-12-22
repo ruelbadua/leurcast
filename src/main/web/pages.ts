@@ -9,6 +9,7 @@ import { DEFAULT_FORMAT } from '../../shared/format'
 import { fullDesign, remoteDesignCss, type RemoteDesign } from '../../shared/remoteDesign'
 import { KEEP_AWAKE_JS } from './keepAwake'
 import { QUICK_DURATIONS } from '../../shared/chat'
+import { COUNTDOWN_CSS, PER_SECOND } from '../../shared/countdownFx'
 
 /** Built-in motion loops as style strings, applied through the CSSOM (inline style attributes are blocked by the page's policy). */
 const MOTION_JSON = JSON.stringify(Object.fromEntries(MOTION_LOOPS.map((m) => [m.id, motionLayers(m.id)])))
@@ -57,6 +58,9 @@ body.transparent{background:transparent}
 #black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 120ms linear}
 #msgs{position:absolute;inset:0;pointer-events:none}
 #props{position:absolute;inset:0;pointer-events:none}
+#cd{position:absolute;inset:0;overflow:hidden;display:none;pointer-events:none}
+#cd.on{display:block}
+${COUNTDOWN_CSS}
 .prop{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .prop .pt{font-weight:700;text-align:center;white-space:pre-wrap;text-shadow:0 3px 10px rgba(0,0,0,.7)}
 .lt{display:flex;background:rgba(8,12,22,.86);border-radius:.18em;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:lt-in .5s cubic-bezier(.2,.8,.2,1) both}
@@ -754,7 +758,7 @@ function loadFonts(list){
 function streamPage(){return mode==='frame'&&!transparent&&!phone&&!AUDIENCE}
 function render(o){
   lastO=o;
-  if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:so.media||null,design:so.design,textAnim:undefined,zoom:undefined})}
+  if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:so.media||null,design:so.design,textAnim:undefined,zoom:undefined,countdown:so.countdown||null})}
   loadFonts(o.fonts);
   creditScale=o.creditScale||100;altStyle=o.altStyle||null;layoutA=o.layout||null;
   if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;
@@ -789,12 +793,82 @@ function render(o){
   // Round 142: a prop shows where it is meant to: "stream" ones only here on the stream page, "audience" ones everywhere else.
   var sp=streamPage();
   drawProps(o.frame.black?[]:(o.props||[]).filter(function(p){return !p.target||p.target==='both'||p.target===(sp?'stream':'audience')})); // Black screen covers props here too
+  // Round 145: the countdown screen, over the slide as on the projector (the stream's own one while it shows its own content).
+  drawCountdown(o.frame.black||transparent?null:(o.countdown||null));
   msgs.textContent='';
   o.messages.forEach(function(m){
     var d=el('div','font-size:'+Math.round(SH()/16*m.fontScale/100)+'px;color:'+m.color+';background:rgba('+hex(m.background)+','+(m.opacity/100)+')',msgs);
     d.className='msg '+m.position;
     if(m.scroll){var s=el('span',null,d);s.className='tick';s.textContent=m.text}else d.textContent=m.text;
   });
+}
+// ---- Round 145: the countdown screen (shared/streamCountdown.ts): background, caption, the big time with its movement and ring.
+var cdEl=document.getElementById('cd'),cdSig='',cdData=null,cdAt=0,cdShown='',cdForm='',cdCap=null,cdHold=null,cdTime=null,cdArc=null,cdTicker=null;
+var CD_PER_SECOND=${JSON.stringify(PER_SECOND)};
+function drawCountdown(c){
+  if(!cdEl)return;
+  if(!c){if(cdData||cdSig){cdEl.textContent='';cdEl.className='';cdEl.style.cssText='';cdSig='';cdData=null;cdShown='';cdForm=''}if(cdTicker){clearInterval(cdTicker);cdTicker=null}return}
+  cdData=c;cdAt=Date.now();
+  var sig=JSON.stringify([c.bg,c.animateBlend,c.assetId,c.assetKind,c.motion,c.motionDesign||null,c.dim,c.font,c.color,c.bold,c.shadow,c.captionScale,c.timeScale,c.caption,W(),H()]);
+  if(sig!==cdSig){cdSig=sig;buildCountdown(c)}
+  if(!cdTicker)cdTicker=setInterval(tickCountdown,200);
+  tickCountdown();
+}
+function buildCountdown(c){
+  cdEl.textContent='';cdShown='';cdForm='';cdTime=null;cdArc=null;
+  cdEl.className=c.animateBlend?'on cd-grad':'on';
+  cdEl.style.background=c.bg;cdEl.style.color=c.color;cdEl.style.fontFamily='"'+c.font+'","Segoe UI",system-ui,sans-serif';
+  var fill='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+  if(c.motion){var L=el('div','position:absolute;inset:0;overflow:hidden',cdEl);motionInto(L,c.motion,c.motionDesign||null)}
+  else if(c.assetId!==null){
+    var vid=function(){var v=el('video',fill,cdEl);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.src=mediaUrl(c.assetId);return v};
+    if(c.assetKind==='video')vid();
+    else{var im=el('img',fill,cdEl);im.onerror=function(){if(c.assetKind)return;if(im.parentNode)im.parentNode.removeChild(im);var v=vid();if(cdEl.firstChild!==v)cdEl.insertBefore(v,cdEl.firstChild)};im.src=mediaUrl(c.assetId)}
+  }
+  if(c.dim>0)el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(c.dim/100)+')',cdEl);
+  var unit=H()/13,sh=c.shadow?'0 4px 18px rgba(0,0,0,0.65)':'none';
+  var box=el('div','position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:'+(unit*0.4)+'px;text-align:center;padding:4%;box-sizing:border-box',cdEl);
+  cdCap=el('div','font-size:'+Math.round(unit*0.9*c.captionScale/100)+'px;font-weight:'+(c.bold?700:400)+';text-shadow:'+sh+';line-height:1.15;white-space:pre-wrap',box);cdCap.textContent=c.caption;
+  cdHold=el('div','position:relative;display:grid;place-items:center;flex-shrink:0',box);
+}
+function cdText(c,ms){
+  if(c.mode==='clock')return c.clock;
+  var neg=ms<0,t=Math.ceil(Math.abs(ms)/1000),h=Math.floor(t/3600),m=Math.floor((t%3600)/60),x=t%60,p=function(n){return (n<10?'0':'')+n};
+  var b=h>0?h+':'+p(m)+':'+p(x):m+':'+p(x);return neg&&t>0?'-'+b:b;
+}
+function tickCountdown(){
+  var c=cdData;if(!c||!cdHold)return;
+  var now=Date.now(),ms=c.running?c.ms-(now-cdAt):c.ms;
+  if(c.mode==='duration'&&c.stopAtZero&&ms<0)ms=0;
+  var ended=c.mode==='duration'&&c.stopAtZero&&ms<=0&&c.started;
+  var text=ended?c.endText:cdText(c,ms);
+  var alert=c.finalAlert&&!ended&&c.mode!=='clock'&&ms>0&&ms<=10000;
+  var anim=ended?'none':c.anim, ring=anim==='ring';
+  var perSec=CD_PER_SECOND.indexOf(anim)>=0||alert;
+  var second=c.mode==='clock'?Math.floor(now/1000):Math.ceil(ms/1000);
+  var color=alert?'#ff4d4f':c.color;
+  var Wd=W(),Hd=H(),unit=Hd/13,d=Math.min(Hd*0.62,Wd*0.5)*(c.timeScale/100);
+  var size=ring?Math.round(d*(text.length>5?0.2:0.27)):Math.round(unit*(ended?2.2:4.6)*(c.timeScale/100));
+  cdCap.style.display=c.caption&&!ended?'':'none';
+  var form=[anim,alert,ended,ring,perSec?second:''].join('|');
+  if(form!==cdForm){
+    cdForm=form;cdHold.textContent='';cdArc=null;
+    if(ring){
+      cdHold.style.width=d+'px';cdHold.style.height=d+'px';
+      var NS='http://www.w3.org/2000/svg',sv=document.createElementNS(NS,'svg'),st=Math.max(3,d*0.028),r=(d-st)/2,ci=2*Math.PI*r;
+      sv.setAttribute('width',d);sv.setAttribute('height',d);sv.setAttribute('viewBox','0 0 '+d+' '+d);sv.style.cssText='position:absolute;inset:0;transform:rotate(-90deg)'+(c.shadow?';filter:drop-shadow(0 3px 10px rgba(0,0,0,.5))':'');
+      var mk2=function(cls,op){var e=document.createElementNS(NS,'circle');e.setAttribute('cx',d/2);e.setAttribute('cy',d/2);e.setAttribute('r',r);e.setAttribute('fill','none');e.setAttribute('stroke',color);e.setAttribute('stroke-width',st);if(op)e.setAttribute('stroke-opacity',op);if(cls){e.setAttribute('class',cls);e.setAttribute('stroke-linecap','round');e.setAttribute('stroke-dasharray',ci)}sv.appendChild(e);return e};
+      mk2('','0.22');cdArc=mk2('cd-ring-arc','');cdArc.dataset.c=ci;cdHold.appendChild(sv);
+    } else {cdHold.style.width='';cdHold.style.height=''}
+    cdTime=el('div','font-weight:'+(c.bold?800:500)+';text-shadow:'+(c.shadow?'0 4px 18px rgba(0,0,0,0.65)':'none')+';line-height:1;font-variant-numeric:tabular-nums;display:inline-block;position:relative;white-space:nowrap',cdHold);
+    var cls=alert?'cd-alert':anim!=='none'&&anim!=='ring'?'cd-'+anim:'';if(cls)cdTime.className=cls;
+  }
+  cdTime.style.color=color;cdTime.style.fontSize=size+'px';
+  if(cdTime.textContent!==text)cdTime.textContent=text;
+  if(cdArc){
+    var left=c.mode==='duration'?Math.max(0,Math.min(1,ms/(c.durationSec*1000))):c.mode==='toTime'?(ms<=0?0:((ms-1)%60000)/60000):1-(now%60000)/60000;
+    cdArc.setAttribute('stroke-dashoffset',Number(cdArc.dataset.c)*(1-left));
+  }
 }
 function drawProps(list){
   propsEl.textContent='';
@@ -847,7 +921,7 @@ registerProcessor('leurcast-tap',T)
 
 export function outputPage(nonce: string): string {
   return `${HEAD('LeurCast output', nonce, OUTPUT_CSS)}<body>
-<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="props"></div><div id="msgs"></div>
+<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="cd"></div><div id="props"></div><div id="msgs"></div>
 <div id="cap"><div class="line"></div></div><div id="black"></div>
 <script nonce="${nonce}">${OUTPUT_JS}</script></body></html>`
 }
@@ -1507,12 +1581,17 @@ function drawStreamContent(s){
   var c=s.streamContent,box=$('scont');box.parentNode.hidden=!c;$('sendTo').hidden=!c;
   if(!c){if(toStream){toStream=false;slideSig=''}return}
   var v=c.video,ended=v&&!v.playing&&v.durationMs>0&&v.positionMs>=v.durationMs;
-  var sig=JSON.stringify([c.mode,c.black,c.label,v&&[v.title,v.playing,v.loop,Math.floor(v.positionMs/1000),v.durationMs]]);
+  var sig=JSON.stringify([c.mode,c.black,c.label,v&&[v.title,v.playing,v.loop,Math.floor(v.positionMs/1000),v.durationMs],c.countdown,c.scene||null,c.scenes||[]]);
   if(sig===scSig)return;scSig=sig;box.textContent='';
   var st=mk('div','muted',c.mode==='own'?(c.black?'Black (its own content)':'Its own content: '+c.label):'Follows the audience screen',box);st.id='scState';
   var r=mk('div','g2 gap',undefined,box);
   btn('Follow audience',c.mode==='follow'?'on':'',function(){send({type:'streamContent',op:'follow'})},r).id='scFollow';
   var bb=btn('Stream black',c.black?'warn':'',function(){send({type:'streamContent',op:'black'})},r);bb.id='scBlack';bb.disabled=c.mode!=='own';
+  // Round 145: the countdown screen on the stream only, and pre-service scenes.
+  var r3=mk('div','g2 gap',undefined,box);
+  btn('Countdown',c.countdown?'on':'',function(){send({type:'streamContent',op:'countdown'})},r3).id='scCountdown';
+  if(c.scene){var ss=btn('Stop scene','warn',function(){send({type:'streamContent',op:'stopScene'})},r3);ss.id='scStopScene';mk('div','muted gap','Scene: '+c.scene.name+' · '+c.scene.step+'/'+c.scene.steps+' · '+c.scene.label,box).id='scScene'}
+  else if(c.scenes&&c.scenes.length){var sl=mk('div','g2 gap',undefined,box);sl.id='scScenes';c.scenes.forEach(function(x){btn('Play '+x.name,'',function(){send({type:'streamScene',id:x.id})},sl).setAttribute('data-scene',x.id)})}
   if(v){
     mk('div','muted gap',v.title+'  '+fmt(v.positionMs)+' / '+(v.durationMs>0?fmt(v.durationMs):'?')+(ended?' · ended':''),box).id='scVideo';
     var r2=mk('div','g3 gap',undefined,box);

@@ -45,6 +45,8 @@ export function commandFromPath(segments: readonly string[], query: URLSearchPar
       // Round 144: /do/stream-content/follow, /black, /play, /pause, /play-pause, /restart, /loop; /do/stream-send/<slide id>
       case 'stream-content': return segments.length === 2 ? { type: 'streamContent', op: b.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase()) } : null
       case 'stream-send': return segments.length === 2 ? { type: 'streamSend', slideId: b } : null
+      // Round 145: /do/stream-scene/<scene id> plays a pre-service scene (stream-content/countdown and /stop-scene above)
+      case 'stream-scene': return segments.length === 2 ? { type: 'streamScene', id: b } : null
       case 'zoom': return segments.length === 2 ? { type: 'zoom', step: b } : null
       case 'camera-source': return segments.length === 2 ? { type: 'cameraSource', id: b } : null
       case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
@@ -137,7 +139,7 @@ export interface ControlStatus {
   vmix?: { connected: boolean; program: string; preview: string; overlayOn: boolean; onProgram: boolean; onPreview: boolean; fadeToBlack: boolean; streaming: boolean; recording: boolean }
   obs?: { connected: boolean; program: string; preview: string; scenes: string[]; studioMode: boolean; sourceOn: boolean; streaming: boolean; recording: boolean }
   /** Round 144: what the stream shows: following the audience screen, or its own content (black, a slide, its own video). */
-  streamContent?: { mode: 'follow' | 'own'; black: boolean; label: string; video: { title: string; playing: boolean; loop: boolean; positionMs: number; durationMs: number } | null }
+  streamContent?: import('./remote').RemoteStreamContent
 }
 
 export function controlStatus(s: RemoteState): ControlStatus {
@@ -173,6 +175,8 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
   { path: 'audio/pause', what: 'Background audio: resume, pause, next, fade-out' },
   { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
   { path: 'stream-content/follow', what: 'The stream follows the audience screen again (also black, play-pause, restart, loop for its own content)' },
+  { path: 'stream-content/countdown', what: 'The countdown screen on the stream only (stream-content/stop-scene stops a pre-service scene)' },
+  { path: 'stream-scene/<scene id>', what: 'Play a pre-service scene on the stream (the ids are in status, streamContent.scenes)' },
   { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' },
   { path: 'vmix/overlay-toggle', what: 'vMix: LeurCast overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' },
   { path: 'obs/scene/Camera%201', what: 'OBS: switch to a scene (also source-toggle, transition, preview/<scene>, start-streaming…)' }

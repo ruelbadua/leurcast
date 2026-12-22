@@ -29,6 +29,13 @@ The first two steps of the order below, kept behind the **Follow audience** defa
 - While the stream shows its own content, `roomVideo` takes the stream's own video, or none, never the audience screen's.
 - **Measured** (README, Round 143): flash-to-beep on the feed the same as the audience path within one frame.
 
+## What Round 145 built
+
+- **The countdown screen on the stream page.** `shared/streamCountdown.ts` turns the countdown screen and its timer into `BrowserCountdown` (look, time left, running); `BrowserOutput.countdown` carries it while the audience screen shows it, `streamOwn.countdown` while the stream shows its own. The page draws it in `#cd` between the slides and the props and counts the seconds itself between updates. Designs and a camera background fall back to the plain look.
+- **`StreamProgramState.countdown`** (command `countdown`): the stream's own countdown screen, with nothing behind it.
+- **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
+- Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
+
 ## How the stream's picture is made today
 
 ```
@@ -74,5 +81,6 @@ Every output, the Audience Screen included, draws from the **same live state**. 
 2. ~~Stream program state with Follow / Independent and Send to stream, for slides and images.~~ Done in Round 142.
 3. ~~Videos on the stream program, with A/V sync tests.~~ Done in Round 143. Pre-service scenes are still open.
 4. ~~Phone Remote and Companion actions.~~ Done in Round 144 (phone card, Stream only in Slides, Control API `stream-content/*` and `stream-send/<id>`, Companion 1.3.0).
+5. ~~Pre-service mode.~~ Done in Round 145 (see below). A separate stream layout document (background layer) is still open.
 
 Each step ships on its own, behind the Follow Audience default.

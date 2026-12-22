@@ -21,6 +21,8 @@ when LeurCast allows the remote to start the stream).
 
 **What the stream shows** (LeurCast with Round 144 or later): follow the audience screen, the stream's own black on/off, and the
 stream's own video: play / pause, play, pause, from the start, loop on/off. A slide is sent to the stream in LeurCast or from the phone.
+With Round 145 or later: the countdown screen on the stream, **Play a pre-service scene on the stream** (pick one of the scenes
+made in LeurCast) and Stop the pre-service scene.
 
 **vMix** and **OBS** (when LeurCast is linked to them under Phone, OBS and vMix): LeurCast overlay on/off, LeurCast to preview or
 program, cut, fade, fade to black (vMix); LeurCast source on/off, switch a scene or put it in Studio Mode's preview, transition
@@ -30,13 +32,13 @@ program, cut, fade, fade to black (vMix); LeurCast source on/off, switch a scene
 
 Black, frozen, words cleared, something live, stream live, stream reconnecting or failed, recording, timer running, message
 showing, prop showing, stage layout active, background audio playing. Stream follows the audience screen, stream shows its own
-content, stream black, the stream's own video playing or looping. vMix: connected, LeurCast overlay on, LeurCast on program or preview, faded to
+content, stream black, the stream's own video playing or looping, the stream shows the countdown screen, a pre-service scene plays. vMix: connected, LeurCast overlay on, LeurCast on program or preview, faded to
 black, streaming, recording. OBS: connected, LeurCast source showing, a scene on program or in preview, streaming, recording.
 
 ### Variables
 
 `$(leurcast:title)`, `$(leurcast:section)`, `$(leurcast:position)`, `$(leurcast:current)`, `$(leurcast:next)`, `$(leurcast:stream)`,
-`$(leurcast:record)`, `$(leurcast:audio_track)`, `$(leurcast:stream_content)`, `$(leurcast:stream_video)`, `$(leurcast:stream_video_time)`, `$(leurcast:vmix_program)`, `$(leurcast:vmix_preview)`,
+`$(leurcast:record)`, `$(leurcast:audio_track)`, `$(leurcast:stream_content)`, `$(leurcast:stream_video)`, `$(leurcast:stream_video_time)`, `$(leurcast:stream_scene)`, `$(leurcast:vmix_program)`, `$(leurcast:vmix_preview)`,
 `$(leurcast:obs_program)`, `$(leurcast:obs_preview)`, and `$(leurcast:timer_<id>)` for each timer (e.g. `4:32`).
 
 ### Presets

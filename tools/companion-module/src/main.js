@@ -6,6 +6,7 @@ import {
 	choices,
 	FEEDBACKS,
 	listsKey,
+	safeId,
 	timerVariables,
 	variableValues,
 	VARIABLES,
@@ -123,10 +124,13 @@ function fields(lists) {
 				{ id: 'pause', label: "Pause the stream's own video" },
 				{ id: 'restart', label: "The stream's own video from the start" },
 				{ id: 'loop', label: "Loop the stream's own video on/off" },
+				{ id: 'countdown', label: 'The countdown screen on the stream' },
+				{ id: 'stop-scene', label: 'Stop the pre-service scene' },
 			],
 			'follow',
 		),
 		obsScene: pick('obsScene', 'Scene', lists.obsScene),
+		streamScene: pick('streamScene', 'Pre-service scene', lists.streamScene),
 		obsSceneTarget: dropdown(
 			'obsSceneTarget',
 			'Put it on',
@@ -410,6 +414,19 @@ export default class LeurCastInstance extends InstanceBase {
 				{ streamOp: 'loop' },
 				'stream_video_loop',
 			)
+			presets.streamc_countdown = button(
+				'Stream: the countdown screen (green while the stream shows it)',
+				'STREAM\\nCOUNTDOWN',
+				'stream_content',
+				{ streamOp: 'countdown' },
+				'stream_countdown',
+			)
+			presets.streamc_stopscene = button('Stream: stop the pre-service scene', 'STOP\\nSCENE', 'stream_content', { streamOp: 'stop-scene' }, 'stream_scene_playing')
+			for (const sc of c.streamScene)
+				presets[`streamc_scene_${safeId(sc.id)}`] = {
+					...button(`Stream: play the scene ${sc.label} (green while it plays)`, sc.label.slice(0, 24), 'stream_scene', { streamScene: sc.id }, null),
+					feedbacks: [{ feedbackId: 'stream_scene_playing', options: { streamScene: sc.id }, style: { bgcolor: GREEN, color: WHITE } }],
+				}
 		}
 		if (this.status?.obs) {
 			presets.obs_source = button(

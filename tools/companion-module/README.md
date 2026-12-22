@@ -17,6 +17,8 @@ to vMix or OBS); `tests/round59companion.test.ts` checks that every one sends an
 
 ## Versions
 
+- **1.4.0**: pre-service scenes (LeurCast Round 145): the countdown screen on the stream, play a scene, stop it, with feedbacks,
+  the variable `stream_scene` and presets (one per scene).
 - **1.3.0**: what the stream shows (LeurCast Round 144): Follow audience, the stream's own black, and the stream's own video (play /
   pause, from the start, loop), with feedbacks, variables (`stream_content`, `stream_video`, `stream_video_time`) and presets.
 - **1.1.0**: vMix and OBS buttons (LeurCast overlay on/off, LeurCast to preview or program, cut, fade, fade to black, OBS scenes with

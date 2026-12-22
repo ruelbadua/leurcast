@@ -74,7 +74,9 @@ export type SceneStep =
   | { kind: 'countdown'; ms: number; label: string }
 
 /** What the operator, phones, the Control API and Companion see of a running scene. */
-export interface SceneInfo { id: string; name: string; step: number; steps: number; label: string; followAtZero: boolean; note?: string }
+export interface SceneInfo { id: string; name: string; step: number; steps: number; label: string; followAtZero: boolean; note?: string
+  /** Round 149: the library video of the step after this one, so the stream page can load it before it is needed. */
+  nextVideo?: number }
 
 /** A slide that plays a library video on the stream (the same shape as a video picked in the media library). */
 export function videoSlide(assetId: number, title: string): Slide {

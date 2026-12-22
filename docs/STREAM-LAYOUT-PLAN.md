@@ -36,6 +36,14 @@ The first two steps of the order below, kept behind the **Follow audience** defa
 - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
 - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
 
+## What Round 149 built
+
+- **Program transitions** (`src/shared/streamTransition.ts`, the stream page in `src/main/web/pages.ts`). One setting, `streamTransition` {type, ms}, chosen in the stream bar. `effectFor(setting, before, after)` compares what the program shows (camera layout and position, the camera, the video, the layout, the source, the countdown) and picks the effect: nothing, a cut, a move (only layouts and positions changed, or the same camera device) or the chosen effect. The same function runs in the page (copied in with `toString()`), so the rule is tested once.
+- The page copies the old picture (videos and canvases as their last picture, the same live camera kept live over its last picture, frames left out) over the new one and animates the copy away. It holds the copy until a new video or camera shows its first picture (at most 4 s). A move animates the program box, the slides, the video and the camera to their new places with CSS transitions.
+- **The scene's next video** (`SceneInfo.nextVideo` → `StreamOwn.nextVideo`): the page loads it in advance and takes that element when the step comes.
+- **End Live and scenes**: `{ type: 'follow', endLive: true }` leaves a running scene alone.
+- Not built: a transition per scene step, or per layout. One setting covers the stream for now.
+
 ## What Round 148 built
 
 - **Scenes choose layouts**: `StreamScene.layout` and `endLayout` (a saved layout's id, or 'off'; absent leaves the layout). `StreamProgramEngine` calls `useLayout` when a scene starts and when it ends for any reason but another scene taking over; the main process applies it with `applySavedLayout`, as the bar, phones and the Control API do.

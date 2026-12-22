@@ -20,6 +20,35 @@ import { firewallMessage } from './firewall'
 export interface NetAdapter { name: string; address: string; netmask: string; vpn: boolean }
 export interface WinProfile { name: string; enabled: string; inbound: string; outbound: string; inboundRules: string; localRules: string }
 export interface WinNet { alias: string; category: string; name: string }
+/** Round 149: this computer's Wi-Fi connection as Windows reports it (netsh wlan show interfaces). */
+export interface WifiInfo { ssid: string; band: string; channel: number | null; radio: string }
+
+/**
+ * Round 149: reads `netsh wlan show interfaces`. The words before the colons are in Windows' language, so only what does not
+ * change is used: the SSID line (the same word in every language), a band value such as "5 GHz", a radio type such as "802.11ac",
+ * and the channel (a line whose name is Channel, Kanal, Canal…). The band comes from the channel when Windows does not say it
+ * (channels 1–14 are 2.4 GHz, 32–177 are 5 GHz). null when there is no Wi-Fi connection.
+ */
+export function parseWifi(text: string): WifiInfo | null {
+  let ssid = ''; let band = ''; let channel: number | null = null; let radio = ''
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const m = /^\s*([^:]+?)\s*:\s*(.*?)\s*$/.exec(line)
+    if (!m) continue
+    const [, k, v] = m
+    if (/^ssid$/i.test(k) && !ssid) ssid = v
+    else if (/^\d+(?:[.,]\d+)?\s*GHz$/i.test(v)) band = v.replace(',', '.').replace(/\s*GHz$/i, ' GHz')
+    else if (/^802\.11\w+$/i.test(v)) radio = v
+    else if (/^(channel|kanal|canal|canale|kanaal|kanava|csatorna|kana[łl]|канал|チャネル|채널|频道|通道|信道)$/i.test(k) && /^\d{1,3}$/.test(v)) channel = Number(v)
+  }
+  if (!ssid && !radio && channel === null) return null
+  if (!band && channel !== null) band = channel >= 1 && channel <= 14 ? '2.4 GHz' : channel >= 32 && channel <= 177 ? '5 GHz' : ''
+  return { ssid, band, channel, radio }
+}
+/** One line for the log and the check: “Name” on 5 GHz (channel 36, 802.11ac). */
+export function wifiLine(w: WifiInfo): string {
+  const extra = [w.channel !== null ? `channel ${w.channel}` : '', w.radio].filter(Boolean).join(', ')
+  return `${w.ssid ? `“${w.ssid}”` : 'Wi-Fi'}${w.band ? ` on ${w.band}` : ''}${extra ? ` (${extra})` : ''}`
+}
 
 export interface NetCheckRaw {
   platform: string
@@ -30,7 +59,7 @@ export interface NetCheckRaw {
   adapters: NetAdapter[]
   firewall: FirewallReport | null
   /** Windows only: firewall profiles as they apply now (organisation policy included), connected networks, other security programs. */
-  win?: { profiles: WinProfile[]; nets: WinNet[]; firewalls: string[]; neighbor?: string | null }
+  win?: { profiles: WinProfile[]; nets: WinNet[]; firewalls: string[]; neighbor?: string | null; wifi?: WifiInfo | null }
   phone?: { ip: string; route: string | null; ping: boolean }
 }
 
@@ -96,13 +125,18 @@ export function netFindings(raw: NetCheckRaw): Finding[] {
     f.push({ id: 'firewall', level: bad ? 'bad' : raw.firewall.status === 'unknown' ? 'warn' : 'ok', text: firewallMessage(raw.firewall), ...(bad ? { fix: 'firewall' as const } : {}) })
   }
 
+  // Round 149: the Wi-Fi band. LeurCast uses nothing that depends on it (plain TCP to an IPv4 address, the same on 2.4 and 5 GHz),
+  // but routers often give their 5 GHz Wi-Fi its own name and settings: client/AP isolation, guest mode, another address range.
+  const wifi = raw.win?.wifi
+  if (wifi) f.push({ id: 'wifi', level: 'info', text: `This computer’s Wi-Fi: ${wifiLine(wifi)}. Phones on 2.4 GHz and 5 GHz work the same with LeurCast; what matters is that the router lets the phone and this computer talk to each other.` })
+
   // 4. The way to the phone.
   const p = raw.phone
   if (p) {
     const net = raw.adapters.find((a) => sameSubnet(a.address, p.ip, a.netmask))
     const via = raw.adapters.find((a) => a.address === p.route)
     if (!net && !p.ping) {
-      f.push({ id: 'otherNet', level: 'bad', text: `The phone (${p.ip}) is not on the same network as this computer${lan[0] ? ` (${lan[0].address}/${prefixOf(lan[0].netmask)} on ${lan[0].name})` : ''}. Connect both to the same Wi-Fi name; a guest Wi-Fi, a second router or a cable into another network is a different network.` })
+      f.push({ id: 'otherNet', level: 'bad', text: `The phone (${p.ip}) is not on the same network as this computer${lan[0] ? ` (${lan[0].address}/${prefixOf(lan[0].netmask)} on ${lan[0].name})` : ''}. Connect both to the same Wi-Fi name; a guest Wi-Fi, a second router or a cable into another network is a different network. Some routers also give their 5 GHz Wi-Fi (or an “IoT”/“smart home” Wi-Fi) its own address range: in the router, turn that off or let that network reach the main one.` })
     } else if (net && via && via.address !== net.address) {
       f.push({ id: 'vpnRoute', level: 'bad', text: `Traffic to the phone goes out through ${via.name}, not ${net.name}: a VPN or another adapter takes it away. Allow local network access in the VPN or disconnect it.` })
     } else if (p.ping) {
@@ -112,7 +146,7 @@ export function netFindings(raw: NetCheckRaw): Finding[] {
       if (/^(reachable|stale|delay|probe|permanent)$/i.test(n)) {
         f.push({ id: 'dropped', level: 'bad', text: `The phone (${p.ip}) is on the Wi-Fi (it answered the network’s address lookup), but this computer gets no answer to its pings: something on this computer drops the traffic — a security program’s firewall, a VPN, or an organisation policy (see above).` })
       } else {
-        f.push({ id: 'isolated', level: 'bad', text: `The phone (${p.ip}) does not answer this computer at all. Either the Wi-Fi keeps its devices apart (guest network, “client/AP isolation”, “private Wi-Fi”), this computer is on another part of the network (a different Wi-Fi name, band or cable than the computer that works), or the phone is asleep. Wake the phone, check its address, and connect this computer to the same Wi-Fi as the computer that works; if it already is, turn off client isolation in the Wi-Fi router.` })
+        f.push({ id: 'isolated', level: 'bad', text: `The phone (${p.ip}) does not answer this computer at all. Either the Wi-Fi keeps its devices apart (guest network, “client/AP isolation”, “private Wi-Fi”), this computer is on another part of the network (a different Wi-Fi name, band or cable than the computer that works), or the phone is asleep. Wake the phone, check its address, and connect this computer to the same Wi-Fi as the computer that works; if it already is, turn off client isolation in the Wi-Fi router. Many routers have that setting once per band (2.4 GHz and 5 GHz) and per Wi-Fi name, so a 5 GHz Wi-Fi can keep devices apart while the 2.4 GHz one does not (look for “AP isolation”, “client isolation”, “wireless isolation”, “allow guests to see each other”).` })
       }
     }
   }

@@ -43,7 +43,7 @@ describe('round 133: LeurCast uses it', () => {
   it('the drawing process reports it, and the video sound is placed by it', () => {
     expect(helper).toContain("send('P', b)")
     expect(proc).toContain("type === 'P' && body.length === 8) ev.pictureOffset?.(body.readDoubleLE(0))")
-    expect(ctl).toContain('const w = origin + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE')
+    expect(ctl).toContain('const w = origin - this.pump.skippedMs + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE')
   })
   it('the stream clock runs only once the audience screen really plays', () => {
     expect(idx).toContain("playing: m.playing && st.status === 'playing'")

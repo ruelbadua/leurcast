@@ -222,8 +222,11 @@ app.whenReady().then(async () => {
       network?.pushOutput()
       roomVideo(media.get()) // the stream's video sound follows the stream's own video, or the audience screen's again
       if (s.mode !== before.mode) log('info', s.mode === 'own' ? 'The stream, the feed for OBS and vMix and the recording now show their own content (the audience screen goes on as it is)' : 'The stream follows the audience screen again')
-      else if (s.mode === 'own' && s.live.current !== before.live.current) log('info', `The stream shows its own content: ${streamProgramLabel(s).replace(/^Stream (shows its own content|plays its own video): /, '')}`)
       const v = s.video, b = before.video
+      // Round 149: when a new video starts, the line below names it (the scene's label still named the video before, which read
+      // in the user's log as if the scene had played the first video again).
+      const newVideo = !!v && (!b || v.assetId !== b.assetId)
+      if (s.mode === before.mode && s.mode === 'own' && s.live.current !== before.live.current && !newVideo) log('info', `The stream shows its own content: ${streamProgramLabel(s).replace(/^Stream (shows its own content|plays its own video): /, '')}`)
       if (v && (!b || v.seekToken !== b.seekToken || v.assetId !== b.assetId)) log('info', `The stream plays its own video: ${v.title} (${v.durMs ? (v.durMs / 1000).toFixed(1) + ' s' : 'length not known'})`)
       else if (v && b && v.playing !== b.playing) log('info', `The stream's own video ${v.playing ? 'plays again' : v.durMs > 0 && v.positionMs >= v.durMs ? 'ended' : 'paused'} at ${(v.positionMs / 1000).toFixed(1)} s`)
     }
@@ -682,7 +685,7 @@ app.whenReady().then(async () => {
     }
     if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() } // round 55: the stream mixer
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
-    if (key === 'streamLayout' || key === 'streamLayouts') network.pushOutput() // round 147: a layout switched from anywhere shows at once
+    if (key === 'streamLayout' || key === 'streamLayouts' || key === 'streamTransition') network.pushOutput() // round 147: a layout switched from anywhere shows at once
   })
   void network.apply()
   handleRemotePreview({ churchName: () => settings.get('churchName'), design: () => settings.get('remoteDesign'), state: () => network.remoteState(), outline: () => network.outline() })

@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Stream transitions, scenes that play on, and the phone remote on 5 GHz',
+    items: [
+      'Transitions on the stream: Crossfade, Move, Fade through black, Cut, Slide, Wipe and Zoom, 250 ms to 3 s, for camera layouts, camera and slides, other cameras, videos, scenes and layouts. Choose them in the stream bar.',
+      'End Live no longer stops a pre-service scene playing on the stream, and the next video of a scene is loaded in advance, with no black frame between videos.',
+      'The stream picture no longer falls behind its sound after a moment of heavy work.',
+      'The connection check shows the Wi-Fi band and gives advice for 5 GHz Wi-Fi; LeurCast logs the new phone link when the network changes.',
+      'The camera opens more reliably on other PCs, and the log shows the frame rate it really sends.'
+    ]
+  },
+  {
     title: 'Smoother feed for OBS and vMix, and layouts in scenes',
     items: [
       'Videos on the stream and the feed for OBS and vMix no longer stutter, and the feed no longer stops for a moment every 20 seconds while a video plays.',

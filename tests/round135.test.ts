@@ -73,7 +73,7 @@ describe('Round 135: lip sync measured on the stream itself', () => {
 
   it('the stream controller adds the correction to the video sound and checks the stream it sends', () => {
     const ctl = readFileSync('src/main/streamController.ts', 'utf8')
-    expect(ctl).toContain('const w = origin + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE')
+    expect(ctl).toContain('const w = origin - this.pump.skippedMs + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE')
     expect(ctl).toContain('this.probe?.push(chunk)')
     expect(ctl).toContain('Stream lip sync measured on the stream itself')
     const probe = readFileSync('src/main/lipProbe.ts', 'utf8')

@@ -705,6 +705,71 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 149: scenes that play on, smooth stream transitions, the phone remote on 5 GHz Wi-Fi, and the camera on other PCs
+
+Asked after Round 148, with the logs of v0.6.3, v0.6.7 and v0.7.0: continuous playback in scenes with two videos, the phone remote on 5 GHz-only Wi-Fi, transitions between camera layouts, camera and slides, sources and scenes, and the camera on other PCs.
+
+**Scenes and continuous playback: what the logs show, and what was fixed.**
+
+- **The two-video scene itself plays continuously.** At 14:59 (v0.7.0) the scene "YFAN Videos" played the first video to its end (213.3 s). It started the second 7 ms later, played that to its end (195.2 s), then went back to the first. Tested the same way here (two videos, then round again).
+- **The scene that stopped in the middle (13:41:05, v0.6.7).** It ended 128 s into a 213 s video with "ended: the stream follows the audience screen". Nothing else was logged at that moment. Only two things send that: **Follow audience** in the stream bar, and **End Live** (the button, its shortcut or a clicker's "clear all"). End Live also brought the stream back to the audience screen (Round 142), and so it ended a running pre-service scene. **Now** End Live clears the audience screen and leaves a running scene alone, and the log says so ("End Live cleared the audience screen; the scene … plays on on the stream"). Stop scene and Follow audience in the stream bar still end it. With no scene playing, End Live still brings the stream back to the audience screen, as before.
+- **The log names who ended a scene**: the operator window, or a phone, the Control API or Companion.
+- **A misleading log line.** When the scene moved to its next video, the log said "The stream shows its own content: … Phil Wickham …", naming the video *before*, which read as if the first video was played again. That line is now left out when a new video starts; the next line names the new video.
+- **The start of the next video.** At 15:05:58 the log had "could not decode the video picture fast enough (3 short waits)" right as the next video started. The stream page now loads the scene's next video in advance (the step's video is known), and takes that loaded copy when the step comes. The old picture stays on until the new video shows its first picture (at most 4 s), so there is no black frame between videos.
+- **The picture late behind the sound (v0.6.7, 0.7–1.1 s).** Root cause: after each short stop of LeurCast's main thread (about 1 s, during the lip sync check that Round 148 split up), the stream's sound gave up all but 1 s of what it owed. From then on the sound timeline was behind for good, and ffmpeg held the pictures back to match it. **Now** the sound catches up a gap of up to 10 s in the next calls. Only a longer gap (a computer asleep) is skipped, and then the picture's clock and the video's sound skip the same time, so they stay together. Tested with a 1.4 s hold-up, three 1.4 s hold-ups in a row, and a 60 s gap.
+
+**Transitions on the stream (new).** The stream bar has a **Transition** row: Crossfade, Move, Fade through black, Cut, Slide, Wipe and Zoom, from 250 ms to 3 s (default Crossfade, 500 ms). It is used on the stream, the feed for OBS and vMix and the recording, whenever the program changes:
+
+- camera layouts and positions: slides only, camera in a corner, camera only, side by side, lower;
+- camera to slides and slides to camera;
+- another camera;
+- the stream's own content: slides, videos, the countdown, scenes, Follow audience;
+- a stream layout turned on, off or changed.
+
+How it works:
+
+- The old picture is copied and laid over the new one, which is put in place underneath; the copy then fades, wipes, slides or zooms away.
+- A video or camera in the old picture is copied as its last picture. The same camera stays live in the copy, with its last picture under it so the copy is never an empty box.
+- When the new picture is a video or another camera, the copy waits until it shows its first picture (at most 4 s). That is the no-black-screen rule.
+- **Move:** a change of camera layout or position, or a layout's program box, glides to the new place instead of crossfading. With Crossfade chosen, those changes glide too.
+- **Cut** is immediate, as before Round 149.
+- Sound is not touched by a transition (video sound, microphone and music go on as they are), so there is no audio gap.
+
+Measured here on the real stream page, with Chromium's test camera and two test videos:
+
+- slides → camera in a corner;
+- the corner moving (Move);
+- corner → camera only (Wipe, 0.8 s);
+- camera only → slides (Fade through black, 1 s);
+- video 1 → video 2 (Crossfade): the brightness went smoothly from 119 to 103, never towards black;
+- video 2 → video 1 (Cut);
+- a layout turned on.
+
+No script errors. The pictures are attached.
+
+**Phone remote on 5 GHz-only Wi-Fi.** The phone remote is plain HTTP and server-sent events on port 8686, to the computer's IPv4 address. Nothing in that depends on the Wi-Fi band: a phone on 5 GHz reaches it the same way as on 2.4 GHz. The firewall rules (Round 86/87) cover all network profiles. So when it works only with 2.4 GHz turned on, the cause is almost certainly in the router or the Wi-Fi network, not in LeurCast:
+
+- the 5 GHz network has its own name, which Windows may mark Public;
+- the router keeps 5 GHz clients apart ("client/AP isolation", "private Wi-Fi", guest mode);
+- the 5 GHz network gives another address range than the computer's.
+
+This could not be tested here (no Wi-Fi). What LeurCast now does:
+
+- The connection check shows the computer's Wi-Fi, band and channel (read from Windows in any language; the band from the channel when Windows does not say it).
+- The advice for "not on the same network" and "does not answer" names the 5 GHz case and where to look in the router.
+- LeurCast watches the network every 15 s. When the address changes (switching Wi-Fi, 2.4 ↔ 5 GHz, a new address), it logs the new phone link and runs the connection check again, with every problem in the log. Phones need the new link (or the QR code) only when the address changed.
+
+**The camera on other PCs (v0.6.3 log).** The camera failed to open for about 6 minutes with NotReadableError (another program, or the projector window, holding it). The retries were not in the log, because the same message was shown only once. Now:
+
+- When the camera's asked mode is refused (OverconstrainedError, NotReadableError, AbortError), it is opened again in the camera's own default mode.
+- After a stall it is closed and opened again 1.5 s later, which gives the driver time to let go.
+- It is tried every 5 s, then every 10 s after 12 failures.
+- The log shows the 1st and every 12th failure with the count and advice, and "(after N tries)" when it opens.
+- 10 s after it opens, the log shows the frame rate the camera really sends. 15–20 a second instead of 30 is usually the camera's own low-light setting in a dim room, which LeurCast cannot change; more light, or turning off low-light compensation in the camera's settings, gives the full rate.
+- Not tested on other hardware here (one test camera). The new log lines show how it goes on another PC.
+
+- Tests: 1,852 unit tests pass (23 new), 8 of 8 end-to-end tests.
+
 ## Round 148: the OBS/vMix feed smooth with videos, layouts in pre-service scenes, and the layout in the stream bar's monitor
 
 Asked after Round 147: "check the OBS feed link why it is hanging or laggy when I play any video and camera to Stream follows audience. The start Layouts in scenes + Bar monitor shows layout."

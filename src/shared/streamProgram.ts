@@ -42,7 +42,7 @@ export type StreamVideoOp = 'play' | 'pause' | 'restart' | 'loop'
 
 export type StreamProgramCommand =
   | { type: 'send'; slide: Slide; cut?: boolean } // show this slide on the stream only (switches to own)
-  | { type: 'follow' } // back to what the audience screen shows
+  | { type: 'follow'; endLive?: boolean } // back to what the audience screen shows (Round 149: endLive = sent by End Live, which leaves a running scene alone)
   | { type: 'black' } // the stream's own slide to black and back (own only)
   | { type: 'video'; op: StreamVideoOp } // the stream's own video: play, pause, from the start, loop on/off
   | { type: 'videoEnded' } // (main only) the stream's own video reached its end
@@ -136,12 +136,14 @@ export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramComma
 }
 
 /** What the stream's page draws in place of the audience frame (null while following). */
-export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string; media: ReturnType<typeof streamVideoMedia>; countdown?: boolean }
+export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string; media: ReturnType<typeof streamVideoMedia>; countdown?: boolean
+  /** Round 149: a scene's next video (library id), loaded by the stream page before it plays. */
+  nextVideo?: number }
 
 export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) => string, now = Date.now()): StreamOwn | null {
   if (s.mode !== 'own') return null
   const frame = computeView(s.live)
-  return { frame, revision: s.revision, cut: s.live.cut, label: s.countdown ? 'Countdown' : s.live.current?.label ?? '', lyrics: s.countdown ? '' : lyricsOf(frame), media: streamVideoMedia(s.video, now), ...(s.countdown ? { countdown: true } : {}) }
+  return { frame, revision: s.revision, cut: s.live.cut, label: s.countdown ? 'Countdown' : s.live.current?.label ?? '', lyrics: s.countdown ? '' : lyricsOf(frame), media: streamVideoMedia(s.video, now), ...(s.countdown ? { countdown: true } : {}), ...(s.scene?.nextVideo !== undefined ? { nextVideo: s.scene.nextVideo } : {}) }
 }
 
 /** One line for the operator: what the stream shows now. */

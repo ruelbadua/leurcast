@@ -6,6 +6,7 @@ import { sceneLayoutTarget, sceneSteps, type SceneInfo, type SceneResolver, type
 export function parseStreamProgramCommand(x: unknown): StreamProgramCommand | null {
   if (typeof x !== 'object' || x === null) return null
   const c = x as Record<string, unknown>
+  if (c.type === 'follow' && c.endLive === true) return { type: 'follow', endLive: true }
   if (c.type === 'follow' || c.type === 'black' || c.type === 'countdown' || c.type === 'stopScene') return { type: c.type }
   if (c.type === 'scene' && typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(c.id)) return { type: 'scene', id: c.id }
   if (c.type === 'video' && (c.op === 'play' || c.op === 'pause' || c.op === 'restart' || c.op === 'loop')) return { type: 'video', op: c.op }
@@ -58,11 +59,24 @@ export class StreamProgramEngine {
    * Applies a command. A slide the stream cannot show alone throws the reason, for the operator. Round 145: content sent by the
    * operator (a slide, the countdown, Follow audience) ends a running scene; black and the video's buttons do not.
    */
-  dispatch(c: StreamProgramCommand): StreamProgramState {
+  dispatch(c: StreamProgramCommand, by?: string): StreamProgramState {
+    // Round 149: who sent it goes into the log when it ends a scene (the user's log had a scene end with "the stream follows the
+    // audience screen" and nothing to say where that came from).
+    this.by = by ?? ''
+    try { return this.dispatchNow(c) } finally { this.by = '' }
+  }
+  private by = ''
+  private dispatchNow(c: StreamProgramCommand): StreamProgramState {
     if (c.type === 'scene') return this.startScene(c.id)
     if (c.type === 'stopScene') { this.stopScene('stopped'); return this.state }
     if (c.type === 'sceneInfo') return this.state // only the engine says where its scene is
     if (c.type === 'send') this.check(c.slide)
+    // Round 149: End Live clears the audience screen; a pre-service scene on the stream plays on (the user's log: End Live during
+    // a two-video scene ended it in the middle of the first video). Stop scene or Follow audience in the stream bar still end it.
+    if (c.type === 'follow' && c.endLive && this.run) {
+      this.d.log?.('info', `End Live cleared the audience screen; the scene "${this.run.scene.name}" plays on on the stream (stop it in the stream bar)`)
+      return this.state
+    }
     if (c.type === 'send' || c.type === 'countdown' || c.type === 'follow') this.stopScene(c.type === 'follow' ? 'follow' : 'replaced')
     return this.apply(c)
   }
@@ -116,7 +130,7 @@ export class StreamProgramEngine {
     if (this.zeroTimer) { clearInterval(this.zeroTimer); this.zeroTimer = null }
     const r = this.run
     this.run = null
-    if (r && why !== 'scene') this.d.log?.('info', `The scene "${r.scene.name}" ${why === 'zero' ? 'ended: the countdown reached zero, so the stream follows the audience screen' : why === 'stopped' ? 'was stopped (the stream keeps what it shows)' : why === 'follow' ? 'ended: the stream follows the audience screen' : 'ended: other content was sent to the stream'}`)
+    if (r && why !== 'scene') this.d.log?.('info', `The scene "${r.scene.name}" ${why === 'zero' ? 'ended: the countdown reached zero, so the stream follows the audience screen' : why === 'stopped' ? 'was stopped (the stream keeps what it shows)' : why === 'follow' ? 'ended: the stream follows the audience screen' : 'ended: other content was sent to the stream'}${this.by && why !== 'zero' ? ` (${this.by})` : ''}`)
     if (this.state.scene) this.apply({ type: 'sceneInfo', scene: null })
     // Round 148: the layout for after the scene (not when another scene takes over: that one sets its own).
     const end = r && why !== 'scene' ? sceneLayoutTarget(r.scene.endLayout) : undefined
@@ -149,7 +163,11 @@ export class StreamProgramEngine {
       return
     }
     if (this.run !== r) return
-    const info: SceneInfo = { id: r.scene.id, name: r.scene.name, step: r.i + 1, steps: r.steps.length, label: st.label, followAtZero: r.scene.followAtZero, ...(r.note ? { note: r.note } : {}) }
+    // Round 149: the next step's video (when it is another video than this one), for the stream page to load in advance.
+    const nx = r.steps.length > 1 ? r.steps[(r.i + 1) % r.steps.length] : null
+    const nv = nx && nx.kind === 'video' ? slideVideo(nx.slide)?.id : undefined
+    const cv = st.kind === 'video' ? slideVideo(st.slide)?.id : undefined
+    const info: SceneInfo = { id: r.scene.id, name: r.scene.name, step: r.i + 1, steps: r.steps.length, label: st.label, followAtZero: r.scene.followAtZero, ...(r.note ? { note: r.note } : {}), ...(nv !== undefined && nv !== cv ? { nextVideo: nv } : {}) }
     this.apply({ type: 'sceneInfo', scene: info })
     const ms = st.kind === 'video' ? null : st.ms
     if (ms !== null) this.stepTimer = setTimeout(() => this.next(), ms)

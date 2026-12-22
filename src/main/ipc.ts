@@ -81,6 +81,7 @@ import { CATEGORIES, CONVERTIBLE, extOf, MEDIA_EXTENSIONS, MOTION_EXTENSIONS, ne
 import { convertForLibrary, probeVideo, smoothCopy } from './mediaConvert'
 import { Firewall } from './firewall'
 import { NetCheck, type NetCheckReport } from './netcheck'
+import { wifiLine } from '@shared/netcheck'
 import { smoothReasons } from '@shared/smoothVideo'
 import { parseMediaCommand, parseMediaReport } from '@shared/mediaReducer'
 import { parseThemeData } from '@shared/themes'
@@ -158,7 +159,7 @@ export function registerIpc(
     operatorOnly(e)
     const c = parseStreamProgramCommand(raw)
     if (!c || !ctx.streamProgram) throw new Error('Invalid stream command')
-    return ctx.streamProgram.dispatch(c)
+    return ctx.streamProgram.dispatch(c, 'from the operator window')
   })
   // Rehearsal: the operator works as normal, but the audience, stage and browser screens stop following.
   ipcMain.handle('live:rehearsal', (e, on: unknown) => {
@@ -1226,6 +1227,27 @@ export function registerIpc(
     log('info', `Connection check: ${lastCheck.findings.filter((f) => f.level === 'bad' || f.level === 'warn').map((f) => f.id).join(', ') || 'nothing wrong found'}${lastCheck.raw.phone ? ` (phone ${lastCheck.raw.phone.ping ? 'answers' : 'does not answer'})` : ''}`)
     return lastCheck
   })
+  // Round 149 (user: "Phone Remote works when the Wi-Fi has 2.4 GHz but not on a 5 GHz-only Wi-Fi"): when this computer moves to
+  // another network (another Wi-Fi name or band, a cable), its address and Windows' view of the network can change: the QR code
+  // then names another address, and a network Windows has not seen before is "Public". The change is written to the log with the
+  // new address, the Wi-Fi band, and the connection check's findings, at once (not when someone next opens Remote).
+  let netSig = ''
+  const netWatch = setInterval(() => {
+    const info = network.info()
+    const sig = info.running ? `${info.addresses[0] ?? ''}:${info.port}` : ''
+    if (sig === netSig) return
+    const first = netSig === ''
+    netSig = sig
+    if (!sig) return
+    void netCheck.run(null).then((r) => {
+      lastCheck = r
+      const wifi = r.raw.win?.wifi
+      const bad = r.findings.filter((f) => f.level === 'bad' || f.level === 'warn')
+      log(bad.length ? 'warn' : 'info', `${first ? 'Phone remote' : 'Network changed: phone remote'} at http://${info.addresses[0]}:${info.port}${wifi ? ` (Wi-Fi ${wifiLine(wifi)})` : ''}; connection check: ${bad.map((f) => f.id).join(', ') || 'nothing wrong found'}`)
+      for (const f of bad) log('warn', `Connection check: ${f.text}`)
+    }).catch(() => {})
+  }, 15_000)
+  netWatch.unref?.()
   ipcMain.handle('network:fix', async (e, id: unknown) => {
     operatorOnly(e)
     if (id !== 'firewall' && id !== 'inboundRules' && id !== 'private') throw new Error('Unknown fix.')

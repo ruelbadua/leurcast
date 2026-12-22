@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { Cast, Clapperboard, EyeOff, LayoutTemplate, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
+import { Blend, Cast, Clapperboard, EyeOff, LayoutTemplate, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
 import { StreamScenesDialog } from './StreamScenes'
 import { StreamLayoutDialog } from './StreamLayout'
 import { activeLayoutId, applySavedLayout } from '@shared/streamLayout'
@@ -12,6 +12,7 @@ import { useNow } from '../components/OverlayLayer'
 import { useOperator } from './store'
 import { usePreviewSlide } from './Monitors'
 import { StreamLayoutView } from './StreamLayoutView'
+import { DEFAULT_STREAM_TRANSITION, STREAM_TRANSITIONS, isStreamTransition, type StreamTransitionType } from '@shared/streamTransition'
 import { toast } from './Toasts'
 
 const useStreamProgram = create<{ s: StreamProgramState }>(() => ({ s: initialStreamProgram }))
@@ -117,6 +118,12 @@ export function StreamProgramBar() {
     if (v instanceof Error) { toast(v.message, 'warn'); return }
     void saveSetting('streamLayout', v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'warn'))
   }
+  // Round 149: the stream's program transition (shared/streamTransition.ts).
+  const tr = isStreamTransition(settings.streamTransition) ? settings.streamTransition : DEFAULT_STREAM_TRANSITION
+  const durations = [...new Set([250, 400, 500, 750, 1000, 1500, 2000, 3000, ...(tr.type === 'cut' ? [] : [tr.ms])])].sort((x, y) => x - y)
+  const setTransition = (v: { type: StreamTransitionType; ms: number }): void => {
+    void saveSetting('streamTransition', v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'warn'))
+  }
   const ownView = (
     <OutputView frame={computeView(s.live)} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={s.live.cut} creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={settings.livePreviews === false} playMedia={settings.livePreviews !== false} motion={settings.livePreviews !== false}
               foreground={s.countdown && !s.live.black ? (
@@ -149,6 +156,19 @@ export function StreamProgramBar() {
             {layouts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         )}
+      </div>
+      {/* Round 149: how the stream goes from one picture to the next (camera on or off, its place, another camera, layouts, scenes). */}
+      <div className="flex items-center gap-1.5 text-[10px] text-muted" data-stream-transition>
+        <Blend size={12} aria-hidden /> <span className="font-semibold">Transition</span>
+        <select className="h-6 min-w-0 flex-1 rounded-md border border-line bg-raised px-1 text-[10px] text-ink" aria-label="Stream transition"
+          title={(STREAM_TRANSITIONS.find((t) => t.id === tr.type)?.hint ?? '') + ' Used when the camera comes or goes or moves, another camera is chosen, the stream layout changes, a scene moves on, or the stream starts or stops showing its own content.'}
+          value={tr.type} onChange={(e) => setTransition({ type: e.target.value as StreamTransitionType, ms: tr.type === 'cut' && tr.ms <= 0 ? DEFAULT_STREAM_TRANSITION.ms : tr.ms })} data-stream-transition-type>
+          {STREAM_TRANSITIONS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+        </select>
+        <select className="h-6 rounded-md border border-line bg-raised px-1 text-[10px] text-ink disabled:opacity-50" aria-label="Stream transition length" title="How long the transition takes"
+          value={String(tr.ms)} disabled={tr.type === 'cut'} onChange={(e) => setTransition({ type: tr.type, ms: Number(e.target.value) })} data-stream-transition-ms>
+          {durations.map((ms) => <option key={ms} value={String(ms)}>{ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms % 1000 ? 2 : 0).replace(/0$/, '')} s`}</option>)}
+        </select>
       </div>
       {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
       {/* Round 148: with a layout on, the monitor shows the stream's whole picture (background, the program in its box, layers),

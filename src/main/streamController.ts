@@ -784,7 +784,7 @@ export class StreamController {
     const f0 = this.pump.sentFrames - n
     const cur = this.vclock, prev = this.prevClock
     const posAt = (i: number): number | null => {
-      const w = origin + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE
+      const w = origin - this.pump.skippedMs + this.picOffsetMs + this.lip.ms + ((f0 + i) * 1000) / VS_RATE // sentFrames counts a skipped gap; the origin has it too (round 149)
       const c = cur && w >= cur.w ? cur : prev && prev.id === cur?.id && w < (cur?.w ?? 0) ? prev : cur
       if (!c || c.id !== tr.id || !c.on) return null
       return clockAt(c, w)
@@ -862,7 +862,7 @@ export class StreamController {
     const b = this.pump.bufferedMs
     this.lagMs = this.lagMs < 0 ? b : this.lagMs * 0.97 + b * 0.03
     const t = this.now()
-    const origin = Math.round(start - this.lagMs - this.pageDelayMs)
+    const origin = Math.round(start + this.pump.skippedMs - this.lagMs - this.pageDelayMs) // round 149: + a skipped gap
     if (Number.isNaN(this.sharedOrigin) || (Math.abs(origin - this.sharedOrigin) > 15 && t - this.sharedAt >= 1000)) {
       if (Number.isNaN(this.sharedOrigin)) this.d.log?.('info', `Stream picture lined up with its sound (sound waiting ${Math.round(this.lagMs)} ms here, ${this.pageDelayMs} ms in the page)`)
       if (!Number.isNaN(this.sharedOrigin)) this.relined++

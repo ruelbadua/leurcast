@@ -129,6 +129,15 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 149**
+223. ~~A pre-service scene stopping in the middle of its first video~~: End Live (button, shortcut, clicker) ended a running scene with the stream's own content. It now leaves the scene playing and says so in the log; Stop scene and Follow audience still end it. Tested.
+224. ~~The log naming the video before when a scene moves to its next video~~: left out; the next line names the new video.
+225. ~~Short picture waits when a scene's next video starts~~: the next video is loaded in advance and the old picture stays until the new one shows. Measured on the stream page (no black between videos).
+226. ~~The stream picture 0.7–1.1 s behind its sound after main-thread stops~~: the sound catches up gaps up to 10 s; longer gaps are skipped by sound and picture together. Tested.
+227. ~~Transitions on the stream~~: Crossfade, Move, Fade through black, Cut, Slide, Wipe, Zoom, 250 ms–3 s, for camera layouts, camera/slides, cameras, videos, scenes and layouts. Measured on the stream page. A transition **per scene step** (instead of one for the stream) is **open** if needed.
+228. ~~Phone remote on 5 GHz-only Wi-Fi~~ (cause outside LeurCast: the router's 5 GHz network): the connection check shows the Wi-Fi band and gives per-band advice; network changes are logged with the new link and re-checked. **Not tested on real Wi-Fi here.**
+229. ~~Camera open failures hidden in the log, camera frame rate unknown~~: fallback to the camera's default mode, a pause before reopening, counted log lines, the real frame rate in the log. **Not tested on other camera hardware here.**
+
 **Round 148**
 219. ~~Video on the OBS/vMix feed and the stream stuttering (0, 2, 0, 2 pictures)~~: a second paint of the same moment no longer counts as a new picture. Measured on the feed.
 220. ~~The OBS/vMix feed stopping 0.8 s every 20 s while a video plays~~: the lip sync check's comparison runs in slices. Measured on the feed.

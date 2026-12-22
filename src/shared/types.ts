@@ -200,6 +200,8 @@ export interface Settings {
   streamLayout: import('./streamLayout').StreamLayout
   /** Round 147: saved stream layouts to switch between (streamLayout is the one in use; shared/streamLayout.ts). */
   streamLayouts: import('./streamLayout').SavedStreamLayout[]
+  /** Round 149: the stream's program transition (camera, layout, scenes; shared/streamTransition.ts). */
+  streamTransition: import('./streamTransition').StreamTransition
   bible: BibleSettings
   videoAutoplay: boolean // a file picked in the Media library starts at once (Go Live on a video item always starts it, Round 81)
   advanceAfterMedia: boolean // move to the next slide when a video or audio file finishes

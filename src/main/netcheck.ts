@@ -4,7 +4,7 @@ import os from 'node:os'
 export type { NetCheckReport } from '@shared/netcheck'
 import { elevateScript, psQuote, runPowerShell, type Firewall, type Run } from './firewall'
 import { routeAddress } from './lanRoute'
-import { looksLikeVpn, netFindings, validIPv4, type FixId, type NetAdapter, type NetCheckRaw, type NetCheckReport, type WinNet, type WinProfile } from '@shared/netcheck'
+import { looksLikeVpn, netFindings, parseWifi, validIPv4, type FixId, type NetAdapter, type NetCheckRaw, type NetCheckReport, type WinNet, type WinProfile } from '@shared/netcheck'
 
 /**
  * Round 87: Remote › Check the connection (see shared/netcheck.ts for what it looks for and why). Everything is read on this
@@ -18,11 +18,13 @@ export const WIN_SCRIPT = [
   `$nets = @(Get-NetConnectionProfile | ForEach-Object { [pscustomobject]@{ alias = [string]$_.InterfaceAlias; category = [string]$_.NetworkCategory; name = [string]$_.Name } })`,
   `$fws = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct | ForEach-Object { [string]$_.displayName })`,
   `$ads = @(Get-NetAdapter | Where-Object { [string]$_.Status -eq 'Up' } | ForEach-Object { [pscustomobject]@{ alias = [string]$_.Name; desc = [string]$_.InterfaceDescription } })`,
+  // Round 149: the Wi-Fi connection (band, channel); a plain text report, read by parseWifi.
+  `$wl = ''; try { $wl = (netsh wlan show interfaces) -join "\`n" } catch { }`,
   `$nb = $null; if ($env:LEURCAST_PHONE) { $n = Get-NetNeighbor -IPAddress $env:LEURCAST_PHONE | Select-Object -First 1; if ($n) { $nb = [string]$n.State } }`,
-  `ConvertTo-Json -Compress -Depth 4 -InputObject ([pscustomobject]@{ profiles = $profiles; nets = $nets; firewalls = $fws; adapters = $ads; neighbor = $nb })`
+  `ConvertTo-Json -Compress -Depth 4 -InputObject ([pscustomobject]@{ profiles = $profiles; nets = $nets; firewalls = $fws; adapters = $ads; neighbor = $nb; wlan = [string]$wl })`
 ].join('\n')
 
-interface WinRaw { profiles?: WinProfile[] | WinProfile; nets?: WinNet[] | WinNet; firewalls?: string[] | string; adapters?: { alias: string; desc: string }[] | { alias: string; desc: string }; neighbor?: string | null }
+interface WinRaw { wlan?: string; profiles?: WinProfile[] | WinProfile; nets?: WinNet[] | WinNet; firewalls?: string[] | string; adapters?: { alias: string; desc: string }[] | { alias: string; desc: string }; neighbor?: string | null }
 const list = <T,>(v: T | T[] | null | undefined): T[] => (v == null ? [] : Array.isArray(v) ? v : [v])
 
 /** Pings once or twice; true only when an answer came back ("TTL=" is in every answer line, in every Windows language). */
@@ -86,7 +88,7 @@ export class NetCheck {
       try {
         const w = JSON.parse(r.out.trim()) as WinRaw
         descs = list(w.adapters)
-        win = { profiles: list(w.profiles), nets: list(w.nets), firewalls: list(w.firewalls).map(String), neighbor: w.neighbor ?? null }
+        win = { profiles: list(w.profiles), nets: list(w.nets), firewalls: list(w.firewalls).map(String), neighbor: w.neighbor ?? null, wifi: parseWifi(String(w.wlan ?? '')) }
       } catch { win = undefined }
     }
     const adapters: NetAdapter[] = []

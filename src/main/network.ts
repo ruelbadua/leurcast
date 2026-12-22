@@ -35,6 +35,7 @@ import { liveWebUrl, remoteWebOf, type WebControlCommand, type WebControlResult 
 import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
 import { browserCountdown, countdownOnAudience } from '@shared/streamCountdown'
 import { activeLayoutId, browserStreamLayout, applySavedLayout } from '@shared/streamLayout'
+import { browserStreamTransition } from '@shared/streamTransition'
 
 /**
  * IPv4 addresses that other devices on the same network can reach, best first (round 85: the Wi-Fi or Ethernet adapter the
@@ -57,7 +58,7 @@ export interface NetworkDeps {
   /** Round 142: the stream's own content, when the operator sent some (only the stream page draws it). */
   streamOwn?(): StreamOwn | null
   /** Round 144: the stream program, for phones, the Control API and Companion (Follow audience, black, the stream's own video). */
-  streamProgram?: { get(): StreamProgramState; dispatch(c: StreamProgramCommand): unknown }
+  streamProgram?: { get(): StreamProgramState; dispatch(c: StreamProgramCommand, by?: string): unknown }
   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
   chat: ChatService
   media: { get(): MediaState; dispatch?(c: MediaCommand): unknown }
@@ -209,6 +210,7 @@ export class NetworkManager {
       streamOwn: own,
       ...(cd ? { countdown: cd, countdownOnAudience: onAudience } : {}),
       streamLayout: browserStreamLayout(s.get('streamLayout'), s.get('churchName') ?? '', s.get('motionDesigns')),
+      streamTransition: browserStreamTransition(s.get('streamTransition')),
       streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
     })
   }
@@ -450,7 +452,7 @@ export class NetworkManager {
         if (!this.d.streamProgram) throw new Error('The stream program is not available.')
         const c = streamContentCommand(cmd.op, this.d.streamProgram.get())
         if (c instanceof Error) throw c
-        this.d.streamProgram.dispatch(c)
+        this.d.streamProgram.dispatch(c, 'from a phone, the Control API or Companion')
         return
       }
       // Round 145: a saved pre-service scene on the stream.

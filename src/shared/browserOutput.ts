@@ -1,4 +1,5 @@
 import type { BrowserStreamLayout } from './streamLayout'
+import type { StreamTransition } from './streamTransition'
 import type { BrowserMusic } from './streamMix'
 import type { FontFile } from './fonts'
 import { chromaUniforms } from './chromaKey'
@@ -63,6 +64,8 @@ export interface BrowserOutput {
   countdown?: BrowserCountdown
   /** Round 146: the stream layout (background, program box, logo and words), when it is on. Only the stream page uses it. */
   streamLayout?: BrowserStreamLayout
+  /** Round 149: the stream page's program transition (shared/streamTransition.ts). */
+  streamTransition?: StreamTransition
 }
 export interface BrowserProp {
   target?: 'both' | 'audience' | 'stream'
@@ -72,7 +75,7 @@ export interface BrowserProp {
 
 export interface BrowserOutputOptions { streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[]
   /** Round 145: the countdown screen as pages draw it, and whether the audience screen shows it (else only a stream showing its own countdown uses it). */
-  countdown?: BrowserCountdown | null; countdownOnAudience?: boolean; streamLayout?: BrowserStreamLayout | null }
+  countdown?: BrowserCountdown | null; countdownOnAudience?: boolean; streamLayout?: BrowserStreamLayout | null; streamTransition?: StreamTransition }
 
 /** Only a video has a picture to show; background music is heard, not seen. */
 export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
@@ -132,7 +135,8 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     ...(design ? { design } : {}),
     ...(o.countdown && o.countdownOnAudience ? { countdown: o.countdown } : {}),
     ...(o.streamOwn ? { streamOwn: withDesign(o.streamOwn, o.motionDesigns, o.countdown ?? null) } : {}),
-    ...(o.streamLayout ? { streamLayout: o.streamLayout } : {})
+    ...(o.streamLayout ? { streamLayout: o.streamLayout } : {}),
+    ...(o.streamTransition ? { streamTransition: o.streamTransition } : {})
   }
 }
 

@@ -34,6 +34,7 @@ const START_MS = TARGET_MS
 const FADE = 240 // 5 ms at 48 kHz: fades and crossfades, too short to hear as a fade, long enough to never click
 const MAX_ADJ = 0.005 // the largest speed correction (0.5%)
 const MAX_DUE_MS = 1000 // the most sound made in one call (see above)
+const CATCH_UP_MS = 10_000 // round 149: a hold-up up to this long is made up; a longer one is skipped (see pull)
 const LIMIT = 8 // only a broken value (Infinity) is cut; real sound over full scale is left to ffmpeg's limiter (+18 dB of room)
 /** Bytes per stereo frame of the pump's output (two 32-bit floats). */
 export const PUMP_FRAME_BYTES = 8
@@ -98,6 +99,9 @@ export class PcmPump {
     this.lowMs = Infinity; this.highMs = 0
     return r
   }
+  private skipped = 0
+  /** Round 149: ms of the timeline skipped after a gap longer than CATCH_UP_MS (sample f goes out at startedAt + skippedMs + f / rate). */
+  get skippedMs(): number { return (this.skipped * 1000) / APP_AUDIO_RATE }
   /** Round 131: stereo frames sent out so far (the next frame's place on the sound's timeline, from startedAt). */
   get sentFrames(): number { return this.sent }
   /** Round 96: the wall-clock moment the first sample went out (the start of the sound's timeline in the stream), or -1. */
@@ -109,8 +113,15 @@ export class PcmPump {
     if (this.t0 < 0) { this.t0 = t; this.wall0 = this.wall() }
     let due = Math.floor(((t - this.t0) * APP_AUDIO_RATE) / 1000) - this.sent
     if (due <= 0) return Buffer.alloc(0)
+    // Round 149: a hold-up of up to CATCH_UP_MS (this process was busy) is made up in pieces of MAX_DUE_MS over the next calls,
+    // so the sound's timeline keeps to the clock. Before, all but one second of it was counted as sent and never made: the
+    // encoder's sound then ran that much behind the clock for good, and the picture waited for it (the user's 0.6.7 log: after
+    // four hold-ups of the main process, every stream picture went out 0.7-1.1 s late until the feed stopped). Only a longer gap
+    // (asleep) is skipped, and `skippedMs` says by how much, so the picture is lined up with the sound again.
+    const catchUp = (APP_AUDIO_RATE * CATCH_UP_MS) / 1000
     const most = (APP_AUDIO_RATE * MAX_DUE_MS) / 1000
-    if (due > most) { this.sent += due - most; due = most }
+    if (due > catchUp) { this.sent += due - most; this.skipped += due - most; due = most } // asleep: the gap is skipped
+    else if (due > most) due = most // busy for a moment: the rest comes in the next calls
     this.sent += due
     const out = Buffer.alloc(due * PUMP_FRAME_BYTES)
     if (!this.playing && this.queued >= (APP_AUDIO_RATE * START_MS) / 1000) {

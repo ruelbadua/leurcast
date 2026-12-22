@@ -1,0 +1,1006 @@
+From 6990a3e511c0a784ea3c0ff1548f280ab011a066 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Tue, 22 Dec 2026 13:39:10 +0000
+Subject: [PATCH] Round 147: saved stream layouts, and the camera behind the
+ countdown on the stream
+
+- Several named stream layouts (setting streamLayouts; streamLayout stays the
+  one in use, now with its id and name). The editor lists, renames, adds,
+  duplicates and deletes them; a Round 146 layout becomes "Layout 1".
+- Switch from the stream bar, the phone remote, the Control API
+  (stream-layout/<id>, stream-layout/off) and Companion module 1.5.0.
+- The stream page opens the camera behind the countdown (plain look) with
+  the stream camera's own code and draws the countdown over it; its
+  microphone stays off. OBS's audience page and phones keep the colour.
+- Tests for the switch, migration, commands and the page; docs updated.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  10 ++
+ docs/STREAM-LAYOUT-PLAN.md                    |   8 +-
+ docs/missing-modules.md                       |   9 +-
+ src/main/index.ts                             |   1 +
+ src/main/network.ts                           |  14 ++-
+ src/main/settings.ts                          |   7 ++
+ src/main/web/pages.ts                         |  33 ++++--
+ src/renderer/src/operator/CountdownEditor.tsx |   2 +-
+ src/renderer/src/operator/StreamLayout.tsx    |  71 +++++++++--
+ .../src/operator/StreamProgramBar.tsx         |  19 ++-
+ src/shared/appInfo.ts                         |   7 ++
+ src/shared/controlApi.ts                      |   3 +
+ src/shared/remote.ts                          |   5 +
+ src/shared/remoteUsers.ts                     |   2 +-
+ src/shared/streamCountdown.ts                 |  31 ++++-
+ src/shared/streamLayout.ts                    |  67 ++++++++++-
+ src/shared/types.ts                           |   2 +
+ src/shared/validate.ts                        |   4 +-
+ tests/round138.test.ts                        |   4 +-
+ tests/round145.test.ts                        |   2 +-
+ tests/round147.test.ts                        | 110 ++++++++++++++++++
+ tools/companion-module/README.md              |   2 +
+ tools/companion-module/package.json           |   2 +-
+ tools/companion-module/src/logic.js           |  16 ++-
+ tools/companion-module/src/main.js            |   9 ++
+ 25 files changed, 401 insertions(+), 39 deletions(-)
+ create mode 100644 tests/round147.test.ts
+
+diff --git a/README.md b/README.md
+index ab60eea..5db4dc6 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,16 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 147: saved stream layouts, and the camera behind the countdown on the stream
++
++Asked after Round 146: "Several saved layouts + Camera behind countdown".
++
++- **Saved stream layouts.** The Layout editor now keeps several layouts by name (up to 20): pick one from the list, rename it, **New**, **Duplicate** or delete it. Tick **Use this layout on the stream** on the one the stream should show and Save. A layout made in Round 146 becomes "Layout 1" by itself (still on the stream if it was).
++- **Switching** is one step from anywhere: the list next to the stream bar's **Layouts** button (a layout, or *Layout: off*), the phone remote's "What the stream shows" card (Off and a button for each layout, the Screen permission as for the rest of that card), the Control API (`/api/v1/do/stream-layout/<id>` and `/api/v1/do/stream-layout/off`; `streamContent.layouts` and `streamContent.layout` in the status) and **Companion module 1.5.0** (the action "Use a stream layout", the feedback "A stream layout is on the stream", the variable `stream_layout` and a preset for each layout and Off). The stream changes at once; the audience screen never changes.
++- **The camera behind the countdown is now on the stream too.** A countdown with a camera background (Countdown › Background › Camera) showed the camera on the projector but only the countdown's colour on the stream. The stream page now opens that camera itself, with the same code as the stream's camera scene (found by its name, opened again if it stops sending pictures, the countdown's colour until it plays), draws it darkened as on the projector and puts the countdown over it. It shows inside a stream layout's box too. The camera's microphone is never used for it. OBS's audience page and phones still show the countdown's colour (they never open a camera). A countdown with a design has no camera, on the projector as on the stream (the design draws its own background).
++- **Checked in the real app**, reading the feed with ffmpeg as OBS would, with a blue verse on the audience window: two layouts made by clicks in the editor ("Sermon": program at the right, words; "Before service": a dark red background, program in the middle, "Welcome to Grace Church · 1:31 PM"); the feed showed the one in use, then the other after switching from the stream bar, the full verse after `stream-layout/off` from the Control API, then the other again; an unknown id was refused (409); the phone's buttons switched to Sermon and Off. Then a countdown with the computer's test camera behind it (Chromium's fake camera, a moving green picture with a frame counter): the feed showed the camera moving behind the ring and the words, as the audience window did, also inside the "Before service" box; after the countdown, the verse again. A real USB camera was not tried here; on Windows a camera that only one program at a time may open can fail on the stream while the projector has it (the stream then shows the countdown's colour, and the log says so), as with the stream's camera scene.
++- Tests: 1,816 unit tests pass (8 new; two older tests updated for the camera now on the stream), 8 of 8 end-to-end tests.
++
+ ## Round 146: countdown designs on the stream, the stream layout and a stream background
+ 
+ Asked after Round 145: "Stream countdown designs + Stream layout design + Stream background layer".
+diff --git a/docs/STREAM-LAYOUT-PLAN.md b/docs/STREAM-LAYOUT-PLAN.md
+index ef1dde6..bd058d4 100644
+--- a/docs/STREAM-LAYOUT-PLAN.md
++++ b/docs/STREAM-LAYOUT-PLAN.md
+@@ -36,6 +36,11 @@ The first two steps of the order below, kept behind the **Follow audience** defa
+ - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
+ - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
+ 
++## What Round 147 built
++
++- **Saved layouts** (setting `streamLayouts`, `SavedStreamLayout` in `shared/streamLayout.ts`). The setting `streamLayout` stays the layout in use, so the stream page and `browserStreamLayout` are unchanged; it now carries the `id` and `name` of the saved layout it is a copy of. `applySavedLayout(current, saved, id | null)` is the one switch used by the stream bar, the phone (`{type:'streamLayout', id}`), the Control API (`stream-layout/<id>`, `stream-layout/off`) and Companion 1.5.0; `activeLayoutId` says which saved layout is on the stream. `migrateLayouts` turns a Round 146 layout into "Layout 1" once at start (`migrated.r147Layouts`). A change to either setting pushes the stream page at once.
++- **The camera behind the countdown** (`BrowserCountdown.camera`, `streamCountdownCamera`): the stream page's `cdCamOf` gives `applyCamera` the countdown's camera in place of the camera scene, filling the program (`CD_CAM_RECTS`), so the opening, finding by name, the frozen-picture watchdog and the log are the stream camera's own. `#cd` is drawn see-through (with the dim) once the camera plays; the camera's sound stays off while it serves the countdown.
++
+ ## What Round 146 built
+ 
+ - **Countdown designs on the stream page.** A second renderer page, `stream-countdown.html` (its own input in `electron.vite.config.ts`), renders the app's `CountdownView`. The web server serves it at `/stream-countdown` (output key or phone token; `frame-ancestors 'self'`), only the files it loads at `/assets/<name>` (`main/countdownFrame.ts` reads the closure from the build), and the built-in design templates at `/countdown/<file>`. `media://` addresses are turned into server addresses by `components/mediaScheme.ts` (`shared/streamCountdownFrame.ts`). `BrowserCountdown.design` (`streamCountdownDesign`) carries the countdown screen without its camera, your own design, the motion designs it uses and the timer; the stream page holds the frame in `#cdf` and posts it the design; with no build the page draws the plain look.
+@@ -88,6 +93,7 @@ Every output, the Audience Screen included, draws from the **same live state**.
+ 3. ~~Videos on the stream program, with A/V sync tests.~~ Done in Round 143. Pre-service scenes are still open.
+ 4. ~~Phone Remote and Companion actions.~~ Done in Round 144 (phone card, Stream only in Slides, Control API `stream-content/*` and `stream-send/<id>`, Companion 1.3.0).
+ 5. ~~Pre-service mode.~~ Done in Round 145 (see below).
+-6. ~~A stream layout document with a background layer, and countdown designs on the stream.~~ Done in Round 146. Next: several saved layouts to switch between, from the phone and Companion too.
++6. ~~A stream layout document with a background layer, and countdown designs on the stream.~~ Done in Round 146.
++7. ~~Several saved layouts, switched from the phone and Companion too; the camera behind the countdown on the stream.~~ Done in Round 147. Next: a layout chosen by a pre-service scene step, or at the countdown's end.
+ 
+ Each step ships on its own, behind the Follow Audience default.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index e1ccd9d..91bb58c 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,10 +129,15 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 147**
++216. ~~Several saved stream layouts~~ (item 214): named layouts, switched from the stream bar, the phone remote, the Control API and Companion 1.5.0. Checked on the feed.
++217. ~~The camera behind the countdown on the stream~~ (items 210 and 212): opened by the stream page with the stream camera's own code; checked on the feed with a test camera. **Open**: not tried with a real USB camera that only one program may open at a time (Windows); the stream then shows the countdown's colour.
++218. A layout cannot switch by itself (for example with a pre-service scene or at the end of the countdown). **Open.**
++
+ **Round 146**
+-212. ~~Countdown designs on the stream page~~ (item 210): built-in, premium, live and your own designs, drawn by the app's own countdown code in a frame. A camera behind the countdown is still not drawn on the stream. **Open** (the camera is in the audience window only).
++212. ~~Countdown designs on the stream page~~ (item 210): built-in, premium, live and your own designs, drawn by the app's own countdown code in a frame. A camera behind the countdown: ~~not drawn on the stream~~ drawn since Round 147.
+ 213. ~~A stream background layer and a stream layout document~~ (item 202): background, the program in a box, logo and words layers; on the stream page only. Checked on the feed.
+-214. The stream layout is one layout. **Open**: several saved layouts to switch between (for example one for the countdown and one for the sermon), and switching from the phone remote and Companion.
++214. ~~The stream layout is one layout.~~ Several saved layouts, switched from anywhere, in Round 147.
+ 215. A layout's background and layers are not shown in the stream bar's monitor (it shows the program only); the editor shows them. **Open.**
+ 
+ **Round 145**
+diff --git a/src/main/index.ts b/src/main/index.ts
+index b6783d4..2686abc 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -674,6 +674,7 @@ app.whenReady().then(async () => {
+     }
+     if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() } // round 55: the stream mixer
+     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
++    if (key === 'streamLayout' || key === 'streamLayouts') network.pushOutput() // round 147: a layout switched from anywhere shows at once
+   })
+   void network.apply()
+   handleRemotePreview({ churchName: () => settings.get('churchName'), design: () => settings.get('remoteDesign'), state: () => network.remoteState(), outline: () => network.outline() })
+diff --git a/src/main/network.ts b/src/main/network.ts
+index 5db6d84..3ffa160 100644
+--- a/src/main/network.ts
++++ b/src/main/network.ts
+@@ -34,7 +34,7 @@ import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
+ import { liveWebUrl, remoteWebOf, type WebControlCommand, type WebControlResult } from '@shared/webControl'
+ import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
+ import { browserCountdown, countdownOnAudience } from '@shared/streamCountdown'
+-import { browserStreamLayout } from '@shared/streamLayout'
++import { activeLayoutId, browserStreamLayout, applySavedLayout } from '@shared/streamLayout'
+ 
+ /**
+  * IPv4 addresses that other devices on the same network can reach, best first (round 85: the Wi-Fi or Ethernet adapter the
+@@ -201,7 +201,7 @@ export class NetworkManager {
+     // Round 145: the countdown screen, for the audience screen (and so a stream following it) and for a stream showing its own.
+     const ov = this.audienceOverlay(), cds = s.get('countdown')
+     const onAudience = countdownOnAudience(ov, cds)
+-    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false }) : null
++    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false, camera: s.get('camera') }) : null
+     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
+       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
+       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
+@@ -221,7 +221,7 @@ export class NetworkManager {
+     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
+     const vmix = this.d.vmix?.state()
+     const obs = this.d.obs?.state()
+-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: { ...remoteStreamContent(this.d.streamProgram.get(), Date.now()), scenes: (s.get('streamScenes') ?? []).map((x) => ({ id: x.id, name: x.name })) } } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
++    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: { ...remoteStreamContent(this.d.streamProgram.get(), Date.now()), scenes: (s.get('streamScenes') ?? []).map((x) => ({ id: x.id, name: x.name })), layouts: (s.get('streamLayouts') ?? []).map((x) => ({ id: x.id, name: x.name })), layout: activeLayoutId(s.get('streamLayout'), s.get('streamLayouts') ?? []) } } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
+   }
+ 
+   /** Round 86: the web page on the audience screen (what the audience sees, so not the operator's rehearsal), for the phone. */
+@@ -459,6 +459,14 @@ export class NetworkManager {
+         this.d.streamProgram.dispatch({ type: 'scene', id: cmd.id })
+         return
+       }
++      // Round 147: a saved stream layout on the stream, or the layout off (the same change as the stream bar's switch).
++      case 'streamLayout': {
++        const s = this.d.settings
++        const v = applySavedLayout(s.get('streamLayout'), s.get('streamLayouts') ?? [], cmd.id)
++        if (v instanceof Error) throw v
++        s.set('streamLayout', v)
++        return
++      }
+       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })
+       case 'item': return this.d.relay({ type: 'item', op: cmd.op })
+       case 'video': {
+diff --git a/src/main/settings.ts b/src/main/settings.ts
+index 1ec6b76..89e699e 100644
+--- a/src/main/settings.ts
++++ b/src/main/settings.ts
+@@ -1,4 +1,5 @@
+ import type { SqlDb as Db } from './migrate'
++import { migrateLayouts } from '@shared/streamLayout'
+ import { OLD_BIBLE_BACKGROUND } from '../shared/bibleDefaults'
+ import type { Settings } from '@shared/types'
+ import { DEFAULT_SETTINGS, validateSetting } from '@shared/validate'
+@@ -49,6 +50,12 @@ export class SettingsStore {
+     }
+     // Round 83: the operator asked for the Live monitor and stage display to show the playing video moving again. Once, the still
+     // picture becomes "play it; a still picture if the audience screen struggles", which steps back by itself when needed.
++    // Round 147: the one stream layout of Round 146 becomes the first saved layout ("Layout 1"), still in use if it was.
++    if (this.getInternal('migrated.r147Layouts') !== true) {
++      const m = migrateLayouts(this.cache.streamLayout, this.cache.streamLayouts)
++      if (m) { this.cache.streamLayouts = m.saved; this.cache.streamLayout = m.current; this.write('streamLayouts', m.saved); this.write('streamLayout', m.current) }
++      this.setInternal('migrated.r147Layouts', true)
++    }
+     if (this.getInternal('migrated.r83VideoCopies') !== true) {
+       if (this.cache.videoCopies === 'still') { this.cache.videoCopies = 'auto'; this.write('videoCopies', 'auto') }
+       this.setInternal('migrated.r83VideoCopies', true)
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index 9a5093f..47cb430 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -580,7 +580,7 @@ function syncCamSound(ss){
+   try{
+     if(!soundOn())return;
+     cgain.gain.setTargetAtTime(ss.camera||0,actx.currentTime,0.05);
+-    var want=(ss.camera>0&&camStream&&camState==='ok')?camKey:'';
++    var want=(ss.camera>0&&camStream&&camState==='ok'&&!cdCam)?camKey:''; // Round 147: never the microphone of the camera behind the countdown
+     if(want===camAudKey)return;
+     stopCamSound();if(!want)return;
+     camAudKey=want;
+@@ -720,9 +720,17 @@ function setKeying(on){
+   if(camVid)camVid.style.visibility=keyed?'hidden':'visible';
+   if(camVid)camVid.style.position=keyed?'absolute':'static';
+ }
++// Round 147: the camera behind the countdown (its plain look) is opened by the same code as the stream's camera scene, filling the
++// program; the countdown is drawn over it with a see-through background once it plays (until then, and if it fails, its colour).
++var CD_CAM_RECTS={camera:{x:0,y:0,w:100,h:100},slides:{x:0,y:0,w:100,h:100},slidesVisible:false,lowerThird:false,fit:'cover',rounded:false};
++var cdCam=null;
++function cdCamOf(o){
++  var k=streamPage()&&o.countdown&&o.countdown.camera&&!o.frame.black?o.countdown.camera:null;
++  return k?{deviceId:k.deviceId,deviceLabel:k.deviceLabel,width:k.width,height:k.height,fps:k.fps,mirror:k.mirror,rects:CD_CAM_RECTS,chroma:null}:null;
++}
+ function applyCamera(o){
+   // If the camera is missing or has failed, the slides simply fill the screen again: the stream never shows a black hole.
+-  var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;
++  var c=cdCam||((mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null);
+   if(c)openCam(c);else if(camStream||camState!=='off'){if(o.cameraKeep&&!(mode!=='frame'||transparent||phone||AUDIENCE))keepCam(o.cameraKeep);else stopCam()}
+   var r=(c&&camState==='ok')?c.rects:null;
+   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
+@@ -772,6 +780,7 @@ function render(o){
+   if(mode==='lyrics'){ setCaption(o.lyrics||'',plate,pos,size); return; }
+   syncMedia(o.media);
+   syncMusic(o.streamSound);
++  cdCam=cdCamOf(o);
+   syncCamSound(o.streamSound);
+   var lower=applyCamera(o);
+   setCaption(lower?(o.lyrics||''):'',true,'bottom',100);
+@@ -881,15 +890,16 @@ function drawCountdown(c){
+   if(frameCountdown(c))c=null;
+   if(!c){if(cdData||cdSig){cdEl.textContent='';cdEl.className='';cdEl.style.cssText='';cdSig='';cdData=null;cdShown='';cdForm=''}if(cdTicker){clearInterval(cdTicker);cdTicker=null}return}
+   cdData=c;cdAt=Date.now();
+-  var sig=JSON.stringify([c.bg,c.animateBlend,c.assetId,c.assetKind,c.motion,c.motionDesign||null,c.dim,c.font,c.color,c.bold,c.shadow,c.captionScale,c.timeScale,c.caption,W(),H()]);
+-  if(sig!==cdSig){cdSig=sig;buildCountdown(c)}
++  var camOn=!!(c.camera&&cdCam&&camState==='ok');
++  var sig=JSON.stringify([c.bg,c.animateBlend,c.assetId,c.assetKind,c.motion,c.motionDesign||null,c.dim,c.font,c.color,c.bold,c.shadow,c.captionScale,c.timeScale,c.caption,camOn,W(),H()]);
++  if(sig!==cdSig){cdSig=sig;buildCountdown(c,camOn)}
+   if(!cdTicker)cdTicker=setInterval(tickCountdown,200);
+   tickCountdown();
+ }
+-function buildCountdown(c){
++function buildCountdown(c,camOn){
+   cdEl.textContent='';cdShown='';cdForm='';cdTime=null;cdArc=null;
+-  cdEl.className=c.animateBlend?'on cd-grad':'on';
+-  cdEl.style.background=c.bg;cdEl.style.color=c.color;cdEl.style.fontFamily='"'+c.font+'","Segoe UI",system-ui,sans-serif';
++  cdEl.className=c.animateBlend&&!camOn?'on cd-grad':'on';
++  cdEl.style.background=camOn?'transparent':c.bg;cdEl.style.color=c.color;cdEl.style.fontFamily='"'+c.font+'","Segoe UI",system-ui,sans-serif';
+   var fill='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+   if(c.motion){var L=el('div','position:absolute;inset:0;overflow:hidden',cdEl);motionInto(L,c.motion,c.motionDesign||null)}
+   else if(c.assetId!==null){
+@@ -897,7 +907,7 @@ function buildCountdown(c){
+     if(c.assetKind==='video')vid();
+     else{var im=el('img',fill,cdEl);im.onerror=function(){if(c.assetKind)return;if(im.parentNode)im.parentNode.removeChild(im);var v=vid();if(cdEl.firstChild!==v)cdEl.insertBefore(v,cdEl.firstChild)};im.src=mediaUrl(c.assetId)}
+   }
+-  if(c.dim>0)el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(c.dim/100)+')',cdEl);
++  if(c.dim>0&&(camOn||!c.camera))el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(c.dim/100)+')',cdEl);
+   var unit=H()/13,sh=c.shadow?'0 4px 18px rgba(0,0,0,0.65)':'none';
+   var box=el('div','position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:'+(unit*0.4)+'px;text-align:center;padding:4%;box-sizing:border-box',cdEl);
+   cdCap=el('div','font-size:'+Math.round(unit*0.9*c.captionScale/100)+'px;font-weight:'+(c.bold?700:400)+';text-shadow:'+sh+';line-height:1.15;white-space:pre-wrap',box);cdCap.textContent=c.caption;
+@@ -1664,6 +1674,13 @@ function drawStreamContent(s){
+   btn('Countdown',c.countdown?'on':'',function(){send({type:'streamContent',op:'countdown'})},r3).id='scCountdown';
+   if(c.scene){var ss=btn('Stop scene','warn',function(){send({type:'streamContent',op:'stopScene'})},r3);ss.id='scStopScene';mk('div','muted gap','Scene: '+c.scene.name+' · '+c.scene.step+'/'+c.scene.steps+' · '+c.scene.label,box).id='scScene'}
+   else if(c.scenes&&c.scenes.length){var sl=mk('div','g2 gap',undefined,box);sl.id='scScenes';c.scenes.forEach(function(x){btn('Play '+x.name,'',function(){send({type:'streamScene',id:x.id})},sl).setAttribute('data-scene',x.id)})}
++  // Round 147: the saved stream layouts (background, the program in a box, logo and words): one tap puts one on the stream.
++  if(c.layouts&&c.layouts.length){
++    mk('div','muted gap','Stream layout',box);
++    var lr=mk('div','g3 gap',undefined,box);lr.id='scLayouts';
++    btn('Off',!c.layout?'on':'',function(){send({type:'streamLayout',id:null})},lr).setAttribute('data-layout','');
++    c.layouts.forEach(function(x){var lb=btn(x.name,c.layout===x.id?'on':'',function(){send({type:'streamLayout',id:x.id})},lr);lb.setAttribute('data-layout',x.id);lb.setAttribute('aria-pressed',c.layout===x.id?'true':'false')});
++  }
+   if(v){
+     mk('div','muted gap',v.title+'  '+fmt(v.positionMs)+' / '+(v.durationMs>0?fmt(v.durationMs):'?')+(ended?' · ended':''),box).id='scVideo';
+     var r2=mk('div','g3 gap',undefined,box);
+diff --git a/src/renderer/src/operator/CountdownEditor.tsx b/src/renderer/src/operator/CountdownEditor.tsx
+index 9c13d0d..f8f3414 100644
+--- a/src/renderer/src/operator/CountdownEditor.tsx
++++ b/src/renderer/src/operator/CountdownEditor.tsx
+@@ -252,7 +252,7 @@ function CountdownBackgroundTab({ cd, set, aspect, picked, loopName, openMotion,
+             </select>
+           </label>
+           <label className="flex items-center gap-2"><input type="checkbox" checked={!!cd.bgCamera.mirror} onChange={(e) => set({ bgCamera: { ...cd.bgCamera!, mirror: e.target.checked } })} /> Mirror the picture</label>
+-          <p>The camera shows on the audience and stage screens behind the time. The preview here shows a placeholder.</p>
++          <p>The camera shows behind the time on the audience and stage screens and on the stream (the stream opens it itself). The preview here shows a placeholder.</p>
+         </div>
+       )}
+       {kind !== 'color' && kind !== 'gradient' && <Slider label="Darken" value={cd.bgDim} min={0} max={80} step={5} unit="%" onChange={(v) => set({ bgDim: v })} />}
+diff --git a/src/renderer/src/operator/StreamLayout.tsx b/src/renderer/src/operator/StreamLayout.tsx
+index 36093b0..d2f4f94 100644
+--- a/src/renderer/src/operator/StreamLayout.tsx
++++ b/src/renderer/src/operator/StreamLayout.tsx
+@@ -1,7 +1,8 @@
+ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+ import { createPortal } from 'react-dom'
+-import { ArrowDown, ArrowUp, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Trash2, Type, X } from 'lucide-react'
+-import { DEFAULT_STREAM_LAYOUT, MAX_STREAM_LAYERS, newImageLayer, newTextLayer, programRect, PROGRAM_SIZE, type StreamBackground, type StreamLayer, type StreamLayout } from '@shared/streamLayout'
++import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Plus, Trash2, Type, X } from 'lucide-react'
++import { activeLayoutId, DEFAULT_STREAM_LAYOUT, layoutOf, MAX_SAVED_LAYOUTS, MAX_STREAM_LAYERS, migrateLayouts, newImageLayer, newTextLayer, programRect, PROGRAM_SIZE, type SavedStreamLayout, type StreamBackground, type StreamLayer, type StreamLayout } from '@shared/streamLayout'
++import { confirmAsk } from './confirm'
+ import { MOTION_LOOPS } from '@shared/motionLoops'
+ import { SVG_MOTIONS } from '@shared/motionDesigns'
+ import type { MediaAsset } from '@shared/types'
+@@ -24,11 +25,27 @@ type Sel = 'background' | 'program' | string
+  * move it, its corner to size it. Saved with Save; it shows on the stream (and the feed for OBS and vMix, and the recording) only
+  * while "Use this layout on the stream" is ticked. The audience screen never changes.
+  */
++/** The saved layouts the editor starts from: the saved ones, else the Round 146 layout as "Layout 1", else a new one. */
++function startList(current: StreamLayout, saved: SavedStreamLayout[]): { list: SavedStreamLayout[]; onAir: string | null } {
++  if (saved.length) return { list: saved, onAir: activeLayoutId(current, saved) }
++  const m = migrateLayouts(current, [])
++  if (m) return { list: m.saved, onAir: current.enabled ? m.saved[0].id : null }
++  return { list: [{ id: 'layout-1', name: 'Layout 1', ...layoutOf(DEFAULT_STREAM_LAYOUT) }], onAir: null }
++}
++const newLayoutId = (): string => `layout-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
++
+ export function StreamLayoutDialog({ onClose }: { onClose: () => void }) {
+-  const saved = useOperator((x) => x.settings.streamLayout) ?? DEFAULT_STREAM_LAYOUT
++  const current = useOperator((x) => x.settings.streamLayout) ?? DEFAULT_STREAM_LAYOUT
++  const savedList = useOperator((x) => x.settings.streamLayouts) ?? []
+   const church = useOperator((x) => x.settings.churchName) ?? ''
+   const saveSetting = useOperator((x) => x.saveSetting)
+-  const [l, setL] = useState<StreamLayout>(saved)
++  // Round 147: several saved layouts. The editor works on a copy of the list and the one on the stream; Save writes both.
++  const [start] = useState(() => startList(current, savedList))
++  const [list, setList] = useState<SavedStreamLayout[]>(start.list)
++  const [onAir, setOnAir] = useState<string | null>(start.onAir)
++  const [curId, setCurId] = useState<string>(start.onAir ?? start.list[0].id)
++  const item = list.find((x) => x.id === curId) ?? list[0]
++  const l: StreamLayout = { enabled: onAir === item.id, ...layoutOf(item), id: item.id, name: item.name }
+   const [sel, setSel] = useState<Sel>('program')
+   const [dirty, setDirty] = useState(false)
+   const [images, setImages] = useState<MediaAsset[]>([])
+@@ -42,12 +59,37 @@ export function StreamLayoutDialog({ onClose }: { onClose: () => void }) {
+     const k = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose() }
+     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+   }, [onClose])
+-  const change = (f: (x: StreamLayout) => StreamLayout): void => { setL(f); setDirty(true) }
++  const change = (f: (x: StreamLayout) => StreamLayout): void => {
++    const id = item.id
++    setList((ls) => ls.map((x) => { if (x.id !== id) return x; const n = f({ enabled: false, ...layoutOf(x), id: x.id, name: x.name }); return { id: x.id, name: x.name, ...layoutOf(n) } }))
++    setDirty(true)
++  }
++  const pick = (id: string): void => { setCurId(id); setSel('program') }
++  const rename = (name: string): void => { setList((ls) => ls.map((x) => (x.id === item.id ? { ...x, name } : x))); setDirty(true) }
++  const addLayout = (copy: boolean): void => {
++    if (list.length >= MAX_SAVED_LAYOUTS) return
++    const n: SavedStreamLayout = copy ? { ...structuredClone(item), id: newLayoutId(), name: `${item.name} copy`.slice(0, 60) } : { id: newLayoutId(), name: `Layout ${list.length + 1}`, ...layoutOf(DEFAULT_STREAM_LAYOUT) }
++    setList((ls) => [...ls, n]); setCurId(n.id); setSel('program'); setDirty(true)
++  }
++  const removeLayout = async (): Promise<void> => {
++    if (list.length <= 1) return
++    if (!(await confirmAsk(`Delete the stream layout "${item.name}"?${onAir === item.id ? ' It is on the stream now: the stream goes back to the full program when you save.' : ''}`, { title: 'Delete layout', ok: 'Delete', danger: true }))) return
++    const rest = list.filter((x) => x.id !== item.id)
++    if (onAir === item.id) setOnAir(null)
++    setList(rest); setCurId(rest[0].id); setSel('program'); setDirty(true)
++  }
+   const setBg = (p: Partial<StreamBackground>): void => change((x) => ({ ...x, background: { ...x.background, ...p } }))
+   const setLayer = (id: string, p: Partial<StreamLayer>): void => change((x) => ({ ...x, layers: x.layers.map((y) => (y.id === id ? ({ ...y, ...p } as StreamLayer) : y)) }))
+   const layer = l.layers.find((y) => y.id === sel) ?? null
+   const save = async (): Promise<void> => {
+-    try { await saveSetting('streamLayout', l); setDirty(false); toast(l.enabled ? 'Stream layout saved. The stream shows it now.' : 'Stream layout saved (not used on the stream until you tick it).', 'ok') } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn') }
++    const clean = list.map((x) => ({ ...x, name: x.name.trim().slice(0, 60) || 'Layout' }))
++    const air = onAir ? clean.find((x) => x.id === onAir) ?? null : null
++    try {
++      await saveSetting('streamLayouts', clean)
++      await saveSetting('streamLayout', air ? { enabled: true, ...layoutOf(air), id: air.id, name: air.name } : { ...current, enabled: false })
++      setList(clean); setDirty(false)
++      toast(air ? `Stream layouts saved. The stream shows "${air.name}".` : 'Stream layouts saved. No layout is on the stream.', 'ok')
++    } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn') }
+   }
+   const addLayer = (kind: 'image' | 'text'): void => {
+     const y = kind === 'text' ? newTextLayer(newId()) : newImageLayer(newId(), images[0]?.id ?? null)
+@@ -92,10 +134,19 @@ export function StreamLayoutDialog({ onClose }: { onClose: () => void }) {
+           <button className={small} aria-label="Close" onClick={onClose}><X size={14} aria-hidden /></button>
+         </div>
+         <p className="text-xs text-muted">How the stream looks (the stream, the feed for OBS and vMix and the recording): a background, the program (what the stream shows) in a box, and a logo or words over it. Drag a box to move it and its corner to size it. The audience screen never changes.</p>
+-        <label className="flex items-center gap-2 text-xs font-semibold">
+-          <input type="checkbox" checked={l.enabled} onChange={(e) => change((x) => ({ ...x, enabled: e.target.checked }))} data-layout-enabled />
+-          Use this layout on the stream
+-        </label>
++        <div className="flex flex-wrap items-center gap-1.5" data-layout-list>
++          <select className={`${field} min-w-0 max-w-[14rem]`} aria-label="Saved layouts" value={item.id} onChange={(e) => pick(e.target.value)} data-layout-select>
++            {list.map((x) => <option key={x.id} value={x.id}>{x.name}{onAir === x.id ? ' (on the stream)' : ''}</option>)}
++          </select>
++          <input className={`${field} w-44`} aria-label="Layout name" maxLength={60} value={item.name} onChange={(e) => rename(e.target.value)} data-layout-name />
++          <button className={small} disabled={list.length >= MAX_SAVED_LAYOUTS} onClick={() => addLayout(false)} data-layout-new><Plus size={14} aria-hidden /> New</button>
++          <button className={small} disabled={list.length >= MAX_SAVED_LAYOUTS} onClick={() => addLayout(true)} data-layout-copy><Copy size={14} aria-hidden /> Duplicate</button>
++          <button className={small} disabled={list.length <= 1} onClick={() => void removeLayout()} aria-label="Delete this layout" data-layout-delete><Trash2 size={14} aria-hidden /></button>
++          <label className="ml-auto flex items-center gap-2 text-xs font-semibold">
++            <input type="checkbox" checked={onAir === item.id} onChange={(e) => { setOnAir(e.target.checked ? item.id : null); setDirty(true) }} data-layout-enabled />
++            Use this layout on the stream
++          </label>
++        </div>
+         <div className="flex min-h-0 flex-1 gap-3 overflow-y-auto">
+           <div className="flex shrink-0 flex-col gap-2">
+             <div ref={canvas} data-layout-canvas className="relative overflow-hidden rounded-md border border-line" style={{ width: CW, height: CH, background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.color }} onPointerDown={() => setSel('background')}>
+diff --git a/src/renderer/src/operator/StreamProgramBar.tsx b/src/renderer/src/operator/StreamProgramBar.tsx
+index 87dea42..44df713 100644
+--- a/src/renderer/src/operator/StreamProgramBar.tsx
++++ b/src/renderer/src/operator/StreamProgramBar.tsx
+@@ -3,6 +3,7 @@ import { create } from 'zustand'
+ import { Cast, Clapperboard, EyeOff, LayoutTemplate, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
+ import { StreamScenesDialog } from './StreamScenes'
+ import { StreamLayoutDialog } from './StreamLayout'
++import { activeLayoutId, applySavedLayout } from '@shared/streamLayout'
+ import { countdownFallback } from '@shared/streamCountdown'
+ import { computeView } from '@shared/liveReducer'
+ import { initialStreamProgram, streamProgramLabel, streamSlideProblem, streamVideoPos, type StreamProgramCommand, type StreamProgramState, type StreamVideo } from '@shared/streamProgram'
+@@ -105,6 +106,15 @@ export function StreamProgramBar() {
+   const problem = preview ? streamSlideProblem(preview) : null
+   const [layoutOpen, setLayoutOpen] = useState(false)
+   const layoutOn = !!settings.streamLayout?.enabled
++  // Round 147: switch between saved layouts (or off) right here; the same change as the phone, the Control API and Companion.
++  const layouts = settings.streamLayouts ?? []
++  const activeLayout = activeLayoutId(settings.streamLayout, layouts)
++  const saveSetting = useOperator((x) => x.saveSetting)
++  const switchLayout = (id: string | null): void => {
++    const v = applySavedLayout(settings.streamLayout, layouts, id)
++    if (v instanceof Error) { toast(v.message, 'warn'); return }
++    void saveSetting('streamLayout', v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'warn'))
++  }
+   return (
+     <div className={`flex flex-col gap-2 rounded-lg border p-2 ${own ? 'border-warn/70 bg-warn/5' : 'border-line'}`} data-stream-program={s.mode}>
+       <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${own ? 'text-warn' : 'text-muted'}`} title={streamProgramLabel(s)}>
+@@ -112,8 +122,15 @@ export function StreamProgramBar() {
+         {/* Round 146: the stream layout (background, the program in a box, logo and words). */}
+         <button className={`flex h-6 items-center gap-1 rounded-md border px-1.5 text-[10px] font-semibold normal-case tracking-normal ${layoutOn ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-muted hover:border-muted'}`} data-edit-stream-layout aria-pressed={layoutOn}
+           title={layoutOn ? 'The stream uses its own layout (background, the program in a box, logo and words). Click to change it.' : 'Stream layout: a background, the program in a box, a logo and words, on the stream only'} onClick={() => setLayoutOpen(true)}>
+-          <LayoutTemplate size={12} aria-hidden /> Layout{layoutOn ? ' on' : ''}
++          <LayoutTemplate size={12} aria-hidden /> {layouts.length ? 'Layouts' : `Layout${layoutOn ? ' on' : ''}`}
+         </button>
++        {layouts.length > 0 && (
++          <select className={`h-6 max-w-[8.5rem] rounded-md border px-1 text-[10px] font-semibold normal-case tracking-normal ${activeLayout ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-muted'}`}
++            aria-label="Stream layout in use" title="The stream layout in use: a saved layout, or Off (the program fills the stream)" value={activeLayout ?? ''} onChange={(e) => switchLayout(e.target.value || null)} data-stream-layout-switch>
++            <option value="">Layout: off</option>
++            {layouts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
++          </select>
++        )}
+       </div>
+       {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
+       {own && (
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 26644c2..7f330b7 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Saved stream layouts and the countdown camera on the stream',
++    items: [
++      'Keep several stream layouts by name and switch between them from the stream bar, the phone remote, the Control API or Companion 1.5.0.',
++      'A countdown with a camera behind it now shows the camera on the stream, the feed for OBS and vMix and the recording too.'
++    ]
++  },
+   {
+     title: 'Stream layout and countdown designs on the stream',
+     items: [
+diff --git a/src/shared/controlApi.ts b/src/shared/controlApi.ts
+index a8c00eb..2a85adf 100644
+--- a/src/shared/controlApi.ts
++++ b/src/shared/controlApi.ts
+@@ -47,6 +47,8 @@ export function commandFromPath(segments: readonly string[], query: URLSearchPar
+       case 'stream-send': return segments.length === 2 ? { type: 'streamSend', slideId: b } : null
+       // Round 145: /do/stream-scene/<scene id> plays a pre-service scene (stream-content/countdown and /stop-scene above)
+       case 'stream-scene': return segments.length === 2 ? { type: 'streamScene', id: b } : null
++      // Round 147: /do/stream-layout/<layout id> puts a saved stream layout on the stream; /do/stream-layout/off takes it off
++      case 'stream-layout': return segments.length === 2 ? { type: 'streamLayout', id: b === 'off' ? null : b } : null
+       case 'zoom': return segments.length === 2 ? { type: 'zoom', step: b } : null
+       case 'camera-source': return segments.length === 2 ? { type: 'cameraSource', id: b } : null
+       case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
+@@ -177,6 +179,7 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
+   { path: 'stream-content/follow', what: 'The stream follows the audience screen again (also black, play-pause, restart, loop for its own content)' },
+   { path: 'stream-content/countdown', what: 'The countdown screen on the stream only (stream-content/stop-scene stops a pre-service scene)' },
+   { path: 'stream-scene/<scene id>', what: 'Play a pre-service scene on the stream (the ids are in status, streamContent.scenes)' },
++  { path: 'stream-layout/<layout id>', what: 'Use a saved stream layout (the ids are in status, streamContent.layouts); stream-layout/off takes it off' },
+   { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' },
+   { path: 'vmix/overlay-toggle', what: 'vMix: LeurCast overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' },
+   { path: 'obs/scene/Camera%201', what: 'OBS: switch to a scene (also source-toggle, transition, preview/<scene>, start-streaming…)' }
+diff --git a/src/shared/remote.ts b/src/shared/remote.ts
+index 2047863..c3958b0 100644
+--- a/src/shared/remote.ts
++++ b/src/shared/remote.ts
+@@ -139,6 +139,7 @@ export type RemoteCommand =
+   | { type: 'streamContent'; op: StreamContentOp } // round 144: the stream's own content (Follow audience, black, its own video)
+   | { type: 'streamSend'; slideId: string } // round 144: one slide of the current list on the stream only
+   | { type: 'streamScene'; id: string } // round 145: play a saved pre-service scene on the stream
++  | { type: 'streamLayout'; id: string | null } // round 147: put a saved stream layout on the stream (null: the layout off)
+ 
+ /** Round 144: what a phone, the Control API or Companion can do to the stream's own content. */
+ export const STREAM_CONTENT_OPS = ['follow', 'black', 'play', 'pause', 'playPause', 'restart', 'loop', 'countdown', 'stopScene'] as const
+@@ -180,6 +181,7 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
+     case 'goto': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'goto', slideId: c.slideId } : null
+     case 'streamContent': return oneOf(c.op, STREAM_CONTENT_OPS) ? { type: 'streamContent', op: c.op } : null
+     case 'streamScene': return typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(c.id) ? { type: 'streamScene', id: c.id } : null
++    case 'streamLayout': return c.id === null || (typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(c.id)) ? { type: 'streamLayout', id: c.id as string | null } : null
+     case 'streamSend': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'streamSend', slideId: c.slideId } : null
+     case 'stream': case 'record': return oneOf(c.op, ['start', 'stop'] as const) ? { type: c.type, op: c.op } : null
+     default: return null
+@@ -226,6 +228,9 @@ export interface RemoteStreamContent {
+   scene?: { id: string; name: string; step: number; steps: number; label: string } | null
+   /** Round 145: the saved scenes, to start one. */
+   scenes?: { id: string; name: string }[]
++  /** Round 147: the saved stream layouts, to switch between them, and the one on the stream now (null: none). */
++  layouts?: { id: string; name: string }[]
++  layout?: string | null
+ }
+ 
+ export interface RemoteStateInput {
+diff --git a/src/shared/remoteUsers.ts b/src/shared/remoteUsers.ts
+index 5d831a8..3eab103 100644
+--- a/src/shared/remoteUsers.ts
++++ b/src/shared/remoteUsers.ts
+@@ -76,7 +76,7 @@ export function commandAllowed(cmd: RemoteCommand, permissions: readonly RemoteP
+ export function commandPermission(cmd: RemoteCommand): RemotePermission {
+   switch (cmd.type) {
+     case 'next': case 'previous': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
+-    case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': case 'streamContent': case 'streamSend': case 'streamScene': return 'screen' // round 144: what the stream shows is part of the screens
++    case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': case 'streamContent': case 'streamSend': case 'streamScene': case 'streamLayout': return 'screen' // round 144: what the stream shows is part of the screens
+     case 'timer': case 'message': case 'prop': return 'overlays'
+     case 'macro': return 'macros'
+     case 'audio': return 'audio'
+diff --git a/src/shared/streamCountdown.ts b/src/shared/streamCountdown.ts
+index 3b2452a..b0230af 100644
+--- a/src/shared/streamCountdown.ts
++++ b/src/shared/streamCountdown.ts
+@@ -51,8 +51,16 @@ export interface BrowserCountdown {
+   fallback: string | null
+   /** Round 146: a countdown with a design: drawn by the app's own countdown code in a frame on the page (see StreamCountdownDesign). */
+   design?: StreamCountdownDesign
++  /**
++   * Round 147: the camera behind the countdown (its plain look). The stream page opens it with its own camera code (found by name, as
++   * the stream's camera scene is) and draws the countdown over it; until it plays, and on pages that never open a camera (OBS's
++   * audience page, phones), the countdown's background colour shows.
++   */
++  camera?: StreamCountdownCamera
+ }
+ 
++export interface StreamCountdownCamera { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean }
++
+ /**
+  * Round 146: what the stream page's countdown frame (/stream-countdown, the app's own CountdownView built for the web server) needs
+  * to draw a countdown that uses a design exactly as the projector does: the countdown screen, the design of your own when it is one,
+@@ -73,6 +81,8 @@ export interface CountdownDesignOptions {
+   designs?: readonly CustomCountdownDesign[]
+   /** Whether the web server can serve the countdown frame (false in a development run without a build). */
+   frame?: boolean
++  /** Round 147: the camera settings, for the size and rate a camera behind the countdown is opened at (as the projector does). */
++  camera?: { width: number; height: number; fps: number } | null
+ }
+ 
+ /** The countdown's design for the frame, or null for the plain look (no design, a deleted one, or no frame to draw it). */
+@@ -84,7 +94,7 @@ export function streamCountdownDesign(cd: CountdownScreen, overlay: OverlayState
+   const want = new Set<string>()
+   if (custom?.background.kind === 'motion' && custom.background.motion && USER_ID.test(custom.background.motion)) want.add(custom.background.motion)
+   return {
+-    // The camera behind a countdown is drawn on the projector only (the stream has its own camera scene).
++    // A design draws its own background; the camera behind a countdown belongs to the plain look (as on the projector).
+     cd: { ...cd, bgCamera: null },
+     custom,
+     motionDesigns: (motionDesigns ?? []).filter((d) => want.has(d.id)),
+@@ -97,13 +107,22 @@ export function streamCountdownDesign(cd: CountdownScreen, overlay: OverlayState
+ /** Whether the audience screen shows the countdown now (the stream follows it while it follows the audience). */
+ export const countdownOnAudience = (overlay: OverlayState, cd: CountdownScreen): boolean => overlay.props.includes(COUNTDOWN_PROP) && cd.showOn !== 'stage'
+ 
++/**
++ * Why the stream shows something else than the projector, or null. Round 147: the camera behind the countdown is drawn on the stream
++ * too, so it no longer needs a word here (a design, on the projector as on the stream, draws its own background instead).
++ */
+ export function countdownFallback(cd: CountdownScreen, designDrawn = false): string | null {
+-  if (cd.design && designDrawn) return cd.bgCamera ? 'The camera behind the countdown shows on the projector only.' : null
+-  if (cd.design) return 'The countdown\'s design is drawn on the projector only; the stream shows the countdown in its plain look, with its colours and words.'
+-  if (cd.bgCamera) return 'The camera behind the countdown shows on the projector only; the stream shows the countdown on its background colour.'
++  if (cd.design && !designDrawn) return 'The countdown\'s design is drawn on the projector only; the stream shows the countdown in its plain look, with its colours and words.'
+   return null
+ }
+ 
++/** Round 147: the camera behind the countdown as the stream page opens it (only for the plain look; a design has its own background). */
++export function streamCountdownCamera(cd: CountdownScreen, size?: { width: number; height: number; fps: number } | null): StreamCountdownCamera | null {
++  const c = cd.bgCamera
++  if (!c || cd.design) return null
++  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: size?.width ?? 1280, height: size?.height ?? 720, fps: size?.fps ?? 30, mirror: !!c.mirror }
++}
++
+ export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now: number, motionDesigns?: MotionDesign[], clockText?: string, opts: CountdownDesignOptions = {}): BrowserCountdown {
+   const design = streamCountdownDesign(cd, overlay, now, motionDesigns, opts)
+   const def = countdownTimer(cd)
+@@ -112,6 +131,7 @@ export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now
+   const motion = !cd.bgCamera && cd.bgMotion && isMotionId(cd.bgMotion) ? cd.bgMotion : null
+   const md = motion ? streamDesignFor(motion, motionDesigns) : null
+   const asset = !cd.bgCamera && !motion && cd.bgAssetId !== null ? cd.bgAssetId : null
++  const camera = design ? null : streamCountdownCamera(cd, opts.camera)
+   return {
+     mode: cd.mode,
+     ms: Math.round(v.ms),
+@@ -136,8 +156,9 @@ export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now
+     assetKind: asset === null ? null : cd.bgKind ?? null,
+     motion,
+     ...(md ? { motionDesign: md } : {}),
+-    dim: motion || asset !== null ? cd.bgDim : 0,
++    dim: motion || asset !== null || camera ? cd.bgDim : 0,
+     fallback: countdownFallback(cd, !!design),
++    ...(camera ? { camera } : {}),
+     ...(design ? { design } : {})
+   }
+ }
+diff --git a/src/shared/streamLayout.ts b/src/shared/streamLayout.ts
+index ec6f76f..e0cb1cb 100644
+--- a/src/shared/streamLayout.ts
++++ b/src/shared/streamLayout.ts
+@@ -63,8 +63,25 @@ export interface StreamLayout {
+   background: StreamBackground
+   program: StreamProgramBox
+   layers: StreamLayer[]
++  /** Round 147: the saved layout (setting streamLayouts) this one is a copy of; missing for a Round 146 layout not saved by name. */
++  id?: string
++  name?: string
+ }
+ 
++/**
++ * Round 147: a saved stream layout (setting streamLayouts). The setting streamLayout stays the layout on the stream now: using a
++ * saved one copies it there (with its id), and saving the one in use updates both, so the stream page and everything that reads
++ * streamLayout are unchanged.
++ */
++export interface SavedStreamLayout {
++  id: string
++  name: string
++  background: StreamBackground
++  program: StreamProgramBox
++  layers: StreamLayer[]
++}
++export const MAX_SAVED_LAYOUTS = 20
++
+ export const MAX_STREAM_LAYERS = 12
+ export const PROGRAM_SIZE = { min: 20, max: 100 }
+ 
+@@ -105,10 +122,56 @@ export function isStreamLayer(x: unknown): x is StreamLayer {
+   return false
+ }
+ 
++const layoutBody = (s: Omit<SavedStreamLayout, 'id' | 'name'>): boolean =>
++  isStreamBackground(s.background) && isStreamProgramBox(s.program) &&
++  Array.isArray(s.layers) && s.layers.length <= MAX_STREAM_LAYERS && s.layers.every(isStreamLayer) && new Set(s.layers.map((l) => l.id)).size === s.layers.length
++const layoutName = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 60
++
+ export function isStreamLayout(x: unknown): x is StreamLayout {
+   const s = x as StreamLayout
+-  return !!s && typeof s === 'object' && typeof s.enabled === 'boolean' && isStreamBackground(s.background) && isStreamProgramBox(s.program) &&
+-    Array.isArray(s.layers) && s.layers.length <= MAX_STREAM_LAYERS && s.layers.every(isStreamLayer) && new Set(s.layers.map((l) => l.id)).size === s.layers.length
++  return !!s && typeof s === 'object' && typeof s.enabled === 'boolean' && layoutBody(s) &&
++    (s.id === undefined || (str(s.id, 40) && ID.test(s.id))) && (s.name === undefined || layoutName(s.name))
++}
++
++export function isSavedStreamLayout(x: unknown): x is SavedStreamLayout {
++  const s = x as SavedStreamLayout
++  return !!s && typeof s === 'object' && str(s.id, 40) && ID.test(s.id) && layoutName(s.name) && layoutBody(s)
++}
++
++export function isSavedStreamLayouts(x: unknown): x is SavedStreamLayout[] {
++  return Array.isArray(x) && x.length <= MAX_SAVED_LAYOUTS && x.every(isSavedStreamLayout) && new Set(x.map((l) => l.id)).size === x.length
++}
++
++/** The body of a layout (what is saved by name). */
++export const layoutOf = (l: StreamLayout | SavedStreamLayout): Pick<SavedStreamLayout, 'background' | 'program' | 'layers'> => ({ background: l.background, program: l.program, layers: l.layers })
++
++/** Which saved layout is on the stream now (null: none, or the layout in use is not one of the saved ones). */
++export function activeLayoutId(current: StreamLayout | null | undefined, saved: readonly SavedStreamLayout[]): string | null {
++  return current?.enabled && current.id && saved.some((s) => s.id === current.id) ? current.id : null
++}
++
++/**
++ * Round 147: put a saved layout on the stream (id), or take the layout off (null): the new value of the setting streamLayout.
++ * Used by the stream bar, the phone remote, the Control API and Companion alike.
++ */
++export function applySavedLayout(current: StreamLayout | null | undefined, saved: readonly SavedStreamLayout[], id: string | null): StreamLayout | Error {
++  const cur = current ?? DEFAULT_STREAM_LAYOUT
++  if (id === null) return { ...cur, enabled: false }
++  const s = saved.find((x) => x.id === id)
++  if (!s) return new Error('There is no saved stream layout with that id.')
++  return { enabled: true, ...layoutOf(s), id: s.id, name: s.name }
++}
++
++/**
++ * Round 147: a Round 146 layout (one, with no name) becomes the first saved layout, so nothing made then is lost; null when there is
++ * nothing to keep (the default, never changed) or the saved list already has layouts.
++ */
++export function migrateLayouts(current: StreamLayout | null | undefined, saved: readonly SavedStreamLayout[] | null | undefined): { saved: SavedStreamLayout[]; current: StreamLayout } | null {
++  if (!current || (saved && saved.length) || current.id) return null
++  const changed = current.enabled || JSON.stringify(layoutOf(current)) !== JSON.stringify(layoutOf(DEFAULT_STREAM_LAYOUT))
++  if (!changed) return null
++  const s: SavedStreamLayout = { id: 'layout-1', name: 'Layout 1', ...layoutOf(current) }
++  return { saved: [s], current: { ...current, id: s.id, name: s.name } }
+ }
+ 
+ /** Where the program sits, % of the canvas, kept inside it. */
+diff --git a/src/shared/types.ts b/src/shared/types.ts
+index 7d1c7cb..ca14db9 100644
+--- a/src/shared/types.ts
++++ b/src/shared/types.ts
+@@ -198,6 +198,8 @@ export interface Settings {
+   streamScenes: import('./streamScenes').StreamScene[]
+   /** Round 146: the stream's own layout: background, the program in a box, logo and words (shared/streamLayout.ts). */
+   streamLayout: import('./streamLayout').StreamLayout
++  /** Round 147: saved stream layouts to switch between (streamLayout is the one in use; shared/streamLayout.ts). */
++  streamLayouts: import('./streamLayout').SavedStreamLayout[]
+   bible: BibleSettings
+   videoAutoplay: boolean // a file picked in the Media library starts at once (Go Live on a video item always starts it, Round 81)
+   advanceAfterMedia: boolean // move to the next slide when a video or audio file finishes
+diff --git a/src/shared/validate.ts b/src/shared/validate.ts
+index 19264e9..0ae5335 100644
+--- a/src/shared/validate.ts
++++ b/src/shared/validate.ts
+@@ -25,7 +25,7 @@ import { isMotionId } from './motionLoops'
+ import { countdownDesign, isDesignLook } from './countdownDesigns'
+ import { isMotionDesign } from './motionDesigns'
+ import { isStreamScenes } from './streamScenes'
+-import { DEFAULT_STREAM_LAYOUT, isStreamLayout } from './streamLayout'
++import { DEFAULT_STREAM_LAYOUT, isSavedStreamLayouts, isStreamLayout } from './streamLayout'
+ import { isTextMotion } from './textMotion'
+ import { DEFAULT_REMOTE_DESIGN, isRemoteDesign } from './remoteDesign'
+ import { validCues, validLooks, validMacros } from './macros'
+@@ -204,6 +204,7 @@ export const DEFAULT_SETTINGS: Settings = {
+   props: [],
+   streamScenes: [],
+   streamLayout: DEFAULT_STREAM_LAYOUT,
++  streamLayouts: [],
+   bible: DEFAULT_BIBLE_SETTINGS,
+   videoAutoplay: true,
+   advanceAfterMedia: false,
+@@ -326,6 +327,7 @@ export function validateSetting(key: string, value: unknown): Validation {
+     case 'autoCountdown': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
+     case 'streamScenes': return isStreamScenes(value) ? { ok: true } : bad('Invalid scenes.')
+     case 'streamLayout': return isStreamLayout(value) ? { ok: true } : bad('Invalid stream layout.')
++    case 'streamLayouts': return isSavedStreamLayouts(value) ? { ok: true } : bad('Invalid saved stream layouts.')
+     case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
+     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')
+     case 'output2': return isOutput2Settings(value) ? { ok: true } : bad('Invalid second screen settings.')
+diff --git a/tests/round138.test.ts b/tests/round138.test.ts
+index 469ed13..b1779a2 100644
+--- a/tests/round138.test.ts
++++ b/tests/round138.test.ts
+@@ -422,7 +422,9 @@ describe('Round 138: the audience page', () => {
+   it('view=audience leaves the stream\'s camera layout out', () => {
+     const src = readFileSync('src/main/web/pages.ts', 'utf8')
+     expect(src).toContain("var AUDIENCE=q.get('view')==='audience';")
+-    expect(src).toContain("var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;")
++    // Round 147: the countdown's camera comes first, and only on the stream page (cdCamOf uses streamPage(), which leaves the audience page out)
++    expect(src).toContain("var c=cdCam||((mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null);")
++    expect(src).toContain("var k=streamPage()&&o.countdown&&o.countdown.camera")
+     const net = readFileSync('src/main/network.ts', 'utf8')
+     expect(net).toContain('audienceUrls: n.outputEnabled && key ? urls(`/output?view=audience&key=${key}`) : [],')
+   })
+diff --git a/tests/round145.test.ts b/tests/round145.test.ts
+index 6feb143..7ea0e17 100644
+--- a/tests/round145.test.ts
++++ b/tests/round145.test.ts
+@@ -46,7 +46,7 @@ describe('Round 145: the countdown screen on the stream page', () => {
+     expect(browserCountdown({ ...base, bgAssetId: 12, bgKind: 'video', bgDim: 40 }, overlay(), 0)).toMatchObject({ assetId: 12, assetKind: 'video', dim: 40 })
+     expect(browserCountdown({ ...base, bgAssetId: 12, bgDim: 40, bgMotion: 'aurora' }, overlay(), 0)).toMatchObject({ motion: 'aurora', assetId: null })
+     expect(countdownFallback({ ...base, design: 'neon' })).toMatch(/plain look/)
+-    expect(countdownFallback({ ...base, bgCamera: { kind: 'camera' } as never })).toMatch(/camera/)
++    expect(countdownFallback({ ...base, bgCamera: { kind: 'camera' } as never })).toBeNull() // Round 147: the stream draws the camera too
+     expect(browserCountdown({ ...base, bgCamera: { kind: 'camera' } as never, bgAssetId: 3 }, overlay(), 0).assetId).toBeNull()
+     expect(browserCountdown({ ...base, fontFamily: 'Inter"<x>' }, overlay(), 0).font).toBe('Interx')
+   })
+diff --git a/tests/round147.test.ts b/tests/round147.test.ts
+new file mode 100644
+index 0000000..af47602
+--- /dev/null
++++ b/tests/round147.test.ts
+@@ -0,0 +1,110 @@
++import { describe, expect, it } from 'vitest'
++import { activeLayoutId, applySavedLayout, DEFAULT_STREAM_LAYOUT, isSavedStreamLayouts, isStreamLayout, layoutOf, migrateLayouts, newTextLayer, type SavedStreamLayout, type StreamLayout } from '../src/shared/streamLayout'
++import { browserCountdown, countdownFallback, streamCountdownCamera } from '../src/shared/streamCountdown'
++import { parseRemoteCommand } from '../src/shared/remote'
++import { commandFromPath, CONTROL_EXAMPLES } from '../src/shared/controlApi'
++import { commandPermission } from '../src/shared/remoteUsers'
++import { DEFAULT_SETTINGS, validateSetting } from '../src/shared/validate'
++import { outputPage, remotePage } from '../src/main/web/pages'
++import type { CountdownScreen, OverlayState } from '../src/shared/types'
++
++const cd0 = DEFAULT_SETTINGS.countdown as CountdownScreen
++const overlay: OverlayState = { timers: {}, messages: [], props: [], revision: 0 }
++const saved = (id: string, name: string, x = 4): SavedStreamLayout => ({ id, name, ...layoutOf(DEFAULT_STREAM_LAYOUT), program: { ...DEFAULT_STREAM_LAYOUT.program, x } })
++const LIST = [saved('layout-1', 'Sermon', 21), saved('layout-2', 'Before service', 10)]
++
++describe('Round 147: several saved stream layouts', () => {
++  it('validates the saved list (names, unique ids, at most 20) and keeps the layout in use valid with its id and name', () => {
++    expect(validateSetting('streamLayouts', []).ok).toBe(true)
++    expect(validateSetting('streamLayouts', LIST).ok).toBe(true)
++    expect(isSavedStreamLayouts([LIST[0], LIST[0]])).toBe(false)
++    expect(isSavedStreamLayouts([{ ...LIST[0], name: '  ' }])).toBe(false)
++    expect(isSavedStreamLayouts([{ ...LIST[0], id: '../x' }])).toBe(false)
++    expect(isSavedStreamLayouts(Array.from({ length: 21 }, (_, i) => saved(`l${i}`, `L${i}`)))).toBe(false)
++    expect(isStreamLayout({ ...DEFAULT_STREAM_LAYOUT, id: 'layout-1', name: 'Sermon' })).toBe(true)
++    expect(isStreamLayout({ ...DEFAULT_STREAM_LAYOUT })).toBe(true) // a Round 146 layout, with no name
++    expect(DEFAULT_SETTINGS.streamLayouts).toEqual([])
++  })
++
++  it('switches: a saved layout goes on the stream with its id, Off keeps it but turns it off, an unknown id is refused', () => {
++    const on = applySavedLayout(DEFAULT_STREAM_LAYOUT, LIST, 'layout-2') as StreamLayout
++    expect(on).toMatchObject({ enabled: true, id: 'layout-2', name: 'Before service' })
++    expect(on.program.x).toBe(10)
++    expect(activeLayoutId(on, LIST)).toBe('layout-2')
++    const off = applySavedLayout(on, LIST, null) as StreamLayout
++    expect(off.enabled).toBe(false)
++    expect(activeLayoutId(off, LIST)).toBeNull()
++    expect(applySavedLayout(on, LIST, 'nope')).toBeInstanceOf(Error)
++    // a layout in use that is no longer saved is not "active"
++    expect(activeLayoutId(on, [LIST[0]])).toBeNull()
++  })
++
++  it('keeps a Round 146 layout as "Layout 1" (in use if it was), and leaves an untouched default alone', () => {
++    const r146: StreamLayout = { ...DEFAULT_STREAM_LAYOUT, enabled: true, layers: [newTextLayer('t')] }
++    const m = migrateLayouts(r146, [])!
++    expect(m.saved).toHaveLength(1)
++    expect(m.saved[0]).toMatchObject({ id: 'layout-1', name: 'Layout 1' })
++    expect(m.saved[0].layers).toHaveLength(1)
++    expect(m.current).toMatchObject({ enabled: true, id: 'layout-1' })
++    expect(activeLayoutId(m.current, m.saved)).toBe('layout-1')
++    expect(migrateLayouts({ ...r146, enabled: false }, [])?.current.enabled).toBe(false) // kept, not in use
++    expect(migrateLayouts(DEFAULT_STREAM_LAYOUT, [])).toBeNull()
++    expect(migrateLayouts(r146, LIST)).toBeNull()
++  })
++
++  it('from a phone, the Control API and Companion', async () => {
++    expect(parseRemoteCommand({ type: 'streamLayout', id: 'layout-1' })).toEqual({ type: 'streamLayout', id: 'layout-1' })
++    expect(parseRemoteCommand({ type: 'streamLayout', id: null })).toEqual({ type: 'streamLayout', id: null })
++    expect(parseRemoteCommand({ type: 'streamLayout', id: '../x' })).toBeNull()
++    expect(parseRemoteCommand({ type: 'streamLayout' })).toBeNull()
++    expect(commandPermission({ type: 'streamLayout', id: null })).toBe('screen')
++    expect(commandFromPath(['stream-layout', 'layout-1'])).toEqual({ type: 'streamLayout', id: 'layout-1' })
++    expect(commandFromPath(['stream-layout', 'off'])).toEqual({ type: 'streamLayout', id: null })
++    expect(CONTROL_EXAMPLES.some((e) => e.path.startsWith('stream-layout/'))).toBe(true)
++    const lp = '../tools/companion-module/src/logic.js'
++    // eslint-disable-next-line @typescript-eslint/no-explicit-any
++    const L: any = await import(/* @vite-ignore */ lp)
++    expect(L.ACTIONS.stream_layout.path({ streamLayout: 'layout-1' })).toBe('stream-layout/layout-1')
++    expect(L.ACTIONS.stream_layout.path({ streamLayout: '' })).toBe('stream-layout/off')
++    const s = { live: {}, audio: {}, streamContent: { mode: 'follow', black: false, label: '', video: null, layouts: [{ id: 'layout-1', name: 'Sermon' }], layout: 'layout-1' } }
++    expect(L.FEEDBACKS.stream_layout_on.test(s, { streamLayout: 'layout-1' })).toBe(true)
++    expect(L.FEEDBACKS.stream_layout_on.test(s, { streamLayout: 'layout-2' })).toBe(false)
++    expect(L.FEEDBACKS.stream_layout_on.test({ streamContent: { ...s.streamContent, layout: null } }, {})).toBe(false)
++    expect(L.variableValues(s).stream_layout).toBe('Sermon')
++    expect(L.variableValues({ ...s, streamContent: { ...s.streamContent, layout: null } }).stream_layout).toBe('Off')
++    expect(L.choices(s).streamLayout).toEqual([{ id: 'layout-1', label: 'Sermon' }])
++  })
++
++  it('the phone page has the layout buttons', () => {
++    const html = remotePage('n0nce', 'Grace')
++    expect(html).toContain("send({type:'streamLayout',id:null})")
++    expect(html).toContain("id='scLayouts'")
++  })
++})
++
++describe('Round 147: the camera behind the countdown on the stream', () => {
++  const cam = { deviceId: '', deviceLabel: 'HD Webcam', label: 'Camera', audio: false, mirror: true }
++  it('sends the camera for the plain look, at the camera settings\' size, and no longer warns about it', () => {
++    const cd = { ...cd0, design: null, bgCamera: cam, bgDim: 25 }
++    expect(streamCountdownCamera(cd, { width: 1920, height: 1080, fps: 30 })).toEqual({ deviceId: '', deviceLabel: 'HD Webcam', width: 1920, height: 1080, fps: 30, mirror: true })
++    const b = browserCountdown(cd, overlay, 1000, [], undefined, { camera: { width: 1280, height: 720, fps: 25 } })
++    expect(b.camera).toMatchObject({ deviceLabel: 'HD Webcam', width: 1280, fps: 25 })
++    expect(b.dim).toBe(25) // darkened over the camera, as on the projector
++    expect(b.fallback).toBeNull()
++    expect(countdownFallback(cd)).toBeNull()
++  })
++  it('a design draws its own background (on the projector too): no camera', () => {
++    const cd = { ...cd0, design: 'ring', bgCamera: cam }
++    expect(streamCountdownCamera(cd)).toBeNull()
++    expect(browserCountdown(cd, overlay, 1000, [], undefined, { frame: true }).camera).toBeUndefined()
++    expect(browserCountdown({ ...cd0, bgCamera: null }, overlay, 1000).camera).toBeUndefined()
++  })
++  it('the stream page opens it with its own camera code, never its microphone; the script parses', () => {
++    const html = outputPage('n0nce')
++    const script = /<script nonce="n0nce">([\s\S]*)<\/script>/.exec(html)?.[1] ?? ''
++    expect(script).toContain('function cdCamOf(')
++    expect(script).toContain("camState==='ok'&&!cdCam")
++    expect(script).toContain('var c=cdCam||(')
++    expect(() => new Function(script)).not.toThrow()
++  })
++})
+diff --git a/tools/companion-module/README.md b/tools/companion-module/README.md
+index eac97e5..6e6e53b 100644
+--- a/tools/companion-module/README.md
++++ b/tools/companion-module/README.md
+@@ -17,6 +17,8 @@ to vMix or OBS); `tests/round59companion.test.ts` checks that every one sends an
+ 
+ ## Versions
+ 
++- **1.5.0**: saved stream layouts (LeurCast Round 147): the action "Use a stream layout" (or Off), the feedback "A stream layout is on the stream",
++  the variable `stream_layout` and a preset for each saved layout.
+ - **1.4.0**: pre-service scenes (LeurCast Round 145): the countdown screen on the stream, play a scene, stop it, with feedbacks,
+   the variable `stream_scene` and presets (one per scene).
+ - **1.3.0**: what the stream shows (LeurCast Round 144): Follow audience, the stream's own black, and the stream's own video (play /
+diff --git a/tools/companion-module/package.json b/tools/companion-module/package.json
+index 94a40ba..0c97deb 100644
+--- a/tools/companion-module/package.json
++++ b/tools/companion-module/package.json
+@@ -1,6 +1,6 @@
+ {
+ 	"name": "companion-module-leurcast-presenter",
+-	"version": "1.4.0",
++	"version": "1.5.0",
+ 	"description": "Bitfocus Companion module for LeurCast: run slides, black, macros, timers and the stream from a Stream Deck, with buttons that light up as things change",
+ 	"main": "src/main.js",
+ 	"type": "module",
+diff --git a/tools/companion-module/src/logic.js b/tools/companion-module/src/logic.js
+index 9cc27af..5c3741e 100644
+--- a/tools/companion-module/src/logic.js
++++ b/tools/companion-module/src/logic.js
+@@ -61,6 +61,12 @@ export const ACTIONS = {
+ 		options: ['streamScene'],
+ 		path: (o) => (o.streamScene ? `stream-scene/${encodeURIComponent(String(o.streamScene))}` : null),
+ 	},
++	// LeurCast round 147: a saved stream layout on the stream (background, the program in a box, logo and words), or the layout off.
++	stream_layout: {
++		name: 'Use a stream layout',
++		options: ['streamLayout'],
++		path: (o) => `stream-layout/${o.streamLayout ? encodeURIComponent(String(o.streamLayout)) : 'off'}`,
++	},
+ 	// LeurCast 1.x (round 59): vMix and OBS, when LeurCast is linked to them (Phone, OBS and vMix in LeurCast).
+ 	vmix: { name: 'vMix', options: ['vmixOp'], path: (o) => `vmix/${o.vmixOp ?? 'overlay-toggle'}` },
+ 	obs: { name: 'OBS', options: ['obsOp'], path: (o) => `obs/${o.obsOp ?? 'source-toggle'}` },
+@@ -124,6 +130,11 @@ export const FEEDBACKS = {
+ 		options: ['streamScene'],
+ 		test: (s, o) => !!s?.streamContent?.scene && (!o?.streamScene || s.streamContent.scene.id === o.streamScene),
+ 	},
++	stream_layout_on: {
++		name: 'A stream layout is on the stream',
++		options: ['streamLayout'],
++		test: (s, o) => (o?.streamLayout ? s?.streamContent?.layout === o.streamLayout : !!s?.streamContent?.layout),
++	},
+ 	vmix_connected: { name: 'vMix is connected', test: (s) => !!s?.vmix?.connected },
+ 	vmix_overlay: { name: 'vMix: LeurCast overlay is on', test: (s) => !!s?.vmix?.overlayOn },
+ 	vmix_program: { name: 'vMix: LeurCast is on program', test: (s) => !!s?.vmix?.onProgram },
+@@ -161,6 +172,7 @@ export const VARIABLES = {
+ 	stream_video: "The stream's own video (name)",
+ 	stream_video_time: "The stream's own video: time (0:12 / 3:40)",
+ 	stream_scene: 'The pre-service scene on the stream, and where it is (Welcome 2/5)',
++	stream_layout: 'The stream layout in use (Off when none)',
+ 	vmix_program: 'vMix program input',
+ 	vmix_preview: 'vMix preview input',
+ 	obs_program: 'OBS program scene',
+@@ -196,6 +208,7 @@ export function variableValues(s) {
+ 			? `${clock(s.streamContent.video.positionMs)} / ${s.streamContent.video.durationMs > 0 ? clock(s.streamContent.video.durationMs) : '?'}`
+ 			: '',
+ 		stream_scene: s?.streamContent?.scene ? one(`${s.streamContent.scene.name} ${s.streamContent.scene.step}/${s.streamContent.scene.steps}`) : '',
++		stream_layout: !s?.streamContent ? '' : one((s.streamContent.layouts ?? []).find((x) => x.id === s.streamContent.layout)?.name ?? 'Off'),
+ 		vmix_program: one(s?.vmix?.program),
+ 		vmix_preview: one(s?.vmix?.preview),
+ 		obs_program: one(s?.obs?.program),
+@@ -229,6 +242,7 @@ export function choices(s) {
+ 		layout: of(s?.stageLayouts),
+ 		obsScene: (s?.obs?.scenes ?? []).map((n) => ({ id: n, label: n })),
+ 		streamScene: of(s?.streamContent?.scenes),
++		streamLayout: of(s?.streamContent?.layouts),
+ 	}
+ }
+ 
+@@ -236,7 +250,7 @@ export function choices(s) {
+ export function listsKey(s) {
+ 	const c = choices(s)
+ 	// vMix and OBS buttons appear once LeurCast reports them
+-	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, c.streamScene, !!s?.vmix, !!s?.obs, !!s?.streamContent])
++	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, c.streamScene, c.streamLayout, !!s?.vmix, !!s?.obs, !!s?.streamContent])
+ }
+ 
+ /** A valid host and port, and a 32-character key, or the reason the settings are not usable yet. */
+diff --git a/tools/companion-module/src/main.js b/tools/companion-module/src/main.js
+index bb692fd..1b597e6 100644
+--- a/tools/companion-module/src/main.js
++++ b/tools/companion-module/src/main.js
+@@ -131,6 +131,8 @@ function fields(lists) {
+ 		),
+ 		obsScene: pick('obsScene', 'Scene', lists.obsScene),
+ 		streamScene: pick('streamScene', 'Pre-service scene', lists.streamScene),
++		// Round 147: "" is "Off" (the stream without a layout)
++		streamLayout: dropdown('streamLayout', 'Stream layout', [{ id: '', label: 'Off (no layout)' }, ...lists.streamLayout], ''),
+ 		obsSceneTarget: dropdown(
+ 			'obsSceneTarget',
+ 			'Put it on',
+@@ -427,6 +429,13 @@ export default class LeurCastInstance extends InstanceBase {
+ 					...button(`Stream: play the scene ${sc.label} (green while it plays)`, sc.label.slice(0, 24), 'stream_scene', { streamScene: sc.id }, null),
+ 					feedbacks: [{ feedbackId: 'stream_scene_playing', options: { streamScene: sc.id }, style: { bgcolor: GREEN, color: WHITE } }],
+ 				}
++			// Round 147: one button per saved stream layout (green while it is on the stream), and Off.
++			if (c.streamLayout.length) presets.streamc_layout_off = button('Stream layout off (the program fills the stream)', 'LAYOUT\\nOFF', 'stream_layout', { streamLayout: '' }, null)
++			for (const l of c.streamLayout)
++				presets[`streamc_layout_${safeId(l.id)}`] = {
++					...button(`Stream layout: ${l.label} (green while it is on the stream)`, l.label.slice(0, 24), 'stream_layout', { streamLayout: l.id }, null),
++					feedbacks: [{ feedbackId: 'stream_layout_on', options: { streamLayout: l.id }, style: { bgcolor: GREEN, color: WHITE } }],
++				}
+ 		}
+ 		if (this.status?.obs) {
+ 			presets.obs_source = button(
+-- 
+2.43.0
+

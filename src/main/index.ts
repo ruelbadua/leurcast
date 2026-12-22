@@ -11,7 +11,8 @@ import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
 import { StreamProgramEngine } from './streamProgramEngine'
-import { streamProgramLabel, streamOwnOf } from '@shared/streamProgram'
+import { parseDuration } from './shrinkMedia'
+import { streamProgramLabel, streamOwnOf, streamVideoMedia } from '@shared/streamProgram'
 import { registerServiceTools, trackSession } from './serviceTools'
 import { ensureDirs } from './mediaFiles'
 import { MediaController } from './mediaController'
@@ -177,12 +178,28 @@ app.whenReady().then(async () => {
   engine.subscribe(() => network?.pushOutput())
   engine.subscribeWorking(() => network?.pushOutput())
   // Round 142: the stream's own content. While it shows some, the audience screen's video is not heard on the stream either.
-  const streamProgram = new StreamProgramEngine((s, before) => {
-    windows.sendOperator('streamProgram:state', s)
-    network?.pushOutput()
-    if (s.mode !== before.mode) { roomVideo(media.get()); log('info', s.mode === 'own' ? 'The stream, the feed for OBS and vMix and the recording now show their own content (the audience screen goes on as it is)' : 'The stream follows the audience screen again') }
-    else if (s.mode === 'own') log('info', `The stream shows its own content: ${streamProgramLabel(s).replace(/^Stream shows its own content: /, '')}`)
+  const streamProgram = new StreamProgramEngine({
+    // Round 143: a video sent to the stream alone plays on a clock kept here; its length and name come from the media library.
+    videoInfo: (id) => { const a = mediaRepo.getAsset(db, id); return a && !a.deleted && a.type === 'video' ? { durMs: a.durationMs ?? 0, title: a.name } : null },
+    // A file the library has not measured yet: its length from ffmpeg's description of it (so it ends on time and shows its progress).
+    probeLength: async (id) => {
+      const a = mediaRepo.getAsset(db, id), ff = findFfmpeg(settings.get('stream').ffmpegPath ?? '')
+      if (!a || !ff) return 0
+      const r = await runProcess(ff, ['-hide_banner', '-i', assetPath(dirs, a.fileName)], 15_000)
+      return Math.round(parseDuration(r.stderr) * 1000)
+    },
+    onChange: (s, before) => {
+      windows.sendOperator('streamProgram:state', s)
+      network?.pushOutput()
+      roomVideo(media.get()) // the stream's video sound follows the stream's own video, or the audience screen's again
+      if (s.mode !== before.mode) log('info', s.mode === 'own' ? 'The stream, the feed for OBS and vMix and the recording now show their own content (the audience screen goes on as it is)' : 'The stream follows the audience screen again')
+      else if (s.mode === 'own' && s.live.current !== before.live.current) log('info', `The stream shows its own content: ${streamProgramLabel(s).replace(/^Stream (shows its own content|plays its own video): /, '')}`)
+      const v = s.video, b = before.video
+      if (v && (!b || v.seekToken !== b.seekToken || v.assetId !== b.assetId)) log('info', `The stream plays its own video: ${v.title} (${v.durMs ? (v.durMs / 1000).toFixed(1) + ' s' : 'length not known'})`)
+      else if (v && b && v.playing !== b.playing) log('info', `The stream's own video ${v.playing ? 'plays again' : v.durMs > 0 && v.positionMs >= v.durMs ? 'ended' : 'paused'} at ${(v.positionMs / 1000).toFixed(1)} s`)
+    }
   })
+  app.on('will-quit', () => streamProgram.dispose())
 
   const audio = new AudioController({
     emit: (s) => { windows.broadcast('audio:state', s); network?.onAudio(s) },
@@ -310,7 +327,13 @@ app.whenReady().then(async () => {
   // Round 101: the recording carries LeurCast's own sound too (videos, songs with audio), as the stream does.
   // Round 133: the stream's clock runs only once the audience screen really plays (not while it is still loading the video): it
   // ran from the moment Play was pressed and then jumped back twice to meet the room (user's recording, 0:17-0:19).
-  roomVideo = (st) => { const m = streamProgram.get().mode === 'own' ? null : browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000) }
+  roomVideo = (st) => {
+    // Round 143: while the stream shows its own content, its video sound follows the stream's own video (or there is none), never
+    // the audience screen's; otherwise the audience screen's video, as before.
+    const sp = streamProgram.get()
+    if (sp.mode === 'own') { streamController.roomVideo(streamVideoMedia(sp.video, Date.now()), (sp.video?.durMs ?? 0) / 1000); return }
+    const m = browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000)
+  }
   const recordAudio = new AppAudioFeed()
   const recorder = new RecordController({
     settings: () => settings.get('recording'),

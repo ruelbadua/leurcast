@@ -129,10 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 143**
+205. ~~Videos on the stream alone, in step with their sound.~~ Measured flash-to-beep on the feed: the same as the audience path within one frame (median 17 ms against 22 ms in the third run). Play / pause, from the start, loop, ends by itself; length read from the file when the library has none.
+
 **Round 142**
 199. ~~The stream cannot show anything but what the audience screen shows.~~ Send to stream / Follow audience (a second live state in main, drawn only by the stream page: the stream, the feed for OBS and vMix and the recording). Checked in the real app with the audience window and a feed reader.
 200. ~~Stream-only graphics.~~ Props have Show on (both, audience screen only, stream only).
-201. Videos and web pages on the stream alone (a player of their own on the stream page, with the stream's video sound from it and its own A/V sync tests). **Open**: refused with a reason for now.
+201. ~~Videos on the stream alone.~~ Round 143: a clock kept in main drives the stream page's picture and LeurCast's own decoding of the sound (the Round 132 path). Web pages on the stream alone stay **open** (they are a picture of the audience window).
 202. Pre-service scenes (countdown + promo loop + announcements on the stream while the room shows something else), a stream background layer, and Send to stream / Follow audience on the phone remote and in Companion. **Open.**
 203. Announcement loops (slideshow props) are not drawn on the stream page. **Open**: they show on the audience screen only, as before.
 204. ~~Log: "maxPaintGapMs" counted a still slide as a gap; a feed reader that fell behind was told to raise Network Buffering.~~ Fixed (Round 142 log review: the recording was clean; the 302 dropped frames were OBS closing its Media Source).

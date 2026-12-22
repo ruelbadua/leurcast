@@ -750,10 +750,11 @@ function loadFonts(list){
 }
 // Round 142: the stream page (LeurCast's stream, the feed for OBS and vMix, the recording, and the stream page in OBS or vMix) draws
 // the stream's own content when the operator sent some ("Send to stream"); the audience page, the lyrics page and phones never do.
+// Round 143: with it, the stream's own video (so.media, on a clock kept by LeurCast) in place of the audience screen's.
 function streamPage(){return mode==='frame'&&!transparent&&!phone&&!AUDIENCE}
 function render(o){
   lastO=o;
-  if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:null,design:so.design,textAnim:undefined,zoom:undefined})}
+  if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:so.media||null,design:so.design,textAnim:undefined,zoom:undefined})}
   loadFonts(o.fonts);
   creditScale=o.creditScale||100;altStyle=o.altStyle||null;layoutA=o.layout||null;
   if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;

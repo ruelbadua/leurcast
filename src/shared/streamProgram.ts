@@ -11,9 +11,9 @@ import type { LiveState, OutputFrame, PropDef, Slide } from './types'
  *   and nothing sent to the stream reaches the audience, stage or phone.
  *
  * The stream's own slide is kept in a separate live state, changed by its own commands only; `goLive` on the audience never
- * touches it. Videos and web pages stay with the audience screen for now: a video's sound is made on the stream's clock from the
- * audience screen's playback (Rounds 130-136), and web pages are mirrored from the audience window, so neither can be shown
- * independently without its own player. `streamSlideProblem` says so to the operator instead of sending a picture without sound.
+ * touches it. Round 143: a video sent to the stream plays there alone, on a clock kept in main (`video`), its sound made by LeurCast
+ * in step with that clock as for the audience screen's video. Web pages stay with the audience screen (they are a picture of the
+ * audience window): `streamSlideProblem` says so to the operator.
  */
 export type StreamProgramMode = 'follow' | 'own'
 
@@ -21,50 +21,114 @@ export interface StreamProgramState {
   mode: StreamProgramMode
   /** The stream's own slide and its black / clear state (a live state of its own). Ignored while following. */
   live: LiveState
+  /**
+   * Round 143: a video playing on the stream alone, with its clock kept here in main (the audience screen is not playing it, so
+   * nothing else reports where it is). The stream page's picture and LeurCast's own decoding of its sound both follow this one clock
+   * (shared/videoClock.ts), exactly as they follow the audience screen's video, so they stay in step the same way.
+   */
+  video?: StreamVideo | null
   revision: number
 }
+
+/** The stream's own video: at wall-clock `at` (Date.now ms) it was at `positionMs`, moving on from there while `playing`. */
+export interface StreamVideo { assetId: number; title: string; playing: boolean; loop: boolean; positionMs: number; at: number; seekToken: number; durMs: number }
+
+export type StreamVideoOp = 'play' | 'pause' | 'restart' | 'loop'
 
 export type StreamProgramCommand =
   | { type: 'send'; slide: Slide; cut?: boolean } // show this slide on the stream only (switches to own)
   | { type: 'follow' } // back to what the audience screen shows
   | { type: 'black' } // the stream's own slide to black and back (own only)
+  | { type: 'video'; op: StreamVideoOp } // the stream's own video: play, pause, from the start, loop on/off
+  | { type: 'videoEnded' } // (main only) the stream's own video reached its end
+  | { type: 'videoLength'; assetId: number; durMs: number } // (main only) its length, read from the file when the library had none
 
-export const initialStreamProgram: StreamProgramState = { mode: 'follow', live: initialLive, revision: 0 }
+/** What the reducer needs besides the command: the time, and a video's length and name (from the media library). */
+export interface StreamProgramEnv { now: number; videoInfo?(id: number): { durMs: number; title: string } | null }
+
+/** Where the stream's own video is at `now` (ms). */
+export function streamVideoPos(v: StreamVideo, now: number): number {
+  let x = v.playing ? v.positionMs + Math.max(0, now - v.at) : v.positionMs
+  if (v.durMs > 0) x = v.loop ? x % v.durMs : Math.min(x, v.durMs)
+  return Math.max(0, x)
+}
+/** The stream's own video as the stream page and the stream's sound read it (the same shape as the audience screen's video). */
+export function streamVideoMedia(v: StreamVideo | null | undefined, now: number): { assetId: number; playing: boolean; loop: boolean; positionMs: number; seekToken: number; at: number } | null {
+  if (!v) return null
+  const positionMs = Math.round(streamVideoPos(v, now))
+  const ended = !v.loop && v.durMs > 0 && positionMs >= v.durMs
+  return { assetId: v.assetId, playing: v.playing && !ended, loop: v.loop, positionMs, seekToken: v.seekToken, at: now }
+}
+/** Milliseconds until the stream's own video ends (null: it does not end by itself: paused, looping or of unknown length). */
+export function streamVideoEndsIn(v: StreamVideo | null | undefined, now: number): number | null {
+  if (!v || !v.playing || v.loop || v.durMs <= 0) return null
+  return Math.max(0, v.durMs - streamVideoPos(v, now))
+}
+
+export const initialStreamProgram: StreamProgramState = { mode: 'follow', live: initialLive, video: null, revision: 0 }
+
+/** The video a slide plays (a media file picked in the library, or a video slide), or null. */
+export const slideVideo = (s: Slide): { id: number; title: string } | null => (s.action?.asset.kind === 'video' ? { id: s.action.asset.id, title: s.action.asset.title } : null)
 
 /** Why a slide cannot be shown on the stream alone (null: it can). */
 export function streamSlideProblem(s: Slide): string | null {
-  if (s.media?.kind === 'video' || s.action?.asset.kind === 'video') return 'A video plays on the stream from the audience screen (its sound is made in step with it). To show it on the stream, play it on the audience screen, or turn the stream back to Follow audience.'
   if (s.elements?.some((e) => e.kind === 'web')) return 'A web page is shown on the stream as the audience window shows it. To show it on the stream, put it on the audience screen.'
   return null
 }
 
-export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramCommand): StreamProgramState {
+export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramCommand, env: StreamProgramEnv = { now: Date.now() }): StreamProgramState {
+  const now = env.now
+  const v = s.video ?? null
   switch (c.type) {
     case 'send': {
       if (streamSlideProblem(c.slide)) return s
+      const sv = slideVideo(c.slide)
+      const info = sv ? env.videoInfo?.(sv.id) : null
+      if (sv && !info) return s // not in the media library (any more)
       const live = reduceLive(s.mode === 'own' ? s.live : { ...initialLive, revision: s.live.revision }, { type: 'goLive', slide: c.slide, ...(c.cut ? { cut: true } : {}) })
-      return { mode: 'own', live, revision: s.revision + 1 }
+      const video: StreamVideo | null = sv && info ? { assetId: sv.id, title: info.title || sv.title, playing: true, loop: false, positionMs: 0, at: now, seekToken: (v?.seekToken ?? 0) + 1, durMs: Math.max(0, info.durMs) } : null
+      return { mode: 'own', live, video, revision: s.revision + 1 }
     }
     case 'follow':
-      return s.mode === 'follow' ? s : { mode: 'follow', live: { ...initialLive, revision: s.live.revision + 1 }, revision: s.revision + 1 }
+      return s.mode === 'follow' ? s : { mode: 'follow', live: { ...initialLive, revision: s.live.revision + 1 }, video: null, revision: s.revision + 1 }
     case 'black':
       return s.mode === 'own' ? { ...s, live: reduceLive(s.live, { type: 'black' }), revision: s.revision + 1 } : s
+    case 'video': {
+      if (s.mode !== 'own' || !v) return s
+      const pos = streamVideoPos(v, now)
+      const atEnd = !v.loop && v.durMs > 0 && pos >= v.durMs
+      let nv: StreamVideo
+      if (c.op === 'play') nv = v.playing && !atEnd ? v : atEnd ? { ...v, playing: true, positionMs: 0, at: now, seekToken: v.seekToken + 1 } : { ...v, playing: true, positionMs: pos, at: now }
+      else if (c.op === 'pause') nv = v.playing ? { ...v, playing: false, positionMs: pos, at: now } : v
+      else if (c.op === 'restart') nv = { ...v, playing: true, positionMs: 0, at: now, seekToken: v.seekToken + 1 }
+      else nv = { ...v, loop: !v.loop, positionMs: atEnd ? v.durMs : pos, at: now }
+      return nv === v ? s : { ...s, video: nv, revision: s.revision + 1 }
+    }
+    case 'videoLength': {
+      if (!v || v.assetId !== c.assetId || v.durMs > 0 || !(c.durMs > 0)) return s
+      return { ...s, video: { ...v, durMs: c.durMs }, revision: s.revision + 1 }
+    }
+    case 'videoEnded': {
+      if (!v || !v.playing || v.loop || v.durMs <= 0 || streamVideoPos(v, now) < v.durMs) return s
+      return { ...s, video: { ...v, playing: false, positionMs: v.durMs, at: now }, revision: s.revision + 1 }
+    }
   }
 }
 
 /** What the stream's page draws in place of the audience frame (null while following). */
-export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string }
+export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string; media: ReturnType<typeof streamVideoMedia> }
 
-export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) => string): StreamOwn | null {
+export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) => string, now = Date.now()): StreamOwn | null {
   if (s.mode !== 'own') return null
   const frame = computeView(s.live)
-  return { frame, revision: s.revision, cut: s.live.cut, label: s.live.current?.label ?? '', lyrics: lyricsOf(frame) }
+  return { frame, revision: s.revision, cut: s.live.cut, label: s.live.current?.label ?? '', lyrics: lyricsOf(frame), media: streamVideoMedia(s.video, now) }
 }
 
 /** One line for the operator: what the stream shows now. */
 export function streamProgramLabel(s: StreamProgramState): string {
   if (s.mode === 'follow') return 'Stream follows the audience screen'
   if (s.live.black) return 'Stream: black (its own content)'
+  if (s.video) return `Stream plays its own video: ${s.video.title.slice(0, 60)}`
   const l = s.live.current?.label || s.live.current?.text.split('\n')[0] || 'a slide'
   return `Stream shows its own content: ${l.slice(0, 60)}`
 }

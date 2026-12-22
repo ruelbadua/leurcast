@@ -51,14 +51,15 @@ describe('Round 142: the stream\'s own content', () => {
     const again = reduceStreamProgram(s, { type: 'send', slide: promo })
     expect(again.live.black).toBe(false) // a new own stretch starts fresh
   })
-  it('videos and web pages stay with the audience screen, with a reason', () => {
+  it('web pages stay with the audience screen, with a reason (videos play on the stream since round 143)', () => {
     expect(streamSlideProblem(promo)).toBeNull()
-    expect(streamSlideProblem(video)).toMatch(/video/i)
+    expect(streamSlideProblem(video)).toBeNull()
     expect(streamSlideProblem(web)).toMatch(/web page/i)
-    expect(reduceStreamProgram(initialStreamProgram, { type: 'send', slide: video })).toBe(initialStreamProgram)
+    expect(reduceStreamProgram(initialStreamProgram, { type: 'send', slide: web })).toBe(initialStreamProgram)
     const changes: string[] = []
     const e = new StreamProgramEngine((s) => changes.push(s.mode))
-    expect(() => e.dispatch({ type: 'send', slide: video })).toThrow(/audience screen/)
+    expect(() => e.dispatch({ type: 'send', slide: web })).toThrow(/audience screen/)
+    expect(() => e.dispatch({ type: 'send', slide: video })).toThrow(/not in the media library/) // no library: refused
     e.dispatch({ type: 'send', slide: promo })
     e.dispatch({ type: 'follow' })
     e.dispatch({ type: 'follow' }) // no change, no event

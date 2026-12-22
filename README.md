@@ -705,6 +705,23 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 143: videos on the stream alone, in step with their sound
+
+Asked after Round 142: play videos on the stream without the audience screen, as the next step of the separate streaming layout.
+
+- **What it does.** Pick a video (in the media library, or a video slide) so it shows in Preview, then **Send to stream**. It plays on the stream, the feed for OBS and vMix and the recording, with its sound. The audience screen goes on with whatever it shows, including its own video.
+- **The Stream strip** shows "Stream: own video" with the video's poster and name, a progress bar, the time, and **play / pause**, **from the start** and **loop**. The video ends on its own and holds its last picture; play starts it again. Another slide sent to the stream, **Follow audience** or End Live takes it off.
+- **How the sound stays in step.** Since Round 132, a video's sound on the stream is not the browser's. LeurCast decodes it from the file with ffmpeg and places it by one clock, and the stream page's picture follows the same clock. For the audience screen's video, that clock follows the audience window's playback. For the stream's own video, nothing else plays it, so the clock is kept in main: it starts at 0 when the video is sent and moves with play, pause, from the start and loop. The rest is the same code. The picture and the sound read one clock, so they cannot drift apart.
+- **Sound rules.** While the stream plays its own video, only that video's sound is on the stream: the audience screen's video is not heard there. Music and the microphone go on as before. Back on Follow audience, the audience video's sound returns.
+- **Length.** A video the library has not measured yet (just imported) gets its length from the file (ffmpeg), so it still ends on time and shows its progress.
+- **Web pages** are still refused on the stream alone (they are a picture of the audience window).
+- **Checked in the real app** with the audience window playing a blue clip with a 300 Hz tone, and the stream sent a black clip with a white flash and a 1 kHz beep together every 2 s. The feed for OBS was recorded and measured:
+  - The audience window stayed blue and kept playing its video throughout.
+  - The feed showed the stream's clip, with no trace of the audience's tone (300 Hz level 6 against 7,269 while following). The tone came back after Follow audience.
+  - **Sound against picture** (flash to beep) over three runs: the stream's own video measured +60 to +77 ms, then −40 to −14 ms, then −4 to +20 ms (median 17 ms). The same clip played the usual way, on the audience screen, through the same feed: −14 to +29 ms, then +6 to +37 ms (median 22 ms). LeurCast's own lip sync check on the stream said 36 and 38 ms for the stream's own video, 25 and 34 ms for the audience video. One frame is 33 ms. The two paths are the same within about one frame; the spread between runs comes from this test machine's software drawing.
+  - Pause held the place (17.0 s), play went on from it, the video ended by itself at 20.0 s, and from the start played it again.
+- Tests: 1,774 unit tests pass (6 new), 8 of 8 end-to-end tests.
+
 ## Round 142: what the stream shows on its own (Send to stream), stream-only graphics, and the OBS recording and log checked
 
 Reported: OBS streaming now works; please check the recording (MKV) and the log for stability, quality, A/V sync, dropped frames and performance, and fix what remains. Then build the separate Streaming Layout, carefully, without changing what works.

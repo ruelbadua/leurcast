@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Videos on the stream alone',
+    items: [
+      'Send to stream now plays videos too: the video plays on the stream, the feed for OBS and vMix and the recording, with its sound, while the audience screen goes on with the service (even with a video of its own).',
+      'The Stream strip shows the video with its progress, play / pause, from the start and loop. It ends by itself and holds its last picture; Follow audience or End Live takes it off.',
+      'Its sound is made by LeurCast on the same clock as its picture, as for the audience screen\'s video, so it stays in step (measured within one frame, the same as the usual way).'
+    ]
+  },
+  {
     title: 'Send to stream: the stream can show its own content, and stream-only logos',
     items: [
       'New Stream strip under the Live monitor: Send to stream puts the Preview slide (an announcement, a countdown, a promo picture, a motion loop) on the stream, the feed for OBS and vMix and the recording only, while the audience screen goes on with the service. Follow audience (or End Live) brings the stream back.',

@@ -36,6 +36,12 @@ The first two steps of the order below, kept behind the **Follow audience** defa
 - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
 - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
 
+## What Round 148 built
+
+- **Scenes choose layouts**: `StreamScene.layout` and `endLayout` (a saved layout's id, or 'off'; absent leaves the layout). `StreamProgramEngine` calls `useLayout` when a scene starts and when it ends for any reason but another scene taking over; the main process applies it with `applySavedLayout`, as the bar, phones and the Control API do.
+- **The bar's monitor** draws the layout with `StreamLayoutView` (renderer), the same geometry as the stream page: background, `programRect` box with the program scaled into it, layers.
+- **Feed smoothness** (not layout work, found while checking the feed): same-moment paints (`SAME_MS`) refresh the newest picture (`FrameClock.update`), and the lip sync comparison runs in slices (`runSliced`).
+
 ## What Round 147 built
 
 - **Saved layouts** (setting `streamLayouts`, `SavedStreamLayout` in `shared/streamLayout.ts`). The setting `streamLayout` stays the layout in use, so the stream page and `browserStreamLayout` are unchanged; it now carries the `id` and `name` of the saved layout it is a copy of. `applySavedLayout(current, saved, id | null)` is the one switch used by the stream bar, the phone (`{type:'streamLayout', id}`), the Control API (`stream-layout/<id>`, `stream-layout/off`) and Companion 1.5.0; `activeLayoutId` says which saved layout is on the stream. `migrateLayouts` turns a Round 146 layout into "Layout 1" once at start (`migrated.r147Layouts`). A change to either setting pushes the stream page at once.
@@ -94,6 +100,7 @@ Every output, the Audience Screen included, draws from the **same live state**. 
 4. ~~Phone Remote and Companion actions.~~ Done in Round 144 (phone card, Stream only in Slides, Control API `stream-content/*` and `stream-send/<id>`, Companion 1.3.0).
 5. ~~Pre-service mode.~~ Done in Round 145 (see below).
 6. ~~A stream layout document with a background layer, and countdown designs on the stream.~~ Done in Round 146.
-7. ~~Several saved layouts, switched from the phone and Companion too; the camera behind the countdown on the stream.~~ Done in Round 147. Next: a layout chosen by a pre-service scene step, or at the countdown's end.
+7. ~~Several saved layouts, switched from the phone and Companion too; the camera behind the countdown on the stream.~~ Done in Round 147.
+8. ~~A layout chosen by a pre-service scene (while it plays, and when it ends); the layout in the bar's monitor.~~ Done in Round 148. Next: a layout per scene step, if wanted.
 
 Each step ships on its own, behind the Follow Audience default.

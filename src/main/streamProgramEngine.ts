@@ -1,6 +1,6 @@
 import { initialStreamProgram, reduceStreamProgram, slideVideo, streamSlideProblem, streamVideoEndsIn, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
 import { isSlide } from '@shared/validate'
-import { sceneSteps, type SceneInfo, type SceneResolver, type SceneStep, type StreamScene } from '@shared/streamScenes'
+import { sceneLayoutTarget, sceneSteps, type SceneInfo, type SceneResolver, type SceneStep, type StreamScene } from '@shared/streamScenes'
 
 /** Round 142: checks a command from the operator window (anything else is refused). */
 export function parseStreamProgramCommand(x: unknown): StreamProgramCommand | null {
@@ -29,6 +29,8 @@ export interface StreamProgramDeps {
   /** Round 145: start the countdown screen's countdown if it has not been started (a scene that shows it). */
   startCountdown?(): void
   log?(level: 'info' | 'warn', msg: string): void
+  /** Round 148: put a saved stream layout on the stream (null: no layout), for a scene that names one. */
+  useLayout?(id: string | null, why: string): void
 }
 
 /** If a video's length is still unknown this long after it started, the scene moves on (it cannot tell when the video ends). */
@@ -96,24 +98,32 @@ export class StreamProgramEngine {
     const r = this.d.resolver
     const { steps, skipped } = r ? sceneSteps(scene, r) : { steps: [], skipped: [] }
     if (steps.length === 0) throw new Error(skipped.length ? `Nothing in "${scene.name}" can play on the stream: ${skipped.join('; ')}.` : `"${scene.name}" is empty. Add the countdown, a video or slides to it first.`)
-    this.stopScene('replaced')
+    this.stopScene('scene')
     if (steps.some((s) => s.kind === 'countdown')) this.d.startCountdown?.()
     const note = skipped.length ? `Left out: ${skipped.join('; ')}.` : ''
     this.run = { scene, steps, i: -1, started: false, lastLeft: null, failures: 0, note }
     this.d.log?.('info', `The stream plays the scene "${scene.name}" (${steps.length} step${steps.length === 1 ? '' : 's'}${scene.followAtZero ? ', following the audience screen when the countdown reaches zero' : ''})${note ? '. ' + note : ''}`)
+    const lay = sceneLayoutTarget(scene.layout)
+    if (lay !== undefined) this.layout(lay, `the scene "${scene.name}" started`)
     if (scene.followAtZero) { this.zeroTimer = setInterval(() => this.checkZero(), 250); this.zeroTimer.unref?.() }
     this.next()
     return this.state
   }
 
   /** Ends the running scene. The stream keeps what it shows now, unless `why` is 'follow' (the caller follows the audience). */
-  stopScene(why: 'stopped' | 'replaced' | 'follow' | 'zero'): void {
+  stopScene(why: 'stopped' | 'replaced' | 'follow' | 'zero' | 'scene'): void {
     if (this.stepTimer) { clearTimeout(this.stepTimer); this.stepTimer = null }
     if (this.zeroTimer) { clearInterval(this.zeroTimer); this.zeroTimer = null }
     const r = this.run
     this.run = null
-    if (r) this.d.log?.('info', `The scene "${r.scene.name}" ${why === 'zero' ? 'ended: the countdown reached zero, so the stream follows the audience screen' : why === 'stopped' ? 'was stopped (the stream keeps what it shows)' : why === 'follow' ? 'ended: the stream follows the audience screen' : 'ended: other content was sent to the stream'}`)
+    if (r && why !== 'scene') this.d.log?.('info', `The scene "${r.scene.name}" ${why === 'zero' ? 'ended: the countdown reached zero, so the stream follows the audience screen' : why === 'stopped' ? 'was stopped (the stream keeps what it shows)' : why === 'follow' ? 'ended: the stream follows the audience screen' : 'ended: other content was sent to the stream'}`)
     if (this.state.scene) this.apply({ type: 'sceneInfo', scene: null })
+    // Round 148: the layout for after the scene (not when another scene takes over: that one sets its own).
+    const end = r && why !== 'scene' ? sceneLayoutTarget(r.scene.endLayout) : undefined
+    if (r && end !== undefined) this.layout(end, `the scene "${r.scene.name}" ended`)
+  }
+  private layout(id: string | null, why: string): void {
+    try { this.d.useLayout?.(id, why) } catch (e) { this.d.log?.('warn', `The stream layout could not be changed (${why}): ${e instanceof Error ? e.message : String(e)}`) }
   }
 
   /** The scene's next step (round again after the last). */

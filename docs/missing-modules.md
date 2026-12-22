@@ -129,16 +129,22 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 148**
+219. ~~Video on the OBS/vMix feed and the stream stuttering (0, 2, 0, 2 pictures)~~: a second paint of the same moment no longer counts as a new picture. Measured on the feed.
+220. ~~The OBS/vMix feed stopping 0.8 s every 20 s while a video plays~~: the lip sync check's comparison runs in slices. Measured on the feed.
+221. ~~A layout chosen by a pre-service scene~~ (item 218): while it plays and when it ends. Not at a step inside a scene (one layout per scene). **Open** if needed.
+222. ~~The bar monitor does not show the layout~~ (item 215): it does, also while following the audience screen (the slide still there).
+
 **Round 147**
 216. ~~Several saved stream layouts~~ (item 214): named layouts, switched from the stream bar, the phone remote, the Control API and Companion 1.5.0. Checked on the feed.
 217. ~~The camera behind the countdown on the stream~~ (items 210 and 212): opened by the stream page with the stream camera's own code; checked on the feed with a test camera. **Open**: not tried with a real USB camera that only one program may open at a time (Windows); the stream then shows the countdown's colour.
-218. A layout cannot switch by itself (for example with a pre-service scene or at the end of the countdown). **Open.**
+218. ~~A layout cannot switch by itself~~: a pre-service scene sets one while it plays and another when it ends (Round 148).
 
 **Round 146**
 212. ~~Countdown designs on the stream page~~ (item 210): built-in, premium, live and your own designs, drawn by the app's own countdown code in a frame. A camera behind the countdown: ~~not drawn on the stream~~ drawn since Round 147.
 213. ~~A stream background layer and a stream layout document~~ (item 202): background, the program in a box, logo and words layers; on the stream page only. Checked on the feed.
 214. ~~The stream layout is one layout.~~ Several saved layouts, switched from anywhere, in Round 147.
-215. A layout's background and layers are not shown in the stream bar's monitor (it shows the program only); the editor shows them. **Open.**
+215. ~~A layout's background and layers are not shown in the stream bar's monitor~~: shown since Round 148.
 
 **Round 145**
 208. ~~The countdown screen never reached the stream (the stream page, the OBS audience page and the recording drew only the slide under it).~~ Drawn there now in its plain look; checked on the feed.

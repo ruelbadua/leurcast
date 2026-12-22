@@ -11,6 +11,7 @@ import { mediaUrl, OutputView, Stage } from '../components/OutputView'
 import { useNow } from '../components/OverlayLayer'
 import { useOperator } from './store'
 import { usePreviewSlide } from './Monitors'
+import { StreamLayoutView } from './StreamLayoutView'
 import { toast } from './Toasts'
 
 const useStreamProgram = create<{ s: StreamProgramState }>(() => ({ s: initialStreamProgram }))
@@ -103,6 +104,7 @@ export function StreamProgramBar() {
   const settings = useOperator((x) => x.settings)
   const { outputWidth: w, outputHeight: h } = settings
   const own = s.mode === 'own'
+  const live = useOperator((x) => x.live)
   const problem = preview ? streamSlideProblem(preview) : null
   const [layoutOpen, setLayoutOpen] = useState(false)
   const layoutOn = !!settings.streamLayout?.enabled
@@ -115,6 +117,22 @@ export function StreamProgramBar() {
     if (v instanceof Error) { toast(v.message, 'warn'); return }
     void saveSetting('streamLayout', v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'warn'))
   }
+  const ownView = (
+    <OutputView frame={computeView(s.live)} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={s.live.cut} creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={settings.livePreviews === false} playMedia={settings.livePreviews !== false} motion={settings.livePreviews !== false}
+              foreground={s.countdown && !s.live.black ? (
+                // Round 145: the stream's own countdown screen (the stream page draws it; here, its name and time).
+                <div style={{ position: 'absolute', inset: 0, background: settings.countdown.bgColor, display: 'grid', placeItems: 'center', color: settings.countdown.color, fontSize: 90, fontWeight: 700, textAlign: 'center' }}>
+                  <div>Countdown screen<div style={{ fontSize: 48, fontWeight: 400, opacity: 0.8 }}>{settings.countdown.caption}</div></div>
+                </div>
+              ) : s.video && !s.live.black ? (
+                // The operator window never decodes the stream's video (the stream page plays it): its poster and name instead.
+                <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'grid', placeItems: 'center' }}>
+                  <img src={mediaUrl('thumb', s.video.assetId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+                  <div style={{ position: 'absolute', left: 40, bottom: 32, color: '#fff', fontSize: 52, textShadow: '0 2px 8px #000' }}>Video on the stream: {s.video.title}</div>
+                </div>
+              ) : undefined} />
+  )
+  const followView = <OutputView frame={computeView(live)} w={w} h={h} fadeMs={0} mode="cut" cut creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still playMedia={false} motion={false} />
   return (
     <div className={`flex flex-col gap-2 rounded-lg border p-2 ${own ? 'border-warn/70 bg-warn/5' : 'border-line'}`} data-stream-program={s.mode}>
       <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${own ? 'text-warn' : 'text-muted'}`} title={streamProgramLabel(s)}>
@@ -133,22 +151,14 @@ export function StreamProgramBar() {
         )}
       </div>
       {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
-      {own && (
-        <div className="overflow-hidden rounded-sm border border-warn/60" aria-label="What the stream shows">
+      {/* Round 148: with a layout on, the monitor shows the stream's whole picture (background, the program in its box, layers),
+          also while the stream follows the audience screen (its slide then shows still here: the Live monitor plays it). */}
+      {(own || layoutOn) && (
+        <div className={`overflow-hidden rounded-sm border ${own ? 'border-warn/60' : 'border-line'}`} aria-label="What the stream shows" data-stream-monitor={layoutOn ? 'layout' : 'program'}>
           <Stage w={w} h={h}>
-            <OutputView frame={computeView(s.live)} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={s.live.cut} creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={settings.livePreviews === false} playMedia={settings.livePreviews !== false} motion={settings.livePreviews !== false}
-              foreground={s.countdown && !s.live.black ? (
-                // Round 145: the stream's own countdown screen (the stream page draws it; here, its name and time).
-                <div style={{ position: 'absolute', inset: 0, background: settings.countdown.bgColor, display: 'grid', placeItems: 'center', color: settings.countdown.color, fontSize: 90, fontWeight: 700, textAlign: 'center' }}>
-                  <div>Countdown screen<div style={{ fontSize: 48, fontWeight: 400, opacity: 0.8 }}>{settings.countdown.caption}</div></div>
-                </div>
-              ) : s.video && !s.live.black ? (
-                // The operator window never decodes the stream's video (the stream page plays it): its poster and name instead.
-                <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'grid', placeItems: 'center' }}>
-                  <img src={mediaUrl('thumb', s.video.assetId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-                  <div style={{ position: 'absolute', left: 40, bottom: 32, color: '#fff', fontSize: 52, textShadow: '0 2px 8px #000' }}>Video on the stream: {s.video.title}</div>
-                </div>
-              ) : undefined} />
+            {layoutOn && settings.streamLayout
+              ? <StreamLayoutView layout={settings.streamLayout} w={w} h={h} church={settings.churchName ?? ''}>{own ? ownView : followView}</StreamLayoutView>
+              : ownView}
           </Stage>
         </div>
       )}

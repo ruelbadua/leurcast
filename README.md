@@ -705,6 +705,22 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 148: the OBS/vMix feed smooth with videos, layouts in pre-service scenes, and the layout in the stream bar's monitor
+
+Asked after Round 147: "check the OBS feed link why it is hanging or laggy when I play any video and camera to Stream follows audience. The start Layouts in scenes + Bar monitor shows layout."
+
+**The feed for OBS and vMix: two causes found and fixed.** Measured here the way OBS reads it: one connection to the feed link, the bytes timed every 100 ms and the pictures decoded with ffmpeg, the stream following the audience screen, with a 1080p 30 fps test video whose every picture carries its own number as a bar code, then the video with the camera in a corner, then the camera alone (Chromium's test camera).
+
+- **Lag (the video stuttering).** The video kept its speed (1.00x) but moved unevenly: in a 5 s stretch up to 33 of the 150 frames repeated the picture before and 33 jumped two pictures (0, 2, 0, 2: the look of 15-20 fps), in waves. A log of every picture the stream page painted showed why. The page was fine: every picture of the video was painted, none missed. But Chromium paints each video picture twice, 2-5 ms apart. The second copy was held back 20 ms by the capture's paint limiter and then reached the stream's clock as a picture of its own. The clock keeps one unsent picture so none is lost (Round 127), and this copy pushed out the real next picture, so that one was lost and the copy went out instead. **Now** a paint within 8 ms of the one before counts as the same moment and only refreshes that picture. Measured again: 146-149 of 150 frames step exactly one picture, the rest at most 3 repeats or 1 jump in a 5 s stretch, with the camera too.
+- **Hanging (the feed stopping).** Every 20 s while a video with sound played, the feed sent nothing for 0.8 s (OBS sees that as the source freezing), at the moment LeurCast's lip sync check (Round 135) compared the stream with the video file. The comparison ran on LeurCast's main thread, which also hands the feed to OBS: about 1 s of work in one block here (13 sound comparisons of about 80 ms, plus the pictures), longer on a slower PC. **Now** the comparison runs in slices of at most 6 ms, giving way to the feed between them. Measured again: no gap at all, also while the check ran. The check's results are the same (tested).
+- Not measured on your PC: the 2-5 ms double paint was seen on Linux here; on Windows the 8 ms window covers the same, and a paint 8 ms or more after the one before still counts as new, as before. With a real camera and your video, the log line "Stream drawing, last 5 s" shows how it goes there.
+
+**Layouts in pre-service scenes.** In *Pre-service scenes*, each scene now has **Stream layout while it plays** and **When it ends** (Leave as it is, No layout, or a saved layout). The first is used when the scene starts. The second is used when it ends: stopped, other content sent to the stream, Follow audience, or the countdown at zero. Starting another scene uses that scene's own layout instead. A layout deleted since is written to the log and the scene plays on. Phones, the Control API and Companion start scenes as before, so their scenes change the layout too. Checked in the real app: a scene with "Before service" while it plays and "Sermon" when it ends; the feed showed the countdown in the red "Before service" layout; at zero the stream followed the audience screen in "Sermon"; stopped by hand, the same.
+
+**The stream bar's monitor shows the layout.** With a layout on, the monitor under the stream bar shows the stream's whole picture: the background, the program in its box, the logo and words. It also shows while the stream follows the audience screen; the slide is shown still there, because the Live monitor plays it. Checked on screen during a scene and after it (pictures above).
+
+- Tests: 1,829 unit tests pass (13 new), 8 of 8 end-to-end tests.
+
 ## Round 147: saved stream layouts, and the camera behind the countdown on the stream
 
 Asked after Round 146: "Several saved layouts + Camera behind countdown".

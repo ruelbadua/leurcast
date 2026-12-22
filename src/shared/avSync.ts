@@ -46,15 +46,35 @@ function decimate(a: Float32Array, k: number): Float32Array {
   for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < k; j++) s += a[i * k + j]; o[i] = s / k }
   return o
 }
-function bestLag(ref: Float32Array, seg: Float32Array, from: number, to: number): { lag: number; score: number } {
+/**
+ * Round 148: the long searches are written as steps (generators) that pause every so often. runSteps runs them straight through;
+ * runSliced (main process) gives way to other work every few milliseconds, so a lip sync check never holds up the program feed for
+ * OBS and vMix (a check took about 1 s of LeurCast's main thread at once here, and the feed stopped for 0.8 s every 20 s).
+ */
+export type Steps<T> = Generator<void, T, void>
+export function runSteps<T>(g: Steps<T>): T { for (;;) { const r = g.next(); if (r.done) return r.value } }
+export async function runSliced<T>(g: Steps<T>, sliceMs = 6, pause: () => Promise<void> = () => new Promise((r) => setTimeout(r, 0)), now: () => number = () => performance.now()): Promise<T> {
+  let t = now()
+  for (;;) {
+    const r = g.next()
+    if (r.done) return r.value
+    if (now() - t >= sliceMs) { await pause(); t = now() }
+  }
+}
+/** Work between two pauses of a search: about this many multiplications. */
+const STEP_WORK = 400_000
+function* bestLagSteps(ref: Float32Array, seg: Float32Array, from: number, to: number): Steps<{ lag: number; score: number }> {
   let se = 0; for (let i = 0; i < seg.length; i++) se += seg[i] * seg[i]
   let best = -2, at = -1
   if (se <= 0) return { lag: -1, score: 0 }
+  const every = Math.max(1, Math.floor(STEP_WORK / Math.max(1, seg.length)))
+  let n = 0
   for (let l = Math.max(0, from); l <= Math.min(to, ref.length - seg.length); l++) {
     let d = 0, re = 0
     for (let i = 0; i < seg.length; i++) { const r = ref[l + i]; d += r * seg[i]; re += r * r }
     const c = re > 0 ? d / Math.sqrt(re * se) : 0
     if (c > best) { best = c; at = l }
+    if (++n % every === 0) yield
   }
   return { lag: at, score: best }
 }
@@ -65,12 +85,15 @@ function bestLag(ref: Float32Array, seg: Float32Array, from: number, to: number)
  * it). First coarsely at 1 kHz, then exactly at 8 kHz.
  */
 export function findInFile(ref: Float32Array, refStartSec: number, seg: Float32Array): { mediaSec: number; score: number } | null {
+  return runSteps(findInFileSteps(ref, refStartSec, seg))
+}
+export function* findInFileSteps(ref: Float32Array, refStartSec: number, seg: Float32Array): Steps<{ mediaSec: number; score: number } | null> {
   if (seg.length < SYNC_RATE || ref.length < seg.length) return null
   let energy = 0; for (let i = 0; i < seg.length; i++) energy += seg[i] * seg[i]
   if (Math.sqrt(energy / seg.length) < 0.003) return null // silence: nothing to match
-  const c = bestLag(decimate(ref, 8), decimate(seg, 8), 0, Math.floor(ref.length / 8))
+  const c = yield* bestLagSteps(decimate(ref, 8), decimate(seg, 8), 0, Math.floor(ref.length / 8))
   if (c.lag < 0) return null
-  const f = bestLag(ref, seg, c.lag * 8 - 16, c.lag * 8 + 16)
+  const f = yield* bestLagSteps(ref, seg, c.lag * 8 - 16, c.lag * 8 + 16)
   if (f.lag < 0) return null
   return { mediaSec: refStartSec + f.lag / SYNC_RATE, score: f.score }
 }

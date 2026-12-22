@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Smoother feed for OBS and vMix, and layouts in scenes',
+    items: [
+      'Videos on the stream and the feed for OBS and vMix no longer stutter, and the feed no longer stops for a moment every 20 seconds while a video plays.',
+      'A pre-service scene can use a stream layout while it plays and another when it ends.',
+      'The stream bar\'s monitor shows the layout: background, the program in its box, logo and words.'
+    ]
+  },
+  {
     title: 'Saved stream layouts and the countdown camera on the stream',
     items: [
       'Keep several stream layouts by name and switch between them from the stream bar, the phone remote, the Control API or Companion 1.5.0.',

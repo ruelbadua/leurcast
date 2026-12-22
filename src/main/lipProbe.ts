@@ -5,7 +5,8 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { constants as osConstants, setPriority } from 'node:os'
-import { PROBE_H, PROBE_W, SYNC_RATE, measureLead, showinfoTimes } from '@shared/lipProbe'
+import { PROBE_H, PROBE_W, SYNC_RATE, measureLeadSteps, showinfoTimes } from '@shared/lipProbe'
+import { runSliced } from '@shared/avSync'
 
 export type ProbeSpawn = (cmd: string, args: string[]) => ChildProcess
 const defaultSpawn: ProbeSpawn = (c, a) => spawn(c, a, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -87,11 +88,12 @@ export class LipProbe {
       const outPts = showinfoTimes(ov.err), refPts = showinfoTimes(rv.err)
       const oaT = showinfoTimes(oa.err), raT = showinfoTimes(ra.err)
       if (!outPts.length || !refPts.length || !oaT.length || !raT.length) return { fail: 'ffmpeg gave no timing for the decoded stream or file' }
-      return measureLead({
+      // Round 148: in slices of a few ms, so the program feed for OBS and vMix (sent from this same thread) never waits for it.
+      return await runSliced(measureLeadSteps({
         outGray: new Uint8Array(ov.out.buffer, ov.out.byteOffset, ov.out.length), outPts,
         refGray: new Uint8Array(rv.out.buffer, rv.out.byteOffset, rv.out.length), refPts,
         outSound: floats(oa.out), outSoundStart: oaT[0], ...fileSound(floats(ra.out), raT[0], fromSec)
-      })
+      }), 6, () => new Promise((r) => setImmediate(r)))
     } catch (e) {
       return { fail: (e as Error).message }
     } finally { this.busy = false }

@@ -630,6 +630,16 @@ export class FrameClock implements Pacer {
     this.latest = { src: frame, id: this.nextId++, at: this.now() }
   }
   /**
+   * Round 148: a newer paint of the same moment as the newest picture (Chromium paints a video picture twice, a few ms apart): it
+   * takes that picture's place, keeping its number, so it is neither a new picture (which would push the kept one out, see keepOne)
+   * nor lost (a picture already sent repeats with it).
+   */
+  update(frame: FrameSource): void {
+    const l = this.latest
+    if (!l) { this.push(frame); return }
+    l.src = frame
+  }
+  /**
    * Round 127: the page's paints and this clock are two clocks of the same rate that are not in step. Whenever two paints land
    * between two ticks, the first was replaced before its turn (a video frame missing from the stream) and the tick after had
    * nothing new (the frame before repeated). On Windows, whose timers fire in steps of about 16 ms, that happened 7 to 24 times

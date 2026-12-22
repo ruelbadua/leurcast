@@ -9,7 +9,7 @@ import { cleanClock, clockScript } from '@shared/videoClock'
  * Draws the output page in a hidden window and hands every painted frame (raw BGRA) to the encoder.
  * The page is the same one OBS and vMix use, so the stream always matches what those would show.
  */
-export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void, onLazyFrame?: (bytes: () => Uint8Array) => void, onStatus?: (text: string) => void): CaptureHandle {
+export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void, onLazyFrame?: (bytes: () => Uint8Array, same?: boolean) => void, onStatus?: (text: string) => void): CaptureHandle {
   // Round 93: the hidden window is laid out at exactly width x height and paints at a scale of 1, whatever the display's scale.
   // Earlier Electron painted offscreen windows at the display's scale, so the window was made smaller by it (round 3x); Electron
   // now paints them at 1 (offscreen.deviceScaleFactor), so at 125% or 150% (most Windows laptops) the page was laid out at
@@ -45,8 +45,8 @@ export function startOffscreenCapture(url: string, width: number, height: number
   let lastAt = 0
   let pending: Electron.NativeImage | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
-  const deliver = (image: Electron.NativeImage) => {
-    lastAt = Date.now()
+  const deliver = (image: Electron.NativeImage, same = false) => {
+    if (!same) lastAt = Date.now()
     // A high-density display can paint more pixels than asked for; the encoder needs exactly width x height.
     const s = image.getSize()
     // Rounding at an uneven scale leaves a pixel or two over (1281 for 1280 at 150%): those are cut off, which is a plain copy.
@@ -59,10 +59,25 @@ export function startOffscreenCapture(url: string, width: number, height: number
     }
     // Round 93: the stream's video clock turns the picture into bytes only when it really sends it (about 43 paints a second
     // were measured for 30 sent: every one was copied out before).
-    if (onLazyFrame) onLazyFrame(bytes)
+    if (onLazyFrame) onLazyFrame(bytes, same)
     else onFrame(bytes())
   }
+  // Round 148: Chromium paints each video picture twice, 2-5 ms apart (measured here with a video whose every picture carries its
+  // number: 2 paints for each of 299 pictures). The second one used to wait out the slot above and reach the stream's clock 20 ms
+  // later as a picture of its own; the clock's kept picture (FrameClock.keepOne) then gave way to it, so the next real picture was
+  // lost and this copy went out instead: the video on the OBS/vMix feed and the stream stepped 0, 2, 0, 2 pictures in waves (up
+  // to 2 in 5 frames). A paint within SAME_MS of the one before is the same moment: it only refreshes the picture just handed over.
+  const SAME_MS = 8
+  let lastPaint = -1e9
   wc.on('paint', (_e, _dirty, image) => {
+    const t = performance.now()
+    const same = t - lastPaint < SAME_MS
+    lastPaint = t
+    if (same && onLazyFrame) {
+      if (timer) { pending = image; return } // the waiting paint is this moment's: the newer copy waits instead
+      deliver(image, true)
+      return
+    }
     const wait = slot - (Date.now() - lastAt)
     if (wait <= 1 && !timer) { deliver(image); return }
     pending = image

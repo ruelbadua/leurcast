@@ -20,6 +20,21 @@ export interface StreamScene {
   items: StreamSceneItem[]
   /** When the countdown screen's countdown reaches zero, stop the scene and let the stream follow the audience screen. */
   followAtZero: boolean
+  /**
+   * Round 148: the saved stream layout (shared/streamLayout.ts) the stream uses while the scene plays, 'off' for none; absent: the
+   * layout is left as it is.
+   */
+  layout?: string
+  /** Round 148: the stream layout to use when the scene ends (stopped, other content sent, or the countdown at zero), or 'off'. */
+  endLayout?: string
+}
+
+/** Round 148: a scene's layout choice: a saved layout's id, or 'off'. */
+export const SCENE_LAYOUT_OFF = 'off'
+const layoutRef = (x: unknown): boolean => x === undefined || (typeof x === 'string' && /^[a-z0-9-]{1,40}$/i.test(x))
+/** What a scene's layout choice does: undefined (leave the layout), null (no layout), or a saved layout's id. */
+export function sceneLayoutTarget(v: string | undefined): string | null | undefined {
+  return v === undefined ? undefined : v === SCENE_LAYOUT_OFF ? null : v
 }
 
 export const MAX_STREAM_SCENES = 20
@@ -44,7 +59,8 @@ export function isStreamScene(x: unknown): x is StreamScene {
   if (typeof x !== 'object' || x === null) return false
   const o = x as Record<string, unknown>
   return typeof o.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(o.id) && text(o.name, 80) && o.name.trim().length > 0 &&
-    Array.isArray(o.items) && o.items.length <= MAX_SCENE_ITEMS && o.items.every(isStreamSceneItem) && typeof o.followAtZero === 'boolean'
+    Array.isArray(o.items) && o.items.length <= MAX_SCENE_ITEMS && o.items.every(isStreamSceneItem) && typeof o.followAtZero === 'boolean' &&
+    layoutRef(o.layout) && layoutRef(o.endLayout)
 }
 
 export function isStreamScenes(x: unknown): x is StreamScene[] {

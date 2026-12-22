@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, Clapperboard, Film, Layers, Plus, Timer, Trash2, X } from 'lucide-react'
-import { DEFAULT_SCENE_SECONDS, MAX_SCENE_ITEMS, MAX_STREAM_SCENES, newScene, SCENE_SECONDS, sceneItemLabel, type StreamScene, type StreamSceneItem } from '@shared/streamScenes'
+import { SCENE_LAYOUT_OFF, DEFAULT_SCENE_SECONDS, MAX_SCENE_ITEMS, MAX_STREAM_SCENES, newScene, SCENE_SECONDS, sceneItemLabel, type StreamScene, type StreamSceneItem } from '@shared/streamScenes'
 import type { MediaAsset, PresentationSummary } from '@shared/types'
 import { useOperator } from './store'
 import { toast } from './Toasts'
@@ -19,6 +19,7 @@ const clampSec = (n: number): number => Math.max(SCENE_SECONDS.min, Math.min(SCE
 export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; startId?: string | null }) {
   const saved = useOperator((x) => x.settings.streamScenes) ?? []
   const saveSetting = useOperator((x) => x.saveSetting)
+  const layouts = useOperator((x) => x.settings.streamLayouts) ?? []
   const [scenes, setScenes] = useState<StreamScene[]>(saved)
   const [sel, setSel] = useState<string | null>(startId ?? saved[0]?.id ?? null)
   const [videos, setVideos] = useState<MediaAsset[]>([])
@@ -68,6 +69,26 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
                 <input type="checkbox" checked={cur.followAtZero} onChange={(e) => change((s) => ({ ...s, followAtZero: e.target.checked }))} data-scene-follow-zero />
                 When the countdown reaches zero, stop the scene and let the stream follow the audience screen
               </label>
+              {/* Round 148: the stream layout while the scene plays, and after it */}
+              <div className="flex flex-wrap items-center gap-2 text-xs" data-scene-layouts>
+                {([['layout', 'Stream layout while it plays'], ['endLayout', 'When it ends']] as const).map(([k, label]) => {
+                  const v = cur[k]
+                  const gone = v !== undefined && v !== SCENE_LAYOUT_OFF && !layouts.some((l) => l.id === v)
+                  return (
+                    <label key={k} className="flex items-center gap-1.5">
+                      <span className="text-muted">{label}</span>
+                      <select className={field} data-scene-layout={k} aria-label={label} value={v ?? ''}
+                        onChange={(e) => { const x = e.target.value; change((s) => { const n = { ...s }; if (x) n[k] = x; else delete n[k]; return n }) }}>
+                        <option value="">Leave as it is</option>
+                        <option value={SCENE_LAYOUT_OFF}>No layout</option>
+                        {gone && <option value={v}>(a deleted layout)</option>}
+                        {layouts.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                      </select>
+                    </label>
+                  )
+                })}
+                {layouts.length === 0 && <span className="text-[11px] text-muted">Make layouts with the stream bar's Layout button.</span>}
+              </div>
               <ol className="flex flex-col gap-1.5" aria-label="What the scene plays, in turn">
                 {cur.items.length === 0 && <li className="rounded-md border border-dashed border-line p-3 text-center text-xs text-muted">Empty. Add the countdown, a video or slides below.</li>}
                 {cur.items.map((it, i) => (
@@ -103,7 +124,7 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
                 <button className={small} disabled={!v0 || cur.items.length >= MAX_SCENE_ITEMS} data-scene-add="video" title={v0 ? 'A video from the media library, played to its end' : 'There are no videos in the media library'} onClick={() => v0 && setItems((l) => [...l, { kind: 'video', assetId: v0.id, title: v0.name.slice(0, 200) }])}><Film size={14} aria-hidden /> Video</button>
                 <button className={small} disabled={!p0 || cur.items.length >= MAX_SCENE_ITEMS} data-scene-add="slides" title={p0 ? 'The slides of a presentation, a few seconds each (announcements)' : 'There are no presentations yet'} onClick={() => p0 && setItems((l) => [...l, { kind: 'slides', presentationId: p0.id, title: p0.title.slice(0, 200), seconds: DEFAULT_SCENE_SECONDS.slides }])}><Layers size={14} aria-hidden /> Slides</button>
               </div>
-              <p className="text-[11px] text-muted">Videos play with their sound on the stream. Web pages in slides are left out (they show on the stream only as the audience window shows them). A countdown that uses a design shows on the stream in its plain look.</p>
+              <p className="text-[11px] text-muted">Videos play with their sound on the stream. Web pages in slides are left out (they show on the stream only as the audience window shows them). A stream layout set here changes when the scene starts and when it ends (stopped, other content sent, or the countdown at zero); starting another scene uses that scene's layout.</p>
             </div>
           ) : <div className="flex flex-1 items-center justify-center text-xs text-muted">No scenes yet. Press New scene.</div>}
         </div>

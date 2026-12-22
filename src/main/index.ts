@@ -11,6 +11,7 @@ import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
 import { StreamProgramEngine } from './streamProgramEngine'
+import { applySavedLayout } from '@shared/streamLayout'
 import { parseDuration } from './shrinkMedia'
 import { streamProgramLabel, streamOwnOf, streamSlideProblem, streamVideoMedia } from '@shared/streamProgram'
 import { getPresentation } from './presentationRepo'
@@ -209,6 +210,13 @@ app.whenReady().then(async () => {
       if (cd.mode === 'duration' && runtimeOf(overlay.get(), def.id).status === 'stopped') overlay.dispatch({ type: 'timerStart', id: def.id })
     },
     log: (level, msg) => log(level, msg),
+    // Round 148: a scene's stream layout (while it plays, and after it); the stream page follows the setting at once.
+    useLayout: (id, why) => {
+      const v = applySavedLayout(settings.get('streamLayout'), settings.get('streamLayouts') ?? [], id)
+      if (v instanceof Error) throw new Error('that layout is not saved any more')
+      settings.set('streamLayout', v)
+      log('info', `Stream layout: ${v.enabled ? `"${v.name ?? 'Layout'}"` : 'off'} (${why})`)
+    },
     onChange: (s, before) => {
       windows.sendOperator('streamProgram:state', s)
       network?.pushOutput()

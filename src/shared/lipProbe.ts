@@ -11,7 +11,7 @@
  * The picture: small grey copies (64x36) of the stream's and the file's frames, compared by correlation; only frames of the file that
  * move, and that match one place clearly, count. The sound: findInFile (round 131).
  */
-import { SYNC_RATE, findInFile } from './avSync'
+import { SYNC_RATE, findInFileSteps, runSteps, type Steps } from './avSync'
 
 export const PROBE_W = 64
 export const PROBE_H = 36
@@ -52,8 +52,12 @@ export function showinfoTimes(stderr: string): number[] {
  * clearly in the stream. Null when too few were (a still picture, the video not on screen, or not filling enough of it).
  */
 export function pictureOffset(out: ProbeFrames, ref: ProbeFrames): { off: number; n: number; spread: number } | null {
+  return runSteps(pictureOffsetSteps(out, ref))
+}
+function* pictureOffsetSteps(out: ProbeFrames, ref: ProbeFrames): Steps<{ off: number; n: number; spread: number } | null> {
   const d: number[] = []
   for (let i = 2; i < ref.px.length - 2; i++) {
+    yield // Round 148: one frame of the file (about 0.5 ms) between pauses
     const r = ref.px[i]
     if (dot(r, ref.px[i - 2]) > 0.995 && dot(r, ref.px[i + 2]) > 0.995) continue // not moving: it would match anywhere
     let best = -2, bj = -1
@@ -83,9 +87,12 @@ export function pictureOffset(out: ProbeFrames, ref: ProbeFrames): { off: number
  * clearly in the file (a piece with the microphone or a limiter peak over it matches less well and is left out).
  */
 export function soundOffset(out: Float32Array, outStart: number, ref: Float32Array, refStart: number): { off: number; score: number } | null {
+  return runSteps(soundOffsetSteps(out, outStart, ref, refStart))
+}
+function* soundOffsetSteps(out: Float32Array, outStart: number, ref: Float32Array, refStart: number): Steps<{ off: number; score: number } | null> {
   const len = 2 * SYNC_RATE, d: number[] = [], sc: number[] = []
   for (let a = 0; a + len <= out.length; a += SYNC_RATE / 2) {
-    const r = findInFile(ref, refStart, out.subarray(a, a + len))
+    const r = yield* findInFileSteps(ref, refStart, out.subarray(a, a + len))
     if (r && r.score >= 0.6) { d.push(outStart + a / SYNC_RATE - r.mediaSec); sc.push(r.score) }
   }
   if (d.length < 2) return null
@@ -100,13 +107,17 @@ export function soundOffset(out: Float32Array, outStart: number, ref: Float32Arr
  * How far the stream's picture is ahead of its sound (seconds; negative: behind), from the decoded stream and the decoded file. Both
  * are on the stream's own timeline, so nothing LeurCast assumed about any part of the way enters it.
  */
-export function measureLead(o: {
+type LeadInput = {
   outGray: Uint8Array; outPts: number[]; refGray: Uint8Array; refPts: number[]
   outSound: Float32Array; outSoundStart: number; refSound: Float32Array; refSoundStart: number
-}): { lead: number; pictures: number; soundScore: number } | { fail: string } {
-  const pic = pictureOffset(probeFrames(o.outGray, o.outPts), probeFrames(o.refGray, o.refPts))
+}
+type Lead = { lead: number; pictures: number; soundScore: number } | { fail: string }
+export function measureLead(o: LeadInput): Lead { return runSteps(measureLeadSteps(o)) }
+/** Round 148: the same, as steps (see runSliced in avSync.ts): the main process runs it in slices of a few milliseconds. */
+export function* measureLeadSteps(o: LeadInput): Steps<Lead> {
+  const pic = yield* pictureOffsetSteps(probeFrames(o.outGray, o.outPts), probeFrames(o.refGray, o.refPts))
   if (!pic) return { fail: 'the picture could not be matched with the video file (a still picture, or the video not filling the screen)' }
-  const snd = soundOffset(o.outSound, o.outSoundStart, o.refSound, o.refSoundStart)
+  const snd = yield* soundOffsetSteps(o.outSound, o.outSoundStart, o.refSound, o.refSoundStart)
   if (!snd) return { fail: 'the sound could not be matched with the video file (too quiet, or too much other sound mixed in)' }
   return { lead: snd.off - pic.off, pictures: pic.n, soundScore: snd.score }
 }

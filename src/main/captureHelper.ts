@@ -93,7 +93,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
     let offsetTimer: ReturnType<typeof setInterval> | null = null
     const begin = (url: string): void => {
       if (capture) return
-      const onPicture = (f: Uint8Array | (() => Uint8Array)): void => {
+      const onPicture = (f: Uint8Array | (() => Uint8Array), same = false): void => {
+        if (same) { pacer.update(f); return } // Round 148: a second paint of the same moment (see streamCapture.ts)
         const t = performance.now()
         if (lastPaint) paintGapMs = Math.max(paintGapMs, t - lastPaint)
         lastPaint = t

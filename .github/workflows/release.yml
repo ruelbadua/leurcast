@@ -64,9 +64,10 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }} # RELEASES_TOKEN: a token that can write to the releases repository in electron-builder.yml
       - name: Keep the check reports
         if: always()
+        continue-on-error: true # Round 138: a full artifact storage must not fail a release that was published
         uses: actions/upload-artifact@v4
         with:
-          name: cuedeck-release-checks-${{ github.ref_name }}
+          name: leurcast-release-checks-${{ github.ref_name }}
           retention-days: 30
           if-no-files-found: ignore
           path: ${{ runner.temp }}/leurcast-check/*.json

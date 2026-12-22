@@ -63,17 +63,29 @@ jobs:
         run: |
           npm run license-maker:dist
           node scripts/verify-package.mjs "dist-licence-maker/win-unpacked/LeurCast Licence Maker.exe"
-      - name: Keep the installer and the reports
+      # Round 138: the installer (over 100 MB) was kept 14 days from every push and filled the account's artifact storage
+      # ("Artifact storage quota has been hit"). The small reports are kept 14 days, the installer 3 days, and a full storage
+      # no longer fails a check that passed.
+      - name: Keep the reports
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: cuedeck-windows-${{ github.sha }}
+          name: leurcast-windows-reports-${{ github.sha }}
           retention-days: 14
           if-no-files-found: ignore
           path: |
-            dist/LeurCast Setup *.exe
             ${{ runner.temp }}/leurcast-check/*.json
             ${{ runner.temp }}/leurcast-e2e/*.png
+      - name: Keep the installer (3 days)
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: leurcast-windows-${{ github.sha }}
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: ignore
+          path: dist/LeurCast Setup *.exe
 
   linux:
     # Round 54: the same tests on Linux, under a virtual screen; quicker feedback than the Windows job.
@@ -96,6 +108,7 @@ jobs:
           E2E_OUT: ${{ runner.temp }}/leurcast-e2e
       - name: Keep screenshots of failures
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: leurcast-e2e-linux-${{ github.sha }}

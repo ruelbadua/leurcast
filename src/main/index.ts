@@ -52,6 +52,7 @@ import { AppAudioFeed } from './appAudioFeed'
 import { RecordController, type StreamTap } from './recordController'
 import { SrtOutput, type SrtConfig } from './srtOutput'
 import { builtinDir, isBuiltinFileName } from './builtinFiles'
+import { countdownFrameFiles, type FrameFiles } from './countdownFrame'
 import { accessSync, constants, existsSync, mkdirSync, statfsSync } from 'node:fs'
 import { release, type as osType } from 'node:os'
 import { canResolve, portIsFree, runProcess } from './runProcess'
@@ -568,6 +569,12 @@ app.whenReady().then(async () => {
   app.on('render-process-gone', (_e, wc, d) => { if (d.reason !== 'clean-exit') log('warn', `A page renderer stopped (${d.reason}, exit code ${d.exitCode}) in ${wc.getURL().slice(0, 80)}`) })
   app.on('child-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') log('warn', `A LeurCast helper process stopped: ${d.type} ${d.reason} (exit code ${d.exitCode})`) })
 
+  // Round 146: worked out once (the build does not change while the app runs); null in a development run without a build.
+  let frames: FrameFiles | null | undefined
+  const frameFiles = (): FrameFiles | null => {
+    if (frames === undefined) { try { frames = countdownFrameFiles(join(__dirname, '../renderer')) } catch (e) { frames = null; log('warn', `Countdown frame files: ${String(e).slice(0, 200)}`) } if (!frames) log('info', 'Countdown designs on the stream: no built frame page (development run); the stream shows the plain look.') }
+    return frames
+  }
   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
   const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
   network = new NetworkManager({
@@ -579,6 +586,15 @@ app.whenReady().then(async () => {
     media,
     fonts: () => fonts.cached(),
     builtinMotionPath: (f) => { const p = join(builtinDir('motion'), f); return isBuiltinFileName(f) && existsSync(p) ? p : null },
+    // Round 146: the countdown frame and the built-in countdown designs it draws.
+    countdownFrame: () => frameFiles() !== null,
+    frameFile: (n) => frameFiles()?.get(n) ?? null,
+    countdownPath: (f) => {
+      const thumb = f.startsWith('thumbs/'), name = thumb ? f.slice(7) : f
+      if (!isBuiltinFileName(name)) return null
+      const p = thumb ? join(builtinDir('countdowns'), 'thumbs', name) : join(builtinDir('countdowns'), name)
+      return existsSync(p) ? p : null
+    },
     fontPath: (f) => (isFontFileName(f) && fonts.cached().some((x) => x.file === f) ? join(fonts.dir, f) : null),
     // Round 70: videos too, so the phone can play one on the screen.
     photos: () => (db.prepare(`SELECT id, display_name AS name, mime FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND (mime LIKE 'image/%' OR mime LIKE 'video/%') ORDER BY id DESC LIMIT 120`).all() as { id: number; name: string; mime: string }[])

@@ -48,6 +48,10 @@ export interface WebServerDeps {
   fontPath?(file: string): string | null
   /** Round 44: a built-in motion design file (svg-<name>.svg), for slides with one behind them. */
   builtinMotionPath?(file: string): string | null
+  /** Round 146: a built-in countdown design's file (resources/countdowns). */
+  countdownPath?(file: string): string | null
+  /** Round 146: the countdown frame's page and the assets it loads (null for anything else). */
+  frameFile?(name: string): { path: string; mime: string } | null
   /** Round 124: an own motion design's moving picture with its colours and speed (SVG text), null when it has none. */
   motionDesignSvg?(id: string): Promise<string | null>
   auth: RemoteAuth
@@ -311,10 +315,10 @@ export class WebServer {
    * `frames`: 'https' lets the stage page show a web page that is on air (https only, in a sandboxed frame); 'self' lets the phone
    * remote show its own live screen (this server's output page). `framed`: this page may be shown inside this server's own pages.
    */
-  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' = false, framed = false, extraScript = ''): void {
+  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' | 'https-self' = false, framed = false, extraScript = ''): void {
     res.writeHead(200, this.baseHeaders({
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'https-self' ? ' frame-src https: \'self\';' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
     }))
     res.end(body)
   }
@@ -660,7 +664,7 @@ export class WebServer {
       const nonce = randomBytes(16).toString('base64')
       // Round 123: the stream's sound tap (an audio worklet) is the one script allowed besides the page's own.
       const host = /^[\w.:[\]-]+$/.test(req.headers.host ?? '') ? req.headers.host : null
-      return this.html(res, nonce, outputPage(nonce), 'https', phone, host ? `http://${host}/output/sound-tap.js` : '')
+      return this.html(res, nonce, outputPage(nonce), 'https-self', phone, host ? `http://${host}/output/sound-tap.js` : '')
     }
     if (path === '/output/sound-tap.js' && method === 'GET') {
       res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' }))
@@ -750,6 +754,33 @@ export class WebServer {
       if (phoneToken !== null) this.phoneOut.set(res, phoneToken)
       req.on('close', () => { this.sse.delete(res); this.phoneOut.delete(res) })
       return
+    }
+    // Round 146: the countdown frame: LeurCast's own countdown drawing (designs of every kind) inside the stream page.
+    if (path === '/stream-countdown' && method === 'GET') {
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+      const f = this.deps.frameFile?.('stream-countdown.html')
+      if (!f) return this.fail(res, 404, 'Not found.')
+      res.writeHead(200, this.baseHeaders({
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+      }))
+      return void createReadStream(f.path).on('error', () => res.destroy()).pipe(res)
+    }
+    const am = /^\/assets\/([A-Za-z0-9_.-]{1,120})$/.exec(path)
+    if (am && method === 'GET') {
+      // Only the files the countdown frame loads (worked out from its page when the app starts); they hold no data of the church.
+      const f = this.deps.frameFile?.(am[1])
+      if (!f) return this.fail(res, 404, 'Not found.')
+      res.writeHead(200, { 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' })
+      return void createReadStream(f.path).on('error', () => res.destroy()).pipe(res)
+    }
+    const cm = /^\/countdown\/((?:thumbs\/)?[a-z0-9][a-z0-9-]{0,60}\.(?:svg|jpg))$/.exec(path)
+    if (cm && method === 'GET') {
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+      const p = this.deps.countdownPath?.(cm[1])
+      if (!p) return this.fail(res, 404, 'Not found.')
+      res.writeHead(200, { 'Content-Type': cm[1].endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
+      return void createReadStream(p).on('error', () => res.destroy()).pipe(res)
     }
     const bm = /^\/builtin-motion\/(svg-[a-z0-9-]{1,60}\.svg)$/.exec(path)
     if (bm && method === 'GET') {

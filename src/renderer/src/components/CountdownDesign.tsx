@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { countdownDesign, designFile, digitsFor, instantiateDesign, designIsScene, liveLook, parseDigitTag, type CountdownDesign, type DesignLook, type DigitPlace } from '@shared/countdownDesigns'
 import { setLiveCountdownQuality, startLiveCountdown, type LiveFrameState } from './liveCountdowns/engine'
 import * as scenes from './liveCountdowns/themes'
+import { mapMedia } from './mediaScheme'
 
 /**
  * Round 44: a built-in countdown design (shared/countdownDesigns). The template is fetched once per window, filled in for the
@@ -11,8 +12,8 @@ import * as scenes from './liveCountdowns/themes'
  */
 
 const cache = new Map<string, Promise<string>>()
-export const designThumbUrl = (id: string): string => `media://countdown/thumbs/${id}.jpg`
-export const designTemplateUrl = (file: string): string => `media://countdown/${file}.svg`
+export const designThumbUrl = (id: string): string => mapMedia(`media://countdown/thumbs/${id}.jpg`)
+export const designTemplateUrl = (file: string): string => mapMedia(`media://countdown/${file}.svg`)
 function loadTemplate(file: string): Promise<string> {
   let p = cache.get(file)
   if (!p) {

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { Cast, Clapperboard, EyeOff, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
+import { Cast, Clapperboard, EyeOff, LayoutTemplate, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
 import { StreamScenesDialog } from './StreamScenes'
+import { StreamLayoutDialog } from './StreamLayout'
 import { countdownFallback } from '@shared/streamCountdown'
 import { computeView } from '@shared/liveReducer'
 import { initialStreamProgram, streamProgramLabel, streamSlideProblem, streamVideoPos, type StreamProgramCommand, type StreamProgramState, type StreamVideo } from '@shared/streamProgram'
@@ -102,11 +103,19 @@ export function StreamProgramBar() {
   const { outputWidth: w, outputHeight: h } = settings
   const own = s.mode === 'own'
   const problem = preview ? streamSlideProblem(preview) : null
+  const [layoutOpen, setLayoutOpen] = useState(false)
+  const layoutOn = !!settings.streamLayout?.enabled
   return (
     <div className={`flex flex-col gap-2 rounded-lg border p-2 ${own ? 'border-warn/70 bg-warn/5' : 'border-line'}`} data-stream-program={s.mode}>
       <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${own ? 'text-warn' : 'text-muted'}`} title={streamProgramLabel(s)}>
-        <Cast size={13} aria-hidden /> <span className="truncate">{own ? (s.live.black ? 'Stream: black' : s.scene ? 'Stream: scene' : s.countdown ? 'Stream: countdown' : s.video ? 'Stream: own video' : 'Stream: own content') : 'Stream follows audience'}</span>
+        <Cast size={13} aria-hidden /> <span className="min-w-0 flex-1 truncate">{own ? (s.live.black ? 'Stream: black' : s.scene ? 'Stream: scene' : s.countdown ? 'Stream: countdown' : s.video ? 'Stream: own video' : 'Stream: own content') : 'Stream follows audience'}</span>
+        {/* Round 146: the stream layout (background, the program in a box, logo and words). */}
+        <button className={`flex h-6 items-center gap-1 rounded-md border px-1.5 text-[10px] font-semibold normal-case tracking-normal ${layoutOn ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-muted hover:border-muted'}`} data-edit-stream-layout aria-pressed={layoutOn}
+          title={layoutOn ? 'The stream uses its own layout (background, the program in a box, logo and words). Click to change it.' : 'Stream layout: a background, the program in a box, a logo and words, on the stream only'} onClick={() => setLayoutOpen(true)}>
+          <LayoutTemplate size={12} aria-hidden /> Layout{layoutOn ? ' on' : ''}
+        </button>
       </div>
+      {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
       {own && (
         <div className="overflow-hidden rounded-sm border border-warn/60" aria-label="What the stream shows">
           <Stage w={w} h={h}>
@@ -133,7 +142,7 @@ export function StreamProgramBar() {
           title={problem ?? (preview ? 'Show the Preview slide on the stream, the feed for OBS and vMix and the recording only. The audience screen does not change.' : 'Pick a slide first')}
           onClick={() => preview && void run({ type: 'send', slide: preview })}><Send size={14} aria-hidden /> <span className="truncate">Send to stream</span></button>
         <button className={`${btn(own && !!s.countdown)} !w-9 !flex-none`} data-stream-countdown aria-label="Countdown on the stream" aria-pressed={own && !!s.countdown}
-          title={`Show the countdown screen on the stream only (as set up in the Countdown window). The audience screen does not change.${countdownFallback(settings.countdown) ? ' ' + countdownFallback(settings.countdown) : ''}`}
+          title={`Show the countdown screen on the stream only (as set up in the Countdown window). The audience screen does not change.${countdownFallback(settings.countdown, true) ? ' ' + countdownFallback(settings.countdown, true) : ''}`}
           onClick={() => void run({ type: 'countdown' })}><Timer size={14} aria-hidden /></button>
         {own && <button className={`${btn(s.live.black)} !w-9 !flex-none`} aria-pressed={s.live.black} title="The stream's own content to black and back" onClick={() => void run({ type: 'black' })}><EyeOff size={14} aria-hidden /></button>}
         {own && <button className={btn()} data-follow-audience title="The stream shows what the audience screen shows again" onClick={() => void run({ type: 'follow' })}><Link2 size={14} aria-hidden /> <span className="truncate">Follow audience</span></button>}

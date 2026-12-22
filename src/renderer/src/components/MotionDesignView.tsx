@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { isLayerLoopId, motionLayers, effectLayers } from '@shared/motionLoops'
 import { designFilter, motionAssetId, retime, svgMotion, svgMotionThumbUrl, svgMotionUrl, swapColors, USER_ID, type MotionDesign } from '@shared/motionDesigns'
 import type { Settings } from '@shared/types'
+import { mapMedia } from './mediaScheme'
 
 /**
  * Round 44: draws ANY motion loop id: the layered loops, the built-in motion designs (animated SVG), loops imported into the media
@@ -175,9 +176,9 @@ function layerHtml(id: string, still: boolean, colors?: Record<string, string>, 
 function BaseLoop({ id, still, colors, speed = 100, look }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number; look?: LoopLook }) {
   const html = useMemo(() => (isLayerLoopId(id) ? layerHtml(id, still, colors, speed) : ''), [id, still, colors, speed])
   if (html) return <LookBox look={look}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} /></LookBox>
-  if (svgMotion(id)) return <PictureLoop url={svgMotionUrl(id)} stillUrl={svgMotionThumbUrl(id)} still={still} colors={colors} speed={speed} svg look={look} />
+  if (svgMotion(id)) return <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} />
   const asset = motionAssetId(id)
-  if (asset !== null) return <PictureLoop url={`media://asset/${asset}`} still={still} colors={colors} speed={speed} look={look} />
+  if (asset !== null) return <PictureLoop url={mapMedia(`media://asset/${asset}`)} still={still} colors={colors} speed={speed} look={look} />
   return null
 }
 

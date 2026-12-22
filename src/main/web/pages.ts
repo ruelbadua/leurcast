@@ -60,6 +60,12 @@ body.transparent{background:transparent}
 #props{position:absolute;inset:0;pointer-events:none}
 #cd{position:absolute;inset:0;overflow:hidden;display:none;pointer-events:none}
 #cd.on{display:block}
+#bgl{position:absolute;inset:0;overflow:hidden;display:none}
+#prog{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
+#prog.boxed{overflow:hidden;isolation:isolate}
+#lay{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#lay .ly{position:absolute;display:flex;align-items:center;box-sizing:border-box;overflow:hidden}
+#cdf{position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none;display:none}
 ${COUNTDOWN_CSS}
 .prop{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .prop .pt{font-weight:700;text-align:center;white-space:pre-wrap;text-shadow:0 3px 10px rgba(0,0,0,.7)}
@@ -744,9 +750,9 @@ function applyCamera(o){
   return !!(r&&r.lowerThird);
 }
 // Fonts the app added for imported presentations, loaded once each (FontFace needs no style tags, which the page's policy forbids).
-var fontSig='';
+var fontSig='',fontList=[];
 function loadFonts(list){
-  var sig=JSON.stringify(list||[]);if(sig===fontSig||!window.FontFace||!document.fonts)return;fontSig=sig;
+  var sig=JSON.stringify(list||[]);if(sig===fontSig||!window.FontFace||!document.fonts)return;fontSig=sig;fontList=list||[];
   (list||[]).forEach(function(f){
     if(!/^[a-z0-9-]{1,80}\\.(woff2|woff|ttf|otf)$/.test(f.file))return;
     try{var ff=new FontFace(f.family,'url(/fonts/'+f.file+'?'+cred+')',{weight:String(f.weight),style:f.style,unicodeRange:f.range||'U+0-10FFFF'});document.fonts.add(ff);ff.load().then(function(){lastSig='';if(lastO)render(lastO)}).catch(function(){})}catch(e){}
@@ -795,6 +801,8 @@ function render(o){
   drawProps(o.frame.black?[]:(o.props||[]).filter(function(p){return !p.target||p.target==='both'||p.target===(sp?'stream':'audience')})); // Black screen covers props here too
   // Round 145: the countdown screen, over the slide as on the projector (the stream's own one while it shows its own content).
   drawCountdown(o.frame.black||transparent?null:(o.countdown||null));
+  // Round 146: the stream layout (background, the program in a box, logo and words), on the stream page only.
+  drawLayout(sp?(o.streamLayout||null):null);
   msgs.textContent='';
   o.messages.forEach(function(m){
     var d=el('div','font-size:'+Math.round(SH()/16*m.fontScale/100)+'px;color:'+m.color+';background:rgba('+hex(m.background)+','+(m.opacity/100)+')',msgs);
@@ -802,11 +810,75 @@ function render(o){
     if(m.scroll){var s=el('span',null,d);s.className='tick';s.textContent=m.text}else d.textContent=m.text;
   });
 }
+// ---- Round 146: the stream layout (shared/streamLayout.ts). The program (slides, camera, web page, countdown) is drawn at full
+// size as always and the whole of it is scaled into its box, so nothing inside has to know; the background is under it and the
+// layers (a logo, words) over it. Props, messages and stream black stay over the whole canvas.
+var bglEl=document.getElementById('bgl'),progEl=document.getElementById('prog'),layEl=document.getElementById('lay'),laySig='',layTexts=[],layTicker=null;
+function layFill(t){
+  var d=new Date();
+  return t.replace(/\\{time\\}/gi,d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})).replace(/\\{date\\}/gi,d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'}));
+}
+function tickLayout(){for(var i=0;i<layTexts.length;i++){var x=layTexts[i],t=layFill(x.text);if(x.el.textContent!==t)x.el.textContent=t}}
+function drawLayout(L){
+  if(!progEl||!bglEl||!layEl)return;
+  var sig=L?JSON.stringify([L,W(),H()]):'';
+  if(sig===laySig)return;laySig=sig;
+  bglEl.textContent='';layEl.textContent='';layTexts=[];
+  if(layTicker){clearInterval(layTicker);layTicker=null}
+  if(!L){bglEl.style.display='none';progEl.className='';progEl.style.transform='';progEl.style.borderRadius='';progEl.style.boxShadow='';return}
+  var b=L.background,fill='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+  bglEl.style.display='block';
+  bglEl.style.background=b.kind==='gradient'?'linear-gradient('+b.angle+'deg,'+b.color+','+b.color2+')':b.color;
+  if(b.kind==='image'&&b.assetId){var im=el('img',fill,bglEl);im.src=mediaUrl(b.assetId)}
+  else if(b.kind==='video'&&b.assetId){var v=el('video',fill,bglEl);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.src=mediaUrl(b.assetId)}
+  else if(b.kind==='motion'&&b.motion){var M=el('div','position:absolute;inset:0;overflow:hidden',bglEl);motionInto(M,b.motion,b.design||null)}
+  if(b.kind!=='color'&&b.kind!=='gradient'&&b.dim>0)el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(b.dim/100)+')',bglEl);
+  var p=L.program,s=Math.max(0.2,Math.min(1,p.size/100));
+  if(s<1){
+    progEl.className='boxed';
+    progEl.style.transform='translate('+(p.x*W()/100)+'px,'+(p.y*H()/100)+'px) scale('+s+')';
+    progEl.style.borderRadius=(p.radius*H()/100)+'px';
+    var bw=p.border>0?Math.max(1,p.border*H()/1080/s):0,sh=[];
+    if(bw)sh.push('0 0 0 '+bw+'px '+p.borderColor);
+    if(p.shadow)sh.push('0 '+(H()*0.02/s)+'px '+(H()*0.05/s)+'px rgba(0,0,0,.55)');
+    progEl.style.boxShadow=sh.join(',');
+  }else{progEl.className='';progEl.style.transform='';progEl.style.borderRadius='';progEl.style.boxShadow=''}
+  L.layers.forEach(function(x){
+    var d=el('div','left:'+x.x+'%;top:'+x.y+'%;width:'+x.w+'%;height:'+x.h+'%;opacity:'+(x.opacity/100),layEl);d.className='ly';
+    if(x.kind==='image'){if(x.assetId){var i=el('img','width:100%;height:100%;object-fit:'+(x.fit==='cover'?'cover':'contain'),d);i.src=mediaUrl(x.assetId)}return}
+    d.style.justifyContent=x.align==='left'?'flex-start':x.align==='right'?'flex-end':'center';
+    var t=el('div','max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.15;text-align:'+x.align+';font-family:"'+String(x.font).replace(/["\\\\<>]/g,'')+'","Segoe UI",system-ui,sans-serif;font-size:'+(x.size*H()/100)+'px;color:'+x.color+';font-weight:'+(x.bold?700:400)+(x.shadow?';text-shadow:0 2px 10px rgba(0,0,0,.7)':'')+(x.plate?';background:'+x.plateColor+';padding:.15em .5em;border-radius:.2em':''),d);
+    layTexts.push({el:t,text:x.text});
+  });
+  tickLayout();
+  if(layTexts.some(function(x){return /\\{(time|date)\\}/i.test(x.text)}))layTicker=setInterval(tickLayout,1000);
+}
 // ---- Round 145: the countdown screen (shared/streamCountdown.ts): background, caption, the big time with its movement and ring.
 var cdEl=document.getElementById('cd'),cdSig='',cdData=null,cdAt=0,cdShown='',cdForm='',cdCap=null,cdHold=null,cdTime=null,cdArc=null,cdTicker=null;
 var CD_PER_SECOND=${JSON.stringify(PER_SECOND)};
+// Round 146: a countdown with a design (built-in, premium, live or your own) is drawn by LeurCast's own countdown code in a frame
+// (/stream-countdown), the same code as the projector's, so the stream shows the design. Until the frame has loaded, and on a phone's
+// small live screen, the plain look below is drawn instead.
+var cdFrame=null,cdFrameReady=false,cdFrameSig='',cdFrameMsg=null;
+function postFrame(){if(cdFrame&&cdFrameReady&&cdFrameMsg&&cdFrame.contentWindow)cdFrame.contentWindow.postMessage(cdFrameMsg,location.origin)}
+window.addEventListener('message',function(e){
+  if(!cdFrame||e.source!==cdFrame.contentWindow||e.origin!==location.origin||!e.data||e.data.type!=='ready')return;
+  cdFrameReady=true;postFrame();lastSig='';if(lastO)render(lastO);
+});
+function frameCountdown(c){
+  if(!c||!c.design||phone){
+    if(cdFrame&&cdFrameSig){cdFrameSig='';cdFrameMsg={type:'cd',d:null};postFrame();cdFrame.style.display='none'}
+    return false;
+  }
+  if(!cdFrame){cdFrame=document.createElement('iframe');cdFrame.id='cdf';cdFrame.title='Countdown';cdFrame.src='/stream-countdown?'+cred;cdEl.parentNode.insertBefore(cdFrame,cdEl.nextSibling)}
+  var d=c.design,sig=JSON.stringify([d.cd,d.custom,d.motionDesigns,d.timerId,d.rt,fontSig]);
+  if(sig!==cdFrameSig){cdFrameSig=sig;cdFrameMsg={type:'cd',d:d,offset:d.at-Date.now(),fonts:fontList};postFrame()}
+  cdFrame.style.display=cdFrameReady?'block':'none';
+  return cdFrameReady;
+}
 function drawCountdown(c){
   if(!cdEl)return;
+  if(frameCountdown(c))c=null;
   if(!c){if(cdData||cdSig){cdEl.textContent='';cdEl.className='';cdEl.style.cssText='';cdSig='';cdData=null;cdShown='';cdForm=''}if(cdTicker){clearInterval(cdTicker);cdTicker=null}return}
   cdData=c;cdAt=Date.now();
   var sig=JSON.stringify([c.bg,c.animateBlend,c.assetId,c.assetKind,c.motion,c.motionDesign||null,c.dim,c.font,c.color,c.bold,c.shadow,c.captionScale,c.timeScale,c.caption,W(),H()]);
@@ -921,7 +993,7 @@ registerProcessor('leurcast-tap',T)
 
 export function outputPage(nonce: string): string {
   return `${HEAD('LeurCast output', nonce, OUTPUT_CSS)}<body>
-<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="cd"></div><div id="props"></div><div id="msgs"></div>
+<div id="bgl"></div><div id="prog"><div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="cd"></div></div><div id="lay"></div><div id="props"></div><div id="msgs"></div>
 <div id="cap"><div class="line"></div></div><div id="black"></div>
 <script nonce="${nonce}">${OUTPUT_JS}</script></body></html>`
 }

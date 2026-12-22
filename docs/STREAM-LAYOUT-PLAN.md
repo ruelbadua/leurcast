@@ -36,6 +36,12 @@ The first two steps of the order below, kept behind the **Follow audience** defa
 - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
 - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
 
+## What Round 146 built
+
+- **Countdown designs on the stream page.** A second renderer page, `stream-countdown.html` (its own input in `electron.vite.config.ts`), renders the app's `CountdownView`. The web server serves it at `/stream-countdown` (output key or phone token; `frame-ancestors 'self'`), only the files it loads at `/assets/<name>` (`main/countdownFrame.ts` reads the closure from the build), and the built-in design templates at `/countdown/<file>`. `media://` addresses are turned into server addresses by `components/mediaScheme.ts` (`shared/streamCountdownFrame.ts`). `BrowserCountdown.design` (`streamCountdownDesign`) carries the countdown screen without its camera, your own design, the motion designs it uses and the timer; the stream page holds the frame in `#cdf` and posts it the design; with no build the page draws the plain look.
+- **Stream layout** (`shared/streamLayout.ts`, setting `streamLayout`): `background` (colour, gradient, image, video, motion; dim), `program` (x, y, size in % of the canvas, radius, border, shadow) and `layers` (image, text). `browserStreamLayout` gives the page the layout only when it is on; `BrowserOutput.streamLayout` carries it. The page wraps the program (`#stage`, `#cd`, `#cdf`) in `#prog` and scales it into its box with a transform; `#bgl` is under it and `#lay` over it; props, messages and Black stay full-canvas. Only the stream page draws it (not the OBS audience page or the phone).
+- Editor: `operator/StreamLayout.tsx`, opened from the stream bar's Layout button.
+
 ## How the stream's picture is made today
 
 ```
@@ -81,6 +87,7 @@ Every output, the Audience Screen included, draws from the **same live state**. 
 2. ~~Stream program state with Follow / Independent and Send to stream, for slides and images.~~ Done in Round 142.
 3. ~~Videos on the stream program, with A/V sync tests.~~ Done in Round 143. Pre-service scenes are still open.
 4. ~~Phone Remote and Companion actions.~~ Done in Round 144 (phone card, Stream only in Slides, Control API `stream-content/*` and `stream-send/<id>`, Companion 1.3.0).
-5. ~~Pre-service mode.~~ Done in Round 145 (see below). A separate stream layout document (background layer) is still open.
+5. ~~Pre-service mode.~~ Done in Round 145 (see below).
+6. ~~A stream layout document with a background layer, and countdown designs on the stream.~~ Done in Round 146. Next: several saved layouts to switch between, from the phone and Companion too.
 
 Each step ships on its own, behind the Follow Audience default.

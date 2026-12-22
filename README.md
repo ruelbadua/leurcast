@@ -705,6 +705,20 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 146: countdown designs on the stream, the stream layout and a stream background
+
+Asked after Round 145: "Stream countdown designs + Stream layout design + Stream background layer".
+
+- **Countdown designs on the stream.** Until now the stream page (the stream, the feed for OBS and vMix and the recording) drew a countdown design in its plain look. It now draws the design itself: the built-in designs, the premium photo and live (canvas) designs, the scenes, and your own designs from the Countdown designer, with their fonts, motion backgrounds and text that changes during the countdown. It is the same drawing code as the projector, in a small page of its own (`/stream-countdown`) that the stream page holds in a frame; the time comes from the same timer. The countdown button no longer warns that the design is missing. **Still not on the stream:** a camera behind the countdown (the design shows without it, and the button says so). In a development run without a build (`npm run dev`), the stream keeps the plain look.
+- **Stream layout** (new **Layout** button in the stream bar): a canvas the size of the stream with
+  - **a background**: a colour, a blend of two colours, a picture or a silent looping video from the media library, or a motion loop, with Darken;
+  - **the program** (everything the stream shows: slides, the camera scene, web pages, videos and the countdown) in a box that you size and move by dragging, or with Full / Left / Centre / Right, with rounded corners, a border and a shadow;
+  - **layers over it**: a logo or picture, and words (font, size, colour, bold, align, shadow, a plate behind them) with `{church}`, `{time}` and `{date}` filled in; show/hide, see-through, order, up to 12.
+  Tick **Use this layout on the stream** and Save. It changes only the stream page: the audience screen, the stage display, the phone remote and the OBS audience page stay as they are. Props, messages and Black still cover the whole stream. The bar shows **Layout on** while it is used.
+- **Checked in the real app**, reading the feed with ffmpeg as OBS would: the ring, a premium photo design, a live design, a scene, a design of your own and the stream's own countdown with a live design while the audience window showed black, each against the audience window's picture; a running countdown read from the feed at one frame a second (4:56, 4:52, 4:48 while the audience showed 4:44: the feed's usual delay of about 3 s). Then a layout made by clicks in the editor (a blend, the program at the right, the church's name with the time, a logo dragged into place): the feed showed it with the blue verse in the box while the audience window stayed full-screen blue; the countdown with the ring design inside the box; and the full program again when the layout was turned off.
+- Not measured: how much extra work the frame and a video background add to the capture on a slow PC (a video background is one more video to decode).
+- Tests: 1,808 unit tests pass (11 new), 8 of 8 end-to-end tests.
+
 ## Round 145: pre-service scenes on the stream, and the countdown screen on the stream
 
 Asked after Round 144: "Pre-service scenes", from the stream layout plan: a saved scene (a countdown, a promo video, an announcements rotation) that plays on the stream while the audience screen shows something else.

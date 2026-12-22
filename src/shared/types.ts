@@ -196,6 +196,8 @@ export interface Settings {
   props: PropDef[]
   /** Round 145: pre-service scenes the stream plays on its own (shared/streamScenes.ts). */
   streamScenes: import('./streamScenes').StreamScene[]
+  /** Round 146: the stream's own layout: background, the program in a box, logo and words (shared/streamLayout.ts). */
+  streamLayout: import('./streamLayout').StreamLayout
   bible: BibleSettings
   videoAutoplay: boolean // a file picked in the Media library starts at once (Go Live on a video item always starts it, Round 81)
   advanceAfterMedia: boolean // move to the next slide when a video or audio file finishes

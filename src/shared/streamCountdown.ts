@@ -3,7 +3,9 @@ import { isMotionId } from './motionLoops'
 import { COUNTDOWN_PROP, countdownTimer, runtimeOf, timerValue } from './overlays'
 import { streamDesignFor, type StreamDesign } from './streamDesign'
 import type { MotionDesign } from './motionDesigns'
-import type { CountdownScreen, OverlayState } from './types'
+import type { CountdownScreen, OverlayState, TimerRuntime } from './types'
+import { findCustomDesign, type CustomCountdownDesign } from './countdownCustom'
+import { USER_ID } from './motionDesigns'
 
 /**
  * Round 145: the countdown screen as LeurCast's web pages draw it: the stream page (the stream, the feed for OBS and vMix and the
@@ -47,18 +49,63 @@ export interface BrowserCountdown {
   dim: number
   /** Why the stream shows the plain look instead of what the projector shows (null: it shows the same). */
   fallback: string | null
+  /** Round 146: a countdown with a design: drawn by the app's own countdown code in a frame on the page (see StreamCountdownDesign). */
+  design?: StreamCountdownDesign
+}
+
+/**
+ * Round 146: what the stream page's countdown frame (/stream-countdown, the app's own CountdownView built for the web server) needs
+ * to draw a countdown that uses a design exactly as the projector does: the countdown screen, the design of your own when it is one,
+ * the motion designs that design uses, and the timer (its runtime and main's clock when this was made, so the frame keeps time).
+ */
+export interface StreamCountdownDesign {
+  cd: CountdownScreen
+  custom: CustomCountdownDesign | null
+  motionDesigns: MotionDesign[]
+  timerId: string
+  rt: TimerRuntime
+  /** Main's clock (ms) when this was made. */
+  at: number
+}
+
+export interface CountdownDesignOptions {
+  /** Settings.countdownDesigns: the designs made in the Countdown designer. */
+  designs?: readonly CustomCountdownDesign[]
+  /** Whether the web server can serve the countdown frame (false in a development run without a build). */
+  frame?: boolean
+}
+
+/** The countdown's design for the frame, or null for the plain look (no design, a deleted one, or no frame to draw it). */
+export function streamCountdownDesign(cd: CountdownScreen, overlay: OverlayState, now: number, motionDesigns: readonly MotionDesign[] | undefined, o: CountdownDesignOptions): StreamCountdownDesign | null {
+  if (!cd.design || !o.frame) return null
+  const custom = findCustomDesign(o.designs, cd.design) ?? null
+  if (!custom && cd.design.startsWith('custom:')) return null
+  const def = countdownTimer(cd)
+  const want = new Set<string>()
+  if (custom?.background.kind === 'motion' && custom.background.motion && USER_ID.test(custom.background.motion)) want.add(custom.background.motion)
+  return {
+    // The camera behind a countdown is drawn on the projector only (the stream has its own camera scene).
+    cd: { ...cd, bgCamera: null },
+    custom,
+    motionDesigns: (motionDesigns ?? []).filter((d) => want.has(d.id)),
+    timerId: def.id,
+    rt: runtimeOf(overlay, def.id),
+    at: now
+  }
 }
 
 /** Whether the audience screen shows the countdown now (the stream follows it while it follows the audience). */
 export const countdownOnAudience = (overlay: OverlayState, cd: CountdownScreen): boolean => overlay.props.includes(COUNTDOWN_PROP) && cd.showOn !== 'stage'
 
-export function countdownFallback(cd: CountdownScreen): string | null {
+export function countdownFallback(cd: CountdownScreen, designDrawn = false): string | null {
+  if (cd.design && designDrawn) return cd.bgCamera ? 'The camera behind the countdown shows on the projector only.' : null
   if (cd.design) return 'The countdown\'s design is drawn on the projector only; the stream shows the countdown in its plain look, with its colours and words.'
   if (cd.bgCamera) return 'The camera behind the countdown shows on the projector only; the stream shows the countdown on its background colour.'
   return null
 }
 
-export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now: number, motionDesigns?: MotionDesign[], clockText?: string): BrowserCountdown {
+export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now: number, motionDesigns?: MotionDesign[], clockText?: string, opts: CountdownDesignOptions = {}): BrowserCountdown {
+  const design = streamCountdownDesign(cd, overlay, now, motionDesigns, opts)
   const def = countdownTimer(cd)
   const rt = runtimeOf(overlay, def.id)
   const v = timerValue(def, rt, now)
@@ -90,7 +137,8 @@ export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now
     motion,
     ...(md ? { motionDesign: md } : {}),
     dim: motion || asset !== null ? cd.bgDim : 0,
-    fallback: countdownFallback(cd)
+    fallback: countdownFallback(cd, !!design),
+    ...(design ? { design } : {})
   }
 }
 

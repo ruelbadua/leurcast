@@ -129,10 +129,16 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 146**
+212. ~~Countdown designs on the stream page~~ (item 210): built-in, premium, live and your own designs, drawn by the app's own countdown code in a frame. A camera behind the countdown is still not drawn on the stream. **Open** (the camera is in the audience window only).
+213. ~~A stream background layer and a stream layout document~~ (item 202): background, the program in a box, logo and words layers; on the stream page only. Checked on the feed.
+214. The stream layout is one layout. **Open**: several saved layouts to switch between (for example one for the countdown and one for the sermon), and switching from the phone remote and Companion.
+215. A layout's background and layers are not shown in the stream bar's monitor (it shows the program only); the editor shows them. **Open.**
+
 **Round 145**
 208. ~~The countdown screen never reached the stream (the stream page, the OBS audience page and the recording drew only the slide under it).~~ Drawn there now in its plain look; checked on the feed.
 209. ~~Pre-service scenes.~~ Countdown, library videos and presentation slides in turn on the stream only; Play / Stop in the stream bar, the phone, the Control API and Companion 1.4.0; optional hand-back to the audience screen at zero. Checked on the feed with the audience window unchanged.
-210. Countdown designs (built-in, premium, your own) and a camera behind the countdown are not drawn on the stream page; it shows the plain look with the countdown's colours. **Open.**
+210. ~~Countdown designs (built-in, premium, your own)~~ drawn on the stream page in Round 146; a camera behind the countdown is still not drawn there. **Open** for the camera.
 211. A scene item for a single picture or motion loop (today: put it on a slide in a presentation) and a promo video that loops a set number of times. **Open.**
 
 **Round 144**
@@ -146,7 +152,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 199. ~~The stream cannot show anything but what the audience screen shows.~~ Send to stream / Follow audience (a second live state in main, drawn only by the stream page: the stream, the feed for OBS and vMix and the recording). Checked in the real app with the audience window and a feed reader.
 200. ~~Stream-only graphics.~~ Props have Show on (both, audience screen only, stream only).
 201. ~~Videos on the stream alone.~~ Round 143: a clock kept in main drives the stream page's picture and LeurCast's own decoding of the sound (the Round 132 path). Web pages on the stream alone stay **open** (they are a picture of the audience window).
-202. ~~Pre-service scenes~~ (Round 145) ~~and Send to stream / Follow audience on the phone remote and in Companion~~ (Round 144). A stream background layer stays **open**.
+202. ~~Pre-service scenes~~ (Round 145) ~~and Send to stream / Follow audience on the phone remote and in Companion~~ (Round 144). ~~A stream background layer~~ (Round 146).
 203. Announcement loops (slideshow props) are not drawn on the stream page. **Open**: they show on the audience screen only, as before.
 204. ~~Log: "maxPaintGapMs" counted a still slide as a gap; a feed reader that fell behind was told to raise Network Buffering.~~ Fixed (Round 142 log review: the recording was clean; the 302 dropped frames were OBS closing its Media Source).
 

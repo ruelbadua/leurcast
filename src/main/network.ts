@@ -34,6 +34,7 @@ import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
 import { liveWebUrl, remoteWebOf, type WebControlCommand, type WebControlResult } from '@shared/webControl'
 import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
 import { browserCountdown, countdownOnAudience } from '@shared/streamCountdown'
+import { browserStreamLayout } from '@shared/streamLayout'
 
 /**
  * IPv4 addresses that other devices on the same network can reach, best first (round 85: the Wi-Fi or Ethernet adapter the
@@ -78,6 +79,12 @@ export interface NetworkDeps {
   fonts?(): FontFile[]
   fontPath?(file: string): string | null
   builtinMotionPath?(file: string): string | null
+  /** Round 146: whether the countdown frame (/stream-countdown) can be served: the app was built (not a bare development run). */
+  countdownFrame?(): boolean
+  /** Round 146: a built-in countdown design's file (resources/countdowns), by name. */
+  countdownPath?(file: string): string | null
+  /** Round 146: a file of the countdown frame (out/renderer): the page itself or one of the assets it loads; null for anything else. */
+  frameFile?(name: string): { path: string; mime: string } | null
   /** Asks the operator window to move to the next or previous slide (it owns the playlist position). */
   relay(cmd: RelayCommand): void
   /** The Bible for phones: translations, books, chapters, passages and search (read only). */
@@ -153,6 +160,8 @@ export class NetworkManager {
       photos: d.photos ? () => d.photos!() : undefined,
       fontPath: (f) => d.fontPath?.(f) ?? null,
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
+      countdownPath: (f) => d.countdownPath?.(f) ?? null,
+      frameFile: (n) => d.frameFile?.(n) ?? null,
       motionDesignSvg: (id) => this.motionDesignSvg(id),
       bible: d.bible,
       snapshot: d.snapshot ? () => d.snapshot!() : undefined,
@@ -192,13 +201,14 @@ export class NetworkManager {
     // Round 145: the countdown screen, for the audience screen (and so a stream following it) and for a stream showing its own.
     const ov = this.audienceOverlay(), cds = s.get('countdown')
     const onAudience = countdownOnAudience(ov, cds)
-    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns')) : null
+    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false }) : null
     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
       streamOwn: own,
       ...(cd ? { countdown: cd, countdownOnAudience: onAudience } : {}),
+      streamLayout: browserStreamLayout(s.get('streamLayout'), s.get('churchName') ?? '', s.get('motionDesigns')),
       streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
     })
   }

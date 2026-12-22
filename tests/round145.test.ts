@@ -70,7 +70,7 @@ describe('Round 145: the countdown screen on the stream page', () => {
   })
   it('the page has the countdown layer, its keyframes and no inline style attributes', () => {
     const html = outputPage('n0nce')
-    expect(html).toContain('<div id="cd"></div><div id="props"></div>')
+    expect(html).toContain('<div id="cd"></div></div><div id="lay"></div><div id="props"></div>') // Round 146: inside the program box, under the layout layers
     expect(html).toContain('@keyframes cd-pulse')
     expect(html).toContain('function drawCountdown(c)')
     expect(html).toContain("drawCountdown(o.frame.black||transparent?null:(o.countdown||null))")

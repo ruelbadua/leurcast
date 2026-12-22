@@ -17,6 +17,7 @@ export default defineConfig({
     root: 'src/renderer',
     plugins: [react(), tailwindcss()],
     resolve: { alias: { ...shared, '@': resolve('src/renderer/src') } },
-    build: { rollupOptions: { input: resolve('src/renderer/index.html') } }
+    // Round 146: stream-countdown.html is the countdown frame the web server serves inside the stream page (main/countdownFrame.ts).
+    build: { rollupOptions: { input: { index: resolve('src/renderer/index.html'), 'stream-countdown': resolve('src/renderer/stream-countdown.html') } } }
   }
 })

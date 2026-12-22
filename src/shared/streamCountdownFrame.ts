@@ -1,0 +1,24 @@
+/**
+ * Round 146: addresses for the countdown frame (renderer streamCountdown/main.tsx). The app's drawing code asks for media://…
+ * files; inside the stream page they come from LeurCast's web server with the page's key (or a phone's token).
+ */
+export function frameMediaUrl(u: string, cred: string): string {
+  const m = /^media:\/\/([a-z-]+)\/(.*)$/.exec(u)
+  if (!m) return u
+  const [, host, rest] = m
+  const q = cred ? `?${cred}` : ''
+  if (host === 'asset' && /^\d{1,12}$/.test(rest)) return `/media/${rest}${q}`
+  if (host === 'thumb' && /^\d{1,12}$/.test(rest)) return `/media/${rest}?thumb=1${cred ? `&${cred}` : ''}`
+  if (host === 'countdown') return `/countdown/${rest}${q}`
+  if (host === 'builtin-motion') return `/builtin-motion/${rest}${q}`
+  if (host === 'font') return `/fonts/${rest}${q}`
+  return u
+}
+
+export interface FrameFont { family: string; file: string; weight: number | string; style: string; range?: string }
+
+export const isFrameFont = (f: unknown): f is FrameFont => {
+  const x = f as FrameFont
+  return !!x && typeof x.family === 'string' && x.family.length <= 120 && typeof x.file === 'string' && /^[a-z0-9-]{1,80}\.(woff2|woff|ttf|otf)$/.test(x.file) &&
+    (typeof x.weight === 'number' || typeof x.weight === 'string') && (x.style === 'normal' || x.style === 'italic' || x.style === 'oblique')
+}

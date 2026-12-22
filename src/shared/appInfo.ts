@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Stream layout and countdown designs on the stream',
+    items: [
+      'Countdown designs (built-in, premium, live and your own) now show on the stream, the feed for OBS and vMix and the recording, as on the projector.',
+      'Stream bar › Layout: a background (colour, blend, picture, video or motion loop), the program in a box you size and move, and a logo and words over it, on the stream only.',
+      'Words on the stream can show {church}, {time} and {date}. The audience screen never changes.'
+    ]
+  },
+  {
     title: 'Pre-service scenes on the stream',
     items: [
       'The countdown screen now shows on the stream, the feed for OBS and vMix and the recording (a design shows there in its plain look).',

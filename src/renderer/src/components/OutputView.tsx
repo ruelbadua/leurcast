@@ -1,4 +1,5 @@
 import { mediaSignature } from '@shared/media'
+import { mapMedia } from './mediaScheme'
 import { embedUrl, webLabel } from '@shared/web'
 import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
 import { AnyMotionLoop } from './MotionDesignView'
@@ -64,7 +65,7 @@ export function Stage({ w, h, children, className = '' }: { w: number; h: number
   )
 }
 
-export const mediaUrl = (kind: 'asset' | 'thumb', id: number): string => `media://${kind}/${id}`
+export const mediaUrl = (kind: 'asset' | 'thumb', id: number): string => mapMedia(`media://${kind}/${id}`)
 
 const cover = (m: BackgroundMedia): CSSProperties => ({ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: m.fit })
 

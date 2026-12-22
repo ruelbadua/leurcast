@@ -1,0 +1,800 @@
+From b1062500ada4113acccb88903dfdb90d3972ed09 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Tue, 22 Dec 2026 12:29:38 +0000
+Subject: [PATCH] Round 144: what the stream shows, from the phone, the Control
+ API and Companion
+
+- Phone remote: a "What the stream shows" card (Follow audience, stream
+  black, the stream's own video: play / pause, from the start, loop) and
+  "Audience screen | Stream only" in Slides, so a tap sends a slide to the
+  stream alone. Screen permission; a new designer section.
+- Remote commands streamContent and streamSend; Control API
+  stream-content/<op> and stream-send/<slide id>; streamContent in the
+  status (the video's place in whole seconds).
+- Companion module 1.3.0: action, feedbacks, variables and presets for
+  the stream's own content.
+- Checked against the running app with a phone-sized browser, the
+  Control API and the module's client; the audience screen untouched.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  13 +++
+ docs/STREAM-LAYOUT-PLAN.md                    |   2 +-
+ docs/missing-modules.md                       |   4 +
+ src/main/index.ts                             |   1 +
+ src/main/network.ts                           |  17 ++-
+ src/main/web/pages.ts                         |  35 +++++-
+ src/preload/index.ts                          |   2 +-
+ src/renderer/src/operator/Operator.tsx        |   2 +
+ .../src/operator/StreamProgramBar.tsx         |   8 ++
+ src/shared/appInfo.ts                         |   8 ++
+ src/shared/controlApi.ts                      |   7 ++
+ src/shared/remote.ts                          |  17 +++
+ src/shared/remoteDesign.ts                    |   3 +-
+ src/shared/remoteUsers.ts                     |   2 +-
+ src/shared/streamProgram.ts                   |  19 ++++
+ tests/round144.test.ts                        | 103 ++++++++++++++++++
+ tools/companion-module/README.md              |   2 +
+ tools/companion-module/companion/HELP.md      |  11 +-
+ tools/companion-module/package.json           |   2 +-
+ tools/companion-module/src/logic.js           |  38 ++++++-
+ tools/companion-module/src/main.js            |  43 ++++++++
+ 21 files changed, 322 insertions(+), 17 deletions(-)
+ create mode 100644 tests/round144.test.ts
+
+diff --git a/README.md b/README.md
+index 4b8886c..7e7c113 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,19 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 144: what the stream shows, from the phone, the Control API and Companion
++
++Asked after Round 143: step 4 of the stream layout plan, the phone remote and Companion buttons for the stream's own content.
++
++- **Phone remote, Actions tab: "What the stream shows".** It says whether the stream follows the audience screen or shows its own content (and what), with **Follow audience** and **Stream black**. While the stream plays its own video: the name and time, **play / pause**, **from the start** and **loop**. The audience screen is never touched from this card.
++- **Phone remote, Slides tab: "Audience screen | Stream only".** With Stream only chosen, a tap sends that slide to the stream alone (the same as Send to stream in LeurCast; a web page is refused in LeurCast with a toast giving the reason; that case was not tried in the real app). The choice goes back to Audience screen when the page is reloaded.
++- **Who may use it:** the Screen permission, like Black and the audience video. A person with only Slides gets "Your access does not include that". The church can hide or move the card in the phone remote designer ("What the stream shows", after "Video on the screen").
++- **Control API (Stream Deck, Companion, anything that can send a web request):** `/api/v1/do/stream-content/follow`, `…/black`, `…/play-pause`, `…/play`, `…/pause`, `…/restart`, `…/loop`, and `/api/v1/do/stream-send/<slide id>`. `/api/v1/status` (and the live WebSocket and event stream) has `streamContent`: mode, black, label and the video's name, playing, loop, place and length. The place is in whole seconds, so buttons are told at most once a second.
++- **Companion module 1.3.0:** the action "What the stream shows" (the seven choices above); feedbacks for following, own content, stream black, own video playing and looping; variables `stream_content`, `stream_video` and `stream_video_time`; and presets: Follow (green while following), Black (red while black), the video's play / pause with its time, from the start, and loop.
++- Black and the video buttons need the stream to show its own content. If it is following the audience screen, they answer "The stream follows the audience screen. Send something to the stream first." rather than doing something unexpected.
++- **Checked in the real app** with a song live on the audience screen and the phone page in a phone-sized browser. The phone's Stream only tap put the Chorus on the stream while the audience screen kept the Verse. Stream black and Follow audience worked from the phone. Play / pause worked from the phone, the Control API and the Companion module's own client against the running app, as did loop, from the start and Follow. The status and the Companion lights and variables followed. A slides-only person got 403. The audience screen showed the Verse from start to end.
++- Tests: 1,784 unit tests pass (10 new), 8 of 8 end-to-end tests.
++
+ ## Round 143: videos on the stream alone, in step with their sound
+ 
+ Asked after Round 142: play videos on the stream without the audience screen, as the next step of the separate streaming layout.
+diff --git a/docs/STREAM-LAYOUT-PLAN.md b/docs/STREAM-LAYOUT-PLAN.md
+index 37ffab9..1480959 100644
+--- a/docs/STREAM-LAYOUT-PLAN.md
++++ b/docs/STREAM-LAYOUT-PLAN.md
+@@ -73,6 +73,6 @@ Every output, the Audience Screen included, draws from the **same live state**.
+ 1. ~~Stream graphics: logos, text, timers, positions.~~ Done in Round 142 as "Show on: Stream only" on props (the props editor already places and sizes them). A separate stream layout document with a background layer is still open.
+ 2. ~~Stream program state with Follow / Independent and Send to stream, for slides and images.~~ Done in Round 142.
+ 3. ~~Videos on the stream program, with A/V sync tests.~~ Done in Round 143. Pre-service scenes are still open.
+-4. Phone Remote and Companion actions.
++4. ~~Phone Remote and Companion actions.~~ Done in Round 144 (phone card, Stream only in Slides, Control API `stream-content/*` and `stream-send/<id>`, Companion 1.3.0).
+ 
+ Each step ships on its own, behind the Follow Audience default.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 4fff468..18ef85e 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,10 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 144**
++206. ~~The stream's own content from the phone remote, the Control API and Companion.~~ Phone card and Stream only in Slides (Screen permission), `stream-content/*` and `stream-send/<id>`, `streamContent` in the status, Companion module 1.3.0. Checked against the running app.
++207. A phone's Stream only tap on a web page slide is refused in LeurCast with a toast; the phone itself only sees that the request was sent. **Open**: tell the phone why (the outline would need to say which slides can go to the stream).
++
+ **Round 143**
+ 205. ~~Videos on the stream alone, in step with their sound.~~ Measured flash-to-beep on the feed: the same as the audience path within one frame (median 17 ms against 22 ms in the third run). Play / pause, from the start, loop, ends by itself; length read from the file when the library has none.
+ 
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 9c18e20..c282ecf 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -552,6 +552,7 @@ app.whenReady().then(async () => {
+   const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
+   network = new NetworkManager({
+     streamOwn: () => streamOwnOf(streamProgram.get(), lyricsOf),
++    streamProgram,
+     settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
+     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
+     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
+diff --git a/src/main/network.ts b/src/main/network.ts
+index 9a06dfb..1b51007 100644
+--- a/src/main/network.ts
++++ b/src/main/network.ts
+@@ -1,4 +1,4 @@
+-import type { StreamOwn } from '@shared/streamProgram'
++import { remoteStreamContent, streamContentCommand, type StreamOwn, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
+ import { srtCallerUrl, type SrtConfig } from './srtOutput'
+ import type { SrtStatus } from '../shared/remote'
+ import type { ControlInfo } from '../shared/controlApi'
+@@ -54,6 +54,8 @@ export interface NetworkDeps {
+   live: { get(): LiveState; output(): LiveState; dispatch(c: LiveCommand): unknown }
+   /** Round 142: the stream's own content, when the operator sent some (only the stream page draws it). */
+   streamOwn?(): StreamOwn | null
++  /** Round 144: the stream program, for phones, the Control API and Companion (Follow audience, black, the stream's own video). */
++  streamProgram?: { get(): StreamProgramState; dispatch(c: StreamProgramCommand): unknown }
+   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
+   chat: ChatService
+   media: { get(): MediaState; dispatch?(c: MediaCommand): unknown }
+@@ -99,7 +101,7 @@ export interface NetworkDeps {
+ }
+ 
+ export type RelayCommand =
+-  | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
++  | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
+   | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
+   | { type: 'quickShow'; text: string }
+   | { type: 'quickPhoto'; assetId: number; name: string }
+@@ -202,7 +204,7 @@ export class NetworkManager {
+     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
+     const vmix = this.d.vmix?.state()
+     const obs = this.d.obs?.state()
+-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
++    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: remoteStreamContent(this.d.streamProgram.get(), Date.now()) } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
+   }
+ 
+   /** Round 86: the web page on the audience screen (what the audience sees, so not the operator's rehearsal), for the phone. */
+@@ -425,6 +427,15 @@ export class NetworkManager {
+       case 'vmix': { if (!this.d.vmix) throw new Error('vMix is not available.'); await this.d.vmix.run(cmd.action, true); return }
+       case 'obs': { if (!this.d.obs) throw new Error('OBS is not available.'); await this.d.obs.run({ action: cmd.action, ...(cmd.scene ? { scene: cmd.scene } : {}) }, true); return }
+       case 'goto': return this.d.relay({ type: 'goto', slideId: cmd.slideId })
++      // Round 144: the stream's own content. A slide is sent by the operator window (it has the slides); the rest runs here.
++      case 'streamSend': return this.d.relay({ type: 'streamSend', slideId: cmd.slideId })
++      case 'streamContent': {
++        if (!this.d.streamProgram) throw new Error('The stream program is not available.')
++        const c = streamContentCommand(cmd.op, this.d.streamProgram.get())
++        if (c instanceof Error) throw c
++        this.d.streamProgram.dispatch(c)
++        return
++      }
+       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })
+       case 'item': return this.d.relay({ type: 'item', op: cmd.op })
+       case 'video': {
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index 258f9c1..556fbe3 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -1060,7 +1060,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+ .livetag{flex:none;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:#e5484d;border-radius:99px;padding:2px 7px}
+ .pvtag{flex:none;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:var(--accent);border-radius:99px;padding:2px 7px}
+ /* Slides: real thumbnails, drawn like the screen */
+-.shead{display:grid;grid-template-columns:40px 1fr 40px;gap:6px;align-items:center;margin-bottom:8px}.shead button{min-height:38px;padding:0}.shead .ico{width:18px;height:18px}
++#sendTo{margin-bottom:8px}.shead{display:grid;grid-template-columns:40px 1fr 40px;gap:6px;align-items:center;margin-bottom:8px}.shead button{min-height:38px;padding:0}.shead .ico{width:18px;height:18px}
+ .shead div{min-width:0;text-align:center}.shead b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shead span{font-size:11px;color:var(--muted)}
+ .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-bottom:64px}
+ .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
+@@ -1159,6 +1159,7 @@ const ICONS = {
+ const REMOTE_JS = `
+ (function(){
+ var tok=sessionStorage.getItem('shepherd-token')||'', poll=null, picT=null, chatT=null, clockT=null, es=null, state=null, outRev=-1, outline=[], chatId=0, chatEpoch=null, chatFirst=true, unread=0;
++var toStream=false, scSig='' // round 144: Slides send to the stream only; what the stream-content card last drew
+ var tab=null, picBusy=false, picN=0, slideSig='', flowSig='', lastActive=null, bibleLoaded=false, bref='', queue=Promise.resolve();
+ var $=function(id){return document.getElementById(id)};
+ ${KEEP_AWAKE_JS}
+@@ -1243,7 +1244,7 @@ function buildPtz(c){
+ }
+ 
+ // ---- Who may do what. A part this person may not use is hidden (the server refuses it anyway).
+-var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',video:['screen','announce'],camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera'};
++var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',video:['screen','announce'],camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera',streamContent:'screen'};
+ var can=function(p){var a=state&&state.access;return !a||(a.permissions||[]).indexOf(p)>=0};
+ function applyAccess(a){
+   var p=(a&&a.permissions)||[];
+@@ -1391,7 +1392,7 @@ function draw(s){
+     var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
+     $('zLabel').textContent=Math.round(zm.scale*100)+'%';
+     $('zPad').hidden=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed;
+-    drawAudio(s.audio);drawVideo(s.video);drawWeb(s.web);drawStream(s);drawVmix(s);drawObs(s);
++    drawAudio(s.audio);drawVideo(s.video);drawWeb(s.web);drawStream(s);drawStreamContent(s);drawVmix(s);drawObs(s);
+   }
+   if(tab==='stage')drawStageView(s);
+   if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
+@@ -1500,6 +1501,28 @@ function drawVideo(v){
+   if(vidUi.m!==v.muted){vidUi.m=v.muted;var mb=vidUi.mute;mb.replaceChild(ic(v.muted?'soundOff':'sound'),mb.firstChild);mb.setAttribute('aria-label',v.muted?'Sound on':'Sound off');mb.classList.toggle('warn',v.muted)}
+   if(!vidUi.drag&&document.activeElement!==vidUi.vol)vidUi.vol.value=Math.round(v.volume*100);
+ }
++// Round 144: what the stream shows (the stream, the feed for OBS and vMix and the recording): following the audience screen, or
++// its own content; Follow audience, the stream's own black, and its own video. Slides can send a slide to the stream only.
++function drawStreamContent(s){
++  var c=s.streamContent,box=$('scont');box.parentNode.hidden=!c;$('sendTo').hidden=!c;
++  if(!c){if(toStream){toStream=false;slideSig=''}return}
++  var v=c.video,ended=v&&!v.playing&&v.durationMs>0&&v.positionMs>=v.durationMs;
++  var sig=JSON.stringify([c.mode,c.black,c.label,v&&[v.title,v.playing,v.loop,Math.floor(v.positionMs/1000),v.durationMs]]);
++  if(sig===scSig)return;scSig=sig;box.textContent='';
++  var st=mk('div','muted',c.mode==='own'?(c.black?'Black (its own content)':'Its own content: '+c.label):'Follows the audience screen',box);st.id='scState';
++  var r=mk('div','g2 gap',undefined,box);
++  btn('Follow audience',c.mode==='follow'?'on':'',function(){send({type:'streamContent',op:'follow'})},r).id='scFollow';
++  var bb=btn('Stream black',c.black?'warn':'',function(){send({type:'streamContent',op:'black'})},r);bb.id='scBlack';bb.disabled=c.mode!=='own';
++  if(v){
++    mk('div','muted gap',v.title+'  '+fmt(v.positionMs)+' / '+(v.durationMs>0?fmt(v.durationMs):'?')+(ended?' · ended':''),box).id='scVideo';
++    var r2=mk('div','g3 gap',undefined,box);
++    var pb=ibtn(v.playing?'pause':'play','','go',function(){send({type:'streamContent',op:'playPause'})},r2);pb.id='scPlay';pb.setAttribute('aria-label',v.playing?'Pause the stream video':'Play the stream video');
++    ibtn('reset','','',function(){send({type:'streamContent',op:'restart'})},r2).setAttribute('aria-label','The stream video from the start');
++    btn('Loop',v.loop?'on':'',function(){send({type:'streamContent',op:'loop'})},r2).setAttribute('aria-pressed',v.loop?'true':'false');
++  }
++  mk('div','muted gap','The audience screen goes on as it is. In Slides, choose Stream only to send a slide to the stream.',box);
++}
++function setSendTo(on){toStream=on;$('toScreen').classList.toggle('on',!on);$('toStream').classList.toggle('on',on);slideSig='';if(state)draw(state)}
+ function drawStream(s){
+   var sc=$('stream');sc.textContent='';sc.parentNode.hidden=!s.stream.allowed;
+   if(!s.stream.allowed)return;
+@@ -1612,7 +1635,7 @@ function drawSlides(gs,gi,active){
+     else if(look&&!PREVIEW){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
+     else mk('div','tx',sl.text||'(no words)',th);
+     var m=mk('div','meta',undefined,b);mk('span','n',String(i+1),m);mk('span','lab',sl.label||'Slide',m);if(id===active)mk('span','livetag','LIVE',m);
+-    b.onclick=function(){send({type:'goto',slideId:id})};
++    b.onclick=function(){if(toStream){send({type:'streamSend',slideId:id});flash('Sent to the stream: slide '+(i+1),true)}else send({type:'goto',slideId:id})};
+     if(id===active)activeEl=b;
+   });
+   requestAnimationFrame(fitThumbs);
+@@ -1789,6 +1812,7 @@ var chips=$('chips');['Repeat the chorus','Go to the next song','Hold this slide
+ $('qSecSel').onchange=function(){quickSecs=Number(this.value)||quickMax;try{localStorage.setItem('cd.quickSecs',String(quickSecs))}catch(e){}};$('qTake').onclick=function(){send({type:'quickClear'})};$('qAud').onclick=function(){sendQuick('audience')};$('qFull').onclick=function(){sendQuick('audience',true)};$('qPhoto').onclick=loadPhotos;$('qStage').onclick=function(){sendQuick('stage')};
+ $('bver').onchange=function(){try{localStorage.setItem('cd-bible-v',ver())}catch(e){}loadBooks();$('bres').textContent=''};
+ $('bbook').onchange=function(){loadChapters();pickRef()};$('bch').onchange=loadVerses;$('bvs').onchange=pickRef;
++$('toScreen').onclick=function(){setSendTo(false)};$('toStream').onclick=function(){setSendTo(true)};
+ $('bgo').onclick=preview;$('bq').onkeydown=function(e){if(e.key==='Enter')preview()};$('bprev').onclick=preview;$('bsend').onclick=sendBible;
+ // Volume keys cannot be read by a web page, but a Bluetooth clicker paired with the phone types arrows or Page Up / Page Down.
+ document.addEventListener('keydown',function(e){
+@@ -1847,6 +1871,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
+ <div id="webSec" class="gap" hidden><div class="h">${I.globe}<span id="webName">Web page on the screen</span></div><div class="card" id="web"></div></div></div>
+ <div data-sec="screen"><div class="h">${I.screen}Output</div><div id="ctl" class="g3"></div></div>
+ <div data-sec="video"><div id="videoSec" hidden><div class="h">${I.screen}Video on the screen</div><div class="card" id="video"></div></div></div>
++<div data-sec="streamContent" hidden><div class="h">${I.stream}What the stream shows</div><div class="card" id="scont"></div></div>
+ <div id="zoomBox" data-sec="zoom"><div class="h">${I.zoomIn}Zoom</div><div class="zrow"><button id="zOut" aria-label="Zoom out">${I.zoomOut}</button><button id="zReset" aria-label="Reset zoom">${I.reset}<b id="zLabel">100%</b></button><button id="zIn" aria-label="Zoom in">${I.zoomIn}</button></div><div id="zPad" class="g4 gap" hidden><button id="zL" aria-label="Move left">${I.left}</button><button id="zU" aria-label="Move up">${I.up}</button><button id="zD" aria-label="Move down">${I.down}</button><button id="zR" aria-label="Move right">${I.right}</button></div></div>
+ <div id="sermon" hidden><div class="h">${I.notes}Sermon notes</div><div id="sermonpage" class="muted"></div><div id="sermontext"></div>
+ <div class="g2 gap"><button id="sermonprev">${I.left}Page</button><button id="sermonnext">Page${I.right}</button></div></div>
+@@ -1871,7 +1896,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
+ <div data-sec="sclick" class="g2 clicker"><button id="sprev" class="act g">${I.left}<span>Previous</span></button><button id="snextbtn" class="act g">${I.right}<span>Next</span></button></div>
+ </section>
+ <section data-tab="flow" hidden><div class="h">${I.flow}Service flow <span id="flowcount" class="tag"></span></div><div class="muted">Tap an item to see its slides. An item with one slide goes on screen at once.</div><div id="flowlist" class="list gap"></div></section>
+-<section data-tab="slides" data-sec="slides" hidden><div class="shead"><button id="gprev" aria-label="Previous item">${I.left}</button><div><b id="slidegroup"></b><span><span id="slidecount"></span> · tap a slide to show it</span></div><button id="gnext" aria-label="Next item">${I.right}</button></div><div id="slides" class="slides"></div></section>
++<section data-tab="slides" data-sec="slides" hidden><div class="shead"><button id="gprev" aria-label="Previous item">${I.left}</button><div><b id="slidegroup"></b><span><span id="slidecount"></span> · tap a slide to show it</span></div><button id="gnext" aria-label="Next item">${I.right}</button></div><div id="sendTo" data-sec="streamContent" class="g2" hidden><button id="toScreen" class="on">${I.screen}<span>Audience screen</span></button><button id="toStream">${I.stream}<span>Stream only</span></button></div><div id="slides" class="slides"></div></section>
+ <section data-tab="bible" hidden><div class="card"><div class="sendrow"><select id="bver" aria-label="Translation"></select><input id="bq" placeholder="John 3:16 or words" autocomplete="off" aria-label="Reference or words"><button id="bgo" class="go" aria-label="Find">${I.search}</button></div>
+ <div class="g3 tight"><select id="bbook" aria-label="Book"></select><select id="bch" aria-label="Chapter"></select><select id="bvs" aria-label="Verse"></select></div>
+ <div id="bnow" class="bnow" hidden>${I.bible}<span>On output: <b id="bnowref"></b></span></div></div>
+diff --git a/src/preload/index.ts b/src/preload/index.ts
+index f47efbc..c6867d7 100644
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -482,5 +482,5 @@ const api = {
+ }
+ 
+ contextBridge.exposeInMainWorld('api', api)
+-type RemoteNav = { type: 'next' | 'previous' | 'black'; clicker?: boolean } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
++type RemoteNav = { type: 'next' | 'previous' | 'black'; clicker?: boolean } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
+ export type Api = typeof api
+diff --git a/src/renderer/src/operator/Operator.tsx b/src/renderer/src/operator/Operator.tsx
+index 7639dcd..bc09e88 100644
+--- a/src/renderer/src/operator/Operator.tsx
++++ b/src/renderer/src/operator/Operator.tsx
+@@ -63,6 +63,7 @@ import { useChat } from './chatStore'
+ import { useOverlays } from './overlayStore'
+ import { startStageFeedSync } from './stageFeedSync'
+ import { outlineSlide, startRemoteOutlineSync } from './remoteOutlineSync'
++import { sendSlideToStream } from './StreamProgramBar'
+ import { usePresentations } from './presentationStore'
+ import { ThemeList } from './ThemeViews'
+ import { useMedia } from './mediaStore'
+@@ -423,6 +424,7 @@ export function Operator() {
+     const stopRemote = window.api.macros.onRemote((c) => {
+       const s = useOperator.getState()
+       if (c.type === 'goto') { const slide = outlineSlide(c.slideId); if (slide) s.goLiveSlide(slide); return }
++      if (c.type === 'streamSend') { sendSlideToStream(outlineSlide(c.slideId)); return } // round 144
+       if (c.type === 'sermon') { useSermon.getState().step(c.op === 'next' ? 1 : -1); return }
+       if (c.type === 'black') { s.cmd({ type: 'black' }); return }
+       if (c.type === 'item') { s.stepItem(c.op === 'next' ? 1 : -1); return }
+diff --git a/src/renderer/src/operator/StreamProgramBar.tsx b/src/renderer/src/operator/StreamProgramBar.tsx
+index 3527fd7..b8d6c7a 100644
+--- a/src/renderer/src/operator/StreamProgramBar.tsx
++++ b/src/renderer/src/operator/StreamProgramBar.tsx
+@@ -19,6 +19,14 @@ function listen(): void {
+ }
+ 
+ const message = (e: unknown): string => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e))
++/** Round 144: a slide sent to the stream from a phone, the Control API or Companion (by its id in the current list). */
++export function sendSlideToStream(slide: import('@shared/types').Slide | undefined, by = 'A phone'): void {
++  if (!slide) { toast(`${by} asked to send a slide to the stream, but it is no longer in the list.`, 'warn'); return }
++  const problem = streamSlideProblem(slide)
++  if (problem) { toast(problem, 'warn', { ms: 9000 }); return }
++  listen()
++  void run({ type: 'send', slide })
++}
+ async function run(c: StreamProgramCommand): Promise<void> {
+   try { useStreamProgram.setState({ s: await window.api.streamProgram.dispatch(c) }) } catch (e) { toast(message(e), 'warn', { ms: 9000 }) }
+ }
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index f99fbc2..ab256cc 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'The stream from the phone and Stream Deck',
++    items: [
++      'Phone remote: a "What the stream shows" card with Follow audience, Stream black and the stream\'s own video (play / pause, from the start, loop).',
++      'Phone remote Slides: choose Stream only and a tap sends that slide to the stream alone; the audience screen goes on as it is.',
++      'Control API and Companion module 1.3.0: buttons for Follow audience, stream black and the stream\'s own video, with lights and the video\'s time.'
++    ]
++  },
+   {
+     title: 'Videos on the stream alone',
+     items: [
+diff --git a/src/shared/controlApi.ts b/src/shared/controlApi.ts
+index 4f018bf..039c4a6 100644
+--- a/src/shared/controlApi.ts
++++ b/src/shared/controlApi.ts
+@@ -42,6 +42,9 @@ export function commandFromPath(segments: readonly string[], query: URLSearchPar
+       case 'prop': return segments.length <= 3 && b ? { type: 'prop', id: b, op: c ?? 'toggle' } : null
+       case 'stage-layout': return segments.length === 2 ? { type: 'stageLayout', id: b } : null
+       case 'goto': return segments.length === 2 ? { type: 'goto', slideId: b } : null
++      // Round 144: /do/stream-content/follow, /black, /play, /pause, /play-pause, /restart, /loop; /do/stream-send/<slide id>
++      case 'stream-content': return segments.length === 2 ? { type: 'streamContent', op: b.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase()) } : null
++      case 'stream-send': return segments.length === 2 ? { type: 'streamSend', slideId: b } : null
+       case 'zoom': return segments.length === 2 ? { type: 'zoom', step: b } : null
+       case 'camera-source': return segments.length === 2 ? { type: 'cameraSource', id: b } : null
+       case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
+@@ -133,6 +136,8 @@ export interface ControlStatus {
+   /** Round 59: vMix and OBS, when LeurCast is linked to them (for Stream Deck button colours). */
+   vmix?: { connected: boolean; program: string; preview: string; overlayOn: boolean; onProgram: boolean; onPreview: boolean; fadeToBlack: boolean; streaming: boolean; recording: boolean }
+   obs?: { connected: boolean; program: string; preview: string; scenes: string[]; studioMode: boolean; sourceOn: boolean; streaming: boolean; recording: boolean }
++  /** Round 144: what the stream shows: following the audience screen, or its own content (black, a slide, its own video). */
++  streamContent?: { mode: 'follow' | 'own'; black: boolean; label: string; video: { title: string; playing: boolean; loop: boolean; positionMs: number; durationMs: number } | null }
+ }
+ 
+ export function controlStatus(s: RemoteState): ControlStatus {
+@@ -147,6 +152,7 @@ export function controlStatus(s: RemoteState): ControlStatus {
+     stageLayouts: (s.stage?.layouts ?? []).map((l) => ({ ...l, active: s.stage?.active === l.id })),
+     audio: { status: s.audio.status, track: s.audio.track },
+     ...(s.vmix?.enabled ? { vmix: { connected: s.vmix.connected, program: s.vmix.program, preview: s.vmix.previewTitle, overlayOn: s.vmix.overlayOn, onProgram: s.vmix.onProgram, onPreview: s.vmix.onPreview, fadeToBlack: s.vmix.fadeToBlack, streaming: s.vmix.streaming, recording: s.vmix.recording } } : {}),
++    ...(s.streamContent ? { streamContent: { ...s.streamContent, video: s.streamContent.video ? { ...s.streamContent.video, positionMs: Math.floor(s.streamContent.video.positionMs / 1000) * 1000 } : null /* whole seconds, so a button is told at most once a second */ } } : {}),
+     ...(s.obs?.enabled ? { obs: { connected: s.obs.connected, program: s.obs.program, preview: s.obs.preview, scenes: [...s.obs.scenes], studioMode: s.obs.studioMode, sourceOn: s.obs.sourceOn, streaming: s.obs.streaming, recording: s.obs.recording } } : {})
+   }
+ }
+@@ -166,6 +172,7 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
+   { path: 'stage-layout/<id>', what: 'Switch the stage display' },
+   { path: 'audio/pause', what: 'Background audio: resume, pause, next, fade-out' },
+   { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
++  { path: 'stream-content/follow', what: 'The stream follows the audience screen again (also black, play-pause, restart, loop for its own content)' },
+   { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' },
+   { path: 'vmix/overlay-toggle', what: 'vMix: LeurCast overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' },
+   { path: 'obs/scene/Camera%201', what: 'OBS: switch to a scene (also source-toggle, transition, preview/<scene>, start-streaming…)' }
+diff --git a/src/shared/remote.ts b/src/shared/remote.ts
+index 2bc2504..2d64764 100644
+--- a/src/shared/remote.ts
++++ b/src/shared/remote.ts
+@@ -136,6 +136,12 @@ export type RemoteCommand =
+   | { type: 'scripture'; version: string; reference: string } // put a Bible passage on the audience screen
+   | { type: 'quickClear' } // round 74: take down what Announce on screen put up (announcements, a full-screen text or photo)
+   | { type: 'video'; op: VideoOp; value?: number } // round 71: the video playing on the audience screen (round 72: value 0..1 for op 'volume')
++  | { type: 'streamContent'; op: StreamContentOp } // round 144: the stream's own content (Follow audience, black, its own video)
++  | { type: 'streamSend'; slideId: string } // round 144: one slide of the current list on the stream only
++
++/** Round 144: what a phone, the Control API or Companion can do to the stream's own content. */
++export const STREAM_CONTENT_OPS = ['follow', 'black', 'play', 'pause', 'playPause', 'restart', 'loop'] as const
++export type StreamContentOp = (typeof STREAM_CONTENT_OPS)[number]
+ 
+ const idOk = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64
+ const oneOf = <T extends string>(v: unknown, list: readonly T[]): v is T => typeof v === 'string' && (list as readonly string[]).includes(v)
+@@ -171,6 +177,8 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
+       return oneOf(c.op, VIDEO_OPS) ? { type: 'video', op: c.op } : null
+     case 'scripture': return typeof c.version === 'string' && /^[\w .()-]{1,20}$/.test(c.version) && typeof c.reference === 'string' && c.reference.trim().length > 0 && c.reference.length <= 100 ? { type: 'scripture', version: c.version, reference: c.reference.trim() } : null
+     case 'goto': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'goto', slideId: c.slideId } : null
++    case 'streamContent': return oneOf(c.op, STREAM_CONTENT_OPS) ? { type: 'streamContent', op: c.op } : null
++    case 'streamSend': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'streamSend', slideId: c.slideId } : null
+     case 'stream': case 'record': return oneOf(c.op, ['start', 'stop'] as const) ? { type: c.type, op: c.op } : null
+     default: return null
+   }
+@@ -201,6 +209,15 @@ export interface RemoteState {
+   quickShown?: QuickOnScreen // round 74
+   video?: RemoteVideo | null // round 71: the video on the audience screen, for the phone's play/pause/stop
+   web?: import('./webControl').RemoteWeb | null // round 86: the web page live on the audience screen, for the phone's web controls
++  streamContent?: RemoteStreamContent // round 144: what the stream shows (following the audience screen, or its own content)
++}
++
++/** Round 144: the stream's own content as a phone and Companion see it. */
++export interface RemoteStreamContent {
++  mode: 'follow' | 'own'
++  black: boolean
++  label: string // what it shows, in a few words ('' while following)
++  video: { title: string; playing: boolean; loop: boolean; positionMs: number; durationMs: number } | null
+ }
+ 
+ export interface RemoteStateInput {
+diff --git a/src/shared/remoteDesign.ts b/src/shared/remoteDesign.ts
+index 2760fbb..6f607db 100644
+--- a/src/shared/remoteDesign.ts
++++ b/src/shared/remoteDesign.ts
+@@ -1,5 +1,5 @@
+ /** How the phone and tablet remote looks: colours, sizes, its title, and which sections show in which order. */
+-export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'video' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream' | 'vmix' | 'obs'
++export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'video' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream' | 'vmix' | 'obs' | 'streamContent'
+ export type RemoteTheme = 'dark' | 'midnight' | 'light'
+ 
+ export interface RemoteDesign {
+@@ -16,6 +16,7 @@ export const REMOTE_SECTIONS: { id: RemoteSectionId; label: string; hint: string
+   { id: 'controls', label: 'Back and Next', hint: 'The two big buttons' },
+   { id: 'screen', label: 'Screen', hint: 'Black, Clear text, Clear all' },
+   { id: 'video', label: 'Video on the screen', hint: 'Only while a video plays: position, pause, stop, sound' },
++  { id: 'streamContent', label: 'What the stream shows', hint: 'Follow audience, stream black, the stream’s own video; Slides can send to the stream' },
+   { id: 'zoom', label: 'Zoom', hint: 'Zoom into the live slide' },
+   { id: 'stage', label: 'Stage display', hint: 'Switch the stage screen layout (lyrics, chords, sermon…)' },
+   { id: 'camera', label: 'Camera on the stream', hint: 'Only when a camera is set up' },
+diff --git a/src/shared/remoteUsers.ts b/src/shared/remoteUsers.ts
+index d19540c..182a4a5 100644
+--- a/src/shared/remoteUsers.ts
++++ b/src/shared/remoteUsers.ts
+@@ -76,7 +76,7 @@ export function commandAllowed(cmd: RemoteCommand, permissions: readonly RemoteP
+ export function commandPermission(cmd: RemoteCommand): RemotePermission {
+   switch (cmd.type) {
+     case 'next': case 'previous': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
+-    case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': return 'screen'
++    case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': case 'streamContent': case 'streamSend': return 'screen' // round 144: what the stream shows is part of the screens
+     case 'timer': case 'message': case 'prop': return 'overlays'
+     case 'macro': return 'macros'
+     case 'audio': return 'audio'
+diff --git a/src/shared/streamProgram.ts b/src/shared/streamProgram.ts
+index b29eaba..9f95544 100644
+--- a/src/shared/streamProgram.ts
++++ b/src/shared/streamProgram.ts
+@@ -125,6 +125,25 @@ export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) =>
+ }
+ 
+ /** One line for the operator: what the stream shows now. */
++/** Round 144: what a phone, the Control API and Companion see of the stream's own content. */
++export function remoteStreamContent(s: StreamProgramState, now: number): import('./remote').RemoteStreamContent {
++  const v = s.mode === 'own' ? s.video ?? null : null
++  return {
++    mode: s.mode, black: s.mode === 'own' && s.live.black, label: s.mode === 'own' ? streamProgramLabel(s).replace(/^Stream (shows its own content|plays its own video|): ?/, '').replace(/^Stream: /, '') : '',
++    video: v ? { title: v.title, playing: v.playing, loop: v.loop, positionMs: Math.round(streamVideoPos(v, now)), durationMs: v.durMs } : null
++  }
++}
++
++/** Round 144: a phone or Control API request on the stream's own content, as a stream program command; an Error says why not. */
++export function streamContentCommand(op: import('./remote').StreamContentOp, s: StreamProgramState): StreamProgramCommand | Error {
++  if (op === 'follow') return { type: 'follow' }
++  if (s.mode !== 'own') return new Error('The stream follows the audience screen. Send something to the stream first.')
++  if (op === 'black') return { type: 'black' }
++  if (!s.video) return new Error('The stream is not playing a video of its own.')
++  if (op === 'playPause') return { type: 'video', op: s.video.playing ? 'pause' : 'play' }
++  return { type: 'video', op }
++}
++
+ export function streamProgramLabel(s: StreamProgramState): string {
+   if (s.mode === 'follow') return 'Stream follows the audience screen'
+   if (s.live.black) return 'Stream: black (its own content)'
+diff --git a/tests/round144.test.ts b/tests/round144.test.ts
+new file mode 100644
+index 0000000..2009a41
+--- /dev/null
++++ b/tests/round144.test.ts
+@@ -0,0 +1,103 @@
++import { describe, expect, it } from 'vitest'
++import { parseRemoteCommand, type RemoteState } from '../src/shared/remote'
++import { commandFromPath, controlStatus, parseControlMessage } from '../src/shared/controlApi'
++import { commandAllowed, commandPermission } from '../src/shared/remoteUsers'
++import { initialStreamProgram, reduceStreamProgram, remoteStreamContent, streamContentCommand, type StreamProgramState } from '../src/shared/streamProgram'
++import { fullDesign, REMOTE_SECTIONS } from '../src/shared/remoteDesign'
++import type { Slide } from '../src/shared/types'
++
++const video: Slide = { id: 'v', text: '', background: '#000000', action: { type: 'playMedia', asset: { id: 4, kind: 'video', title: 'Intro' } } }
++const promo: Slide = { id: 'p', text: 'Youth camp\nSaturday', label: 'Promo', background: '#203040' }
++const info = (id: number) => (id === 4 ? { durMs: 10_000, title: 'Church intro' } : null)
++const sent = (slide: Slide, now = 0): StreamProgramState => reduceStreamProgram(initialStreamProgram, { type: 'send', slide }, { now, videoInfo: info })
++
++describe('Round 144: phone and Control API commands for what the stream shows', () => {
++  it('parses stream content and stream send, and refuses anything else', () => {
++    for (const op of ['follow', 'black', 'play', 'pause', 'playPause', 'restart', 'loop']) expect(parseRemoteCommand({ type: 'streamContent', op })).toEqual({ type: 'streamContent', op })
++    expect(parseRemoteCommand({ type: 'streamContent', op: 'videoEnded' })).toBeNull()
++    expect(parseRemoteCommand({ type: 'streamContent' })).toBeNull()
++    expect(parseRemoteCommand({ type: 'streamSend', slideId: 'abc' })).toEqual({ type: 'streamSend', slideId: 'abc' })
++    expect(parseRemoteCommand({ type: 'streamSend', slideId: '' })).toBeNull()
++    expect(parseRemoteCommand({ type: 'streamSend', slideId: 'x'.repeat(141) })).toBeNull()
++  })
++  it('short addresses for Stream Deck buttons and Companion', () => {
++    expect(commandFromPath(['stream-content', 'follow'])).toEqual({ type: 'streamContent', op: 'follow' })
++    expect(commandFromPath(['stream-content', 'play-pause'])).toEqual({ type: 'streamContent', op: 'playPause' })
++    expect(commandFromPath(['stream-content', 'nope'])).toBeNull()
++    expect(commandFromPath(['stream-content'])).toBeNull()
++    expect(commandFromPath(['stream-send', 'slide-7'])).toEqual({ type: 'streamSend', slideId: 'slide-7' })
++    expect(parseControlMessage(JSON.stringify({ type: 'do', id: '1', path: 'stream-content/restart' }))).toMatchObject({ kind: 'run', command: { type: 'streamContent', op: 'restart' } })
++  })
++  it('needs the Screen permission, like black and the audience video', () => {
++    expect(commandPermission({ type: 'streamContent', op: 'follow' })).toBe('screen')
++    expect(commandPermission({ type: 'streamSend', slideId: 'a' })).toBe('screen')
++    expect(commandAllowed({ type: 'streamContent', op: 'black' }, ['slides'])).toBe(false)
++    expect(commandAllowed({ type: 'streamContent', op: 'black' }, ['screen'])).toBe(true)
++    // Announce may start the audience video, but not change the stream
++    expect(commandAllowed({ type: 'streamContent', op: 'play' }, ['announce'])).toBe(false)
++  })
++})
++
++describe('Round 144: what a phone or button may do to the stream program', () => {
++  it('follow always works; black and the video only while the stream shows its own content', () => {
++    expect(streamContentCommand('follow', initialStreamProgram)).toEqual({ type: 'follow' })
++    expect(streamContentCommand('black', initialStreamProgram)).toBeInstanceOf(Error)
++    expect((streamContentCommand('play', initialStreamProgram) as Error).message).toMatch(/follows the audience screen/)
++    const own = sent(promo)
++    expect(streamContentCommand('black', own)).toEqual({ type: 'black' })
++    expect((streamContentCommand('playPause', own) as Error).message).toMatch(/not playing a video/)
++  })
++  it('play / pause turns the stream video the other way', () => {
++    let s = sent(video, 0)
++    expect(streamContentCommand('playPause', s)).toEqual({ type: 'video', op: 'pause' })
++    s = reduceStreamProgram(s, streamContentCommand('playPause', s) as never, { now: 3000 })
++    expect(s.video?.playing).toBe(false)
++    expect(streamContentCommand('playPause', s)).toEqual({ type: 'video', op: 'play' })
++    expect(streamContentCommand('restart', s)).toEqual({ type: 'video', op: 'restart' })
++    expect(streamContentCommand('loop', s)).toEqual({ type: 'video', op: 'loop' })
++  })
++  it('what the phone sees: follow, own content, black, own video with its place now', () => {
++    expect(remoteStreamContent(initialStreamProgram, 0)).toEqual({ mode: 'follow', black: false, label: '', video: null })
++    expect(remoteStreamContent(sent(promo), 0)).toEqual({ mode: 'own', black: false, label: 'Promo', video: null })
++    const b = reduceStreamProgram(sent(promo), { type: 'black' }, { now: 0 })
++    expect(remoteStreamContent(b, 0)).toMatchObject({ mode: 'own', black: true })
++    expect(remoteStreamContent(sent(video, 1000), 4500)).toEqual({ mode: 'own', black: false, label: 'Church intro', video: { title: 'Church intro', playing: true, loop: false, positionMs: 3500, durationMs: 10_000 } })
++  })
++  it('the Control API status carries it in whole seconds (a button is told at most once a second)', () => {
++    const base = { live: { title: '', section: '', position: '', current: '', next: '', black: false, frozen: false, textCleared: false, hasLive: false }, stream: { state: 'idle' }, record: { state: 'idle' }, macros: [], timers: [], messages: [], props: [], audio: { status: 'stopped', track: '' } } as unknown as RemoteState
++    expect(controlStatus(base).streamContent).toBeUndefined()
++    const st = controlStatus({ ...base, streamContent: remoteStreamContent(sent(video, 0), 3750) })
++    expect(st.streamContent).toEqual({ mode: 'own', black: false, label: 'Church intro', video: { title: 'Church intro', playing: true, loop: false, positionMs: 3000, durationMs: 10_000 } })
++  })
++  it('the phone designer lists the new section after Video on the screen, and older designs get it', () => {
++    const ids = REMOTE_SECTIONS.map((s) => s.id)
++    expect(ids.indexOf('streamContent')).toBe(ids.indexOf('video') + 1)
++    const old = fullDesign({ theme: 'dark', accent: '#2a5db0', buttonSize: 'normal', textSize: 100, title: '', sections: [{ id: 'live', show: true }, { id: 'video', show: false }, { id: 'zoom', show: true }] })
++    const got = old.sections.map((s) => s.id)
++    expect(got.indexOf('streamContent')).toBe(got.indexOf('video') + 1)
++    expect(old.sections.find((s) => s.id === 'video')?.show).toBe(false) // the church's own choices stay
++  })
++})
++
++describe('Round 144: Companion buttons for what the stream shows', () => {
++  const load = async (): Promise<any> => { const l = '../tools/companion-module/src/logic.js'; return import(/* @vite-ignore */ l) }
++  it('every option is an address LeurCast accepts', async () => {
++    const logic = await load()
++    for (const op of ['follow', 'black', 'play-pause', 'play', 'pause', 'restart', 'loop']) {
++      const path = logic.ACTIONS.stream_content.path({ streamOp: op })
++      expect((parseControlMessage(JSON.stringify({ type: 'do', path })) as { command: unknown }).command, path).not.toBeNull()
++    }
++  })
++  it('lights up and fills its variables from the status', async () => {
++    const logic = await load()
++    const st = (s: StreamProgramState, now: number) => ({ live: {}, audio: {}, streamContent: controlStatus({ live: {}, stream: {}, record: {}, macros: [], timers: [], messages: [], props: [], audio: {}, streamContent: remoteStreamContent(s, now) } as unknown as RemoteState).streamContent })
++    const follow = st(initialStreamProgram, 0), vid = st(sent(video, 0), 6_400)
++    expect(logic.FEEDBACKS.stream_follows.test(follow)).toBe(true)
++    expect(logic.FEEDBACKS.stream_own.test(follow)).toBe(false)
++    expect(logic.FEEDBACKS.stream_follows.test({ live: {} })).toBe(false) // an older LeurCast: no light
++    expect(logic.FEEDBACKS.stream_own.test(vid)).toBe(true)
++    expect(logic.FEEDBACKS.stream_video_playing.test(vid)).toBe(true)
++    expect(logic.variableValues(follow)).toMatchObject({ stream_content: 'Follows audience', stream_video: '', stream_video_time: '' })
++    expect(logic.variableValues(vid)).toMatchObject({ stream_content: 'Church intro', stream_video: 'Church intro', stream_video_time: '0:06 / 0:10' })
++  })
++})
+diff --git a/tools/companion-module/README.md b/tools/companion-module/README.md
+index 97082ba..12eb7b7 100644
+--- a/tools/companion-module/README.md
++++ b/tools/companion-module/README.md
+@@ -17,6 +17,8 @@ to vMix or OBS); `tests/round59companion.test.ts` checks that every one sends an
+ 
+ ## Versions
+ 
++- **1.3.0**: what the stream shows (LeurCast Round 144): Follow audience, the stream's own black, and the stream's own video (play /
++  pause, from the start, loop), with feedbacks, variables (`stream_content`, `stream_video`, `stream_video_time`) and presets.
+ - **1.1.0**: vMix and OBS buttons (LeurCast overlay on/off, LeurCast to preview or program, cut, fade, fade to black, OBS scenes with
+   program/preview colours, OBS's LeurCast source, transition, and vMix's and OBS's stream and recording), their feedbacks,
+   variables (`vmix_program`, `vmix_preview`, `obs_program`, `obs_preview`) and presets. Needs LeurCast with Round 59 or later.
+diff --git a/tools/companion-module/companion/HELP.md b/tools/companion-module/companion/HELP.md
+index 76e6e0c..884b92c 100644
+--- a/tools/companion-module/companion/HELP.md
++++ b/tools/companion-module/companion/HELP.md
+@@ -19,6 +19,9 @@ run a macro, start / pause / reset a timer, show / hide a message or prop, switc
+ (play, pause, next, fade out, stop), put a Bible passage on screen, start / stop the stream or a recording (the last two only
+ when LeurCast allows the remote to start the stream).
+ 
++**What the stream shows** (LeurCast with Round 144 or later): follow the audience screen, the stream's own black on/off, and the
++stream's own video: play / pause, play, pause, from the start, loop on/off. A slide is sent to the stream in LeurCast or from the phone.
++
+ **vMix** and **OBS** (when LeurCast is linked to them under Phone, OBS and vMix): LeurCast overlay on/off, LeurCast to preview or
+ program, cut, fade, fade to black (vMix); LeurCast source on/off, switch a scene or put it in Studio Mode's preview, transition
+ (OBS); and their stream and recording (only when LeurCast allows the remote to start the stream).
+@@ -26,17 +29,19 @@ program, cut, fade, fade to black (vMix); LeurCast source on/off, switch a scene
+ ### Feedbacks
+ 
+ Black, frozen, words cleared, something live, stream live, stream reconnecting or failed, recording, timer running, message
+-showing, prop showing, stage layout active, background audio playing. vMix: connected, LeurCast overlay on, LeurCast on program or preview, faded to
++showing, prop showing, stage layout active, background audio playing. Stream follows the audience screen, stream shows its own
++content, stream black, the stream's own video playing or looping. vMix: connected, LeurCast overlay on, LeurCast on program or preview, faded to
+ black, streaming, recording. OBS: connected, LeurCast source showing, a scene on program or in preview, streaming, recording.
+ 
+ ### Variables
+ 
+ `$(leurcast:title)`, `$(leurcast:section)`, `$(leurcast:position)`, `$(leurcast:current)`, `$(leurcast:next)`, `$(leurcast:stream)`,
+-`$(leurcast:record)`, `$(leurcast:audio_track)`, `$(leurcast:vmix_program)`, `$(leurcast:vmix_preview)`,
++`$(leurcast:record)`, `$(leurcast:audio_track)`, `$(leurcast:stream_content)`, `$(leurcast:stream_video)`, `$(leurcast:stream_video_time)`, `$(leurcast:vmix_program)`, `$(leurcast:vmix_preview)`,
+ `$(leurcast:obs_program)`, `$(leurcast:obs_preview)`, and `$(leurcast:timer_<id>)` for each timer (e.g. `4:32`).
+ 
+ ### Presets
+ 
+ Ready-made buttons for slides and the screen, the stream and audio, and one per macro, timer, prop and stage layout.
+-When LeurCast is linked to vMix or OBS, also vMix buttons (overlay, cut, fade, fade to black, stream) and OBS buttons
++What the stream shows: Follow (green while following), Black (red while black), and the stream's own video (play / pause
++with its time, from the start, loop). When LeurCast is linked to vMix or OBS, also vMix buttons (overlay, cut, fade, fade to black, stream) and OBS buttons
+ (LeurCast source, transition, stream, and one per scene: red on program, green in preview).
+diff --git a/tools/companion-module/package.json b/tools/companion-module/package.json
+index e2d3a94..d336942 100644
+--- a/tools/companion-module/package.json
++++ b/tools/companion-module/package.json
+@@ -1,6 +1,6 @@
+ {
+ 	"name": "companion-module-leurcast-presenter",
+-	"version": "1.2.0",
++	"version": "1.3.0",
+ 	"description": "Bitfocus Companion module for LeurCast: run slides, black, macros, timers and the stream from a Stream Deck, with buttons that light up as things change",
+ 	"main": "src/main.js",
+ 	"type": "module",
+diff --git a/tools/companion-module/src/logic.js b/tools/companion-module/src/logic.js
+index c2b9f1d..943c04d 100644
+--- a/tools/companion-module/src/logic.js
++++ b/tools/companion-module/src/logic.js
+@@ -49,6 +49,12 @@ export const ACTIONS = {
+ 	},
+ 	stream: { name: 'Stream', options: ['onOff'], path: (o) => `stream/${o.onOff ?? 'start'}` },
+ 	record: { name: 'Recording', options: ['onOff'], path: (o) => `record/${o.onOff ?? 'start'}` },
++	// LeurCast round 144: what the stream shows (the stream, the feed for OBS and vMix and the recording), apart from the audience screen.
++	stream_content: {
++		name: 'What the stream shows',
++		options: ['streamOp'],
++		path: (o) => `stream-content/${o.streamOp ?? 'follow'}`,
++	},
+ 	// LeurCast 1.x (round 59): vMix and OBS, when LeurCast is linked to them (Phone, OBS and vMix in LeurCast).
+ 	vmix: { name: 'vMix', options: ['vmixOp'], path: (o) => `vmix/${o.vmixOp ?? 'overlay-toggle'}` },
+ 	obs: { name: 'OBS', options: ['obsOp'], path: (o) => `obs/${o.obsOp ?? 'source-toggle'}` },
+@@ -95,6 +101,17 @@ export const FEEDBACKS = {
+ 		test: (s, o) => !!s?.stageLayouts.find((l) => l.id === o.layout)?.active,
+ 	},
+ 	audio_playing: { name: 'Background audio is playing', test: (s) => s?.audio.status === 'playing' },
++	stream_follows: {
++		name: 'Stream follows the audience screen',
++		test: (s) => !!s?.streamContent && s.streamContent.mode === 'follow',
++	},
++	stream_own: { name: 'Stream shows its own content', test: (s) => s?.streamContent?.mode === 'own' },
++	stream_black: { name: 'Stream is black (its own content)', test: (s) => !!s?.streamContent?.black },
++	stream_video_playing: {
++		name: "Stream's own video is playing",
++		test: (s) => !!s?.streamContent?.video?.playing,
++	},
++	stream_video_loop: { name: "Stream's own video loops", test: (s) => !!s?.streamContent?.video?.loop },
+ 	vmix_connected: { name: 'vMix is connected', test: (s) => !!s?.vmix?.connected },
+ 	vmix_overlay: { name: 'vMix: LeurCast overlay is on', test: (s) => !!s?.vmix?.overlayOn },
+ 	vmix_program: { name: 'vMix: LeurCast is on program', test: (s) => !!s?.vmix?.onProgram },
+@@ -128,12 +145,20 @@ export const VARIABLES = {
+ 	stream: 'Stream state',
+ 	record: 'Recording state',
+ 	audio_track: 'Background audio track',
++	stream_content: 'What the stream shows (Follows audience, or its own content)',
++	stream_video: "The stream's own video (name)",
++	stream_video_time: "The stream's own video: time (0:12 / 3:40)",
+ 	vmix_program: 'vMix program input',
+ 	vmix_preview: 'vMix preview input',
+ 	obs_program: 'OBS program scene',
+ 	obs_preview: 'OBS preview scene (Studio Mode)',
+ }
+ 
++const clock = (ms) => {
++	const t = Math.floor((ms ?? 0) / 1000)
++	return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
++}
++
+ const one = (text, n = 60) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
+ 
+ export function variableValues(s) {
+@@ -146,6 +171,17 @@ export function variableValues(s) {
+ 		stream: s?.stream ?? '',
+ 		record: s?.record ?? '',
+ 		audio_track: one(s?.audio.track),
++		stream_content: !s?.streamContent
++			? ''
++			: s.streamContent.mode === 'follow'
++				? 'Follows audience'
++				: s.streamContent.black
++					? 'Black'
++					: one(s.streamContent.label),
++		stream_video: one(s?.streamContent?.video?.title),
++		stream_video_time: s?.streamContent?.video
++			? `${clock(s.streamContent.video.positionMs)} / ${s.streamContent.video.durationMs > 0 ? clock(s.streamContent.video.durationMs) : '?'}`
++			: '',
+ 		vmix_program: one(s?.vmix?.program),
+ 		vmix_preview: one(s?.vmix?.preview),
+ 		obs_program: one(s?.obs?.program),
+@@ -185,7 +221,7 @@ export function choices(s) {
+ export function listsKey(s) {
+ 	const c = choices(s)
+ 	// vMix and OBS buttons appear once LeurCast reports them
+-	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, !!s?.vmix, !!s?.obs])
++	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, !!s?.vmix, !!s?.obs, !!s?.streamContent])
+ }
+ 
+ /** A valid host and port, and a 32-character key, or the reason the settings are not usable yet. */
+diff --git a/tools/companion-module/src/main.js b/tools/companion-module/src/main.js
+index c418f9f..7398e19 100644
+--- a/tools/companion-module/src/main.js
++++ b/tools/companion-module/src/main.js
+@@ -112,6 +112,20 @@ function fields(lists) {
+ 			],
+ 			'source-toggle',
+ 		),
++		streamOp: dropdown(
++			'streamOp',
++			'Do',
++			[
++				{ id: 'follow', label: 'Follow the audience screen' },
++				{ id: 'black', label: 'Stream black on/off (its own content)' },
++				{ id: 'play-pause', label: "Play / pause the stream's own video" },
++				{ id: 'play', label: "Play the stream's own video" },
++				{ id: 'pause', label: "Pause the stream's own video" },
++				{ id: 'restart', label: "The stream's own video from the start" },
++				{ id: 'loop', label: "Loop the stream's own video on/off" },
++			],
++			'follow',
++		),
+ 		obsScene: pick('obsScene', 'Scene', lists.obsScene),
+ 		obsSceneTarget: dropdown(
+ 			'obsSceneTarget',
+@@ -369,6 +383,34 @@ export default class LeurCastInstance extends InstanceBase {
+ 				'vmix_streaming',
+ 			)
+ 		}
++		if (this.status?.streamContent) {
++			presets.streamc_follow = button(
++				'Stream: follow the audience screen (green while it does)',
++				'STREAM\\nFOLLOW',
++				'stream_content',
++				{ streamOp: 'follow' },
++				'stream_follows',
++			)
++			presets.streamc_black = {
++				...button('Stream black (its own content; red while black)', 'STREAM\\nBLACK', 'stream_content', { streamOp: 'black' }, null),
++				feedbacks: [{ feedbackId: 'stream_black', options: {}, style: { bgcolor: RED, color: WHITE } }],
++			}
++			presets.streamc_play = button(
++				"Stream video: play / pause (green while playing)",
++				`STREAM VID\\n$(${v}:stream_video_time)`,
++				'stream_content',
++				{ streamOp: 'play-pause' },
++				'stream_video_playing',
++			)
++			presets.streamc_restart = button('Stream video: from the start', 'STREAM VID\\nRESTART', 'stream_content', { streamOp: 'restart' }, null)
++			presets.streamc_loop = button(
++				'Stream video: loop on/off (green while looping)',
++				'STREAM VID\\nLOOP',
++				'stream_content',
++				{ streamOp: 'loop' },
++				'stream_video_loop',
++			)
++		}
+ 		if (this.status?.obs) {
+ 			presets.obs_source = button(
+ 				'OBS: LeurCast source (lights while showing)',
+@@ -433,6 +475,7 @@ export default class LeurCastInstance extends InstanceBase {
+ 				name: 'Timers, props and stage layouts',
+ 				definitions: [...ids('timer_'), ...ids('prop_'), ...ids('layout_')],
+ 			},
++			{ id: 'stream_content', name: 'What the stream shows', definitions: ids('streamc_') },
+ 			{ id: 'vmix', name: 'vMix', definitions: ids('vmix_') },
+ 			{ id: 'obs', name: 'OBS', definitions: [...ids('obs_'), ...ids('obsscene_')] },
+ 		].filter((s) => s.definitions.length)
+-- 
+2.43.0
+

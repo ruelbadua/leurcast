@@ -1,3 +1,4 @@
+import type { StreamOwn } from '@shared/streamProgram'
 import { srtCallerUrl, type SrtConfig } from './srtOutput'
 import type { SrtStatus } from '../shared/remote'
 import type { ControlInfo } from '../shared/controlApi'
@@ -51,6 +52,8 @@ export interface NetworkDeps {
   controlAllowed?(): boolean
   settings: { get<K extends keyof Settings>(key: K): Settings[K]; set(key: string, value: unknown): unknown }
   live: { get(): LiveState; output(): LiveState; dispatch(c: LiveCommand): unknown }
+  /** Round 142: the stream's own content, when the operator sent some (only the stream page draws it). */
+  streamOwn?(): StreamOwn | null
   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
   chat: ChatService
   media: { get(): MediaState; dispatch?(c: MediaCommand): unknown }
@@ -186,6 +189,7 @@ export class NetworkManager {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
+      streamOwn: this.d.streamOwn?.() ?? null,
       streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
     })
   }

@@ -40,6 +40,7 @@ export const SCREEN_PARTS = [
   { id: 'upNext', label: 'Up next', group: 'Right column' },
   { id: 'monitorTools', label: 'Web page controls under the Live monitor', group: 'Right column' },
   { id: 'stageQuick', label: 'Stage layout buttons under the Live monitor', group: 'Right column' },
+  { id: 'streamProgram', label: 'Stream content (Send to stream / Follow audience) under the Live monitor', group: 'Right column' },
   { id: 'properties', label: 'Details of the selected item', group: 'Right column' },
   { id: 'macros', label: 'Macros strip', group: 'Strips under the slides' },
   { id: 'sermon', label: 'Sermon notes strip', group: 'Strips under the slides' },

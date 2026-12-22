@@ -10,5 +10,7 @@ export async function clearAllLive(): Promise<void> {
   const onAir = !!s.live.current || s.live.black || !!s.live.frozen || videoOnAir(useMedia.getState().playback)
   if (onAir && !s.live.rehearsal && !await confirmAsk('Clear everything from the audience screen? The text, background and anything else on air go blank.')) return
   s.cmd({ type: 'clearAll' })
+  // Round 142: End Live also brings the stream back to the audience screen, so its own content never outlives the service.
+  if (!s.live.rehearsal) void window.api.streamProgram?.dispatch({ type: 'follow' }).catch(() => {})
   endServiceClock() // round 40: End Live ends the service; the next service's clock starts from zero
 }

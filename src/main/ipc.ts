@@ -1,3 +1,4 @@
+import { parseStreamProgramCommand, type StreamProgramEngine } from './streamProgramEngine'
 import { BIBLE_CATALOG } from '@shared/bibleCatalog'
 import { isDefaultRouting } from '@shared/audioRoutes'
 import { log } from './log'
@@ -110,6 +111,7 @@ export function registerIpc(
     selfCheck(): Promise<{ items: CheckItem[]; report: string }>
     onFeed(f: StageFeed): void
     onRehearsalChanged?(on: boolean): void
+    streamProgram?: StreamProgramEngine
   }
 ): void {
   const { dirs, media, overlay, audio, macros, network, secrets, extraKeys, ptz, stream, record } = ctx
@@ -149,6 +151,14 @@ export function registerIpc(
     // A full-screen video never lingers behind a new slide. Audio (a music bed) keeps playing.
     if (!state.rehearsal && (cmd.type === 'goLive' || cmd.type === 'clearAll') && media.get().asset?.kind === 'video') media.dispatch({ type: 'stop' })
     return state
+  })
+  // Round 142: the stream's own content (Send to stream / Follow audience). Only the operator window may change it.
+  ipcMain.handle('streamProgram:get', (e) => { operatorOnly(e); return ctx.streamProgram?.get() ?? null })
+  ipcMain.handle('streamProgram:dispatch', (e, raw: unknown) => {
+    operatorOnly(e)
+    const c = parseStreamProgramCommand(raw)
+    if (!c || !ctx.streamProgram) throw new Error('Invalid stream command')
+    return ctx.streamProgram.dispatch(c)
   })
   // Rehearsal: the operator works as normal, but the audience, stage and browser screens stop following.
   ipcMain.handle('live:rehearsal', (e, on: unknown) => {

@@ -1,3 +1,4 @@
+import { propShowsOn } from '@shared/streamProgram'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { activeMessages, allTimers, clockText, COUNTDOWN_PROP, timerText } from '@shared/overlays'
 import { CountdownView } from './CountdownView'
@@ -104,7 +105,8 @@ export function OverlayLayer({ overlay, settings, w, h, now, previewProps, still
 }) {
   const showing = previewProps ?? overlay.props
   const countdownOn = showing.includes(COUNTDOWN_PROP) && settings.countdown.showOn !== 'stage'
-  const props = showing.map((id) => settings.props.find((p) => p.id === id)).filter((p): p is PropDef => !!p)
+  // Round 142: "Stream only" props (a logo or LIVE badge for the online viewers) never show on the projector or the Live monitor.
+  const props = showing.map((id) => settings.props.find((p) => p.id === id)).filter((p): p is PropDef => !!p && (!!previewProps || propShowsOn(p, 'audience')))
   const msgs = activeMessages(overlay, now).filter((m) => m.def.target !== 'stage')
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h, pointerEvents: 'none' }}>

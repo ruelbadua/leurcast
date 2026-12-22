@@ -1,3 +1,4 @@
+import type { StreamProgramCommand, StreamProgramState } from '@shared/streamProgram'
 import type { CustomCountdownDesign } from '@shared/countdownCustom'
 import type { MotionDesign } from '@shared/motionDesigns'
 import type { MediaMarker } from '@shared/markers'
@@ -53,6 +54,12 @@ const api = {
     dispatch: (c: LiveCommand): Promise<LiveState> => ipcRenderer.invoke('live:dispatch', c),
     setRehearsal: (on: boolean): Promise<LiveState> => ipcRenderer.invoke('live:rehearsal', on),
     onState: (cb: (s: LiveState) => void) => on<LiveState>('live:state', cb)
+  },
+  /** Round 142: the stream's own content ("Send to stream", Follow audience). */
+  streamProgram: {
+    get: (): Promise<StreamProgramState> => ipcRenderer.invoke('streamProgram:get'),
+    dispatch: (c: StreamProgramCommand): Promise<StreamProgramState> => ipcRenderer.invoke('streamProgram:dispatch', c),
+    onState: (cb: (s: StreamProgramState) => void) => on<StreamProgramState>('streamProgram:state', cb)
   },
   settings: {
     get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),

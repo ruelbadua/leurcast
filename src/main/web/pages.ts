@@ -748,8 +748,12 @@ function loadFonts(list){
     try{var ff=new FontFace(f.family,'url(/fonts/'+f.file+'?'+cred+')',{weight:String(f.weight),style:f.style,unicodeRange:f.range||'U+0-10FFFF'});document.fonts.add(ff);ff.load().then(function(){lastSig='';if(lastO)render(lastO)}).catch(function(){})}catch(e){}
   });
 }
+// Round 142: the stream page (LeurCast's stream, the feed for OBS and vMix, the recording, and the stream page in OBS or vMix) draws
+// the stream's own content when the operator sent some ("Send to stream"); the audience page, the lyrics page and phones never do.
+function streamPage(){return mode==='frame'&&!transparent&&!phone&&!AUDIENCE}
 function render(o){
   lastO=o;
+  if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:null,design:so.design,textAnim:undefined,zoom:undefined})}
   loadFonts(o.fonts);
   creditScale=o.creditScale||100;altStyle=o.altStyle||null;layoutA=o.layout||null;
   if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;
@@ -781,7 +785,9 @@ function render(o){
   blackEl.style.opacity=(o.frame.black&&!transparent)?1:0;
   if(o.frame.black&&transparent&&layer)layer.style.visibility='hidden';else if(layer)layer.style.visibility='visible';
   if(webRoot)webRoot.style.visibility=o.frame.black&&transparent?'hidden':'visible';
-  drawProps(o.frame.black?[]:(o.props||[])); // Black screen covers props here too
+  // Round 142: a prop shows where it is meant to: "stream" ones only here on the stream page, "audience" ones everywhere else.
+  var sp=streamPage();
+  drawProps(o.frame.black?[]:(o.props||[]).filter(function(p){return !p.target||p.target==='both'||p.target===(sp?'stream':'audience')})); // Black screen covers props here too
   msgs.textContent='';
   o.messages.forEach(function(m){
     var d=el('div','font-size:'+Math.round(SH()/16*m.fontScale/100)+'px;color:'+m.color+';background:rgba('+hex(m.background)+','+(m.opacity/100)+')',msgs);

@@ -281,6 +281,15 @@ function PropsTab() {
                 <label className="flex items-center gap-1.5">Opacity {p.opacity}%<RangeInput min={10} max={100} step={5} value={p.opacity} onChange={(e) => patch(p.id, { opacity: Number(e.target.value) })} /></label>
                 {p.kind !== 'image' && <label className="flex items-center gap-1.5">Size {p.fontScale}%<RangeInput min={40} max={400} step={10} value={p.fontScale} onChange={(e) => patch(p.id, { fontScale: Number(e.target.value) })} /></label>}
                 {p.kind !== 'image' && <label className="flex items-center gap-1.5">Color<input type="color" value={p.color} onChange={(e) => patch(p.id, { color: e.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>}
+                {p.kind !== 'slideshow' && (
+                  <label className="flex items-center gap-1.5" title="Stream only: a logo, a LIVE badge or service details for the online viewers, the feed for OBS and vMix and the recording, never on the projector.">Show on
+                    <select data-prop-target value={p.target ?? 'both'} className={field} onChange={(e) => patch(p.id, { target: e.target.value === 'both' ? undefined : (e.target.value as 'audience' | 'stream') })}>
+                      <option value="both">Audience and stream</option>
+                      <option value="audience">Audience screen only</option>
+                      <option value="stream">Stream only</option>
+                    </select>
+                  </label>
+                )}
               </div>
               <div className="flex gap-2">
                 <button className={`${btn} ${on ? 'border-live text-live' : 'border-preview text-preview'}`} onClick={() => { void cmd({ type: 'toggleProp', id: p.id }); if (!on) useOperator.getState().ensureAudience() }}>{on ? 'Hide on screen' : 'Show on screen'}</button>

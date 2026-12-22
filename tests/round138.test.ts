@@ -87,7 +87,7 @@ describe('Round 138: frame drops on the feed', () => {
     h.encoders[0].out(TS)
     const said = h.logs.filter((l) => /the program at 192\.168\.1\.20 did not take the program as fast as it came, so \d+ video frame\(s\) were left out/.test(l))
     expect(said.length).toBe(1)
-    expect(said[0]).toMatch(/Network Buffering/)
+    expect(said[0]).toMatch(/network between the two/) // Round 142: raising Network Buffering is no longer the advice
     h.encoders[0].out(TS)
     expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(1) // not again within 10 s
     h.tick(FEED_DROP_LOG_MS)
@@ -96,7 +96,9 @@ describe('Round 138: frame drops on the feed', () => {
     h.encoders[0].out(TS)
     congested = false
     ;(stop as () => void)()
-    expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(3) // the rest is told when it leaves
+    // Round 142: the rest is told when it leaves, as the program stopping (it disconnected right after)
+    expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(2)
+    expect(h.logs.filter((l) => /192\.168\.1\.20 stopped taking pictures before it disconnected \(\d+ video frame/.test(l)).length).toBe(1)
   })
 
   it.skipIf(!HAS)('the recording and the SRT output are not counted as programs reading the feed; rejoin starts a reader cleanly', () => {

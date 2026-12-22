@@ -79,3 +79,12 @@ describe('Round 141: the microphone delay in a recording drawn on its own', () =
     expect(noMic[noMic.indexOf('-filter_complex') + 1]).not.toContain('adelay')
   })
 })
+
+describe('Round 142: advice for a reader of the feed that fell behind', () => {
+  it('names this computer or the network, never more buffering', async () => {
+    const { feedDropAdvice } = await import('../src/main/streamController')
+    expect(feedDropAdvice('the program at 127.0.0.1')).toMatch(/Encoding overloaded/)
+    expect(feedDropAdvice('the program at 10.111.1.223')).toMatch(/Wi-Fi/)
+    expect(feedDropAdvice('the program at 10.111.1.223')).not.toMatch(/Buffering/)
+  })
+})

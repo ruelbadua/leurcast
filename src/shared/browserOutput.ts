@@ -9,6 +9,7 @@ import { activeMessages, clockText, timerText } from './overlays'
 import { motionCss, outDurationMs, type TextMotion } from './textMotion'
 import { streamDesignFor, type StreamDesign } from './streamDesign'
 import type { MotionDesign } from './motionDesigns'
+import type { StreamOwn } from './streamProgram'
 
 /**
  * Everything an OBS/vMix browser source (or the streaming renderer) needs to draw the live output.
@@ -51,13 +52,19 @@ export interface BrowserOutput {
    * as multipliers), and the music it plays. Pages in OBS or vMix have no way to hand sound over and ignore this.
    */
   streamSound?: { video: number; music: number; tracks: BrowserMusic[]; camera?: number }
+  /**
+   * Round 142: the stream's own content ("Send to stream"). Only LeurCast's stream page (and the stream page in OBS or vMix) draws
+   * it, in place of `frame`; the audience page, the lyrics page and phones ignore it. Absent while the stream follows the audience.
+   */
+  streamOwn?: StreamOwn & { design?: StreamDesign }
 }
 export interface BrowserProp {
+  target?: 'both' | 'audience' | 'stream'
   id: string; kind: PropDef['kind']; x: number; y: number; w: number; h: number; opacity: number; color: string; fontScale: number
   text: string; text2?: string; accent?: string; assetId?: number | null; teams?: PropDef['teams']; period?: string; clock?: string
 }
 
-export interface BrowserOutputOptions { fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[] }
+export interface BrowserOutputOptions { streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[] }
 
 /** Only a video has a picture to show; background music is heard, not seen. */
 export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
@@ -114,13 +121,20 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     props: browserProps(overlay, o.props ?? [], o.timers ?? [], o.now ?? Date.now()),
     ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {}),
     ...(o.streamSound ? { streamSound: o.streamSound } : {}),
-    ...(design ? { design } : {})
+    ...(design ? { design } : {}),
+    ...(o.streamOwn ? { streamOwn: withDesign(o.streamOwn, o.motionDesigns) } : {})
   }
+}
+
+function withDesign(s: StreamOwn, designs: MotionDesign[] | undefined): StreamOwn & { design?: StreamDesign } {
+  const d = s.frame.media?.kind === 'motion' ? streamDesignFor(s.frame.media.motion, designs) : null
+  return d ? { ...s, design: d } : s
 }
 
 export function browserProps(overlay: OverlayState, defs: PropDef[], timers: TimerDef[], now: number): BrowserProp[] {
   const timer = (id: string | null) => timerText(timers.find((t) => t.id === id), overlay, now)
   return defs.filter((p) => overlay.props.includes(p.id)).map((p) => ({
+    ...(p.target && p.target !== 'both' ? { target: p.target } : {}),
     id: p.id, kind: p.kind, x: p.x, y: p.y, w: p.w, h: p.h, opacity: p.opacity, color: p.color, fontScale: p.fontScale,
     text: p.kind === 'clock' ? clockText(now, !!p.seconds) : p.kind === 'timer' ? timer(p.timerId) : p.text.slice(0, 300),
     ...(p.kind === 'lowerThird' ? { text2: p.text2 ?? '', accent: p.accent ?? '#3aa6ff' } : {}),

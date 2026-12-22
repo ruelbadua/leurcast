@@ -110,6 +110,9 @@ export function runCaptureHelper(o: CaptureOptions): void {
         const now = { painted, sent: st.sent, repeats: st.repeats, skipped: st.skipped, lost: st.lost, resynced: st.resynced, converted: pacer.converted, kept: pacer.kept }
         const d = (k: keyof typeof now) => now[k] - before[k]
         send('S', Buffer.from(JSON.stringify({ painted: d('painted'), sent: d('sent'), repeats: d('repeats'), waits: d('skipped'), lost: d('lost'), resynced: d('resynced'), converted: d('converted'), kept: d('kept'), maxLateMs: st.maxLateMs, maxPaintGapMs: Math.round(paintGapMs) }), 'utf8'))
+        // Round 142: a still page paints nothing (normal). The first paint after a still stretch is not a gap in the drawing: the
+        // user's log showed "maxPaintGapMs 611754" (10 minutes on one slide) right after a change of slide.
+        if (now.painted === before.painted) lastPaint = 0
         before = now; paintGapMs = 0
       }, 5000)
       // Until the page paints, the encoder gets black, so the stream can start.

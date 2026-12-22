@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Send to stream: the stream can show its own content, and stream-only logos',
+    items: [
+      'New Stream strip under the Live monitor: Send to stream puts the Preview slide (an announcement, a countdown, a promo picture, a motion loop) on the stream, the feed for OBS and vMix and the recording only, while the audience screen goes on with the service. Follow audience (or End Live) brings the stream back.',
+      'Props have Show on: Audience and stream, Audience screen only, or Stream only. A stream-only logo or LIVE badge never appears on the projector.',
+      'Videos and web pages still play on the stream from the audience screen, so their sound stays in step; Send to stream says so instead of sending a picture without sound.',
+      'The log no longer counts a still slide as a gap in the stream\'s drawing, and a feed reader that falls behind now gets the right advice (OBS "Encoding overloaded" or the network between the computers).'
+    ]
+  },
+  {
     title: 'Smoother camera changes, a microphone delay for lip sync, and a check of every recording',
     items: [
       'Switching from Slides back to the camera on the stream no longer opens the camera again: the stream keeps it ready for 15 minutes while the projector does not need it, so the camera is back at once and is not lost to another program in between.',

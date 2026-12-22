@@ -705,6 +705,44 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 142: what the stream shows on its own (Send to stream), stream-only graphics, and the OBS recording and log checked
+
+Reported: OBS streaming now works; please check the recording (MKV) and the log for stability, quality, A/V sync, dropped frames and performance, and fix what remains. Then build the separate Streaming Layout, carefully, without changing what works.
+
+- **The recording (LeurCast-2026-12-22-1528.mkv), checked frame by frame.**
+  - 1280×720, 30 fps H.264 and 48 kHz stereo AAC. 230.64 s long, which matches the log ("230.6 s, recorded for 231.7 s"). The 26,113-minute problem of Round 141 did not come back.
+  - Video: 6,919 frames, exactly 30 per second, no gap over 34 ms, a keyframe every 2 s, and the whole file decodes with no error. Audio: 10,810 packets, none missing, no gap over 22 ms. Video and audio start together (0.005 s apart).
+  - The long still parts are black slides (fades in the film) and a slide held on screen. The repeated single frames are the 24 fps film shown at 30 fps, as expected.
+  - The camera corner repeated 234 of its frames, in bursts at about 68–70 s, 104–108 s and 140–143 s. It sent about 6 pictures a second for a moment there. That is the laptop's webcam slowing down in low light (it lengthens its exposure), not LeurCast: the rest of the picture kept a full 30 fps in the same seconds. More light on the room, or a camera with manual exposure, avoids it.
+  - Sound: silence for the first 8.4 s (a countdown with no sound) and the last 24.6 s (after the video ended; the log says the stream's sound was LeurCast's own, with no microphone chosen). Peak −1.4 dB, average −17 dB: no clipping.
+- **The log.**
+  - The encoder (Intel Quick Sync) kept up at 1× speed with 0 frames repeated or dropped, and no frame was skipped for the network.
+  - Lip sync measured on the stream: the picture was 18–29 ms from the sound (good: under one frame).
+  - The feed reader on the other PC (OBS) lost 1 frame, then 302 frames in the 50 ms before it "stopped reading". That is OBS closing its Media Source (a scene change or OBS restarting the source), not a network or LeurCast problem. It came back at 11:25:31.
+  - "maxPaintGapMs 611754" was a mistake in the statistics: ten minutes on one still slide counted as a gap in the drawing. **Fixed**: a still page is no longer counted.
+  - The feed message for a reader that falls behind told the operator to raise OBS's Network Buffering, which is wrong for most cases. **Fixed**: it now says to check OBS for "Encoding overloaded" (on this PC) or the network between the two computers (cable instead of Wi-Fi). Frames lost in the last seconds before a reader leaves are reported once, as normal, instead of as a warning.
+- **New: the stream can show its own content.** A **Stream** strip under the Live monitor:
+  - **Send to stream** puts the Preview slide on the stream, the feed for OBS and vMix and the recording only, while the audience screen goes on with the service. Use it for announcements, a countdown, a promo picture, a motion loop, a "we'll be right back" slide.
+  - While it shows its own content, the strip turns amber ("Stream: own content") with a small monitor of what the stream shows, a black button for the stream alone, and **Follow audience** to bring the stream back to what the room sees. End Live does the same.
+  - Videos and web pages are refused for now, with the reason: a video's sound is made on the stream in step with the audience screen's playback (Rounds 130–136), and web pages are a picture of the audience window. Playing them on the stream alone needs a player of its own and its own A/V sync tests (next step).
+  - While the stream shows its own content, the audience screen's video is not heard on the stream. Music and the microphone go on.
+  - Nothing is saved: after a restart the stream follows the audience screen, as always.
+- **New: Show on for props.** Each prop (logo, text, clock, timer, lower third, scoreboard) has **Show on**: Audience and stream (as before), Audience screen only, or **Stream only**. A stream-only logo or LIVE badge appears on the stream, the OBS and vMix feed and the recording, never on the projector or the Live monitor.
+- **Checked in the real app** with the audience window open and a reader of the feed for OBS (colours sampled from both):
+
+  | Step | Feed for OBS | Audience window |
+  |---|---|---|
+  | Audience red, stream follows | red | red |
+  | Send green to stream | **green** | red |
+  | Audience goes blue | **green** | blue |
+  | Stream black | **black** | blue |
+  | Send a video to stream | refused, with the reason | blue |
+  | Follow audience (button) | blue | blue |
+  | Prop "Stream only" | prop shown | no prop |
+  | Prop "Audience screen only" | no prop | prop shown |
+  | Prop with no choice | prop shown | prop shown |
+- Tests: 1,768 unit tests pass (8 new), 8 of 8 end-to-end tests. The plan and what is still open are in `docs/STREAM-LAYOUT-PLAN.md` (videos on the stream alone, pre-service scenes, a stream background layer, phone and Companion buttons).
+
 ## Round 141: camera switching without gaps, a microphone delay for lip sync, a check of every recording, and the OBS findings
 
 Reported before Saturday's service: the OBS feed lags and drops frames; the camera glitches when changing slides, cameras or positions; the voice comes before the lips on YouTube, with freezes of about a second; a recording of a few seconds showed as 26,113 minutes; and a request for a separate streaming layout.

@@ -610,7 +610,7 @@ export function isPropDef(x: unknown): x is PropDef {
     (p.teams === undefined || (Array.isArray(p.teams) && p.teams.length <= 4 && p.teams.every((t: unknown) => { const o = t as Record<string, unknown>; return !!o && str(o.name, 40) && Number.isInteger(o.score) && rng(o.score, -999, 9999) && hex(o.color) }))) &&
     (p.assetId === null || (typeof p.assetId === 'number' && Number.isInteger(p.assetId) && p.assetId > 0)) && str(p.text, 300) &&
     (p.timerId === null || idOk(p.timerId)) && rng(p.x, 0, 100) && rng(p.y, 0, 100) && rng(p.w, 1, 100) && rng(p.h, 1, 100) &&
-    rng(p.opacity, 0, 100) && hex(p.color) && rng(p.fontScale, 40, 400)
+    rng(p.opacity, 0, 100) && hex(p.color) && rng(p.fontScale, 40, 400) && (p.target === undefined || p.target === 'both' || p.target === 'audience' || p.target === 'stream')
 }
 const KINDS = ['title', 'section', 'current', 'next', 'nextItem', 'timer', 'clock', 'message', 'position', 'status', 'notes', 'chords', 'videoTime', 'livePreview', 'sermon']
 export function isStageElement(x: unknown): x is StageElement {

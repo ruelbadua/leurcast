@@ -18,6 +18,7 @@ import { computePlayable, useOperator } from './store'
 import { useThemes } from './themeStore'
 import { useT } from './useT'
 import { WebControls } from './WebControls'
+import { StreamProgramBar } from './StreamProgramBar'
 import { useCameraPlacement } from '../components/CameraLayer'
 import { lyricsOf } from '@shared/browserOutput'
 import { VideoStill } from '../components/VideoStill'
@@ -249,6 +250,7 @@ export function MonitorDock() {
       <LiveControls />
       {!hiddenParts.includes('stageQuick') && <StageQuickSwitch />}
       {!hiddenParts.includes('monitorTools') && <WebControls />}
+      {!hiddenParts.includes('streamProgram') && <StreamProgramBar />}
     </section>
   )
 }

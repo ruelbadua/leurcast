@@ -10,6 +10,8 @@ import { hiddenFromAudience } from '@shared/overlays'
 import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
+import { StreamProgramEngine } from './streamProgramEngine'
+import { streamProgramLabel, streamOwnOf } from '@shared/streamProgram'
 import { registerServiceTools, trackSession } from './serviceTools'
 import { ensureDirs } from './mediaFiles'
 import { MediaController } from './mediaController'
@@ -56,7 +58,7 @@ import { installPermissionHandlers } from './permissions'
 import { withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLayout, type CameraSettings, type CameraTarget } from '@shared/camera'
 import { startOffscreenCapture } from './streamCapture'
 import { gainOf, mixOf } from '@shared/streamMix'
-import { browserMediaOf } from '@shared/browserOutput'
+import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
 import { findFfmpeg } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
 import * as mediaRepo from './mediaRepo'
@@ -174,6 +176,13 @@ app.whenReady().then(async () => {
   const chat = new ChatService((s) => windows.sendOperator('chat:update', s))
   engine.subscribe(() => network?.pushOutput())
   engine.subscribeWorking(() => network?.pushOutput())
+  // Round 142: the stream's own content. While it shows some, the audience screen's video is not heard on the stream either.
+  const streamProgram = new StreamProgramEngine((s, before) => {
+    windows.sendOperator('streamProgram:state', s)
+    network?.pushOutput()
+    if (s.mode !== before.mode) { roomVideo(media.get()); log('info', s.mode === 'own' ? 'The stream, the feed for OBS and vMix and the recording now show their own content (the audience screen goes on as it is)' : 'The stream follows the audience screen again') }
+    else if (s.mode === 'own') log('info', `The stream shows its own content: ${streamProgramLabel(s).replace(/^Stream shows its own content: /, '')}`)
+  })
 
   const audio = new AudioController({
     emit: (s) => { windows.broadcast('audio:state', s); network?.onAudio(s) },
@@ -301,7 +310,7 @@ app.whenReady().then(async () => {
   // Round 101: the recording carries LeurCast's own sound too (videos, songs with audio), as the stream does.
   // Round 133: the stream's clock runs only once the audience screen really plays (not while it is still loading the video): it
   // ran from the moment Play was pressed and then jumped back twice to meet the room (user's recording, 0:17-0:19).
-  roomVideo = (st) => { const m = browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000) }
+  roomVideo = (st) => { const m = streamProgram.get().mode === 'own' ? null : browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000) }
   const recordAudio = new AppAudioFeed()
   const recorder = new RecordController({
     settings: () => settings.get('recording'),
@@ -519,6 +528,7 @@ app.whenReady().then(async () => {
   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
   const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
   network = new NetworkManager({
+    streamOwn: () => streamOwnOf(streamProgram.get(), lyricsOf),
     settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
@@ -624,7 +634,8 @@ app.whenReady().then(async () => {
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
-    onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() }
+    onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },
+    streamProgram
   })
   registerServiceTools(db, settings, windows, engine, recovery)
   // Automatic updates from GitHub Releases: downloaded in the background, installed when LeurCast closes (or on Restart now).

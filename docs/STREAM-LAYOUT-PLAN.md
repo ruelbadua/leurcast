@@ -10,6 +10,18 @@
 
 **Short answer.** It is technically feasible, and it can be built without touching the existing presentation and streaming paths. It is not a fix, though. It is a feature of about three to four weeks' work, with its own testing. It should **not** go into the build for Saturday's service. Changing the program picture's source days before a live service is the kind of change that causes the problems this round set out to remove.
 
+## What Round 142 built
+
+The first two steps of the order below, kept behind the **Follow audience** default, so nothing changes for anyone who does not use them.
+
+- **The stream's own content** (`shared/streamProgram.ts`, `main/streamProgramEngine.ts`). A second live state in main, changed only by its own commands: `send` (a slide on the stream only), `black` (the stream's own content to black and back) and `follow` (back to the audience screen). `goLive` never touches it. It is not saved: after a restart the stream follows the audience screen. End Live also returns it to Follow audience.
+- **Only the stream page draws it.** `buildBrowserOutput` gets `streamOwn` (frame, words, label, motion design). The `/output` page swaps it in only when it is the stream page (`mode=frame`, not transparent, not a phone, not `view=audience`). That page makes LeurCast's stream, the feed for OBS and vMix and the recording, and is the "stream page" source in OBS or vMix. The audience window, the stage display, the second screen, the lyrics page, the audience web page and phones never read it.
+- **Sound.** While the stream shows its own content, the audience screen's video is not heard on the stream (the stream controller is told there is no room video). Background music and the microphone go on as before.
+- **Videos and web pages stay with the audience screen** for now and are refused with a reason (`streamSlideProblem`). A video's sound is made on the stream's clock from the audience screen's playback (Rounds 130–136), and web pages are mirrored from the audience window, so neither can be shown on the stream alone without a player of its own. That is step 3.
+- **Where a prop shows** (`PropDef.target`: both, audience, stream). "Stream only" logos, LIVE badges, clocks, timers, lower thirds and scoreboards are drawn on the stream page only; "Audience screen only" ones never reach the stream. Announcement loops are not drawn on the stream page at all yet, so they have no Show on choice.
+- **Operator.** A Stream strip under the Live monitor: "Stream follows audience" or "Stream: own content" (amber) with a small monitor of what the stream shows, **Send to stream** (the Preview slide), black, and **Follow audience**. It can be hidden in Settings like the other strips.
+- **Checked in the real app** with the audience window open and a reader of the feed for OBS: the stream turned green while the audience window stayed red, then the audience went blue while the stream stayed green; the stream's black did not touch the audience; a video was refused with its reason; Follow audience brought the audience's blue back to the feed; a "Stream only" prop showed on the feed and not on the audience window, an "Audience screen only" one the other way round, and one with no choice on both.
+
 ## How the stream's picture is made today
 
 ```
@@ -51,8 +63,8 @@ Every output, the Audience Screen included, draws from the **same live state**. 
 
 ## Suggested order (after Saturday)
 
-1. Stream layout document and editor: logos, text, timers, positions. Low risk; it only adds boxes on the stream page.
-2. Stream program state with Follow / Independent and Send to stream, for slides and images.
+1. ~~Stream graphics: logos, text, timers, positions.~~ Done in Round 142 as "Show on: Stream only" on props (the props editor already places and sizes them). A separate stream layout document with a background layer is still open.
+2. ~~Stream program state with Follow / Independent and Send to stream, for slides and images.~~ Done in Round 142.
 3. Videos and pre-service scenes on the stream program, with A/V sync tests.
 4. Phone Remote and Companion actions.
 

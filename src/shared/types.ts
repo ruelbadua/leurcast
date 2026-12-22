@@ -651,6 +651,7 @@ export interface PropDef {
   period?: string // scoreboards: "Q2", "2nd half", "Round 3"
   presentationId?: number // slideshows: the presentation whose slides loop (announcements)
   interval?: number // slideshows: seconds on each slide (3..600)
+  target?: 'both' | 'audience' | 'stream' // round 142: where it shows (missing = both): 'stream' = the stream's own graphics
 }
 export interface ScoreTeam { name: string; score: number; color: string }
 

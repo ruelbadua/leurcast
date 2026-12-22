@@ -170,6 +170,17 @@ interface Sender {
  * its own small sender process. When the internet drops, only the sender ends; a new one connects as soon as it can and joins
  * the running encoder at the next keyframe (at most two seconds), so the picture, the audio clock and the bitrate carry on.
  */
+/**
+ * Round 142: what to check when a program reading the feed could not keep up. On this computer (127.0.0.1) that is the computer
+ * being busy (OBS's own "Encoding overloaded"); from another computer it is that computer or the network between (Wi-Fi above all).
+ * Raising OBS's Network Buffering does not help either (Round 141).
+ */
+export function feedDropAdvice(who: string): string {
+  return /\b127\.0\.0\.1\b|::1|this computer/.test(who)
+    ? 'This computer was too busy for it for a moment: check OBS for "Encoding overloaded" (use its hardware encoder) and close what is not needed.'
+    : 'Check that computer (OBS "Encoding overloaded") and the network between the two: a cable instead of Wi-Fi, or a lower bitrate in the streaming settings.'
+}
+
 export class StreamController {
   private status: StreamStatus = initialStream
   private encoder: ChildLike | null = null
@@ -510,17 +521,24 @@ export class StreamController {
     // FEED_DROP_LOG_MS), so a log tells whether frame drops seen in OBS or vMix happened here or in that program.
     let skipped = 0
     let saidAt = 0
-    const say = (): void => {
+    let skipSince = 0
+    const say = (leaving = false): void => {
       if (!skipped) return
-      this.d.log?.('warn', `Feed for OBS and vMix: ${who} did not take the program as fast as it came, so ${skipped} video frame(s) were left out for it (its sound went on). In OBS, raise the Media Source's Network Buffering.`)
+      const now = (this.d.now ?? Date.now)()
+      // Round 142: frames left out in the last seconds before the reader disconnected are the program stopping (OBS hid, closed
+      // or restarted its source), not a slow connection (user's log: 302 frames, then "stopped reading" 50 ms later).
+      if (leaving && now - skipSince <= FEED_DROP_LOG_MS + 2000) this.d.log?.('info', `Feed for OBS and vMix: ${who} stopped taking pictures before it disconnected (${skipped} video frame(s) not sent). This is normal when the program closes, restarts or hides its source.`)
+      else this.d.log?.('warn', `Feed for OBS and vMix: ${who} did not take the program as fast as it came, so ${skipped} video frame(s) were left out for it (its sound went on). ${feedDropAdvice(who)}`)
       skipped = 0
-      saidAt = (this.d.now ?? Date.now)()
+      skipSince = 0
+      saidAt = now
     }
     const sink: RelaySink = {
       write: (c) => reader.write(c),
       ...(reader.congested ? { congested: () => reader.congested!() } : {}),
       dropped: (n) => {
         reader.dropped?.(n)
+        if (!skipped) skipSince = (this.d.now ?? Date.now)()
         skipped += n
         if ((this.d.now ?? Date.now)() - saidAt >= FEED_DROP_LOG_MS) say()
       }
@@ -534,7 +552,7 @@ export class StreamController {
     const leave = (): void => {
       if (gone) return
       gone = true
-      say()
+      say(true)
       this.taps.delete(sink)
       this.relay.remove(sink)
       this.httpReaders.delete(sink)

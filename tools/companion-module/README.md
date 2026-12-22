@@ -17,6 +17,8 @@ to vMix or OBS); `tests/round59companion.test.ts` checks that every one sends an
 
 ## Versions
 
+- **1.3.0**: what the stream shows (LeurCast Round 144): Follow audience, the stream's own black, and the stream's own video (play /
+  pause, from the start, loop), with feedbacks, variables (`stream_content`, `stream_video`, `stream_video_time`) and presets.
 - **1.1.0**: vMix and OBS buttons (LeurCast overlay on/off, LeurCast to preview or program, cut, fade, fade to black, OBS scenes with
   program/preview colours, OBS's LeurCast source, transition, and vMix's and OBS's stream and recording), their feedbacks,
   variables (`vmix_program`, `vmix_preview`, `obs_program`, `obs_preview`) and presets. Needs LeurCast with Round 59 or later.

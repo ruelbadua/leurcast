@@ -125,6 +125,25 @@ export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) =>
 }
 
 /** One line for the operator: what the stream shows now. */
+/** Round 144: what a phone, the Control API and Companion see of the stream's own content. */
+export function remoteStreamContent(s: StreamProgramState, now: number): import('./remote').RemoteStreamContent {
+  const v = s.mode === 'own' ? s.video ?? null : null
+  return {
+    mode: s.mode, black: s.mode === 'own' && s.live.black, label: s.mode === 'own' ? streamProgramLabel(s).replace(/^Stream (shows its own content|plays its own video|): ?/, '').replace(/^Stream: /, '') : '',
+    video: v ? { title: v.title, playing: v.playing, loop: v.loop, positionMs: Math.round(streamVideoPos(v, now)), durationMs: v.durMs } : null
+  }
+}
+
+/** Round 144: a phone or Control API request on the stream's own content, as a stream program command; an Error says why not. */
+export function streamContentCommand(op: import('./remote').StreamContentOp, s: StreamProgramState): StreamProgramCommand | Error {
+  if (op === 'follow') return { type: 'follow' }
+  if (s.mode !== 'own') return new Error('The stream follows the audience screen. Send something to the stream first.')
+  if (op === 'black') return { type: 'black' }
+  if (!s.video) return new Error('The stream is not playing a video of its own.')
+  if (op === 'playPause') return { type: 'video', op: s.video.playing ? 'pause' : 'play' }
+  return { type: 'video', op }
+}
+
 export function streamProgramLabel(s: StreamProgramState): string {
   if (s.mode === 'follow') return 'Stream follows the audience screen'
   if (s.live.black) return 'Stream: black (its own content)'

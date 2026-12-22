@@ -112,6 +112,20 @@ function fields(lists) {
 			],
 			'source-toggle',
 		),
+		streamOp: dropdown(
+			'streamOp',
+			'Do',
+			[
+				{ id: 'follow', label: 'Follow the audience screen' },
+				{ id: 'black', label: 'Stream black on/off (its own content)' },
+				{ id: 'play-pause', label: "Play / pause the stream's own video" },
+				{ id: 'play', label: "Play the stream's own video" },
+				{ id: 'pause', label: "Pause the stream's own video" },
+				{ id: 'restart', label: "The stream's own video from the start" },
+				{ id: 'loop', label: "Loop the stream's own video on/off" },
+			],
+			'follow',
+		),
 		obsScene: pick('obsScene', 'Scene', lists.obsScene),
 		obsSceneTarget: dropdown(
 			'obsSceneTarget',
@@ -369,6 +383,34 @@ export default class LeurCastInstance extends InstanceBase {
 				'vmix_streaming',
 			)
 		}
+		if (this.status?.streamContent) {
+			presets.streamc_follow = button(
+				'Stream: follow the audience screen (green while it does)',
+				'STREAM\\nFOLLOW',
+				'stream_content',
+				{ streamOp: 'follow' },
+				'stream_follows',
+			)
+			presets.streamc_black = {
+				...button('Stream black (its own content; red while black)', 'STREAM\\nBLACK', 'stream_content', { streamOp: 'black' }, null),
+				feedbacks: [{ feedbackId: 'stream_black', options: {}, style: { bgcolor: RED, color: WHITE } }],
+			}
+			presets.streamc_play = button(
+				"Stream video: play / pause (green while playing)",
+				`STREAM VID\\n$(${v}:stream_video_time)`,
+				'stream_content',
+				{ streamOp: 'play-pause' },
+				'stream_video_playing',
+			)
+			presets.streamc_restart = button('Stream video: from the start', 'STREAM VID\\nRESTART', 'stream_content', { streamOp: 'restart' }, null)
+			presets.streamc_loop = button(
+				'Stream video: loop on/off (green while looping)',
+				'STREAM VID\\nLOOP',
+				'stream_content',
+				{ streamOp: 'loop' },
+				'stream_video_loop',
+			)
+		}
 		if (this.status?.obs) {
 			presets.obs_source = button(
 				'OBS: LeurCast source (lights while showing)',
@@ -433,6 +475,7 @@ export default class LeurCastInstance extends InstanceBase {
 				name: 'Timers, props and stage layouts',
 				definitions: [...ids('timer_'), ...ids('prop_'), ...ids('layout_')],
 			},
+			{ id: 'stream_content', name: 'What the stream shows', definitions: ids('streamc_') },
 			{ id: 'vmix', name: 'vMix', definitions: ids('vmix_') },
 			{ id: 'obs', name: 'OBS', definitions: [...ids('obs_'), ...ids('obsscene_')] },
 		].filter((s) => s.definitions.length)

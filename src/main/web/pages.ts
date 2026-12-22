@@ -1060,7 +1060,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .livetag{flex:none;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:#e5484d;border-radius:99px;padding:2px 7px}
 .pvtag{flex:none;font-size:9px;font-weight:800;letter-spacing:.08em;color:#fff;background:var(--accent);border-radius:99px;padding:2px 7px}
 /* Slides: real thumbnails, drawn like the screen */
-.shead{display:grid;grid-template-columns:40px 1fr 40px;gap:6px;align-items:center;margin-bottom:8px}.shead button{min-height:38px;padding:0}.shead .ico{width:18px;height:18px}
+#sendTo{margin-bottom:8px}.shead{display:grid;grid-template-columns:40px 1fr 40px;gap:6px;align-items:center;margin-bottom:8px}.shead button{min-height:38px;padding:0}.shead .ico{width:18px;height:18px}
 .shead div{min-width:0;text-align:center}.shead b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shead span{font-size:11px;color:var(--muted)}
 .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-bottom:64px}
 .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
@@ -1159,6 +1159,7 @@ const ICONS = {
 const REMOTE_JS = `
 (function(){
 var tok=sessionStorage.getItem('shepherd-token')||'', poll=null, picT=null, chatT=null, clockT=null, es=null, state=null, outRev=-1, outline=[], chatId=0, chatEpoch=null, chatFirst=true, unread=0;
+var toStream=false, scSig='' // round 144: Slides send to the stream only; what the stream-content card last drew
 var tab=null, picBusy=false, picN=0, slideSig='', flowSig='', lastActive=null, bibleLoaded=false, bref='', queue=Promise.resolve();
 var $=function(id){return document.getElementById(id)};
 ${KEEP_AWAKE_JS}
@@ -1243,7 +1244,7 @@ function buildPtz(c){
 }
 
 // ---- Who may do what. A part this person may not use is hidden (the server refuses it anyway).
-var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',video:['screen','announce'],camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera'};
+var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',video:['screen','announce'],camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera',streamContent:'screen'};
 var can=function(p){var a=state&&state.access;return !a||(a.permissions||[]).indexOf(p)>=0};
 function applyAccess(a){
   var p=(a&&a.permissions)||[];
@@ -1391,7 +1392,7 @@ function draw(s){
     var zm=s.zoom||{scale:1,x:50,y:50}, zoomed=zm.scale>1;
     $('zLabel').textContent=Math.round(zm.scale*100)+'%';
     $('zPad').hidden=!zoomed;$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed;
-    drawAudio(s.audio);drawVideo(s.video);drawWeb(s.web);drawStream(s);drawVmix(s);drawObs(s);
+    drawAudio(s.audio);drawVideo(s.video);drawWeb(s.web);drawStream(s);drawStreamContent(s);drawVmix(s);drawObs(s);
   }
   if(tab==='stage')drawStageView(s);
   if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
@@ -1500,6 +1501,28 @@ function drawVideo(v){
   if(vidUi.m!==v.muted){vidUi.m=v.muted;var mb=vidUi.mute;mb.replaceChild(ic(v.muted?'soundOff':'sound'),mb.firstChild);mb.setAttribute('aria-label',v.muted?'Sound on':'Sound off');mb.classList.toggle('warn',v.muted)}
   if(!vidUi.drag&&document.activeElement!==vidUi.vol)vidUi.vol.value=Math.round(v.volume*100);
 }
+// Round 144: what the stream shows (the stream, the feed for OBS and vMix and the recording): following the audience screen, or
+// its own content; Follow audience, the stream's own black, and its own video. Slides can send a slide to the stream only.
+function drawStreamContent(s){
+  var c=s.streamContent,box=$('scont');box.parentNode.hidden=!c;$('sendTo').hidden=!c;
+  if(!c){if(toStream){toStream=false;slideSig=''}return}
+  var v=c.video,ended=v&&!v.playing&&v.durationMs>0&&v.positionMs>=v.durationMs;
+  var sig=JSON.stringify([c.mode,c.black,c.label,v&&[v.title,v.playing,v.loop,Math.floor(v.positionMs/1000),v.durationMs]]);
+  if(sig===scSig)return;scSig=sig;box.textContent='';
+  var st=mk('div','muted',c.mode==='own'?(c.black?'Black (its own content)':'Its own content: '+c.label):'Follows the audience screen',box);st.id='scState';
+  var r=mk('div','g2 gap',undefined,box);
+  btn('Follow audience',c.mode==='follow'?'on':'',function(){send({type:'streamContent',op:'follow'})},r).id='scFollow';
+  var bb=btn('Stream black',c.black?'warn':'',function(){send({type:'streamContent',op:'black'})},r);bb.id='scBlack';bb.disabled=c.mode!=='own';
+  if(v){
+    mk('div','muted gap',v.title+'  '+fmt(v.positionMs)+' / '+(v.durationMs>0?fmt(v.durationMs):'?')+(ended?' · ended':''),box).id='scVideo';
+    var r2=mk('div','g3 gap',undefined,box);
+    var pb=ibtn(v.playing?'pause':'play','','go',function(){send({type:'streamContent',op:'playPause'})},r2);pb.id='scPlay';pb.setAttribute('aria-label',v.playing?'Pause the stream video':'Play the stream video');
+    ibtn('reset','','',function(){send({type:'streamContent',op:'restart'})},r2).setAttribute('aria-label','The stream video from the start');
+    btn('Loop',v.loop?'on':'',function(){send({type:'streamContent',op:'loop'})},r2).setAttribute('aria-pressed',v.loop?'true':'false');
+  }
+  mk('div','muted gap','The audience screen goes on as it is. In Slides, choose Stream only to send a slide to the stream.',box);
+}
+function setSendTo(on){toStream=on;$('toScreen').classList.toggle('on',!on);$('toStream').classList.toggle('on',on);slideSig='';if(state)draw(state)}
 function drawStream(s){
   var sc=$('stream');sc.textContent='';sc.parentNode.hidden=!s.stream.allowed;
   if(!s.stream.allowed)return;
@@ -1612,7 +1635,7 @@ function drawSlides(gs,gi,active){
     else if(look&&!PREVIEW){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
     else mk('div','tx',sl.text||'(no words)',th);
     var m=mk('div','meta',undefined,b);mk('span','n',String(i+1),m);mk('span','lab',sl.label||'Slide',m);if(id===active)mk('span','livetag','LIVE',m);
-    b.onclick=function(){send({type:'goto',slideId:id})};
+    b.onclick=function(){if(toStream){send({type:'streamSend',slideId:id});flash('Sent to the stream: slide '+(i+1),true)}else send({type:'goto',slideId:id})};
     if(id===active)activeEl=b;
   });
   requestAnimationFrame(fitThumbs);
@@ -1789,6 +1812,7 @@ var chips=$('chips');['Repeat the chorus','Go to the next song','Hold this slide
 $('qSecSel').onchange=function(){quickSecs=Number(this.value)||quickMax;try{localStorage.setItem('cd.quickSecs',String(quickSecs))}catch(e){}};$('qTake').onclick=function(){send({type:'quickClear'})};$('qAud').onclick=function(){sendQuick('audience')};$('qFull').onclick=function(){sendQuick('audience',true)};$('qPhoto').onclick=loadPhotos;$('qStage').onclick=function(){sendQuick('stage')};
 $('bver').onchange=function(){try{localStorage.setItem('cd-bible-v',ver())}catch(e){}loadBooks();$('bres').textContent=''};
 $('bbook').onchange=function(){loadChapters();pickRef()};$('bch').onchange=loadVerses;$('bvs').onchange=pickRef;
+$('toScreen').onclick=function(){setSendTo(false)};$('toStream').onclick=function(){setSendTo(true)};
 $('bgo').onclick=preview;$('bq').onkeydown=function(e){if(e.key==='Enter')preview()};$('bprev').onclick=preview;$('bsend').onclick=sendBible;
 // Volume keys cannot be read by a web page, but a Bluetooth clicker paired with the phone types arrows or Page Up / Page Down.
 document.addEventListener('keydown',function(e){
@@ -1847,6 +1871,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div id="webSec" class="gap" hidden><div class="h">${I.globe}<span id="webName">Web page on the screen</span></div><div class="card" id="web"></div></div></div>
 <div data-sec="screen"><div class="h">${I.screen}Output</div><div id="ctl" class="g3"></div></div>
 <div data-sec="video"><div id="videoSec" hidden><div class="h">${I.screen}Video on the screen</div><div class="card" id="video"></div></div></div>
+<div data-sec="streamContent" hidden><div class="h">${I.stream}What the stream shows</div><div class="card" id="scont"></div></div>
 <div id="zoomBox" data-sec="zoom"><div class="h">${I.zoomIn}Zoom</div><div class="zrow"><button id="zOut" aria-label="Zoom out">${I.zoomOut}</button><button id="zReset" aria-label="Reset zoom">${I.reset}<b id="zLabel">100%</b></button><button id="zIn" aria-label="Zoom in">${I.zoomIn}</button></div><div id="zPad" class="g4 gap" hidden><button id="zL" aria-label="Move left">${I.left}</button><button id="zU" aria-label="Move up">${I.up}</button><button id="zD" aria-label="Move down">${I.down}</button><button id="zR" aria-label="Move right">${I.right}</button></div></div>
 <div id="sermon" hidden><div class="h">${I.notes}Sermon notes</div><div id="sermonpage" class="muted"></div><div id="sermontext"></div>
 <div class="g2 gap"><button id="sermonprev">${I.left}Page</button><button id="sermonnext">Page${I.right}</button></div></div>
@@ -1871,7 +1896,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div data-sec="sclick" class="g2 clicker"><button id="sprev" class="act g">${I.left}<span>Previous</span></button><button id="snextbtn" class="act g">${I.right}<span>Next</span></button></div>
 </section>
 <section data-tab="flow" hidden><div class="h">${I.flow}Service flow <span id="flowcount" class="tag"></span></div><div class="muted">Tap an item to see its slides. An item with one slide goes on screen at once.</div><div id="flowlist" class="list gap"></div></section>
-<section data-tab="slides" data-sec="slides" hidden><div class="shead"><button id="gprev" aria-label="Previous item">${I.left}</button><div><b id="slidegroup"></b><span><span id="slidecount"></span> · tap a slide to show it</span></div><button id="gnext" aria-label="Next item">${I.right}</button></div><div id="slides" class="slides"></div></section>
+<section data-tab="slides" data-sec="slides" hidden><div class="shead"><button id="gprev" aria-label="Previous item">${I.left}</button><div><b id="slidegroup"></b><span><span id="slidecount"></span> · tap a slide to show it</span></div><button id="gnext" aria-label="Next item">${I.right}</button></div><div id="sendTo" data-sec="streamContent" class="g2" hidden><button id="toScreen" class="on">${I.screen}<span>Audience screen</span></button><button id="toStream">${I.stream}<span>Stream only</span></button></div><div id="slides" class="slides"></div></section>
 <section data-tab="bible" hidden><div class="card"><div class="sendrow"><select id="bver" aria-label="Translation"></select><input id="bq" placeholder="John 3:16 or words" autocomplete="off" aria-label="Reference or words"><button id="bgo" class="go" aria-label="Find">${I.search}</button></div>
 <div class="g3 tight"><select id="bbook" aria-label="Book"></select><select id="bch" aria-label="Chapter"></select><select id="bvs" aria-label="Verse"></select></div>
 <div id="bnow" class="bnow" hidden>${I.bible}<span>On output: <b id="bnowref"></b></span></div></div>

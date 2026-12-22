@@ -136,6 +136,12 @@ export type RemoteCommand =
   | { type: 'scripture'; version: string; reference: string } // put a Bible passage on the audience screen
   | { type: 'quickClear' } // round 74: take down what Announce on screen put up (announcements, a full-screen text or photo)
   | { type: 'video'; op: VideoOp; value?: number } // round 71: the video playing on the audience screen (round 72: value 0..1 for op 'volume')
+  | { type: 'streamContent'; op: StreamContentOp } // round 144: the stream's own content (Follow audience, black, its own video)
+  | { type: 'streamSend'; slideId: string } // round 144: one slide of the current list on the stream only
+
+/** Round 144: what a phone, the Control API or Companion can do to the stream's own content. */
+export const STREAM_CONTENT_OPS = ['follow', 'black', 'play', 'pause', 'playPause', 'restart', 'loop'] as const
+export type StreamContentOp = (typeof STREAM_CONTENT_OPS)[number]
 
 const idOk = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64
 const oneOf = <T extends string>(v: unknown, list: readonly T[]): v is T => typeof v === 'string' && (list as readonly string[]).includes(v)
@@ -171,6 +177,8 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
       return oneOf(c.op, VIDEO_OPS) ? { type: 'video', op: c.op } : null
     case 'scripture': return typeof c.version === 'string' && /^[\w .()-]{1,20}$/.test(c.version) && typeof c.reference === 'string' && c.reference.trim().length > 0 && c.reference.length <= 100 ? { type: 'scripture', version: c.version, reference: c.reference.trim() } : null
     case 'goto': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'goto', slideId: c.slideId } : null
+    case 'streamContent': return oneOf(c.op, STREAM_CONTENT_OPS) ? { type: 'streamContent', op: c.op } : null
+    case 'streamSend': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'streamSend', slideId: c.slideId } : null
     case 'stream': case 'record': return oneOf(c.op, ['start', 'stop'] as const) ? { type: c.type, op: c.op } : null
     default: return null
   }
@@ -201,6 +209,15 @@ export interface RemoteState {
   quickShown?: QuickOnScreen // round 74
   video?: RemoteVideo | null // round 71: the video on the audience screen, for the phone's play/pause/stop
   web?: import('./webControl').RemoteWeb | null // round 86: the web page live on the audience screen, for the phone's web controls
+  streamContent?: RemoteStreamContent // round 144: what the stream shows (following the audience screen, or its own content)
+}
+
+/** Round 144: the stream's own content as a phone and Companion see it. */
+export interface RemoteStreamContent {
+  mode: 'follow' | 'own'
+  black: boolean
+  label: string // what it shows, in a few words ('' while following)
+  video: { title: string; playing: boolean; loop: boolean; positionMs: number; durationMs: number } | null
 }
 
 export interface RemoteStateInput {

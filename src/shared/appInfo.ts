@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'The stream from the phone and Stream Deck',
+    items: [
+      'Phone remote: a "What the stream shows" card with Follow audience, Stream black and the stream\'s own video (play / pause, from the start, loop).',
+      'Phone remote Slides: choose Stream only and a tap sends that slide to the stream alone; the audience screen goes on as it is.',
+      'Control API and Companion module 1.3.0: buttons for Follow audience, stream black and the stream\'s own video, with lights and the video\'s time.'
+    ]
+  },
+  {
     title: 'Videos on the stream alone',
     items: [
       'Send to stream now plays videos too: the video plays on the stream, the feed for OBS and vMix and the recording, with its sound, while the audience screen goes on with the service (even with a video of its own).',

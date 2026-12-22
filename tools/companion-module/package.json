@@ -1,6 +1,6 @@
 {
 	"name": "companion-module-leurcast-presenter",
-	"version": "1.2.0",
+	"version": "1.3.0",
 	"description": "Bitfocus Companion module for LeurCast: run slides, black, macros, timers and the stream from a Stream Deck, with buttons that light up as things change",
 	"main": "src/main.js",
 	"type": "module",

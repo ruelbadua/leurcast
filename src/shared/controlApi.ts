@@ -42,6 +42,9 @@ export function commandFromPath(segments: readonly string[], query: URLSearchPar
       case 'prop': return segments.length <= 3 && b ? { type: 'prop', id: b, op: c ?? 'toggle' } : null
       case 'stage-layout': return segments.length === 2 ? { type: 'stageLayout', id: b } : null
       case 'goto': return segments.length === 2 ? { type: 'goto', slideId: b } : null
+      // Round 144: /do/stream-content/follow, /black, /play, /pause, /play-pause, /restart, /loop; /do/stream-send/<slide id>
+      case 'stream-content': return segments.length === 2 ? { type: 'streamContent', op: b.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase()) } : null
+      case 'stream-send': return segments.length === 2 ? { type: 'streamSend', slideId: b } : null
       case 'zoom': return segments.length === 2 ? { type: 'zoom', step: b } : null
       case 'camera-source': return segments.length === 2 ? { type: 'cameraSource', id: b } : null
       case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
@@ -133,6 +136,8 @@ export interface ControlStatus {
   /** Round 59: vMix and OBS, when LeurCast is linked to them (for Stream Deck button colours). */
   vmix?: { connected: boolean; program: string; preview: string; overlayOn: boolean; onProgram: boolean; onPreview: boolean; fadeToBlack: boolean; streaming: boolean; recording: boolean }
   obs?: { connected: boolean; program: string; preview: string; scenes: string[]; studioMode: boolean; sourceOn: boolean; streaming: boolean; recording: boolean }
+  /** Round 144: what the stream shows: following the audience screen, or its own content (black, a slide, its own video). */
+  streamContent?: { mode: 'follow' | 'own'; black: boolean; label: string; video: { title: string; playing: boolean; loop: boolean; positionMs: number; durationMs: number } | null }
 }
 
 export function controlStatus(s: RemoteState): ControlStatus {
@@ -147,6 +152,7 @@ export function controlStatus(s: RemoteState): ControlStatus {
     stageLayouts: (s.stage?.layouts ?? []).map((l) => ({ ...l, active: s.stage?.active === l.id })),
     audio: { status: s.audio.status, track: s.audio.track },
     ...(s.vmix?.enabled ? { vmix: { connected: s.vmix.connected, program: s.vmix.program, preview: s.vmix.previewTitle, overlayOn: s.vmix.overlayOn, onProgram: s.vmix.onProgram, onPreview: s.vmix.onPreview, fadeToBlack: s.vmix.fadeToBlack, streaming: s.vmix.streaming, recording: s.vmix.recording } } : {}),
+    ...(s.streamContent ? { streamContent: { ...s.streamContent, video: s.streamContent.video ? { ...s.streamContent.video, positionMs: Math.floor(s.streamContent.video.positionMs / 1000) * 1000 } : null /* whole seconds, so a button is told at most once a second */ } } : {}),
     ...(s.obs?.enabled ? { obs: { connected: s.obs.connected, program: s.obs.program, preview: s.obs.preview, scenes: [...s.obs.scenes], studioMode: s.obs.studioMode, sourceOn: s.obs.sourceOn, streaming: s.obs.streaming, recording: s.obs.recording } } : {})
   }
 }
@@ -166,6 +172,7 @@ export const CONTROL_EXAMPLES: readonly { path: string; what: string }[] = [
   { path: 'stage-layout/<id>', what: 'Switch the stage display' },
   { path: 'audio/pause', what: 'Background audio: resume, pause, next, fade-out' },
   { path: 'scripture?ref=John%203:16&version=KJV', what: 'Put a Bible passage on screen' },
+  { path: 'stream-content/follow', what: 'The stream follows the audience screen again (also black, play-pause, restart, loop for its own content)' },
   { path: 'stream/start', what: 'Start or stop the stream / recording (needs the stream switch)' },
   { path: 'vmix/overlay-toggle', what: 'vMix: LeurCast overlay on/off (also cut, fade, fade-to-black, cue-deck-to-program…)' },
   { path: 'obs/scene/Camera%201', what: 'OBS: switch to a scene (also source-toggle, transition, preview/<scene>, start-streaming…)' }

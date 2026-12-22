@@ -73,6 +73,6 @@ Every output, the Audience Screen included, draws from the **same live state**. 
 1. ~~Stream graphics: logos, text, timers, positions.~~ Done in Round 142 as "Show on: Stream only" on props (the props editor already places and sizes them). A separate stream layout document with a background layer is still open.
 2. ~~Stream program state with Follow / Independent and Send to stream, for slides and images.~~ Done in Round 142.
 3. ~~Videos on the stream program, with A/V sync tests.~~ Done in Round 143. Pre-service scenes are still open.
-4. Phone Remote and Companion actions.
+4. ~~Phone Remote and Companion actions.~~ Done in Round 144 (phone card, Stream only in Slides, Control API `stream-content/*` and `stream-send/<id>`, Companion 1.3.0).
 
 Each step ships on its own, behind the Follow Audience default.

@@ -49,6 +49,12 @@ export const ACTIONS = {
 	},
 	stream: { name: 'Stream', options: ['onOff'], path: (o) => `stream/${o.onOff ?? 'start'}` },
 	record: { name: 'Recording', options: ['onOff'], path: (o) => `record/${o.onOff ?? 'start'}` },
+	// LeurCast round 144: what the stream shows (the stream, the feed for OBS and vMix and the recording), apart from the audience screen.
+	stream_content: {
+		name: 'What the stream shows',
+		options: ['streamOp'],
+		path: (o) => `stream-content/${o.streamOp ?? 'follow'}`,
+	},
 	// LeurCast 1.x (round 59): vMix and OBS, when LeurCast is linked to them (Phone, OBS and vMix in LeurCast).
 	vmix: { name: 'vMix', options: ['vmixOp'], path: (o) => `vmix/${o.vmixOp ?? 'overlay-toggle'}` },
 	obs: { name: 'OBS', options: ['obsOp'], path: (o) => `obs/${o.obsOp ?? 'source-toggle'}` },
@@ -95,6 +101,17 @@ export const FEEDBACKS = {
 		test: (s, o) => !!s?.stageLayouts.find((l) => l.id === o.layout)?.active,
 	},
 	audio_playing: { name: 'Background audio is playing', test: (s) => s?.audio.status === 'playing' },
+	stream_follows: {
+		name: 'Stream follows the audience screen',
+		test: (s) => !!s?.streamContent && s.streamContent.mode === 'follow',
+	},
+	stream_own: { name: 'Stream shows its own content', test: (s) => s?.streamContent?.mode === 'own' },
+	stream_black: { name: 'Stream is black (its own content)', test: (s) => !!s?.streamContent?.black },
+	stream_video_playing: {
+		name: "Stream's own video is playing",
+		test: (s) => !!s?.streamContent?.video?.playing,
+	},
+	stream_video_loop: { name: "Stream's own video loops", test: (s) => !!s?.streamContent?.video?.loop },
 	vmix_connected: { name: 'vMix is connected', test: (s) => !!s?.vmix?.connected },
 	vmix_overlay: { name: 'vMix: LeurCast overlay is on', test: (s) => !!s?.vmix?.overlayOn },
 	vmix_program: { name: 'vMix: LeurCast is on program', test: (s) => !!s?.vmix?.onProgram },
@@ -128,10 +145,18 @@ export const VARIABLES = {
 	stream: 'Stream state',
 	record: 'Recording state',
 	audio_track: 'Background audio track',
+	stream_content: 'What the stream shows (Follows audience, or its own content)',
+	stream_video: "The stream's own video (name)",
+	stream_video_time: "The stream's own video: time (0:12 / 3:40)",
 	vmix_program: 'vMix program input',
 	vmix_preview: 'vMix preview input',
 	obs_program: 'OBS program scene',
 	obs_preview: 'OBS preview scene (Studio Mode)',
+}
+
+const clock = (ms) => {
+	const t = Math.floor((ms ?? 0) / 1000)
+	return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
 }
 
 const one = (text, n = 60) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
@@ -146,6 +171,17 @@ export function variableValues(s) {
 		stream: s?.stream ?? '',
 		record: s?.record ?? '',
 		audio_track: one(s?.audio.track),
+		stream_content: !s?.streamContent
+			? ''
+			: s.streamContent.mode === 'follow'
+				? 'Follows audience'
+				: s.streamContent.black
+					? 'Black'
+					: one(s.streamContent.label),
+		stream_video: one(s?.streamContent?.video?.title),
+		stream_video_time: s?.streamContent?.video
+			? `${clock(s.streamContent.video.positionMs)} / ${s.streamContent.video.durationMs > 0 ? clock(s.streamContent.video.durationMs) : '?'}`
+			: '',
 		vmix_program: one(s?.vmix?.program),
 		vmix_preview: one(s?.vmix?.preview),
 		obs_program: one(s?.obs?.program),
@@ -185,7 +221,7 @@ export function choices(s) {
 export function listsKey(s) {
 	const c = choices(s)
 	// vMix and OBS buttons appear once LeurCast reports them
-	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, !!s?.vmix, !!s?.obs])
+	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, !!s?.vmix, !!s?.obs, !!s?.streamContent])
 }
 
 /** A valid host and port, and a 32-character key, or the reason the settings are not usable yet. */

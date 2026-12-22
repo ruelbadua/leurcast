@@ -19,6 +19,14 @@ function listen(): void {
 }
 
 const message = (e: unknown): string => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e))
+/** Round 144: a slide sent to the stream from a phone, the Control API or Companion (by its id in the current list). */
+export function sendSlideToStream(slide: import('@shared/types').Slide | undefined, by = 'A phone'): void {
+  if (!slide) { toast(`${by} asked to send a slide to the stream, but it is no longer in the list.`, 'warn'); return }
+  const problem = streamSlideProblem(slide)
+  if (problem) { toast(problem, 'warn', { ms: 9000 }); return }
+  listen()
+  void run({ type: 'send', slide })
+}
 async function run(c: StreamProgramCommand): Promise<void> {
   try { useStreamProgram.setState({ s: await window.api.streamProgram.dispatch(c) }) } catch (e) { toast(message(e), 'warn', { ms: 9000 }) }
 }

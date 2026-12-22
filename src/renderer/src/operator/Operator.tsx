@@ -63,6 +63,7 @@ import { useChat } from './chatStore'
 import { useOverlays } from './overlayStore'
 import { startStageFeedSync } from './stageFeedSync'
 import { outlineSlide, startRemoteOutlineSync } from './remoteOutlineSync'
+import { sendSlideToStream } from './StreamProgramBar'
 import { usePresentations } from './presentationStore'
 import { ThemeList } from './ThemeViews'
 import { useMedia } from './mediaStore'
@@ -423,6 +424,7 @@ export function Operator() {
     const stopRemote = window.api.macros.onRemote((c) => {
       const s = useOperator.getState()
       if (c.type === 'goto') { const slide = outlineSlide(c.slideId); if (slide) s.goLiveSlide(slide); return }
+      if (c.type === 'streamSend') { sendSlideToStream(outlineSlide(c.slideId)); return } // round 144
       if (c.type === 'sermon') { useSermon.getState().step(c.op === 'next' ? 1 : -1); return }
       if (c.type === 'black') { s.cmd({ type: 'black' }); return }
       if (c.type === 'item') { s.stepItem(c.op === 'next' ? 1 : -1); return }

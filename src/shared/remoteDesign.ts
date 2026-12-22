@@ -1,5 +1,5 @@
 /** How the phone and tablet remote looks: colours, sizes, its title, and which sections show in which order. */
-export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'video' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream' | 'vmix' | 'obs'
+export type RemoteSectionId = 'live' | 'controls' | 'screen' | 'video' | 'zoom' | 'stage' | 'camera' | 'slides' | 'macros' | 'timers' | 'messages' | 'props' | 'quick' | 'chat' | 'audio' | 'stream' | 'vmix' | 'obs' | 'streamContent'
 export type RemoteTheme = 'dark' | 'midnight' | 'light'
 
 export interface RemoteDesign {
@@ -16,6 +16,7 @@ export const REMOTE_SECTIONS: { id: RemoteSectionId; label: string; hint: string
   { id: 'controls', label: 'Back and Next', hint: 'The two big buttons' },
   { id: 'screen', label: 'Screen', hint: 'Black, Clear text, Clear all' },
   { id: 'video', label: 'Video on the screen', hint: 'Only while a video plays: position, pause, stop, sound' },
+  { id: 'streamContent', label: 'What the stream shows', hint: 'Follow audience, stream black, the stream’s own video; Slides can send to the stream' },
   { id: 'zoom', label: 'Zoom', hint: 'Zoom into the live slide' },
   { id: 'stage', label: 'Stage display', hint: 'Switch the stage screen layout (lyrics, chords, sermon…)' },
   { id: 'camera', label: 'Camera on the stream', hint: 'Only when a camera is set up' },

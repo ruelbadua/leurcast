@@ -1,4 +1,4 @@
-import type { StreamOwn } from '@shared/streamProgram'
+import { remoteStreamContent, streamContentCommand, type StreamOwn, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
 import { srtCallerUrl, type SrtConfig } from './srtOutput'
 import type { SrtStatus } from '../shared/remote'
 import type { ControlInfo } from '../shared/controlApi'
@@ -54,6 +54,8 @@ export interface NetworkDeps {
   live: { get(): LiveState; output(): LiveState; dispatch(c: LiveCommand): unknown }
   /** Round 142: the stream's own content, when the operator sent some (only the stream page draws it). */
   streamOwn?(): StreamOwn | null
+  /** Round 144: the stream program, for phones, the Control API and Companion (Follow audience, black, the stream's own video). */
+  streamProgram?: { get(): StreamProgramState; dispatch(c: StreamProgramCommand): unknown }
   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
   chat: ChatService
   media: { get(): MediaState; dispatch?(c: MediaCommand): unknown }
@@ -99,7 +101,7 @@ export interface NetworkDeps {
 }
 
 export type RelayCommand =
-  | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
+  | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
   | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
   | { type: 'quickShow'; text: string }
   | { type: 'quickPhoto'; assetId: number; name: string }
@@ -202,7 +204,7 @@ export class NetworkManager {
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
     const vmix = this.d.vmix?.state()
     const obs = this.d.obs?.state()
-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: remoteStreamContent(this.d.streamProgram.get(), Date.now()) } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
   }
 
   /** Round 86: the web page on the audience screen (what the audience sees, so not the operator's rehearsal), for the phone. */
@@ -425,6 +427,15 @@ export class NetworkManager {
       case 'vmix': { if (!this.d.vmix) throw new Error('vMix is not available.'); await this.d.vmix.run(cmd.action, true); return }
       case 'obs': { if (!this.d.obs) throw new Error('OBS is not available.'); await this.d.obs.run({ action: cmd.action, ...(cmd.scene ? { scene: cmd.scene } : {}) }, true); return }
       case 'goto': return this.d.relay({ type: 'goto', slideId: cmd.slideId })
+      // Round 144: the stream's own content. A slide is sent by the operator window (it has the slides); the rest runs here.
+      case 'streamSend': return this.d.relay({ type: 'streamSend', slideId: cmd.slideId })
+      case 'streamContent': {
+        if (!this.d.streamProgram) throw new Error('The stream program is not available.')
+        const c = streamContentCommand(cmd.op, this.d.streamProgram.get())
+        if (c instanceof Error) throw c
+        this.d.streamProgram.dispatch(c)
+        return
+      }
       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })
       case 'item': return this.d.relay({ type: 'item', op: cmd.op })
       case 'video': {

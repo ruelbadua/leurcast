@@ -705,6 +705,19 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 144: what the stream shows, from the phone, the Control API and Companion
+
+Asked after Round 143: step 4 of the stream layout plan, the phone remote and Companion buttons for the stream's own content.
+
+- **Phone remote, Actions tab: "What the stream shows".** It says whether the stream follows the audience screen or shows its own content (and what), with **Follow audience** and **Stream black**. While the stream plays its own video: the name and time, **play / pause**, **from the start** and **loop**. The audience screen is never touched from this card.
+- **Phone remote, Slides tab: "Audience screen | Stream only".** With Stream only chosen, a tap sends that slide to the stream alone (the same as Send to stream in LeurCast; a web page is refused in LeurCast with a toast giving the reason; that case was not tried in the real app). The choice goes back to Audience screen when the page is reloaded.
+- **Who may use it:** the Screen permission, like Black and the audience video. A person with only Slides gets "Your access does not include that". The church can hide or move the card in the phone remote designer ("What the stream shows", after "Video on the screen").
+- **Control API (Stream Deck, Companion, anything that can send a web request):** `/api/v1/do/stream-content/follow`, `…/black`, `…/play-pause`, `…/play`, `…/pause`, `…/restart`, `…/loop`, and `/api/v1/do/stream-send/<slide id>`. `/api/v1/status` (and the live WebSocket and event stream) has `streamContent`: mode, black, label and the video's name, playing, loop, place and length. The place is in whole seconds, so buttons are told at most once a second.
+- **Companion module 1.3.0:** the action "What the stream shows" (the seven choices above); feedbacks for following, own content, stream black, own video playing and looping; variables `stream_content`, `stream_video` and `stream_video_time`; and presets: Follow (green while following), Black (red while black), the video's play / pause with its time, from the start, and loop.
+- Black and the video buttons need the stream to show its own content. If it is following the audience screen, they answer "The stream follows the audience screen. Send something to the stream first." rather than doing something unexpected.
+- **Checked in the real app** with a song live on the audience screen and the phone page in a phone-sized browser. The phone's Stream only tap put the Chorus on the stream while the audience screen kept the Verse. Stream black and Follow audience worked from the phone. Play / pause worked from the phone, the Control API and the Companion module's own client against the running app, as did loop, from the start and Follow. The status and the Companion lights and variables followed. A slides-only person got 403. The audience screen showed the Verse from start to end.
+- Tests: 1,784 unit tests pass (10 new), 8 of 8 end-to-end tests.
+
 ## Round 143: videos on the stream alone, in step with their sound
 
 Asked after Round 142: play videos on the stream without the audience screen, as the next step of the separate streaming layout.

@@ -129,6 +129,10 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 144**
+206. ~~The stream's own content from the phone remote, the Control API and Companion.~~ Phone card and Stream only in Slides (Screen permission), `stream-content/*` and `stream-send/<id>`, `streamContent` in the status, Companion module 1.3.0. Checked against the running app.
+207. A phone's Stream only tap on a web page slide is refused in LeurCast with a toast; the phone itself only sees that the request was sent. **Open**: tell the phone why (the outline would need to say which slides can go to the stream).
+
 **Round 143**
 205. ~~Videos on the stream alone, in step with their sound.~~ Measured flash-to-beep on the feed: the same as the audience path within one frame (median 17 ms against 22 ms in the third run). Play / pause, from the start, loop, ends by itself; length read from the file when the library has none.
 

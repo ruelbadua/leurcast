@@ -1,0 +1,920 @@
+From 07172e6d241fd2b4fa210065b150bb4ffc931010 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Tue, 22 Dec 2026 11:57:47 +0000
+Subject: [PATCH] Round 142: Send to stream (the stream's own content),
+ stream-only props, log fixes
+
+- The stream can show its own content: a second live state in main
+  (shared/streamProgram.ts, main/streamProgramEngine.ts), drawn only by
+  the stream page (the stream, the feed for OBS and vMix, the recording).
+  Send to stream / black / Follow audience in a Stream strip under the
+  Live monitor; End Live returns to Follow audience. Videos and web pages
+  are refused with a reason; the audience video is not heard on the
+  stream meanwhile. Not saved across restarts.
+- Props have Show on (both, audience screen only, stream only).
+- Log: a still page no longer counts as a paint gap; a feed reader that
+  falls behind gets the right advice; drops just before a reader leaves
+  are reported once as normal.
+- Recording and log of the user's OBS stream reviewed (clean); docs,
+  plan, What's new and missing modules updated.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     | 38 ++++++++
+ docs/STREAM-LAYOUT-PLAN.md                    | 16 +++-
+ docs/missing-modules.md                       | 10 +-
+ src/main/captureHelper.ts                     |  3 +
+ src/main/index.ts                             | 17 +++-
+ src/main/ipc.ts                               | 10 ++
+ src/main/network.ts                           |  4 +
+ src/main/streamController.ts                  | 26 +++++-
+ src/main/streamProgramEngine.ts               | 29 ++++++
+ src/main/web/pages.ts                         |  8 +-
+ src/preload/index.ts                          |  7 ++
+ src/renderer/src/components/OverlayLayer.tsx  |  4 +-
+ src/renderer/src/operator/Monitors.tsx        |  2 +
+ src/renderer/src/operator/ShowSetup.tsx       |  9 ++
+ .../src/operator/StreamProgramBar.tsx         | 61 ++++++++++++
+ src/renderer/src/operator/liveActions.ts      |  2 +
+ src/shared/appInfo.ts                         |  9 ++
+ src/shared/browserOutput.ts                   | 18 +++-
+ src/shared/streamProgram.ts                   | 79 ++++++++++++++++
+ src/shared/types.ts                           |  1 +
+ src/shared/uiPrefs.ts                         |  1 +
+ src/shared/validate.ts                        |  2 +-
+ tests/round138.test.ts                        |  6 +-
+ tests/round141.test.ts                        |  9 ++
+ tests/round142.test.ts                        | 93 +++++++++++++++++++
+ 25 files changed, 447 insertions(+), 17 deletions(-)
+ create mode 100644 src/main/streamProgramEngine.ts
+ create mode 100644 src/renderer/src/operator/StreamProgramBar.tsx
+ create mode 100644 src/shared/streamProgram.ts
+ create mode 100644 tests/round142.test.ts
+
+diff --git a/README.md b/README.md
+index 0919cb6..895cb34 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,44 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 142: what the stream shows on its own (Send to stream), stream-only graphics, and the OBS recording and log checked
++
++Reported: OBS streaming now works; please check the recording (MKV) and the log for stability, quality, A/V sync, dropped frames and performance, and fix what remains. Then build the separate Streaming Layout, carefully, without changing what works.
++
++- **The recording (LeurCast-2026-12-22-1528.mkv), checked frame by frame.**
++  - 1280×720, 30 fps H.264 and 48 kHz stereo AAC. 230.64 s long, which matches the log ("230.6 s, recorded for 231.7 s"). The 26,113-minute problem of Round 141 did not come back.
++  - Video: 6,919 frames, exactly 30 per second, no gap over 34 ms, a keyframe every 2 s, and the whole file decodes with no error. Audio: 10,810 packets, none missing, no gap over 22 ms. Video and audio start together (0.005 s apart).
++  - The long still parts are black slides (fades in the film) and a slide held on screen. The repeated single frames are the 24 fps film shown at 30 fps, as expected.
++  - The camera corner repeated 234 of its frames, in bursts at about 68–70 s, 104–108 s and 140–143 s. It sent about 6 pictures a second for a moment there. That is the laptop's webcam slowing down in low light (it lengthens its exposure), not LeurCast: the rest of the picture kept a full 30 fps in the same seconds. More light on the room, or a camera with manual exposure, avoids it.
++  - Sound: silence for the first 8.4 s (a countdown with no sound) and the last 24.6 s (after the video ended; the log says the stream's sound was LeurCast's own, with no microphone chosen). Peak −1.4 dB, average −17 dB: no clipping.
++- **The log.**
++  - The encoder (Intel Quick Sync) kept up at 1× speed with 0 frames repeated or dropped, and no frame was skipped for the network.
++  - Lip sync measured on the stream: the picture was 18–29 ms from the sound (good: under one frame).
++  - The feed reader on the other PC (OBS) lost 1 frame, then 302 frames in the 50 ms before it "stopped reading". That is OBS closing its Media Source (a scene change or OBS restarting the source), not a network or LeurCast problem. It came back at 11:25:31.
++  - "maxPaintGapMs 611754" was a mistake in the statistics: ten minutes on one still slide counted as a gap in the drawing. **Fixed**: a still page is no longer counted.
++  - The feed message for a reader that falls behind told the operator to raise OBS's Network Buffering, which is wrong for most cases. **Fixed**: it now says to check OBS for "Encoding overloaded" (on this PC) or the network between the two computers (cable instead of Wi-Fi). Frames lost in the last seconds before a reader leaves are reported once, as normal, instead of as a warning.
++- **New: the stream can show its own content.** A **Stream** strip under the Live monitor:
++  - **Send to stream** puts the Preview slide on the stream, the feed for OBS and vMix and the recording only, while the audience screen goes on with the service. Use it for announcements, a countdown, a promo picture, a motion loop, a "we'll be right back" slide.
++  - While it shows its own content, the strip turns amber ("Stream: own content") with a small monitor of what the stream shows, a black button for the stream alone, and **Follow audience** to bring the stream back to what the room sees. End Live does the same.
++  - Videos and web pages are refused for now, with the reason: a video's sound is made on the stream in step with the audience screen's playback (Rounds 130–136), and web pages are a picture of the audience window. Playing them on the stream alone needs a player of its own and its own A/V sync tests (next step).
++  - While the stream shows its own content, the audience screen's video is not heard on the stream. Music and the microphone go on.
++  - Nothing is saved: after a restart the stream follows the audience screen, as always.
++- **New: Show on for props.** Each prop (logo, text, clock, timer, lower third, scoreboard) has **Show on**: Audience and stream (as before), Audience screen only, or **Stream only**. A stream-only logo or LIVE badge appears on the stream, the OBS and vMix feed and the recording, never on the projector or the Live monitor.
++- **Checked in the real app** with the audience window open and a reader of the feed for OBS (colours sampled from both):
++
++  | Step | Feed for OBS | Audience window |
++  |---|---|---|
++  | Audience red, stream follows | red | red |
++  | Send green to stream | **green** | red |
++  | Audience goes blue | **green** | blue |
++  | Stream black | **black** | blue |
++  | Send a video to stream | refused, with the reason | blue |
++  | Follow audience (button) | blue | blue |
++  | Prop "Stream only" | prop shown | no prop |
++  | Prop "Audience screen only" | no prop | prop shown |
++  | Prop with no choice | prop shown | prop shown |
++- Tests: 1,768 unit tests pass (8 new), 8 of 8 end-to-end tests. The plan and what is still open are in `docs/STREAM-LAYOUT-PLAN.md` (videos on the stream alone, pre-service scenes, a stream background layer, phone and Companion buttons).
++
+ ## Round 141: camera switching without gaps, a microphone delay for lip sync, a check of every recording, and the OBS findings
+ 
+ Reported before Saturday's service: the OBS feed lags and drops frames; the camera glitches when changing slides, cameras or positions; the voice comes before the lips on YouTube, with freezes of about a second; a recording of a few seconds showed as 26,113 minutes; and a request for a separate streaming layout.
+diff --git a/docs/STREAM-LAYOUT-PLAN.md b/docs/STREAM-LAYOUT-PLAN.md
+index 3f5e848..6f00c17 100644
+--- a/docs/STREAM-LAYOUT-PLAN.md
++++ b/docs/STREAM-LAYOUT-PLAN.md
+@@ -10,6 +10,18 @@
+ 
+ **Short answer.** It is technically feasible, and it can be built without touching the existing presentation and streaming paths. It is not a fix, though. It is a feature of about three to four weeks' work, with its own testing. It should **not** go into the build for Saturday's service. Changing the program picture's source days before a live service is the kind of change that causes the problems this round set out to remove.
+ 
++## What Round 142 built
++
++The first two steps of the order below, kept behind the **Follow audience** default, so nothing changes for anyone who does not use them.
++
++- **The stream's own content** (`shared/streamProgram.ts`, `main/streamProgramEngine.ts`). A second live state in main, changed only by its own commands: `send` (a slide on the stream only), `black` (the stream's own content to black and back) and `follow` (back to the audience screen). `goLive` never touches it. It is not saved: after a restart the stream follows the audience screen. End Live also returns it to Follow audience.
++- **Only the stream page draws it.** `buildBrowserOutput` gets `streamOwn` (frame, words, label, motion design). The `/output` page swaps it in only when it is the stream page (`mode=frame`, not transparent, not a phone, not `view=audience`). That page makes LeurCast's stream, the feed for OBS and vMix and the recording, and is the "stream page" source in OBS or vMix. The audience window, the stage display, the second screen, the lyrics page, the audience web page and phones never read it.
++- **Sound.** While the stream shows its own content, the audience screen's video is not heard on the stream (the stream controller is told there is no room video). Background music and the microphone go on as before.
++- **Videos and web pages stay with the audience screen** for now and are refused with a reason (`streamSlideProblem`). A video's sound is made on the stream's clock from the audience screen's playback (Rounds 130–136), and web pages are mirrored from the audience window, so neither can be shown on the stream alone without a player of its own. That is step 3.
++- **Where a prop shows** (`PropDef.target`: both, audience, stream). "Stream only" logos, LIVE badges, clocks, timers, lower thirds and scoreboards are drawn on the stream page only; "Audience screen only" ones never reach the stream. Announcement loops are not drawn on the stream page at all yet, so they have no Show on choice.
++- **Operator.** A Stream strip under the Live monitor: "Stream follows audience" or "Stream: own content" (amber) with a small monitor of what the stream shows, **Send to stream** (the Preview slide), black, and **Follow audience**. It can be hidden in Settings like the other strips.
++- **Checked in the real app** with the audience window open and a reader of the feed for OBS: the stream turned green while the audience window stayed red, then the audience went blue while the stream stayed green; the stream's black did not touch the audience; a video was refused with its reason; Follow audience brought the audience's blue back to the feed; a "Stream only" prop showed on the feed and not on the audience window, an "Audience screen only" one the other way round, and one with no choice on both.
++
+ ## How the stream's picture is made today
+ 
+ ```
+@@ -51,8 +63,8 @@ Every output, the Audience Screen included, draws from the **same live state**.
+ 
+ ## Suggested order (after Saturday)
+ 
+-1. Stream layout document and editor: logos, text, timers, positions. Low risk; it only adds boxes on the stream page.
+-2. Stream program state with Follow / Independent and Send to stream, for slides and images.
++1. ~~Stream graphics: logos, text, timers, positions.~~ Done in Round 142 as "Show on: Stream only" on props (the props editor already places and sizes them). A separate stream layout document with a background layer is still open.
++2. ~~Stream program state with Follow / Independent and Send to stream, for slides and images.~~ Done in Round 142.
+ 3. Videos and pre-service scenes on the stream program, with A/V sync tests.
+ 4. Phone Remote and Companion actions.
+ 
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 53ace3f..f3fea75 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,12 +129,20 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 142**
++199. ~~The stream cannot show anything but what the audience screen shows.~~ Send to stream / Follow audience (a second live state in main, drawn only by the stream page: the stream, the feed for OBS and vMix and the recording). Checked in the real app with the audience window and a feed reader.
++200. ~~Stream-only graphics.~~ Props have Show on (both, audience screen only, stream only).
++201. Videos and web pages on the stream alone (a player of their own on the stream page, with the stream's video sound from it and its own A/V sync tests). **Open**: refused with a reason for now.
++202. Pre-service scenes (countdown + promo loop + announcements on the stream while the room shows something else), a stream background layer, and Send to stream / Follow audience on the phone remote and in Companion. **Open.**
++203. Announcement loops (slideshow props) are not drawn on the stream page. **Open**: they show on the audience screen only, as before.
++204. ~~Log: "maxPaintGapMs" counted a still slide as a gap; a feed reader that fell behind was told to raise Network Buffering.~~ Fixed (Round 142 log review: the recording was clean; the 302 dropped frames were OBS closing its Media Source).
++
+ **Round 141**
+ 194. ~~Camera glitches while switching.~~ The stream page closed the camera on Slides and reopened it on Camera (slow on Windows; another program can take it in between), and both the stream page and the audience screen closed the old camera before the new one opened (a gap of 0.97 s on the audience screen, measured with a slow camera). The camera is now kept warm on the stream page for 15 minutes when the projector does not need it, and a switch keeps the old picture until the new one is ready. A device change no longer reopens a working camera.
+ 195. ~~The microphone comes before the lips.~~ New: Microphone delay (lip sync), 0–1000 ms, on the audio device's branch only (adelay after the device clock); tested with real ffmpeg (a click comes out 200 ms later, LeurCast's own sound unchanged).
+ 196. Recording length of 26,113 minutes. Not reproduced: an ~8 s program recording made here plays as 7.5 s, and a stream with an audio clock 18 days ahead still made a correct file. Every recording is now read back after saving and its real length logged, with a warning when it is wrong. **Open**: need the user's file details or log line.
+ 197. ~~Feed lag.~~ Measured here: 0.42–0.53 s from a slide change to a decoded picture at an OBS-like reader, with no gap over 71 ms at 30 fps. The drops and freezes on YouTube match OBS's "Encoding overloaded" (18/30 fps in the user's screenshot), so the OBS steps now say how to fix that (from memory of OBS).
+-198. Independent streaming layout and content. Feasible without touching the existing paths; plan in `docs/STREAM-LAYOUT-PLAN.md`. **Open**: not for Saturday.
++198. ~~Independent streaming layout and content.~~ Steps 1 and 2 built in Round 142 (items 199, 200); the rest is items 201–203.
+ 
+ **Round 140**
+ 189. ~~Camera stays on the audience screen with the bar saying Slides.~~ The bar showed only the stream's layout; a projector camera set elsewhere stayed on unseen. It now shows both outputs, marks the hidden camera with a Camera off button, and each layout change is logged.
+diff --git a/src/main/captureHelper.ts b/src/main/captureHelper.ts
+index d9c9b30..2f18dd1 100644
+--- a/src/main/captureHelper.ts
++++ b/src/main/captureHelper.ts
+@@ -110,6 +110,9 @@ export function runCaptureHelper(o: CaptureOptions): void {
+         const now = { painted, sent: st.sent, repeats: st.repeats, skipped: st.skipped, lost: st.lost, resynced: st.resynced, converted: pacer.converted, kept: pacer.kept }
+         const d = (k: keyof typeof now) => now[k] - before[k]
+         send('S', Buffer.from(JSON.stringify({ painted: d('painted'), sent: d('sent'), repeats: d('repeats'), waits: d('skipped'), lost: d('lost'), resynced: d('resynced'), converted: d('converted'), kept: d('kept'), maxLateMs: st.maxLateMs, maxPaintGapMs: Math.round(paintGapMs) }), 'utf8'))
++        // Round 142: a still page paints nothing (normal). The first paint after a still stretch is not a gap in the drawing: the
++        // user's log showed "maxPaintGapMs 611754" (10 minutes on one slide) right after a change of slide.
++        if (now.painted === before.painted) lastPaint = 0
+         before = now; paintGapMs = 0
+       }, 5000)
+       // Until the page paints, the encoder gets black, so the stream can start.
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 70bfa8c..1e555fb 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -10,6 +10,8 @@ import { hiddenFromAudience } from '@shared/overlays'
+ import type { MediaState, OverlayState } from '@shared/types'
+ import { WindowManager } from './windows'
+ import { registerIpc } from './ipc'
++import { StreamProgramEngine } from './streamProgramEngine'
++import { streamProgramLabel, streamOwnOf } from '@shared/streamProgram'
+ import { registerServiceTools, trackSession } from './serviceTools'
+ import { ensureDirs } from './mediaFiles'
+ import { MediaController } from './mediaController'
+@@ -56,7 +58,7 @@ import { installPermissionHandlers } from './permissions'
+ import { withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLayout, type CameraSettings, type CameraTarget } from '@shared/camera'
+ import { startOffscreenCapture } from './streamCapture'
+ import { gainOf, mixOf } from '@shared/streamMix'
+-import { browserMediaOf } from '@shared/browserOutput'
++import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
+ import { findFfmpeg } from './ffmpegLocator'
+ import { PosterMaker, makePoster } from './videoPoster'
+ import * as mediaRepo from './mediaRepo'
+@@ -174,6 +176,13 @@ app.whenReady().then(async () => {
+   const chat = new ChatService((s) => windows.sendOperator('chat:update', s))
+   engine.subscribe(() => network?.pushOutput())
+   engine.subscribeWorking(() => network?.pushOutput())
++  // Round 142: the stream's own content. While it shows some, the audience screen's video is not heard on the stream either.
++  const streamProgram = new StreamProgramEngine((s, before) => {
++    windows.sendOperator('streamProgram:state', s)
++    network?.pushOutput()
++    if (s.mode !== before.mode) { roomVideo(media.get()); log('info', s.mode === 'own' ? 'The stream, the feed for OBS and vMix and the recording now show their own content (the audience screen goes on as it is)' : 'The stream follows the audience screen again') }
++    else if (s.mode === 'own') log('info', `The stream shows its own content: ${streamProgramLabel(s).replace(/^Stream shows its own content: /, '')}`)
++  })
+ 
+   const audio = new AudioController({
+     emit: (s) => { windows.broadcast('audio:state', s); network?.onAudio(s) },
+@@ -301,7 +310,7 @@ app.whenReady().then(async () => {
+   // Round 101: the recording carries LeurCast's own sound too (videos, songs with audio), as the stream does.
+   // Round 133: the stream's clock runs only once the audience screen really plays (not while it is still loading the video): it
+   // ran from the moment Play was pressed and then jumped back twice to meet the room (user's recording, 0:17-0:19).
+-  roomVideo = (st) => { const m = browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000) }
++  roomVideo = (st) => { const m = streamProgram.get().mode === 'own' ? null : browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000) }
+   const recordAudio = new AppAudioFeed()
+   const recorder = new RecordController({
+     settings: () => settings.get('recording'),
+@@ -519,6 +528,7 @@ app.whenReady().then(async () => {
+   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
+   const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
+   network = new NetworkManager({
++    streamOwn: () => streamOwnOf(streamProgram.get(), lyricsOf),
+     settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
+     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
+     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
+@@ -624,7 +634,8 @@ app.whenReady().then(async () => {
+     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
+     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
+     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
+-    onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() }
++    onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },
++    streamProgram
+   })
+   registerServiceTools(db, settings, windows, engine, recovery)
+   // Automatic updates from GitHub Releases: downloaded in the background, installed when LeurCast closes (or on Restart now).
+diff --git a/src/main/ipc.ts b/src/main/ipc.ts
+index 7ed44af..2a81135 100644
+--- a/src/main/ipc.ts
++++ b/src/main/ipc.ts
+@@ -1,3 +1,4 @@
++import { parseStreamProgramCommand, type StreamProgramEngine } from './streamProgramEngine'
+ import { BIBLE_CATALOG } from '@shared/bibleCatalog'
+ import { isDefaultRouting } from '@shared/audioRoutes'
+ import { log } from './log'
+@@ -110,6 +111,7 @@ export function registerIpc(
+     selfCheck(): Promise<{ items: CheckItem[]; report: string }>
+     onFeed(f: StageFeed): void
+     onRehearsalChanged?(on: boolean): void
++    streamProgram?: StreamProgramEngine
+   }
+ ): void {
+   const { dirs, media, overlay, audio, macros, network, secrets, extraKeys, ptz, stream, record } = ctx
+@@ -150,6 +152,14 @@ export function registerIpc(
+     if (!state.rehearsal && (cmd.type === 'goLive' || cmd.type === 'clearAll') && media.get().asset?.kind === 'video') media.dispatch({ type: 'stop' })
+     return state
+   })
++  // Round 142: the stream's own content (Send to stream / Follow audience). Only the operator window may change it.
++  ipcMain.handle('streamProgram:get', (e) => { operatorOnly(e); return ctx.streamProgram?.get() ?? null })
++  ipcMain.handle('streamProgram:dispatch', (e, raw: unknown) => {
++    operatorOnly(e)
++    const c = parseStreamProgramCommand(raw)
++    if (!c || !ctx.streamProgram) throw new Error('Invalid stream command')
++    return ctx.streamProgram.dispatch(c)
++  })
+   // Rehearsal: the operator works as normal, but the audience, stage and browser screens stop following.
+   ipcMain.handle('live:rehearsal', (e, on: unknown) => {
+     operatorOnly(e)
+diff --git a/src/main/network.ts b/src/main/network.ts
+index 27d4949..9a06dfb 100644
+--- a/src/main/network.ts
++++ b/src/main/network.ts
+@@ -1,3 +1,4 @@
++import type { StreamOwn } from '@shared/streamProgram'
+ import { srtCallerUrl, type SrtConfig } from './srtOutput'
+ import type { SrtStatus } from '../shared/remote'
+ import type { ControlInfo } from '../shared/controlApi'
+@@ -51,6 +52,8 @@ export interface NetworkDeps {
+   controlAllowed?(): boolean
+   settings: { get<K extends keyof Settings>(key: K): Settings[K]; set(key: string, value: unknown): unknown }
+   live: { get(): LiveState; output(): LiveState; dispatch(c: LiveCommand): unknown }
++  /** Round 142: the stream's own content, when the operator sent some (only the stream page draws it). */
++  streamOwn?(): StreamOwn | null
+   overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
+   chat: ChatService
+   media: { get(): MediaState; dispatch?(c: MediaCommand): unknown }
+@@ -186,6 +189,7 @@ export class NetworkManager {
+       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
+       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
+       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
++      streamOwn: this.d.streamOwn?.() ?? null,
+       streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
+     })
+   }
+diff --git a/src/main/streamController.ts b/src/main/streamController.ts
+index 34af7a3..0e92e2d 100644
+--- a/src/main/streamController.ts
++++ b/src/main/streamController.ts
+@@ -170,6 +170,17 @@ interface Sender {
+  * its own small sender process. When the internet drops, only the sender ends; a new one connects as soon as it can and joins
+  * the running encoder at the next keyframe (at most two seconds), so the picture, the audio clock and the bitrate carry on.
+  */
++/**
++ * Round 142: what to check when a program reading the feed could not keep up. On this computer (127.0.0.1) that is the computer
++ * being busy (OBS's own "Encoding overloaded"); from another computer it is that computer or the network between (Wi-Fi above all).
++ * Raising OBS's Network Buffering does not help either (Round 141).
++ */
++export function feedDropAdvice(who: string): string {
++  return /\b127\.0\.0\.1\b|::1|this computer/.test(who)
++    ? 'This computer was too busy for it for a moment: check OBS for "Encoding overloaded" (use its hardware encoder) and close what is not needed.'
++    : 'Check that computer (OBS "Encoding overloaded") and the network between the two: a cable instead of Wi-Fi, or a lower bitrate in the streaming settings.'
++}
++
+ export class StreamController {
+   private status: StreamStatus = initialStream
+   private encoder: ChildLike | null = null
+@@ -510,17 +521,24 @@ export class StreamController {
+     // FEED_DROP_LOG_MS), so a log tells whether frame drops seen in OBS or vMix happened here or in that program.
+     let skipped = 0
+     let saidAt = 0
+-    const say = (): void => {
++    let skipSince = 0
++    const say = (leaving = false): void => {
+       if (!skipped) return
+-      this.d.log?.('warn', `Feed for OBS and vMix: ${who} did not take the program as fast as it came, so ${skipped} video frame(s) were left out for it (its sound went on). In OBS, raise the Media Source's Network Buffering.`)
++      const now = (this.d.now ?? Date.now)()
++      // Round 142: frames left out in the last seconds before the reader disconnected are the program stopping (OBS hid, closed
++      // or restarted its source), not a slow connection (user's log: 302 frames, then "stopped reading" 50 ms later).
++      if (leaving && now - skipSince <= FEED_DROP_LOG_MS + 2000) this.d.log?.('info', `Feed for OBS and vMix: ${who} stopped taking pictures before it disconnected (${skipped} video frame(s) not sent). This is normal when the program closes, restarts or hides its source.`)
++      else this.d.log?.('warn', `Feed for OBS and vMix: ${who} did not take the program as fast as it came, so ${skipped} video frame(s) were left out for it (its sound went on). ${feedDropAdvice(who)}`)
+       skipped = 0
+-      saidAt = (this.d.now ?? Date.now)()
++      skipSince = 0
++      saidAt = now
+     }
+     const sink: RelaySink = {
+       write: (c) => reader.write(c),
+       ...(reader.congested ? { congested: () => reader.congested!() } : {}),
+       dropped: (n) => {
+         reader.dropped?.(n)
++        if (!skipped) skipSince = (this.d.now ?? Date.now)()
+         skipped += n
+         if ((this.d.now ?? Date.now)() - saidAt >= FEED_DROP_LOG_MS) say()
+       }
+@@ -534,7 +552,7 @@ export class StreamController {
+     const leave = (): void => {
+       if (gone) return
+       gone = true
+-      say()
++      say(true)
+       this.taps.delete(sink)
+       this.relay.remove(sink)
+       this.httpReaders.delete(sink)
+diff --git a/src/main/streamProgramEngine.ts b/src/main/streamProgramEngine.ts
+new file mode 100644
+index 0000000..727f9aa
+--- /dev/null
++++ b/src/main/streamProgramEngine.ts
+@@ -0,0 +1,29 @@
++import { initialStreamProgram, reduceStreamProgram, streamSlideProblem, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
++import { isSlide } from '@shared/validate'
++
++/** Round 142: checks a command from the operator window (anything else is refused). */
++export function parseStreamProgramCommand(x: unknown): StreamProgramCommand | null {
++  if (typeof x !== 'object' || x === null) return null
++  const c = x as Record<string, unknown>
++  if (c.type === 'follow' || c.type === 'black') return { type: c.type }
++  if (c.type === 'send' && isSlide(c.slide) && (c.cut === undefined || typeof c.cut === 'boolean')) return c.cut ? { type: 'send', slide: c.slide, cut: true } : { type: 'send', slide: c.slide }
++  return null
++}
++
++/**
++ * Round 142: the stream's own content (see shared/streamProgram.ts), kept in the main process next to the audience's live state and
++ * changed only by its own commands. It is not saved: after a restart the stream follows the audience screen, as it always did.
++ */
++export class StreamProgramEngine {
++  private state: StreamProgramState = initialStreamProgram
++  constructor(private onChange: (s: StreamProgramState, before: StreamProgramState) => void) {}
++  get(): StreamProgramState { return this.state }
++  /** Applies a command. A slide the stream cannot show alone throws the reason, for the operator. */
++  dispatch(c: StreamProgramCommand): StreamProgramState {
++    if (c.type === 'send') { const why = streamSlideProblem(c.slide); if (why) throw new Error(why) }
++    const before = this.state
++    this.state = reduceStreamProgram(this.state, c)
++    if (this.state !== before) this.onChange(this.state, before)
++    return this.state
++  }
++}
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index ebea190..5e2569b 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -748,8 +748,12 @@ function loadFonts(list){
+     try{var ff=new FontFace(f.family,'url(/fonts/'+f.file+'?'+cred+')',{weight:String(f.weight),style:f.style,unicodeRange:f.range||'U+0-10FFFF'});document.fonts.add(ff);ff.load().then(function(){lastSig='';if(lastO)render(lastO)}).catch(function(){})}catch(e){}
+   });
+ }
++// Round 142: the stream page (LeurCast's stream, the feed for OBS and vMix, the recording, and the stream page in OBS or vMix) draws
++// the stream's own content when the operator sent some ("Send to stream"); the audience page, the lyrics page and phones never do.
++function streamPage(){return mode==='frame'&&!transparent&&!phone&&!AUDIENCE}
+ function render(o){
+   lastO=o;
++  if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:null,design:so.design,textAnim:undefined,zoom:undefined})}
+   loadFonts(o.fonts);
+   creditScale=o.creditScale||100;altStyle=o.altStyle||null;layoutA=o.layout||null;
+   if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;
+@@ -781,7 +785,9 @@ function render(o){
+   blackEl.style.opacity=(o.frame.black&&!transparent)?1:0;
+   if(o.frame.black&&transparent&&layer)layer.style.visibility='hidden';else if(layer)layer.style.visibility='visible';
+   if(webRoot)webRoot.style.visibility=o.frame.black&&transparent?'hidden':'visible';
+-  drawProps(o.frame.black?[]:(o.props||[])); // Black screen covers props here too
++  // Round 142: a prop shows where it is meant to: "stream" ones only here on the stream page, "audience" ones everywhere else.
++  var sp=streamPage();
++  drawProps(o.frame.black?[]:(o.props||[]).filter(function(p){return !p.target||p.target==='both'||p.target===(sp?'stream':'audience')})); // Black screen covers props here too
+   msgs.textContent='';
+   o.messages.forEach(function(m){
+     var d=el('div','font-size:'+Math.round(SH()/16*m.fontScale/100)+'px;color:'+m.color+';background:rgba('+hex(m.background)+','+(m.opacity/100)+')',msgs);
+diff --git a/src/preload/index.ts b/src/preload/index.ts
+index 0061d7b..f47efbc 100644
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -1,3 +1,4 @@
++import type { StreamProgramCommand, StreamProgramState } from '@shared/streamProgram'
+ import type { CustomCountdownDesign } from '@shared/countdownCustom'
+ import type { MotionDesign } from '@shared/motionDesigns'
+ import type { MediaMarker } from '@shared/markers'
+@@ -54,6 +55,12 @@ const api = {
+     setRehearsal: (on: boolean): Promise<LiveState> => ipcRenderer.invoke('live:rehearsal', on),
+     onState: (cb: (s: LiveState) => void) => on<LiveState>('live:state', cb)
+   },
++  /** Round 142: the stream's own content ("Send to stream", Follow audience). */
++  streamProgram: {
++    get: (): Promise<StreamProgramState> => ipcRenderer.invoke('streamProgram:get'),
++    dispatch: (c: StreamProgramCommand): Promise<StreamProgramState> => ipcRenderer.invoke('streamProgram:dispatch', c),
++    onState: (cb: (s: StreamProgramState) => void) => on<StreamProgramState>('streamProgram:state', cb)
++  },
+   settings: {
+     get: (): Promise<Settings> => ipcRenderer.invoke('settings:get'),
+     set: (key: keyof Settings, value: unknown): Promise<Settings> => ipcRenderer.invoke('settings:set', key, value),
+diff --git a/src/renderer/src/components/OverlayLayer.tsx b/src/renderer/src/components/OverlayLayer.tsx
+index 1450656..05645cb 100644
+--- a/src/renderer/src/components/OverlayLayer.tsx
++++ b/src/renderer/src/components/OverlayLayer.tsx
+@@ -1,3 +1,4 @@
++import { propShowsOn } from '@shared/streamProgram'
+ import { useEffect, useState, type CSSProperties } from 'react'
+ import { activeMessages, allTimers, clockText, COUNTDOWN_PROP, timerText } from '@shared/overlays'
+ import { CountdownView } from './CountdownView'
+@@ -104,7 +105,8 @@ export function OverlayLayer({ overlay, settings, w, h, now, previewProps, still
+ }) {
+   const showing = previewProps ?? overlay.props
+   const countdownOn = showing.includes(COUNTDOWN_PROP) && settings.countdown.showOn !== 'stage'
+-  const props = showing.map((id) => settings.props.find((p) => p.id === id)).filter((p): p is PropDef => !!p)
++  // Round 142: "Stream only" props (a logo or LIVE badge for the online viewers) never show on the projector or the Live monitor.
++  const props = showing.map((id) => settings.props.find((p) => p.id === id)).filter((p): p is PropDef => !!p && (!!previewProps || propShowsOn(p, 'audience')))
+   const msgs = activeMessages(overlay, now).filter((m) => m.def.target !== 'stage')
+   return (
+     <div style={{ position: 'absolute', inset: 0, width: w, height: h, pointerEvents: 'none' }}>
+diff --git a/src/renderer/src/operator/Monitors.tsx b/src/renderer/src/operator/Monitors.tsx
+index 1586701..3faf203 100644
+--- a/src/renderer/src/operator/Monitors.tsx
++++ b/src/renderer/src/operator/Monitors.tsx
+@@ -18,6 +18,7 @@ import { computePlayable, useOperator } from './store'
+ import { useThemes } from './themeStore'
+ import { useT } from './useT'
+ import { WebControls } from './WebControls'
++import { StreamProgramBar } from './StreamProgramBar'
+ import { useCameraPlacement } from '../components/CameraLayer'
+ import { lyricsOf } from '@shared/browserOutput'
+ import { VideoStill } from '../components/VideoStill'
+@@ -249,6 +250,7 @@ export function MonitorDock() {
+       <LiveControls />
+       {!hiddenParts.includes('stageQuick') && <StageQuickSwitch />}
+       {!hiddenParts.includes('monitorTools') && <WebControls />}
++      {!hiddenParts.includes('streamProgram') && <StreamProgramBar />}
+     </section>
+   )
+ }
+diff --git a/src/renderer/src/operator/ShowSetup.tsx b/src/renderer/src/operator/ShowSetup.tsx
+index 306f812..c3d86c5 100644
+--- a/src/renderer/src/operator/ShowSetup.tsx
++++ b/src/renderer/src/operator/ShowSetup.tsx
+@@ -281,6 +281,15 @@ function PropsTab() {
+                 <label className="flex items-center gap-1.5">Opacity {p.opacity}%<RangeInput min={10} max={100} step={5} value={p.opacity} onChange={(e) => patch(p.id, { opacity: Number(e.target.value) })} /></label>
+                 {p.kind !== 'image' && <label className="flex items-center gap-1.5">Size {p.fontScale}%<RangeInput min={40} max={400} step={10} value={p.fontScale} onChange={(e) => patch(p.id, { fontScale: Number(e.target.value) })} /></label>}
+                 {p.kind !== 'image' && <label className="flex items-center gap-1.5">Color<input type="color" value={p.color} onChange={(e) => patch(p.id, { color: e.target.value })} className="h-7 w-10 rounded-sm border border-line bg-base" /></label>}
++                {p.kind !== 'slideshow' && (
++                  <label className="flex items-center gap-1.5" title="Stream only: a logo, a LIVE badge or service details for the online viewers, the feed for OBS and vMix and the recording, never on the projector.">Show on
++                    <select data-prop-target value={p.target ?? 'both'} className={field} onChange={(e) => patch(p.id, { target: e.target.value === 'both' ? undefined : (e.target.value as 'audience' | 'stream') })}>
++                      <option value="both">Audience and stream</option>
++                      <option value="audience">Audience screen only</option>
++                      <option value="stream">Stream only</option>
++                    </select>
++                  </label>
++                )}
+               </div>
+               <div className="flex gap-2">
+                 <button className={`${btn} ${on ? 'border-live text-live' : 'border-preview text-preview'}`} onClick={() => { void cmd({ type: 'toggleProp', id: p.id }); if (!on) useOperator.getState().ensureAudience() }}>{on ? 'Hide on screen' : 'Show on screen'}</button>
+diff --git a/src/renderer/src/operator/StreamProgramBar.tsx b/src/renderer/src/operator/StreamProgramBar.tsx
+new file mode 100644
+index 0000000..9b9b214
+--- /dev/null
++++ b/src/renderer/src/operator/StreamProgramBar.tsx
+@@ -0,0 +1,61 @@
++import { useEffect } from 'react'
++import { create } from 'zustand'
++import { Cast, EyeOff, Link2, Send } from 'lucide-react'
++import { computeView } from '@shared/liveReducer'
++import { initialStreamProgram, streamProgramLabel, streamSlideProblem, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
++import { OutputView, Stage } from '../components/OutputView'
++import { useOperator } from './store'
++import { usePreviewSlide } from './Monitors'
++import { toast } from './Toasts'
++
++const useStreamProgram = create<{ s: StreamProgramState }>(() => ({ s: initialStreamProgram }))
++let listening = false
++function listen(): void {
++  if (listening || !window.api.streamProgram) return
++  listening = true
++  window.api.streamProgram.onState((s) => useStreamProgram.setState({ s }))
++  void window.api.streamProgram.get().then((s) => { if (s) useStreamProgram.setState({ s }) }).catch(() => {})
++}
++
++const message = (e: unknown): string => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e))
++async function run(c: StreamProgramCommand): Promise<void> {
++  try { useStreamProgram.setState({ s: await window.api.streamProgram.dispatch(c) }) } catch (e) { toast(message(e), 'warn', { ms: 9000 }) }
++}
++
++const btn = (on = false) => `flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold ${on ? 'border-preview bg-preview text-onaccent' : 'border-line bg-raised text-ink hover:border-muted'} disabled:opacity-35`
++
++/**
++ * Round 142: the stream's own content, under the Live monitor. "Send to stream" puts the Preview slide (an announcement, a
++ * countdown, a promo picture, a motion loop) on the stream, the feed for OBS and vMix and the recording, while the audience
++ * screen goes on with the service. "Follow audience" brings the stream back to what the room sees.
++ */
++export function StreamProgramBar() {
++  useEffect(listen, [])
++  const s = useStreamProgram((x) => x.s)
++  const preview = usePreviewSlide()
++  const settings = useOperator((x) => x.settings)
++  const { outputWidth: w, outputHeight: h } = settings
++  const own = s.mode === 'own'
++  const problem = preview ? streamSlideProblem(preview) : null
++  return (
++    <div className={`flex flex-col gap-2 rounded-lg border p-2 ${own ? 'border-warn/70 bg-warn/5' : 'border-line'}`} data-stream-program={s.mode}>
++      <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${own ? 'text-warn' : 'text-muted'}`} title={streamProgramLabel(s)}>
++        <Cast size={13} aria-hidden /> <span className="truncate">{own ? (s.live.black ? 'Stream: black' : 'Stream: own content') : 'Stream follows audience'}</span>
++      </div>
++      {own && (
++        <div className="overflow-hidden rounded-sm border border-warn/60" aria-label="What the stream shows">
++          <Stage w={w} h={h}>
++            <OutputView frame={computeView(s.live)} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={s.live.cut} creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={settings.livePreviews === false} playMedia={settings.livePreviews !== false} motion={settings.livePreviews !== false} />
++          </Stage>
++        </div>
++      )}
++      <div className="flex gap-1.5">
++        <button className={btn()} disabled={!preview || !!problem} data-send-stream
++          title={problem ?? (preview ? 'Show the Preview slide on the stream, the feed for OBS and vMix and the recording only. The audience screen does not change.' : 'Pick a slide first')}
++          onClick={() => preview && void run({ type: 'send', slide: preview })}><Send size={14} aria-hidden /> <span className="truncate">Send to stream</span></button>
++        {own && <button className={btn(s.live.black)} aria-pressed={s.live.black} title="The stream's own content to black and back" onClick={() => void run({ type: 'black' })}><EyeOff size={14} aria-hidden /></button>}
++        {own && <button className={btn()} data-follow-audience title="The stream shows what the audience screen shows again" onClick={() => void run({ type: 'follow' })}><Link2 size={14} aria-hidden /> <span className="truncate">Follow audience</span></button>}
++      </div>
++    </div>
++  )
++}
+diff --git a/src/renderer/src/operator/liveActions.ts b/src/renderer/src/operator/liveActions.ts
+index 4a564f6..998bfab 100644
+--- a/src/renderer/src/operator/liveActions.ts
++++ b/src/renderer/src/operator/liveActions.ts
+@@ -10,5 +10,7 @@ export async function clearAllLive(): Promise<void> {
+   const onAir = !!s.live.current || s.live.black || !!s.live.frozen || videoOnAir(useMedia.getState().playback)
+   if (onAir && !s.live.rehearsal && !await confirmAsk('Clear everything from the audience screen? The text, background and anything else on air go blank.')) return
+   s.cmd({ type: 'clearAll' })
++  // Round 142: End Live also brings the stream back to the audience screen, so its own content never outlives the service.
++  if (!s.live.rehearsal) void window.api.streamProgram?.dispatch({ type: 'follow' }).catch(() => {})
+   endServiceClock() // round 40: End Live ends the service; the next service's clock starts from zero
+ }
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index d7008bd..9007d62 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Send to stream: the stream can show its own content, and stream-only logos',
++    items: [
++      'New Stream strip under the Live monitor: Send to stream puts the Preview slide (an announcement, a countdown, a promo picture, a motion loop) on the stream, the feed for OBS and vMix and the recording only, while the audience screen goes on with the service. Follow audience (or End Live) brings the stream back.',
++      'Props have Show on: Audience and stream, Audience screen only, or Stream only. A stream-only logo or LIVE badge never appears on the projector.',
++      'Videos and web pages still play on the stream from the audience screen, so their sound stays in step; Send to stream says so instead of sending a picture without sound.',
++      'The log no longer counts a still slide as a gap in the stream\'s drawing, and a feed reader that falls behind now gets the right advice (OBS "Encoding overloaded" or the network between the computers).'
++    ]
++  },
+   {
+     title: 'Smoother camera changes, a microphone delay for lip sync, and a check of every recording',
+     items: [
+diff --git a/src/shared/browserOutput.ts b/src/shared/browserOutput.ts
+index 161aa75..6a8dc9e 100644
+--- a/src/shared/browserOutput.ts
++++ b/src/shared/browserOutput.ts
+@@ -9,6 +9,7 @@ import { activeMessages, clockText, timerText } from './overlays'
+ import { motionCss, outDurationMs, type TextMotion } from './textMotion'
+ import { streamDesignFor, type StreamDesign } from './streamDesign'
+ import type { MotionDesign } from './motionDesigns'
++import type { StreamOwn } from './streamProgram'
+ 
+ /**
+  * Everything an OBS/vMix browser source (or the streaming renderer) needs to draw the live output.
+@@ -51,13 +52,19 @@ export interface BrowserOutput {
+    * as multipliers), and the music it plays. Pages in OBS or vMix have no way to hand sound over and ignore this.
+    */
+   streamSound?: { video: number; music: number; tracks: BrowserMusic[]; camera?: number }
++  /**
++   * Round 142: the stream's own content ("Send to stream"). Only LeurCast's stream page (and the stream page in OBS or vMix) draws
++   * it, in place of `frame`; the audience page, the lyrics page and phones ignore it. Absent while the stream follows the audience.
++   */
++  streamOwn?: StreamOwn & { design?: StreamDesign }
+ }
+ export interface BrowserProp {
++  target?: 'both' | 'audience' | 'stream'
+   id: string; kind: PropDef['kind']; x: number; y: number; w: number; h: number; opacity: number; color: string; fontScale: number
+   text: string; text2?: string; accent?: string; assetId?: number | null; teams?: PropDef['teams']; period?: string; clock?: string
+ }
+ 
+-export interface BrowserOutputOptions { fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[] }
++export interface BrowserOutputOptions { streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[] }
+ 
+ /** Only a video has a picture to show; background music is heard, not seen. */
+ export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
+@@ -114,13 +121,20 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
+     props: browserProps(overlay, o.props ?? [], o.timers ?? [], o.now ?? Date.now()),
+     ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {}),
+     ...(o.streamSound ? { streamSound: o.streamSound } : {}),
+-    ...(design ? { design } : {})
++    ...(design ? { design } : {}),
++    ...(o.streamOwn ? { streamOwn: withDesign(o.streamOwn, o.motionDesigns) } : {})
+   }
+ }
+ 
++function withDesign(s: StreamOwn, designs: MotionDesign[] | undefined): StreamOwn & { design?: StreamDesign } {
++  const d = s.frame.media?.kind === 'motion' ? streamDesignFor(s.frame.media.motion, designs) : null
++  return d ? { ...s, design: d } : s
++}
++
+ export function browserProps(overlay: OverlayState, defs: PropDef[], timers: TimerDef[], now: number): BrowserProp[] {
+   const timer = (id: string | null) => timerText(timers.find((t) => t.id === id), overlay, now)
+   return defs.filter((p) => overlay.props.includes(p.id)).map((p) => ({
++    ...(p.target && p.target !== 'both' ? { target: p.target } : {}),
+     id: p.id, kind: p.kind, x: p.x, y: p.y, w: p.w, h: p.h, opacity: p.opacity, color: p.color, fontScale: p.fontScale,
+     text: p.kind === 'clock' ? clockText(now, !!p.seconds) : p.kind === 'timer' ? timer(p.timerId) : p.text.slice(0, 300),
+     ...(p.kind === 'lowerThird' ? { text2: p.text2 ?? '', accent: p.accent ?? '#3aa6ff' } : {}),
+diff --git a/src/shared/streamProgram.ts b/src/shared/streamProgram.ts
+new file mode 100644
+index 0000000..a305b8b
+--- /dev/null
++++ b/src/shared/streamProgram.ts
+@@ -0,0 +1,79 @@
++import { computeView, initialLive, reduceLive } from './liveReducer'
++import type { LiveState, OutputFrame, PropDef, Slide } from './types'
++
++/**
++ * Round 142: what the stream shows, independently of the audience screen.
++ *
++ * - **follow** (the default, and what LeurCast always did): the stream, the feed for OBS and vMix and the recording show exactly
++ *   what the audience screen shows.
++ * - **own**: they show a slide of their own (an announcement, a countdown, a promo picture, a motion loop), sent with "Send to
++ *   stream", while the audience screen goes on with the service. Nothing the operator does on the audience screen changes it,
++ *   and nothing sent to the stream reaches the audience, stage or phone.
++ *
++ * The stream's own slide is kept in a separate live state, changed by its own commands only; `goLive` on the audience never
++ * touches it. Videos and web pages stay with the audience screen for now: a video's sound is made on the stream's clock from the
++ * audience screen's playback (Rounds 130-136), and web pages are mirrored from the audience window, so neither can be shown
++ * independently without its own player. `streamSlideProblem` says so to the operator instead of sending a picture without sound.
++ */
++export type StreamProgramMode = 'follow' | 'own'
++
++export interface StreamProgramState {
++  mode: StreamProgramMode
++  /** The stream's own slide and its black / clear state (a live state of its own). Ignored while following. */
++  live: LiveState
++  revision: number
++}
++
++export type StreamProgramCommand =
++  | { type: 'send'; slide: Slide; cut?: boolean } // show this slide on the stream only (switches to own)
++  | { type: 'follow' } // back to what the audience screen shows
++  | { type: 'black' } // the stream's own slide to black and back (own only)
++
++export const initialStreamProgram: StreamProgramState = { mode: 'follow', live: initialLive, revision: 0 }
++
++/** Why a slide cannot be shown on the stream alone (null: it can). */
++export function streamSlideProblem(s: Slide): string | null {
++  if (s.media?.kind === 'video' || s.action?.asset.kind === 'video') return 'A video plays on the stream from the audience screen (its sound is made in step with it). To show it on the stream, play it on the audience screen, or turn the stream back to Follow audience.'
++  if (s.elements?.some((e) => e.kind === 'web')) return 'A web page is shown on the stream as the audience window shows it. To show it on the stream, put it on the audience screen.'
++  return null
++}
++
++export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramCommand): StreamProgramState {
++  switch (c.type) {
++    case 'send': {
++      if (streamSlideProblem(c.slide)) return s
++      const live = reduceLive(s.mode === 'own' ? s.live : { ...initialLive, revision: s.live.revision }, { type: 'goLive', slide: c.slide, ...(c.cut ? { cut: true } : {}) })
++      return { mode: 'own', live, revision: s.revision + 1 }
++    }
++    case 'follow':
++      return s.mode === 'follow' ? s : { mode: 'follow', live: { ...initialLive, revision: s.live.revision + 1 }, revision: s.revision + 1 }
++    case 'black':
++      return s.mode === 'own' ? { ...s, live: reduceLive(s.live, { type: 'black' }), revision: s.revision + 1 } : s
++  }
++}
++
++/** What the stream's page draws in place of the audience frame (null while following). */
++export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string }
++
++export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) => string): StreamOwn | null {
++  if (s.mode !== 'own') return null
++  const frame = computeView(s.live)
++  return { frame, revision: s.revision, cut: s.live.cut, label: s.live.current?.label ?? '', lyrics: lyricsOf(frame) }
++}
++
++/** One line for the operator: what the stream shows now. */
++export function streamProgramLabel(s: StreamProgramState): string {
++  if (s.mode === 'follow') return 'Stream follows the audience screen'
++  if (s.live.black) return 'Stream: black (its own content)'
++  const l = s.live.current?.label || s.live.current?.text.split('\n')[0] || 'a slide'
++  return `Stream shows its own content: ${l.slice(0, 60)}`
++}
++
++/**
++ * Round 142: where a prop (logo, text, clock, timer, lower third, scoreboard, announcement loop) shows. Missing = both, as before.
++ * "stream" props are the stream's graphics: a logo or service information over the stream, the feed for OBS and vMix and the
++ * recording, never on the projector; "audience" props stay off the stream.
++ */
++export type PropTarget = 'both' | 'audience' | 'stream'
++export const isPropTarget = (x: unknown): x is PropTarget => x === 'both' || x === 'audience' || x === 'stream'
++export const propShowsOn = (p: Pick<PropDef, 'target'>, output: 'audience' | 'stream'): boolean => !p.target || p.target === 'both' || p.target === output
+diff --git a/src/shared/types.ts b/src/shared/types.ts
+index 533e2e0..5e725c7 100644
+--- a/src/shared/types.ts
++++ b/src/shared/types.ts
+@@ -651,6 +651,7 @@ export interface PropDef {
+   period?: string // scoreboards: "Q2", "2nd half", "Round 3"
+   presentationId?: number // slideshows: the presentation whose slides loop (announcements)
+   interval?: number // slideshows: seconds on each slide (3..600)
++  target?: 'both' | 'audience' | 'stream' // round 142: where it shows (missing = both): 'stream' = the stream's own graphics
+ }
+ export interface ScoreTeam { name: string; score: number; color: string }
+ 
+diff --git a/src/shared/uiPrefs.ts b/src/shared/uiPrefs.ts
+index 35bda89..392f850 100644
+--- a/src/shared/uiPrefs.ts
++++ b/src/shared/uiPrefs.ts
+@@ -40,6 +40,7 @@ export const SCREEN_PARTS = [
+   { id: 'upNext', label: 'Up next', group: 'Right column' },
+   { id: 'monitorTools', label: 'Web page controls under the Live monitor', group: 'Right column' },
+   { id: 'stageQuick', label: 'Stage layout buttons under the Live monitor', group: 'Right column' },
++  { id: 'streamProgram', label: 'Stream content (Send to stream / Follow audience) under the Live monitor', group: 'Right column' },
+   { id: 'properties', label: 'Details of the selected item', group: 'Right column' },
+   { id: 'macros', label: 'Macros strip', group: 'Strips under the slides' },
+   { id: 'sermon', label: 'Sermon notes strip', group: 'Strips under the slides' },
+diff --git a/src/shared/validate.ts b/src/shared/validate.ts
+index de5f272..d2f4842 100644
+--- a/src/shared/validate.ts
++++ b/src/shared/validate.ts
+@@ -610,7 +610,7 @@ export function isPropDef(x: unknown): x is PropDef {
+     (p.teams === undefined || (Array.isArray(p.teams) && p.teams.length <= 4 && p.teams.every((t: unknown) => { const o = t as Record<string, unknown>; return !!o && str(o.name, 40) && Number.isInteger(o.score) && rng(o.score, -999, 9999) && hex(o.color) }))) &&
+     (p.assetId === null || (typeof p.assetId === 'number' && Number.isInteger(p.assetId) && p.assetId > 0)) && str(p.text, 300) &&
+     (p.timerId === null || idOk(p.timerId)) && rng(p.x, 0, 100) && rng(p.y, 0, 100) && rng(p.w, 1, 100) && rng(p.h, 1, 100) &&
+-    rng(p.opacity, 0, 100) && hex(p.color) && rng(p.fontScale, 40, 400)
++    rng(p.opacity, 0, 100) && hex(p.color) && rng(p.fontScale, 40, 400) && (p.target === undefined || p.target === 'both' || p.target === 'audience' || p.target === 'stream')
+ }
+ const KINDS = ['title', 'section', 'current', 'next', 'nextItem', 'timer', 'clock', 'message', 'position', 'status', 'notes', 'chords', 'videoTime', 'livePreview', 'sermon']
+ export function isStageElement(x: unknown): x is StageElement {
+diff --git a/tests/round138.test.ts b/tests/round138.test.ts
+index ae6b641..469ed13 100644
+--- a/tests/round138.test.ts
++++ b/tests/round138.test.ts
+@@ -87,7 +87,7 @@ describe('Round 138: frame drops on the feed', () => {
+     h.encoders[0].out(TS)
+     const said = h.logs.filter((l) => /the program at 192\.168\.1\.20 did not take the program as fast as it came, so \d+ video frame\(s\) were left out/.test(l))
+     expect(said.length).toBe(1)
+-    expect(said[0]).toMatch(/Network Buffering/)
++    expect(said[0]).toMatch(/network between the two/) // Round 142: raising Network Buffering is no longer the advice
+     h.encoders[0].out(TS)
+     expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(1) // not again within 10 s
+     h.tick(FEED_DROP_LOG_MS)
+@@ -96,7 +96,9 @@ describe('Round 138: frame drops on the feed', () => {
+     h.encoders[0].out(TS)
+     congested = false
+     ;(stop as () => void)()
+-    expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(3) // the rest is told when it leaves
++    // Round 142: the rest is told when it leaves, as the program stopping (it disconnected right after)
++    expect(h.logs.filter((l) => /were left out/.test(l)).length).toBe(2)
++    expect(h.logs.filter((l) => /192\.168\.1\.20 stopped taking pictures before it disconnected \(\d+ video frame/.test(l)).length).toBe(1)
+   })
+ 
+   it.skipIf(!HAS)('the recording and the SRT output are not counted as programs reading the feed; rejoin starts a reader cleanly', () => {
+diff --git a/tests/round141.test.ts b/tests/round141.test.ts
+index c3da510..aa2c8a5 100644
+--- a/tests/round141.test.ts
++++ b/tests/round141.test.ts
+@@ -79,3 +79,12 @@ describe('Round 141: the microphone delay in a recording drawn on its own', () =
+     expect(noMic[noMic.indexOf('-filter_complex') + 1]).not.toContain('adelay')
+   })
+ })
++
++describe('Round 142: advice for a reader of the feed that fell behind', () => {
++  it('names this computer or the network, never more buffering', async () => {
++    const { feedDropAdvice } = await import('../src/main/streamController')
++    expect(feedDropAdvice('the program at 127.0.0.1')).toMatch(/Encoding overloaded/)
++    expect(feedDropAdvice('the program at 10.111.1.223')).toMatch(/Wi-Fi/)
++    expect(feedDropAdvice('the program at 10.111.1.223')).not.toMatch(/Buffering/)
++  })
++})
+diff --git a/tests/round142.test.ts b/tests/round142.test.ts
+new file mode 100644
+index 0000000..8cb5ce2
+--- /dev/null
++++ b/tests/round142.test.ts
+@@ -0,0 +1,93 @@
++import { describe, expect, it } from 'vitest'
++import { buildBrowserOutput, lyricsOf } from '../src/shared/browserOutput'
++import { reduceLive } from '../src/shared/liveReducer'
++import { initialStreamProgram, propShowsOn, reduceStreamProgram, streamOwnOf, streamProgramLabel, streamSlideProblem } from '../src/shared/streamProgram'
++import { parseStreamProgramCommand, StreamProgramEngine } from '../src/main/streamProgramEngine'
++import { isPropDef } from '../src/shared/validate'
++import type { LiveState, OverlayState, PropDef, Slide } from '../src/shared/types'
++
++const idle: LiveState = { current: null, black: false, textCleared: false, bgCleared: false, frozen: null, testPattern: false, cut: false, build: 0, zoom: { scale: 1, x: 50, y: 50 }, rehearsal: false, revision: 0 }
++const overlay: OverlayState = { timers: {}, messages: [], props: [], revision: 0 }
++const opts = { transitionType: 'fade' as const, transitionMs: 400, width: 1920, height: 1080 }
++const lyric: Slide = { id: 'l', text: 'Amazing grace', background: '#102030', label: 'Verse 1' }
++const promo: Slide = { id: 'p', text: 'Youth camp\nSaturday 9 am', background: '#203040', label: 'Promo' }
++const video: Slide = { id: 'v', text: '', background: '#000000', action: { type: 'playMedia', asset: { id: 4, kind: 'video', title: 'Intro' } } }
++const web: Slide = { id: 'w', text: '', background: '#000000', elements: [{ id: 'e', kind: 'web', text: 'https://example.org', x: 0, y: 0, w: 100, h: 100 } as never] }
++const prop = (o: Partial<PropDef> = {}): PropDef => ({ id: 'logo', name: 'Logo', kind: 'text', text: 'LIVE', assetId: null, timerId: null, x: 4, y: 4, w: 14, h: 10, opacity: 100, color: '#ffffff', fontScale: 80, ...o })
++
++describe('Round 142: the stream\'s own content', () => {
++  it('follows the audience screen until something is sent, and never sends to the audience', () => {
++    expect(initialStreamProgram.mode).toBe('follow')
++    expect(streamOwnOf(initialStreamProgram, lyricsOf)).toBeNull()
++    const s = reduceStreamProgram(initialStreamProgram, { type: 'send', slide: promo })
++    expect(s.mode).toBe('own')
++    expect(s.live.current?.id).toBe('p')
++    const own = streamOwnOf(s, lyricsOf)!
++    expect(own.lyrics).toBe('Youth camp\nSaturday 9 am')
++    expect(own.label).toBe('Promo')
++    expect(streamProgramLabel(s)).toMatch(/own content: Promo/)
++  })
++  it('only the stream page gets the own content: the audience frame in the same output does not change', () => {
++    const audience = reduceLive(idle, { type: 'goLive', slide: lyric })
++    const s = reduceStreamProgram(initialStreamProgram, { type: 'send', slide: promo })
++    const out = buildBrowserOutput(audience, overlay, { ...opts, streamOwn: streamOwnOf(s, lyricsOf) })
++    expect(out.lyrics).toBe('Amazing grace')
++    expect(out.frame.background).toBe('#102030')
++    expect(out.streamOwn?.frame.background).toBe('#203040')
++    expect(buildBrowserOutput(audience, overlay, opts)).not.toHaveProperty('streamOwn')
++  })
++  it('black toggles only the stream, and Follow audience ends it', () => {
++    let s = reduceStreamProgram(initialStreamProgram, { type: 'black' })
++    expect(s).toBe(initialStreamProgram) // nothing to black out while following
++    s = reduceStreamProgram(s, { type: 'send', slide: promo })
++    s = reduceStreamProgram(s, { type: 'black' })
++    expect(s.live.black).toBe(true)
++    expect(streamOwnOf(s, lyricsOf)!.frame.black).toBe(true)
++    s = reduceStreamProgram(s, { type: 'send', slide: lyric }) // a new slide while black stays black, like the audience screen
++    expect(s.live.current?.id).toBe('l')
++    s = reduceStreamProgram(s, { type: 'follow' })
++    expect(s.mode).toBe('follow')
++    expect(streamOwnOf(s, lyricsOf)).toBeNull()
++    const again = reduceStreamProgram(s, { type: 'send', slide: promo })
++    expect(again.live.black).toBe(false) // a new own stretch starts fresh
++  })
++  it('videos and web pages stay with the audience screen, with a reason', () => {
++    expect(streamSlideProblem(promo)).toBeNull()
++    expect(streamSlideProblem(video)).toMatch(/video/i)
++    expect(streamSlideProblem(web)).toMatch(/web page/i)
++    expect(reduceStreamProgram(initialStreamProgram, { type: 'send', slide: video })).toBe(initialStreamProgram)
++    const changes: string[] = []
++    const e = new StreamProgramEngine((s) => changes.push(s.mode))
++    expect(() => e.dispatch({ type: 'send', slide: video })).toThrow(/audience screen/)
++    e.dispatch({ type: 'send', slide: promo })
++    e.dispatch({ type: 'follow' })
++    e.dispatch({ type: 'follow' }) // no change, no event
++    expect(changes).toEqual(['own', 'follow'])
++  })
++  it('checks commands from the operator window', () => {
++    expect(parseStreamProgramCommand({ type: 'follow' })).toEqual({ type: 'follow' })
++    expect(parseStreamProgramCommand({ type: 'black', extra: 1 })).toEqual({ type: 'black' })
++    expect(parseStreamProgramCommand({ type: 'send', slide: promo })).toEqual({ type: 'send', slide: promo })
++    expect(parseStreamProgramCommand({ type: 'send', slide: { id: 1 } })).toBeNull()
++    expect(parseStreamProgramCommand({ type: 'goLive', slide: promo })).toBeNull()
++    expect(parseStreamProgramCommand(null)).toBeNull()
++  })
++})
++
++describe('Round 142: where a prop shows', () => {
++  it('missing or "both" shows everywhere; "stream" only on the stream; "audience" only on the audience', () => {
++    expect(propShowsOn(prop(), 'audience')).toBe(true)
++    expect(propShowsOn(prop(), 'stream')).toBe(true)
++    expect(propShowsOn(prop({ target: 'stream' }), 'audience')).toBe(false)
++    expect(propShowsOn(prop({ target: 'stream' }), 'stream')).toBe(true)
++    expect(propShowsOn(prop({ target: 'audience' }), 'stream')).toBe(false)
++  })
++  it('is saved and checked, and handed to the pages', () => {
++    expect(isPropDef(prop())).toBe(true)
++    expect(isPropDef(prop({ target: 'stream' }))).toBe(true)
++    expect(isPropDef(prop({ target: 'projector' as never }))).toBe(false)
++    const live = reduceLive(idle, { type: 'goLive', slide: lyric })
++    const out = buildBrowserOutput(live, { ...overlay, props: ['logo', 'b'] }, { ...opts, props: [prop({ target: 'stream' }), prop({ id: 'b' })] })
++    expect(out.props.map((p) => [p.id, p.target])).toEqual([['logo', 'stream'], ['b', undefined]])
++  })
++})
+-- 
+2.43.0
+

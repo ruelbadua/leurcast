@@ -126,6 +126,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
       else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
       else if (type === 'r') capture?.refresh?.()
+      // Round 139: see FrameClock.forgive (LeurCast switches it on while the drawing is for the OBS/vMix feed alone).
+      else if (type === 'G' && body.length === 1) pacer.forgive = body[0] === 1
       // Round 132: the clock the stream page's video picture follows (the video's sound is made by it in LeurCast).
       else if (type === 'K') { let c = null; try { c = cleanClock(JSON.parse(body.toString('utf8'))) } catch { c = null } capture?.videoClock?.(c) }
       else if (type === 'W') { let c = null; try { c = parseWebControl(JSON.parse(body.toString('utf8'))) } catch { c = null } if (c) capture?.web?.(c) }

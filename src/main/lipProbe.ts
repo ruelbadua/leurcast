@@ -4,6 +4,7 @@
  * video file is decoded the same way around the moment that was playing. Runs at low cost: about 8 s of stream every 20-70 s.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
+import { constants as osConstants, setPriority } from 'node:os'
 import { PROBE_H, PROBE_W, SYNC_RATE, measureLead, showinfoTimes } from '@shared/lipProbe'
 
 export type ProbeSpawn = (cmd: string, args: string[]) => ChildProcess
@@ -11,10 +12,22 @@ const defaultSpawn: ProbeSpawn = (c, a) => spawn(c, a, { windowsHide: true, stdi
 
 const MAX_BYTES = 8 * 1024 * 1024
 
-function run(spawnIt: ProbeSpawn, ffmpeg: string, args: string[], input: Buffer | null, timeoutMs = 20_000): Promise<{ out: Buffer; err: string }> {
+/**
+ * Round 139: the lowest CPU priority for the check's decoders while the drawing is for the OBS/vMix feed alone (the user's log: each
+ * check, 4 decoders at once, was followed within 2 s by a hold-up of the program, and the audience screen stuttered on the same PC
+ * with OBS). They then only use what the audience screen, the drawing and the encoders leave. Measured here: decoding the 15 s a
+ * check reads of a 1080p video takes 6.7 s of CPU in 2.4 s.
+ */
+export const lowPriority = (pid: number | undefined, set: (pid: number, p: number) => void = setPriority): boolean => {
+  if (!pid) return false
+  try { set(pid, osConstants.priority.PRIORITY_LOW); return true } catch { return false }
+}
+
+function run(spawnIt: ProbeSpawn, ffmpeg: string, args: string[], input: Buffer | null, timeoutMs = 20_000, low = false): Promise<{ out: Buffer; err: string }> {
   return new Promise((resolve, reject) => {
     let c: ChildProcess
     try { c = spawnIt(ffmpeg, args) } catch (e) { reject(e); return }
+    if (low) lowPriority(c.pid)
     const out: Buffer[] = []
     let err = ''
     const t = setTimeout(() => { try { c.kill() } catch { /* gone */ } reject(new Error('ffmpeg took too long')) }, timeoutMs)
@@ -54,7 +67,7 @@ export class LipProbe {
   cancel(): void { this.collecting = false; this.chunks = []; this.bytes = 0 }
 
   /** Decodes what was kept and the file from `fromSec` to `toSec`; the picture's lead over the sound, or why it could not be told. */
-  async measure(file: string, fromSec: number, toSec: number): Promise<{ lead: number; pictures: number; soundScore: number } | { fail: string }> {
+  async measure(file: string, fromSec: number, toSec: number, low = false): Promise<{ lead: number; pictures: number; soundScore: number } | { fail: string }> {
     this.collecting = false
     const ts = Buffer.concat(this.chunks)
     this.chunks = []; this.bytes = 0
@@ -65,11 +78,11 @@ export class LipProbe {
       const tsIn = [...head.filter((a) => a !== '-nostdin'), '-copyts', '-f', 'mpegts', '-i', 'pipe:0']
       const fileIn = [...head, '-copyts', '-ss', fromSec.toFixed(3), '-t', (toSec - fromSec).toFixed(3), '-i', file]
       const [ov, oa, rv, ra] = await Promise.all([
-        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:v:0', ...PIC], ts),
-        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:a:0', ...SND], ts),
-        run(this.spawnIt, this.ffmpeg, [...fileIn, '-map', '0:v:0', '-threads', '2', ...PIC], null),
+        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:v:0', ...PIC], ts, undefined, low),
+        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:a:0', ...SND], ts, undefined, low),
+        run(this.spawnIt, this.ffmpeg, [...fileIn, '-map', '0:v:0', '-threads', '2', ...PIC], null, undefined, low),
         // The file's sound from its start (8 kHz decodes fast): a seek into AAC sound can be off by a frame or two (42 ms measured).
-        run(this.spawnIt, this.ffmpeg, [...head, '-copyts', '-t', toSec.toFixed(3), '-i', file, '-map', '0:a:0', ...SND], null)
+        run(this.spawnIt, this.ffmpeg, [...head, '-copyts', '-t', toSec.toFixed(3), '-i', file, '-map', '0:a:0', ...SND], null, undefined, low)
       ])
       const outPts = showinfoTimes(ov.err), refPts = showinfoTimes(rv.err)
       const oaT = showinfoTimes(oa.err), raT = showinfoTimes(ra.err)

@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Smoother feed for OBS and vMix',
+    items: [
+      'The feed for OBS and vMix no longer freezes and jumps when its sound reaches the encoder late (as with an audio device mixed in): instead of sending copies of the same picture, LeurCast moves the picture later and sends every new one. LeurCast’s own stream keeps its rule.',
+      'The lip sync check uses the lowest CPU priority while the feed runs alone, and waits longer after checks that could not measure, so the audience screen has more of the computer.'
+    ]
+  },
+  {
     title: 'Offline recording of the program, audience page and SRT',
     items: [
       'Start recording now saves the program itself: the same picture and sound OBS, vMix and the stream get, with no second drawing or encoder. It works while OBS is used and LeurCast does not stream. Settings › Recording can still make its own recording with another size.',

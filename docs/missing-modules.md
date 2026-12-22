@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 139**
+185. ~~OBS feed freezing and jumping.~~ With the encoder's sound late (an audio device), the feed sent 110-140 repeated frames of every 150. While the feed runs alone, the frame clock moves its timeline later in 0.2 s steps (`FrameClock.forgive`, 'G' message) instead; 0 repeats measured with the sound 2 s late (76-82% before). The stream to destinations is unchanged.
+186. ~~Lip sync check competing with the audience screen.~~ While the feed runs alone its decoders run at the lowest priority, and two failed checks in a row wait 60 s.
+187. Open: memory. 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
+188. Open: the audience window itself was not changed; whether it stutters with the feed off on the same PC is not known.
+
 **Round 138**
 179. ~~Offline recording while OBS is used.~~ Start recording saves the encoded program (copy into `.mkv`, no second drawing or encoder); a stopped program finishes the file and recording goes on in a new file. "Its own size and quality" keeps the old recording.
 180. ~~Frame drops on the feed.~~ The behind limit follows the program's rate (4 s, at least 2 MB; resume under 1 s, at least 256 KB); each reader's dropped frames are logged with its address. OBS advice: Network Buffering 2 MB or more.

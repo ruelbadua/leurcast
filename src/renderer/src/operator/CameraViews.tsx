@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, RefreshCw } from 'lucide-react'
 import { DEFAULT_CHROMA, type ChromaKey } from '@shared/chromaKey'
 import type { PtzCommand } from '@shared/ptz'
-import { activeSource, DEFAULT_PTZ, MAX_CAMERA_SOURCES, withSource, type PtzSettings, CAMERA_LAYOUTS, CAMERA_SIZES, CORNER_LABEL, cameraRects, sceneUsesCamera, withLayout, type CameraLayout, type CameraScene, type CameraSettings, type CameraTarget, type Corner, withCorner, cornerOf, stripCameras } from '@shared/camera'
+import { activeSource, DEFAULT_PTZ, MAX_CAMERA_SOURCES, withSource, cameraOutputs, layoutShort, type PtzSettings, CAMERA_LAYOUTS, CAMERA_SIZES, CORNER_LABEL, cameraRects, sceneUsesCamera, withLayout, type CameraLayout, type CameraScene, type CameraSettings, type CameraTarget, type Corner, withCorner, cornerOf, stripCameras } from '@shared/camera'
 import { CameraVideo, useCameraStream } from '../components/CameraLayer'
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
 import { btn, field } from './controlUi'
@@ -313,6 +313,33 @@ function CornerIcon({ corner }: { corner: Corner }) {
   )
 }
 
+/**
+ * Round 140: what the projector and the stream each show now, whichever output the list above changes. Before, the bar showed only
+ * the output picked in its list (the stream, each time it opened), so a camera put on the projector with "both", a look, a macro or
+ * Settings › Camera stayed on the audience screen over songs, pictures and web pages while the bar said "Slides". An output whose
+ * camera is on but not the one being changed gets its own "Slides" button, one click to take its camera off.
+ */
+function OutputsNow({ cam, target, onTarget, onOff }: { cam: CameraSettings; target: CameraTarget; onTarget: (t: CameraTarget) => void; onOff: (t: 'screen' | 'stream') => void }) {
+  const o = cameraOutputs(cam)
+  const item = (t: 'screen' | 'stream', name: string, layout: CameraLayout, on: boolean) => {
+    const hidden = on && target !== t && target !== 'both'
+    return (
+      <span className={`flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${hidden ? 'border-warn text-ink' : 'border-line text-muted'}`} data-output={t} data-camera={on ? 'on' : 'off'}>
+        <button className="hover:text-ink" title={`Change what ${t === 'screen' ? 'the projector (audience screen)' : 'the stream, the feed for OBS and vMix and the recording'} shows`} onClick={() => onTarget(t)}>
+          {name}: <b className={on ? 'text-live' : 'text-ink'}>{layoutShort(layout)}</b>
+        </button>
+        {hidden && <button className="rounded-sm border border-line px-1 hover:border-muted" title={`Take the camera off ${t === 'screen' ? 'the projector' : 'the stream'}: it shows the slides only`} onClick={() => onOff(t)}>Camera off</button>}
+      </span>
+    )
+  }
+  return (
+    <span role="status" aria-label="What each output shows" className="flex items-center gap-1 border-r border-line pr-2">
+      {item('screen', 'Projector', o.screen, o.screenCamera)}
+      {item('stream', 'Stream', o.stream, o.streamCamera)}
+    </span>
+  )
+}
+
 /** Quick switching during the service: one click changes what the stream (or the projector) shows. */
 export function CameraStrip() {
   const cam = useOperator((s) => s.settings.camera)
@@ -339,6 +366,7 @@ export function CameraStrip() {
         </span>
       )}
       {cam.ptz && cam.ptz.mode !== 'off' && <span className="border-r border-line pr-2"><PtzPad cam={cam} compact /></span>}
+      <OutputsNow cam={cam} target={target} onTarget={setTarget} onOff={(t) => void save('camera', withLayout(cam, t, 'off'))} />
       {CAMERA_LAYOUTS.map((l) => (
         <button key={l.layout} aria-pressed={now === l.layout} className={`rounded-sm border px-2.5 py-1 hover:border-muted ${now === l.layout ? 'border-preview bg-raised text-ink' : 'border-line bg-raised text-muted'}`}
           onClick={() => void save('camera', withLayout(cam, target, l.layout))}>{l.short}</button>

@@ -250,3 +250,39 @@ export function isCameraInput(x: unknown): x is CameraInput {
   const str = (v: unknown, n: number) => typeof v === 'string' && v.length <= n
   return str(c.deviceId, 512) && str(c.deviceLabel, 200) && str(c.label, 120) && typeof c.audio === 'boolean' && (c.mirror === undefined || typeof c.mirror === 'boolean')
 }
+
+/** Round 140: the short name of a layout ("Slides", "Camera", "Corner"…), as the Camera on bar's buttons say it. */
+export const layoutShort = (l: CameraLayout): string => CAMERA_LAYOUTS.find((x) => x.layout === l)?.short ?? l
+
+/**
+ * Round 140: what the projector (audience screen) and the stream each show, for the Camera on bar. The bar showed only the output
+ * picked in its list ("the stream" each time it opened), so a projector layout set with "both", a look, a macro or the phone stayed
+ * on unseen: the camera filled the audience screen while the bar said "Slides".
+ */
+export function cameraOutputs(c: CameraSettings): { screen: CameraLayout; stream: CameraLayout; screenCamera: boolean; streamCamera: boolean } {
+  return { screen: c.screen.layout, stream: c.stream.layout, screenCamera: sceneUsesCamera(c.screen), streamCamera: sceneUsesCamera(c.stream) }
+}
+
+/** Round 140: the log lines for a change of the camera layouts, so a log shows when (and that) the projector's camera came on. */
+export function cameraChanges(prev: CameraSettings | null, next: CameraSettings): string[] {
+  if (!prev) return []
+  const out: string[] = []
+  if (prev.screen.layout !== next.screen.layout) out.push(`Camera: the projector (audience screen) now shows "${layoutLabel(next.screen.layout)}" (was "${layoutLabel(prev.screen.layout)}")`)
+  if (prev.stream.layout !== next.stream.layout) out.push(`Camera: the stream, the feed for OBS and vMix and the recording now show "${layoutLabel(next.stream.layout)}" (was "${layoutLabel(prev.stream.layout)}")`)
+  if (prev.deviceId !== next.deviceId || prev.deviceLabel !== next.deviceLabel) out.push(`Camera: switched to ${next.deviceLabel || 'the computer\u2019s default camera'}`)
+  return out
+}
+
+/**
+ * Round 140: the operator's notice when the stream page could not open the camera because another program holds it (Windows lets one
+ * program use a USB camera at a time; in the user's log OBS's own Video Capture Device had it). Null for any other line.
+ */
+export function cameraBusyNotice(logLine: string): string | null {
+  const m = /^The stream could not open the camera (.*?): (NotReadableError|TrackStartError|AbortError)\b/.exec(logLine)
+  if (!m) return null
+  const name = m[1].trim() || 'chosen in Settings'
+  return `The camera ${name} is in use by another program, so the stream and the feed for OBS show the slides instead (LeurCast tries again every 5 s). ` +
+    'Windows lets one program use a camera at a time. If OBS has a Video Capture Device for this camera, either remove it there and let LeurCast put the camera in the feed, ' +
+    'or set Camera on the stream to Slides so LeurCast leaves the camera to OBS.'
+}
+

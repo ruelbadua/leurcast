@@ -22,9 +22,17 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
-    title: 'Smoother feed for OBS and vMix',
+    title: 'Camera: what each output shows, and the feed’s lip sync back',
     items: [
-      'The feed for OBS and vMix no longer freezes and jumps when its sound reaches the encoder late (as with an audio device mixed in): instead of sending copies of the same picture, LeurCast moves the picture later and sends every new one. LeurCast’s own stream keeps its rule.',
+      'The Camera on bar now shows what the projector and the stream each show (for example “Projector: Camera · Stream: Slides”). A camera left on the projector, by “both”, a look, a macro or Settings › Camera, is marked, with a Camera off button next to it. Click either name to change that output.',
+      'When the camera is in use by another program (OBS’s own Video Capture Device, for example), LeurCast tells you once, with what to do; the stream and the feed show the slides until the camera is free.',
+      'Each change of the camera layouts is written to the log, naming the output, so the log shows when the projector’s camera came on.',
+      'The OBS and vMix feed keeps its picture in step with the sound again after a busy moment: the 0.2 s timeline steps added last time are taken out (they left the picture up to 2.8 s off in the last log).'
+    ]
+  },
+  {
+    title: 'Lighter lip sync check on the OBS feed',
+    items: [
       'The lip sync check uses the lowest CPU priority while the feed runs alone, and waits longer after checks that could not measure, so the audience screen has more of the computer.'
     ]
   },

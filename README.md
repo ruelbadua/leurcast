@@ -705,7 +705,47 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 140: camera on the audience screen, the OBS feed's source and camera, and Round 139's timeline steps taken out
+
+Reported with screenshots of the Camera on bar, OBS 33 and Task Manager and the v0.6.0/v0.6.1 log: the camera stayed on the audience display over songs, pictures and web pages with the camera layout "not enabled"; OBS did not show the cameras; CPU over 40% and 2.4 GB; and a request to confirm OBS gets LeurCast's own stream output, not the audience display.
+
+- **Why the camera stayed on the audience screen.** LeurCast keeps two camera settings: one for the projector (audience screen) and one for the stream, which also covers the feed for OBS and vMix, the recording and the web pages. The Camera on bar changes the output picked in its list, which is "the stream" each time the bar opens, and it showed only that output's layout. A camera put on the projector ("both" or "the projector" in the bar, a look, a macro, the phone, Settings › Camera "On the projector") stayed on, over every slide, while the bar said "Slides". The audience window opens the camera only when the projector setting uses it (`sceneUsesCamera(cam.screen)`); slides with a camera box or camera background are the other case, and they show it on purpose. The log has no camera layout lines, so I can't say which of these the user's projector setting came from.
+- **The fix.** The bar now shows both outputs: "Projector: Camera · Stream: Slides" (`cameraOutputs`). An output with its camera on that the list isn't changing is marked, with a **Camera off** button next to it. Clicking an output's name picks it in the list. Each change of either layout is logged, naming the output ("Camera: the projector (audience screen) now shows "Camera only" (was "Slides only (no camera)")", `cameraChanges`).
+- **Checked in the real app** with a fake camera, the audience window open and an ffmpeg reader on the feed as OBS reads it:
+
+  | Projector | Stream | Audience window: camera pictures shown | Feed for OBS: slide colour / camera |
+  |---|---|---|---|
+  | Slides | Slides | 0 | 98% / 0% |
+  | Camera | Slides | 1 | 98% / 0% |
+  | Slides | Camera | 0 | 0% / 100% |
+  | Corner | Corner | 1 | 90% / 8% |
+  | Camera (picture slide) | Slides | 1 | 99% / 0% |
+  | Slides (picture slide) | Slides | 0 | 99% / 0% |
+
+  The bar said "Projector: Camera [Camera off] · Stream: Slides". The Camera off button set the projector to Slides, and the audience window then had no camera.
+- **OBS gets the stream output, not the audience display.** The feed (`/feed/program.ts`) is drawn by its own process from the stream page (`/output`, `captureProcess`). It is not a capture of the audience window: it follows the stream's camera setting, and its picture size and transitions are the stream's. The table above shows the projector's camera never reaches the feed.
+- **Why OBS showed no camera.**
+  - On Windows, a USB camera can usually be used by one program at a time. At 07:12:30 the log says "The stream could not open the camera HP 5MP Camera (04f2:b7e9): NotReadableError Device in use". OBS's own Video Capture Device had it, so LeurCast's feed showed the slides. LeurCast now tells the operator once in 10 minutes (`cameraBusyNotice`), with the two ways out: remove the camera from OBS and let LeurCast put it in the feed, or set the stream's camera to Slides and leave the camera to OBS.
+  - In the screenshot, OBS's Media source (LeurCast's feed) is at the top of the list at full canvas. OBS draws the top source in front, so it covers the Video Capture Device listed below it.
+- **Round 139's timeline steps taken out.**
+  - In the v0.6.1 log, while the feed ran alone, Round 139's `FrameClock.forgive` moved the picture later by 0.2 s steps up to 2.2 s ("went out 223 → 414 → 1054 → 1608 → 2169 ms"). The lip sync check then measured the picture 0.5-2.8 s off its sound.
+  - Here, with the encoder held up 4 s three times:
+    - with the steps: the picture stayed 1.2-1.8 s late, and lip sync ranged −489 to +433 ms (std 165);
+    - without them: it came back to 7 ms, and lip sync stayed −74 to +140 ms (std 47).
+  - The clock, the 'G' message and its tests are gone. The feed uses Round 138's rule again, like LeurCast's own stream. Round 139's lower-priority lip check stays.
+  - Round 139's reading of the log was also wrong. The "repeats" in the v0.6.1 log come with "painted 0-120". The page draws a new picture only when something on it moves, so a still slide repeats the last picture, as it should. These repeats aren't a fault.
+- **CPU and memory with the camera**, measured here in 10 s windows with the feed read and the audience window open (% of one core, all of LeurCast's processes; Linux, software encoding):
+  - no camera: 110%, 1.43 GB;
+  - camera on the projector only: 128%;
+  - camera on the stream only: 165-186%;
+  - camera on both: 211%, 1.58 GB.
+
+  Each output that shows the camera decodes and draws it, so a camera on both costs the most. The user's 35-40% of a whole PC and 2.2-2.4 GB on Windows with QSV and a real camera fit this; they don't show a leak. Task Manager's Details tab, sorted by memory, would show which process grows if one does.
+- *Not verified here:* Windows, a real USB camera held by OBS, OBS itself, QSV. The OBS source-order and Windows one-camera-per-program notes are written from memory.
+
 ## Round 139: OBS feed freezing and jumping, and the audience screen on the same PC
+
+*Round 140 took the frame clock's timeline steps (`FrameClock.forgive`) back out: in the field they left the picture up to 2.8 s off its sound. The lip sync check's lower priority stays.*
 
 Reported after a stream through OBS (LeurCast's own stream was off; the feed carried an audio device mixed with LeurCast's sound): the picture in OBS froze and jumped, the audience display stuttered, and LeurCast used about 2.3 GB (40% of the memory). LeurCast's own stream to YouTube and other destinations is not changed by this round: everything new is switched on only while the drawing runs for the feed alone.
 

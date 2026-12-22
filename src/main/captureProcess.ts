@@ -77,7 +77,6 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   return {
     stop,
     refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
-    forgive: (on) => { if (ctl && !ctl.destroyed) ctl.write(message('G', Buffer.from([on ? 1 : 0]))) },
     web: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('W', Buffer.from(JSON.stringify(c), 'utf8'))) },
     videoClock: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('K', Buffer.from(JSON.stringify(c), 'utf8'))) },
     timeline: (originMs: number) => {

@@ -53,7 +53,7 @@ import { runSelfCheck } from './selfCheck'
 import { formatReport } from '@shared/selfCheck'
 import { lanAddresses } from './network'
 import { installPermissionHandlers } from './permissions'
-import { withLayout, withSource, type CameraLayout, type CameraTarget } from '@shared/camera'
+import { withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLayout, type CameraSettings, type CameraTarget } from '@shared/camera'
 import { startOffscreenCapture } from './streamCapture'
 import { gainOf, mixOf } from '@shared/streamMix'
 import { browserMediaOf } from '@shared/browserOutput'
@@ -238,7 +238,7 @@ app.whenReady().then(async () => {
     }),
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
     // LEURCAST_STREAM_IN_PROCESS=1 (or the older CUEDECK_STREAM_IN_PROCESS=1) draws the stream inside LeurCast as before round 90 (for comparison and support).
-    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => log('info', m)),
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { log('info', m); cameraBusy(m) }),
     appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)
@@ -380,6 +380,14 @@ app.whenReady().then(async () => {
     }
   }
 
+  // Round 140: tell the operator (once in 10 minutes) when the stream page found the camera held by another program, such as OBS.
+  let cameraBusyAt = -Infinity
+  function cameraBusy(line: string): void {
+    const text = cameraBusyNotice(line)
+    if (!text || Date.now() - cameraBusyAt < 600_000) return
+    cameraBusyAt = Date.now()
+    windows.sendOperator('app:message', { kind: 'notice', text })
+  }
   const setCameraLayout = (target: CameraTarget, layout: CameraLayout): void => { settings.set('camera', withLayout(settings.get('camera'), target, layout)) }
   const setCameraSource = (id: string): void => { settings.set('camera', withSource(settings.get('camera'), id)) }
   // PTZ: network cameras get VISCA from here; a USB camera is moved by the operator window, which holds the camera.
@@ -578,6 +586,7 @@ app.whenReady().then(async () => {
   srtOutput.apply()
   app.on('will-quit', () => srtOutput?.dispose())
   licenseChanged = () => { void network.apply() }
+  let lastCamera: CameraSettings | null = settings.get('camera')
   settings.onChange((key) => {
     if (key === 'network' || key === 'outputKey' || key === 'controlKey') { void network.apply(); srtOutput?.apply() }
     if (key === 'stream') srtOutput?.apply()
@@ -585,7 +594,13 @@ app.whenReady().then(async () => {
     if (key === 'dmx') dmx.apply()
     if (key === 'vmix') vmix.apply()
     if (key === 'obs') obs.apply()
-    if (key === 'camera') network.pushOutput() // the stream and recording follow the camera scene
+    if (key === 'camera') {
+      network.pushOutput() // the stream and recording follow the camera scene
+      // Round 140: which output shows the camera, in the log (the user's audience screen kept a camera the Camera on bar did not show).
+      const next = settings.get('camera')
+      for (const line of cameraChanges(lastCamera, next)) log('info', line)
+      lastCamera = next
+    }
     if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream'))); network.pushOutput() } // round 55: the stream mixer
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
   })

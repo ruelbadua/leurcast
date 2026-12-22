@@ -31,11 +31,6 @@ export interface CaptureHandle {
    * that waits for the encoder (ffmpeg 7+ reads the picture in step with the sound) no longer falls behind the sound.
    */
   timeline?(originMs: number): void
-  /**
-   * Round 139: whether the drawing process may give up a backlog of pictures the encoder never asks for (FrameClock.forgive). On
-   * only while the drawing is for the feed for OBS and vMix alone; the stream to YouTube and other destinations keeps its own rule.
-   */
-  forgive?(on: boolean): void
   /** Round 97: a control of the live web page (next slide, scroll…) for the stream's own copy of it. */
   web?(c: WebControlCommand): void
   /** Round 132: the clock the stream page's video picture follows (the same one the video's sound is made by), or null. */
@@ -475,7 +470,6 @@ export class StreamController {
         if (pcm.length) pcm = this.addVideoSound(pcm)
         if (pcm.length && sock.writableLength < 2_000_000) sock.write(pcm)
         this.shareTimeline()
-        this.tellForgive()
         this.tellClockNow()
         this.lipTick()
       }, 20)
@@ -747,21 +741,6 @@ export class StreamController {
     this.lipSteady = Math.abs(ms) < 40 ? this.lipSteady + 1 : 0
     const ch = Math.round(this.lip.add(r.lead))
     this.d.log?.('info', `Stream lip sync measured on the stream itself: the picture was ${Math.abs(ms)} ms ${ms >= 0 ? 'ahead of' : 'behind'} its sound (${r.pictures} pictures matched with the video file, sound match ${r.soundScore.toFixed(2)})${ch ? `; the video's sound was moved ${ch > 0 ? 'earlier' : 'later'} by ${Math.abs(ch)} ms to match (now ${Math.round(this.lip.ms)} ms)` : this.lip.ms ? ` (the video's sound is moved by ${Math.round(this.lip.ms)} ms)` : ''}`)
-  }
-
-  /**
-   * Round 139: the drawing process gives up a backlog the encoder never asks for (FrameClock.forgive) only while the feed for OBS and
-   * vMix runs alone. Told when that changes (the stream starting or stopping while the feed runs) and to every new drawing process.
-   */
-  private forgiveTold: { cap: CaptureHandle; on: boolean } | null = null
-  private tellForgive(): void {
-    const cap = this.capture
-    if (!cap?.forgive) return
-    const on = this.feedOn && !isActive(this.status)
-    if (this.forgiveTold?.cap === cap && this.forgiveTold.on === on) return
-    this.forgiveTold = { cap, on }
-    cap.forgive(on)
-    this.d.log?.('info', on ? 'Feed for OBS and vMix: the drawing gives up pictures the encoder is too late to take, instead of repeating pictures' : 'Stream: the drawing keeps every picture the encoder owes (the stream\'s own rule)')
   }
 
   /** The clock is told again every 2 s, so a stream page that (re)loaded meanwhile has it too. */

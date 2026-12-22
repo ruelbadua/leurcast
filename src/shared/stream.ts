@@ -598,28 +598,6 @@ export class FrameClock implements Pacer {
    * every batch the encoder took with copies of one picture (user log: 121 of 150 frames repeated, 2.2 s behind).
    */
   resynced = 0
-  /**
-   * Round 139: on its own timeline too (after align), the clock follows an encoder that takes the pictures later than their place:
-   * the timeline moves later (`shift`, ms, in steps of 0.2 s) instead of the connection staying full. Off by default: LeurCast
-   * switches it on only while the drawing runs for the feed for OBS and vMix alone.
-   *
-   * The user's log (OBS reading the feed, an audio device mixed in): ffmpeg takes the pictures in step with its sound, and that
-   * sound reached it about 1.7 s after its place on the timeline. The connection and ffmpeg's queue hold 1.3 s of pictures, so the
-   * connection was full whenever a frame was due; every frame went out when ffmpeg made room, in bursts, at uneven times, and two
-   * frames sent with no new picture between them repeat it: from then on 120 to 140 of every 150 frames repeated the one before
-   * (about 5 new pictures a second), seen in OBS as freezing and jumping. Reproduced here with the real clock and ffmpeg and the
-   * sound 1.7 s late (tests/round139). With the timeline moved, each picture is taken when the encoder can take it, so each one
-   * is new; the picture is then `shift` ms newer than its place, which pictureOffset reports, so the video's own sound follows it
-   * as before (round 133). The shift is not given back while the encoder runs: if the encoder later asks sooner, ffmpeg's own sound
-   * queue takes the difference (it waits for the picture), and a new encoder starts at 0.
-   */
-  forgive = false
-  /** Round 139: how much later (ms) than its place on the timeline the clock takes pictures (forgive). */
-  shift = 0
-  /** Round 139: times the connection was full when a frame was due, in the current window (forgive). */
-  private winSkipped = 0
-  private static readonly SHIFT_STEP_SEC = 0.2
-  private static readonly SHIFT_MAX_MS = 3000
   /** The longest the clock was late (a tick that came late or an encoder that could not take the frames), in ms. */
   maxLateMs = 0
   private readonly period: number
@@ -675,7 +653,7 @@ export class FrameClock implements Pacer {
   get running(): boolean { return this.timer !== null }
   start(): void {
     if (this.timer) return
-    this.t0 = this.now(); this.count = 0; this.flowing = false; this.aligned = false; this.shift = 0; this.winStart = this.t0; this.winMin = Infinity; this.winSent = this.sent; this.winSkipped = this.skipped
+    this.t0 = this.now(); this.count = 0; this.flowing = false; this.aligned = false; this.winStart = this.t0; this.winMin = Infinity; this.winSent = this.sent
     this.timer = this.schedule(() => this.tick(), Math.max(4, Math.round(this.period / 3)))
     this.tick()
   }
@@ -684,7 +662,7 @@ export class FrameClock implements Pacer {
     if (!this.timer) return
     const t = this.now()
     if (!this.latest && this.aligned) return
-    if (!this.latest) { this.t0 = t; this.count = 0; this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; this.winSkipped = this.skipped; return } // the timeline starts with the first picture
+    if (!this.latest) { this.t0 = t; this.count = 0; this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; return } // the timeline starts with the first picture
     let owed = Math.floor((t - this.t0) / this.period) + 1 - this.count
     // Round 94: until the encoder reads past the frames waiting in the connection, its timeline has not started: nothing is owed.
     if (!this.aligned && !this.flowing && this.count >= this.prefill && owed > 1) { this.resync(owed - 1); owed = 1 }
@@ -694,17 +672,8 @@ export class FrameClock implements Pacer {
     this.winMin = Math.min(this.winMin, owed)
     if (t - this.winStart >= this.stuckMs) {
       const steady = this.sent - this.winSent >= 0.85 * ((t - this.winStart) / this.period)
-      const full = this.skipped - this.winSkipped >= 0.5 * ((t - this.winStart) / this.period)
-      if ((!this.aligned || this.forgive) && this.winMin >= this.stuckFrames && steady) {
-        if (this.aligned) this.shift += (this.winMin - 1) * this.period
-        this.resync(this.winMin - 1); owed -= this.winMin - 1
-      } else if (this.aligned && this.forgive && steady && full && this.shift < FrameClock.SHIFT_MAX_MS) {
-        // Round 139: full at most of the window's due times while the encoder took frames at the normal rate: it takes them later.
-        const k = Math.max(1, Math.round(FrameClock.SHIFT_STEP_SEC * this.fps))
-        this.shift += k * this.period
-        this.resync(k); owed -= k
-      }
-      this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; this.winSkipped = this.skipped
+      if (!this.aligned && this.winMin >= this.stuckFrames && steady) { this.resync(this.winMin - 1); owed -= this.winMin - 1 }
+      this.winStart = t; this.winMin = Infinity; this.winSent = this.sent
     }
     const cap = Math.max(2, Math.ceil(this.maxBehindSec * this.fps))
     if (owed > cap) { const give = owed - cap; this.lost += give; this.count += give; owed = cap }
@@ -715,8 +684,7 @@ export class FrameClock implements Pacer {
       const e = h && h.id > this.lastSentId && (h.at === undefined || t - h.at <= (this.keepAgeMs || 2 * this.period)) ? h : this.latest
       if (!this.write(this.bytes(e))) { this.skipped++; return }
       // Round 133: how much later than its place on the timeline this frame went to the encoder (see pictureOffset).
-      // Round 139: a shift (forgive) is part of it: the picture is that much newer than its place.
-      if (this.aligned && this.offsets.length < 600) this.offsets.push(t - (this.t0 - this.shift + this.count * this.period))
+      if (this.aligned && this.offsets.length < 600) this.offsets.push(t - (this.t0 + this.count * this.period))
       if (e.id === this.lastSentId) this.repeats++
       if (h) { if (e === h) this.kept++; this.held = null }
       this.lastSentId = e.id
@@ -731,9 +699,7 @@ export class FrameClock implements Pacer {
    */
   align(origin: number): void {
     this.aligned = true
-    // Round 139: lining up again (LeurCast does it whenever the sound's wait moves) keeps a shift given up before, or the backlog
-    // the encoder never asks for would come straight back.
-    this.t0 = origin + this.shift
+    this.t0 = origin
   }
   private offsets: number[] = []
   /**

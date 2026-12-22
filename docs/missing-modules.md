@@ -129,10 +129,17 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 140**
+189. ~~Camera stays on the audience screen with the bar saying Slides.~~ The bar showed only the stream's layout; a projector camera set elsewhere stayed on unseen. It now shows both outputs, marks the hidden camera with a Camera off button, and each layout change is logged.
+190. ~~OBS gets the audience display?~~ Checked: the feed is the stream page drawn by its own process and follows only the stream's camera setting (real app, fake camera, 6 cases).
+191. ~~Camera missing in OBS.~~ The camera was held by OBS's own Video Capture Device ("Device in use"); LeurCast now tells the operator what to do. OBS's Media source on top of the list also covers sources below it.
+192. ~~Round 139's frame clock steps.~~ Taken out: in the field they left the picture up to 2.8 s off its sound; here, after encoder hold-ups, lip sync stayed within −74…+140 ms without them (−489…+433 ms with them).
+193. Open: the user's projector camera setting: the log has no camera lines before this round, so where it came from is not known. The new log lines will show it.
+
 **Round 139**
-185. ~~OBS feed freezing and jumping.~~ With the encoder's sound late (an audio device), the feed sent 110-140 repeated frames of every 150. While the feed runs alone, the frame clock moves its timeline later in 0.2 s steps (`FrameClock.forgive`, 'G' message) instead; 0 repeats measured with the sound 2 s late (76-82% before). The stream to destinations is unchanged.
+185. ~~OBS feed freezing and jumping.~~ (Taken back out in Round 140, item 192.) With the encoder's sound late (an audio device), the feed sent 110-140 repeated frames of every 150. While the feed runs alone, the frame clock moves its timeline later in 0.2 s steps (`FrameClock.forgive`, 'G' message) instead; 0 repeats measured with the sound 2 s late (76-82% before). The stream to destinations is unchanged.
 186. ~~Lip sync check competing with the audience screen.~~ While the feed runs alone its decoders run at the lowest priority, and two failed checks in a row wait 60 s.
-187. Open: memory. 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
+187. Open: memory (Round 140: the camera adds to it per output; see README). 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
 188. Open: the audience window itself was not changed; whether it stutters with the feed off on the same PC is not known.
 
 **Round 138**

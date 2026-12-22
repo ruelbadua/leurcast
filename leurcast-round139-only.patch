@@ -1,0 +1,551 @@
+From 4599993c649c828b932bda8b9af3cb8010a64c67 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Tue, 22 Dec 2026 06:42:05 +0000
+Subject: [PATCH] Round 139: OBS feed freezing and jumping, lip check gives way
+ to the audience screen
+
+The feed for OBS and vMix sent 110-140 repeated frames of every 150
+when the encoder's sound reached it late (an audio device mixed in):
+ffmpeg takes the pictures in step with its sound, the connection was
+full at every due time, and frames went out in bursts as copies.
+
+- FrameClock.forgive: while the drawing serves the feed alone, the
+  clock's timeline moves later in 0.2 s steps (up to 3 s) when the
+  connection was full at most due times while the encoder kept its
+  rate, and a stuck backlog is given up the same way. The shift is
+  kept across align and reported in the picture offset, so the video's
+  own sound follows. Told to the drawing process with a 'G' message;
+  off while LeurCast's own stream runs (its rule is unchanged).
+- Measured with the real clock and ffmpeg, sound 2 s late: 0 repeated
+  frames (76-82% before).
+- Lip sync check: on the feed alone its four decoders run at the
+  lowest priority, and two failed checks in a row wait 60 s.
+- README Round 139, What's new, missing-modules 185-188.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                    |  12 +++
+ docs/missing-modules.md      |   6 ++
+ src/main/captureHelper.ts    |   2 +
+ src/main/captureProcess.ts   |   1 +
+ src/main/lipProbe.ts         |  25 +++--
+ src/main/streamController.ts |  33 ++++++-
+ src/shared/appInfo.ts        |   7 ++
+ src/shared/stream.ts         |  46 +++++++--
+ tests/round139.test.ts       | 185 +++++++++++++++++++++++++++++++++++
+ 9 files changed, 303 insertions(+), 14 deletions(-)
+ create mode 100644 tests/round139.test.ts
+
+diff --git a/README.md b/README.md
+index bb0b942..b64ae5e 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,18 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 139: OBS feed freezing and jumping, and the audience screen on the same PC
++
++Reported after a stream through OBS (LeurCast's own stream was off; the feed carried an audio device mixed with LeurCast's sound): the picture in OBS froze and jumped, the audience display stuttered, and LeurCast used about 2.3 GB (40% of the memory). LeurCast's own stream to YouTube and other destinations is not changed by this round: everything new is switched on only while the drawing runs for the feed alone.
++
++- **What the log showed.** From 05:38 on, the "Stream drawing" lines said `repeats 110-140` of every ~150 frames sent and `waits 150-310`: about five new pictures a second reached OBS; the rest were copies of the one before. ffmpeg takes the pictures in step with its sound, and with the audio device the sound reached it about 1.7 s after its place on the timeline (the speed fell to 0.992x at 05:38 and stayed there). The connection and ffmpeg's queue hold about 1.3 s of pictures, so the connection was full whenever a frame was due; frames went out in bursts when ffmpeg made room, and two of them with no new picture between them repeat it.
++- **Reproduced here** with the real frame clock and ffmpeg and the sound 2 s late: 76-82% of the encoded frames repeated (0% with the sound 0.2 s late).
++- **The fix (`FrameClock.forgive`).** While the feed runs alone, when the connection was full at most due times of a 1 s window while the encoder took frames at the normal rate, the clock's timeline moves 0.2 s later (up to 3 s); a stuck backlog (Round 94's rule) is given up the same way. Each picture is then taken when the encoder can take it, so each one is new. The picture is then that much newer than its place; the picture offset reports it, so the video's own sound follows it (Round 133). Lining up again (81 times in the log) keeps the shift. Measured: 0 repeated frames with the sound 2 s late (up to 6% with the whole test suite running beside it); in the real app, an encoder held up 2 s recovered with one step and no repeats after it (84 repeats over the run, 126 before). LeurCast tells the drawing process with a new one-byte message ('G') when the feed starts alone, and again when its own stream starts (off) or stops (on).
++- **The lip sync check on the feed.** Every 12-20 s while a video plays, the check decodes 8 s of the program and the file with four ffmpeg processes at once: 6.7 s of CPU in 2.4 s for a 1080p video, measured here. In the log, two of four checks could not measure (other sound mixed in). While the feed runs alone, its decoders now run at the lowest priority, and after two failed checks in a row the next waits 60 s.
++- **Memory.** Measured here over 6 minutes with the feed read like OBS reads it and a video playing on the audience screen: LeurCast's processes together used 1.6-1.8 GB with no rise (0.8 GB without the feed): the drawing process with its own copy of the page, the encoder and the main process. 2.3 GB on a PC with a camera, the QSV encoder and an audio device is in line with that; one reading cannot tell a leak. Task Manager's Details tab, sorted by memory, would show which process grows if it does.
++- **Audience display stutter.** No change to the audience window. With OBS, LeurCast's drawing, two encoders and the camera on one integrated GPU, the audience screen shares the machine; the fix above takes the repeated work out of the feed, and the lip check no longer competes at normal priority.
++- *Not verified here:* Windows, QSV, OBS itself, and an audio device (all runs here are Linux with libx264 and an ffmpeg reader standing in for OBS).
++
+ ## Round 138: offline recording of the program, audience page, SRT, and feed frame drops
+ 
+ Asked for after Round 137: "small issue with the video and audio synchronization and some frame drops", an offline recording while OBS is used (LeurCast did not record then), the audience page, and SRT.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 5258fcc..f9cb132 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 139**
++185. ~~OBS feed freezing and jumping.~~ With the encoder's sound late (an audio device), the feed sent 110-140 repeated frames of every 150. While the feed runs alone, the frame clock moves its timeline later in 0.2 s steps (`FrameClock.forgive`, 'G' message) instead; 0 repeats measured with the sound 2 s late (76-82% before). The stream to destinations is unchanged.
++186. ~~Lip sync check competing with the audience screen.~~ While the feed runs alone its decoders run at the lowest priority, and two failed checks in a row wait 60 s.
++187. Open: memory. 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
++188. Open: the audience window itself was not changed; whether it stutters with the feed off on the same PC is not known.
++
+ **Round 138**
+ 179. ~~Offline recording while OBS is used.~~ Start recording saves the encoded program (copy into `.mkv`, no second drawing or encoder); a stopped program finishes the file and recording goes on in a new file. "Its own size and quality" keeps the old recording.
+ 180. ~~Frame drops on the feed.~~ The behind limit follows the program's rate (4 s, at least 2 MB; resume under 1 s, at least 256 KB); each reader's dropped frames are logged with its address. OBS advice: Network Buffering 2 MB or more.
+diff --git a/src/main/captureHelper.ts b/src/main/captureHelper.ts
+index d9c9b30..dc0cafb 100644
+--- a/src/main/captureHelper.ts
++++ b/src/main/captureHelper.ts
+@@ -126,6 +126,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
+       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
+       else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
+       else if (type === 'r') capture?.refresh?.()
++      // Round 139: see FrameClock.forgive (LeurCast switches it on while the drawing is for the OBS/vMix feed alone).
++      else if (type === 'G' && body.length === 1) pacer.forgive = body[0] === 1
+       // Round 132: the clock the stream page's video picture follows (the video's sound is made by it in LeurCast).
+       else if (type === 'K') { let c = null; try { c = cleanClock(JSON.parse(body.toString('utf8'))) } catch { c = null } capture?.videoClock?.(c) }
+       else if (type === 'W') { let c = null; try { c = parseWebControl(JSON.parse(body.toString('utf8'))) } catch { c = null } if (c) capture?.web?.(c) }
+diff --git a/src/main/captureProcess.ts b/src/main/captureProcess.ts
+index 8020647..fd1a67a 100644
+--- a/src/main/captureProcess.ts
++++ b/src/main/captureProcess.ts
+@@ -77,6 +77,7 @@ export function startCaptureProcess(url: string, width: number, height: number,
+   return {
+     stop,
+     refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
++    forgive: (on) => { if (ctl && !ctl.destroyed) ctl.write(message('G', Buffer.from([on ? 1 : 0]))) },
+     web: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('W', Buffer.from(JSON.stringify(c), 'utf8'))) },
+     videoClock: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('K', Buffer.from(JSON.stringify(c), 'utf8'))) },
+     timeline: (originMs: number) => {
+diff --git a/src/main/lipProbe.ts b/src/main/lipProbe.ts
+index a3a0761..47108a5 100644
+--- a/src/main/lipProbe.ts
++++ b/src/main/lipProbe.ts
+@@ -4,6 +4,7 @@
+  * video file is decoded the same way around the moment that was playing. Runs at low cost: about 8 s of stream every 20-70 s.
+  */
+ import { spawn, type ChildProcess } from 'node:child_process'
++import { constants as osConstants, setPriority } from 'node:os'
+ import { PROBE_H, PROBE_W, SYNC_RATE, measureLead, showinfoTimes } from '@shared/lipProbe'
+ 
+ export type ProbeSpawn = (cmd: string, args: string[]) => ChildProcess
+@@ -11,10 +12,22 @@ const defaultSpawn: ProbeSpawn = (c, a) => spawn(c, a, { windowsHide: true, stdi
+ 
+ const MAX_BYTES = 8 * 1024 * 1024
+ 
+-function run(spawnIt: ProbeSpawn, ffmpeg: string, args: string[], input: Buffer | null, timeoutMs = 20_000): Promise<{ out: Buffer; err: string }> {
++/**
++ * Round 139: the lowest CPU priority for the check's decoders while the drawing is for the OBS/vMix feed alone (the user's log: each
++ * check, 4 decoders at once, was followed within 2 s by a hold-up of the program, and the audience screen stuttered on the same PC
++ * with OBS). They then only use what the audience screen, the drawing and the encoders leave. Measured here: decoding the 15 s a
++ * check reads of a 1080p video takes 6.7 s of CPU in 2.4 s.
++ */
++export const lowPriority = (pid: number | undefined, set: (pid: number, p: number) => void = setPriority): boolean => {
++  if (!pid) return false
++  try { set(pid, osConstants.priority.PRIORITY_LOW); return true } catch { return false }
++}
++
++function run(spawnIt: ProbeSpawn, ffmpeg: string, args: string[], input: Buffer | null, timeoutMs = 20_000, low = false): Promise<{ out: Buffer; err: string }> {
+   return new Promise((resolve, reject) => {
+     let c: ChildProcess
+     try { c = spawnIt(ffmpeg, args) } catch (e) { reject(e); return }
++    if (low) lowPriority(c.pid)
+     const out: Buffer[] = []
+     let err = ''
+     const t = setTimeout(() => { try { c.kill() } catch { /* gone */ } reject(new Error('ffmpeg took too long')) }, timeoutMs)
+@@ -54,7 +67,7 @@ export class LipProbe {
+   cancel(): void { this.collecting = false; this.chunks = []; this.bytes = 0 }
+ 
+   /** Decodes what was kept and the file from `fromSec` to `toSec`; the picture's lead over the sound, or why it could not be told. */
+-  async measure(file: string, fromSec: number, toSec: number): Promise<{ lead: number; pictures: number; soundScore: number } | { fail: string }> {
++  async measure(file: string, fromSec: number, toSec: number, low = false): Promise<{ lead: number; pictures: number; soundScore: number } | { fail: string }> {
+     this.collecting = false
+     const ts = Buffer.concat(this.chunks)
+     this.chunks = []; this.bytes = 0
+@@ -65,11 +78,11 @@ export class LipProbe {
+       const tsIn = [...head.filter((a) => a !== '-nostdin'), '-copyts', '-f', 'mpegts', '-i', 'pipe:0']
+       const fileIn = [...head, '-copyts', '-ss', fromSec.toFixed(3), '-t', (toSec - fromSec).toFixed(3), '-i', file]
+       const [ov, oa, rv, ra] = await Promise.all([
+-        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:v:0', ...PIC], ts),
+-        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:a:0', ...SND], ts),
+-        run(this.spawnIt, this.ffmpeg, [...fileIn, '-map', '0:v:0', '-threads', '2', ...PIC], null),
++        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:v:0', ...PIC], ts, undefined, low),
++        run(this.spawnIt, this.ffmpeg, [...tsIn, '-map', '0:a:0', ...SND], ts, undefined, low),
++        run(this.spawnIt, this.ffmpeg, [...fileIn, '-map', '0:v:0', '-threads', '2', ...PIC], null, undefined, low),
+         // The file's sound from its start (8 kHz decodes fast): a seek into AAC sound can be off by a frame or two (42 ms measured).
+-        run(this.spawnIt, this.ffmpeg, [...head, '-copyts', '-t', toSec.toFixed(3), '-i', file, '-map', '0:a:0', ...SND], null)
++        run(this.spawnIt, this.ffmpeg, [...head, '-copyts', '-t', toSec.toFixed(3), '-i', file, '-map', '0:a:0', ...SND], null, undefined, low)
+       ])
+       const outPts = showinfoTimes(ov.err), refPts = showinfoTimes(rv.err)
+       const oaT = showinfoTimes(oa.err), raT = showinfoTimes(ra.err)
+diff --git a/src/main/streamController.ts b/src/main/streamController.ts
+index 6026628..4d933ce 100644
+--- a/src/main/streamController.ts
++++ b/src/main/streamController.ts
+@@ -31,6 +31,11 @@ export interface CaptureHandle {
+    * that waits for the encoder (ffmpeg 7+ reads the picture in step with the sound) no longer falls behind the sound.
+    */
+   timeline?(originMs: number): void
++  /**
++   * Round 139: whether the drawing process may give up a backlog of pictures the encoder never asks for (FrameClock.forgive). On
++   * only while the drawing is for the feed for OBS and vMix alone; the stream to YouTube and other destinations keeps its own rule.
++   */
++  forgive?(on: boolean): void
+   /** Round 97: a control of the live web page (next slide, scroll…) for the stream's own copy of it. */
+   web?(c: WebControlCommand): void
+   /** Round 132: the clock the stream page's video picture follows (the same one the video's sound is made by), or null. */
+@@ -470,6 +475,7 @@ export class StreamController {
+         if (pcm.length) pcm = this.addVideoSound(pcm)
+         if (pcm.length && sock.writableLength < 2_000_000) sock.write(pcm)
+         this.shareTimeline()
++        this.tellForgive()
+         this.tellClockNow()
+         this.lipTick()
+       }, 20)
+@@ -702,6 +708,8 @@ export class StreamController {
+   private probeClock: VideoClock | null = null
+   private lipSteady = 0
+   private lipFailLoggedAt = 0
++  /** Round 139: checks in a row that could not measure. */
++  private lipFails = 0
+   private lipTick(): void {
+     const t = this.now(), c = this.vclock
+     const can = this.videoSoundHere && !!c && c.on && !!this.track && !!this.ffmpeg && this.running && !!this.d.videoFile
+@@ -716,18 +724,24 @@ export class StreamController {
+       const file = this.d.videoFile!(c.id)
+       if (!file || to - from < 6 || to - from > 30) { p.cancel(); return } // a loop that wrapped meanwhile: try again later
+       this.probeAt = t
+-      void p.measure(file, from, to).then((r) => this.onLip(r, c))
++      // Round 139: for the OBS/vMix feed alone, the check's decoders run at the lowest priority (see lowPriority).
++      void p.measure(file, from, to, this.feedOn && !isActive(this.status)).then((r) => this.onLip(r, c))
+       return
+     }
+-    if (t - c.w < 8000 || t - this.probeAt < (this.lipSteady >= 2 ? 60_000 : 12_000)) return
++    // Round 139: for the OBS/vMix feed alone, after two checks in a row that could not measure (the user's log: the sound "too quiet,
++    // or too much other sound mixed in"), the next waits 60 s, as after two in step, instead of 12 s.
++    const feedOnly = this.feedOn && !isActive(this.status)
++    if (t - c.w < 8000 || t - this.probeAt < (this.lipSteady >= 2 || (feedOnly && this.lipFails >= 2) ? 60_000 : 12_000)) return
+     this.probeClock = c; this.probeStart = t; p.start()
+   }
+   private onLip(r: { lead: number; pictures: number; soundScore: number } | { fail: string }, c: VideoClock): void {
+     if ('fail' in r) {
++      this.lipFails++
+       const t = this.now()
+       if (t - this.lipFailLoggedAt > 120_000) { this.lipFailLoggedAt = t; this.d.log?.('info', `Stream lip sync check: ${r.fail}`) }
+       return
+     }
++    this.lipFails = 0
+     if (this.vclock !== c) return
+     const ms = Math.round(r.lead * 1000)
+     this.lipSteady = Math.abs(ms) < 40 ? this.lipSteady + 1 : 0
+@@ -735,6 +749,21 @@ export class StreamController {
+     this.d.log?.('info', `Stream lip sync measured on the stream itself: the picture was ${Math.abs(ms)} ms ${ms >= 0 ? 'ahead of' : 'behind'} its sound (${r.pictures} pictures matched with the video file, sound match ${r.soundScore.toFixed(2)})${ch ? `; the video's sound was moved ${ch > 0 ? 'earlier' : 'later'} by ${Math.abs(ch)} ms to match (now ${Math.round(this.lip.ms)} ms)` : this.lip.ms ? ` (the video's sound is moved by ${Math.round(this.lip.ms)} ms)` : ''}`)
+   }
+ 
++  /**
++   * Round 139: the drawing process gives up a backlog the encoder never asks for (FrameClock.forgive) only while the feed for OBS and
++   * vMix runs alone. Told when that changes (the stream starting or stopping while the feed runs) and to every new drawing process.
++   */
++  private forgiveTold: { cap: CaptureHandle; on: boolean } | null = null
++  private tellForgive(): void {
++    const cap = this.capture
++    if (!cap?.forgive) return
++    const on = this.feedOn && !isActive(this.status)
++    if (this.forgiveTold?.cap === cap && this.forgiveTold.on === on) return
++    this.forgiveTold = { cap, on }
++    cap.forgive(on)
++    this.d.log?.('info', on ? 'Feed for OBS and vMix: the drawing gives up pictures the encoder is too late to take, instead of repeating pictures' : 'Stream: the drawing keeps every picture the encoder owes (the stream\'s own rule)')
++  }
++
+   /** The clock is told again every 2 s, so a stream page that (re)loaded meanwhile has it too. */
+   private tellClockNow(): void {
+     const t = this.now()
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index f8e312c..81c1c0e 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Smoother feed for OBS and vMix',
++    items: [
++      'The feed for OBS and vMix no longer freezes and jumps when its sound reaches the encoder late (as with an audio device mixed in): instead of sending copies of the same picture, LeurCast moves the picture later and sends every new one. LeurCast’s own stream keeps its rule.',
++      'The lip sync check uses the lowest CPU priority while the feed runs alone, and waits longer after checks that could not measure, so the audience screen has more of the computer.'
++    ]
++  },
+   {
+     title: 'Offline recording of the program, audience page and SRT',
+     items: [
+diff --git a/src/shared/stream.ts b/src/shared/stream.ts
+index 4bb5169..28c6ee3 100644
+--- a/src/shared/stream.ts
++++ b/src/shared/stream.ts
+@@ -598,6 +598,28 @@ export class FrameClock implements Pacer {
+    * every batch the encoder took with copies of one picture (user log: 121 of 150 frames repeated, 2.2 s behind).
+    */
+   resynced = 0
++  /**
++   * Round 139: on its own timeline too (after align), the clock follows an encoder that takes the pictures later than their place:
++   * the timeline moves later (`shift`, ms, in steps of 0.2 s) instead of the connection staying full. Off by default: LeurCast
++   * switches it on only while the drawing runs for the feed for OBS and vMix alone.
++   *
++   * The user's log (OBS reading the feed, an audio device mixed in): ffmpeg takes the pictures in step with its sound, and that
++   * sound reached it about 1.7 s after its place on the timeline. The connection and ffmpeg's queue hold 1.3 s of pictures, so the
++   * connection was full whenever a frame was due; every frame went out when ffmpeg made room, in bursts, at uneven times, and two
++   * frames sent with no new picture between them repeat it: from then on 120 to 140 of every 150 frames repeated the one before
++   * (about 5 new pictures a second), seen in OBS as freezing and jumping. Reproduced here with the real clock and ffmpeg and the
++   * sound 1.7 s late (tests/round139). With the timeline moved, each picture is taken when the encoder can take it, so each one
++   * is new; the picture is then `shift` ms newer than its place, which pictureOffset reports, so the video's own sound follows it
++   * as before (round 133). The shift is not given back while the encoder runs: if the encoder later asks sooner, ffmpeg's own sound
++   * queue takes the difference (it waits for the picture), and a new encoder starts at 0.
++   */
++  forgive = false
++  /** Round 139: how much later (ms) than its place on the timeline the clock takes pictures (forgive). */
++  shift = 0
++  /** Round 139: times the connection was full when a frame was due, in the current window (forgive). */
++  private winSkipped = 0
++  private static readonly SHIFT_STEP_SEC = 0.2
++  private static readonly SHIFT_MAX_MS = 3000
+   /** The longest the clock was late (a tick that came late or an encoder that could not take the frames), in ms. */
+   maxLateMs = 0
+   private readonly period: number
+@@ -653,7 +675,7 @@ export class FrameClock implements Pacer {
+   get running(): boolean { return this.timer !== null }
+   start(): void {
+     if (this.timer) return
+-    this.t0 = this.now(); this.count = 0; this.flowing = false; this.aligned = false; this.winStart = this.t0; this.winMin = Infinity; this.winSent = this.sent
++    this.t0 = this.now(); this.count = 0; this.flowing = false; this.aligned = false; this.shift = 0; this.winStart = this.t0; this.winMin = Infinity; this.winSent = this.sent; this.winSkipped = this.skipped
+     this.timer = this.schedule(() => this.tick(), Math.max(4, Math.round(this.period / 3)))
+     this.tick()
+   }
+@@ -662,7 +684,7 @@ export class FrameClock implements Pacer {
+     if (!this.timer) return
+     const t = this.now()
+     if (!this.latest && this.aligned) return
+-    if (!this.latest) { this.t0 = t; this.count = 0; this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; return } // the timeline starts with the first picture
++    if (!this.latest) { this.t0 = t; this.count = 0; this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; this.winSkipped = this.skipped; return } // the timeline starts with the first picture
+     let owed = Math.floor((t - this.t0) / this.period) + 1 - this.count
+     // Round 94: until the encoder reads past the frames waiting in the connection, its timeline has not started: nothing is owed.
+     if (!this.aligned && !this.flowing && this.count >= this.prefill && owed > 1) { this.resync(owed - 1); owed = 1 }
+@@ -672,8 +694,17 @@ export class FrameClock implements Pacer {
+     this.winMin = Math.min(this.winMin, owed)
+     if (t - this.winStart >= this.stuckMs) {
+       const steady = this.sent - this.winSent >= 0.85 * ((t - this.winStart) / this.period)
+-      if (!this.aligned && this.winMin >= this.stuckFrames && steady) { this.resync(this.winMin - 1); owed -= this.winMin - 1 }
+-      this.winStart = t; this.winMin = Infinity; this.winSent = this.sent
++      const full = this.skipped - this.winSkipped >= 0.5 * ((t - this.winStart) / this.period)
++      if ((!this.aligned || this.forgive) && this.winMin >= this.stuckFrames && steady) {
++        if (this.aligned) this.shift += (this.winMin - 1) * this.period
++        this.resync(this.winMin - 1); owed -= this.winMin - 1
++      } else if (this.aligned && this.forgive && steady && full && this.shift < FrameClock.SHIFT_MAX_MS) {
++        // Round 139: full at most of the window's due times while the encoder took frames at the normal rate: it takes them later.
++        const k = Math.max(1, Math.round(FrameClock.SHIFT_STEP_SEC * this.fps))
++        this.shift += k * this.period
++        this.resync(k); owed -= k
++      }
++      this.winStart = t; this.winMin = Infinity; this.winSent = this.sent; this.winSkipped = this.skipped
+     }
+     const cap = Math.max(2, Math.ceil(this.maxBehindSec * this.fps))
+     if (owed > cap) { const give = owed - cap; this.lost += give; this.count += give; owed = cap }
+@@ -684,7 +715,8 @@ export class FrameClock implements Pacer {
+       const e = h && h.id > this.lastSentId && (h.at === undefined || t - h.at <= (this.keepAgeMs || 2 * this.period)) ? h : this.latest
+       if (!this.write(this.bytes(e))) { this.skipped++; return }
+       // Round 133: how much later than its place on the timeline this frame went to the encoder (see pictureOffset).
+-      if (this.aligned && this.offsets.length < 600) this.offsets.push(t - (this.t0 + this.count * this.period))
++      // Round 139: a shift (forgive) is part of it: the picture is that much newer than its place.
++      if (this.aligned && this.offsets.length < 600) this.offsets.push(t - (this.t0 - this.shift + this.count * this.period))
+       if (e.id === this.lastSentId) this.repeats++
+       if (h) { if (e === h) this.kept++; this.held = null }
+       this.lastSentId = e.id
+@@ -699,7 +731,9 @@ export class FrameClock implements Pacer {
+    */
+   align(origin: number): void {
+     this.aligned = true
+-    this.t0 = origin
++    // Round 139: lining up again (LeurCast does it whenever the sound's wait moves) keeps a shift given up before, or the backlog
++    // the encoder never asks for would come straight back.
++    this.t0 = origin + this.shift
+   }
+   private offsets: number[] = []
+   /**
+diff --git a/tests/round139.test.ts b/tests/round139.test.ts
+new file mode 100644
+index 0000000..cca291d
+--- /dev/null
++++ b/tests/round139.test.ts
+@@ -0,0 +1,185 @@
++import { describe, expect, it } from 'vitest'
++import { EventEmitter } from 'node:events'
++import { createServer, type Socket } from 'node:net'
++import { spawn, spawnSync } from 'node:child_process'
++import { readFileSync } from 'node:fs'
++import { FrameClock, buildEncoderArgs, DEFAULT_STREAM, type StreamSettings } from '../src/shared/stream'
++import { StreamController, type ChildLike, type StreamDeps } from '../src/main/streamController'
++import { lowPriority } from '../src/main/lipProbe'
++
++const HAS = spawnSync('ffmpeg', ['-version']).status === 0
++
++/** A clock on fake time whose encoder connection is "full" except when the test makes room, as ffmpeg taking the pictures late. */
++function lateEncoder(forgive: boolean) {
++  let t = 1000
++  const timers: (() => void)[] = []
++  let room = 0
++  const written: Uint8Array[] = []
++  const c = new FrameClock(30, (f) => { if (room <= 0) return false; room--; written.push(f); return true }, () => t,
++    (fn) => { timers.push(fn); return 1 as never }, () => {}, 5, 3, 3000, 6, () => room > 0)
++  c.forgive = forgive
++  c.start()
++  c.align(t)
++  let n = 0
++  // For `ms`: a new picture every frame; ticks every 11 ms; every 100 ms the encoder takes 3 frames, each only after its due time.
++  const run = (ms: number): void => {
++    const end = t + ms
++    let nextPaint = t, nextTake = t + 100
++    while (t < end) {
++      t += 11
++      if (t >= nextPaint) { c.push(new Uint8Array([n++ & 255])); nextPaint += 1000 / 30 }
++      if (t >= nextTake) { room += 3; nextTake += 100 }
++      c.tick()
++    }
++  }
++  return { c, run, written, get now() { return t } }
++}
++
++describe('Round 139: the feed for OBS no longer turns a late encoder into repeated pictures', () => {
++  it('off (the stream\'s own rule): a connection full at every due time stays full, and the clock keeps its timeline', () => {
++    const h = lateEncoder(false)
++    h.run(10_000)
++    expect(h.c.shift).toBe(0)
++    expect(h.c.resynced).toBe(0)
++    expect(h.c.skipped).toBeGreaterThan(300)
++  })
++
++  it('on: the timeline moves later in steps of 0.2 s, is kept when lined up again, and is counted in the picture offset', () => {
++    const h = lateEncoder(true)
++    h.run(3500)
++    expect(h.c.shift).toBeCloseTo(200, 0) // one step after a full window
++    const s = h.c.shift
++    h.c.pictureOffset()
++    h.c.align(h.now - 5000) // LeurCast lines the picture up with its sound again (81 times in the user's log)
++    h.c.tick()
++    expect(h.c.shift).toBe(s) // kept: the backlog does not come back
++    h.run(1000)
++    const off = h.c.pictureOffset()
++    expect(off).not.toBeNull()
++    expect(off!).toBeGreaterThanOrEqual(s - 1) // the picture is that much newer than its place, and the video's sound follows it
++    expect(h.c.resynced).toBeGreaterThan(0)
++  })
++
++  it('on, with an encoder that keeps up: nothing moves', () => {
++    let t = 0
++    const timers: (() => void)[] = []
++    const c = new FrameClock(30, () => true, () => t, (fn) => { timers.push(fn); return 1 as never }, () => {}, 5, 3, 3000, 6, () => true)
++    c.forgive = true
++    c.start(); c.align(0)
++    for (let i = 0; i < 1000; i++) { t += 11; if (i % 3 === 0) c.push(new Uint8Array([i & 255])); c.tick() }
++    expect(c.shift).toBe(0)
++    expect(c.skipped).toBe(0)
++  })
++
++  it.skipIf(!HAS)('with the real ffmpeg: the encoder\'s sound 2 s late (as in the user\'s log) no longer repeats pictures once the clock follows', async () => {
++    const run = async (forgive: boolean, LAG = 2000): Promise<{ repeatedLate: number; frames: number; shift: number }> => {
++      const W = 320, H = 180, FPS = 30, FB = W * H * 4, DEPTH = 24, SECS = 24
++      let vs: Socket | null = null, as: Socket | null = null
++      const clock = new FrameClock(FPS, (f) => { if (!vs || vs.writableLength >= FB * DEPTH) return false; vs.write(f); return true },
++        undefined, undefined, undefined, 5, DEPTH, undefined, undefined, () => !!vs && vs.writableLength < FB * DEPTH)
++      clock.keepOne = true
++      clock.forgive = forgive
++      const vsrv = createServer((s) => { vs = s; s.on('error', () => {}); clock.pause(); clock.start() })
++      const asrv = createServer((s) => { as = s; s.on('error', () => {}) })
++      await new Promise<void>((r) => vsrv.listen(0, '127.0.0.1', () => r()))
++      await new Promise<void>((r) => asrv.listen(0, '127.0.0.1', () => r()))
++      const cfg: StreamSettings = { ...DEFAULT_STREAM, width: W, height: H, fps: FPS, videoKbps: 500, audioDevice: '' }
++      const args = buildEncoderArgs(cfg, 'linux', { appAudioPort: (asrv.address() as { port: number }).port, videoInput: `tcp://127.0.0.1:${(vsrv.address() as { port: number }).port}`, encoder: 'libx264', meter: false })
++      args.splice(args.length - 1, 1, '-t', String(SECS), 'pipe:1')
++      const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'ignore'] })
++      const out: Buffer[] = []
++      ff.stdout.on('data', (b: Buffer) => out.push(b))
++      let n = 0
++      // each picture shows its number as 16 black or white bars, so no two pictures can encode alike
++      const bars = (k: number): Uint8Array => { const f = new Uint8Array(FB); for (let x = 0; x < W; x++) { const v = (k >> Math.floor(x / (W / 16))) & 1 ? 255 : 0; for (let y = 0; y < H; y++) { const o = (y * W + x) * 4; f[o] = f[o + 1] = f[o + 2] = v; f[o + 3] = 255 } } return f }
++      const paint = setInterval(() => { clock.push(bars(n++)) }, 1000 / FPS)
++      // the sound: real time, but its timeline starts LAG ms after the picture's, as a late audio device made the encoder's sound
++      let t0 = -1, sent = 0
++      const pump = setInterval(() => {
++        if (!as) return
++        const t = performance.now()
++        if (t0 < 0) { t0 = t; clock.align(t0) }
++        if (t - t0 < LAG) return
++        const due = Math.floor(((t - t0 - LAG) * 48000) / 1000) - sent
++        if (due > 0) { as.write(Buffer.alloc(due * 8)); sent += due }
++      }, 20)
++      await new Promise((r) => ff.on('exit', r))
++      clearInterval(paint); clearInterval(pump); clock.stop()
++      ;(vs as Socket | null)?.destroy(); (as as Socket | null)?.destroy(); vsrv.close(); asrv.close()
++      const md = spawnSync('ffmpeg', ['-v', 'error', '-f', 'mpegts', '-i', 'pipe:0', '-map', '0:v', '-f', 'framemd5', '-'], { input: Buffer.concat(out), maxBuffer: 1 << 26 })
++        .stdout.toString().split('\n').filter((l) => /^0,/.test(l)).map((l) => l.split(',').pop()!.trim())
++      const late = md.slice(-300) // the last 10 s
++      let rep = 0
++      for (let i = 1; i < late.length; i++) if (late[i] === late[i - 1]) rep++
++      return { repeatedLate: rep / Math.max(1, late.length - 1), frames: md.length, shift: clock.shift }
++    }
++    const base = process.env.R139_BASE ? await run(true, 200) : null
++    if (base) console.log('healthy (sound 0.2 s late):', base, 'off, 2 s late:', await run(false))
++    const on = await run(true)
++    console.log('real ffmpeg run, sound 2 s late, on:', on)
++    expect(on.frames).toBeGreaterThan(600)
++    expect(on.shift).toBeGreaterThan(0)
++    expect(on.repeatedLate).toBeLessThan(0.2) // 0 alone, up to 6% with the whole suite running beside it; 76-82% before (R139_BASE=1 prints it)
++  }, 90_000)
++})
++
++class FakeChild extends EventEmitter {
++  stderr = new EventEmitter()
++  stdout = new EventEmitter()
++  stdin = { write: () => true, end: () => {}, once: () => {}, on: () => {}, writableLength: 0 }
++  kill() { return true }
++}
++
++describe('Round 139: switched on only while the drawing is for the feed for OBS and vMix alone', () => {
++  it('the feed alone: on; LeurCast\'s own stream starting while the feed runs: off; a new drawing process is told again', () => {
++    const told: boolean[] = []
++    let captures = 0
++    const cfg: StreamSettings = { ...DEFAULT_STREAM, url: 'rtmp://live.example.com/app' }
++    const logs: string[] = []
++    const d: StreamDeps = {
++      settings: () => cfg, key: () => 'SECRET123', platform: 'win32', findFfmpeg: () => 'ffmpeg',
++      spawn: () => new FakeChild() as unknown as ChildLike,
++      startCapture: () => { captures++; return { stop() {}, forgive: (on: boolean) => { told.push(on) } } }, emit: () => {}, now: () => 10_000,
++      schedule: () => 1 as never, cancel: () => {},
++      log: (_l, m) => logs.push(m),
++      pacer: () => ({ push() {}, start() {}, stop() {}, pause() {}, running: true, sent: 0, skipped: 0 }) as never
++    }
++    const c = new StreamController(d)
++    const tell = () => (c as unknown as { tellForgive(): void }).tellForgive()
++    const leave = c.feedTap({ write: () => {} }, () => {}, 'the program at 127.0.0.1')
++    expect(typeof leave).toBe('function')
++    expect(captures).toBe(1)
++    tell(); tell()
++    expect(told).toEqual([true]) // once, not on every tick
++    expect(logs.some((l) => l.includes('gives up pictures the encoder is too late to take'))).toBe(true)
++    c.start()
++    tell()
++    expect(told).toEqual([true, false])
++    c.stop()
++    tell()
++    expect(told[told.length - 1]).toBe(true)
++  })
++})
++
++describe('Round 139: the lip sync check gives way on the OBS feed', () => {
++  it('its decoders get the lowest priority (a real process here)', async () => {
++    const calls: [number, number][] = []
++    expect(lowPriority(1234, (p, v) => { calls.push([p, v]) })).toBe(true)
++    expect(calls[0][0]).toBe(1234)
++    expect(lowPriority(undefined)).toBe(false)
++    if (process.platform === 'linux') {
++      const p = spawn('sleep', ['5'])
++      try {
++        expect(lowPriority(p.pid)).toBe(true)
++        const nice = Number(readFileSync(`/proc/${p.pid}/stat`, 'utf8').split(') ')[1].split(' ')[16])
++        expect(nice).toBe(19)
++      } finally { p.kill() }
++    }
++  })
++
++  it('the source: only for the feed alone (the stream keeps its checks as they were)', () => {
++    const src = readFileSync('src/main/streamController.ts', 'utf8')
++    expect(src).toContain('p.measure(file, from, to, this.feedOn && !isActive(this.status))')
++    expect(src).toMatch(/feedOnly && this\.lipFails >= 2\) \? 60_000 : 12_000/)
++  })
++})
+-- 
+2.43.0
+

@@ -51,7 +51,15 @@ export interface BrowserCountdown {
   fallback: string | null
   /** Round 146: a countdown with a design: drawn by the app's own countdown code in a frame on the page (see StreamCountdownDesign). */
   design?: StreamCountdownDesign
+  /**
+   * Round 147: the camera behind the countdown (its plain look). The stream page opens it with its own camera code (found by name, as
+   * the stream's camera scene is) and draws the countdown over it; until it plays, and on pages that never open a camera (OBS's
+   * audience page, phones), the countdown's background colour shows.
+   */
+  camera?: StreamCountdownCamera
 }
+
+export interface StreamCountdownCamera { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean }
 
 /**
  * Round 146: what the stream page's countdown frame (/stream-countdown, the app's own CountdownView built for the web server) needs
@@ -73,6 +81,8 @@ export interface CountdownDesignOptions {
   designs?: readonly CustomCountdownDesign[]
   /** Whether the web server can serve the countdown frame (false in a development run without a build). */
   frame?: boolean
+  /** Round 147: the camera settings, for the size and rate a camera behind the countdown is opened at (as the projector does). */
+  camera?: { width: number; height: number; fps: number } | null
 }
 
 /** The countdown's design for the frame, or null for the plain look (no design, a deleted one, or no frame to draw it). */
@@ -84,7 +94,7 @@ export function streamCountdownDesign(cd: CountdownScreen, overlay: OverlayState
   const want = new Set<string>()
   if (custom?.background.kind === 'motion' && custom.background.motion && USER_ID.test(custom.background.motion)) want.add(custom.background.motion)
   return {
-    // The camera behind a countdown is drawn on the projector only (the stream has its own camera scene).
+    // A design draws its own background; the camera behind a countdown belongs to the plain look (as on the projector).
     cd: { ...cd, bgCamera: null },
     custom,
     motionDesigns: (motionDesigns ?? []).filter((d) => want.has(d.id)),
@@ -97,11 +107,20 @@ export function streamCountdownDesign(cd: CountdownScreen, overlay: OverlayState
 /** Whether the audience screen shows the countdown now (the stream follows it while it follows the audience). */
 export const countdownOnAudience = (overlay: OverlayState, cd: CountdownScreen): boolean => overlay.props.includes(COUNTDOWN_PROP) && cd.showOn !== 'stage'
 
+/**
+ * Why the stream shows something else than the projector, or null. Round 147: the camera behind the countdown is drawn on the stream
+ * too, so it no longer needs a word here (a design, on the projector as on the stream, draws its own background instead).
+ */
 export function countdownFallback(cd: CountdownScreen, designDrawn = false): string | null {
-  if (cd.design && designDrawn) return cd.bgCamera ? 'The camera behind the countdown shows on the projector only.' : null
-  if (cd.design) return 'The countdown\'s design is drawn on the projector only; the stream shows the countdown in its plain look, with its colours and words.'
-  if (cd.bgCamera) return 'The camera behind the countdown shows on the projector only; the stream shows the countdown on its background colour.'
+  if (cd.design && !designDrawn) return 'The countdown\'s design is drawn on the projector only; the stream shows the countdown in its plain look, with its colours and words.'
   return null
+}
+
+/** Round 147: the camera behind the countdown as the stream page opens it (only for the plain look; a design has its own background). */
+export function streamCountdownCamera(cd: CountdownScreen, size?: { width: number; height: number; fps: number } | null): StreamCountdownCamera | null {
+  const c = cd.bgCamera
+  if (!c || cd.design) return null
+  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: size?.width ?? 1280, height: size?.height ?? 720, fps: size?.fps ?? 30, mirror: !!c.mirror }
 }
 
 export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now: number, motionDesigns?: MotionDesign[], clockText?: string, opts: CountdownDesignOptions = {}): BrowserCountdown {
@@ -112,6 +131,7 @@ export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now
   const motion = !cd.bgCamera && cd.bgMotion && isMotionId(cd.bgMotion) ? cd.bgMotion : null
   const md = motion ? streamDesignFor(motion, motionDesigns) : null
   const asset = !cd.bgCamera && !motion && cd.bgAssetId !== null ? cd.bgAssetId : null
+  const camera = design ? null : streamCountdownCamera(cd, opts.camera)
   return {
     mode: cd.mode,
     ms: Math.round(v.ms),
@@ -136,8 +156,9 @@ export function browserCountdown(cd: CountdownScreen, overlay: OverlayState, now
     assetKind: asset === null ? null : cd.bgKind ?? null,
     motion,
     ...(md ? { motionDesign: md } : {}),
-    dim: motion || asset !== null ? cd.bgDim : 0,
+    dim: motion || asset !== null || camera ? cd.bgDim : 0,
     fallback: countdownFallback(cd, !!design),
+    ...(camera ? { camera } : {}),
     ...(design ? { design } : {})
   }
 }

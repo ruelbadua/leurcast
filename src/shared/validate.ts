@@ -25,7 +25,7 @@ import { isMotionId } from './motionLoops'
 import { countdownDesign, isDesignLook } from './countdownDesigns'
 import { isMotionDesign } from './motionDesigns'
 import { isStreamScenes } from './streamScenes'
-import { DEFAULT_STREAM_LAYOUT, isStreamLayout } from './streamLayout'
+import { DEFAULT_STREAM_LAYOUT, isSavedStreamLayouts, isStreamLayout } from './streamLayout'
 import { isTextMotion } from './textMotion'
 import { DEFAULT_REMOTE_DESIGN, isRemoteDesign } from './remoteDesign'
 import { validCues, validLooks, validMacros } from './macros'
@@ -204,6 +204,7 @@ export const DEFAULT_SETTINGS: Settings = {
   props: [],
   streamScenes: [],
   streamLayout: DEFAULT_STREAM_LAYOUT,
+  streamLayouts: [],
   bible: DEFAULT_BIBLE_SETTINGS,
   videoAutoplay: true,
   advanceAfterMedia: false,
@@ -326,6 +327,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'autoCountdown': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
     case 'streamScenes': return isStreamScenes(value) ? { ok: true } : bad('Invalid scenes.')
     case 'streamLayout': return isStreamLayout(value) ? { ok: true } : bad('Invalid stream layout.')
+    case 'streamLayouts': return isSavedStreamLayouts(value) ? { ok: true } : bad('Invalid saved stream layouts.')
     case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')
     case 'output2': return isOutput2Settings(value) ? { ok: true } : bad('Invalid second screen settings.')

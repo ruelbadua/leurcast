@@ -46,7 +46,7 @@ describe('Round 145: the countdown screen on the stream page', () => {
     expect(browserCountdown({ ...base, bgAssetId: 12, bgKind: 'video', bgDim: 40 }, overlay(), 0)).toMatchObject({ assetId: 12, assetKind: 'video', dim: 40 })
     expect(browserCountdown({ ...base, bgAssetId: 12, bgDim: 40, bgMotion: 'aurora' }, overlay(), 0)).toMatchObject({ motion: 'aurora', assetId: null })
     expect(countdownFallback({ ...base, design: 'neon' })).toMatch(/plain look/)
-    expect(countdownFallback({ ...base, bgCamera: { kind: 'camera' } as never })).toMatch(/camera/)
+    expect(countdownFallback({ ...base, bgCamera: { kind: 'camera' } as never })).toBeNull() // Round 147: the stream draws the camera too
     expect(browserCountdown({ ...base, bgCamera: { kind: 'camera' } as never, bgAssetId: 3 }, overlay(), 0).assetId).toBeNull()
     expect(browserCountdown({ ...base, fontFamily: 'Inter"<x>' }, overlay(), 0).font).toBe('Interx')
   })

@@ -139,6 +139,7 @@ export type RemoteCommand =
   | { type: 'streamContent'; op: StreamContentOp } // round 144: the stream's own content (Follow audience, black, its own video)
   | { type: 'streamSend'; slideId: string } // round 144: one slide of the current list on the stream only
   | { type: 'streamScene'; id: string } // round 145: play a saved pre-service scene on the stream
+  | { type: 'streamLayout'; id: string | null } // round 147: put a saved stream layout on the stream (null: the layout off)
 
 /** Round 144: what a phone, the Control API or Companion can do to the stream's own content. */
 export const STREAM_CONTENT_OPS = ['follow', 'black', 'play', 'pause', 'playPause', 'restart', 'loop', 'countdown', 'stopScene'] as const
@@ -180,6 +181,7 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
     case 'goto': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'goto', slideId: c.slideId } : null
     case 'streamContent': return oneOf(c.op, STREAM_CONTENT_OPS) ? { type: 'streamContent', op: c.op } : null
     case 'streamScene': return typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(c.id) ? { type: 'streamScene', id: c.id } : null
+    case 'streamLayout': return c.id === null || (typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(c.id)) ? { type: 'streamLayout', id: c.id as string | null } : null
     case 'streamSend': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'streamSend', slideId: c.slideId } : null
     case 'stream': case 'record': return oneOf(c.op, ['start', 'stop'] as const) ? { type: c.type, op: c.op } : null
     default: return null
@@ -226,6 +228,9 @@ export interface RemoteStreamContent {
   scene?: { id: string; name: string; step: number; steps: number; label: string } | null
   /** Round 145: the saved scenes, to start one. */
   scenes?: { id: string; name: string }[]
+  /** Round 147: the saved stream layouts, to switch between them, and the one on the stream now (null: none). */
+  layouts?: { id: string; name: string }[]
+  layout?: string | null
 }
 
 export interface RemoteStateInput {

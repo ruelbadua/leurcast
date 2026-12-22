@@ -61,6 +61,12 @@ export const ACTIONS = {
 		options: ['streamScene'],
 		path: (o) => (o.streamScene ? `stream-scene/${encodeURIComponent(String(o.streamScene))}` : null),
 	},
+	// LeurCast round 147: a saved stream layout on the stream (background, the program in a box, logo and words), or the layout off.
+	stream_layout: {
+		name: 'Use a stream layout',
+		options: ['streamLayout'],
+		path: (o) => `stream-layout/${o.streamLayout ? encodeURIComponent(String(o.streamLayout)) : 'off'}`,
+	},
 	// LeurCast 1.x (round 59): vMix and OBS, when LeurCast is linked to them (Phone, OBS and vMix in LeurCast).
 	vmix: { name: 'vMix', options: ['vmixOp'], path: (o) => `vmix/${o.vmixOp ?? 'overlay-toggle'}` },
 	obs: { name: 'OBS', options: ['obsOp'], path: (o) => `obs/${o.obsOp ?? 'source-toggle'}` },
@@ -124,6 +130,11 @@ export const FEEDBACKS = {
 		options: ['streamScene'],
 		test: (s, o) => !!s?.streamContent?.scene && (!o?.streamScene || s.streamContent.scene.id === o.streamScene),
 	},
+	stream_layout_on: {
+		name: 'A stream layout is on the stream',
+		options: ['streamLayout'],
+		test: (s, o) => (o?.streamLayout ? s?.streamContent?.layout === o.streamLayout : !!s?.streamContent?.layout),
+	},
 	vmix_connected: { name: 'vMix is connected', test: (s) => !!s?.vmix?.connected },
 	vmix_overlay: { name: 'vMix: LeurCast overlay is on', test: (s) => !!s?.vmix?.overlayOn },
 	vmix_program: { name: 'vMix: LeurCast is on program', test: (s) => !!s?.vmix?.onProgram },
@@ -161,6 +172,7 @@ export const VARIABLES = {
 	stream_video: "The stream's own video (name)",
 	stream_video_time: "The stream's own video: time (0:12 / 3:40)",
 	stream_scene: 'The pre-service scene on the stream, and where it is (Welcome 2/5)',
+	stream_layout: 'The stream layout in use (Off when none)',
 	vmix_program: 'vMix program input',
 	vmix_preview: 'vMix preview input',
 	obs_program: 'OBS program scene',
@@ -196,6 +208,7 @@ export function variableValues(s) {
 			? `${clock(s.streamContent.video.positionMs)} / ${s.streamContent.video.durationMs > 0 ? clock(s.streamContent.video.durationMs) : '?'}`
 			: '',
 		stream_scene: s?.streamContent?.scene ? one(`${s.streamContent.scene.name} ${s.streamContent.scene.step}/${s.streamContent.scene.steps}`) : '',
+		stream_layout: !s?.streamContent ? '' : one((s.streamContent.layouts ?? []).find((x) => x.id === s.streamContent.layout)?.name ?? 'Off'),
 		vmix_program: one(s?.vmix?.program),
 		vmix_preview: one(s?.vmix?.preview),
 		obs_program: one(s?.obs?.program),
@@ -229,6 +242,7 @@ export function choices(s) {
 		layout: of(s?.stageLayouts),
 		obsScene: (s?.obs?.scenes ?? []).map((n) => ({ id: n, label: n })),
 		streamScene: of(s?.streamContent?.scenes),
+		streamLayout: of(s?.streamContent?.layouts),
 	}
 }
 
@@ -236,7 +250,7 @@ export function choices(s) {
 export function listsKey(s) {
 	const c = choices(s)
 	// vMix and OBS buttons appear once LeurCast reports them
-	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, c.streamScene, !!s?.vmix, !!s?.obs, !!s?.streamContent])
+	return JSON.stringify([c.macro, c.timer, c.message, c.prop, c.layout, c.obsScene, c.streamScene, c.streamLayout, !!s?.vmix, !!s?.obs, !!s?.streamContent])
 }
 
 /** A valid host and port, and a 32-character key, or the reason the settings are not usable yet. */

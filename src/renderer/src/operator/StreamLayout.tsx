@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Trash2, Type, X } from 'lucide-react'
-import { DEFAULT_STREAM_LAYOUT, MAX_STREAM_LAYERS, newImageLayer, newTextLayer, programRect, PROGRAM_SIZE, type StreamBackground, type StreamLayer, type StreamLayout } from '@shared/streamLayout'
+import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Plus, Trash2, Type, X } from 'lucide-react'
+import { activeLayoutId, DEFAULT_STREAM_LAYOUT, layoutOf, MAX_SAVED_LAYOUTS, MAX_STREAM_LAYERS, migrateLayouts, newImageLayer, newTextLayer, programRect, PROGRAM_SIZE, type SavedStreamLayout, type StreamBackground, type StreamLayer, type StreamLayout } from '@shared/streamLayout'
+import { confirmAsk } from './confirm'
 import { MOTION_LOOPS } from '@shared/motionLoops'
 import { SVG_MOTIONS } from '@shared/motionDesigns'
 import type { MediaAsset } from '@shared/types'
@@ -24,11 +25,27 @@ type Sel = 'background' | 'program' | string
  * move it, its corner to size it. Saved with Save; it shows on the stream (and the feed for OBS and vMix, and the recording) only
  * while "Use this layout on the stream" is ticked. The audience screen never changes.
  */
+/** The saved layouts the editor starts from: the saved ones, else the Round 146 layout as "Layout 1", else a new one. */
+function startList(current: StreamLayout, saved: SavedStreamLayout[]): { list: SavedStreamLayout[]; onAir: string | null } {
+  if (saved.length) return { list: saved, onAir: activeLayoutId(current, saved) }
+  const m = migrateLayouts(current, [])
+  if (m) return { list: m.saved, onAir: current.enabled ? m.saved[0].id : null }
+  return { list: [{ id: 'layout-1', name: 'Layout 1', ...layoutOf(DEFAULT_STREAM_LAYOUT) }], onAir: null }
+}
+const newLayoutId = (): string => `layout-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+
 export function StreamLayoutDialog({ onClose }: { onClose: () => void }) {
-  const saved = useOperator((x) => x.settings.streamLayout) ?? DEFAULT_STREAM_LAYOUT
+  const current = useOperator((x) => x.settings.streamLayout) ?? DEFAULT_STREAM_LAYOUT
+  const savedList = useOperator((x) => x.settings.streamLayouts) ?? []
   const church = useOperator((x) => x.settings.churchName) ?? ''
   const saveSetting = useOperator((x) => x.saveSetting)
-  const [l, setL] = useState<StreamLayout>(saved)
+  // Round 147: several saved layouts. The editor works on a copy of the list and the one on the stream; Save writes both.
+  const [start] = useState(() => startList(current, savedList))
+  const [list, setList] = useState<SavedStreamLayout[]>(start.list)
+  const [onAir, setOnAir] = useState<string | null>(start.onAir)
+  const [curId, setCurId] = useState<string>(start.onAir ?? start.list[0].id)
+  const item = list.find((x) => x.id === curId) ?? list[0]
+  const l: StreamLayout = { enabled: onAir === item.id, ...layoutOf(item), id: item.id, name: item.name }
   const [sel, setSel] = useState<Sel>('program')
   const [dirty, setDirty] = useState(false)
   const [images, setImages] = useState<MediaAsset[]>([])
@@ -42,12 +59,37 @@ export function StreamLayoutDialog({ onClose }: { onClose: () => void }) {
     const k = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [onClose])
-  const change = (f: (x: StreamLayout) => StreamLayout): void => { setL(f); setDirty(true) }
+  const change = (f: (x: StreamLayout) => StreamLayout): void => {
+    const id = item.id
+    setList((ls) => ls.map((x) => { if (x.id !== id) return x; const n = f({ enabled: false, ...layoutOf(x), id: x.id, name: x.name }); return { id: x.id, name: x.name, ...layoutOf(n) } }))
+    setDirty(true)
+  }
+  const pick = (id: string): void => { setCurId(id); setSel('program') }
+  const rename = (name: string): void => { setList((ls) => ls.map((x) => (x.id === item.id ? { ...x, name } : x))); setDirty(true) }
+  const addLayout = (copy: boolean): void => {
+    if (list.length >= MAX_SAVED_LAYOUTS) return
+    const n: SavedStreamLayout = copy ? { ...structuredClone(item), id: newLayoutId(), name: `${item.name} copy`.slice(0, 60) } : { id: newLayoutId(), name: `Layout ${list.length + 1}`, ...layoutOf(DEFAULT_STREAM_LAYOUT) }
+    setList((ls) => [...ls, n]); setCurId(n.id); setSel('program'); setDirty(true)
+  }
+  const removeLayout = async (): Promise<void> => {
+    if (list.length <= 1) return
+    if (!(await confirmAsk(`Delete the stream layout "${item.name}"?${onAir === item.id ? ' It is on the stream now: the stream goes back to the full program when you save.' : ''}`, { title: 'Delete layout', ok: 'Delete', danger: true }))) return
+    const rest = list.filter((x) => x.id !== item.id)
+    if (onAir === item.id) setOnAir(null)
+    setList(rest); setCurId(rest[0].id); setSel('program'); setDirty(true)
+  }
   const setBg = (p: Partial<StreamBackground>): void => change((x) => ({ ...x, background: { ...x.background, ...p } }))
   const setLayer = (id: string, p: Partial<StreamLayer>): void => change((x) => ({ ...x, layers: x.layers.map((y) => (y.id === id ? ({ ...y, ...p } as StreamLayer) : y)) }))
   const layer = l.layers.find((y) => y.id === sel) ?? null
   const save = async (): Promise<void> => {
-    try { await saveSetting('streamLayout', l); setDirty(false); toast(l.enabled ? 'Stream layout saved. The stream shows it now.' : 'Stream layout saved (not used on the stream until you tick it).', 'ok') } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn') }
+    const clean = list.map((x) => ({ ...x, name: x.name.trim().slice(0, 60) || 'Layout' }))
+    const air = onAir ? clean.find((x) => x.id === onAir) ?? null : null
+    try {
+      await saveSetting('streamLayouts', clean)
+      await saveSetting('streamLayout', air ? { enabled: true, ...layoutOf(air), id: air.id, name: air.name } : { ...current, enabled: false })
+      setList(clean); setDirty(false)
+      toast(air ? `Stream layouts saved. The stream shows "${air.name}".` : 'Stream layouts saved. No layout is on the stream.', 'ok')
+    } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn') }
   }
   const addLayer = (kind: 'image' | 'text'): void => {
     const y = kind === 'text' ? newTextLayer(newId()) : newImageLayer(newId(), images[0]?.id ?? null)
@@ -92,10 +134,19 @@ export function StreamLayoutDialog({ onClose }: { onClose: () => void }) {
           <button className={small} aria-label="Close" onClick={onClose}><X size={14} aria-hidden /></button>
         </div>
         <p className="text-xs text-muted">How the stream looks (the stream, the feed for OBS and vMix and the recording): a background, the program (what the stream shows) in a box, and a logo or words over it. Drag a box to move it and its corner to size it. The audience screen never changes.</p>
-        <label className="flex items-center gap-2 text-xs font-semibold">
-          <input type="checkbox" checked={l.enabled} onChange={(e) => change((x) => ({ ...x, enabled: e.target.checked }))} data-layout-enabled />
-          Use this layout on the stream
-        </label>
+        <div className="flex flex-wrap items-center gap-1.5" data-layout-list>
+          <select className={`${field} min-w-0 max-w-[14rem]`} aria-label="Saved layouts" value={item.id} onChange={(e) => pick(e.target.value)} data-layout-select>
+            {list.map((x) => <option key={x.id} value={x.id}>{x.name}{onAir === x.id ? ' (on the stream)' : ''}</option>)}
+          </select>
+          <input className={`${field} w-44`} aria-label="Layout name" maxLength={60} value={item.name} onChange={(e) => rename(e.target.value)} data-layout-name />
+          <button className={small} disabled={list.length >= MAX_SAVED_LAYOUTS} onClick={() => addLayout(false)} data-layout-new><Plus size={14} aria-hidden /> New</button>
+          <button className={small} disabled={list.length >= MAX_SAVED_LAYOUTS} onClick={() => addLayout(true)} data-layout-copy><Copy size={14} aria-hidden /> Duplicate</button>
+          <button className={small} disabled={list.length <= 1} onClick={() => void removeLayout()} aria-label="Delete this layout" data-layout-delete><Trash2 size={14} aria-hidden /></button>
+          <label className="ml-auto flex items-center gap-2 text-xs font-semibold">
+            <input type="checkbox" checked={onAir === item.id} onChange={(e) => { setOnAir(e.target.checked ? item.id : null); setDirty(true) }} data-layout-enabled />
+            Use this layout on the stream
+          </label>
+        </div>
         <div className="flex min-h-0 flex-1 gap-3 overflow-y-auto">
           <div className="flex shrink-0 flex-col gap-2">
             <div ref={canvas} data-layout-canvas className="relative overflow-hidden rounded-md border border-line" style={{ width: CW, height: CH, background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.color }} onPointerDown={() => setSel('background')}>

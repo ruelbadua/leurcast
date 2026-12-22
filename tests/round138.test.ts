@@ -422,7 +422,9 @@ describe('Round 138: the audience page', () => {
   it('view=audience leaves the stream\'s camera layout out', () => {
     const src = readFileSync('src/main/web/pages.ts', 'utf8')
     expect(src).toContain("var AUDIENCE=q.get('view')==='audience';")
-    expect(src).toContain("var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;")
+    // Round 147: the countdown's camera comes first, and only on the stream page (cdCamOf uses streamPage(), which leaves the audience page out)
+    expect(src).toContain("var c=cdCam||((mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null);")
+    expect(src).toContain("var k=streamPage()&&o.countdown&&o.countdown.camera")
     const net = readFileSync('src/main/network.ts', 'utf8')
     expect(net).toContain('audienceUrls: n.outputEnabled && key ? urls(`/output?view=audience&key=${key}`) : [],')
   })

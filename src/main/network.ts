@@ -34,7 +34,7 @@ import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
 import { liveWebUrl, remoteWebOf, type WebControlCommand, type WebControlResult } from '@shared/webControl'
 import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from './webServer'
 import { browserCountdown, countdownOnAudience } from '@shared/streamCountdown'
-import { browserStreamLayout } from '@shared/streamLayout'
+import { activeLayoutId, browserStreamLayout, applySavedLayout } from '@shared/streamLayout'
 
 /**
  * IPv4 addresses that other devices on the same network can reach, best first (round 85: the Wi-Fi or Ethernet adapter the
@@ -201,7 +201,7 @@ export class NetworkManager {
     // Round 145: the countdown screen, for the audience screen (and so a stream following it) and for a stream showing its own.
     const ov = this.audienceOverlay(), cds = s.get('countdown')
     const onAudience = countdownOnAudience(ov, cds)
-    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false }) : null
+    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false, camera: s.get('camera') }) : null
     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
@@ -221,7 +221,7 @@ export class NetworkManager {
     const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
     const vmix = this.d.vmix?.state()
     const obs = this.d.obs?.state()
-    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: { ...remoteStreamContent(this.d.streamProgram.get(), Date.now()), scenes: (s.get('streamScenes') ?? []).map((x) => ({ id: x.id, name: x.name })) } } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
+    return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: { ...remoteStreamContent(this.d.streamProgram.get(), Date.now()), scenes: (s.get('streamScenes') ?? []).map((x) => ({ id: x.id, name: x.name })), layouts: (s.get('streamLayouts') ?? []).map((x) => ({ id: x.id, name: x.name })), layout: activeLayoutId(s.get('streamLayout'), s.get('streamLayouts') ?? []) } } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
   }
 
   /** Round 86: the web page on the audience screen (what the audience sees, so not the operator's rehearsal), for the phone. */
@@ -457,6 +457,14 @@ export class NetworkManager {
       case 'streamScene': {
         if (!this.d.streamProgram) throw new Error('The stream program is not available.')
         this.d.streamProgram.dispatch({ type: 'scene', id: cmd.id })
+        return
+      }
+      // Round 147: a saved stream layout on the stream, or the layout off (the same change as the stream bar's switch).
+      case 'streamLayout': {
+        const s = this.d.settings
+        const v = applySavedLayout(s.get('streamLayout'), s.get('streamLayouts') ?? [], cmd.id)
+        if (v instanceof Error) throw v
+        s.set('streamLayout', v)
         return
       }
       case 'sermon': return this.d.relay({ type: 'sermon', op: cmd.op })

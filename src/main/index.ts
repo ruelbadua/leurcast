@@ -674,6 +674,7 @@ app.whenReady().then(async () => {
     }
     if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() } // round 55: the stream mixer
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
+    if (key === 'streamLayout' || key === 'streamLayouts') network.pushOutput() // round 147: a layout switched from anywhere shows at once
   })
   void network.apply()
   handleRemotePreview({ churchName: () => settings.get('churchName'), design: () => settings.get('remoteDesign'), state: () => network.remoteState(), outline: () => network.outline() })

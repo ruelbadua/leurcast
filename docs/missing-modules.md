@@ -129,10 +129,15 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 147**
+216. ~~Several saved stream layouts~~ (item 214): named layouts, switched from the stream bar, the phone remote, the Control API and Companion 1.5.0. Checked on the feed.
+217. ~~The camera behind the countdown on the stream~~ (items 210 and 212): opened by the stream page with the stream camera's own code; checked on the feed with a test camera. **Open**: not tried with a real USB camera that only one program may open at a time (Windows); the stream then shows the countdown's colour.
+218. A layout cannot switch by itself (for example with a pre-service scene or at the end of the countdown). **Open.**
+
 **Round 146**
-212. ~~Countdown designs on the stream page~~ (item 210): built-in, premium, live and your own designs, drawn by the app's own countdown code in a frame. A camera behind the countdown is still not drawn on the stream. **Open** (the camera is in the audience window only).
+212. ~~Countdown designs on the stream page~~ (item 210): built-in, premium, live and your own designs, drawn by the app's own countdown code in a frame. A camera behind the countdown: ~~not drawn on the stream~~ drawn since Round 147.
 213. ~~A stream background layer and a stream layout document~~ (item 202): background, the program in a box, logo and words layers; on the stream page only. Checked on the feed.
-214. The stream layout is one layout. **Open**: several saved layouts to switch between (for example one for the countdown and one for the sermon), and switching from the phone remote and Companion.
+214. ~~The stream layout is one layout.~~ Several saved layouts, switched from anywhere, in Round 147.
 215. A layout's background and layers are not shown in the stream bar's monitor (it shows the program only); the editor shows them. **Open.**
 
 **Round 145**

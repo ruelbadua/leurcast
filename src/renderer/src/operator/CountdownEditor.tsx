@@ -252,7 +252,7 @@ function CountdownBackgroundTab({ cd, set, aspect, picked, loopName, openMotion,
             </select>
           </label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={!!cd.bgCamera.mirror} onChange={(e) => set({ bgCamera: { ...cd.bgCamera!, mirror: e.target.checked } })} /> Mirror the picture</label>
-          <p>The camera shows on the audience and stage screens behind the time. The preview here shows a placeholder.</p>
+          <p>The camera shows behind the time on the audience and stage screens and on the stream (the stream opens it itself). The preview here shows a placeholder.</p>
         </div>
       )}
       {kind !== 'color' && kind !== 'gradient' && <Slider label="Darken" value={cd.bgDim} min={0} max={80} step={5} unit="%" onChange={(v) => set({ bgDim: v })} />}

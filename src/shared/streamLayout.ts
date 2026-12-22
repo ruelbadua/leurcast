@@ -63,7 +63,24 @@ export interface StreamLayout {
   background: StreamBackground
   program: StreamProgramBox
   layers: StreamLayer[]
+  /** Round 147: the saved layout (setting streamLayouts) this one is a copy of; missing for a Round 146 layout not saved by name. */
+  id?: string
+  name?: string
 }
+
+/**
+ * Round 147: a saved stream layout (setting streamLayouts). The setting streamLayout stays the layout on the stream now: using a
+ * saved one copies it there (with its id), and saving the one in use updates both, so the stream page and everything that reads
+ * streamLayout are unchanged.
+ */
+export interface SavedStreamLayout {
+  id: string
+  name: string
+  background: StreamBackground
+  program: StreamProgramBox
+  layers: StreamLayer[]
+}
+export const MAX_SAVED_LAYOUTS = 20
 
 export const MAX_STREAM_LAYERS = 12
 export const PROGRAM_SIZE = { min: 20, max: 100 }
@@ -105,10 +122,56 @@ export function isStreamLayer(x: unknown): x is StreamLayer {
   return false
 }
 
+const layoutBody = (s: Omit<SavedStreamLayout, 'id' | 'name'>): boolean =>
+  isStreamBackground(s.background) && isStreamProgramBox(s.program) &&
+  Array.isArray(s.layers) && s.layers.length <= MAX_STREAM_LAYERS && s.layers.every(isStreamLayer) && new Set(s.layers.map((l) => l.id)).size === s.layers.length
+const layoutName = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 60
+
 export function isStreamLayout(x: unknown): x is StreamLayout {
   const s = x as StreamLayout
-  return !!s && typeof s === 'object' && typeof s.enabled === 'boolean' && isStreamBackground(s.background) && isStreamProgramBox(s.program) &&
-    Array.isArray(s.layers) && s.layers.length <= MAX_STREAM_LAYERS && s.layers.every(isStreamLayer) && new Set(s.layers.map((l) => l.id)).size === s.layers.length
+  return !!s && typeof s === 'object' && typeof s.enabled === 'boolean' && layoutBody(s) &&
+    (s.id === undefined || (str(s.id, 40) && ID.test(s.id))) && (s.name === undefined || layoutName(s.name))
+}
+
+export function isSavedStreamLayout(x: unknown): x is SavedStreamLayout {
+  const s = x as SavedStreamLayout
+  return !!s && typeof s === 'object' && str(s.id, 40) && ID.test(s.id) && layoutName(s.name) && layoutBody(s)
+}
+
+export function isSavedStreamLayouts(x: unknown): x is SavedStreamLayout[] {
+  return Array.isArray(x) && x.length <= MAX_SAVED_LAYOUTS && x.every(isSavedStreamLayout) && new Set(x.map((l) => l.id)).size === x.length
+}
+
+/** The body of a layout (what is saved by name). */
+export const layoutOf = (l: StreamLayout | SavedStreamLayout): Pick<SavedStreamLayout, 'background' | 'program' | 'layers'> => ({ background: l.background, program: l.program, layers: l.layers })
+
+/** Which saved layout is on the stream now (null: none, or the layout in use is not one of the saved ones). */
+export function activeLayoutId(current: StreamLayout | null | undefined, saved: readonly SavedStreamLayout[]): string | null {
+  return current?.enabled && current.id && saved.some((s) => s.id === current.id) ? current.id : null
+}
+
+/**
+ * Round 147: put a saved layout on the stream (id), or take the layout off (null): the new value of the setting streamLayout.
+ * Used by the stream bar, the phone remote, the Control API and Companion alike.
+ */
+export function applySavedLayout(current: StreamLayout | null | undefined, saved: readonly SavedStreamLayout[], id: string | null): StreamLayout | Error {
+  const cur = current ?? DEFAULT_STREAM_LAYOUT
+  if (id === null) return { ...cur, enabled: false }
+  const s = saved.find((x) => x.id === id)
+  if (!s) return new Error('There is no saved stream layout with that id.')
+  return { enabled: true, ...layoutOf(s), id: s.id, name: s.name }
+}
+
+/**
+ * Round 147: a Round 146 layout (one, with no name) becomes the first saved layout, so nothing made then is lost; null when there is
+ * nothing to keep (the default, never changed) or the saved list already has layouts.
+ */
+export function migrateLayouts(current: StreamLayout | null | undefined, saved: readonly SavedStreamLayout[] | null | undefined): { saved: SavedStreamLayout[]; current: StreamLayout } | null {
+  if (!current || (saved && saved.length) || current.id) return null
+  const changed = current.enabled || JSON.stringify(layoutOf(current)) !== JSON.stringify(layoutOf(DEFAULT_STREAM_LAYOUT))
+  if (!changed) return null
+  const s: SavedStreamLayout = { id: 'layout-1', name: 'Layout 1', ...layoutOf(current) }
+  return { saved: [s], current: { ...current, id: s.id, name: s.name } }
 }
 
 /** Where the program sits, % of the canvas, kept inside it. */

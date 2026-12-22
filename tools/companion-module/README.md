@@ -17,6 +17,8 @@ to vMix or OBS); `tests/round59companion.test.ts` checks that every one sends an
 
 ## Versions
 
+- **1.5.0**: saved stream layouts (LeurCast Round 147): the action "Use a stream layout" (or Off), the feedback "A stream layout is on the stream",
+  the variable `stream_layout` and a preset for each saved layout.
 - **1.4.0**: pre-service scenes (LeurCast Round 145): the countdown screen on the stream, play a scene, stop it, with feedbacks,
   the variable `stream_scene` and presets (one per scene).
 - **1.3.0**: what the stream shows (LeurCast Round 144): Follow audience, the stream's own black, and the stream's own video (play /

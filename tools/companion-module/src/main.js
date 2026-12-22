@@ -131,6 +131,8 @@ function fields(lists) {
 		),
 		obsScene: pick('obsScene', 'Scene', lists.obsScene),
 		streamScene: pick('streamScene', 'Pre-service scene', lists.streamScene),
+		// Round 147: "" is "Off" (the stream without a layout)
+		streamLayout: dropdown('streamLayout', 'Stream layout', [{ id: '', label: 'Off (no layout)' }, ...lists.streamLayout], ''),
 		obsSceneTarget: dropdown(
 			'obsSceneTarget',
 			'Put it on',
@@ -426,6 +428,13 @@ export default class LeurCastInstance extends InstanceBase {
 				presets[`streamc_scene_${safeId(sc.id)}`] = {
 					...button(`Stream: play the scene ${sc.label} (green while it plays)`, sc.label.slice(0, 24), 'stream_scene', { streamScene: sc.id }, null),
 					feedbacks: [{ feedbackId: 'stream_scene_playing', options: { streamScene: sc.id }, style: { bgcolor: GREEN, color: WHITE } }],
+				}
+			// Round 147: one button per saved stream layout (green while it is on the stream), and Off.
+			if (c.streamLayout.length) presets.streamc_layout_off = button('Stream layout off (the program fills the stream)', 'LAYOUT\\nOFF', 'stream_layout', { streamLayout: '' }, null)
+			for (const l of c.streamLayout)
+				presets[`streamc_layout_${safeId(l.id)}`] = {
+					...button(`Stream layout: ${l.label} (green while it is on the stream)`, l.label.slice(0, 24), 'stream_layout', { streamLayout: l.id }, null),
+					feedbacks: [{ feedbackId: 'stream_layout_on', options: { streamLayout: l.id }, style: { bgcolor: GREEN, color: WHITE } }],
 				}
 		}
 		if (this.status?.obs) {

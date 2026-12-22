@@ -580,7 +580,7 @@ function syncCamSound(ss){
   try{
     if(!soundOn())return;
     cgain.gain.setTargetAtTime(ss.camera||0,actx.currentTime,0.05);
-    var want=(ss.camera>0&&camStream&&camState==='ok')?camKey:'';
+    var want=(ss.camera>0&&camStream&&camState==='ok'&&!cdCam)?camKey:''; // Round 147: never the microphone of the camera behind the countdown
     if(want===camAudKey)return;
     stopCamSound();if(!want)return;
     camAudKey=want;
@@ -720,9 +720,17 @@ function setKeying(on){
   if(camVid)camVid.style.visibility=keyed?'hidden':'visible';
   if(camVid)camVid.style.position=keyed?'absolute':'static';
 }
+// Round 147: the camera behind the countdown (its plain look) is opened by the same code as the stream's camera scene, filling the
+// program; the countdown is drawn over it with a see-through background once it plays (until then, and if it fails, its colour).
+var CD_CAM_RECTS={camera:{x:0,y:0,w:100,h:100},slides:{x:0,y:0,w:100,h:100},slidesVisible:false,lowerThird:false,fit:'cover',rounded:false};
+var cdCam=null;
+function cdCamOf(o){
+  var k=streamPage()&&o.countdown&&o.countdown.camera&&!o.frame.black?o.countdown.camera:null;
+  return k?{deviceId:k.deviceId,deviceLabel:k.deviceLabel,width:k.width,height:k.height,fps:k.fps,mirror:k.mirror,rects:CD_CAM_RECTS,chroma:null}:null;
+}
 function applyCamera(o){
   // If the camera is missing or has failed, the slides simply fill the screen again: the stream never shows a black hole.
-  var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;
+  var c=cdCam||((mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null);
   if(c)openCam(c);else if(camStream||camState!=='off'){if(o.cameraKeep&&!(mode!=='frame'||transparent||phone||AUDIENCE))keepCam(o.cameraKeep);else stopCam()}
   var r=(c&&camState==='ok')?c.rects:null;
   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
@@ -772,6 +780,7 @@ function render(o){
   if(mode==='lyrics'){ setCaption(o.lyrics||'',plate,pos,size); return; }
   syncMedia(o.media);
   syncMusic(o.streamSound);
+  cdCam=cdCamOf(o);
   syncCamSound(o.streamSound);
   var lower=applyCamera(o);
   setCaption(lower?(o.lyrics||''):'',true,'bottom',100);
@@ -881,15 +890,16 @@ function drawCountdown(c){
   if(frameCountdown(c))c=null;
   if(!c){if(cdData||cdSig){cdEl.textContent='';cdEl.className='';cdEl.style.cssText='';cdSig='';cdData=null;cdShown='';cdForm=''}if(cdTicker){clearInterval(cdTicker);cdTicker=null}return}
   cdData=c;cdAt=Date.now();
-  var sig=JSON.stringify([c.bg,c.animateBlend,c.assetId,c.assetKind,c.motion,c.motionDesign||null,c.dim,c.font,c.color,c.bold,c.shadow,c.captionScale,c.timeScale,c.caption,W(),H()]);
-  if(sig!==cdSig){cdSig=sig;buildCountdown(c)}
+  var camOn=!!(c.camera&&cdCam&&camState==='ok');
+  var sig=JSON.stringify([c.bg,c.animateBlend,c.assetId,c.assetKind,c.motion,c.motionDesign||null,c.dim,c.font,c.color,c.bold,c.shadow,c.captionScale,c.timeScale,c.caption,camOn,W(),H()]);
+  if(sig!==cdSig){cdSig=sig;buildCountdown(c,camOn)}
   if(!cdTicker)cdTicker=setInterval(tickCountdown,200);
   tickCountdown();
 }
-function buildCountdown(c){
+function buildCountdown(c,camOn){
   cdEl.textContent='';cdShown='';cdForm='';cdTime=null;cdArc=null;
-  cdEl.className=c.animateBlend?'on cd-grad':'on';
-  cdEl.style.background=c.bg;cdEl.style.color=c.color;cdEl.style.fontFamily='"'+c.font+'","Segoe UI",system-ui,sans-serif';
+  cdEl.className=c.animateBlend&&!camOn?'on cd-grad':'on';
+  cdEl.style.background=camOn?'transparent':c.bg;cdEl.style.color=c.color;cdEl.style.fontFamily='"'+c.font+'","Segoe UI",system-ui,sans-serif';
   var fill='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
   if(c.motion){var L=el('div','position:absolute;inset:0;overflow:hidden',cdEl);motionInto(L,c.motion,c.motionDesign||null)}
   else if(c.assetId!==null){
@@ -897,7 +907,7 @@ function buildCountdown(c){
     if(c.assetKind==='video')vid();
     else{var im=el('img',fill,cdEl);im.onerror=function(){if(c.assetKind)return;if(im.parentNode)im.parentNode.removeChild(im);var v=vid();if(cdEl.firstChild!==v)cdEl.insertBefore(v,cdEl.firstChild)};im.src=mediaUrl(c.assetId)}
   }
-  if(c.dim>0)el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(c.dim/100)+')',cdEl);
+  if(c.dim>0&&(camOn||!c.camera))el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(c.dim/100)+')',cdEl);
   var unit=H()/13,sh=c.shadow?'0 4px 18px rgba(0,0,0,0.65)':'none';
   var box=el('div','position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:'+(unit*0.4)+'px;text-align:center;padding:4%;box-sizing:border-box',cdEl);
   cdCap=el('div','font-size:'+Math.round(unit*0.9*c.captionScale/100)+'px;font-weight:'+(c.bold?700:400)+';text-shadow:'+sh+';line-height:1.15;white-space:pre-wrap',box);cdCap.textContent=c.caption;
@@ -1664,6 +1674,13 @@ function drawStreamContent(s){
   btn('Countdown',c.countdown?'on':'',function(){send({type:'streamContent',op:'countdown'})},r3).id='scCountdown';
   if(c.scene){var ss=btn('Stop scene','warn',function(){send({type:'streamContent',op:'stopScene'})},r3);ss.id='scStopScene';mk('div','muted gap','Scene: '+c.scene.name+' · '+c.scene.step+'/'+c.scene.steps+' · '+c.scene.label,box).id='scScene'}
   else if(c.scenes&&c.scenes.length){var sl=mk('div','g2 gap',undefined,box);sl.id='scScenes';c.scenes.forEach(function(x){btn('Play '+x.name,'',function(){send({type:'streamScene',id:x.id})},sl).setAttribute('data-scene',x.id)})}
+  // Round 147: the saved stream layouts (background, the program in a box, logo and words): one tap puts one on the stream.
+  if(c.layouts&&c.layouts.length){
+    mk('div','muted gap','Stream layout',box);
+    var lr=mk('div','g3 gap',undefined,box);lr.id='scLayouts';
+    btn('Off',!c.layout?'on':'',function(){send({type:'streamLayout',id:null})},lr).setAttribute('data-layout','');
+    c.layouts.forEach(function(x){var lb=btn(x.name,c.layout===x.id?'on':'',function(){send({type:'streamLayout',id:x.id})},lr);lb.setAttribute('data-layout',x.id);lb.setAttribute('aria-pressed',c.layout===x.id?'true':'false')});
+  }
   if(v){
     mk('div','muted gap',v.title+'  '+fmt(v.positionMs)+' / '+(v.durationMs>0?fmt(v.durationMs):'?')+(ended?' · ended':''),box).id='scVideo';
     var r2=mk('div','g3 gap',undefined,box);

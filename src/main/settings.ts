@@ -1,4 +1,5 @@
 import type { SqlDb as Db } from './migrate'
+import { migrateLayouts } from '@shared/streamLayout'
 import { OLD_BIBLE_BACKGROUND } from '../shared/bibleDefaults'
 import type { Settings } from '@shared/types'
 import { DEFAULT_SETTINGS, validateSetting } from '@shared/validate'
@@ -49,6 +50,12 @@ export class SettingsStore {
     }
     // Round 83: the operator asked for the Live monitor and stage display to show the playing video moving again. Once, the still
     // picture becomes "play it; a still picture if the audience screen struggles", which steps back by itself when needed.
+    // Round 147: the one stream layout of Round 146 becomes the first saved layout ("Layout 1"), still in use if it was.
+    if (this.getInternal('migrated.r147Layouts') !== true) {
+      const m = migrateLayouts(this.cache.streamLayout, this.cache.streamLayouts)
+      if (m) { this.cache.streamLayouts = m.saved; this.cache.streamLayout = m.current; this.write('streamLayouts', m.saved); this.write('streamLayout', m.current) }
+      this.setInternal('migrated.r147Layouts', true)
+    }
     if (this.getInternal('migrated.r83VideoCopies') !== true) {
       if (this.cache.videoCopies === 'still') { this.cache.videoCopies = 'auto'; this.write('videoCopies', 'auto') }
       this.setInternal('migrated.r83VideoCopies', true)

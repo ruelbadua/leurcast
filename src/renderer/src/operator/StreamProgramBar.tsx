@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { Cast, Clapperboard, EyeOff, LayoutTemplate, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
 import { StreamScenesDialog } from './StreamScenes'
 import { StreamLayoutDialog } from './StreamLayout'
+import { activeLayoutId, applySavedLayout } from '@shared/streamLayout'
 import { countdownFallback } from '@shared/streamCountdown'
 import { computeView } from '@shared/liveReducer'
 import { initialStreamProgram, streamProgramLabel, streamSlideProblem, streamVideoPos, type StreamProgramCommand, type StreamProgramState, type StreamVideo } from '@shared/streamProgram'
@@ -105,6 +106,15 @@ export function StreamProgramBar() {
   const problem = preview ? streamSlideProblem(preview) : null
   const [layoutOpen, setLayoutOpen] = useState(false)
   const layoutOn = !!settings.streamLayout?.enabled
+  // Round 147: switch between saved layouts (or off) right here; the same change as the phone, the Control API and Companion.
+  const layouts = settings.streamLayouts ?? []
+  const activeLayout = activeLayoutId(settings.streamLayout, layouts)
+  const saveSetting = useOperator((x) => x.saveSetting)
+  const switchLayout = (id: string | null): void => {
+    const v = applySavedLayout(settings.streamLayout, layouts, id)
+    if (v instanceof Error) { toast(v.message, 'warn'); return }
+    void saveSetting('streamLayout', v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'warn'))
+  }
   return (
     <div className={`flex flex-col gap-2 rounded-lg border p-2 ${own ? 'border-warn/70 bg-warn/5' : 'border-line'}`} data-stream-program={s.mode}>
       <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${own ? 'text-warn' : 'text-muted'}`} title={streamProgramLabel(s)}>
@@ -112,8 +122,15 @@ export function StreamProgramBar() {
         {/* Round 146: the stream layout (background, the program in a box, logo and words). */}
         <button className={`flex h-6 items-center gap-1 rounded-md border px-1.5 text-[10px] font-semibold normal-case tracking-normal ${layoutOn ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-muted hover:border-muted'}`} data-edit-stream-layout aria-pressed={layoutOn}
           title={layoutOn ? 'The stream uses its own layout (background, the program in a box, logo and words). Click to change it.' : 'Stream layout: a background, the program in a box, a logo and words, on the stream only'} onClick={() => setLayoutOpen(true)}>
-          <LayoutTemplate size={12} aria-hidden /> Layout{layoutOn ? ' on' : ''}
+          <LayoutTemplate size={12} aria-hidden /> {layouts.length ? 'Layouts' : `Layout${layoutOn ? ' on' : ''}`}
         </button>
+        {layouts.length > 0 && (
+          <select className={`h-6 max-w-[8.5rem] rounded-md border px-1 text-[10px] font-semibold normal-case tracking-normal ${activeLayout ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-muted'}`}
+            aria-label="Stream layout in use" title="The stream layout in use: a saved layout, or Off (the program fills the stream)" value={activeLayout ?? ''} onChange={(e) => switchLayout(e.target.value || null)} data-stream-layout-switch>
+            <option value="">Layout: off</option>
+            {layouts.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
       </div>
       {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
       {own && (

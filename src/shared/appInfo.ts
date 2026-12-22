@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Saved stream layouts and the countdown camera on the stream',
+    items: [
+      'Keep several stream layouts by name and switch between them from the stream bar, the phone remote, the Control API or Companion 1.5.0.',
+      'A countdown with a camera behind it now shows the camera on the stream, the feed for OBS and vMix and the recording too.'
+    ]
+  },
+  {
     title: 'Stream layout and countdown designs on the stream',
     items: [
       'Countdown designs (built-in, premium, live and your own) now show on the stream, the feed for OBS and vMix and the recording, as on the projector.',

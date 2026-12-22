@@ -1,0 +1,84 @@
+From aad1e464bd90da7f8006cee33e22f83f0aa2d671 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Tue, 22 Dec 2026 05:19:09 +0000
+Subject: [PATCH] CI: keep the Windows installer artifact 3 days; a full
+ artifact storage no longer fails the check
+
+Every push kept the installer for 14 days, which filled the account's
+artifact storage ("Artifact storage quota has been hit") and failed a check
+that had passed. The reports (JSON, screenshots) are now a separate small
+artifact kept 14 days; the installer is kept 3 days, uncompressed (it is
+already compressed). The upload steps use continue-on-error. Artifact names
+use leurcast- instead of cuedeck-.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ .github/workflows/release.yml |  3 ++-
+ .github/workflows/windows.yml | 19 ++++++++++++++++---
+ 2 files changed, 18 insertions(+), 4 deletions(-)
+
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index f500bab..d348bdd 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -64,9 +64,10 @@ jobs:
+           GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }} # RELEASES_TOKEN: a token that can write to the releases repository in electron-builder.yml
+       - name: Keep the check reports
+         if: always()
++        continue-on-error: true # Round 138: a full artifact storage must not fail a release that was published
+         uses: actions/upload-artifact@v4
+         with:
+-          name: cuedeck-release-checks-${{ github.ref_name }}
++          name: leurcast-release-checks-${{ github.ref_name }}
+           retention-days: 30
+           if-no-files-found: ignore
+           path: ${{ runner.temp }}/leurcast-check/*.json
+diff --git a/.github/workflows/windows.yml b/.github/workflows/windows.yml
+index 5d0002a..5e44682 100644
+--- a/.github/workflows/windows.yml
++++ b/.github/workflows/windows.yml
+@@ -63,17 +63,29 @@ jobs:
+         run: |
+           npm run license-maker:dist
+           node scripts/verify-package.mjs "dist-licence-maker/win-unpacked/LeurCast Licence Maker.exe"
+-      - name: Keep the installer and the reports
++      # Round 138: the installer (over 100 MB) was kept 14 days from every push and filled the account's artifact storage
++      # ("Artifact storage quota has been hit"). The small reports are kept 14 days, the installer 3 days, and a full storage
++      # no longer fails a check that passed.
++      - name: Keep the reports
+         if: always()
++        continue-on-error: true
+         uses: actions/upload-artifact@v4
+         with:
+-          name: cuedeck-windows-${{ github.sha }}
++          name: leurcast-windows-reports-${{ github.sha }}
+           retention-days: 14
+           if-no-files-found: ignore
+           path: |
+-            dist/LeurCast Setup *.exe
+             ${{ runner.temp }}/leurcast-check/*.json
+             ${{ runner.temp }}/leurcast-e2e/*.png
++      - name: Keep the installer (3 days)
++        continue-on-error: true
++        uses: actions/upload-artifact@v4
++        with:
++          name: leurcast-windows-${{ github.sha }}
++          retention-days: 3
++          compression-level: 0
++          if-no-files-found: ignore
++          path: dist/LeurCast Setup *.exe
+ 
+   linux:
+     # Round 54: the same tests on Linux, under a virtual screen; quicker feedback than the Windows job.
+@@ -96,6 +108,7 @@ jobs:
+           E2E_OUT: ${{ runner.temp }}/leurcast-e2e
+       - name: Keep screenshots of failures
+         if: failure()
++        continue-on-error: true
+         uses: actions/upload-artifact@v4
+         with:
+           name: leurcast-e2e-linux-${{ github.sha }}
+-- 
+2.43.0
+

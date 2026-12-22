@@ -1,0 +1,860 @@
+From 0c8030fc477a61c5f4a6f74357d307848b7ca76d Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Tue, 22 Dec 2026 14:08:28 +0000
+Subject: [PATCH] Round 148: smooth OBS/vMix feed with videos, layouts in
+ scenes, layout in the bar monitor
+
+- The stream page's video stepped 0, 2, 0, 2 pictures on the feed and the
+  stream: Chromium paints each video picture twice a few ms apart, and the
+  late copy pushed the next real picture out of the frame clock. A paint
+  within 8 ms of the one before now refreshes that picture (FrameClock.update).
+- The feed stopped ~0.8 s every 20 s while a video played: the lip sync
+  check's comparison ran in one block on the main thread. It now runs in
+  slices of at most 6 ms (runSliced over step generators).
+- Pre-service scenes choose a stream layout while they play and when they end.
+- The stream bar's monitor draws the layout (StreamLayoutView), also while
+  following the audience screen.
+- Tests for the clock, the sliced check, scene layouts; docs updated.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  16 ++
+ docs/STREAM-LAYOUT-PLAN.md                    |   9 +-
+ docs/missing-modules.md                       |  10 +-
+ src/main/captureHelper.ts                     |   3 +-
+ src/main/index.ts                             |   8 +
+ src/main/lipProbe.ts                          |   8 +-
+ src/main/streamCapture.ts                     |  23 ++-
+ src/main/streamProgramEngine.ts               |  18 +-
+ .../src/operator/StreamLayoutView.tsx         |  40 ++++
+ .../src/operator/StreamProgramBar.tsx         |  40 ++--
+ src/renderer/src/operator/StreamScenes.tsx    |  25 ++-
+ src/shared/appInfo.ts                         |   8 +
+ src/shared/avSync.ts                          |  29 ++-
+ src/shared/lipProbe.ts                        |  23 ++-
+ src/shared/stream.ts                          |  10 +
+ src/shared/streamScenes.ts                    |  18 +-
+ tests/round148.test.ts                        | 177 ++++++++++++++++++
+ 17 files changed, 423 insertions(+), 42 deletions(-)
+ create mode 100644 src/renderer/src/operator/StreamLayoutView.tsx
+ create mode 100644 tests/round148.test.ts
+
+diff --git a/README.md b/README.md
+index 5db4dc6..4dfe0bd 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,22 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 148: the OBS/vMix feed smooth with videos, layouts in pre-service scenes, and the layout in the stream bar's monitor
++
++Asked after Round 147: "check the OBS feed link why it is hanging or laggy when I play any video and camera to Stream follows audience. The start Layouts in scenes + Bar monitor shows layout."
++
++**The feed for OBS and vMix: two causes found and fixed.** Measured here the way OBS reads it: one connection to the feed link, the bytes timed every 100 ms and the pictures decoded with ffmpeg, the stream following the audience screen, with a 1080p 30 fps test video whose every picture carries its own number as a bar code, then the video with the camera in a corner, then the camera alone (Chromium's test camera).
++
++- **Lag (the video stuttering).** The video kept its speed (1.00x) but moved unevenly: in a 5 s stretch up to 33 of the 150 frames repeated the picture before and 33 jumped two pictures (0, 2, 0, 2: the look of 15-20 fps), in waves. A log of every picture the stream page painted showed why. The page was fine: every picture of the video was painted, none missed. But Chromium paints each video picture twice, 2-5 ms apart. The second copy was held back 20 ms by the capture's paint limiter and then reached the stream's clock as a picture of its own. The clock keeps one unsent picture so none is lost (Round 127), and this copy pushed out the real next picture, so that one was lost and the copy went out instead. **Now** a paint within 8 ms of the one before counts as the same moment and only refreshes that picture. Measured again: 146-149 of 150 frames step exactly one picture, the rest at most 3 repeats or 1 jump in a 5 s stretch, with the camera too.
++- **Hanging (the feed stopping).** Every 20 s while a video with sound played, the feed sent nothing for 0.8 s (OBS sees that as the source freezing), at the moment LeurCast's lip sync check (Round 135) compared the stream with the video file. The comparison ran on LeurCast's main thread, which also hands the feed to OBS: about 1 s of work in one block here (13 sound comparisons of about 80 ms, plus the pictures), longer on a slower PC. **Now** the comparison runs in slices of at most 6 ms, giving way to the feed between them. Measured again: no gap at all, also while the check ran. The check's results are the same (tested).
++- Not measured on your PC: the 2-5 ms double paint was seen on Linux here; on Windows the 8 ms window covers the same, and a paint 8 ms or more after the one before still counts as new, as before. With a real camera and your video, the log line "Stream drawing, last 5 s" shows how it goes there.
++
++**Layouts in pre-service scenes.** In *Pre-service scenes*, each scene now has **Stream layout while it plays** and **When it ends** (Leave as it is, No layout, or a saved layout). The first is used when the scene starts. The second is used when it ends: stopped, other content sent to the stream, Follow audience, or the countdown at zero. Starting another scene uses that scene's own layout instead. A layout deleted since is written to the log and the scene plays on. Phones, the Control API and Companion start scenes as before, so their scenes change the layout too. Checked in the real app: a scene with "Before service" while it plays and "Sermon" when it ends; the feed showed the countdown in the red "Before service" layout; at zero the stream followed the audience screen in "Sermon"; stopped by hand, the same.
++
++**The stream bar's monitor shows the layout.** With a layout on, the monitor under the stream bar shows the stream's whole picture: the background, the program in its box, the logo and words. It also shows while the stream follows the audience screen; the slide is shown still there, because the Live monitor plays it. Checked on screen during a scene and after it (pictures above).
++
++- Tests: 1,829 unit tests pass (13 new), 8 of 8 end-to-end tests.
++
+ ## Round 147: saved stream layouts, and the camera behind the countdown on the stream
+ 
+ Asked after Round 146: "Several saved layouts + Camera behind countdown".
+diff --git a/docs/STREAM-LAYOUT-PLAN.md b/docs/STREAM-LAYOUT-PLAN.md
+index bd058d4..93bc83a 100644
+--- a/docs/STREAM-LAYOUT-PLAN.md
++++ b/docs/STREAM-LAYOUT-PLAN.md
+@@ -36,6 +36,12 @@ The first two steps of the order below, kept behind the **Follow audience** defa
+ - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
+ - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
+ 
++## What Round 148 built
++
++- **Scenes choose layouts**: `StreamScene.layout` and `endLayout` (a saved layout's id, or 'off'; absent leaves the layout). `StreamProgramEngine` calls `useLayout` when a scene starts and when it ends for any reason but another scene taking over; the main process applies it with `applySavedLayout`, as the bar, phones and the Control API do.
++- **The bar's monitor** draws the layout with `StreamLayoutView` (renderer), the same geometry as the stream page: background, `programRect` box with the program scaled into it, layers.
++- **Feed smoothness** (not layout work, found while checking the feed): same-moment paints (`SAME_MS`) refresh the newest picture (`FrameClock.update`), and the lip sync comparison runs in slices (`runSliced`).
++
+ ## What Round 147 built
+ 
+ - **Saved layouts** (setting `streamLayouts`, `SavedStreamLayout` in `shared/streamLayout.ts`). The setting `streamLayout` stays the layout in use, so the stream page and `browserStreamLayout` are unchanged; it now carries the `id` and `name` of the saved layout it is a copy of. `applySavedLayout(current, saved, id | null)` is the one switch used by the stream bar, the phone (`{type:'streamLayout', id}`), the Control API (`stream-layout/<id>`, `stream-layout/off`) and Companion 1.5.0; `activeLayoutId` says which saved layout is on the stream. `migrateLayouts` turns a Round 146 layout into "Layout 1" once at start (`migrated.r147Layouts`). A change to either setting pushes the stream page at once.
+@@ -94,6 +100,7 @@ Every output, the Audience Screen included, draws from the **same live state**.
+ 4. ~~Phone Remote and Companion actions.~~ Done in Round 144 (phone card, Stream only in Slides, Control API `stream-content/*` and `stream-send/<id>`, Companion 1.3.0).
+ 5. ~~Pre-service mode.~~ Done in Round 145 (see below).
+ 6. ~~A stream layout document with a background layer, and countdown designs on the stream.~~ Done in Round 146.
+-7. ~~Several saved layouts, switched from the phone and Companion too; the camera behind the countdown on the stream.~~ Done in Round 147. Next: a layout chosen by a pre-service scene step, or at the countdown's end.
++7. ~~Several saved layouts, switched from the phone and Companion too; the camera behind the countdown on the stream.~~ Done in Round 147.
++8. ~~A layout chosen by a pre-service scene (while it plays, and when it ends); the layout in the bar's monitor.~~ Done in Round 148. Next: a layout per scene step, if wanted.
+ 
+ Each step ships on its own, behind the Follow Audience default.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 91bb58c..fc4d89b 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,16 +129,22 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 148**
++219. ~~Video on the OBS/vMix feed and the stream stuttering (0, 2, 0, 2 pictures)~~: a second paint of the same moment no longer counts as a new picture. Measured on the feed.
++220. ~~The OBS/vMix feed stopping 0.8 s every 20 s while a video plays~~: the lip sync check's comparison runs in slices. Measured on the feed.
++221. ~~A layout chosen by a pre-service scene~~ (item 218): while it plays and when it ends. Not at a step inside a scene (one layout per scene). **Open** if needed.
++222. ~~The bar monitor does not show the layout~~ (item 215): it does, also while following the audience screen (the slide still there).
++
+ **Round 147**
+ 216. ~~Several saved stream layouts~~ (item 214): named layouts, switched from the stream bar, the phone remote, the Control API and Companion 1.5.0. Checked on the feed.
+ 217. ~~The camera behind the countdown on the stream~~ (items 210 and 212): opened by the stream page with the stream camera's own code; checked on the feed with a test camera. **Open**: not tried with a real USB camera that only one program may open at a time (Windows); the stream then shows the countdown's colour.
+-218. A layout cannot switch by itself (for example with a pre-service scene or at the end of the countdown). **Open.**
++218. ~~A layout cannot switch by itself~~: a pre-service scene sets one while it plays and another when it ends (Round 148).
+ 
+ **Round 146**
+ 212. ~~Countdown designs on the stream page~~ (item 210): built-in, premium, live and your own designs, drawn by the app's own countdown code in a frame. A camera behind the countdown: ~~not drawn on the stream~~ drawn since Round 147.
+ 213. ~~A stream background layer and a stream layout document~~ (item 202): background, the program in a box, logo and words layers; on the stream page only. Checked on the feed.
+ 214. ~~The stream layout is one layout.~~ Several saved layouts, switched from anywhere, in Round 147.
+-215. A layout's background and layers are not shown in the stream bar's monitor (it shows the program only); the editor shows them. **Open.**
++215. ~~A layout's background and layers are not shown in the stream bar's monitor~~: shown since Round 148.
+ 
+ **Round 145**
+ 208. ~~The countdown screen never reached the stream (the stream page, the OBS audience page and the recording drew only the slide under it).~~ Drawn there now in its plain look; checked on the feed.
+diff --git a/src/main/captureHelper.ts b/src/main/captureHelper.ts
+index 2f18dd1..ba18612 100644
+--- a/src/main/captureHelper.ts
++++ b/src/main/captureHelper.ts
+@@ -93,7 +93,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
+     let offsetTimer: ReturnType<typeof setInterval> | null = null
+     const begin = (url: string): void => {
+       if (capture) return
+-      const onPicture = (f: Uint8Array | (() => Uint8Array)): void => {
++      const onPicture = (f: Uint8Array | (() => Uint8Array), same = false): void => {
++        if (same) { pacer.update(f); return } // Round 148: a second paint of the same moment (see streamCapture.ts)
+         const t = performance.now()
+         if (lastPaint) paintGapMs = Math.max(paintGapMs, t - lastPaint)
+         lastPaint = t
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 2686abc..1407e40 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -11,6 +11,7 @@ import type { MediaState, OverlayState } from '@shared/types'
+ import { WindowManager } from './windows'
+ import { registerIpc } from './ipc'
+ import { StreamProgramEngine } from './streamProgramEngine'
++import { applySavedLayout } from '@shared/streamLayout'
+ import { parseDuration } from './shrinkMedia'
+ import { streamProgramLabel, streamOwnOf, streamSlideProblem, streamVideoMedia } from '@shared/streamProgram'
+ import { getPresentation } from './presentationRepo'
+@@ -209,6 +210,13 @@ app.whenReady().then(async () => {
+       if (cd.mode === 'duration' && runtimeOf(overlay.get(), def.id).status === 'stopped') overlay.dispatch({ type: 'timerStart', id: def.id })
+     },
+     log: (level, msg) => log(level, msg),
++    // Round 148: a scene's stream layout (while it plays, and after it); the stream page follows the setting at once.
++    useLayout: (id, why) => {
++      const v = applySavedLayout(settings.get('streamLayout'), settings.get('streamLayouts') ?? [], id)
++      if (v instanceof Error) throw new Error('that layout is not saved any more')
++      settings.set('streamLayout', v)
++      log('info', `Stream layout: ${v.enabled ? `"${v.name ?? 'Layout'}"` : 'off'} (${why})`)
++    },
+     onChange: (s, before) => {
+       windows.sendOperator('streamProgram:state', s)
+       network?.pushOutput()
+diff --git a/src/main/lipProbe.ts b/src/main/lipProbe.ts
+index 47108a5..3b180e6 100644
+--- a/src/main/lipProbe.ts
++++ b/src/main/lipProbe.ts
+@@ -5,7 +5,8 @@
+  */
+ import { spawn, type ChildProcess } from 'node:child_process'
+ import { constants as osConstants, setPriority } from 'node:os'
+-import { PROBE_H, PROBE_W, SYNC_RATE, measureLead, showinfoTimes } from '@shared/lipProbe'
++import { PROBE_H, PROBE_W, SYNC_RATE, measureLeadSteps, showinfoTimes } from '@shared/lipProbe'
++import { runSliced } from '@shared/avSync'
+ 
+ export type ProbeSpawn = (cmd: string, args: string[]) => ChildProcess
+ const defaultSpawn: ProbeSpawn = (c, a) => spawn(c, a, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
+@@ -87,11 +88,12 @@ export class LipProbe {
+       const outPts = showinfoTimes(ov.err), refPts = showinfoTimes(rv.err)
+       const oaT = showinfoTimes(oa.err), raT = showinfoTimes(ra.err)
+       if (!outPts.length || !refPts.length || !oaT.length || !raT.length) return { fail: 'ffmpeg gave no timing for the decoded stream or file' }
+-      return measureLead({
++      // Round 148: in slices of a few ms, so the program feed for OBS and vMix (sent from this same thread) never waits for it.
++      return await runSliced(measureLeadSteps({
+         outGray: new Uint8Array(ov.out.buffer, ov.out.byteOffset, ov.out.length), outPts,
+         refGray: new Uint8Array(rv.out.buffer, rv.out.byteOffset, rv.out.length), refPts,
+         outSound: floats(oa.out), outSoundStart: oaT[0], ...fileSound(floats(ra.out), raT[0], fromSec)
+-      })
++      }), 6, () => new Promise((r) => setImmediate(r)))
+     } catch (e) {
+       return { fail: (e as Error).message }
+     } finally { this.busy = false }
+diff --git a/src/main/streamCapture.ts b/src/main/streamCapture.ts
+index bcd8e27..5a3bb36 100644
+--- a/src/main/streamCapture.ts
++++ b/src/main/streamCapture.ts
+@@ -9,7 +9,7 @@ import { cleanClock, clockScript } from '@shared/videoClock'
+  * Draws the output page in a hidden window and hands every painted frame (raw BGRA) to the encoder.
+  * The page is the same one OBS and vMix use, so the stream always matches what those would show.
+  */
+-export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void, onLazyFrame?: (bytes: () => Uint8Array) => void, onStatus?: (text: string) => void): CaptureHandle {
++export function startOffscreenCapture(url: string, width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void, onLazyFrame?: (bytes: () => Uint8Array, same?: boolean) => void, onStatus?: (text: string) => void): CaptureHandle {
+   // Round 93: the hidden window is laid out at exactly width x height and paints at a scale of 1, whatever the display's scale.
+   // Earlier Electron painted offscreen windows at the display's scale, so the window was made smaller by it (round 3x); Electron
+   // now paints them at 1 (offscreen.deviceScaleFactor), so at 125% or 150% (most Windows laptops) the page was laid out at
+@@ -45,8 +45,8 @@ export function startOffscreenCapture(url: string, width: number, height: number
+   let lastAt = 0
+   let pending: Electron.NativeImage | null = null
+   let timer: ReturnType<typeof setTimeout> | null = null
+-  const deliver = (image: Electron.NativeImage) => {
+-    lastAt = Date.now()
++  const deliver = (image: Electron.NativeImage, same = false) => {
++    if (!same) lastAt = Date.now()
+     // A high-density display can paint more pixels than asked for; the encoder needs exactly width x height.
+     const s = image.getSize()
+     // Rounding at an uneven scale leaves a pixel or two over (1281 for 1280 at 150%): those are cut off, which is a plain copy.
+@@ -59,10 +59,25 @@ export function startOffscreenCapture(url: string, width: number, height: number
+     }
+     // Round 93: the stream's video clock turns the picture into bytes only when it really sends it (about 43 paints a second
+     // were measured for 30 sent: every one was copied out before).
+-    if (onLazyFrame) onLazyFrame(bytes)
++    if (onLazyFrame) onLazyFrame(bytes, same)
+     else onFrame(bytes())
+   }
++  // Round 148: Chromium paints each video picture twice, 2-5 ms apart (measured here with a video whose every picture carries its
++  // number: 2 paints for each of 299 pictures). The second one used to wait out the slot above and reach the stream's clock 20 ms
++  // later as a picture of its own; the clock's kept picture (FrameClock.keepOne) then gave way to it, so the next real picture was
++  // lost and this copy went out instead: the video on the OBS/vMix feed and the stream stepped 0, 2, 0, 2 pictures in waves (up
++  // to 2 in 5 frames). A paint within SAME_MS of the one before is the same moment: it only refreshes the picture just handed over.
++  const SAME_MS = 8
++  let lastPaint = -1e9
+   wc.on('paint', (_e, _dirty, image) => {
++    const t = performance.now()
++    const same = t - lastPaint < SAME_MS
++    lastPaint = t
++    if (same && onLazyFrame) {
++      if (timer) { pending = image; return } // the waiting paint is this moment's: the newer copy waits instead
++      deliver(image, true)
++      return
++    }
+     const wait = slot - (Date.now() - lastAt)
+     if (wait <= 1 && !timer) { deliver(image); return }
+     pending = image
+diff --git a/src/main/streamProgramEngine.ts b/src/main/streamProgramEngine.ts
+index 1f82b21..65b47ab 100644
+--- a/src/main/streamProgramEngine.ts
++++ b/src/main/streamProgramEngine.ts
+@@ -1,6 +1,6 @@
+ import { initialStreamProgram, reduceStreamProgram, slideVideo, streamSlideProblem, streamVideoEndsIn, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
+ import { isSlide } from '@shared/validate'
+-import { sceneSteps, type SceneInfo, type SceneResolver, type SceneStep, type StreamScene } from '@shared/streamScenes'
++import { sceneLayoutTarget, sceneSteps, type SceneInfo, type SceneResolver, type SceneStep, type StreamScene } from '@shared/streamScenes'
+ 
+ /** Round 142: checks a command from the operator window (anything else is refused). */
+ export function parseStreamProgramCommand(x: unknown): StreamProgramCommand | null {
+@@ -29,6 +29,8 @@ export interface StreamProgramDeps {
+   /** Round 145: start the countdown screen's countdown if it has not been started (a scene that shows it). */
+   startCountdown?(): void
+   log?(level: 'info' | 'warn', msg: string): void
++  /** Round 148: put a saved stream layout on the stream (null: no layout), for a scene that names one. */
++  useLayout?(id: string | null, why: string): void
+ }
+ 
+ /** If a video's length is still unknown this long after it started, the scene moves on (it cannot tell when the video ends). */
+@@ -96,24 +98,32 @@ export class StreamProgramEngine {
+     const r = this.d.resolver
+     const { steps, skipped } = r ? sceneSteps(scene, r) : { steps: [], skipped: [] }
+     if (steps.length === 0) throw new Error(skipped.length ? `Nothing in "${scene.name}" can play on the stream: ${skipped.join('; ')}.` : `"${scene.name}" is empty. Add the countdown, a video or slides to it first.`)
+-    this.stopScene('replaced')
++    this.stopScene('scene')
+     if (steps.some((s) => s.kind === 'countdown')) this.d.startCountdown?.()
+     const note = skipped.length ? `Left out: ${skipped.join('; ')}.` : ''
+     this.run = { scene, steps, i: -1, started: false, lastLeft: null, failures: 0, note }
+     this.d.log?.('info', `The stream plays the scene "${scene.name}" (${steps.length} step${steps.length === 1 ? '' : 's'}${scene.followAtZero ? ', following the audience screen when the countdown reaches zero' : ''})${note ? '. ' + note : ''}`)
++    const lay = sceneLayoutTarget(scene.layout)
++    if (lay !== undefined) this.layout(lay, `the scene "${scene.name}" started`)
+     if (scene.followAtZero) { this.zeroTimer = setInterval(() => this.checkZero(), 250); this.zeroTimer.unref?.() }
+     this.next()
+     return this.state
+   }
+ 
+   /** Ends the running scene. The stream keeps what it shows now, unless `why` is 'follow' (the caller follows the audience). */
+-  stopScene(why: 'stopped' | 'replaced' | 'follow' | 'zero'): void {
++  stopScene(why: 'stopped' | 'replaced' | 'follow' | 'zero' | 'scene'): void {
+     if (this.stepTimer) { clearTimeout(this.stepTimer); this.stepTimer = null }
+     if (this.zeroTimer) { clearInterval(this.zeroTimer); this.zeroTimer = null }
+     const r = this.run
+     this.run = null
+-    if (r) this.d.log?.('info', `The scene "${r.scene.name}" ${why === 'zero' ? 'ended: the countdown reached zero, so the stream follows the audience screen' : why === 'stopped' ? 'was stopped (the stream keeps what it shows)' : why === 'follow' ? 'ended: the stream follows the audience screen' : 'ended: other content was sent to the stream'}`)
++    if (r && why !== 'scene') this.d.log?.('info', `The scene "${r.scene.name}" ${why === 'zero' ? 'ended: the countdown reached zero, so the stream follows the audience screen' : why === 'stopped' ? 'was stopped (the stream keeps what it shows)' : why === 'follow' ? 'ended: the stream follows the audience screen' : 'ended: other content was sent to the stream'}`)
+     if (this.state.scene) this.apply({ type: 'sceneInfo', scene: null })
++    // Round 148: the layout for after the scene (not when another scene takes over: that one sets its own).
++    const end = r && why !== 'scene' ? sceneLayoutTarget(r.scene.endLayout) : undefined
++    if (r && end !== undefined) this.layout(end, `the scene "${r.scene.name}" ended`)
++  }
++  private layout(id: string | null, why: string): void {
++    try { this.d.useLayout?.(id, why) } catch (e) { this.d.log?.('warn', `The stream layout could not be changed (${why}): ${e instanceof Error ? e.message : String(e)}`) }
+   }
+ 
+   /** The scene's next step (round again after the last). */
+diff --git a/src/renderer/src/operator/StreamLayoutView.tsx b/src/renderer/src/operator/StreamLayoutView.tsx
+new file mode 100644
+index 0000000..1f1f89f
+--- /dev/null
++++ b/src/renderer/src/operator/StreamLayoutView.tsx
+@@ -0,0 +1,40 @@
++import type { ReactNode } from 'react'
++import { programRect, type StreamLayout } from '@shared/streamLayout'
++import { mediaUrl, MotionLoopView } from '../components/OutputView'
++
++/**
++ * Round 148: a stream layout as the stream page draws it (shared/streamLayout.ts): the background, the program in its box, and the
++ * picture and word layers over it, in a W x H canvas (the output size). The stream bar's monitor uses it, so the operator sees the
++ * stream's whole picture and not only the program. A video background shows its poster (the stream page plays it).
++ */
++export function StreamLayoutView({ layout: l, w: W, h: H, church, children }: { layout: StreamLayout; w: number; h: number; church: string; children: ReactNode }) {
++  const b = l.background
++  const pr = programRect(l.program)
++  const k = pr.w / 100
++  const now = new Date()
++  const fill = (t: string): string => t.replace(/\{church\}/gi, church || 'Church')
++    .replace(/\{time\}/gi, now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
++    .replace(/\{date\}/gi, now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))
++  return (
++    <div data-stream-layout-view style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.color }}>
++      {b.kind === 'image' && b.assetId !== null && <img src={mediaUrl('asset', b.assetId)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
++      {b.kind === 'video' && b.assetId !== null && <img src={mediaUrl('thumb', b.assetId)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
++      {b.kind === 'motion' && b.motion && <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, transform: `scale(${W / 1920}, ${H / 1080})`, transformOrigin: '0 0' }}><MotionLoopView id={b.motion} /></div>}
++      {b.kind !== 'color' && b.kind !== 'gradient' && b.dim > 0 && <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${b.dim / 100})` }} />}
++      <div data-stream-layout-program style={{
++        position: 'absolute', left: (pr.x / 100) * W, top: (pr.y / 100) * H, width: k * W, height: k * H, overflow: 'hidden', background: '#000',
++        borderRadius: (l.program.radius / 100) * k * H,
++        boxShadow: [l.program.border > 0 ? `0 0 0 ${l.program.border * H / 1080}px ${l.program.borderColor}` : '', l.program.shadow ? '0 12px 40px rgba(0,0,0,.55)' : ''].filter(Boolean).join(',') || undefined
++      }}>
++        <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, transform: `scale(${k})`, transformOrigin: '0 0' }}>{children}</div>
++      </div>
++      {l.layers.filter((y) => y.visible).map((y) => (
++        <div key={y.id} data-stream-layout-layer={y.kind} style={{ position: 'absolute', left: `${y.x}%`, top: `${y.y}%`, width: `${y.w}%`, height: `${y.h}%`, opacity: y.opacity / 100, display: 'flex', alignItems: 'center', justifyContent: y.kind === 'text' ? (y.align === 'left' ? 'flex-start' : y.align === 'right' ? 'flex-end' : 'center') : 'center' }}>
++          {y.kind === 'image' ? (y.assetId !== null && <img src={mediaUrl('asset', y.assetId)} alt="" style={{ width: '100%', height: '100%', objectFit: y.fit }} />) : (
++            <span style={{ whiteSpace: 'pre-wrap', fontFamily: `"${y.font}", "Segoe UI", sans-serif`, fontSize: (y.size / 100) * H, color: y.color, fontWeight: y.bold ? 700 : 400, textAlign: y.align, lineHeight: 1.15, textShadow: y.shadow ? '0 2px 6px rgba(0,0,0,.7)' : undefined, background: y.plate ? y.plateColor : undefined, padding: y.plate ? '.15em .5em' : undefined, borderRadius: y.plate ? '.2em' : undefined }}>{fill(y.text)}</span>
++          )}
++        </div>
++      ))}
++    </div>
++  )
++}
+diff --git a/src/renderer/src/operator/StreamProgramBar.tsx b/src/renderer/src/operator/StreamProgramBar.tsx
+index 44df713..c912c4e 100644
+--- a/src/renderer/src/operator/StreamProgramBar.tsx
++++ b/src/renderer/src/operator/StreamProgramBar.tsx
+@@ -11,6 +11,7 @@ import { mediaUrl, OutputView, Stage } from '../components/OutputView'
+ import { useNow } from '../components/OverlayLayer'
+ import { useOperator } from './store'
+ import { usePreviewSlide } from './Monitors'
++import { StreamLayoutView } from './StreamLayoutView'
+ import { toast } from './Toasts'
+ 
+ const useStreamProgram = create<{ s: StreamProgramState }>(() => ({ s: initialStreamProgram }))
+@@ -103,6 +104,7 @@ export function StreamProgramBar() {
+   const settings = useOperator((x) => x.settings)
+   const { outputWidth: w, outputHeight: h } = settings
+   const own = s.mode === 'own'
++  const live = useOperator((x) => x.live)
+   const problem = preview ? streamSlideProblem(preview) : null
+   const [layoutOpen, setLayoutOpen] = useState(false)
+   const layoutOn = !!settings.streamLayout?.enabled
+@@ -115,6 +117,22 @@ export function StreamProgramBar() {
+     if (v instanceof Error) { toast(v.message, 'warn'); return }
+     void saveSetting('streamLayout', v).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'warn'))
+   }
++  const ownView = (
++    <OutputView frame={computeView(s.live)} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={s.live.cut} creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={settings.livePreviews === false} playMedia={settings.livePreviews !== false} motion={settings.livePreviews !== false}
++              foreground={s.countdown && !s.live.black ? (
++                // Round 145: the stream's own countdown screen (the stream page draws it; here, its name and time).
++                <div style={{ position: 'absolute', inset: 0, background: settings.countdown.bgColor, display: 'grid', placeItems: 'center', color: settings.countdown.color, fontSize: 90, fontWeight: 700, textAlign: 'center' }}>
++                  <div>Countdown screen<div style={{ fontSize: 48, fontWeight: 400, opacity: 0.8 }}>{settings.countdown.caption}</div></div>
++                </div>
++              ) : s.video && !s.live.black ? (
++                // The operator window never decodes the stream's video (the stream page plays it): its poster and name instead.
++                <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'grid', placeItems: 'center' }}>
++                  <img src={mediaUrl('thumb', s.video.assetId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
++                  <div style={{ position: 'absolute', left: 40, bottom: 32, color: '#fff', fontSize: 52, textShadow: '0 2px 8px #000' }}>Video on the stream: {s.video.title}</div>
++                </div>
++              ) : undefined} />
++  )
++  const followView = <OutputView frame={computeView(live)} w={w} h={h} fadeMs={0} mode="cut" cut creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still playMedia={false} motion={false} />
+   return (
+     <div className={`flex flex-col gap-2 rounded-lg border p-2 ${own ? 'border-warn/70 bg-warn/5' : 'border-line'}`} data-stream-program={s.mode}>
+       <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${own ? 'text-warn' : 'text-muted'}`} title={streamProgramLabel(s)}>
+@@ -133,22 +151,14 @@ export function StreamProgramBar() {
+         )}
+       </div>
+       {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
+-      {own && (
+-        <div className="overflow-hidden rounded-sm border border-warn/60" aria-label="What the stream shows">
++      {/* Round 148: with a layout on, the monitor shows the stream's whole picture (background, the program in its box, layers),
++          also while the stream follows the audience screen (its slide then shows still here: the Live monitor plays it). */}
++      {(own || layoutOn) && (
++        <div className={`overflow-hidden rounded-sm border ${own ? 'border-warn/60' : 'border-line'}`} aria-label="What the stream shows" data-stream-monitor={layoutOn ? 'layout' : 'program'}>
+           <Stage w={w} h={h}>
+-            <OutputView frame={computeView(s.live)} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={s.live.cut} creditScale={settings.ccli.creditScale} altStyle={settings.secondLanguage} still={settings.livePreviews === false} playMedia={settings.livePreviews !== false} motion={settings.livePreviews !== false}
+-              foreground={s.countdown && !s.live.black ? (
+-                // Round 145: the stream's own countdown screen (the stream page draws it; here, its name and time).
+-                <div style={{ position: 'absolute', inset: 0, background: settings.countdown.bgColor, display: 'grid', placeItems: 'center', color: settings.countdown.color, fontSize: 90, fontWeight: 700, textAlign: 'center' }}>
+-                  <div>Countdown screen<div style={{ fontSize: 48, fontWeight: 400, opacity: 0.8 }}>{settings.countdown.caption}</div></div>
+-                </div>
+-              ) : s.video && !s.live.black ? (
+-                // The operator window never decodes the stream's video (the stream page plays it): its poster and name instead.
+-                <div style={{ position: 'absolute', inset: 0, background: '#000', display: 'grid', placeItems: 'center' }}>
+-                  <img src={mediaUrl('thumb', s.video.assetId)} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+-                  <div style={{ position: 'absolute', left: 40, bottom: 32, color: '#fff', fontSize: 52, textShadow: '0 2px 8px #000' }}>Video on the stream: {s.video.title}</div>
+-                </div>
+-              ) : undefined} />
++            {layoutOn && settings.streamLayout
++              ? <StreamLayoutView layout={settings.streamLayout} w={w} h={h} church={settings.churchName ?? ''}>{own ? ownView : followView}</StreamLayoutView>
++              : ownView}
+           </Stage>
+         </div>
+       )}
+diff --git a/src/renderer/src/operator/StreamScenes.tsx b/src/renderer/src/operator/StreamScenes.tsx
+index b3a798a..772066c 100644
+--- a/src/renderer/src/operator/StreamScenes.tsx
++++ b/src/renderer/src/operator/StreamScenes.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useState } from 'react'
+ import { createPortal } from 'react-dom'
+ import { ArrowDown, ArrowUp, Clapperboard, Film, Layers, Plus, Timer, Trash2, X } from 'lucide-react'
+-import { DEFAULT_SCENE_SECONDS, MAX_SCENE_ITEMS, MAX_STREAM_SCENES, newScene, SCENE_SECONDS, sceneItemLabel, type StreamScene, type StreamSceneItem } from '@shared/streamScenes'
++import { SCENE_LAYOUT_OFF, DEFAULT_SCENE_SECONDS, MAX_SCENE_ITEMS, MAX_STREAM_SCENES, newScene, SCENE_SECONDS, sceneItemLabel, type StreamScene, type StreamSceneItem } from '@shared/streamScenes'
+ import type { MediaAsset, PresentationSummary } from '@shared/types'
+ import { useOperator } from './store'
+ import { toast } from './Toasts'
+@@ -19,6 +19,7 @@ const clampSec = (n: number): number => Math.max(SCENE_SECONDS.min, Math.min(SCE
+ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; startId?: string | null }) {
+   const saved = useOperator((x) => x.settings.streamScenes) ?? []
+   const saveSetting = useOperator((x) => x.saveSetting)
++  const layouts = useOperator((x) => x.settings.streamLayouts) ?? []
+   const [scenes, setScenes] = useState<StreamScene[]>(saved)
+   const [sel, setSel] = useState<string | null>(startId ?? saved[0]?.id ?? null)
+   const [videos, setVideos] = useState<MediaAsset[]>([])
+@@ -68,6 +69,26 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void;
+                 <input type="checkbox" checked={cur.followAtZero} onChange={(e) => change((s) => ({ ...s, followAtZero: e.target.checked }))} data-scene-follow-zero />
+                 When the countdown reaches zero, stop the scene and let the stream follow the audience screen
+               </label>
++              {/* Round 148: the stream layout while the scene plays, and after it */}
++              <div className="flex flex-wrap items-center gap-2 text-xs" data-scene-layouts>
++                {([['layout', 'Stream layout while it plays'], ['endLayout', 'When it ends']] as const).map(([k, label]) => {
++                  const v = cur[k]
++                  const gone = v !== undefined && v !== SCENE_LAYOUT_OFF && !layouts.some((l) => l.id === v)
++                  return (
++                    <label key={k} className="flex items-center gap-1.5">
++                      <span className="text-muted">{label}</span>
++                      <select className={field} data-scene-layout={k} aria-label={label} value={v ?? ''}
++                        onChange={(e) => { const x = e.target.value; change((s) => { const n = { ...s }; if (x) n[k] = x; else delete n[k]; return n }) }}>
++                        <option value="">Leave as it is</option>
++                        <option value={SCENE_LAYOUT_OFF}>No layout</option>
++                        {gone && <option value={v}>(a deleted layout)</option>}
++                        {layouts.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
++                      </select>
++                    </label>
++                  )
++                })}
++                {layouts.length === 0 && <span className="text-[11px] text-muted">Make layouts with the stream bar's Layout button.</span>}
++              </div>
+               <ol className="flex flex-col gap-1.5" aria-label="What the scene plays, in turn">
+                 {cur.items.length === 0 && <li className="rounded-md border border-dashed border-line p-3 text-center text-xs text-muted">Empty. Add the countdown, a video or slides below.</li>}
+                 {cur.items.map((it, i) => (
+@@ -103,7 +124,7 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void;
+                 <button className={small} disabled={!v0 || cur.items.length >= MAX_SCENE_ITEMS} data-scene-add="video" title={v0 ? 'A video from the media library, played to its end' : 'There are no videos in the media library'} onClick={() => v0 && setItems((l) => [...l, { kind: 'video', assetId: v0.id, title: v0.name.slice(0, 200) }])}><Film size={14} aria-hidden /> Video</button>
+                 <button className={small} disabled={!p0 || cur.items.length >= MAX_SCENE_ITEMS} data-scene-add="slides" title={p0 ? 'The slides of a presentation, a few seconds each (announcements)' : 'There are no presentations yet'} onClick={() => p0 && setItems((l) => [...l, { kind: 'slides', presentationId: p0.id, title: p0.title.slice(0, 200), seconds: DEFAULT_SCENE_SECONDS.slides }])}><Layers size={14} aria-hidden /> Slides</button>
+               </div>
+-              <p className="text-[11px] text-muted">Videos play with their sound on the stream. Web pages in slides are left out (they show on the stream only as the audience window shows them). A countdown that uses a design shows on the stream in its plain look.</p>
++              <p className="text-[11px] text-muted">Videos play with their sound on the stream. Web pages in slides are left out (they show on the stream only as the audience window shows them). A stream layout set here changes when the scene starts and when it ends (stopped, other content sent, or the countdown at zero); starting another scene uses that scene's layout.</p>
+             </div>
+           ) : <div className="flex flex-1 items-center justify-center text-xs text-muted">No scenes yet. Press New scene.</div>}
+         </div>
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 7f330b7..9c79b34 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Smoother feed for OBS and vMix, and layouts in scenes',
++    items: [
++      'Videos on the stream and the feed for OBS and vMix no longer stutter, and the feed no longer stops for a moment every 20 seconds while a video plays.',
++      'A pre-service scene can use a stream layout while it plays and another when it ends.',
++      'The stream bar\'s monitor shows the layout: background, the program in its box, logo and words.'
++    ]
++  },
+   {
+     title: 'Saved stream layouts and the countdown camera on the stream',
+     items: [
+diff --git a/src/shared/avSync.ts b/src/shared/avSync.ts
+index d2a5b5c..7bde0ca 100644
+--- a/src/shared/avSync.ts
++++ b/src/shared/avSync.ts
+@@ -46,15 +46,35 @@ function decimate(a: Float32Array, k: number): Float32Array {
+   for (let i = 0; i < n; i++) { let s = 0; for (let j = 0; j < k; j++) s += a[i * k + j]; o[i] = s / k }
+   return o
+ }
+-function bestLag(ref: Float32Array, seg: Float32Array, from: number, to: number): { lag: number; score: number } {
++/**
++ * Round 148: the long searches are written as steps (generators) that pause every so often. runSteps runs them straight through;
++ * runSliced (main process) gives way to other work every few milliseconds, so a lip sync check never holds up the program feed for
++ * OBS and vMix (a check took about 1 s of LeurCast's main thread at once here, and the feed stopped for 0.8 s every 20 s).
++ */
++export type Steps<T> = Generator<void, T, void>
++export function runSteps<T>(g: Steps<T>): T { for (;;) { const r = g.next(); if (r.done) return r.value } }
++export async function runSliced<T>(g: Steps<T>, sliceMs = 6, pause: () => Promise<void> = () => new Promise((r) => setTimeout(r, 0)), now: () => number = () => performance.now()): Promise<T> {
++  let t = now()
++  for (;;) {
++    const r = g.next()
++    if (r.done) return r.value
++    if (now() - t >= sliceMs) { await pause(); t = now() }
++  }
++}
++/** Work between two pauses of a search: about this many multiplications. */
++const STEP_WORK = 400_000
++function* bestLagSteps(ref: Float32Array, seg: Float32Array, from: number, to: number): Steps<{ lag: number; score: number }> {
+   let se = 0; for (let i = 0; i < seg.length; i++) se += seg[i] * seg[i]
+   let best = -2, at = -1
+   if (se <= 0) return { lag: -1, score: 0 }
++  const every = Math.max(1, Math.floor(STEP_WORK / Math.max(1, seg.length)))
++  let n = 0
+   for (let l = Math.max(0, from); l <= Math.min(to, ref.length - seg.length); l++) {
+     let d = 0, re = 0
+     for (let i = 0; i < seg.length; i++) { const r = ref[l + i]; d += r * seg[i]; re += r * r }
+     const c = re > 0 ? d / Math.sqrt(re * se) : 0
+     if (c > best) { best = c; at = l }
++    if (++n % every === 0) yield
+   }
+   return { lag: at, score: best }
+ }
+@@ -65,12 +85,15 @@ function bestLag(ref: Float32Array, seg: Float32Array, from: number, to: number)
+  * it). First coarsely at 1 kHz, then exactly at 8 kHz.
+  */
+ export function findInFile(ref: Float32Array, refStartSec: number, seg: Float32Array): { mediaSec: number; score: number } | null {
++  return runSteps(findInFileSteps(ref, refStartSec, seg))
++}
++export function* findInFileSteps(ref: Float32Array, refStartSec: number, seg: Float32Array): Steps<{ mediaSec: number; score: number } | null> {
+   if (seg.length < SYNC_RATE || ref.length < seg.length) return null
+   let energy = 0; for (let i = 0; i < seg.length; i++) energy += seg[i] * seg[i]
+   if (Math.sqrt(energy / seg.length) < 0.003) return null // silence: nothing to match
+-  const c = bestLag(decimate(ref, 8), decimate(seg, 8), 0, Math.floor(ref.length / 8))
++  const c = yield* bestLagSteps(decimate(ref, 8), decimate(seg, 8), 0, Math.floor(ref.length / 8))
+   if (c.lag < 0) return null
+-  const f = bestLag(ref, seg, c.lag * 8 - 16, c.lag * 8 + 16)
++  const f = yield* bestLagSteps(ref, seg, c.lag * 8 - 16, c.lag * 8 + 16)
+   if (f.lag < 0) return null
+   return { mediaSec: refStartSec + f.lag / SYNC_RATE, score: f.score }
+ }
+diff --git a/src/shared/lipProbe.ts b/src/shared/lipProbe.ts
+index 2f66056..8de4a0b 100644
+--- a/src/shared/lipProbe.ts
++++ b/src/shared/lipProbe.ts
+@@ -11,7 +11,7 @@
+  * The picture: small grey copies (64x36) of the stream's and the file's frames, compared by correlation; only frames of the file that
+  * move, and that match one place clearly, count. The sound: findInFile (round 131).
+  */
+-import { SYNC_RATE, findInFile } from './avSync'
++import { SYNC_RATE, findInFileSteps, runSteps, type Steps } from './avSync'
+ 
+ export const PROBE_W = 64
+ export const PROBE_H = 36
+@@ -52,8 +52,12 @@ export function showinfoTimes(stderr: string): number[] {
+  * clearly in the stream. Null when too few were (a still picture, the video not on screen, or not filling enough of it).
+  */
+ export function pictureOffset(out: ProbeFrames, ref: ProbeFrames): { off: number; n: number; spread: number } | null {
++  return runSteps(pictureOffsetSteps(out, ref))
++}
++function* pictureOffsetSteps(out: ProbeFrames, ref: ProbeFrames): Steps<{ off: number; n: number; spread: number } | null> {
+   const d: number[] = []
+   for (let i = 2; i < ref.px.length - 2; i++) {
++    yield // Round 148: one frame of the file (about 0.5 ms) between pauses
+     const r = ref.px[i]
+     if (dot(r, ref.px[i - 2]) > 0.995 && dot(r, ref.px[i + 2]) > 0.995) continue // not moving: it would match anywhere
+     let best = -2, bj = -1
+@@ -83,9 +87,12 @@ export function pictureOffset(out: ProbeFrames, ref: ProbeFrames): { off: number
+  * clearly in the file (a piece with the microphone or a limiter peak over it matches less well and is left out).
+  */
+ export function soundOffset(out: Float32Array, outStart: number, ref: Float32Array, refStart: number): { off: number; score: number } | null {
++  return runSteps(soundOffsetSteps(out, outStart, ref, refStart))
++}
++function* soundOffsetSteps(out: Float32Array, outStart: number, ref: Float32Array, refStart: number): Steps<{ off: number; score: number } | null> {
+   const len = 2 * SYNC_RATE, d: number[] = [], sc: number[] = []
+   for (let a = 0; a + len <= out.length; a += SYNC_RATE / 2) {
+-    const r = findInFile(ref, refStart, out.subarray(a, a + len))
++    const r = yield* findInFileSteps(ref, refStart, out.subarray(a, a + len))
+     if (r && r.score >= 0.6) { d.push(outStart + a / SYNC_RATE - r.mediaSec); sc.push(r.score) }
+   }
+   if (d.length < 2) return null
+@@ -100,13 +107,17 @@ export function soundOffset(out: Float32Array, outStart: number, ref: Float32Arr
+  * How far the stream's picture is ahead of its sound (seconds; negative: behind), from the decoded stream and the decoded file. Both
+  * are on the stream's own timeline, so nothing LeurCast assumed about any part of the way enters it.
+  */
+-export function measureLead(o: {
++type LeadInput = {
+   outGray: Uint8Array; outPts: number[]; refGray: Uint8Array; refPts: number[]
+   outSound: Float32Array; outSoundStart: number; refSound: Float32Array; refSoundStart: number
+-}): { lead: number; pictures: number; soundScore: number } | { fail: string } {
+-  const pic = pictureOffset(probeFrames(o.outGray, o.outPts), probeFrames(o.refGray, o.refPts))
++}
++type Lead = { lead: number; pictures: number; soundScore: number } | { fail: string }
++export function measureLead(o: LeadInput): Lead { return runSteps(measureLeadSteps(o)) }
++/** Round 148: the same, as steps (see runSliced in avSync.ts): the main process runs it in slices of a few milliseconds. */
++export function* measureLeadSteps(o: LeadInput): Steps<Lead> {
++  const pic = yield* pictureOffsetSteps(probeFrames(o.outGray, o.outPts), probeFrames(o.refGray, o.refPts))
+   if (!pic) return { fail: 'the picture could not be matched with the video file (a still picture, or the video not filling the screen)' }
+-  const snd = soundOffset(o.outSound, o.outSoundStart, o.refSound, o.refSoundStart)
++  const snd = yield* soundOffsetSteps(o.outSound, o.outSoundStart, o.refSound, o.refSoundStart)
+   if (!snd) return { fail: 'the sound could not be matched with the video file (too quiet, or too much other sound mixed in)' }
+   return { lead: snd.off - pic.off, pictures: pic.n, soundScore: snd.score }
+ }
+diff --git a/src/shared/stream.ts b/src/shared/stream.ts
+index 4ac6911..9cbfc72 100644
+--- a/src/shared/stream.ts
++++ b/src/shared/stream.ts
+@@ -629,6 +629,16 @@ export class FrameClock implements Pacer {
+     if (this.keepOne && l && l.id !== this.lastSentId) this.held = l
+     this.latest = { src: frame, id: this.nextId++, at: this.now() }
+   }
++  /**
++   * Round 148: a newer paint of the same moment as the newest picture (Chromium paints a video picture twice, a few ms apart): it
++   * takes that picture's place, keeping its number, so it is neither a new picture (which would push the kept one out, see keepOne)
++   * nor lost (a picture already sent repeats with it).
++   */
++  update(frame: FrameSource): void {
++    const l = this.latest
++    if (!l) { this.push(frame); return }
++    l.src = frame
++  }
+   /**
+    * Round 127: the page's paints and this clock are two clocks of the same rate that are not in step. Whenever two paints land
+    * between two ticks, the first was replaced before its turn (a video frame missing from the stream) and the tick after had
+diff --git a/src/shared/streamScenes.ts b/src/shared/streamScenes.ts
+index c6e85e8..203d1c2 100644
+--- a/src/shared/streamScenes.ts
++++ b/src/shared/streamScenes.ts
+@@ -20,6 +20,21 @@ export interface StreamScene {
+   items: StreamSceneItem[]
+   /** When the countdown screen's countdown reaches zero, stop the scene and let the stream follow the audience screen. */
+   followAtZero: boolean
++  /**
++   * Round 148: the saved stream layout (shared/streamLayout.ts) the stream uses while the scene plays, 'off' for none; absent: the
++   * layout is left as it is.
++   */
++  layout?: string
++  /** Round 148: the stream layout to use when the scene ends (stopped, other content sent, or the countdown at zero), or 'off'. */
++  endLayout?: string
++}
++
++/** Round 148: a scene's layout choice: a saved layout's id, or 'off'. */
++export const SCENE_LAYOUT_OFF = 'off'
++const layoutRef = (x: unknown): boolean => x === undefined || (typeof x === 'string' && /^[a-z0-9-]{1,40}$/i.test(x))
++/** What a scene's layout choice does: undefined (leave the layout), null (no layout), or a saved layout's id. */
++export function sceneLayoutTarget(v: string | undefined): string | null | undefined {
++  return v === undefined ? undefined : v === SCENE_LAYOUT_OFF ? null : v
+ }
+ 
+ export const MAX_STREAM_SCENES = 20
+@@ -44,7 +59,8 @@ export function isStreamScene(x: unknown): x is StreamScene {
+   if (typeof x !== 'object' || x === null) return false
+   const o = x as Record<string, unknown>
+   return typeof o.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(o.id) && text(o.name, 80) && o.name.trim().length > 0 &&
+-    Array.isArray(o.items) && o.items.length <= MAX_SCENE_ITEMS && o.items.every(isStreamSceneItem) && typeof o.followAtZero === 'boolean'
++    Array.isArray(o.items) && o.items.length <= MAX_SCENE_ITEMS && o.items.every(isStreamSceneItem) && typeof o.followAtZero === 'boolean' &&
++    layoutRef(o.layout) && layoutRef(o.endLayout)
+ }
+ 
+ export function isStreamScenes(x: unknown): x is StreamScene[] {
+diff --git a/tests/round148.test.ts b/tests/round148.test.ts
+new file mode 100644
+index 0000000..5902cd1
+--- /dev/null
++++ b/tests/round148.test.ts
+@@ -0,0 +1,177 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
++import { readFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { FrameClock } from '../src/shared/stream'
++import { findInFile, findInFileSteps, runSliced, runSteps, SYNC_RATE } from '../src/shared/avSync'
++import { measureLead, measureLeadSteps } from '../src/shared/lipProbe'
++import { StreamProgramEngine } from '../src/main/streamProgramEngine'
++import { isStreamScene, sceneLayoutTarget, type StreamScene } from '../src/shared/streamScenes'
++
++const src = (p: string): string => readFileSync(join(__dirname, '..', p), 'utf8')
++
++// Round 148: Chromium paints each video picture twice, a few ms apart. Before, the second copy waited out the paint slot and
++// reached the clock 20 ms later as a new picture; the clock's kept picture gave way to it, so the video on the feed stepped 0, 2, 0, 2.
++function run(sameAsUpdate: boolean, seed = 3): Map<string, number> {
++  let now = 0
++  let tick = null as (() => void) | null
++  const sent: number[] = []
++  const c = new FrameClock(30, (f) => { sent.push(f[0] | (f[1] << 8)); return true }, () => now, (fn) => { tick = fn; return 1 as never }, () => { tick = null })
++  c.keepOne = true
++  let r = seed
++  const rnd = (): number => { r = (r * 1103515245 + 12345) & 0x7fffffff; return r / 0x7fffffff }
++  // video picture n painted at about n/30 s (±7 ms, as measured), then again 2-5 ms later
++  const ev: { t: number; n: number; second: boolean }[] = []
++  for (let n = 1; n <= 300; n++) {
++    const t = n * (1000 / 30) + (rnd() - 0.5) * 14
++    ev.push({ t, n, second: false })
++    ev.push({ t: sameAsUpdate ? t + 2 + rnd() * 3 : t + 20, n, second: true })
++  }
++  ev.sort((a, b) => a.t - b.t)
++  let p = 0
++  c.start()
++  // ticks every 11 ms (period / 3), the phase of the page's pictures drifting against them
++  for (now = 0; now < 301 * (1000 / 30); now += 11.1) {
++    while (p < ev.length && ev[p].t <= now) {
++      const e = ev[p++]; const f = new Uint8Array([e.n & 255, e.n >> 8])
++      if (e.second && sameAsUpdate) c.update(f); else c.push(f)
++    }
++    tick?.()
++  }
++  const steps = new Map<string, number>()
++  for (let i = 1; i < sent.length; i++) { const k = String(sent[i] - sent[i - 1]); steps.set(k, (steps.get(k) ?? 0) + 1) }
++  return steps
++}
++
++describe('Round 148: the video on the OBS/vMix feed moves one picture per frame', () => {
++  it('the late copy of a picture pushed out the next one (the old way)', () => {
++    let bad = 0
++    for (const seed of [1, 2, 3, 4, 5]) { const s = run(false, seed); bad += (s.get('0') ?? 0) + (s.get('2') ?? 0) }
++    expect(bad).toBeGreaterThan(50)
++  })
++  it('a copy of the same moment only refreshes the picture: every picture goes out, in order', () => {
++    for (const seed of [1, 2, 3, 4, 5]) {
++      const s = run(true, seed)
++      const ones = s.get('1') ?? 0
++      const other = [...s.entries()].filter(([k]) => k !== '1').reduce((a, [, v]) => a + v, 0)
++      expect(ones).toBeGreaterThan(280)
++      expect(other).toBeLessThanOrEqual(6)
++    }
++  })
++  it('update keeps the picture number (no new picture) and works before the first picture', () => {
++    let now = 0
++    const sent: number[] = []
++    let tick = null as (() => void) | null
++    const c = new FrameClock(30, (f) => { sent.push(f[0]); return true }, () => now, (fn) => { tick = fn; return 1 as never }, () => { tick = null })
++    c.keepOne = true
++    c.update(new Uint8Array([7]))
++    c.start(); tick?.()
++    expect(sent).toEqual([7])
++    c.update(new Uint8Array([8])) // the same moment, newer copy: the next frame repeats with it
++    now = 34; tick?.()
++    expect(sent).toEqual([7, 8])
++    expect(c.repeats).toBe(1)
++  })
++  it('the paint handler treats a paint within 8 ms of the one before as the same moment', () => {
++    const s = src('src/main/streamCapture.ts')
++    expect(s).toContain('const SAME_MS = 8')
++    expect(s).toContain('deliver(image, true)')
++    expect(src('src/main/captureHelper.ts')).toContain('if (same) { pacer.update(f); return }')
++  })
++})
++
++describe('Round 148: the lip sync check gives way to the feed', () => {
++  const noise = (n: number, seed: number): Float32Array => { let a = seed >>> 0; return Float32Array.from({ length: n }, () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 - 0.5 }) }
++  it('the step versions give the same answers as before', () => {
++    const ref = noise(12 * SYNC_RATE, 9)
++    const seg = ref.slice(5 * SYNC_RATE, 7 * SYNC_RATE)
++    expect(runSteps(findInFileSteps(ref, 1, seg))).toEqual(findInFile(ref, 1, seg))
++    expect(findInFile(ref, 1, seg)?.mediaSec).toBeCloseTo(6, 3)
++  })
++  it('runSliced pauses every few ms and the result is the same', async () => {
++    const ref = noise(20 * SYNC_RATE, 4)
++    const seg = ref.slice(9 * SYNC_RATE, 11 * SYNC_RATE)
++    let pauses = 0
++    const r = await runSliced(findInFileSteps(ref, 0, seg), 2, async () => { pauses++ })
++    expect(r?.mediaSec).toBeCloseTo(9, 3)
++    expect(pauses).toBeGreaterThan(3)
++  })
++  it('no step of a whole check takes long (each slice is short)', async () => {
++    const fr = 64 * 36
++    const mk = (n: number, off: number): Uint8Array => { const g = new Uint8Array(n * fr); for (let i = 0; i < n; i++) for (let k = 0; k < fr; k++) g[i * fr + k] = (((i + off) * 37) ^ (k * 13)) & 255; return g }
++    const ref = noise(20 * SYNC_RATE, 2)
++    const o = { outGray: mk(120, 30), outPts: Array.from({ length: 120 }, (_, i) => 10 + i / 30), refGray: mk(240, 0), refPts: Array.from({ length: 240 }, (_, i) => 9 + i / 30), outSound: ref.slice(10 * SYNC_RATE, 14 * SYNC_RATE), outSoundStart: 10, refSound: ref, refSoundStart: 0 }
++    const g = measureLeadSteps(o)
++    let longest = 0
++    for (;;) { const t = performance.now(); const r = g.next(); longest = Math.max(longest, performance.now() - t); if (r.done) { expect(r.value).toEqual(measureLead(o)); break } }
++    expect(longest).toBeLessThan(40) // a single step; before, the whole check (about 1 s here) was one block
++  })
++  it('the main process runs the check in slices', () => {
++    const s = src('src/main/lipProbe.ts')
++    expect(s).toContain('return await runSliced(measureLeadSteps({')
++    expect(s).not.toMatch(/return measureLead\(/)
++  })
++})
++
++describe('Round 148: a pre-service scene can change the stream layout', () => {
++  beforeEach(() => { vi.useFakeTimers() })
++  afterEach(() => { vi.useRealTimers() })
++  const base: StreamScene = { id: 'sc-1', name: 'Welcome', items: [{ kind: 'countdown', seconds: 10 }], followAtZero: true }
++  const make = (scenes: StreamScene[], left: { v: number | null }) => {
++    const used: [string | null, string][] = []
++    const e = new StreamProgramEngine({
++      onChange: () => {}, now: () => Date.now(), scene: (id) => scenes.find((x) => x.id === id) ?? null,
++      resolver: { slides: () => null, video: () => null, problem: () => null }, countdownLeft: () => left.v,
++      useLayout: (id, why) => { used.push([id, why]) }
++    })
++    return { e, used }
++  }
++  it('saves and checks the two choices', () => {
++    expect(isStreamScene({ ...base, layout: 'layout-1', endLayout: 'off' })).toBe(true)
++    expect(isStreamScene({ ...base, layout: 'bad id!' })).toBe(false)
++    expect(isStreamScene(base)).toBe(true) // a Round 145 scene leaves the layout as it is
++    expect([sceneLayoutTarget(undefined), sceneLayoutTarget('off'), sceneLayoutTarget('layout-2')]).toEqual([undefined, null, 'layout-2'])
++  })
++  it('its layout when it starts, the end layout when the countdown reaches zero', () => {
++    const left = { v: 5_000 as number | null }
++    const { e, used } = make([{ ...base, layout: 'before', endLayout: 'sermon' }], left)
++    e.dispatch({ type: 'scene', id: 'sc-1' })
++    expect(used).toEqual([['before', 'the scene "Welcome" started']])
++    vi.advanceTimersByTime(300); left.v = 0; vi.advanceTimersByTime(300)
++    expect(used[1]).toEqual(['sermon', 'the scene "Welcome" ended'])
++    expect(e.get().mode).toBe('follow')
++    e.dispose()
++  })
++  it('the end layout also when stopped; another scene uses its own and not the first one\'s end layout', () => {
++    const left = { v: null as number | null }
++    const scenes: StreamScene[] = [{ ...base, endLayout: 'off' }, { ...base, id: 'sc-2', name: 'Promo', layout: 'promo' }]
++    const { e, used } = make(scenes, left)
++    e.dispatch({ type: 'scene', id: 'sc-1' })
++    expect(used).toEqual([]) // no layout while it plays: left as it is
++    e.dispatch({ type: 'scene', id: 'sc-2' })
++    expect(used).toEqual([['promo', 'the scene "Promo" started']])
++    e.dispatch({ type: 'stopScene' })
++    expect(used.length).toBe(1) // sc-2 has no end layout
++    e.dispatch({ type: 'scene', id: 'sc-1' }); e.dispatch({ type: 'follow' })
++    expect(used[1]).toEqual([null, 'the scene "Welcome" ended'])
++    e.dispose()
++  })
++  it('a layout that cannot be used is written to the log and the scene still plays', () => {
++    const logs: string[] = []
++    const e = new StreamProgramEngine({
++      onChange: () => {}, now: () => Date.now(), scene: () => ({ ...base, layout: 'gone' }),
++      resolver: { slides: () => null, video: () => null, problem: () => null }, log: (_l, m) => { logs.push(m) },
++      useLayout: () => { throw new Error('that layout is not saved any more') }
++    })
++    e.dispatch({ type: 'scene', id: 'sc-1' })
++    expect(e.get().scene?.name).toBe('Welcome')
++    expect(logs.some((m) => /layout could not be changed .*not saved any more/.test(m))).toBe(true)
++    e.dispose()
++  })
++  it('the main process puts the saved layout on the stream; the editor and the bar monitor', () => {
++    expect(src('src/main/index.ts')).toContain("const v = applySavedLayout(settings.get('streamLayout'), settings.get('streamLayouts') ?? [], id)")
++    expect(src('src/renderer/src/operator/StreamScenes.tsx')).toContain("data-scene-layout={k}")
++    const bar = src('src/renderer/src/operator/StreamProgramBar.tsx')
++    expect(bar).toContain('<StreamLayoutView layout={settings.streamLayout}')
++    expect(bar).toContain('{(own || layoutOn) && (')
++  })
++})
+-- 
+2.43.0
+

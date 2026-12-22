@@ -56,7 +56,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
     // A packaged LeurCast is started again as it is; `electron .` (development, tests) needs the app folder first.
     const args = [...(app.isPackaged ? [] : [app.getAppPath()]), captureArg({ port, token, width, height, fps, sound })]
     // Switches LeurCast itself was started with apply to the drawing process too (development and tests).
-    for (const sw of ['--no-sandbox', '--ignore-certificate-errors', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']) if (process.argv.includes(sw)) args.push(sw)
+    for (const sw of ['--no-sandbox', '--ignore-certificate-errors', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']) for (const a of process.argv) if (a === sw || a.startsWith(`${sw}=`)) args.push(a) // Round 141: with its value (tests: several fake cameras)
     try {
       const env = { ...process.env }
       delete env.ELECTRON_RUN_AS_NODE

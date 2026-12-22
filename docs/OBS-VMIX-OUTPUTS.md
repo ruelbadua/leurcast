@@ -98,7 +98,7 @@ Round B: `/output?view=audience`, and the audience feed if wanted. Round C: SRT,
 3. Sound: the feed carries LeurCast's sound (videos, music) and the audio input chosen in Settings › Streaming. If OBS or vMix also
    take the room sound from the mixer, choose no audio input in LeurCast or mute it in OBS/vMix, or the microphone is heard twice.
 4. **OBS** (from memory): Sources › + › **Media Source** › untick **Local File** › **Input**: the address › **Input Format**: `mpegts`.
-   Leave "Restart playback when source becomes active" off; leave "Network Buffering" at 2 MB or more (Round 138: less made OBS drop pictures whenever the computer was busy). Use it in the
+   Leave "Restart playback when source becomes active" off; leave "Network Buffering" at 2 MB (Round 141: raising it does not cure drops). If OBS shows "Encoding overloaded" or fewer frames than set, use a hardware encoder in Settings › Output, set Common FPS to the feed's, keep the output no larger than the feed and remove Display or Window Capture of LeurCast (from memory of OBS; Round 141). Use it in the
    streaming scene and the recording scene alike: OBS's stream and its recording both come from it.
 5. **vMix** (from memory): **Add Input › Stream / SRT**, stream type for a URL (not RTMP or SRT), paste the address.
 6. The feed starts when the first program connects (about a second) and stops 20 s after the last one leaves. Starting or stopping

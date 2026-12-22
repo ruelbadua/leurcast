@@ -54,7 +54,12 @@ export interface StreamSettings {
   appAudio?: boolean // put the sound of videos LeurCast plays into the stream, mixed with the audio device (missing = yes)
   extras?: StreamDestination[] // more places to send the same stream (their keys are kept encrypted, like the main key)
   mix?: StreamMix // round 55: level and mute for the audio device, video sound and background music (missing = DEFAULT_MIX)
+  micDelayMs?: number // round 141: the audio device's sound waits this long (0-1000 ms) so it meets the camera's later picture (missing = 0)
 }
+
+/** Round 141: the audio device's delay in use (0 when unset or out of range). */
+export const micDelayOf = (s: { micDelayMs?: number }): number => (Number.isInteger(s.micDelayMs) && s.micDelayMs! > 0 && s.micDelayMs! <= MAX_MIC_DELAY_MS ? s.micDelayMs! : 0)
+export const MAX_MIC_DELAY_MS = 1000
 
 /** Another place the same picture and sound go: YouTube and Facebook at once, or an SRT receiver. */
 export interface StreamDestination {
@@ -108,7 +113,7 @@ export function isStreamSettings(x: unknown): x is StreamSettings {
     int(s.fps, 10, 60) && int(s.videoKbps, 300, 20000) && int(s.audioKbps, 32, 320) &&
     typeof s.audioDevice === 'string' && s.audioDevice.length <= 200 && !/[\u0000-\u001f\u007f"]/.test(s.audioDevice) &&
     ['auto', 'libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(s.encoder as string) &&
-    typeof s.ffmpegPath === 'string' && s.ffmpegPath.length <= 400 && !/[\u0000-\u001f\u007f]/.test(s.ffmpegPath) && (s.adapt === undefined || typeof s.adapt === 'boolean') && (s.dynamicBitrate === undefined || typeof s.dynamicBitrate === 'boolean') && (s.ipv4 === undefined || typeof s.ipv4 === 'boolean') && (s.appAudio === undefined || typeof s.appAudio === 'boolean') && (s.mix === undefined || isStreamMix(s.mix)) &&
+    typeof s.ffmpegPath === 'string' && s.ffmpegPath.length <= 400 && !/[\u0000-\u001f\u007f]/.test(s.ffmpegPath) && (s.adapt === undefined || typeof s.adapt === 'boolean') && (s.dynamicBitrate === undefined || typeof s.dynamicBitrate === 'boolean') && (s.ipv4 === undefined || typeof s.ipv4 === 'boolean') && (s.appAudio === undefined || typeof s.appAudio === 'boolean') && (s.mix === undefined || isStreamMix(s.mix)) && (s.micDelayMs === undefined || (Number.isInteger(s.micDelayMs) && (s.micDelayMs as number) >= 0 && (s.micDelayMs as number) <= MAX_MIC_DELAY_MS)) &&
     (s.extras === undefined || (Array.isArray(s.extras) && s.extras.length <= MAX_EXTRA_DESTINATIONS && s.extras.every(isStreamDestination) &&
       new Set(s.extras.map((d) => (d as StreamDestination).id)).size === s.extras.length))
 }
@@ -193,7 +198,7 @@ export function buildEncoderArgs(cfg: StreamSettings, platform: Platform, o: Enc
   // Sound (round 55): the audio device at its mix level, LeurCast's own sound (already at its levels), or silence; always metered.
   const mix = mixOf(cfg)
   const device = !!cfg.audioDevice
-  const plan = audioPlan({ device, page: !!o.appAudioPort, micGain: gainOf(mix.mic), meter: o.meter })
+  const plan = audioPlan({ device, page: !!o.appAudioPort, micGain: gainOf(mix.mic), meter: o.meter, micDelayMs: micDelayOf(cfg) })
   const inputs = device ? [...audioInputArgs(cfg.audioDevice, platform), ...app] : o.appAudioPort ? app : audioInputArgs('', platform)
   const audio = [...inputs, ...(plan.filter ? ['-filter_complex', plan.filter] : []), '-map', '0:v:0', '-map', plan.map]
   return [

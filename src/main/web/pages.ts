@@ -605,7 +605,18 @@ function stopCam(){
   if(camStream){camStream.getTracks().forEach(function(t){t.onended=null;t.stop()});camStream=null}
   if(camVid)camVid.srcObject=null;
   setKeying(false);
-  camKey='';camState='off';
+  camKey='';camState='off';camIdleSince=0;camDev='';
+}
+// Round 141: the camera the stream stopped showing stays open, hidden, for a quick way back (camera on, slides, camera again during a
+// service). Opening a USB camera takes 0.5-2 s on Windows, and another program can take it meanwhile; the stream showed the slides
+// alone until then. Kept for at most 15 minutes, and given up at once when the projector wants the camera (LeurCast's own window may
+// not be able to open it while this page has it).
+var camIdleSince=0,camDev='';
+function keepCam(k){
+  var key=k?[k.deviceId,k.deviceLabel,k.width,k.height,k.fps].join('|'):'';
+  if(!camStream||camState!=='ok'||key!==camKey){stopCam();return}
+  if(!camIdleSince)camIdleSince=Date.now();
+  if(Date.now()-camIdleSince>900000)stopCam();
 }
 // Round 124: a camera that stays open but stops sending pictures (a USB hiccup, Windows power saving, another program taking it) left
 // the stream showing one frozen picture of the camera, and the stream page painted nothing new for as long as 35 s (the user's log:
@@ -616,6 +627,7 @@ function watchCamFrames(){
   if(!camVid)return;
   if(camVid.requestVideoFrameCallback&&!camVid.__rvfc){camVid.__rvfc=true;var tick=function(){camLastFrame=Date.now();if(camVid)camVid.requestVideoFrameCallback(tick)};camVid.requestVideoFrameCallback(tick)}
   if(!camWatch)camWatch=setInterval(function(){
+    if(camIdleSince&&Date.now()-camIdleSince>900000){stopCam();return}
     if(camState!=='ok'||!camStream||!camVid||camEl.style.display==='none'||document.hidden)return;
     var still=Date.now()-camLastFrame;
     if(camVid.requestVideoFrameCallback&&still>4000&&Date.now()-camReopenAt>15000){
@@ -630,11 +642,18 @@ function retryCam(){
 }
 function openCam(c){
   // The camera is opened only while a scene needs it, so its light is off the rest of the time.
-  var key=[c.deviceId,c.width,c.height,c.fps].join('|');
+  var key=[c.deviceId,c.deviceLabel,c.width,c.height,c.fps].join('|');
+  camIdleSince=0;
   if(key===camKey)return;
-  stopCam();camKey=key;
+  // Round 141: switching to another camera keeps the one on screen until the new one plays (before, the slides filled the picture
+  // for as long as the new camera took to open). The same camera at another size is closed first, as before.
+  var dev=[c.deviceId,c.deviceLabel].join('|');
+  var prev=(camState==='ok'&&camStream&&camDev&&camDev!==dev)?camStream:null;
+  if(prev){prev.getVideoTracks().forEach(function(t){t.onended=null});stopCamSound();camKey=key}
+  else{stopCam();camKey=key}
+  camDev=dev;
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camState='unavailable';return}
-  camState='opening';
+  if(!prev)camState='opening';
   var mine=key;
   // Round 123: the camera is found by its name. Its saved id was made by LeurCast's own window, and a browser gives every site and
   // every profile its own ids for the same camera: the stream's page (its own process and profile since Round 90, and another
@@ -648,14 +667,15 @@ function openCam(c){
   })
    .then(function(s){
      if(camKey!==mine){s.getTracks().forEach(function(t){t.stop()});return}
-     camStream=s;
+     var old=camStream;camStream=s;
+     if(old&&old!==s)old.getTracks().forEach(function(t){t.onended=null;t.stop()});
      if(!camVid){camVid=document.createElement('video');camVid.muted=true;camVid.autoplay=true;camVid.playsInline=true;camVid.style.cssText='width:100%;height:100%;display:block';camEl.appendChild(camVid)}
      camVid.srcObject=s;var p=camVid.play();if(p&&p.catch)p.catch(function(){});
      s.getVideoTracks()[0].onended=function(){stopCam();camState='lost';retryCam();if(lastO)render(lastO)};
      camLastFrame=Date.now();watchCamFrames();
      camState='ok';camSay('The stream shows the camera '+(s.getVideoTracks()[0].label||c.deviceLabel||''));if(lastO)render(lastO);
    })
-   .catch(function(e){if(camKey===mine){camState='failed';camKey='';camSay('The stream could not open the camera '+(c.deviceLabel||'')+': '+((e&&(e.name+' '+(e.message||'')))||'unknown')+' (the slides fill the picture; trying again in 5 s)');retryCam()}});
+   .catch(function(e){if(camKey===mine){stopCam();camState='failed';camSay('The stream could not open the camera '+(c.deviceLabel||'')+': '+((e&&(e.name+' '+(e.message||'')))||'unknown')+' (the slides fill the picture; trying again in 5 s)');retryCam()}});
 }
 // The camera's id here: the saved one if this page knows it, else the camera with the saved name. Names carry a USB id in brackets
 // on Windows ("HD Webcam (0c45:6713)"), which are compared too; without a match, the computer's first camera is used only when no
@@ -693,7 +713,7 @@ function setKeying(on){
 function applyCamera(o){
   // If the camera is missing or has failed, the slides simply fill the screen again: the stream never shows a black hole.
   var c=(mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null;
-  if(c)openCam(c);else if(camStream||camState!=='off')stopCam();
+  if(c)openCam(c);else if(camStream||camState!=='off'){if(o.cameraKeep&&!(mode!=='frame'||transparent||phone||AUDIENCE))keepCam(o.cameraKeep);else stopCam()}
   var r=(c&&camState==='ok')?c.rects:null;
   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
   var z=(mode==='frame'&&o.zoom&&o.zoom.scale>1)?o.zoom:null; // live zoom magnifies only the slides, not the messages or the camera

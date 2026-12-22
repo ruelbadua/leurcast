@@ -705,6 +705,46 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 141: camera switching without gaps, a microphone delay for lip sync, a check of every recording, and the OBS findings
+
+Reported before Saturday's service: the OBS feed lags and drops frames; the camera glitches when changing slides, cameras or positions; the voice comes before the lips on YouTube, with freezes of about a second; a recording of a few seconds showed as 26,113 minutes; and a request for a separate streaming layout.
+
+- **Camera switching: the causes.**
+  - The stream page (it draws the stream, the OBS and vMix feed and the recording) closed the camera whenever the stream's layout went to Slides, and opened it again on Camera. On Windows, opening a camera is slow, and another program can take the camera in between.
+  - Choosing another camera closed the old one before the new one was open, so the slides flashed. The audience screen did the same.
+  - The audience screen also reopened a working camera whenever any device was plugged in or out.
+- **Camera switching: the fix.**
+  - While the projector does not need the camera, the stream page now keeps it open (hidden) for up to 15 minutes after Slides (`browserCameraKeepOf`, `keepCam`). Back to Camera, the picture is there at once.
+  - Choosing another camera keeps the old picture until the new one is ready, both on the stream page and on the audience screen (`useCameraStream`). A camera that fails to open still falls back to the slides and says so, as before.
+  - A plugged-in device no longer reopens a working camera.
+- **Camera switching: checked in the real app** with two fake cameras, with the audience screen and a feed reader open. On the audience screen, the camera opening was slowed by 1.5 s, as a Windows camera can be:
+
+  | | Before | After |
+  |---|---|---|
+  | Audience screen while switching camera 0 → 1 | 0.97 s with no camera (29 samples) | none (camera 0 until camera 1 shows) |
+  | Stream page: opens of the camera for Camera → Slides → Camera → cam 1 → cam 0 | 3 | 3 (the return from Slides opens nothing) |
+  | Feed: slide-only frames after the camera showed | 0 | 0 |
+
+- **Lip sync.** The microphone reaches ffmpeg almost at once, but a camera's picture passes through the camera, its USB driver, Chromium and the drawing page first. That is typically 100–250 ms for a USB camera, so the voice came before the lips. LeurCast's own videos were already in step (Rounds 130–136); this applies only to the room microphone against the camera. New: **Microphone delay (lip sync)** in the Stream mixer, 0–1000 ms in steps of 10. It works like OBS's Sync Offset: `adelay` on the audio device's branch, after its clock is evened out. LeurCast's own sound is not delayed. It applies to the stream, the OBS and vMix feed and the recording, whether the recording is read from the program or drawn on its own. Changing it while live restarts the encoder, as the mic level does. Checked with the real ffmpeg: a click on the "microphone" at 1.0 s comes out at 1.2 s with 200 ms, and LeurCast's click at 2.0 s stays at 2.0 s. The value can't be measured from here, because it depends on the church's camera. Test: clap in front of the camera and raise the delay until the sound meets the hands.
+- **The OBS feed: where the lag comes from.** Measured in the real app with an ffmpeg reader set up as OBS's Media Source:
+  - from a slide change to a decoded picture at the reader: 0.42–0.53 s (median 0.45 s; 12 changes);
+  - frames arrived every 36 ms (p50), 64 ms (p99), 71 ms at worst, at 30 fps;
+  - no gaps.
+
+  LeurCast's part is therefore under half a second and smooth. The user's OBS screenshot (Round 140) showed **Encoding overloaded** at 18/30 fps, with a Display Capture and a browser source on the same PC. That is OBS's own encoder falling behind, and on YouTube it shows exactly as reported: frozen and skipped pictures, with the sound running ahead (OBS keeps the sound and drops video). The OBS steps in the app now say what to do. This part is written from memory of OBS, not tested here:
+  - use a hardware encoder;
+  - set Common FPS to the feed's;
+  - keep the output no larger than the feed;
+  - remove Display Capture or Window Capture of LeurCast;
+  - leave Network Buffering at 2 MB. My Round 138 advice of "2 MB or more" is withdrawn: more buffering does not cure drops.
+- **The 26,113-minute recording.** Not reproduced. That figure is 435 hours, about 18 days, which looks like a timestamp taken from the computer's uptime somewhere. Checks:
+  - an ~8 s program recording made here is 7.5 s long and starts at 0 (ffmpeg exits with code 0);
+  - an encoder run whose audio clock started 1,566,794 s (18 days) ahead still made a correct file, because ffmpeg evens each input to zero.
+
+  Every recording is now read back when it is saved (`ffmpeg -i`, which reads only the header and index; the file is never changed), and its real length goes in the log. A recording whose length is far from the time it recorded, or whose timestamps don't start near 0, is logged as a warning that asks for the file's details (`parseSavedFile`, `savedFileProblem`). Checked in the real app: "The saved recording is 7.5 s long (recorded for 8.1 s …)".
+- **Independent streaming layout.** This is feasible without touching the existing presentation and streaming paths: a second "stream program" live state that follows the audience by default, plus a stream layout document drawn by the same stream page. It is not for Saturday. The plan and its risks are in `docs/STREAM-LAYOUT-PLAN.md`.
+- **Not changed:** the built-in streaming's encoder, senders and relay. The audience, stage and phone remote paths are untouched except for the audience screen's camera switch described above.
+
 ## Round 140: camera on the audience screen, the OBS feed's source and camera, and Round 139's timeline steps taken out
 
 Reported with screenshots of the Camera on bar, OBS 33 and Task Manager and the v0.6.0/v0.6.1 log: the camera stayed on the audience display over songs, pictures and web pages with the camera layout "not enabled"; OBS did not show the cameras; CPU over 40% and 2.4 GB; and a request to confirm OBS gets LeurCast's own stream output, not the audience display.

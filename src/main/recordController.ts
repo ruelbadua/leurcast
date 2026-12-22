@@ -1,11 +1,13 @@
 import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, type Pacer } from '@shared/stream'
-import { MIN_FREE_BYTES, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
+import { MIN_FREE_BYTES, parseSavedFile, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
 import type { CaptureHandle, ChildLike } from './streamController'
 
 export interface RecordDeps {
   settings(): RecordSettings
   audioDevice(): string
+  /** Round 141: the audio device's delay for lip sync, in ms (0: none). */
+  micDelayMs?(): number
   ffmpegPath(): string // the location chosen in the streaming settings ('' = find it)
   platform: Platform
   findFfmpeg(configured: string): string | null
@@ -66,6 +68,7 @@ export class RecordController {
   }
   private later(fn: () => void, ms: number): unknown { return this.d.schedule ? this.d.schedule(fn, ms) : setTimeout(fn, ms) }
   private cancelTimer(): void { if (this.timer !== null) { if (this.d.cancel) this.d.cancel(this.timer); else clearTimeout(this.timer as never); this.timer = null } }
+  private cancelHandle(h: unknown): void { if (this.d.cancel) this.d.cancel(h); else clearTimeout(h as never) }
 
   /** Starts recording. A problem is shown in the status and thrown, so the operator always learns why nothing started. */
   start(o: { fromStream?: StreamTap; kind?: CopyKind } = {}): void {
@@ -98,7 +101,7 @@ export class RecordController {
     let child: ChildLike
     const port = this.d.appAudio?.port() ?? null
     try {
-      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, this.d.audioDevice(), this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync }))
+      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, this.d.audioDevice(), this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
     } catch (e) {
       this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
       throw new Error(this.status.message ?? 'ffmpeg could not be started')
@@ -117,6 +120,7 @@ export class RecordController {
     this.file = file
     this.rec = rec
     this.ffmpeg = ffmpeg
+    this.startedAt = this.clock()
   }
   /**
    * Round 122: records the stream's own encoded output (see buildCopyRecordArgs). False when there is no stream to read (the
@@ -156,12 +160,15 @@ export class RecordController {
     this.file = file
     this.rec = rec
     this.ffmpeg = ffmpeg
+    this.startedAt = this.clock()
     this.d.log?.('info', this.kind === 'program'
       ? 'The recording saves the encoded program (the same picture and sound as the feed for OBS and vMix and the stream; no second drawing or encoder)'
       : 'The backup recording saves the stream itself (no second drawing or encoder)')
     return true
   }
   private file = ''
+  private startedAt = 0
+  private clock(): number { return this.d.now?.() ?? Date.now() }
   private rec: RecordSettings | null = null
   private ffmpeg = ''
 
@@ -195,6 +202,29 @@ export class RecordController {
     }
     this.set({ type: 'exit', stderr: this.tail, stopping: this.stopping })
     this.d.log?.(this.stopping ? 'info' : 'warn', `Recording ended (code ${code ?? 'none'})`)
+    this.checkSaved(this.file, (this.clock() - this.startedAt) / 1000)
+  }
+
+  /**
+   * Round 141: reads the saved file back (ffmpeg -i, which only reads its header and index) and writes its real length in the log,
+   * with a warning when it does not match the time it recorded (see savedFileProblem). Never changes the file.
+   */
+  private checkSaved(file: string, wallSec: number): void {
+    if (!file || !this.ffmpeg || !this.d.exists(file)) return
+    let out = ''
+    let c: ChildLike
+    try { c = this.d.spawn(this.ffmpeg, ['-hide_banner', '-nostdin', '-i', file]) } catch { return }
+    try { c.stdin.end() } catch { /* not needed */ }
+    c.stderr.on('data', (b) => { if (out.length < 20_000) out += b.toString('utf8') })
+    c.on('error', () => { /* no check then */ })
+    const kill = this.later(() => { try { c.kill('SIGKILL') } catch { /* gone */ } }, 10_000)
+    c.on('exit', () => {
+      this.cancelHandle(kill)
+      const r = parseSavedFile(out)
+      const problem = savedFileProblem(r, wallSec)
+      if (problem) this.d.log?.('warn', `The saved recording looks wrong: ${problem}. Please send this log and the file's details (right-click > Properties > Details)`)
+      else this.d.log?.('info', `The saved recording is ${r.durationSec!.toFixed(1)} s long (recorded for ${wallSec.toFixed(1)} s; ffmpeg needs a few seconds to begin)`)
+    })
   }
 
   private teardown(): void {

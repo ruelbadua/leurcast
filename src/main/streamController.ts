@@ -1,5 +1,5 @@
 import {
-  FrameClock, type Pacer, type VideoEncoder, type X264Preset, concreteEncoder, encoderProbeArgs, fasterX264, hardwareEncoders, ProgressBlocks, encoderBlock, senderBlock, buildEncoderArgs, buildSenderArgs, initialStream, isActive, parseProgress, parseSenderProgress, reduceStream, redactKey, backoffMs, congestionBitrate,
+  FrameClock, type Pacer, type VideoEncoder, type X264Preset, concreteEncoder, encoderProbeArgs, fasterX264, hardwareEncoders, ProgressBlocks, encoderBlock, senderBlock, buildEncoderArgs, buildSenderArgs, micDelayOf, initialStream, isActive, parseProgress, parseSenderProgress, reduceStream, redactKey, backoffMs, congestionBitrate,
   type Platform, type StreamEvent, type StreamSettings, type StreamStatus, isSrt, isValidIngestUrl, STALL_MS, classifyFailure, noFpsMode
 } from '@shared/stream'
 import { createServer, type Server, type Socket } from 'node:net'
@@ -964,16 +964,20 @@ export class StreamController {
    * device's level is part of the encoder's command line, so the encoder restarts on the same timeline (the connections stay up).
    * Several changes in a row (a slider being dragged) make one restart.
    */
-  mixChanged(mix: StreamMix): void {
+  mixChanged(mix: StreamMix, micDelayMs = 0): void {
     if (!this.running || this.stopping || !this.cfg) return
     const before = gainOf(mixOf(this.cfg).mic)
-    this.cfg = { ...this.cfg, mix }
-    if (gainOf(mix.mic) === before || !this.cfg.audioDevice || this.noDevice) return
+    const delayBefore = micDelayOf(this.cfg)
+    this.cfg = { ...this.cfg, mix, micDelayMs }
+    const delayNow = micDelayOf(this.cfg)
+    if ((gainOf(mix.mic) === before && delayNow === delayBefore) || !this.cfg.audioDevice || this.noDevice) return
     this.cancelTimer(this.mixTimer)
     this.mixTimer = this.later(() => {
       this.mixTimer = null
       if (!this.running || this.stopping || !this.encoder || this.restarting) return
-      this.d.log?.('info', `The audio device's stream level changed to ${mix.mic.muted ? 'off' : `${mix.mic.db} dB`}; restarting the encoder`)
+      this.d.log?.('info', delayNow !== delayBefore
+        ? `The audio device's delay changed to ${delayNow} ms; restarting the encoder`
+        : `The audio device's stream level changed to ${mix.mic.muted ? 'off' : `${mix.mic.db} dB`}; restarting the encoder`)
       this.restarting = true
       try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
     }, 700)

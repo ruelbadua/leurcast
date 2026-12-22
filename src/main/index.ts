@@ -62,7 +62,7 @@ import { PosterMaker, makePoster } from './videoPoster'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
-import { isActive } from '@shared/stream'
+import { isActive, micDelayOf } from '@shared/stream'
 import { backupStep, isRecording, recordsProgram } from '@shared/record'
 import { AutoBackup } from './autoBackup'
 import { StorageCleanup } from './storageCleanup'
@@ -306,6 +306,7 @@ app.whenReady().then(async () => {
   const recorder = new RecordController({
     settings: () => settings.get('recording'),
     audioDevice: () => settings.get('stream').audioDevice,
+    micDelayMs: () => micDelayOf(settings.get('stream')),
     ffmpegPath: () => settings.get('stream').ffmpegPath,
     platform: process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux',
     findFfmpeg,
@@ -601,7 +602,7 @@ app.whenReady().then(async () => {
       for (const line of cameraChanges(lastCamera, next)) log('info', line)
       lastCamera = next
     }
-    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream'))); network.pushOutput() } // round 55: the stream mixer
+    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() } // round 55: the stream mixer
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
   })
   void network.apply()

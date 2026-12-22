@@ -34,6 +34,8 @@ export interface BrowserOutput {
   label: string
   media: BrowserMedia | null
   camera: BrowserCamera | null
+  /** Round 141: the camera the stream no longer shows, which its page keeps open, hidden, for a quick way back (see browserCameraKeepOf). */
+  cameraKeep?: { deviceId: string; deviceLabel: string; width: number; height: number; fps: number } | null
   fonts?: FontFile[] // fonts added for imported presentations: the page loads them from /fonts/<file>
   creditScale: number // percent size of the song credit line (frame.footer)
   altStyle: SecondLanguageSettings | null // how second-language lines (frame.alt) look
@@ -75,6 +77,15 @@ export function browserCameraOf(c: CameraSettings | null | undefined, width: num
   return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: c.mirror, rects: cameraRects(c.stream, width / height, keyed), chroma: keyed && c.chroma ? chromaUniforms(c.chroma) : null }
 }
 
+/**
+ * Round 141: the camera the stream page may keep open while the stream shows no camera: only while the projector does not use it
+ * either, since LeurCast's own window may not be able to open a camera another process holds (Windows).
+ */
+export function browserCameraKeepOf(c: CameraSettings | null | undefined): BrowserOutput['cameraKeep'] {
+  if (!c || sceneUsesCamera(c.stream) || sceneUsesCamera(c.screen)) return null
+  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps }
+}
+
 export function lyricsOf(frame: OutputFrame): string {
   if (frame.black || frame.test) return ''
   const raw = frame.elements ? frame.elements.filter((e) => e.kind === 'text').map((e) => e.text).join('\n') : frame.text
@@ -95,6 +106,7 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     label: live.current?.label ?? '',
     media: browserMediaOf(o.media),
     camera: browserCameraOf(o.camera, o.width, o.height),
+    cameraKeep: browserCameraKeepOf(o.camera),
     ...(o.fonts?.length ? { fonts: o.fonts } : {}),
     creditScale: o.creditScale ?? 100,
     altStyle: o.altStyle ?? null,

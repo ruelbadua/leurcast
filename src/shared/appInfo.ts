@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Smoother camera changes, a microphone delay for lip sync, and a check of every recording',
+    items: [
+      'Switching from Slides back to the camera on the stream no longer opens the camera again: the stream keeps it ready for 15 minutes while the projector does not need it, so the camera is back at once and is not lost to another program in between.',
+      'Choosing another camera keeps the current picture until the new one is ready, on the stream, the OBS and vMix feed, the recording and the audience screen, instead of showing the slides for a moment (measured: 0.97 s of no camera on the audience screen before, none now).',
+      'New in the Stream mixer: Microphone delay (lip sync), 0 to 1000 ms. A camera’s picture arrives later than the microphone, so the voice came before the lips. Clap once in front of the camera and raise the delay until the sound meets the hands. It also applies to the OBS and vMix feed and the recording.',
+      'Every recording is read back when it is saved, and its real length goes in the log, with a warning when it does not match the time it recorded.',
+      'The OBS steps now say what to do when OBS shows “Encoding overloaded”: that is OBS’s own encoder, and it causes the frozen and skipped pictures and the sound running ahead on YouTube.'
+    ]
+  },
+  {
     title: 'Camera: what each output shows, and the feed’s lip sync back',
     items: [
       'The Camera on bar now shows what the projector and the stream each show (for example “Projector: Camera · Stream: Slides”). A camera left on the projector, by “both”, a look, a macro or Settings › Camera, is marked, with a Camera off button next to it. Click either name to change that output.',

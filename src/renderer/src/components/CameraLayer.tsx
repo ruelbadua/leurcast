@@ -12,28 +12,39 @@ export function useCameraStream(cam: Pick<CameraSettings, 'deviceId' | 'deviceLa
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // Round 141: the camera on screen now. It is closed when the camera is turned off or another one is playing, not before: switching
+  // cameras kept the slides alone on screen for as long as the new camera took to open (0.5-2 s on Windows).
+  const current = useRef<MediaStream | null>(null)
+  const drop = (s: MediaStream | null): void => { s?.getTracks().forEach((t) => { t.onended = null; t.stop() }) }
+  const device = `${cam.deviceId}|${cam.deviceLabel}`
+  const shownDevice = useRef('')
 
   useEffect(() => {
-    if (!enabled) { setStream(null); setError(null); return }
+    if (!enabled) { drop(current.current); current.current = null; shownDevice.current = ''; setStream(null); setError(null); return }
     let cancelled = false
-    let opened: MediaStream | null = null
     let retry: ReturnType<typeof setTimeout> | null = null
     const later = (): void => { retry = setTimeout(() => { if (!cancelled) setAttempt((n) => n + 1) }, 5000) }
+    // The same camera at another size: closed first (a camera cannot always be opened twice).
+    if (current.current && shownDevice.current !== device) { /* keep it on screen while the other camera opens */ } else { drop(current.current); current.current = null }
     openCamera(cam).then((s) => {
-      if (cancelled) { s.getTracks().forEach((t) => t.stop()); return }
-      opened = s
+      if (cancelled) { drop(s); return }
+      const old = current.current
+      current.current = s; shownDevice.current = device
       setStream(s); setError(null)
-      s.getVideoTracks()[0].onended = () => { if (cancelled) return; setStream(null); setError('The camera was disconnected. Looking for it again…'); later() }
-    }).catch((e: Error) => { if (cancelled) return; setStream(null); setError(e.message); later() })
-    const onChange = (): void => { if (!cancelled) setAttempt((n) => n + 1) } // a camera was plugged in or out
+      if (old && old !== s) drop(old)
+      s.getVideoTracks()[0].onended = () => { if (cancelled || current.current !== s) return; current.current = null; setStream(null); setError('The camera was disconnected. Looking for it again…'); later() }
+    }).catch((e: Error) => { if (cancelled) return; drop(current.current); current.current = null; shownDevice.current = ''; setStream(null); setError(e.message); later() })
+    // Round 141: a device plugged in or out (a headset, OBS's virtual camera starting) closed and opened a camera that was working,
+    // a visible jump on the audience screen; now only a camera that is not showing is looked for again.
+    const onChange = (): void => { if (!cancelled && !current.current) setAttempt((n) => n + 1) }
     navigator.mediaDevices?.addEventListener?.('devicechange', onChange)
     return () => {
       cancelled = true
       if (retry) clearTimeout(retry)
       navigator.mediaDevices?.removeEventListener?.('devicechange', onChange)
-      opened?.getTracks().forEach((t) => { t.onended = null; t.stop() })
     }
   }, [enabled, cam.deviceId, cam.deviceLabel, cam.width, cam.height, cam.fps, attempt]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { drop(current.current); current.current = null }, [])
 
   return { stream, error }
 }

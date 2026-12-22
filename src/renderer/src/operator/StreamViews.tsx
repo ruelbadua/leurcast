@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, QrCode, Circle, Copy, FolderOpen, Info, Ra
 import { encodeQr, qrSvgPath } from '@shared/qr'
 import { overall, type CheckItem } from '@shared/selfCheck'
 import { isRecording, megabytesPerMinute, QUALITY_LABEL, recordsProgram, type RecordQuality, type RecordSettings } from '@shared/record'
-import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type StreamEncoder, type VideoEncoder } from '@shared/stream'
+import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, MAX_MIC_DELAY_MS, micDelayOf, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type StreamEncoder, type VideoEncoder } from '@shared/stream'
 import { btn, field } from './controlUi'
 import { describeSchedule, isStreamSchedules, MAX_SCHEDULES, nextStart, type StreamSchedule } from '@shared/streamSchedule'
 import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } from '@shared/viewerChat'
@@ -757,7 +757,8 @@ function ProgramFeedCard({ info, net, set }: { info: NetworkInfo; net: NetworkSe
         <ol className="list-decimal pl-5 text-xs text-muted">
           <li>In OBS, under Sources, add a <b className="text-ink">Media Source</b>.</li>
           <li>Untick <b className="text-ink">Local File</b>, paste the address into <b className="text-ink">Input</b> and type <code>mpegts</code> in <b className="text-ink">Input Format</b>.</li>
-          <li>Leave <b className="text-ink">Restart playback when source becomes active</b> off, and leave <b className="text-ink">Network Buffering</b> at 2 MB or more: with less, OBS drops pictures whenever the computer is busy.</li>
+          <li>Leave <b className="text-ink">Restart playback when source becomes active</b> off. Leave <b className="text-ink">Network Buffering</b> at OBS's 2 MB; raising it does not cure drops, which come from a busy computer (next step).</li>
+          <li>If OBS's status bar shows <b className="text-ink">Encoding overloaded</b> or fewer frames than set (for example 18/30 fps), YouTube gets frozen and skipped pictures and the sound runs ahead. That is OBS's own encoder: in Settings › Output use the hardware encoder (NVIDIA NVENC, Intel QuickSync or AMD), set Settings › Video › Common FPS to the feed's {st.fps} and the output resolution no larger than the feed's, and remove any Display Capture or Window Capture of LeurCast (the feed already has everything).</li>
           <li>If the slides and videos look late next to a camera that OBS takes itself, that is the feed's delay (encoding and buffering, about 1–2 s): delay that camera in OBS (a Render Delay filter) rather than the feed. The feed's own picture and sound stay together; when the room sound comes into OBS separately, set its <b className="text-ink">Sync Offset</b> in Advanced Audio Properties to match.</li>
           <li>Use the <b className="text-ink">This PC</b> address when OBS runs here, the <b className="text-ink">Network</b> one from another computer.</li>
         </ol>
@@ -953,6 +954,14 @@ function StreamMixer({ st, update, level, silentSec, live }: { st: StreamSetting
           </div>
         )
       })}
+      {/* Round 141: the microphone's delay, so it meets the camera's picture (OBS calls it Sync Offset). */}
+      <div className={`flex flex-wrap items-center gap-2 ${!st.audioDevice ? 'opacity-50' : ''}`} data-mic-delay
+        title="A camera's picture reaches the stream later than the microphone's sound (a USB camera: typically 100-250 ms), so the voice comes before the lips move. Delay the microphone by that much. Test: clap once in front of the camera and watch the stream or recording; raise the delay while the clap is heard before the hands meet. Changing it while live restarts the encoder (about a second).">
+        <span className="w-49 shrink-0 text-xs text-ink">Microphone delay (lip sync)</span>
+        <input type="range" className="min-w-0 flex-1" min={0} max={MAX_MIC_DELAY_MS} step={10} value={micDelayOf(st)} disabled={!st.audioDevice} aria-label="Microphone delay in milliseconds"
+          onChange={(e) => update({ micDelayMs: Math.max(0, Math.min(MAX_MIC_DELAY_MS, Math.round(Number(e.target.value) / 10) * 10)) })} onDoubleClick={() => update({ micDelayMs: 0 })} />
+        <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted" data-mic-delay-value>{micDelayOf(st)} ms</span>
+      </div>
       <div className="flex items-center gap-2" aria-label="What viewers hear" data-stream-meter>
         <span className="w-51 shrink-0 text-xs text-muted">What viewers hear</span>
         <div className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-raised" role="meter" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={level ?? -60}>

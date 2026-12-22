@@ -52,6 +52,8 @@ export interface RecordOptions {
   appAudioPort?: number | null
   /** ffmpeg before 5.1 has no -fps_mode, only -vsync (see EncoderOptions.legacyVsync). */
   legacyVsync?: boolean
+  /** Round 141: the audio device's delay for lip sync (StreamSettings.micDelayMs). */
+  micDelayMs?: number
 }
 
 /**
@@ -78,10 +80,12 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
   // The sound card's own timestamps are replaced by one continuous timeline from 0; small drift is evened out by stretching the
   // sound by at most one sample a second (inaudible), a real gap is filled with silence.
   const fix = 'aresample=async=1:first_pts=0,aformat=channel_layouts=stereo'
+  // Round 141: the microphone delay of the streaming settings (lip sync), on the device's sound only.
+  const wait = device && o.micDelayMs && o.micDelayMs > 0 ? `,adelay=${Math.round(o.micDelayMs)}:all=1` : ''
   const limit = `,${LIMITER_FILTER}` // alimiter is in every ffmpeg LeurCast supports (4.x and later)
   const filter = device && app.length
-    ? `[1:a]${fix}[mic];[2:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
-    : `[1:a]${fix}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
+    ? `[1:a]${fix}${wait}[mic];[2:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
+    : `[1:a]${fix}${wait}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '2', '-y',
     '-thread_queue_size', '64',
@@ -107,6 +111,29 @@ export function buildCopyRecordArgs(outFile: string): string[] {
     '-f', 'matroska', outFile
   ]
 }
+
+/**
+ * Round 141: what ffmpeg says a saved file is (`ffmpeg -i file`, no output): its length, its start, and each stream's start, in
+ * seconds. Used to check a recording right after it is saved.
+ */
+export function parseSavedFile(stderr: string): { durationSec: number | null; startSec: number | null } {
+  const m = /Duration:\s*(\d+):(\d\d):(\d\d(?:\.\d+)?)(?:,\s*start:\s*(-?[\d.]+))?/.exec(stderr)
+  if (!m) return { durationSec: null, startSec: null }
+  return { durationSec: Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]), startSec: m[4] !== undefined ? Number(m[4]) : null }
+}
+
+/**
+ * Round 141: does a saved recording's length match the time it was recording? A user saw "26,113 minutes" for a few seconds'
+ * recording. A file a little shorter is normal (ffmpeg needs a few seconds to begin); far longer, or starting far from zero, means
+ * a timestamp in it is wrong, which players show as a huge length and a seek bar that does not work.
+ */
+export function savedFileProblem(o: { durationSec: number | null; startSec: number | null }, wallSec: number): string | null {
+  if (o.durationSec === null) return 'ffmpeg could not read the saved file'
+  if (o.durationSec > wallSec * 1.5 + 30) return `it says it is ${fmtLen(o.durationSec)} long, but it recorded for ${fmtLen(wallSec)}`
+  if (o.startSec !== null && Math.abs(o.startSec) > 30) return `its timestamps start at ${fmtLen(o.startSec)} instead of 0`
+  return null
+}
+const fmtLen = (s: number): string => (Math.abs(s) >= 3600 ? `${(s / 3600).toFixed(1)} h` : Math.abs(s) >= 120 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(1)} s`)
 
 /** A rough size for the warning before a long recording, in megabytes per minute. */
 export function megabytesPerMinute(rec: RecordSettings): number {

@@ -129,6 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 141**
+194. ~~Camera glitches while switching.~~ The stream page closed the camera on Slides and reopened it on Camera (slow on Windows; another program can take it in between), and both the stream page and the audience screen closed the old camera before the new one opened (a gap of 0.97 s on the audience screen, measured with a slow camera). The camera is now kept warm on the stream page for 15 minutes when the projector does not need it, and a switch keeps the old picture until the new one is ready. A device change no longer reopens a working camera.
+195. ~~The microphone comes before the lips.~~ New: Microphone delay (lip sync), 0–1000 ms, on the audio device's branch only (adelay after the device clock); tested with real ffmpeg (a click comes out 200 ms later, LeurCast's own sound unchanged).
+196. Recording length of 26,113 minutes. Not reproduced: an ~8 s program recording made here plays as 7.5 s, and a stream with an audio clock 18 days ahead still made a correct file. Every recording is now read back after saving and its real length logged, with a warning when it is wrong. **Open**: need the user's file details or log line.
+197. ~~Feed lag.~~ Measured here: 0.42–0.53 s from a slide change to a decoded picture at an OBS-like reader, with no gap over 71 ms at 30 fps. The drops and freezes on YouTube match OBS's "Encoding overloaded" (18/30 fps in the user's screenshot), so the OBS steps now say how to fix that (from memory of OBS).
+198. Independent streaming layout and content. Feasible without touching the existing paths; plan in `docs/STREAM-LAYOUT-PLAN.md`. **Open**: not for Saturday.
+
 **Round 140**
 189. ~~Camera stays on the audience screen with the bar saying Slides.~~ The bar showed only the stream's layout; a projector camera set elsewhere stayed on unseen. It now shows both outputs, marks the hidden camera with a Camera off button, and each layout change is logged.
 190. ~~OBS gets the audience display?~~ Checked: the feed is the stream page drawn by its own process and follows only the stream's camera setting (real app, fake camera, 6 cases).

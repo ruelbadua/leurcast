@@ -10,6 +10,7 @@ import { hiddenFromAudience } from '@shared/overlays'
 import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
+import { startSystemDetect } from './systemDetect'
 import { StreamProgramEngine } from './streamProgramEngine'
 import { applySavedLayout } from '@shared/streamLayout'
 import { parseDuration } from './shrinkMedia'
@@ -22,7 +23,7 @@ import { ensureDirs } from './mediaFiles'
 import { MediaController } from './mediaController'
 import { OverlayController } from './overlayController'
 import { handleMediaProtocol, registerMediaScheme } from './mediaProtocol'
-import { applyGpuChoice } from './perfMonitor'
+import { applyGpuChoice, sample as perfSample } from './perfMonitor'
 import { withCameraScene } from '@shared/presets'
 import { normalizeUiPrefs } from '@shared/uiPrefs'
 import { handleRemotePreview } from './remotePreview'
@@ -589,6 +590,14 @@ app.whenReady().then(async () => {
     if (frames === undefined) { try { frames = countdownFrameFiles(join(__dirname, '../renderer')) } catch (e) { frames = null; log('warn', `Countdown frame files: ${String(e).slice(0, 200)}`) } if (!frames) log('info', 'Countdown designs on the stream: no built frame page (development run); the stream shows the plain look.') }
     return frames
   }
+  // Round 154: the main computer's load for the technician desk, measured at most every 2 seconds (only while a desk asks).
+  let deskSample: { at: number; v: { cpu: number; appCpu: number; memUsedPct: number; at: number } } | null = null
+  const deskLoad = (): { cpu: number; appCpu: number; memUsedPct: number; at: number } | null => {
+    if (!deskSample || Date.now() - deskSample.at > 2000) {
+      try { const p = perfSample(); deskSample = { at: Date.now(), v: { cpu: p.systemCpu, appCpu: p.appCpu, memUsedPct: Math.round((100 * p.memUsedMB) / Math.max(1, p.memTotalMB)), at: p.at } } } catch { return null }
+    }
+    return deskSample.v
+  }
   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
   const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
   network = new NetworkManager({
@@ -648,7 +657,12 @@ app.whenReady().then(async () => {
     programFeed: (sink, end, who) => streamController.feedTap(sink, end, who),
     feedReaders: () => streamController.feedReaderCount,
     srt: () => { const c = srtConfig(); return c ? { status: srtOutput?.get() ?? { state: 'off' }, config: c } : null },
-    log: (level, message, e) => log(level, message, e)
+    log: (level, message, e) => log(level, message, e),
+    // Round 154: the technician desk.
+    deskMusic: () => (db.prepare(`SELECT id, display_name AS name FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND mime LIKE 'audio/%' ORDER BY display_name COLLATE NOCASE LIMIT 500`).all() as { id: number; name: string }[]).map((r) => ({ id: Number(r.id), title: String(r.name) })),
+    deskSystem: () => deskLoad(),
+    encoderUsed: () => streamController.encoderInUse,
+    deskAsks: (waiting) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('desk:asks', waiting) }
   })
   // Round 86: the page's sound button follows a phone's mute (and the phone follows the operator's, through its state).
   webMute.onChange((muted) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('web:mutedChanged', muted) })
@@ -703,6 +717,8 @@ app.whenReady().then(async () => {
   })
   const cleanup = new StorageCleanup(db, dirs, join(app.getPath('userData'), 'storage-cleanup.json'), () => settings.get('storageCleanup') ?? DEFAULT_CLEANUP)
   if (!smokeFile) { autoBackup.start(); cleanup.start() }
+  // Round 154: what this computer is (processor, graphics cards and drivers, encoders, displays), once, in the background.
+  if (!smokeFile) startSystemDetect({ ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''), log: (l, m) => log(l, m) }, process.env.CUEDECK_E2E === '1' ? null : 8000)
   app.on('will-quit', () => { autoBackup.dispose(); cleanup.dispose() })
   registerIpc(engine, settings, windows, db, {
     autoBackup, cleanup,

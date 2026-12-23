@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 154: technician desk and Recommended for this computer',
+    items: [
+      'Technician desk: an off-stage technician runs the stream, cameras, sound and media from another computer’s web browser on the same network. Turn it on in Phone, OBS and vMix; you allow each new computer once, and can remove it any time. The slides stay with you.',
+      'Settings › Performance shows this computer’s processor, graphics cards and drivers, memory, encoders, video decoding and displays, what slows it down right now, and four profiles with “Recommended for this computer”. Applying shows the changes first and never touches the cameras.'
+    ]
+  },
+  {
     title: 'Round 153: the transition row fits',
     items: ['In the stream bar the transition row no longer runs off narrow screens: the effect list reads “Transition: Crossfade”, the length list is narrow, and the saved list takes what is left.']
   },

@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 154**
+244. ~~Remote media technician desk~~ (user request): a browser page on the phone remote's server (`/desk`), operator approval per computer (only a hash of each computer's secret is kept), removal and off sign out at once, the phone remote's roles and lock-out, no slide controls, operator notes for desk changes. Tested with a desk browser and the operator at once (pairing, wrong code, camera and layout switch, transition, sync in 110–160 ms, remove, refuse, off).
+245. ~~Hardware detection and recommendation~~ (user request): background detection after start, profiles from measurement (High only after the speed check), bottlenecks with fixes, a System information dashboard; applying never changes the cameras and waits while live. Checked in the real app here (no graphics card: shown as not available; nvenc and qsv tested and failed).
+246. **Open**: Windows-only parts (PowerShell CIM query, typeperf graphics counters, nvidia-smi, registry graphics memory) are tested on sample output only. Check them on the church PC and the Windows CI.
+247. **Open**: the desk's live picture is the audience screen, not the stream program; a library motion loop cannot yet be put on a screen from the desk (the stream's own loop and the scenes can be controlled).
+
 **Round 153**
 242. ~~Stream bar transition row off the screen~~ (user screenshot): the label is gone, the effect list carries the name, and the length list is narrow. Checked at three window widths.
 243. **Open**: on the Windows runner the tour stayed open after "Skip tour", which failed 7 end-to-end steps. It could not be reproduced on Linux. The test now saves diagnostics (`tour-still-open.txt` and a screenshot, uploaded with the Windows reports) and closes the tour with Escape. Find the cause from the next run.

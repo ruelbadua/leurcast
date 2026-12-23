@@ -22,6 +22,7 @@ import { ProMark } from './LicenseCard'
 import { VmixCard } from './VmixCard'
 import { ConnectionCheck, plainError } from './ConnectionCheck'
 import { ObsCard } from './ObsCard'
+import { DeskCard } from './DeskViews'
 
 /** A text box that saves when you leave it (so half-typed addresses are never rejected as you type). */
 function DraftInput({ value, onCommit, label, placeholder, type = 'text', className = field }: { value: string; onCommit: (v: string) => void; label: string; placeholder?: string; type?: string; className?: string }) {
@@ -561,7 +562,7 @@ export function QrImage({ text }: { text: string }) {
   )
 }
 
-function CopyRow({ label, url, note }: { label: string; url: string; note?: string }) {
+export function CopyRow({ label, url, note }: { label: string; url: string; note?: string }) {
   const [done, setDone] = useState(false)
   return (
     <div className="flex items-center gap-2">
@@ -716,6 +717,8 @@ export function NetworkTab() {
       )}
       {info?.portNote && <p className="text-xs text-muted" data-port-note>{info.portNote}</p>}
       {net.remoteEnabled && <RemoteUsersCard remoteUrl={info?.remoteUrls[0] ?? null} />}
+
+      <DeskCard net={net} info={info} set={set} />
 
       <StageQrCard on={net.outputEnabled} info={info} turnOn={() => set({ outputEnabled: true })} />
 

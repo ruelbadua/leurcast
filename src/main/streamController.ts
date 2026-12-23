@@ -192,6 +192,8 @@ export class StreamController {
   private pacer: Pacer | null = null
   /** Round 93: the encoder really used ('auto' resolved), the x264 speed step, and how many encoder reports in a row were slow. */
   private encoderNow: VideoEncoder = 'libx264'
+  /** Round 154: the video encoder the running stream uses (the technician desk shows it); null when not streaming. */
+  get encoderInUse(): VideoEncoder | null { return this.running ? this.encoderNow : null }
   private x264Preset: X264Preset = 'veryfast'
   private slowReports = 0
   private ovAt = 0 // round 94: start of the window the encoder's own frame rate is measured over

@@ -1,3 +1,4 @@
+import type { GpuSample, SystemInfo } from '@shared/systemInfo'
 import type { StreamProgramCommand, StreamProgramState } from '@shared/streamProgram'
 import type { CustomCountdownDesign } from '@shared/countdownCustom'
 import type { MotionDesign } from '@shared/motionDesigns'
@@ -5,6 +6,7 @@ import type { MediaMarker } from '@shared/markers'
 import type { VideoInfo } from '@shared/smoothVideo'
 import type { ContactRequest } from '@shared/contact'
 import type { Hardware, PerfSample } from '@shared/performance'
+import type { DeskPairRequest } from '@shared/desk'
 import type { UpdateState } from '@shared/updates'
 import type { LicenseState } from '@shared/license'
 import type { AppInfo, StorageUse } from '@shared/appInfo'
@@ -136,6 +138,8 @@ const api = {
   perf: {
     hardware: (): Promise<Hardware> => ipcRenderer.invoke('perf:hardware'),
     sample: (): Promise<PerfSample> => ipcRenderer.invoke('perf:sample'),
+    system: (fresh = false): Promise<SystemInfo> => ipcRenderer.invoke('perf:system', fresh),
+    gpu: (): Promise<GpuSample | null> => ipcRenderer.invoke('perf:gpu'),
     setGpu: (on: boolean): Promise<boolean> => ipcRenderer.invoke('perf:setGpu', on),
     restart: (): Promise<void> => ipcRenderer.invoke('perf:restart')
   },
@@ -265,7 +269,12 @@ const api = {
     check: (phone?: string): Promise<NetCheckReport> => ipcRenderer.invoke('network:check', phone ?? null),
     fix: (id: FixId): Promise<NetCheckReport> => ipcRenderer.invoke('network:fix', id),
     control: (): Promise<ControlInfo> => ipcRenderer.invoke('network:control'),
-    regenerateControlKey: (): Promise<ControlInfo> => ipcRenderer.invoke('network:regenerateControlKey')
+    regenerateControlKey: (): Promise<ControlInfo> => ipcRenderer.invoke('network:regenerateControlKey'),
+    // Round 154: the technician desk.
+    deskAsks: (): Promise<DeskPairRequest[]> => ipcRenderer.invoke('network:deskAsks'),
+    deskAnswer: (id: string, allow: boolean): Promise<boolean> => ipcRenderer.invoke('network:deskAnswer', id, allow),
+    deskRemove: (id: string): Promise<NetworkInfo> => ipcRenderer.invoke('network:deskRemove', id),
+    onDeskAsks: (cb: (waiting: DeskPairRequest[]) => void) => on<DeskPairRequest[]>('desk:asks', cb)
   },
   stage: {
     open: (): Promise<AudienceStatus> => ipcRenderer.invoke('stage:open'),

@@ -34,7 +34,9 @@ describe('Round 73: the operator is told who changed the video', () => {
   })
   it('the server passes the person (or the Control API) and the operator shows it as a toast', () => {
     const web = src('src/main/webServer.ts'); const net = src('src/main/network.ts'); const op = src('src/renderer/src/operator/Operator.tsx')
-    expect(web).toContain("this.deps.execute(cmd, a.name || (a.who === null ? 'A phone with the main PIN' : a.role))")
+    // Round 154: a technician desk is named with its computer; a phone keeps the person (or the main PIN, or the role).
+    expect(web).toContain("a.name || (a.who === null ? 'A phone with the main PIN' : a.role)")
+    expect(web).toContain('await this.deps.execute(cmd, by)')
     expect(web).toContain("this.deps.execute(cmd, 'The Control API')")
     expect(net).toContain("this.d.relay({ type: 'note', text: videoNote(cmd.op, by, this.d.media.get(), cmd.value) })")
     expect(op).toContain("if (c.type === 'note') { toast(c.text, 'info', { key: 'phone-note' }); return }")

@@ -14,6 +14,9 @@ import type { StagePayload } from '../shared/stagePayload'
 import { RemoteAuth, safeEqual } from './remoteAuth'
 import { ALL_PERMISSIONS, commandAllowed, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
 import { SOUND_TAP_JS, appManifest, outputPage, remotePage, stagePage } from './web/pages'
+import { deskPage } from './web/deskPage'
+import { deskApproval, deskName, deskNote, deskOn, isDeskSecret, type DeskDevice, type DeskExtras, type DeskLibrary } from '../shared/desk'
+import type { DeskPairing } from './deskPairing'
 import { APP_ICON_PNG, NOSLEEP_MP4 } from './web/keepAwake'
 import { commandFromPath, controlKeyFrom, controlStatus, doSegments, KeyGuard, MAX_CONTROL_LIVE_CLIENTS, parseControlMessage } from '../shared/controlApi'
 import type { Duplex } from 'node:stream'
@@ -70,6 +73,16 @@ export interface WebServerDeps {
    * the feed cannot start.
    */
   programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void, who?: string): (() => void) | string
+  /** Round 154: the technician desk (another computer's browser): pairing, what it sees besides a phone's state, its lists, and notes. */
+  desk?: {
+    pairing: DeskPairing
+    extras(a: RemoteAccess, device: DeskDevice): DeskExtras
+    library(): DeskLibrary
+    /** A short line for the operator window (what a desk changed). */
+    note(text: string): void
+    /** A pairing request reached the operator (the server adds the person's name). */
+    asked?(id: string): void
+  }
 }
 
 /**
@@ -263,9 +276,12 @@ export class WebServer {
   get stageClients(): number { return this.stageSse.size }
 
   /** The remote's state as one phone may see it. */
-  private phoneState(st: RemoteState, a: RemoteAccess): RemoteState {
+  private phoneState(st: RemoteState, a: RemoteAccess, token?: string | null): RemoteState {
+    // Round 154: a technician desk also sees the stream's numbers, the recording, the computer's load and the camera details.
+    const dev = token ? this.deps.desk?.pairing.deviceOf(token) ?? null : null
+    const desk = dev && this.deps.desk ? { desk: this.deps.desk.extras(a, dev) } : {}
     // The page shows only what this person may use; the server checks every command again anyway.
-    return { ...st, access: a, quick: { ...st.quick, allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') } }
+    return { ...st, ...desk, access: a, quick: { ...st.quick, allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') } }
   }
 
   /** Sends each connected phone its state, only when it changed. A phone whose sign-in was taken away is told and let go. */
@@ -276,7 +292,7 @@ export class WebServer {
     for (const [res, p] of this.phones) {
       const a = this.accessFor(p.token)
       if (!a) { res.write('event: auth\ndata: {}\n\n'); res.end(); this.phones.delete(res); continue }
-      const view = this.phoneState(st, a)
+      const view = this.phoneState(st, a, p.token)
       // The computer's clock (service.serverNow) is in every state; it alone is no reason to send again.
       const key = JSON.stringify(view.service ? { ...view, service: { ...view.service, serverNow: 0 } } : view)
       if (key === p.last) continue
@@ -337,6 +353,9 @@ export class WebServer {
     const who = this.deps.auth.who(token)
     if (who === undefined) return null
     const net = this.deps.network()
+    // Round 154: a desk's sign-in works only while the desk is on and the computer is still paired.
+    const pairing = this.deps.desk?.pairing
+    if (pairing?.isDeskToken(token) && (!deskOn(net) || !pairing.deviceOf(token))) return null
     if (who === null) {
       const permissions = ALL_PERMISSIONS.filter((p) => (p !== 'stream' || net.allowStream) && (p !== 'announce' || net.allowOverlay === true))
       return { who: null, name: '', role: 'Full access', permissions, roleId: 'full' }
@@ -504,6 +523,57 @@ export class WebServer {
       const nonce = randomBytes(16).toString('base64')
       return this.html(res, nonce, remotePage(nonce, this.deps.churchName(), this.deps.remoteDesign?.()), 'self')
     }
+    // ----- Technician desk (Round 154): another computer's browser, paired once with the operator's approval.
+    if (path === '/desk' && method !== 'POST') {
+      if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+      const nonce = randomBytes(16).toString('base64')
+      return this.html(res, nonce, deskPage(nonce, this.deps.churchName()), 'self')
+    }
+    if (path === '/api/desk/login' && method === 'POST') {
+      if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+      let body: unknown
+      try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
+      const b = (body ?? {}) as { code?: unknown; secret?: unknown; name?: unknown }
+      const code = typeof b.code === 'string' ? b.code.slice(0, 20) : ''
+      const name = deskName(b.name)
+      if (!isDeskSecret(b.secret)) return this.fail(res, 400, 'This browser could not make its key. Use a current version of Chrome, Edge or Firefox.')
+      if (!name) return this.fail(res, 400, 'Give this computer a name, so the operator knows who is asking.')
+      const r = this.deps.auth.verify(client, code, net.pin, (this.deps.usersAllowed?.() ?? true) ? (net.users ?? []).filter((u) => u.enabled) : [])
+      if (!r.ok) {
+        if (r.reason === 'locked') return this.json(res, 429, { error: `Too many wrong codes. Try again in ${Math.max(1, Math.ceil(r.retryAfterMs / 1000))} seconds.` }, { 'Retry-After': String(Math.ceil(r.retryAfterMs / 1000)) })
+        return this.json(res, 401, { error: 'That PIN or access code is not right.' })
+      }
+      const pairing = this.deps.desk.pairing
+      const out = pairing.login(b.secret, name, r.who, client.replace(/^::ffff:/, ''), deskApproval(net))
+      if (out.kind === 'busy') return this.fail(res, 503, 'Several computers are already waiting for the operator. Try again in a minute.')
+      if (out.kind === 'pending') {
+        const u = r.who === null ? null : (net.users ?? []).find((x) => x.id === r.who)
+        pairing.describe(out.id, u ? `${u.name} (${roleOf(u.role).label})` : 'The main PIN (full access)')
+        this.deps.desk.asked?.(out.id)
+        return this.json(res, 202, { pending: out.id })
+      }
+      return this.json(res, 200, { token: out.token, device: { id: out.device.id, name: out.device.name } })
+    }
+    if (path === '/api/desk/pair' && method === 'POST') {
+      if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+      let body: unknown
+      try { body = await this.readBody(req) } catch { return this.fail(res, 400, 'Bad request.') }
+      const b = (body ?? {}) as { id?: unknown; secret?: unknown }
+      if (typeof b.id !== 'string' || !/^[0-9a-f]{18}$/.test(b.id) || !isDeskSecret(b.secret)) return this.fail(res, 400, 'Bad request.')
+      const p = this.deps.desk.pairing.poll(b.id, b.secret)
+      if (p.kind === 'waiting') return this.json(res, 202, { pending: b.id })
+      if (p.kind === 'denied') return this.json(res, 403, { error: 'The operator did not allow this computer.' })
+      if (p.kind === 'gone') return this.json(res, 410, { error: 'The question to the operator ran out of time. Sign in again.' })
+      return this.json(res, 200, { token: p.token, device: { id: p.device.id, name: p.device.name } })
+    }
+    if (path === '/api/desk/library' && method === 'GET') {
+      if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+      const a = this.access(req)
+      if (!a || !this.deps.desk.pairing.deviceOf(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      const lib = this.deps.desk.library()
+      // Only the lists this person may use.
+      return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [] })
+    }
     if (path === '/api/login' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       let body: unknown
@@ -518,7 +588,7 @@ export class WebServer {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       const a = this.access(req)
       if (!a) return this.fail(res, 401, 'Sign in again.')
-      return this.json(res, 200, this.phoneState(this.deps.state(), a))
+      return this.json(res, 200, this.phoneState(this.deps.state(), a, this.bearer(req)))
     }
     if (path === '/api/events' && method === 'GET') {
       // EventSource cannot send a header, so the phone's sign-in token comes in the address (only to this server, never logged).
@@ -528,7 +598,7 @@ export class WebServer {
       if (!a) return this.fail(res, 401, 'Sign in again.')
       if (this.phones.size >= MAX_SSE_CLIENTS) return this.fail(res, 503, 'Too many phones.')
       res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
-      const json = JSON.stringify(this.phoneState(this.deps.state(), a))
+      const json = JSON.stringify(this.phoneState(this.deps.state(), a, token))
       res.write(`retry: 1500\ndata: ${json}\n\n`)
       this.phones.set(res, { token, last: json })
       req.on('close', () => this.phones.delete(res))
@@ -612,7 +682,15 @@ export class WebServer {
         if (a.who === null && (cmd.type === 'stream' || cmd.type === 'record')) return this.fail(res, 403, 'Starting the stream or a recording from a phone is turned off in LeurCast → Phone, OBS and vMix.')
         return this.fail(res, 403, 'Your access does not include that. Ask the operator.')
       }
-      try { await this.deps.execute(cmd, a.name || (a.who === null ? 'A phone with the main PIN' : a.role)); return this.json(res, 200, { ok: true }) } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
+      const dev = this.deps.desk?.pairing.deviceOf(this.bearer(req)) ?? null
+      const by = dev ? `${a.name || 'The technician'} (${dev.name})` : a.name || (a.who === null ? 'A phone with the main PIN' : a.role)
+      try {
+        await this.deps.execute(cmd, by)
+        // Round 154: the operator sees what a technician desk changed in what goes out (the stream, recording, cameras).
+        const note = dev ? deskNote(cmd, by) : null
+        if (note) this.deps.desk?.note(note)
+        return this.json(res, 200, { ok: true })
+      } catch (e) { return this.fail(res, 409, e instanceof Error ? e.message : 'Could not do that.') }
     }
 
     if (path === '/api/chat' && method === 'GET') {

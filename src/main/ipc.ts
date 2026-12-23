@@ -1,3 +1,4 @@
+import { gpuSample, systemInfo } from './systemDetect'
 import { parseStreamProgramCommand, type StreamProgramEngine } from './streamProgramEngine'
 import { BIBLE_CATALOG } from '@shared/bibleCatalog'
 import { isDefaultRouting } from '@shared/audioRoutes'
@@ -64,6 +65,7 @@ import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
 import { parseAudioPlayerReport, parseAudioRequest } from '@shared/audioBin'
 import { isDestinationId, isValidStreamKey } from '@shared/stream'
 import { parseOutline } from '@shared/remote'
+import { isDeskDeviceId } from '@shared/desk'
 import { isSlideLook } from '@shared/slideLook'
 import { EMPTY_FEED } from '@shared/stage'
 import type { StageFeed } from '@shared/types'
@@ -499,6 +501,9 @@ export function registerIpc(
   // Settings > Performance: the computer's hardware, live measurements, and the graphics card switch (used after a restart).
   ipcMain.handle('perf:hardware', () => hardware())
   ipcMain.handle('perf:sample', () => sample())
+  // Round 154: the System information page.
+  ipcMain.handle('perf:system', (_e, fresh: unknown) => systemInfo(fresh === true))
+  ipcMain.handle('perf:gpu', () => gpuSample())
   ipcMain.handle('perf:setGpu', (e, on: unknown) => { operatorOnly(e); if (typeof on !== 'boolean') throw new Error('Invalid request'); setGpuEnabled(on); return gpuEnabled() })
   ipcMain.handle('perf:restart', (e) => { operatorOnly(e); windows.allowQuit(); app.relaunch(); app.quit() }) // the restart was asked for: no 'Quit LeurCast?'
   ipcMain.handle('local:addFolder', (e) => { operatorOnly(e); return chooseFolder(win()) })
@@ -1214,6 +1219,10 @@ export function registerIpc(
   ipcMain.handle('network:regenerateKey', (e) => { operatorOnly(e); network.regenerateOutputKey(); return network.info() })
   // Round 52: the Control API (Pro). The key is shown only to the operator window.
   ipcMain.handle('network:control', (e) => { operatorOnly(e); return network.controlInfo() })
+  // Round 154: the technician desk: the operator answers a computer's pairing question, sees who is waiting, removes a computer.
+  ipcMain.handle('network:deskAsks', (e) => { operatorOnly(e); return network.desk.waiting() })
+  ipcMain.handle('network:deskAnswer', (e, id: unknown, allow: unknown) => { operatorOnly(e); if (typeof id !== 'string' || typeof allow !== 'boolean') throw new Error('Invalid request'); return network.answerDesk(id, allow) })
+  ipcMain.handle('network:deskRemove', (e, id: unknown) => { operatorOnly(e); if (!isDeskDeviceId(id)) throw new Error('Invalid request'); network.removeDeskDevice(id); return network.info() })
   ipcMain.handle('network:regenerateControlKey', async (e) => { operatorOnly(e); network.regenerateControlKey(); await network.apply(); return network.controlInfo() })
   // Round 85: whether Windows Firewall lets phones in, and the one-click fix (Windows asks for an administrator's permission).
   const firewall = new Firewall({ exe: process.execPath, port: () => network.info().port })

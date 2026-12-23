@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { FLOATING_STRIPS } from './FloatingTools'
-import { ArrowDown, ArrowUp, CheckCircle2, Cpu, Eye, EyeOff, Gauge, HardDrive, Lightbulb, MemoryStick, MonitorSmartphone, RotateCcw, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowUp, CheckCircle2, Cpu, Eye, EyeOff, Gauge, HardDrive, Lightbulb, MemoryStick, RotateCcw, TriangleAlert } from 'lucide-react'
 import { PROFILE_INFO, profileEffects, recommendations, suggestedProfile, type PerfProfile, type RecAction } from '@shared/performance'
 import { DEFAULT_UI, SCREEN_PARTS, type ScreenPart, type StripId } from '@shared/uiPrefs'
 import { usePerf } from './perfStore'
 import { SpeedCheckCard } from './SpeedCheck'
+import { SystemInfoSection } from './SystemInfoViews'
 import { Card, Page, Row, Toggle } from './settingsUi'
 import { updateUi, useUi } from './uiPrefs'
 import { useOperator } from './store'
@@ -80,7 +81,8 @@ export function PerformancePage() {
           {!hw && <li>Measuring this computer…</li>}
         </ul>
       </Card>
-      <Card title="Profile">
+      <Card title="Operator window">
+        <p className="mb-2 text-xs text-muted">Previews and animations only. For the whole computer, the stream included, use “Recommended for this computer” below.</p>
         <div role="radiogroup" aria-label="Performance profile" className="grid grid-cols-2 gap-2">
           {(Object.keys(PROFILE_INFO) as PerfProfile[]).map((p) => (
             <button key={p} role="radio" aria-checked={perf.profile === p} onClick={() => void applyProfile(p)}
@@ -120,16 +122,7 @@ export function PerformancePage() {
           </span>
         </Row>
       </Card>
-      <Card title="This computer">
-        {hw ? (
-          <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-sm">
-            <dt className="text-muted">Processor</dt><dd className="text-ink">{hw.cpuModel} · {hw.cores} cores</dd>
-            <dt className="text-muted">Memory</dt><dd className="text-ink">{(hw.totalMemMB / 1024).toFixed(0)} GB</dd>
-            <dt className="text-muted">Graphics</dt><dd className="text-ink">{hw.gpuName || 'Not reported'} · {hw.gpuAccelerated ? 'accelerated' : 'not accelerated'}</dd>
-            <dt className="text-muted">System</dt><dd className="flex items-center gap-1.5 text-ink"><MonitorSmartphone size={14} aria-hidden /> {hw.platform === 'win32' ? 'Windows' : hw.platform === 'darwin' ? 'macOS' : 'Linux'}</dd>
-          </dl>
-        ) : <p>Measuring…</p>}
-      </Card>
+      <SystemInfoSection />
     </Page>
   )
 }

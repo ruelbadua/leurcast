@@ -28,6 +28,9 @@ import { stepZoom } from '@shared/liveReducer'
 import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, OverlayCommand, OverlayState, Settings, StageFeed } from '@shared/types'
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
+import { deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
+import { DeskPairing } from './deskPairing'
+import { streamHealth } from '@shared/stream'
 import type { ChatService } from './chatService'
 import { RemoteAuth } from './remoteAuth'
 import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
@@ -108,6 +111,12 @@ export interface NetworkDeps {
   /** Round 85: the address of the adapter this computer uses for its router (lanRoute.ts); phones are most likely on that one. */
   routeAddress?(): Promise<string | null>
   log?: (level: 'info' | 'warn' | 'error', message: string, e?: unknown) => void
+  /** Round 154: the technician desk: the music it can pick, the main computer's load, the encoder in use, and the operator's questions. */
+  deskMusic?(): { id: number; title: string }[]
+  deskSystem?(): DeskSystem | null
+  encoderUsed?(): string | null
+  /** The computers waiting for the operator's answer changed (the operator window shows them). */
+  deskAsks?(waiting: DeskPairRequest[]): void
 }
 
 export type RelayCommand =
@@ -171,8 +180,59 @@ export class NetworkManager {
       webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
       webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,
       programFeed: d.programFeed ? (sink, end, who) => d.programFeed!(sink, end, who) : undefined,
-      auth: this.auth
+      auth: this.auth,
+      desk: {
+        pairing: this.desk,
+        extras: (_a, dev) => ({ ...this.deskExtras(), device: { id: dev.id, name: dev.name } }),
+        library: () => this.deskLibrary(),
+        note: (text) => { try { d.relay({ type: 'note', text }) } catch { /* the operator window is closed */ } d.log?.('info', text) },
+        asked: () => d.deskAsks?.(this.desk.waiting())
+      }
     })
+  }
+
+  /** Round 154: the technician desk's pairing (see deskPairing.ts). Paired computers are kept in the network settings. */
+  readonly desk: DeskPairing = new DeskPairing({
+    devices: () => this.d.settings.get('network').deskDevices ?? [],
+    saveDevices: (list) => this.d.settings.set('network', { ...this.d.settings.get('network'), deskDevices: list }),
+    issue: (who) => this.auth.issueFor(who),
+    revoke: (t) => this.auth.revokeToken(t),
+    ask: () => undefined, // the server names the person first, then calls `asked`
+    withdraw: () => setTimeout(() => this.d.deskAsks?.(this.desk.waiting()), 0)
+  })
+  /** The operator answers a pairing question. */
+  answerDesk(id: string, allow: boolean): boolean {
+    const ok = this.desk.answer(id, allow)
+    this.d.log?.('info', `Technician desk: the operator ${allow ? 'allowed' : 'refused'} a computer`)
+    this.d.deskAsks?.(this.desk.waiting())
+    return ok
+  }
+  removeDeskDevice(id: string): void { this.desk.remove(id); this.d.log?.('info', 'Technician desk: the operator removed a computer') }
+
+  /** What a technician desk sees besides a phone's state. */
+  private deskExtras(): DeskExtras {
+    const now = Date.now()
+    const cfg = this.d.settings.get('stream')
+    const s = this.d.stream.get()
+    const r = this.d.record.get() as RecordStatus & { startedAt?: number | null; file?: string | null }
+    const cam = this.d.settings.get('camera')
+    return {
+      stream: deskStream(s, cfg, streamHealth(s, cfg.fps, cfg.videoKbps), now, this.d.encoderUsed?.() ?? null),
+      record: { state: r.state, uptimeSec: r.state === 'recording' && typeof r.startedAt === 'number' ? Math.max(0, Math.round((now - r.startedAt) / 1000)) : 0, message: r.message ?? null, file: '' },
+      system: this.d.deskSystem?.() ?? null,
+      cameras: {
+        twoCamerasOk: this.d.settings.get('twoCameraCheck')?.verdict === 'ok',
+        streamSecond: cam.stream.second ?? null,
+        transitions: (this.d.settings.get('transitionPresets') ?? []).map((p) => ({ id: p.id, name: p.name })),
+        transition: this.d.settings.get('streamTransition') ?? null
+      },
+      device: null,
+      operator: { connected: true }
+    }
+  }
+  private deskLibrary(): DeskLibrary {
+    const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
+    return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, 500), photos: (this.d.photos?.() ?? []).slice(0, 120).map((p) => ({ id: p.id, name: p.name, kind: p.kind === 'video' ? 'video' as const : 'image' as const })) }
   }
 
   /** Round 124: the SVG of an own design's base with the design's colours and speed (built-in moving pictures and imported SVGs). */
@@ -345,6 +405,7 @@ export class NetworkManager {
     const needed = lan || this.needs.size > 0
     if (needed) this.ensureSecrets() // the stream renderer needs the output key too, even when nothing is exposed to the network
     if (!n.remoteEnabled) this.auth.revokeAll()
+    if (!deskOn(n)) this.desk.signOutAll() // Round 154: turning the desk off signs every desk out at once
     this.syncUsers(n.users ?? [])
     if (!needed) { await this.server.stop(); this.last = { ...this.server.status }; this.wantedPort = -1; return }
     const host = lan ? '0.0.0.0' : '127.0.0.1'
@@ -409,9 +470,12 @@ export class NetworkManager {
       feedUrls: n.outputEnabled && key && st.running && this.d.programFeed ? [`http://127.0.0.1:${st.port}/feed/program.ts?key=${key}`, ...urls(`/feed/program.ts?key=${key}`)] : [],
       feedReaders: this.d.feedReaders?.() ?? 0,
       ...this.srtInfo(addresses),
-      clients: this.server.clients, sessions: this.auth.activeSessions, stageClients: this.server.stageClients
+      clients: this.server.clients, sessions: this.auth.activeSessions, stageClients: this.server.stageClients,
+      deskUrls: deskOn(n) ? urls('/desk') : [], deskClients: this.deskConnected()
     }
   }
+
+  private deskConnected(): number { this.desk.prune((t) => this.auth.check(t)); return this.desk.connected }
 
   /** Round 138: the SRT addresses OBS or vMix call: this computer first, then this computer's network addresses. */
   private srtInfo(addresses: string[]): Pick<NetworkInfo, 'srt' | 'srtUrls'> {
@@ -470,6 +534,14 @@ export class NetworkManager {
         return
       }
       // Round 147: a saved stream layout on the stream, or the layout off (the same change as the stream bar's switch).
+      // Round 154: the stream's transition, from the technician desk (a saved one, or an effect and length).
+      case 'streamTransition': {
+        const s = this.d.settings
+        const t = cmd.preset !== undefined ? (s.get('transitionPresets') ?? []).find((p) => p.id === cmd.preset)?.transition : cmd.transition
+        if (!t) throw new Error('That saved transition is no longer in LeurCast.')
+        s.set('streamTransition', { type: t.type, ms: t.ms })
+        return
+      }
       case 'streamLayout': {
         const s = this.d.settings
         const v = applySavedLayout(s.get('streamLayout'), s.get('streamLayouts') ?? [], cmd.id)

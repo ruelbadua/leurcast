@@ -1,4 +1,5 @@
 import { areRemoteUsers } from './remoteUsers'
+import { areDeskDevices } from './desk'
 import { parsePtzCommand, type PtzCommand } from './ptz'
 import { isVmixAction, type VmixAction, type VmixState } from './vmix'
 import { parseObsCommand, type ObsCommand, type ObsState } from './obs'
@@ -11,6 +12,7 @@ import type { StreamStatus } from './stream'
 import { NO_ZOOM, ZOOM_STEPS, type ZoomStep } from './liveReducer'
 import { activeMessages, timerText } from './overlays'
 import { DEFAULT_QUICK_SECONDS, QUICK_DURATIONS } from './chat'
+import { isStreamTransition, type StreamTransition } from './streamTransition'
 import type { MediaCommand, MediaState, MessageDef, OverlayState, PropDef, StageFeed, TimerDef, ZoomState } from './types'
 
 // ---------- Settings ----------
@@ -29,6 +31,12 @@ export interface NetworkSettings {
   srtOn?: boolean
   srtPort?: number // UDP, 1024-65535 (older settings: 9710)
   srtLatencyMs?: number // 20-8000 (older settings: 200)
+  /** Round 154: the technician desk (another computer's web browser; shared/desk.ts). Needs remoteEnabled. Older settings: off. */
+  deskEnabled?: boolean
+  /** Round 154: a computer signing in for the first time waits for the operator to allow it (missing = yes). */
+  deskApproval?: boolean
+  /** Round 154: computers the operator allowed. */
+  deskDevices?: import('./desk').DeskDevice[]
 }
 export const DEFAULT_SRT_PORT = 9710
 export const DEFAULT_SRT_LATENCY_MS = 200
@@ -47,6 +55,8 @@ export function isNetworkSettings(x: unknown): x is NetworkSettings {
     (n.quickSeconds === undefined || (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number)) &&
     (n.srtOn === undefined || typeof n.srtOn === 'boolean') &&
     (n.srtPort === undefined || (typeof n.srtPort === 'number' && Number.isInteger(n.srtPort) && n.srtPort >= 1024 && n.srtPort <= 65535)) &&
+    (n.deskEnabled === undefined || typeof n.deskEnabled === 'boolean') && (n.deskApproval === undefined || typeof n.deskApproval === 'boolean') &&
+    (n.deskDevices === undefined || areDeskDevices(n.deskDevices)) &&
     (n.srtLatencyMs === undefined || (typeof n.srtLatencyMs === 'number' && Number.isInteger(n.srtLatencyMs) && n.srtLatencyMs >= 20 && n.srtLatencyMs <= 8000))
 }
 /** Round 76: how long a phone announcement stays (the operator chooses it; a phone cannot ask for longer). */
@@ -85,6 +95,9 @@ export interface NetworkInfo {
   clients: number // OBS / vMix / stream renderers currently connected
   sessions: number // phones signed in
   stageClients?: number // stage display tablets connected right now (round 41)
+  /** Round 154: the technician desk's addresses (when it is on), and the paired computers signed in now. */
+  deskUrls?: string[]
+  deskClients?: number
 }
 
 // ---------- The slide list a phone can pick from ----------
@@ -143,6 +156,8 @@ export type RemoteCommand =
   | { type: 'streamSend'; slideId: string } // round 144: one slide of the current list on the stream only
   | { type: 'streamScene'; id: string } // round 145: play a saved pre-service scene on the stream
   | { type: 'streamLayout'; id: string | null } // round 147: put a saved stream layout on the stream (null: the layout off)
+  /** Round 154: the stream's transition (camera, layout and scene changes): a saved one by id, or an effect and length. */
+  | { type: 'streamTransition'; preset?: string; transition?: StreamTransition }
 
 /** Round 144: what a phone, the Control API or Companion can do to the stream's own content. */
 export const STREAM_CONTENT_OPS = ['follow', 'black', 'play', 'pause', 'playPause', 'restart', 'loop', 'countdown', 'stopScene'] as const
@@ -186,6 +201,9 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
     case 'streamContent': return oneOf(c.op, STREAM_CONTENT_OPS) ? { type: 'streamContent', op: c.op } : null
     case 'streamScene': return typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(c.id) ? { type: 'streamScene', id: c.id } : null
     case 'streamLayout': return c.id === null || (typeof c.id === 'string' && /^[a-z0-9-]{1,40}$/i.test(c.id)) ? { type: 'streamLayout', id: c.id as string | null } : null
+    case 'streamTransition':
+      if (typeof c.preset === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.preset) && c.transition === undefined) return { type: 'streamTransition', preset: c.preset }
+      return c.preset === undefined && isStreamTransition(c.transition) ? { type: 'streamTransition', transition: { type: c.transition.type, ms: c.transition.ms } } : null
     case 'streamSend': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'streamSend', slideId: c.slideId } : null
     case 'stream': case 'record': return oneOf(c.op, ['start', 'stop'] as const) ? { type: c.type, op: c.op } : null
     default: return null
@@ -220,6 +238,7 @@ export interface RemoteState {
   video?: RemoteVideo | null // round 71: the video on the audience screen, for the phone's play/pause/stop
   web?: import('./webControl').RemoteWeb | null // round 86: the web page live on the audience screen, for the phone's web controls
   streamContent?: RemoteStreamContent // round 144: what the stream shows (following the audience screen, or its own content)
+  desk?: import('./desk').DeskExtras // round 154: only for a technician desk
 }
 
 /** Round 144: the stream's own content as a phone and Companion see it. */

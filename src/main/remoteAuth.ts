@@ -44,6 +44,15 @@ export class RemoteAuth {
    * count against the same limits, whichever one was being tried.
    */
   login(client: string, pin: string, expectedPin: string, users: readonly { id: string; code: string }[] = []): LoginResult {
+    const v = this.verify(client, pin, expectedPin, users)
+    return v.ok ? { ok: true, token: this.issue(this.o.now(), v.who), who: v.who } : v
+  }
+
+  /**
+   * Round 154: checks a code like login, with the same limits on wrong guesses, but issues no token (the technician desk asks the
+   * operator first, then calls issueFor).
+   */
+  verify(client: string, pin: string, expectedPin: string, users: readonly { id: string; code: string }[] = []): { ok: true; who: string | null } | { ok: false; reason: 'wrong' | 'locked'; retryAfterMs: number } {
     const now = this.o.now()
     if (now < this.globalLockedUntil) return { ok: false, reason: 'locked', retryAfterMs: this.globalLockedUntil - now }
     const f = this.failures.get(client)
@@ -55,7 +64,7 @@ export class RemoteAuth {
     for (const u of users) if (u.code !== '' && safeEqual(pin, u.code) && who === undefined) who = u.id
     if (who !== undefined) {
       this.failures.delete(client)
-      return { ok: true, token: this.issue(now, who), who }
+      return { ok: true, who }
     }
 
     const count = (f && now >= f.lockedUntil && f.lockedUntil > 0 ? 0 : f?.count ?? 0) + 1
@@ -69,6 +78,11 @@ export class RemoteAuth {
     if (this.failures.size > 500) this.failures.clear() // bounded memory
     return { ok: false, reason: locked ? 'locked' : 'wrong', retryAfterMs: locked ? this.o.perClientLockMs : 0 }
   }
+
+  /** Round 154: a token for someone whose code was checked (and whose computer the operator allowed). */
+  issueFor(who: string | null): string { return this.issue(this.o.now(), who) }
+  /** Round 154: one sign-in ends (a desk computer removed by the operator). */
+  revokeToken(token: string): void { this.tokens.delete(token) }
 
   private issue(now: number, who: string | null): string {
     for (const [t, v] of this.tokens) if (v.exp <= now) this.tokens.delete(t)

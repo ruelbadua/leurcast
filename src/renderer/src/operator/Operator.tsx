@@ -1,3 +1,4 @@
+import { DeskPairPrompt } from './DeskViews'
 import { Output2Editor } from './Output2Editor'
 import { clickerAction, type KeyFocus } from '@shared/liveNav'
 import { ShrinkProgress } from './ShrinkProgress'
@@ -529,6 +530,7 @@ export function Operator() {
       {dialog === 'addCountdown' && <AddCountdownDialog />}
       <UpdateNotice />
       <FirewallNotice />
+      <DeskPairPrompt />
       {dialog === 'addCamera' && <AddCameraDialog />}
       {dialog === 'designSlide' && <SlideDesigner />}
       {dialog === 'editCountdown' && <CountdownEditor />}

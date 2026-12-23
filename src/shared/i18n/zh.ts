@@ -21,5 +21,5 @@ export const zh: Dict = {
   'settings.title': '设置', 'settings.general': '常规', 'settings.screens': '屏幕', 'settings.playback': '播放', 'settings.appearance': '外观', 'settings.theme': '主题', 'settings.themeDark': '深色', 'settings.themeLight': '浅色', 'settings.themeSystem': '跟随系统',
   'nav.groupLibrary': '资料库', 'nav.groupMedia': '媒体', 'nav.groupTools': '工具',
   'settings.displays': '显示与输出', 'settings.logo': '标志与水印', 'settings.ccli': '歌曲版权与 CCLI', 'settings.midi': 'MIDI 控制', 'settings.playbackThemes': '播放与主题',
-  'mod.overlays': '计时器和消息', 'mod.countdown': '倒计时', 'mod.audience': '观众屏幕', 'mod.stage': '舞台屏幕', 'mod.audienceLayout': '观众屏幕布局', 'mod.stageLayout': '舞台屏幕布局', 'mod.motion': '动态循环', 'mod.more': '更多', 'top.unsaved': '有未保存的更改', 'top.search': '搜索歌曲、演示文稿、播放列表…', 'top.playlist': '选择播放列表'
+  'mod.overlays': '计时器和消息', 'mod.countdown': '倒计时', 'mod.audience': '观众屏幕', 'mod.stage': '舞台屏幕', 'mod.audienceLayout': '观众屏幕布局', 'mod.stageLayout': '舞台屏幕布局', 'mod.streamLayout': '直播布局', 'mod.motion': '动态循环', 'mod.more': '更多', 'top.unsaved': '有未保存的更改', 'top.search': '搜索歌曲、演示文稿、播放列表…', 'top.playlist': '选择播放列表'
 }

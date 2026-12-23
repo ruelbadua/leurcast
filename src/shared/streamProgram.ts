@@ -1,6 +1,7 @@
 import { computeView, initialLive, reduceLive } from './liveReducer'
 import type { LiveState, OutputFrame, PropDef, Slide } from './types'
 import type { SceneInfo } from './streamScenes'
+import { browserStreamTransition } from './streamTransition'
 
 /**
  * Round 142: what the stream shows, independently of the audience screen.
@@ -41,13 +42,13 @@ export interface StreamVideo { assetId: number; title: string; playing: boolean;
 export type StreamVideoOp = 'play' | 'pause' | 'restart' | 'loop'
 
 export type StreamProgramCommand =
-  | { type: 'send'; slide: Slide; cut?: boolean } // show this slide on the stream only (switches to own)
+  | { type: 'send'; slide: Slide; cut?: boolean; scene?: SceneInfo } // show this slide on the stream only (switches to own); Round 150: scene = (main only) the running scene's step, set in the same change
   | { type: 'follow'; endLive?: boolean } // back to what the audience screen shows (Round 149: endLive = sent by End Live, which leaves a running scene alone)
   | { type: 'black' } // the stream's own slide to black and back (own only)
   | { type: 'video'; op: StreamVideoOp } // the stream's own video: play, pause, from the start, loop on/off
   | { type: 'videoEnded' } // (main only) the stream's own video reached its end
   | { type: 'videoLength'; assetId: number; durMs: number } // (main only) its length, read from the file when the library had none
-  | { type: 'countdown' } // Round 145: the countdown screen on the stream only (switches to own)
+  | { type: 'countdown'; scene?: SceneInfo } // Round 145: the countdown screen on the stream only (switches to own)
   | { type: 'scene'; id: string } // Round 145: play a saved pre-service scene on the stream (the engine in main runs it)
   | { type: 'stopScene' } // Round 145: stop the scene; the stream keeps what it shows now
   | { type: 'sceneInfo'; scene: SceneInfo | null } // (main only) where the running scene is
@@ -96,13 +97,13 @@ export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramComma
       if (sv && !info) return s // not in the media library (any more)
       const live = reduceLive(s.mode === 'own' ? s.live : { ...initialLive, revision: s.live.revision }, { type: 'goLive', slide: c.slide, ...(c.cut ? { cut: true } : {}) })
       const video: StreamVideo | null = sv && info ? { assetId: sv.id, title: info.title || sv.title, playing: true, loop: false, positionMs: 0, at: now, seekToken: (v?.seekToken ?? 0) + 1, durMs: Math.max(0, info.durMs) } : null
-      return { mode: 'own', live, video, countdown: false, scene: s.scene ?? null, revision: s.revision + 1 }
+      return { mode: 'own', live, video, countdown: false, scene: c.scene ?? s.scene ?? null, revision: s.revision + 1 }
     }
     case 'countdown': {
-      if (s.mode === 'own' && s.countdown) return s
+      if (s.mode === 'own' && s.countdown) return c.scene && c.scene !== s.scene ? { ...s, scene: c.scene, revision: s.revision + 1 } : s
       // Nothing behind the countdown screen (it covers the whole picture). Like sending a slide, it lifts the stream's black.
       const live: LiveState = { ...initialLive, revision: s.live.revision + 1 }
-      return { mode: 'own', live, video: null, countdown: true, scene: s.scene ?? null, revision: s.revision + 1 }
+      return { mode: 'own', live, video: null, countdown: true, scene: c.scene ?? s.scene ?? null, revision: s.revision + 1 }
     }
     case 'scene':
     case 'stopScene':
@@ -138,12 +139,15 @@ export function reduceStreamProgram(s: StreamProgramState, c: StreamProgramComma
 /** What the stream's page draws in place of the audience frame (null while following). */
 export interface StreamOwn { frame: OutputFrame; revision: number; cut: boolean; label: string; lyrics: string; media: ReturnType<typeof streamVideoMedia>; countdown?: boolean
   /** Round 149: a scene's next video (library id), loaded by the stream page before it plays. */
-  nextVideo?: number }
+  nextVideo?: number
+  /** Round 150: the running scene's step ("<scene id>:<step>") and the transition into it, when the step has its own. */
+  step?: string
+  stepTransition?: import('./streamTransition').StreamTransition }
 
 export function streamOwnOf(s: StreamProgramState, lyricsOf: (f: OutputFrame) => string, now = Date.now()): StreamOwn | null {
   if (s.mode !== 'own') return null
   const frame = computeView(s.live)
-  return { frame, revision: s.revision, cut: s.live.cut, label: s.countdown ? 'Countdown' : s.live.current?.label ?? '', lyrics: s.countdown ? '' : lyricsOf(frame), media: streamVideoMedia(s.video, now), ...(s.countdown ? { countdown: true } : {}), ...(s.scene?.nextVideo !== undefined ? { nextVideo: s.scene.nextVideo } : {}) }
+  return { frame, revision: s.revision, cut: s.live.cut, label: s.countdown ? 'Countdown' : s.live.current?.label ?? '', lyrics: s.countdown ? '' : lyricsOf(frame), media: streamVideoMedia(s.video, now), ...(s.countdown ? { countdown: true } : {}), ...(s.scene?.nextVideo !== undefined ? { nextVideo: s.scene.nextVideo } : {}), ...(s.scene ? { step: `${s.scene.id}:${s.scene.step}` } : {}), ...(s.scene?.transition ? { stepTransition: browserStreamTransition(s.scene.transition) } : {}) }
 }
 
 /** One line for the operator: what the stream shows now. */

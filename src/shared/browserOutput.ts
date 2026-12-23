@@ -3,7 +3,8 @@ import type { StreamTransition } from './streamTransition'
 import type { BrowserMusic } from './streamMix'
 import type { FontFile } from './fonts'
 import { chromaUniforms } from './chromaKey'
-import { cameraRects, sceneUsesCamera, type CameraRects, type CameraSettings } from './camera'
+import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings } from './camera'
+import type { StreamBackground } from './streamLayout'
 import { computeView } from './liveReducer'
 import type { AudienceLayout } from './audienceLayout'
 import type { LiveState, MediaState, OutputFrame, OverlayState, PropDef, SecondLanguageSettings, TimerDef, TransitionType, ZoomState } from './types'
@@ -22,7 +23,9 @@ import type { BrowserCountdown } from './streamCountdown'
 export interface BrowserMedia { assetId: number; playing: boolean; loop: boolean; positionMs: number; seekToken: number; at?: number } // at: when the position was read (ms), to follow it smoothly
 
 /** The live camera as the stream and the web pages should draw it. Absent when the stream's scene is "slides only". */
-export interface BrowserCamera { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean; rects: CameraRects; chroma?: ReturnType<typeof chromaUniforms> | null }
+export interface BrowserCamera { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean; rects: CameraRects; chroma?: ReturnType<typeof chromaUniforms> | null
+  /** Round 150: the background around the two pictures of the "equal" layout (with its motion design, as the stream layout's). */
+  bg?: StreamBackground & { design?: StreamDesign } }
 
 export interface BrowserOutput {
   revision: number
@@ -89,10 +92,17 @@ export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia |
  */
 export const mediaSignature = (m: BrowserMedia | null): string => (m ? `${m.assetId}|${m.playing}|${m.loop}|${m.seekToken}` : '')
 
-export function browserCameraOf(c: CameraSettings | null | undefined, width: number, height: number): BrowserCamera | null {
+export function browserCameraOf(c: CameraSettings | null | undefined, width: number, height: number, motionDesigns?: MotionDesign[]): BrowserCamera | null {
   if (!c || !sceneUsesCamera(c.stream)) return null
   const keyed = !!c.chroma?.on
-  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: c.mirror, rects: cameraRects(c.stream, width / height, keyed), chroma: keyed && c.chroma ? chromaUniforms(c.chroma) : null }
+  const rects = cameraRects(c.stream, width / height, keyed)
+  let bg: BrowserCamera['bg']
+  if (rects.backdrop) {
+    const b = equalBg(c.stream)
+    const md = b.kind === 'motion' && b.motion ? streamDesignFor(b.motion, motionDesigns) : null
+    bg = { ...b, ...(md ? { design: md } : {}) }
+  }
+  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: c.mirror, rects, chroma: keyed && c.chroma ? chromaUniforms(c.chroma) : null, ...(bg ? { bg } : {}) }
 }
 
 /**
@@ -123,7 +133,7 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     lyrics: lyricsOf(frame),
     label: live.current?.label ?? '',
     media: browserMediaOf(o.media),
-    camera: browserCameraOf(o.camera, o.width, o.height),
+    camera: browserCameraOf(o.camera, o.width, o.height, o.motionDesigns),
     cameraKeep: browserCameraKeepOf(o.camera),
     ...(o.fonts?.length ? { fonts: o.fonts } : {}),
     creditScale: o.creditScale ?? 100,

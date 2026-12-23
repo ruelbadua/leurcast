@@ -129,6 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 150**
+230. ~~A transition per scene step~~ (left open in 227): each step chooses its own transition and length, or the stream's; a presentation step uses it into each slide. Tested (engine, page) and measured on the stream page.
+231. ~~Side by side leaves black bars around a 16:9 video~~ (the user's OBS picture): new layout **Equal**, two 16:9 boxes of the same size on a background (colour, blend, picture, video, motion loop), with size, gap, up/down and side. Stream and audience screen. Measured on the stream page.
+232. ~~A workspace for the stream~~: **Streaming layout** next to Stage layout. Camera on the stream with presets, preview and Apply; the stream bar; stream layouts; scenes. Changes only the stream. Checked in the real app.
+233. ~~Copy a scene~~: Copy next to Delete.
+234. **Open (recommended next)**: transition presets; saved camera layout presets; Equal with two cameras (after measuring CPU); a live-drawn draft monitor for the stream.
+
 **Round 149**
 223. ~~A pre-service scene stopping in the middle of its first video~~: End Live (button, shortcut, clicker) ended a running scene with the stream's own content. It now leaves the scene playing and says so in the log; Stop scene and Follow audience still end it. Tested.
 224. ~~The log naming the video before when a scene moves to its next video~~: left out; the next line names the new video.

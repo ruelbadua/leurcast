@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { programRect, type StreamLayout } from '@shared/streamLayout'
-import { mediaUrl, MotionLoopView } from '../components/OutputView'
+import { mediaUrl } from '../components/OutputView'
+import { BackgroundView } from '../components/BackgroundView'
 
 /**
  * Round 148: a stream layout as the stream page draws it (shared/streamLayout.ts): the background, the program in its box, and the
@@ -16,11 +17,8 @@ export function StreamLayoutView({ layout: l, w: W, h: H, church, children }: { 
     .replace(/\{time\}/gi, now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
     .replace(/\{date\}/gi, now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }))
   return (
-    <div data-stream-layout-view style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.color }}>
-      {b.kind === 'image' && b.assetId !== null && <img src={mediaUrl('asset', b.assetId)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-      {b.kind === 'video' && b.assetId !== null && <img src={mediaUrl('thumb', b.assetId)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}
-      {b.kind === 'motion' && b.motion && <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, transform: `scale(${W / 1920}, ${H / 1080})`, transformOrigin: '0 0' }}><MotionLoopView id={b.motion} /></div>}
-      {b.kind !== 'color' && b.kind !== 'gradient' && b.dim > 0 && <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${b.dim / 100})` }} />}
+    <div data-stream-layout-view style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      <BackgroundView b={b} w={W} h={H} />
       <div data-stream-layout-program style={{
         position: 'absolute', left: (pr.x / 100) * W, top: (pr.y / 100) * H, width: k * W, height: k * H, overflow: 'hidden', background: '#000',
         borderRadius: (l.program.radius / 100) * k * H,

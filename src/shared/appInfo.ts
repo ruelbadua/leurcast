@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Streaming layout, two equal pictures, and a transition for each scene step',
+    items: [
+      'Streaming layout, next to Stage layout: the camera on the stream with presets you preview and then apply, the stream bar, stream layouts and scenes, in one place. It never changes the audience screen or the stage display.',
+      'New camera layout Equal: the slides (or a video) and the camera at the same size, each in its own shape with no black bars, on a background of your choice (colour, blend, picture, video or motion loop). Set the size, the space between them and the height. For the stream and the audience screen.',
+      'Each step of a pre-service scene can have its own transition and length.',
+      'Scenes can be copied.'
+    ]
+  },
+  {
     title: 'Stream transitions, scenes that play on, and the phone remote on 5 GHz',
     items: [
       'Transitions on the stream: Crossfade, Move, Fade through black, Cut, Slide, Wipe and Zoom, 250 ms to 3 s, for camera layouts, camera and slides, other cameras, videos, scenes and layouts. Choose them in the stream bar.',

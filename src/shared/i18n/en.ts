@@ -74,7 +74,7 @@ export const en = {
   'settings.title': 'Settings', 'settings.general': 'General', 'settings.screens': 'Screens', 'settings.playback': 'Playback', 'settings.appearance': 'Appearance', 'settings.theme': 'Theme', 'settings.themeDark': 'Dark', 'settings.themeLight': 'Light', 'settings.themeSystem': 'Match system',
   'nav.groupLibrary': 'Library', 'nav.groupMedia': 'Media', 'nav.groupTools': 'Tools',
   'settings.displays': 'Displays & Output', 'settings.logo': 'Logo & Watermark', 'settings.ccli': 'Song credits & CCLI', 'settings.midi': 'MIDI control', 'settings.playbackThemes': 'Playback & Themes',
-  'mod.overlays': 'Timers & messages', 'mod.countdown': 'Countdown', 'mod.audience': 'Audience display', 'mod.stage': 'Stage display', 'mod.audienceLayout': 'Audience layout', 'mod.stageLayout': 'Stage layout', 'mod.motion': 'Motion loops', 'mod.more': 'More', 'top.unsaved': 'Unsaved changes', 'top.search': 'Search songs, presentations, playlists…', 'top.playlist': 'Choose a playlist'
+  'mod.overlays': 'Timers & messages', 'mod.countdown': 'Countdown', 'mod.audience': 'Audience display', 'mod.stage': 'Stage display', 'mod.audienceLayout': 'Audience layout', 'mod.stageLayout': 'Stage layout', 'mod.streamLayout': 'Streaming layout', 'mod.motion': 'Motion loops', 'mod.more': 'More', 'top.unsaved': 'Unsaved changes', 'top.search': 'Search songs, presentations, playlists…', 'top.playlist': 'Choose a playlist'
 } as const
 
 export type Key = keyof typeof en

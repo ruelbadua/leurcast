@@ -21,5 +21,5 @@ export const hi: Dict = {
   'settings.title': 'सेटिंग्स', 'settings.general': 'सामान्य', 'settings.screens': 'स्क्रीन', 'settings.playback': 'प्लेबैक', 'settings.appearance': 'दिखावट', 'settings.theme': 'थीम', 'settings.themeDark': 'गहरा', 'settings.themeLight': 'हल्का', 'settings.themeSystem': 'सिस्टम के अनुसार',
   'nav.groupLibrary': 'लाइब्रेरी', 'nav.groupMedia': 'मीडिया', 'nav.groupTools': 'उपकरण',
   'settings.displays': 'डिस्प्ले और आउटपुट', 'settings.logo': 'लोगो और वॉटरमार्क', 'settings.ccli': 'गीत श्रेय और CCLI', 'settings.midi': 'MIDI नियंत्रण', 'settings.playbackThemes': 'प्लेबैक और थीम',
-  'mod.overlays': 'टाइमर और संदेश', 'mod.countdown': 'काउंटडाउन', 'mod.audience': 'दर्शक डिस्प्ले', 'mod.stage': 'स्टेज डिस्प्ले', 'mod.audienceLayout': 'दर्शक लेआउट', 'mod.stageLayout': 'मंच लेआउट', 'mod.motion': 'मोशन लूप', 'mod.more': 'और', 'top.unsaved': 'बिना सहेजे बदलाव', 'top.search': 'गीत, प्रस्तुति, प्लेलिस्ट खोजें…', 'top.playlist': 'प्लेलिस्ट चुनें'
+  'mod.overlays': 'टाइमर और संदेश', 'mod.countdown': 'काउंटडाउन', 'mod.audience': 'दर्शक डिस्प्ले', 'mod.stage': 'स्टेज डिस्प्ले', 'mod.audienceLayout': 'दर्शक लेआउट', 'mod.stageLayout': 'मंच लेआउट', 'mod.streamLayout': 'स्ट्रीमिंग लेआउट', 'mod.motion': 'मोशन लूप', 'mod.more': 'और', 'top.unsaved': 'बिना सहेजे बदलाव', 'top.search': 'गीत, प्रस्तुति, प्लेलिस्ट खोजें…', 'top.playlist': 'प्लेलिस्ट चुनें'
 }

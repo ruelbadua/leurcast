@@ -21,5 +21,5 @@ export const ko: Dict = {
   'settings.title': '설정', 'settings.general': '일반', 'settings.screens': '화면', 'settings.playback': '재생', 'settings.appearance': '화면 모양', 'settings.theme': '테마', 'settings.themeDark': '어둡게', 'settings.themeLight': '밝게', 'settings.themeSystem': '시스템에 맞춤',
   'nav.groupLibrary': '라이브러리', 'nav.groupMedia': '미디어', 'nav.groupTools': '도구',
   'settings.displays': '디스플레이 및 출력', 'settings.logo': '로고 및 워터마크', 'settings.ccli': '곡 저작권 표시 및 CCLI', 'settings.midi': 'MIDI 제어', 'settings.playbackThemes': '재생 및 테마',
-  'mod.overlays': '타이머 및 메시지', 'mod.countdown': '카운트다운', 'mod.audience': '관객 화면', 'mod.stage': '무대 화면', 'mod.audienceLayout': '청중 화면 배치', 'mod.stageLayout': '무대 화면 배치', 'mod.motion': '모션 루프', 'mod.more': '더 보기', 'top.unsaved': '저장되지 않은 변경 사항', 'top.search': '곡, 프레젠테이션, 재생목록 검색…', 'top.playlist': '재생목록 선택'
+  'mod.overlays': '타이머 및 메시지', 'mod.countdown': '카운트다운', 'mod.audience': '관객 화면', 'mod.stage': '무대 화면', 'mod.audienceLayout': '청중 화면 배치', 'mod.stageLayout': '무대 화면 배치', 'mod.streamLayout': '스트리밍 배치', 'mod.motion': '모션 루프', 'mod.more': '더 보기', 'top.unsaved': '저장되지 않은 변경 사항', 'top.search': '곡, 프레젠테이션, 재생목록 검색…', 'top.playlist': '재생목록 선택'
 }

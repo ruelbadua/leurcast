@@ -8,7 +8,7 @@ import { useThemes } from './themeStore'
 import { showSidebar, usePlaylistTab } from './layoutStore'
 
 /** One place that knows how to open each workspace, used by the module bar, the shortcuts, search and the sidebar. */
-export type ModuleId = 'playlist' | 'presentation' | 'songs' | 'scripture' | 'media' | 'countdown' | 'overlays' | 'audience' | 'stage'
+export type ModuleId = 'playlist' | 'presentation' | 'songs' | 'scripture' | 'media' | 'countdown' | 'overlays' | 'audience' | 'stage' | 'streaming'
 export interface MediaFilter { type: MediaType | null; category: MediaCategory | null }
 
 export const MEDIA_FILTERS: { id: string; key: 'nav.media' | 'nav.images' | 'nav.videos' | 'nav.audio' | 'nav.backgrounds' | 'mod.motion'; filter: MediaFilter }[] = [
@@ -52,7 +52,7 @@ export function openModule(id: ModuleId, opts: { media?: MediaFilter } = {}): Pr
     case 'songs': return openMode('songs')
     case 'scripture': return openMode('bible')
     case 'media': useMedia.getState().setFilter(opts.media ?? MEDIA_FILTERS[0].filter); return openMode('media')
-    case 'countdown': case 'overlays': case 'audience': case 'stage': useShowView.getState().setView(id as ShowView); return openMode('show')
+    case 'countdown': case 'overlays': case 'audience': case 'stage': case 'streaming': useShowView.getState().setView(id as ShowView); return openMode('show')
   }
 }
 

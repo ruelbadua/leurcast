@@ -46,6 +46,7 @@ const OUTPUT_CSS = `
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"Segoe UI",system-ui,sans-serif}
 body.transparent{background:transparent}
 #stage{position:absolute;inset:0;overflow:hidden}
+#cbg{position:absolute;inset:0;overflow:hidden;display:none}
 .layer{position:absolute;inset:0;overflow:hidden}
 .layer>.media{position:absolute;inset:0;width:100%;height:100%}
 .dim{position:absolute;inset:0}
@@ -766,6 +767,13 @@ function cdCamOf(o){
   var k=streamPage()&&o.countdown&&o.countdown.camera&&!o.frame.black?o.countdown.camera:null;
   return k?{deviceId:k.deviceId,deviceLabel:k.deviceLabel,width:k.width,height:k.height,fps:k.fps,mirror:k.mirror,rects:CD_CAM_RECTS,chroma:null}:null;
 }
+var cbgEl=document.getElementById('cbg'),cbgSig='';
+function drawCamBg(b){
+  if(!cbgEl)return;
+  var sig=b?JSON.stringify(b):'';if(sig===cbgSig)return;cbgSig=sig;
+  if(!b){cbgEl.textContent='';cbgEl.style.display='none';return}
+  cbgEl.style.display='block';paintBg(cbgEl,b);
+}
 function applyCamera(o){
   // If the camera is missing or has failed, the slides simply fill the screen again: the stream never shows a black hole.
   var c=cdCam||((mode==='frame'&&!transparent&&!phone&&!AUDIENCE)?o.camera:null);
@@ -782,6 +790,10 @@ function applyCamera(o){
   var order=onTop?[camEl,slidesEl,fgEl]:[slidesEl,fgEl,camEl], st=slidesEl.parentNode;
   if(st.firstChild!==order[0]||order[0].nextSibling!==order[1]||order[1].nextSibling!==order[2])order.forEach(function(e){st.appendChild(e)});
   if(onTop)slidesEl.style.cssText+=';border-radius:'+Math.round(window.innerWidth*0.008)+'px;box-shadow:0 8px 30px rgba(0,0,0,.55)';
+  // Round 150: "two equal pictures": the scene's own background around them, and both pictures with rounded corners and a shadow.
+  var bd=!!(r&&r.backdrop&&c.bg);
+  if(bd){var rr=';border-radius:'+Math.round(window.innerWidth*0.012)+'px';slidesEl.style.cssText+=rr+';box-shadow:0 .6vw 2vw rgba(0,0,0,.55)';fgEl.style.cssText+=rr}
+  drawCamBg(bd?c.bg:null);
   if(r&&r.camera){
     var cr=r.camera;
     camChroma=c.chroma||null;
@@ -815,7 +827,7 @@ function streamPage(){return mode==='frame'&&!transparent&&!phone&&!AUDIENCE}
 // opening keeps the copy fully on top until its first picture is there, so the stream never shows black or an empty box between
 // two pictures. The sound is mixed apart from the picture and is not touched.
 var ptEffect=${effectFor.toString()};
-var ptKey=null,ptEl=null,ptAnim=null,ptHoldT=null,ptPre=false,ptMoveT=null,ptMoveMs=0,ptFadeMs=0,ptAt=0;
+var ptKey=null,ptEl=null,ptAnim=null,ptHoldT=null,ptPre=false,ptMoveT=null,ptMoveMs=0,ptFadeMs=0,ptAt=0;var ptStepKey=null;
 function ptCopy(node,liveCam){
   var c=node.cloneNode(true);
   c.querySelectorAll('iframe').forEach(function(f){f.parentNode.removeChild(f)});
@@ -892,14 +904,20 @@ function ptMove(ms){
 }
 function ptKeyOf(o,own){
   var c=cdCamOf(o)||o.camera,r=(c&&camState==='ok'&&!o.frame.black)?c.rects:null,L=o.streamLayout||null;
-  return {camera:r?[c.deviceId,c.deviceLabel,r.slidesVisible?1:0,r.slidesOnTop?1:0].join('|')+'#'+JSON.stringify([r.camera,r.slides]):'',
+  return {camera:r?[c.deviceId,c.deviceLabel,r.slidesVisible?1:0,r.slidesOnTop?1:0,c.bg?JSON.stringify(c.bg).replace(/#/g,''):''].join('|')+'#'+JSON.stringify([r.camera,r.slides]):'',
     camStream:r&&camStream?String(camStream.id):'',video:o.media?String(o.media.assetId):'',
-    layout:L?JSON.stringify([L.background,L.program,L.layers]):'',source:own?'own':'follow',countdown:o.countdown&&!o.frame.black?'1':''};
+    layout:L?JSON.stringify([L.background,L.program,L.layers]):'',source:own?'own':'follow',countdown:o.countdown&&!o.frame.black?'1':'',
+    step:own&&o.streamOwn.stepTransition&&o.streamOwn.step?o.streamOwn.step:''};
 }
 // Called by render before anything changes on the page; true when a transition started (the slides then change at once, under it).
 function progTransition(o,own){
   if(!streamPage()){ptKey=null;return false}
   var T=o.streamTransition||{type:'crossfade',ms:500},k=ptKeyOf(o,own),prev=ptKey;ptKey=k;
+  // Round 150: a scene step with a transition of its own uses it on the way into the step; other changes during the step (the
+  // camera moved, a layout) keep the stream's transition.
+  var so=own?o.streamOwn:null,sk=so&&so.step?so.step:null;
+  if(so&&so.stepTransition&&sk!==ptStepKey)T=so.stepTransition;
+  ptStepKey=sk;
   var eff=ptEffect(T,prev,k);
   if(!eff){ptPre=false;return false}
   var newVid=k.video&&k.video!==prev.video,camNew=k.camera&&(k.camera!==prev.camera||k.camStream!==prev.camStream);
@@ -978,6 +996,16 @@ function layFill(t){
   return t.replace(/\\{time\\}/gi,d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})).replace(/\\{date\\}/gi,d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'}));
 }
 function tickLayout(){for(var i=0;i<layTexts.length;i++){var x=layTexts[i],t=layFill(x.text);if(x.el.textContent!==t)x.el.textContent=t}}
+// A background (stream layout, Round 146; the "equal" camera layout, Round 150): a colour or blend, a picture, a silent looping video or a motion loop.
+function paintBg(box,b){
+  var fill='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+  box.textContent='';
+  box.style.background=b.kind==='gradient'?'linear-gradient('+b.angle+'deg,'+b.color+','+b.color2+')':b.color;
+  if(b.kind==='image'&&b.assetId){var im=el('img',fill,box);im.src=mediaUrl(b.assetId)}
+  else if(b.kind==='video'&&b.assetId){var v=el('video',fill,box);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.src=mediaUrl(b.assetId)}
+  else if(b.kind==='motion'&&b.motion){var M=el('div','position:absolute;inset:0;overflow:hidden',box);motionInto(M,b.motion,b.design||null)}
+  if(b.kind!=='color'&&b.kind!=='gradient'&&b.dim>0)el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(b.dim/100)+')',box);
+}
 function drawLayout(L){
   if(!progEl||!bglEl||!layEl)return;
   var sig=L?JSON.stringify([L,W(),H()]):'';
@@ -985,13 +1013,8 @@ function drawLayout(L){
   bglEl.textContent='';layEl.textContent='';layTexts=[];
   if(layTicker){clearInterval(layTicker);layTicker=null}
   if(!L){bglEl.style.display='none';progEl.className='';progEl.style.transform='';progEl.style.borderRadius='';progEl.style.boxShadow='';return}
-  var b=L.background,fill='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
   bglEl.style.display='block';
-  bglEl.style.background=b.kind==='gradient'?'linear-gradient('+b.angle+'deg,'+b.color+','+b.color2+')':b.color;
-  if(b.kind==='image'&&b.assetId){var im=el('img',fill,bglEl);im.src=mediaUrl(b.assetId)}
-  else if(b.kind==='video'&&b.assetId){var v=el('video',fill,bglEl);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','');v.src=mediaUrl(b.assetId)}
-  else if(b.kind==='motion'&&b.motion){var M=el('div','position:absolute;inset:0;overflow:hidden',bglEl);motionInto(M,b.motion,b.design||null)}
-  if(b.kind!=='color'&&b.kind!=='gradient'&&b.dim>0)el('div','position:absolute;inset:0;background:rgba(0,0,0,'+(b.dim/100)+')',bglEl);
+  paintBg(bglEl,L.background);
   var p=L.program,s=Math.max(0.2,Math.min(1,p.size/100));
   if(s<1){
     progEl.className='boxed';
@@ -1159,7 +1182,7 @@ registerProcessor('leurcast-tap',T)
 
 export function outputPage(nonce: string): string {
   return `${HEAD('LeurCast output', nonce, OUTPUT_CSS)}<body>
-<div id="bgl"></div><div id="prog"><div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="cd"></div></div><div id="lay"></div><div id="props"></div><div id="msgs"></div>
+<div id="bgl"></div><div id="prog"><div id="cbg"></div><div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="cd"></div></div><div id="lay"></div><div id="props"></div><div id="msgs"></div>
 <div id="cap"><div class="line"></div></div><div id="black"></div>
 <script nonce="${nonce}">${OUTPUT_JS}</script></body></html>`
 }
@@ -1687,7 +1710,7 @@ function draw(s){
     act('Next item',nextName||'Next item','bl short',function(){send({type:'item',op:'next'})},it,'skipFwd');
     $('nextSub').textContent=L.next?L.next.split('\\n')[0]:'';
     var cb=$('camera');cb.parentNode.hidden=!s.camera.configured;cb.textContent='';
-    [['off','Slides'],['full','Camera'],['pip','Corner'],['slides','Slides in corner'],['split','Side by side'],['lower','Words on camera']].forEach(function(p){btn(p[1],s.camera.stream===p[0]?'on':'',function(){send({type:'camera',target:'stream',layout:p[0]})},cb)});
+    [['off','Slides'],['full','Camera'],['pip','Corner'],['slides','Slides in corner'],['split','Side by side'],['equal','Equal'],['lower','Words on camera']].forEach(function(p){btn(p[1],s.camera.stream===p[0]?'on':'',function(){send({type:'camera',target:'stream',layout:p[0]})},cb)});
     var cs=$('camsrc');cs.hidden=s.camera.sources.length<2;cs.textContent='';
     s.camera.sources.forEach(function(c){btn(c.name,s.camera.active===c.id?'on':'',function(){send({type:'cameraSource',id:c.id})},cs)});
     buildPtz(s.camera);

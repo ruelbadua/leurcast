@@ -705,6 +705,61 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 150: a transition for each scene step, two equal pictures on a background, and a Streaming layout workspace
+
+Asked after Round 149, with two pictures: an OBS preview of "side by side" (the video in a tall slot with black bars above and below it) and the module bar with room next to Stage layout. The 5 GHz Wi-Fi fix is provisionally resolved by the user; nothing changed there.
+
+**1. A transition for each step of a scene.**
+
+- In **Pre-service scenes**, each step has its own **Into this step** choice: the stream's own (the stream bar's transition, as before) or Crossfade, Move, Fade through black, Cut, Slide, Wipe or Zoom, with its own length (250 ms to 3 s). For a presentation step it is used **into each slide** of it.
+- How it works: the step's transition travels with the step's content in the same change (`SceneInfo.transition` is set by the engine in the same reducer step as the slide, the video or the countdown). The stream page uses it only when the step changes, so a camera or layout change in the middle of a step keeps the stream bar's transition.
+- Old scenes without a transition load and play as before.
+- Measured on the stream page (Round 149 method): no black frame, the copy of the old picture is gone by 1 s, sound untouched (transitions never touch sound).
+
+**2. Two equal pictures on a background (the reference picture).**
+
+- New camera layout **Equal** ("Two equal pictures on a background"), next to Side by side.
+- The slides (or a video in their place) and the camera are two boxes of **the same size, each in its 16:9 shape**: nothing is stretched or cut, and a 16:9 video fills its box with **no black bars**. On a 4:3 output the boxes keep 16:9 too.
+- You set:
+  - which side the camera is on;
+  - **the size of both** (the width they take together, 50–100%; resizing one resizes the other);
+  - **the space between them** (0–10%);
+  - **up and down** (0 top, 50 middle, 100 bottom).
+- A **background** around them: a colour, a blend of two colours, a picture, a silent looping video or a motion loop, with darkening. It uses the same picker as the stream layout (one shared `BackgroundFields`, not a copy). Both pictures get rounded corners and a soft shadow.
+- It works on **the stream** (and so the feed for OBS and vMix and the recording) and, optionally, on **the audience screen** (Settings › Camera › On the projector), each with its own settings. The camera strip, the phone remote and the Live monitor know it.
+- A change of size, place or background on the stream is a camera change, so it uses the stream transition (Move glides it).
+- Checked:
+  - On the stream page in Chromium, with a fake camera and a test video: Side by side shows the old black bars; Equal shows two 512×288 boxes (16:9, equal) on the background. Pictures in `r150-equal-*.png`.
+  - In the real app on the projector path (the Live monitor draws like the audience screen): the gradient and two equal boxes, the fake camera on the right, the stream left alone.
+
+**3. Streaming layout (new button next to Stage layout).**
+
+- A workspace for what online viewers, the feed for OBS and vMix and the recording see. It reuses what the stream already has rather than a second copy:
+  - **Camera on the stream** with preset cards (Slides, Camera, Corner, Slides in corner, Side by side, Equal, Words on camera), a large drawing and all the size, place and background controls. Changes are a **preview** ("Preview: not on the stream yet") until you press **Apply to the stream**; **Back to what is on the stream** throws the preview away. Changes made elsewhere meanwhile (the camera strip, the phone, a macro) are followed while nothing is waiting to be applied.
+  - **The stream now**: the stream bar itself (send to stream, own videos, scenes, layout switch, transition, monitor).
+  - **Stream layouts** (background, the program in a box, logo, words with {time}, {date}, {church}) and **Pre-service scenes**, each opening its editor.
+- It changes **only the stream**: the camera layout it applies is the stream's (`camera.stream`); the projector's (`camera.screen`), the audience layout and the stage layouts are not touched. Checked in the real app: before Apply the stream setting stayed "off", after Apply it was "equal", the projector's setting was unchanged, and no page errors.
+- Named in all 14 languages. It can be hidden like the other tabs (Settings › Screen layout).
+- **Scenes can be copied** (Copy, next to Delete), with their steps, layouts and transitions.
+
+**4. Recommendations (evaluated; not built this round unless said).**
+
+- **Already there**:
+  - Scene presets: save, rename, now copy.
+  - Saved stream layouts, with duplicate.
+  - Layout preview before applying: new here, for the stream camera.
+  - Smooth camera switching: Round 141 keeps the old camera open while the new one starts; Round 149 crossfades between them.
+  - Independent outputs: the audience, stage and second screens and the stream each have their own content and layout.
+  - Automatic recovery: camera stall watchdog, reconnecting senders, camera retries.
+- **Worth doing next, in this order:**
+  1. **Transition presets**: name and save a transition (type and length) and pick it from the stream bar and scene steps. Small and safe.
+  2. **Camera layout presets**: save several "Equal"/"Corner" setups by name (as stream layouts are saved), switchable from the camera strip and the phone.
+  3. **Equal with more than one camera** (two cameras side by side, or slides plus two cameras) once named cameras can be open at the same time. Opening two cameras at once doubles the camera work, so it should come after measuring CPU on the church PC.
+  4. **A preview monitor for the stream** that shows a draft layout drawn live (today the draft is drawn as a diagram, and the stream monitor shows what is live).
+- **Not recommended now**: a free-form scene compositor like OBS's (any number of sources anywhere). It duplicates OBS, costs CPU and GPU on the church PC, and adds many ways to get the stream wrong during a service; the fixed layouts with backgrounds cover the reference picture.
+
+**Not tested here**: a real camera (a fake camera device was used), a real OBS or vMix reading the feed, and a real projector. The OBS and vMix steps elsewhere in this README were written from memory.
+
 ## Round 149: scenes that play on, smooth stream transitions, the phone remote on 5 GHz Wi-Fi, and the camera on other PCs
 
 Asked after Round 148, with the logs of v0.6.3, v0.6.7 and v0.7.0: continuous playback in scenes with two videos, the phone remote on 5 GHz-only Wi-Fi, transitions between camera layouts, camera and slides, sources and scenes, and the camera on other PCs.

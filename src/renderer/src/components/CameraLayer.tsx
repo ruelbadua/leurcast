@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { cameraRects, sceneUsesCamera, type CameraRects, type CameraSettings, type Rect } from '@shared/camera'
+import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings, type Rect } from '@shared/camera'
 import { chromaUniforms, DEFAULT_CHROMA, startChromaKey, type ChromaKey } from '@shared/chromaKey'
 import type { CameraPlacement } from './OutputView'
+import { BackgroundView } from './BackgroundView'
 import { openCamera } from '../lib/camera'
 
 /**
@@ -103,7 +104,9 @@ export function useCameraPlacement(cam: CameraSettings, enabled: boolean, w: num
   if (!on || !stream) return undefined
   const keyed = !!cam.chroma?.on
   const rects = cameraRects(cam.screen, w / h, keyed)
-  return { slides: rects.slides, slidesVisible: rects.slidesVisible, slidesOnTop: !!rects.slidesOnTop, node: <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null }
+  // Round 150: "two equal pictures": the scene's background behind both, and the slides with rounded corners like the camera.
+  const backdrop = rects.backdrop ? <BackgroundView b={equalBg(cam.screen)} w={w} h={h} play /> : undefined
+  return { slides: rects.slides, slidesVisible: rects.slidesVisible, slidesOnTop: !!rects.slidesOnTop, node: <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null, ...(backdrop ? { backdrop, slidesRounded: true } : {}) }
 }
 
 /** The slide's words as a caption over the camera ("words over the camera"). */

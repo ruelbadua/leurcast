@@ -17,6 +17,7 @@ import { useShowView, type TimersTab } from './showView'
 import { RangeInput } from './RangeInput'
 import { confirmAsk } from './confirm'
 import { TimerButtons } from './TimerButtons'
+import { StreamingWorkspace } from './StreamingWorkspace'
 
 const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
@@ -47,7 +48,7 @@ export function ShowSetupBody() {
   const tab = useShowView((s) => s.tab)
   const setTab = useShowView((s) => s.setTab)
   return (
-    <section aria-label={view === 'overlays' || view === 'countdown' ? 'Timers, messages and props' : view === 'audience' ? 'Audience layout' : 'Stage layout'} className="flex flex-col gap-3">
+    <section aria-label={view === 'overlays' || view === 'countdown' ? 'Timers, messages and props' : view === 'audience' ? 'Audience layout' : view === 'streaming' ? 'Streaming layout' : 'Stage layout'} className="flex flex-col gap-3">
       {(view === 'overlays' || view === 'countdown') && (
         <>
           <div role="tablist" aria-label="Timers, messages and props" className="flex gap-1 border-b border-line">
@@ -75,12 +76,23 @@ export function ShowSetupBody() {
           <EditorCard title="Second Screen editor" blurb="Another projector or TV: the same picture, slides only, big words for the back of the room, or fill and key for a vision mixer. Pick the look and its display." action="Edit the second screen" onOpen={() => void openOutput2Editor()} />
         </>
       )}
+      {view === 'streaming' && <StreamingWorkspace />}
       {view === 'stage' && (<><ScreenPanel kind="stage" /><EditorCard title="Stage layout editor" blurb="Arrange what your band or speaker sees, send them a message only the stage can read, and keep quick messages ready." action="Edit the stage layout" onOpen={() => setDialog('editStage')} /><StageTab /></>)}
     </section>
   )
 }
 
 export function ShowSetupProperties() {
+  const view = useShowView((s) => s.view)
+  if (view === 'streaming') return (
+    <aside className="border-l border-line bg-panel p-4 text-sm text-muted" aria-label="Help">
+      <h2 className="mb-2 text-sm font-semibold text-ink">The stream’s own layout</h2>
+      <p className="mb-2"><b className="text-ink">Camera on the stream</b>: pick a preset, arrange it and press Apply. “Equal” shows the slides and the camera at the same size, in their own shape, on a background you choose.</p>
+      <p className="mb-2"><b className="text-ink">Stream layouts</b> put the whole program in a box over a background, with a logo, words and the time.</p>
+      <p className="mb-2"><b className="text-ink">Scenes</b> play videos, announcements and a countdown before the service; each step can have its own transition.</p>
+      <p>None of this changes the audience screen or the stage display.</p>
+    </aside>
+  )
   return (
     <aside className="border-l border-line bg-panel p-4 text-sm text-muted" aria-label="Help">
       <h2 className="mb-2 text-sm font-semibold text-ink">Timers, messages, props and the stage</h2>

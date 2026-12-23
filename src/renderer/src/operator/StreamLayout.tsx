@@ -3,11 +3,10 @@ import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Image as ImageIcon, LayoutTemplate, Plus, Trash2, Type, X } from 'lucide-react'
 import { activeLayoutId, DEFAULT_STREAM_LAYOUT, layoutOf, MAX_SAVED_LAYOUTS, MAX_STREAM_LAYERS, migrateLayouts, newImageLayer, newTextLayer, programRect, PROGRAM_SIZE, type SavedStreamLayout, type StreamBackground, type StreamLayer, type StreamLayout } from '@shared/streamLayout'
 import { confirmAsk } from './confirm'
-import { MOTION_LOOPS } from '@shared/motionLoops'
-import { SVG_MOTIONS } from '@shared/motionDesigns'
 import type { MediaAsset } from '@shared/types'
 import { mediaUrl, MotionLoopView } from '../components/OutputView'
 import { useOperator } from './store'
+import { BackgroundFields } from './BackgroundFields'
 import { toast } from './Toasts'
 
 const field = 'h-8 rounded-md border border-line bg-base px-2 text-xs text-ink'
@@ -193,33 +192,7 @@ export function StreamLayoutDialog({ onClose }: { onClose: () => void }) {
           <div className="flex min-w-0 flex-1 flex-col gap-2" data-layout-panel={sel === 'background' || sel === 'program' ? sel : 'layer'}>
             {sel === 'background' && (<>
               <b className="text-xs">Background</b>
-              <label className={label}>Kind
-                <select className={field} aria-label="Background kind" value={b.kind} onChange={(e) => setBg({ kind: e.target.value as StreamBackground['kind'], ...(e.target.value === 'motion' && !b.motion ? { motion: MOTION_LOOPS[0]?.id ?? null } : {}), ...((e.target.value === 'image' || e.target.value === 'video') ? { assetId: (e.target.value === 'image' ? images : videos)[0]?.id ?? null } : {}) })}>
-                  <option value="color">Colour</option><option value="gradient">Blend of two colours</option><option value="image">Picture</option><option value="video">Video (silent, looping)</option><option value="motion">Motion loop</option>
-                </select>
-              </label>
-              {(b.kind === 'color' || b.kind === 'gradient') && <label className={label}>Colour<input type="color" aria-label="Background colour" value={b.color} onChange={(e) => setBg({ color: e.target.value })} /></label>}
-              {b.kind === 'gradient' && (<>
-                <label className={label}>Second colour<input type="color" aria-label="Second colour" value={b.color2} onChange={(e) => setBg({ color2: e.target.value })} /></label>
-                <label className={label}>Direction<input type="range" min={0} max={360} value={b.angle} onChange={(e) => setBg({ angle: Number(e.target.value) })} aria-label="Direction" /></label>
-              </>)}
-              {(b.kind === 'image' || b.kind === 'video') && (
-                <label className={label}>{b.kind === 'image' ? 'Picture' : 'Video'}
-                  <select className={`${field} min-w-0 max-w-[60%]`} aria-label="Background file" value={b.assetId ?? ''} onChange={(e) => setBg({ assetId: e.target.value ? Number(e.target.value) : null })}>
-                    <option value="">Choose…</option>
-                    {(b.kind === 'image' ? images : videos).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                  </select>
-                </label>
-              )}
-              {b.kind === 'motion' && (
-                <label className={label}>Motion loop
-                  <select className={`${field} min-w-0 max-w-[60%]`} aria-label="Motion loop" value={b.motion ?? ''} onChange={(e) => setBg({ motion: e.target.value || null })}>
-                    {MOTION_LOOPS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                    {SVG_MOTIONS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                  </select>
-                </label>
-              )}
-              {b.kind !== 'color' && b.kind !== 'gradient' && <label className={label}>Darken {b.dim}%<input type="range" min={0} max={80} value={b.dim} onChange={(e) => setBg({ dim: Number(e.target.value) })} aria-label="Darken" /></label>}
+              <BackgroundFields b={b} onChange={setBg} images={images} videos={videos} />
               <p className="text-[11px] text-muted">The background shows around the program, and through a slide with a see-through background.</p>
             </>)}
             {sel === 'program' && (<>

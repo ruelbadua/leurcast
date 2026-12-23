@@ -4,6 +4,9 @@ import { DEFAULT_CHROMA, type ChromaKey } from '@shared/chromaKey'
 import type { PtzCommand } from '@shared/ptz'
 import { activeSource, DEFAULT_PTZ, MAX_CAMERA_SOURCES, withSource, cameraOutputs, layoutShort, type PtzSettings, CAMERA_LAYOUTS, CAMERA_SIZES, CORNER_LABEL, cameraRects, sceneUsesCamera, withLayout, type CameraLayout, type CameraScene, type CameraSettings, type CameraTarget, type Corner, withCorner, cornerOf, stripCameras } from '@shared/camera'
 import { CameraVideo, useCameraStream } from '../components/CameraLayer'
+import { DEFAULT_EQUAL_BG, EQUAL_DEFAULTS, EQUAL_LIMITS, equalBg } from '@shared/camera'
+import type { MediaAsset } from '@shared/types'
+import { BackgroundFields } from './BackgroundFields'
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
 import { btn, field } from './controlUi'
 import { useOperator } from './store'
@@ -22,23 +25,24 @@ function CommitRange({ value, min, max, onCommit, label }: { value: number; min:
 }
 
 /** A small drawing of where the slides and the camera go. */
-function LayoutPreview({ scene }: { scene: CameraScene }) {
+export function LayoutPreview({ scene, size = 'normal' }: { scene: CameraScene; size?: 'small' | 'normal' | 'big' }) {
   const r = cameraRects(scene, 16 / 9)
   const box = (rect: { x: number; y: number; w: number; h: number }) => ({ left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%` })
   return (
-    <div className="relative h-[90px] w-[160px] shrink-0 overflow-hidden rounded-sm border border-line bg-base" role="img" aria-label={`Preview of the layout: ${scene.layout}`}>
+    <div className={`relative shrink-0 overflow-hidden rounded-sm border border-line bg-base ${size === 'big' ? 'h-[180px] w-[320px]' : size === 'small' ? 'h-[45px] w-[80px]' : 'h-[90px] w-[160px]'}`} role="img" aria-label={`Preview of the layout: ${scene.layout}`}
+      style={r.backdrop ? (() => { const b = equalBg(scene); return { background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.kind === 'color' ? b.color : '#1e293b' } })() : undefined}>
       {r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={box(r.camera)}><Camera size={12} /></div>}
-      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
+      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop || r.backdrop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
       {!r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={{ ...box(r.camera), borderRadius: r.rounded ? 4 : 0 }}><Camera size={12} /></div>}
       {r.lowerThird && <div className="absolute bottom-[6%] left-[15%] right-[15%] rounded-sm bg-black/60 text-center text-[9px] text-white">Words</div>}
     </div>
   )
 }
 
-function SceneEditor({ title, hint, scene, onChange }: { title: string; hint: string; scene: CameraScene; onChange: (s: CameraScene) => void }) {
+export function SceneEditor({ title, hint, scene, onChange, preview = true }: { title: string; hint: string; scene: CameraScene; onChange: (s: CameraScene) => void; preview?: boolean }) {
   return (
     <fieldset className="flex gap-4 rounded-sm border border-line p-3">
-      <LayoutPreview scene={scene} />
+      {preview && <LayoutPreview scene={scene} />}
       <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm">
         <legend className="px-1 text-xs text-muted">{title}</legend>
         <p className="text-xs text-muted">{hint}</p>
@@ -55,6 +59,7 @@ function SceneEditor({ title, hint, scene, onChange }: { title: string; hint: st
             <label className="flex flex-col gap-1 text-xs text-muted">Size <CommitRange label={`${title}: size`} value={scene.size} min={15} max={60} onCommit={(v) => onChange({ ...scene, size: v })} /></label>
           </>
         )}
+        {scene.layout === 'equal' && <EqualFields title={title} scene={scene} onChange={onChange} />}
         {scene.layout === 'split' && (
           <>
             <label className="flex items-center gap-2 text-xs text-muted">Camera on the
@@ -65,6 +70,39 @@ function SceneEditor({ title, hint, scene, onChange }: { title: string; hint: st
         )}
       </div>
     </fieldset>
+  )
+}
+
+/**
+ * Round 150: "two equal pictures on a background": the slides and the camera the same size, each in its 16:9 shape (no stretching,
+ * no black bars around a video), side by side over a background of their own. Size, gap, up/down and the side of the camera, and
+ * the background (colour, blend, picture, video or motion loop, as in the stream layout).
+ */
+function EqualFields({ title, scene, onChange }: { title: string; scene: CameraScene; onChange: (s: CameraScene) => void }) {
+  const [images, setImages] = useState<MediaAsset[]>([])
+  const [videos, setVideos] = useState<MediaAsset[]>([])
+  useEffect(() => {
+    void window.api.media.list({ query: '', type: 'image', category: null, trashed: false }).then(setImages).catch(() => {})
+    void window.api.media.list({ query: '', type: 'video', category: null, trashed: false }).then(setVideos).catch(() => {})
+  }, [])
+  const bg = equalBg(scene)
+  return (
+    <div className="flex flex-col gap-2" data-equal-fields>
+      <label className="flex items-center gap-2 text-xs text-muted">Camera on the
+        <select className={field} aria-label={`${title}: camera side`} value={scene.side} onChange={(e) => onChange({ ...scene, side: e.target.value as 'left' | 'right' })}><option value="right">right</option><option value="left">left</option></select>
+        <button className={btn} title="Back to the starting size, gap and place" onClick={() => onChange({ ...scene, gap: EQUAL_DEFAULTS.gap, fill: EQUAL_DEFAULTS.fill, pos: EQUAL_DEFAULTS.pos })}>Reset</button>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted">Size of both pictures (width they take together)
+        <CommitRange label={`${title}: size of both`} value={scene.fill ?? EQUAL_DEFAULTS.fill} min={EQUAL_LIMITS.fill[0]} max={EQUAL_LIMITS.fill[1]} onCommit={(v) => onChange({ ...scene, fill: v })} /></label>
+      <label className="flex flex-col gap-1 text-xs text-muted">Space between them
+        <CommitRange label={`${title}: space between`} value={scene.gap ?? EQUAL_DEFAULTS.gap} min={EQUAL_LIMITS.gap[0]} max={EQUAL_LIMITS.gap[1]} onCommit={(v) => onChange({ ...scene, gap: v })} /></label>
+      <label className="flex flex-col gap-1 text-xs text-muted">Up and down (0 top, 50 middle, 100 bottom)
+        <CommitRange label={`${title}: up and down`} value={scene.pos ?? EQUAL_DEFAULTS.pos} min={0} max={100} onCommit={(v) => onChange({ ...scene, pos: v })} /></label>
+      <div className="flex flex-col gap-1.5 rounded-sm border border-line p-2" data-equal-background>
+        <b className="text-xs text-ink">Background around the pictures</b>
+        <BackgroundFields b={bg} onChange={(p) => onChange({ ...scene, bg: { ...(scene.bg ?? DEFAULT_EQUAL_BG), ...p } })} images={images} videos={videos} />
+      </div>
+    </div>
   )
 }
 

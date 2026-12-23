@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, Clapperboard, Film, Layers, Plus, Timer, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clapperboard, Copy, Film, Layers, Plus, Timer, Trash2, X } from 'lucide-react'
+import { STREAM_TRANSITIONS, type StreamTransition, type StreamTransitionType } from '@shared/streamTransition'
 import { SCENE_LAYOUT_OFF, DEFAULT_SCENE_SECONDS, MAX_SCENE_ITEMS, MAX_STREAM_SCENES, newScene, SCENE_SECONDS, sceneItemLabel, type StreamScene, type StreamSceneItem } from '@shared/streamScenes'
 import type { MediaAsset, PresentationSummary } from '@shared/types'
 import { useOperator } from './store'
@@ -9,6 +10,7 @@ import { toast } from './Toasts'
 const field = 'h-8 rounded-md border border-line bg-base px-2 text-xs text-ink'
 const small = 'flex h-8 items-center gap-1.5 rounded-md border border-line bg-raised px-2 text-xs font-semibold text-ink hover:border-muted disabled:opacity-40'
 const newId = (): string => `sc-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+const TR_MS = [250, 400, 500, 750, 1000, 1500, 2000, 3000]
 const clampSec = (n: number): number => Math.max(SCENE_SECONDS.min, Math.min(SCENE_SECONDS.max, Math.round(Number.isFinite(n) ? n : SCENE_SECONDS.min)))
 
 /**
@@ -42,6 +44,8 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
     try { await saveSetting('streamScenes', clean); setScenes(clean); setDirty(false); toast('Scenes saved.', 'ok') } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn') }
   }
   const add = (): void => { const s = newScene(scenes, newId); setScenes((l) => [...l, s]); setSel(s.id); setDirty(true) }
+  // Round 150: a copy of the scene (its steps, layouts and transitions) to change for another service.
+  const copy = (): void => { if (!cur || scenes.length >= MAX_STREAM_SCENES) return; const s = { ...structuredClone(cur), id: newId(), name: `${cur.name} copy`.slice(0, 80) }; setScenes((l) => [...l, s]); setSel(s.id); setDirty(true) }
   const remove = (): void => { if (!cur) return; const rest = scenes.filter((s) => s.id !== cur.id); setScenes(rest); setSel(rest[0]?.id ?? null); setDirty(true) }
   const v0 = videos[0], p0 = pres[0]
   return createPortal(
@@ -63,6 +67,7 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
             <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-y-auto">
               <div className="flex items-center gap-2">
                 <input className={`${field} min-w-0 flex-1`} aria-label="Scene name" value={cur.name} maxLength={80} onChange={(e) => change((s) => ({ ...s, name: e.target.value }))} />
+                <button className={small} title="Make a copy of this scene" disabled={scenes.length >= MAX_STREAM_SCENES} onClick={copy} data-scene-copy><Copy size={14} aria-hidden /> Copy</button>
                 <button className={small} title="Delete this scene" onClick={remove}><Trash2 size={14} aria-hidden /> Delete</button>
               </div>
               <label className="flex items-center gap-2 text-xs">
@@ -92,11 +97,11 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
               <ol className="flex flex-col gap-1.5" aria-label="What the scene plays, in turn">
                 {cur.items.length === 0 && <li className="rounded-md border border-dashed border-line p-3 text-center text-xs text-muted">Empty. Add the countdown, a video or slides below.</li>}
                 {cur.items.map((it, i) => (
-                  <li key={i} className="flex items-center gap-1.5 rounded-md border border-line bg-raised p-1.5" data-scene-item={it.kind}>
+                  <li key={i} className="flex flex-wrap items-center gap-1.5 rounded-md border border-line bg-raised p-1.5" data-scene-item={it.kind}>
                     <span className="w-5 text-center text-[11px] tabular-nums text-muted">{i + 1}</span>
                     {it.kind === 'countdown' ? <Timer size={14} aria-hidden /> : it.kind === 'video' ? <Film size={14} aria-hidden /> : <Layers size={14} aria-hidden />}
                     {it.kind === 'video' ? (
-                      <select className={`${field} min-w-0 flex-1`} aria-label="Video" value={it.assetId} onChange={(e) => { const v = videos.find((x) => x.id === Number(e.target.value)); if (v) setItems((l) => l.map((x, j) => (j === i ? { kind: 'video', assetId: v.id, title: v.name.slice(0, 200) } : x))) }}>
+                      <select className={`${field} min-w-0 flex-1`} aria-label="Video" value={it.assetId} onChange={(e) => { const v = videos.find((x) => x.id === Number(e.target.value)); if (v) setItems((l) => l.map((x, j) => (j === i ? { ...(x.transition ? { transition: x.transition } : {}), kind: 'video', assetId: v.id, title: v.name.slice(0, 200) } : x))) }}>
                         {!videos.some((v) => v.id === it.assetId) && <option value={it.assetId}>{it.title} (not in the library)</option>}
                         {videos.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
                       </select>
@@ -116,6 +121,7 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
                     <button className={small} aria-label="Earlier" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={13} aria-hidden /></button>
                     <button className={small} aria-label="Later" disabled={i === cur.items.length - 1} onClick={() => move(i, 1)}><ArrowDown size={13} aria-hidden /></button>
                     <button className={small} aria-label={`Remove ${sceneItemLabel(it)}`} onClick={() => setItems((l) => l.filter((_, j) => j !== i))}><Trash2 size={13} aria-hidden /></button>
+                    <StepTransition value={it.transition} onChange={(t) => setItems((l) => l.map((x, j) => { if (j !== i) return x; const n = { ...x }; if (t) n.transition = t; else delete n.transition; return n }))} slides={it.kind === 'slides'} />
                   </li>
                 ))}
               </ol>
@@ -135,5 +141,28 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
       </div>
     </div>,
     document.body
+  )
+}
+
+/**
+ * Round 150: the transition into one step of a scene (and, for slides, from one of its slides to the next). "The stream's own"
+ * uses the transition chosen in the stream bar, as before.
+ */
+function StepTransition({ value, onChange, slides }: { value: StreamTransition | undefined; onChange: (t: StreamTransition | undefined) => void; slides: boolean }) {
+  return (
+    <div className="flex basis-full items-center gap-1.5 pl-6 text-[11px] text-muted" data-scene-step-transition>
+      <span>{slides ? 'Into each slide' : 'Into this step'}</span>
+      <select className={`${field} h-7`} aria-label="Transition into this step" data-step-transition-type value={value?.type ?? ''}
+        onChange={(e) => { const t = e.target.value as StreamTransitionType | ''; onChange(t ? { type: t, ms: t === 'cut' ? 0 : value && value.ms > 0 ? value.ms : 500 } : undefined) }}>
+        <option value="">The stream's own (stream bar)</option>
+        {STREAM_TRANSITIONS.map((t) => <option key={t.id} value={t.id} title={t.hint}>{t.label}</option>)}
+      </select>
+      {value && value.type !== 'cut' && (
+        <select className={`${field} h-7`} aria-label="Length of the transition" data-step-transition-ms value={value.ms} onChange={(e) => onChange({ type: value.type, ms: Number(e.target.value) })}>
+          {!TR_MS.includes(value.ms) && <option value={value.ms}>{value.ms} ms</option>}
+          {TR_MS.map((ms) => <option key={ms} value={ms}>{ms < 1000 ? `${ms} ms` : `${ms / 1000} s`}</option>)}
+        </select>
+      )}
+    </div>
   )
 }

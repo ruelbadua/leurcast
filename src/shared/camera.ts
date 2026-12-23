@@ -1,9 +1,10 @@
 import { isChromaKey, type ChromaKey } from './chromaKey'
 import type { CameraInput } from './types'
+import { isStreamBackground, type StreamBackground } from './streamLayout'
 // A camera or capture card as a live picture next to (or under) the slides. Pure logic: layouts, validation, and plain-language errors.
 // The picture itself comes from the browser's camera API, in the audience window and in the page that the stream and recording draw.
 
-export type CameraLayout = 'off' | 'full' | 'pip' | 'slides' | 'split' | 'lower'
+export type CameraLayout = 'off' | 'full' | 'pip' | 'slides' | 'split' | 'lower' | 'equal'
 export type Corner = 'tl' | 'tr' | 'bl' | 'br'
 export type CameraTarget = 'screen' | 'stream' | 'both'
 
@@ -13,7 +14,20 @@ export interface CameraScene {
   size: number // width of the small picture, percent of the screen width ("pip", "slides")
   side: 'left' | 'right' // which side the camera takes ("split")
   ratio: number // percent of the screen width the camera takes ("split")
+  /*
+   * Round 150 ("equal": the slides and the camera as two pictures of the same size, each keeping its 16:9 shape, side by side over a
+   * background of their own). Missing: the defaults in EQUAL_DEFAULTS. `side` says which side the camera takes.
+   */
+  gap?: number // the space between the two pictures, percent of the screen width (0–10)
+  fill?: number // the width both pictures take together with the gap, percent of the screen width (50–100)
+  pos?: number // up and down: 0 at the top, 50 in the middle, 100 at the bottom
+  bg?: StreamBackground // what shows around the two pictures
 }
+export const EQUAL_DEFAULTS = { gap: 3, fill: 94, pos: 50 } as const
+export const EQUAL_LIMITS = { gap: [0, 10], fill: [50, 100], pos: [0, 100] } as const
+export const DEFAULT_EQUAL_BG: StreamBackground = { kind: 'gradient', color: '#0f172a', color2: '#1e3a8a', angle: 135, assetId: null, motion: null, dim: 30 }
+/** Round 150: the background of the "equal" layout (missing: DEFAULT_EQUAL_BG). */
+export const equalBg = (s: CameraScene): StreamBackground => s.bg ?? DEFAULT_EQUAL_BG
 
 export interface CameraSettings {
   deviceId: string // '' = the computer's default camera
@@ -52,6 +66,7 @@ export const CAMERA_LAYOUTS: { layout: CameraLayout; label: string; short: strin
   { layout: 'pip', label: 'Camera in a corner over the slides', short: 'Corner' },
   { layout: 'slides', label: 'Slides in a corner over the camera', short: 'Slides in corner' },
   { layout: 'split', label: 'Side by side', short: 'Side by side' },
+  { layout: 'equal', label: 'Two equal pictures on a background', short: 'Equal' },
   { layout: 'lower', label: 'Words over the camera', short: 'Words on camera' }
 ]
 export const CORNER_LABEL: Record<Corner, string> = { tl: 'Top left', tr: 'Top right', bl: 'Bottom left', br: 'Bottom right' }
@@ -71,7 +86,9 @@ export function isCameraScene(x: unknown): x is CameraScene {
   if (typeof x !== 'object' || x === null) return false
   const s = x as Record<string, unknown>
   return isCameraLayout(s.layout) && ['tl', 'tr', 'bl', 'br'].includes(s.corner as string) && int(s.size, 15, 60) &&
-    (s.side === 'left' || s.side === 'right') && int(s.ratio, 25, 75)
+    (s.side === 'left' || s.side === 'right') && int(s.ratio, 25, 75) &&
+    (s.gap === undefined || int(s.gap, EQUAL_LIMITS.gap[0], EQUAL_LIMITS.gap[1])) && (s.fill === undefined || int(s.fill, EQUAL_LIMITS.fill[0], EQUAL_LIMITS.fill[1])) &&
+    (s.pos === undefined || int(s.pos, EQUAL_LIMITS.pos[0], EQUAL_LIMITS.pos[1])) && (s.bg === undefined || isStreamBackground(s.bg))
 }
 
 export function isCameraSettings(x: unknown): x is CameraSettings {
@@ -163,6 +180,7 @@ export interface CameraRects {
   fit: 'cover' | 'contain'
   rounded: boolean
   slidesOnTop?: boolean // the slides are the small picture, drawn over the camera ("slides")
+  backdrop?: boolean // Round 150: the scene's own background shows around the pictures ("equal")
 }
 
 const FULL: Rect = { x: 0, y: 0, w: 100, h: 100 }
@@ -201,7 +219,28 @@ export function cameraRects(scene: CameraScene, outputAspect: number, keyed = fa
       const slides: Rect = scene.side === 'left' ? { x: r, y: 0, w: 100 - r, h: 100 } : { x: 0, y: 0, w: 100 - r, h: 100 }
       return { camera: cam, slides, slidesVisible: true, lowerThird: false, fit: 'cover', rounded: false }
     }
+    case 'equal': return { ...equalRects(scene, aspect), slidesVisible: true, lowerThird: false, fit: 'cover', rounded: true, backdrop: true }
   }
+}
+
+/**
+ * Round 150: "two equal pictures". Both boxes have the same size and the screen's 16:9 shape (as a share of the output: the height
+ * is the width × aspect × 9/16), so neither the slides nor a 16:9 camera is stretched or cut, and a video in the slides' place fills
+ * its box without black bars. If the pair would be taller than the screen, both get smaller together.
+ */
+export function equalRects(scene: CameraScene, aspect: number): { camera: Rect; slides: Rect } {
+  const gap = clamp(scene.gap ?? EQUAL_DEFAULTS.gap, EQUAL_LIMITS.gap[0], EQUAL_LIMITS.gap[1])
+  const fill = clamp(scene.fill ?? EQUAL_DEFAULTS.fill, EQUAL_LIMITS.fill[0], EQUAL_LIMITS.fill[1])
+  const pos = clamp(scene.pos ?? EQUAL_DEFAULTS.pos, 0, 100)
+  const k = aspect * (9 / 16) // height share per width share for a 16:9 box
+  let w = (fill - gap) / 2
+  if (w * k > 100) w = 100 / k
+  const h = w * k
+  const x0 = (100 - (2 * w + gap)) / 2
+  const y = (100 - h) * (pos / 100)
+  const r = (n: number): number => Math.round(n * 100) / 100
+  const left: Rect = { x: r(x0), y: r(y), w: r(w), h: r(h) }, right: Rect = { x: r(x0 + w + gap), y: r(y), w: r(w), h: r(h) }
+  return scene.side === 'left' ? { camera: left, slides: right } : { camera: right, slides: left }
 }
 
 // ---------- Asking the browser for the camera ----------

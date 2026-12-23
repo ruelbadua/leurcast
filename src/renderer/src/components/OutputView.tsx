@@ -456,7 +456,9 @@ function TestPattern({ w, h }: { w: number; h: number }) {
  * video keeps playing when only the lyrics change. The transition styles are listed in shared/animation.ts. `foreground` (full-screen video) sits above the slide; black and the test pattern sit above that.
  */
 /** A live camera shown with the slides: where the slides go, the camera itself, and (for "words over the camera") a caption. */
-export interface CameraPlacement { slides: { x: number; y: number; w: number; h: number }; slidesVisible: boolean; slidesOnTop?: boolean; node: ReactNode; caption?: ReactNode }
+export interface CameraPlacement { slides: { x: number; y: number; w: number; h: number }; slidesVisible: boolean; slidesOnTop?: boolean; node: ReactNode; caption?: ReactNode
+  /** Round 150: drawn under everything ("two equal pictures": the scene's background), and the slides then get rounded corners. */
+  backdrop?: ReactNode; slidesRounded?: boolean }
 
 export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = false, foreground, camera, zoom, watermark, creditScale = 100, altStyle, playMedia = false, motion = true, covered = false }: {
   frame: OutputFrame; w: number; h: number; fadeMs: number; mode: TransitionType; cut?: boolean; still?: boolean; foreground?: ReactNode; camera?: CameraPlacement
@@ -497,9 +499,11 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
   return (
     <div style={{ position: 'relative', width: w, height: h, overflow: 'hidden' }}>
       {/* "Slides in a corner over the camera": the camera first, the small slides drawn over it. */}
+      {camera?.backdrop}
       {camera?.slidesOnTop && camera.node}
       <div style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
         ...(camera?.slidesOnTop ? { borderRadius: Math.round(w * 0.008), boxShadow: '0 8px 30px rgba(0,0,0,.55)' } : {}),
+        ...(camera?.slidesRounded ? { borderRadius: Math.round(w * 0.012), boxShadow: `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` } : {}),
         // Live zoom: only the slide is magnified. Messages, the logo and the camera stay where they are.
         ...(zoom && zoom.scale > 1 ? { transform: `scale(${zoom.scale})`, transformOrigin: `${zoom.x}% ${zoom.y}%` } : {}) }}>
         {back.layers.map((l, i) => (

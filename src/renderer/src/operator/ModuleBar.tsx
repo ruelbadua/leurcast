@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useFit } from './useFit'
-import { Clapperboard, FolderOpen, Image as ImageIcon, Sparkles, Wallpaper, BookOpen, ChevronDown, MessageSquareText, Clock, Film, Layers, ListMusic, Megaphone, Monitor, Music, Palette, Presentation, Radio, Timer, Tv } from 'lucide-react'
+import { Cast, Clapperboard, FolderOpen, Image as ImageIcon, Sparkles, Wallpaper, BookOpen, ChevronDown, MessageSquareText, Clock, Film, Layers, ListMusic, Megaphone, Monitor, Music, Palette, Presentation, Radio, Timer, Tv } from 'lucide-react'
 import type { Key } from '@shared/i18n'
 import { activeModule, MEDIA_FILTERS, openMode, openModule, type ModuleId } from './navigation'
 import { useMedia } from './mediaStore'
@@ -46,10 +46,12 @@ const MODULES: { id: Exclude<ModuleId, 'media'>; key: Key; icon: typeof Music }[
   { id: 'songs', key: 'nav.songs', icon: Music },
   { id: 'scripture', key: 'nav.bible', icon: BookOpen }
 ]
-const SHOW_MODULES: { id: 'overlays' | 'audience' | 'stage'; key: Key; icon: typeof Timer }[] = [
+const SHOW_MODULES: { id: 'overlays' | 'audience' | 'stage' | 'streaming'; key: Key; icon: typeof Timer }[] = [
   { id: 'overlays', key: 'mod.overlays', icon: MessageSquareText },
   { id: 'audience', key: 'mod.audienceLayout', icon: Monitor },
-  { id: 'stage', key: 'mod.stageLayout', icon: Tv }
+  { id: 'stage', key: 'mod.stageLayout', icon: Tv },
+  // Round 150: the stream's own workspace, next to Stage layout.
+  { id: 'streaming', key: 'mod.streamLayout', icon: Cast }
 ]
 
 /** The second bar: one tab for each workspace. Media Library holds its own kinds of media; More holds the workspaces used less often. */

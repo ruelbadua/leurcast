@@ -140,6 +140,15 @@ export class StreamProgramEngine {
     try { this.d.useLayout?.(id, why) } catch (e) { this.d.log?.('warn', `The stream layout could not be changed (${why}): ${e instanceof Error ? e.message : String(e)}`) }
   }
 
+  /** What the operator, phones and the stream page see of a step. */
+  private stepInfo(r: SceneRun, st: SceneStep): SceneInfo {
+    // Round 149: the next step's video (when it is another video than this one), for the stream page to load in advance.
+    const nx = r.steps.length > 1 ? r.steps[(r.i + 1) % r.steps.length] : null
+    const nv = nx && nx.kind === 'video' ? slideVideo(nx.slide)?.id : undefined
+    const cv = st.kind === 'video' ? slideVideo(st.slide)?.id : undefined
+    return { id: r.scene.id, name: r.scene.name, step: r.i + 1, steps: r.steps.length, label: st.label, followAtZero: r.scene.followAtZero, ...(r.note ? { note: r.note } : {}), ...(nv !== undefined && nv !== cv ? { nextVideo: nv } : {}), ...(st.transition ? { transition: st.transition } : {}) }
+  }
+
   /** The scene's next step (round again after the last). */
   private next(): void {
     const r = this.run
@@ -149,10 +158,13 @@ export class StreamProgramEngine {
     r.i = (r.i + 1) % r.steps.length
     r.started = true
     const st = r.steps[r.i]
+    // Round 150: the step's information (with its own transition) is set in the same change as its content, so the stream page
+    // sees the transition into the step together with the new picture.
+    const info = this.stepInfo(r, st)
     try {
-      if (st.kind === 'countdown') this.apply({ type: 'countdown' })
+      if (st.kind === 'countdown') this.apply({ type: 'countdown', scene: info })
       else if (again && st.kind === 'video' && this.state.video) this.apply({ type: 'video', op: 'restart' })
-      else if (!again || this.state.mode !== 'own') { this.check(st.slide); this.apply({ type: 'send', slide: st.slide }) }
+      else if (!again || this.state.mode !== 'own') { this.check(st.slide); this.apply({ type: 'send', slide: st.slide, scene: info }) }
       r.failures = 0
     } catch (e) {
       // A video or presentation removed while the scene runs: on to the next step (and stop if none can play any more).
@@ -163,12 +175,7 @@ export class StreamProgramEngine {
       return
     }
     if (this.run !== r) return
-    // Round 149: the next step's video (when it is another video than this one), for the stream page to load in advance.
-    const nx = r.steps.length > 1 ? r.steps[(r.i + 1) % r.steps.length] : null
-    const nv = nx && nx.kind === 'video' ? slideVideo(nx.slide)?.id : undefined
-    const cv = st.kind === 'video' ? slideVideo(st.slide)?.id : undefined
-    const info: SceneInfo = { id: r.scene.id, name: r.scene.name, step: r.i + 1, steps: r.steps.length, label: st.label, followAtZero: r.scene.followAtZero, ...(r.note ? { note: r.note } : {}), ...(nv !== undefined && nv !== cv ? { nextVideo: nv } : {}) }
-    this.apply({ type: 'sceneInfo', scene: info })
+    this.apply({ type: 'sceneInfo', scene: info }) // (no change when the content's change already carried it)
     const ms = st.kind === 'video' ? null : st.ms
     if (ms !== null) this.stepTimer = setTimeout(() => this.next(), ms)
     else this.stepTimer = setTimeout(() => { if (this.run === r && (this.state.video?.durMs ?? 0) <= 0) { this.d.log?.('warn', `The length of "${st.label}" is not known; the scene moves on`); this.next() } }, SCENE_VIDEO_UNKNOWN_MS)

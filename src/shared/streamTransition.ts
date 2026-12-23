@@ -60,6 +60,11 @@ export interface ProgramKey {
   source: string
   /** The countdown screen is shown. */
   countdown: string
+  /**
+   * Round 150: the running scene's step ("<scene>:<step>") while that step has a transition of its own, else '' or missing. So a
+   * step with its own transition gets it also when only the slide changes (slides otherwise keep the slide's own transition).
+   */
+  step?: string
 }
 /**
  * Which effect a change of the program gets (null: nothing changed, or the first picture). Self-contained: the stream page runs this
@@ -72,8 +77,8 @@ export interface ProgramKey {
  */
 export function effectFor(t: StreamTransition, a: ProgramKey | null, b: ProgramKey): StreamTransitionType | null {
   if (!a) return null
-  const keys: (keyof ProgramKey)[] = ['camera', 'camStream', 'video', 'layout', 'source', 'countdown']
-  const changed = keys.filter((k) => a[k] !== b[k])
+  const keys: (keyof ProgramKey)[] = ['camera', 'camStream', 'video', 'layout', 'source', 'countdown', 'step']
+  const changed = keys.filter((k) => (a[k] ?? '') !== (b[k] ?? ''))
   if (changed.length === 0) return null
   if (t.type === 'cut' || !(t.ms > 0)) return 'cut'
   const sameCam = (x: string, y: string): boolean => x !== '' && y !== '' && x.split('#')[0] === y.split('#')[0]

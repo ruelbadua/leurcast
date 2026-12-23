@@ -1,4 +1,5 @@
 import type { Slide } from './types'
+import { isStreamTransition, type StreamTransition } from './streamTransition'
 
 /**
  * Round 145: pre-service scenes. A scene is a saved rotation the stream plays on its own while the audience screen shows something
@@ -10,9 +11,13 @@ import type { Slide } from './types'
  * for it, by itself when the countdown reaches zero: the stream then follows the audience screen, ready for the service.
  */
 export type StreamSceneItem =
-  | { kind: 'countdown'; seconds: number }
-  | { kind: 'video'; assetId: number; title: string }
-  | { kind: 'slides'; presentationId: number; title: string; seconds: number }
+  | { kind: 'countdown'; seconds: number; transition?: StreamTransition }
+  | { kind: 'video'; assetId: number; title: string; transition?: StreamTransition }
+  | { kind: 'slides'; presentationId: number; title: string; seconds: number; transition?: StreamTransition }
+/*
+ * Round 150 (user: "Add configurable transitions for each individual step within a scene"): `transition` is how the stream goes
+ * INTO this step (and, for slides, from one of its slides to the next). Missing: the stream's own transition (stream bar).
+ */
 
 export interface StreamScene {
   id: string
@@ -49,9 +54,11 @@ const secs = (x: unknown): boolean => typeof x === 'number' && Number.isInteger(
 export function isStreamSceneItem(x: unknown): x is StreamSceneItem {
   if (typeof x !== 'object' || x === null) return false
   const o = x as Record<string, unknown>
-  if (o.kind === 'countdown') return secs(o.seconds) && Object.keys(o).length === 2
-  if (o.kind === 'video') return id(o.assetId) && text(o.title, 200) && Object.keys(o).length === 3
-  if (o.kind === 'slides') return id(o.presentationId) && text(o.title, 200) && secs(o.seconds) && Object.keys(o).length === 4
+  if (o.transition !== undefined && !isStreamTransition(o.transition)) return false
+  const n = Object.keys(o).length - (o.transition !== undefined ? 1 : 0)
+  if (o.kind === 'countdown') return secs(o.seconds) && n === 2
+  if (o.kind === 'video') return id(o.assetId) && text(o.title, 200) && n === 3
+  if (o.kind === 'slides') return id(o.presentationId) && text(o.title, 200) && secs(o.seconds) && n === 4
   return false
 }
 
@@ -69,14 +76,16 @@ export function isStreamScenes(x: unknown): x is StreamScene[] {
 
 /** One step of a running scene: a slide for some seconds, a video until it ends, or the countdown screen for some seconds. */
 export type SceneStep =
-  | { kind: 'slide'; slide: Slide; ms: number; label: string }
-  | { kind: 'video'; slide: Slide; label: string }
-  | { kind: 'countdown'; ms: number; label: string }
+  | { kind: 'slide'; slide: Slide; ms: number; label: string; transition?: StreamTransition }
+  | { kind: 'video'; slide: Slide; label: string; transition?: StreamTransition }
+  | { kind: 'countdown'; ms: number; label: string; transition?: StreamTransition }
 
 /** What the operator, phones, the Control API and Companion see of a running scene. */
 export interface SceneInfo { id: string; name: string; step: number; steps: number; label: string; followAtZero: boolean; note?: string
   /** Round 149: the library video of the step after this one, so the stream page can load it before it is needed. */
-  nextVideo?: number }
+  nextVideo?: number
+  /** Round 150: the transition into this step (its item's own), when it has one. */
+  transition?: StreamTransition }
 
 /** A slide that plays a library video on the stream (the same shape as a video picked in the media library). */
 export function videoSlide(assetId: number, title: string): Slide {
@@ -100,11 +109,12 @@ export function sceneSteps(scene: StreamScene, r: SceneResolver): { steps: Scene
   const steps: SceneStep[] = []
   const skipped: string[] = []
   for (const it of scene.items) {
-    if (it.kind === 'countdown') { steps.push({ kind: 'countdown', ms: it.seconds * 1000, label: 'Countdown' }); continue }
+    const tr = it.transition ? { transition: it.transition } : {}
+    if (it.kind === 'countdown') { steps.push({ kind: 'countdown', ms: it.seconds * 1000, label: 'Countdown', ...tr }); continue }
     if (it.kind === 'video') {
       const v = r.video(it.assetId)
       if (!v) { skipped.push(`the video "${it.title}" (not in the media library)`); continue }
-      steps.push({ kind: 'video', slide: videoSlide(it.assetId, v.title || it.title), label: v.title || it.title })
+      steps.push({ kind: 'video', slide: videoSlide(it.assetId, v.title || it.title), label: v.title || it.title, ...tr })
       continue
     }
     const slides = r.slides(it.presentationId)
@@ -113,7 +123,7 @@ export function sceneSteps(scene: StreamScene, r: SceneResolver): { steps: Scene
     slides.forEach((s, i) => {
       if (r.problem(s)) return
       n++
-      steps.push({ kind: 'slide', slide: s, ms: it.seconds * 1000, label: `${it.title} ${i + 1}/${slides.length}` })
+      steps.push({ kind: 'slide', slide: s, ms: it.seconds * 1000, label: `${it.title} ${i + 1}/${slides.length}`, ...tr })
     })
     if (n < slides.length) skipped.push(n === 0 ? `"${it.title}" (nothing on it can show on the stream alone)` : `${slides.length - n} slide(s) of "${it.title}" with a web page`)
   }

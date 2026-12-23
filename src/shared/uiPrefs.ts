@@ -57,6 +57,7 @@ export const SCREEN_PARTS = [
   { id: 'nav:overlays', label: 'Timers & messages', group: 'Navigation' },
   { id: 'nav:audience', label: 'Audience display', group: 'Navigation' },
   { id: 'nav:stage', label: 'Stage display', group: 'Navigation' },
+  { id: 'nav:streaming', label: 'Streaming layout', group: 'Navigation' },
   { id: 'music', label: 'Music button in the top bar', group: 'Top bar' },
   { id: 'notesButton', label: 'Sticky notes button in the top bar', group: 'Top bar' },
   { id: 'remoteButton', label: 'Remote button (phone remote and OBS) in the top bar', group: 'Top bar' }

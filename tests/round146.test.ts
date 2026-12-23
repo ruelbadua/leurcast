@@ -121,7 +121,7 @@ describe('Round 146: the stream layout', () => {
 
   it('puts the program (slides, camera, countdown) in one box, with the background under it and the layers over it; the script parses', () => {
     const html = outputPage('n0nce')
-    expect(html).toContain('<div id="bgl"></div><div id="prog"><div id="stage">')
+    expect(html).toContain('<div id="bgl"></div><div id="prog"><div id="cbg"></div><div id="stage">')
     expect(html).toContain('<div id="cd"></div></div><div id="lay"></div><div id="props"></div>')
     expect(html).not.toMatch(/<[^>]+\sstyle="/) // the page's policy forbids inline style attributes
     const script = /<script nonce="n0nce">([\s\S]*)<\/script>/.exec(html)?.[1] ?? ''

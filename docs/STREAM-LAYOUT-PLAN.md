@@ -36,6 +36,26 @@ The first two steps of the order below, kept behind the **Follow audience** defa
 - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
 - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
 
+## What Round 150 built
+
+- **A transition per scene step**:
+  - `StreamSceneItem.transition?` → `SceneStep.transition` → `SceneInfo.transition`.
+  - The engine builds the step's `SceneInfo` (`stepInfo`) before applying it, and passes it in the same `send` or `countdown` command as the content. The reducer sets `scene` in the same change, so the page sees the content and its transition together.
+  - `streamOwnOf` adds `step` (scene id and step number) and `stepTransition`.
+  - The page uses `stepTransition` only when `step` differs from the last one (`ptStepKey`).
+  - `ProgramKey.step` makes slide-to-slide steps a program change only when the step has its own transition; otherwise slides keep the slide transition.
+- **The "equal" camera layout** (`shared/camera.ts`):
+  - `equalRects(scene, aspect)` gives two boxes of the same size, each 16:9 in pixels: height share = width share × aspect × 9/16. They shrink together if the pair would be taller than the screen.
+  - Optional `CameraScene` fields, checked in `isCameraScene`, so old settings load: `gap` (0–10), `fill` (50–100), `pos` (0–100) and `bg` (`StreamBackground`). Defaults are in `EQUAL_DEFAULTS` and `DEFAULT_EQUAL_BG`.
+  - `CameraRects.backdrop` asks for the background.
+- **Where the background is drawn**:
+  - Stream: `browserCameraOf` passes `bg`, with its motion design, to the page. The page draws it in `#cbg`, inside the program box under `#stage`, with `paintBg`, which the stream layout's `#bgl` now shares.
+  - Audience: `useCameraPlacement` returns `backdrop` (a `BackgroundView`) and `slidesRounded`, and `OutputView` draws it first.
+  - The background is part of the camera transition key.
+  - `sameCameraPlace` compares the new fields (web mirror).
+- **Streaming layout workspace**: `ShowView` and `ModuleId` gain `'streaming'`, and `StreamingWorkspace.tsx` reuses `SceneEditor`/`LayoutPreview` (exported from `CameraViews`), `StreamProgramBar`, `StreamLayoutDialog` and `StreamScenesDialog`. The camera layout is a draft until Apply, which saves `camera.stream` only.
+- **Shared parts**: `BackgroundFields` (operator) and `BackgroundView` (renderer) are used by both the stream layout and the equal layout.
+
 ## What Round 149 built
 
 - **Program transitions** (`src/shared/streamTransition.ts`, the stream page in `src/main/web/pages.ts`). One setting, `streamTransition` {type, ms}, chosen in the stream bar. `effectFor(setting, before, after)` compares what the program shows (camera layout and position, the camera, the video, the layout, the source, the countdown) and picks the effect: nothing, a cut, a move (only layouts and positions changed, or the same camera device) or the chosen effect. The same function runs in the page (copied in with `toString()`), so the rule is tested once.

@@ -1,0 +1,779 @@
+From cd2bcf271bf66fffa7eac85bb1e6c8cf9257be06 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Wed, 23 Dec 2026 15:20:18 +0000
+Subject: [PATCH] Round 157: layout check on remote and stage, Reconnecting
+ banner, hold to confirm, desk Home Screen icon, lighter sync
+
+- Layout check on the phone remote (6 sizes) and stage display (5 sizes) with a long
+  title and a long unbroken word. Fixed: songs with titles over 120 characters could
+  not go live (slide label/group limit now 200); one long word widened the remote page
+  so tabs could not be tapped (overflow-wrap on remote and desk); chat chips wrap;
+  Bible bar no longer sticky on short screens; small sideways picture labels hidden.
+- Reconnecting banner after 2 s on the phone remote and desk; last picture kept and
+  greyed. Desk asks the server after the stream closes: signed out -> sign-in with the
+  reason; desk turned off -> says so; otherwise reconnects.
+- Hold to confirm (1 s, fill bar) for Start stream, Stop stream and Blank on phones;
+  a tap only reminds; mouse and keyboard unchanged.
+- Desk web app manifest (/desk.webmanifest) and Home Screen tags.
+- Lighter sync: pages that ask (&d=1) get the whole state on connect and every minute,
+  otherwise only changed top-level parts; desk extras alone at most once a second.
+  Older pages get whole states as before.
+- Round 150 streaming items re-checked in the real app (already done earlier).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                |  42 +++++++++
+ docs/missing-modules.md  |   8 ++
+ src/main/syncDelta.ts    |  74 ++++++++++++++++
+ src/main/web/deskPage.ts |  45 ++++++++--
+ src/main/web/pages.ts    |  50 +++++++++--
+ src/main/webServer.ts    |  47 ++++++++--
+ src/shared/appInfo.ts    |  10 +++
+ src/shared/validate.ts   |   2 +-
+ tests/round157.test.ts   | 183 +++++++++++++++++++++++++++++++++++++++
+ 9 files changed, 439 insertions(+), 22 deletions(-)
+ create mode 100644 src/main/syncDelta.ts
+ create mode 100644 tests/round157.test.ts
+
+diff --git a/README.md b/README.md
+index 330e44f..f2afd3a 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,48 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 157: layout check on the phone remote and stage display, Reconnecting banner, hold to confirm, desk Home Screen icon, lighter sync
++
++Asked: "Do all suggested next round (157)". Honest note first: the three streaming items suggested again (per-step scene transitions, the Equal layout with a background, the Streaming layout button next to Stage layout) were **already done in Rounds 150–152**; the suggestion came from an out-of-date task list. They were re-checked in the real app this round instead of being built twice (below).
++
++**1. Layout check on the phone remote and the stage display (with data made to break layouts).**
++
++- The same check as the desk's (every visible box against the card or screen that holds it, sideways scrolling, buttons off screen, buttons covered by something else), at six sizes for the phone remote (Pixel 7, iPhone 13 in light, 320×640, iPhone 13 sideways, iPad, 1280×800) and five for the stage display, with a song whose title is 190 characters long and whose lines contain a 100-character word with no spaces (like a pasted link).
++- What it found, and fixed:
++  - **A song with a long title could not go live** ("Invalid live command"): slide labels and groups were limited to 120 characters while song titles allow 200. Now 200 for both.
++  - **One long word widened the whole phone page** by up to 796 px on every phone and tablet: the browser zoomed out and the Flow, Slides, Bible and Chat tabs went off screen and could not be tapped. Long words now wrap on the phone remote and on the desk.
++  - The chat's quick replies scrolled off the right edge: they now wrap onto more lines.
++  - On short screens (a phone sideways) the Bible's sticky bar covered the Search button: it no longer sticks below 560 px of height.
++  - Sideways, the small live picture had "SLIDE 1" and the title drawn over the lyrics: both are hidden or smaller there. "Now ·" no longer breaks into one letter per line next to a long title.
++- After the fixes: no overflow, no sideways scrolling and no button that cannot be tapped, at every size, on the phone remote (all six tabs and the settings sheet), the stage display, and the desk (110 size and tab combinations, again with the long song).
++
++**2. Reconnecting banner, keeping the last picture.**
++
++- Phone remote and desk: when the connection drops, a banner says **Reconnecting…** after two seconds (a short blip shows nothing). The last picture stays on screen, greyed; the desk's monitor is labelled "Last picture (reconnecting)". Everything comes back by itself.
++- Fixed on the desk: when the main computer had signed the desk out while it was away (the operator turned the phone remote or the desk off), the desk stayed on "Reconnecting…" for ever. It now asks the main computer, goes back to the sign-in with the reason, and while the desk is turned off says so in the banner.
++- Checked in the real app: the phone remote's banner after 2.2 s and gone 0.4 s after the server was back; the desk through a relay that the test cut like Wi-Fi: banner after 2.0 s, monitor kept, connected again 1.0 s after the network returned; desk turned off and on: banner, then the sign-in with the reason 1.2 s after.
++
++**3. Hold to confirm on phones.**
++
++- On a phone (desk in its phone layout; phone remote on a touch screen), **Start stream, Stop stream and Blank** need a press held for one second, with a bar filling across the button. A tap says "Press and hold to confirm" and does nothing. Showing the output again after Blank is one tap. A mouse and keyboard work as before (the desk's click-twice confirm, the remote's Stop question).
++- The press is followed on the page, not on one button, so a button rebuilt by a new state during the hold keeps its bar.
++- Checked in the real app: a tap does nothing, a 1.3 s hold blanks, a 0.3 s press does nothing (remote and desk).
++
++**4. The desk on the Home Screen.**
++
++- The desk has its own icon file (`/desk.webmanifest`, "LC Desk", opens `/desk` in its own window without the address bar) and the iPhone/iPad tags. The sign-in card says how: iPhone and iPad: Share → Add to Home Screen; Android: the browser menu → Add to Home screen.
++- Honest limit: on a plain-http LAN address Android Chrome adds a shortcut rather than "installing" the page as an app; it still opens without the address bar from the icon in most cases. Not tried on a real phone.
++
++**5. Lighter sync for phones and desks.**
++
++- A page now gets the whole state once when it connects and then **only the parts that changed** (`event: patch`; a part that is gone is sent as null). The whole state still goes every minute so a page cannot drift. A desk's extras (stream health, the main computer's load) are sent **at most once a second** when nothing else changed.
++- Older pages left open (they do not ask with `&d=1`) get whole states as before.
++- Measured: in the unit test with music playing and a slide change, 2,175 bytes of patches against 12,561 bytes of whole states (17%), ending in the same state; in the real app an idle desk received 6.5 KB instead of 16.6 KB in 10 seconds.
++
++**6. Re-check of Round 150 in the real app.** The Streaming layout button sits next to Stage layout; its workspace has the Equal preset, which previews ("Preview: not on the stream yet") until Apply; a pre-service scene step has its own "Into this step" transition. Nothing was changed in streaming or camera code (Rounds 139 and 154).
++
++**Not done / not checked:** none of this was tried on a real phone in the hand (the checks use the browser's device profiles); the Home Screen icon in particular needs a real iPhone and Android phone.
++
+ ## Round 156: the technician desk on phones, and coloured icons
+ 
+ **Phone, tablet or computer, chosen automatically.** The desk looks at the screen when it opens and again when the window is resized or the device is turned: under 700 px wide, or a touch screen whose short side is under 500 px, is a phone; under 1 100 px is a tablet; anything wider is a computer (`deviceOf` in `deskPage.ts`; the page sets `data-device` and `data-orient` on the page and the styles follow them). Computer layout: unchanged.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index bb0e35d..892ede9 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,14 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 157**
++256. ~~Layout check on the phone remote and stage display~~ (suggested, asked for): six remote sizes, five stage sizes, long title and long unbroken word. Fixed: long titles could not go live (label limit 120 → 200), one long word widened the remote page so tabs could not be tapped, chat chips off screen, Bible bar covering Search sideways, small sideways picture labels over the lyrics.
++257. ~~Reconnecting banner, keeping the last picture~~ (phone remote and desk); fixed the desk staying on Reconnecting for ever after being signed out while away.
++258. ~~Hold to confirm on phones~~ for Start stream, Stop stream and Blank (phone remote on touch screens, desk in its phone layout).
++259. ~~Desk on the Home Screen~~ (own web app file, iPhone tags, how-to on the sign-in card). **Open**: try on a real iPhone and Android phone.
++260. ~~Lighter remote sync~~: whole state on connect and every minute, otherwise only the parts that changed; desk extras at most once a second when nothing else changes (17% of the bytes in the test; idle desk 6.5 KB instead of 16.6 KB per 10 s).
++261. Round 150 items (per-step scene transitions, Equal layout, Streaming layout button) were already done; re-checked in the real app.
++
+ **Round 156**
+ 252. ~~Technician desk on phones~~ (user request): automatic phone/tablet/desktop layout, bottom tab bar with More, live bar, sideways layout, tablet top bar without sideways scrolling. Checked on 8 device sizes × 10 sections.
+ 253. ~~Coloured desk icons in light and dark~~ (user request): seven tones by function, light/dark palettes, theme switch.
+diff --git a/src/main/syncDelta.ts b/src/main/syncDelta.ts
+new file mode 100644
+index 0000000..33f052a
+--- /dev/null
++++ b/src/main/syncDelta.ts
+@@ -0,0 +1,74 @@
++/**
++ * Round 157: lighter sync for phones and technician desks. Instead of the whole state four times a second, a page that asks for
++ * it (`&d=1` on its event address) gets the whole state once when it connects and then only the top-level parts that changed
++ * ("event: patch"). A part that is gone is sent as null. The whole state is still sent every minute, so a page can never drift.
++ *
++ * A desk's extras (stream health, the main computer's load) change all the time while streaming; when nothing else changed they
++ * are sent at most once a second instead of four times.
++ *
++ * Pages that do not ask (a phone page left open from an older version) get the whole state as before.
++ */
++
++/** One part of the state: the text it is compared by, and the text that is sent (different only for the service clock). */
++export interface Part { c: string; j: string }
++export type Parts = Map<string, Part>
++
++/** Every SSE client that asked for patches keeps what it was last sent, part by part. */
++export interface DeltaMemo { sent: Map<string, string>; fullAt: number; deskAt: number }
++
++export const FULL_EVERY_MS = 60_000
++export const DESK_QUIET_MS = 1000
++
++/** The parts of one object, in its own order, leaving out what JSON leaves out (undefined). */
++export function partsOf(obj: Record<string, unknown>, cmp?: (key: string, value: unknown) => string | null): Parts {
++  const out: Parts = new Map()
++  for (const k of Object.keys(obj)) {
++    const v = obj[k]
++    if (v === undefined || typeof v === 'function') continue
++    const j = JSON.stringify(v)
++    const c = cmp?.(k, v) ?? j
++    out.set(k, { c, j })
++  }
++  return out
++}
++
++/** The JSON object of the given parts, as JSON.stringify would write it. */
++export function joinParts(...all: Parts[]): string {
++  const items: string[] = []
++  for (const parts of all) for (const [k, p] of parts) items.push(`${JSON.stringify(k)}:${p.j}`)
++  return `{${items.join(',')}}`
++}
++
++/** A new memo for a client just sent the whole state. */
++export function memoOf(now: number, ...all: Parts[]): DeltaMemo {
++  const sent = new Map<string, string>()
++  for (const parts of all) for (const [k, p] of parts) sent.set(k, p.c)
++  return { sent, fullAt: now, deskAt: now }
++}
++
++/**
++ * What to send a client now: null (nothing, or only the desk's extras again within a second), { full: true } (the whole state is
++ * due) or { patch } (the JSON object of the parts that changed; a part that is gone is null). The memo is brought up to date
++ * for whatever is returned.
++ */
++export function nextSend(memo: DeltaMemo, now: number, ...all: Parts[]): { full: true } | { patch: string } | null {
++  const next = new Map<string, Part>()
++  for (const parts of all) for (const [k, p] of parts) next.set(k, p)
++  if (now - memo.fullAt >= FULL_EVERY_MS) {
++    memo.sent = new Map([...next].map(([k, p]) => [k, p.c])); memo.fullAt = now; memo.deskAt = now
++    return { full: true }
++  }
++  const changed: string[] = []
++  for (const [k, p] of next) if (memo.sent.get(k) !== p.c) changed.push(k)
++  for (const k of memo.sent.keys()) if (!next.has(k)) changed.push(k)
++  if (changed.length === 0) return null
++  if (changed.length === 1 && changed[0] === 'desk' && now - memo.deskAt < DESK_QUIET_MS) return null
++  const items: string[] = []
++  for (const k of changed) {
++    const p = next.get(k)
++    items.push(`${JSON.stringify(k)}:${p ? p.j : 'null'}`)
++    if (p) memo.sent.set(k, p.c); else memo.sent.delete(k)
++  }
++  if (changed.includes('desk')) memo.deskAt = now
++  return { patch: `{${items.join(',')}}` }
++}
+diff --git a/src/main/web/deskPage.ts b/src/main/web/deskPage.ts
+index 2024d7f..c53ebbd 100644
+--- a/src/main/web/deskPage.ts
++++ b/src/main/web/deskPage.ts
+@@ -62,7 +62,7 @@ html[data-theme=light]{color-scheme:light;--bg:#f3f5f9;--panel:#ffffff;--raised:
+ --t-blue:#2563eb;--t-red:#dc2626;--t-green:#16a34a;--t-amber:#d97706;--t-violet:#7c3aed;--t-cyan:#0891b2;--t-grey:#64748b}
+ .t-blue{color:var(--t-blue)}.t-red{color:var(--t-red)}.t-green{color:var(--t-green)}.t-amber{color:var(--t-amber)}.t-violet{color:var(--t-violet)}.t-cyan{color:var(--t-cyan)}.t-grey{color:var(--t-grey)}
+ button.primary .ico,button.danger .ico,button.confirm .ico{color:inherit}
+-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
++*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}body{overflow-wrap:anywhere}
+ button,select,input,textarea{font:inherit;color:inherit}
+ .ico{width:16px;height:16px;flex:none}
+ button{cursor:pointer;border:1px solid var(--line);background:var(--raised);border-radius:8px;padding:7px 12px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}
+@@ -121,6 +121,8 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
+ .empty{padding:10px;color:var(--muted);font-size:12px}
+ .mon{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+ .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
++[data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
++[data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+ .mon .cap{position:absolute;left:8px;bottom:8px;font-size:11px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:6px;color:#ddd}
+ .seek{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+ .now{font-size:15px;white-space:pre-wrap;max-height:150px;overflow:auto}.nxt{font-size:13px;color:var(--muted);white-space:pre-wrap;max-height:90px;overflow:auto}
+@@ -239,6 +241,7 @@ export function deskPage(nonce: string, churchName: string): string {
+   const effects = JSON.stringify(STREAM_TRANSITIONS.map((t) => ({ id: t.id, label: t.label })))
+   return `<!doctype html>
+ <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
++<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LC Desk"><meta name="theme-color" content="#0b1220"><link rel="manifest" href="/desk.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">
+ <title>Technician desk · ${name}</title><link rel="icon" type="image/svg+xml" href="${BRAND_ICON_URI}">
+ <style nonce="${nonce}">${CSS}</style></head><body>
+ <div id="login">
+@@ -249,6 +252,7 @@ export function deskPage(nonce: string, churchName: string): string {
+   <label>PIN or access code<input id="dcode" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>
+   <div id="err" role="alert"></div><div id="wait" class="hidden" role="status"></div>
+   <button id="go" class="primary big">${I.login}<span>Connect</span></button>
++  <p class="note a2hs">On a phone or tablet: add this page to the Home Screen (iPhone and iPad: Share, then Add to Home Screen; Android: the browser menu, then Add to Home screen). The LC Desk icon then opens the desk in its own window.</p>
+ </div>
+ <div id="app" class="hidden">
+ <header>
+@@ -267,6 +271,7 @@ export function deskPage(nonce: string, churchName: string): string {
+   </div>
+   <nav aria-label="Sections"><span class="grp">Presentation</span>${TABS.filter((t) => t[3] === 'pres').map(tabBtn).join('')}<span class="sep"></span><span class="grp">Production</span>${TABS.filter((t) => t[3] === 'prod').map(tabBtn).join('')}<button type="button" id="more" aria-haspopup="dialog">${I.grid}<span>More</span></button></nav>
+ </header>
++<div id="reconn" class="reconn hidden" role="status"><b>Reconnecting to the main computer…</b> <span id="reconnWhy">The monitor keeps the last picture. Buttons work again as soon as it answers.</span></div>
+ <div class="layout">
+ <main>
+ <section id="s-actions" data-sec="actions" aria-labelledby="h-actions"><h2 id="h-actions">${I.actions}Actions</h2>
+@@ -429,6 +434,19 @@ function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';
+ function btn(label,on,click,cls,icon){var b=document.createElement('button');b.type='button';if(icon)b.appendChild(ic(icon));mk('span',undefined,label,b);if(on)b.classList.add('on');if(cls)b.classList.add(cls);b.addEventListener('click',click);return b}
+ function setLabel(b,text,icon){var s=b.querySelector('span:not(.dot)');if(s&&s.textContent!==text)s.textContent=text;if(icon&&b.dataset.ic!==icon){b.dataset.ic=icon;var old=b.querySelector('svg');var n=ic(icon);if(old)b.replaceChild(n,old);else b.insertBefore(n,b.firstChild)}}
+ // Buttons that change what goes out ask once more: the first click arms them for four seconds.
++// Round 157: on a phone, Start stream, Stop stream and Blank need a press held for one second, with a bar filling up while
++// the finger stays on (a pocket, a slip or a stray tap cannot do them). The press is followed on the page, not on one
++// button, so a button rebuilt by a new state during the hold keeps its bar. A keyboard still works as before.
++var HOLD_MS=1000,held=null,heldAt=0;
++function holdPaint(){var all=document.querySelectorAll('[data-hold]');for(var i=0;i<all.length;i++){var b=all[i],on=!!(held&&b.dataset.hold===held.key);b.classList.toggle('holding',on);if(on)b.style.setProperty('--hd',(held.at-Date.now())+'ms')}}
++function holdEnd(){if(!held)return;clearTimeout(held.t);held=null;holdPaint()}
++document.addEventListener('pointerdown',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-hold]');if(!b||b.disabled||!holdOn()||!b._hold)return;holdEnd();
++  var fn=b._hold;held={key:b.dataset.hold,at:Date.now(),t:setTimeout(function(){held=null;heldAt=Date.now();holdPaint();if(navigator.vibrate)try{navigator.vibrate(30)}catch(x){}fn()},HOLD_MS)};holdPaint()});
++document.addEventListener('pointerup',holdEnd);document.addEventListener('pointercancel',holdEnd);
++document.addEventListener('contextmenu',function(e){if(held)e.preventDefault()});
++function holdBtn(b,key,fn,kb,say){b.dataset.hold=key;b._hold=fn;b.onclick=function(e){if(holdOn()&&e.detail!==0){if(Date.now()-heldAt>800)say();return}(kb||fn)()};if(held&&held.key===key)holdPaint();return b}
++function holdOn(){return document.documentElement.getAttribute('data-device')==='phone'}
++function holdSay(){toast('Press and hold to confirm')}
+ function confirmClick(b,label,run){
+   if(b.dataset.armed==='1'){b.dataset.armed='';b.classList.remove('confirm');setLabel(b,b.dataset.old||'');run();render();return}
+   b.dataset.armed='1';var s=b.querySelector('span');b.dataset.old=s?s.textContent:'';setLabel(b,label);b.classList.add('confirm');
+@@ -506,14 +524,25 @@ $('out').addEventListener('click',function(){signOut('')});
+ // computer: the slide list and the chat are fetched only when the state says they changed (the library on Refresh and once a minute).
+ function connect(){
+   if(es)es.close();pill($('conn'),'warn','Connecting…');
+-  es=new EventSource('/api/events?t='+encodeURIComponent(token));
+-  es.onopen=function(){pill($('conn'),'ok','Connected')};
+-  es.onerror=function(){pill($('conn'),'bad','Reconnecting…')};
++  es=new EventSource('/api/events?t='+encodeURIComponent(token)+'&d=1');
++  es.onopen=function(){online(true)};
++  es.onerror=function(){online(false);if(es&&es.readyState===2&&token)setTimeout(retry,3000)};
++  // The browser gave up (the main computer answered with an error): ask whether this sign-in still holds. Signed out (the
++  // operator turned the desk or the phone remote off, or removed this computer): back to the sign-in. Otherwise try again.
++  function retry(){if(!token||(es&&es.readyState!==2))return;api('/api/state').then(function(r){if(!token)return;if(r.status===401){signOut('Signed out: the operator removed this computer, turned the desk off, or changed the codes.');return}if(r.status===200){connect();return}if(r.status===404)$('reconnWhy').textContent='The main computer answers, but the desk or the phone remote is turned off there. This page carries on when it is turned on again.';setTimeout(retry,3000)},function(){setTimeout(retry,3000)})}
+   es.addEventListener('auth',function(){signOut('Signed out: the operator removed this computer, turned the desk off, or changed the codes.')});
+   es.onmessage=function(e){var s;try{s=JSON.parse(e.data)}catch(x){return}apply(s)};
++  // Round 157: after the whole state, only the parts that changed come (a part that is gone comes as null).
++  es.addEventListener('patch',function(e){if(!st)return;var p;try{p=JSON.parse(e.data)}catch(x){return}var n={},k;for(k in st)n[k]=st[k];for(k in p)n[k]=p[k];apply(n)});
+   if(!$('mon').getAttribute('src'))$('mon').src='/output?t='+encodeURIComponent(token);
+ }
+-function apply(s){st=s;perms=(s.access&&s.access.permissions)||[];pill($('conn'),'ok','Connected');loadOutline();if(s.chatRev!==chatRev){chatRev=s.chatRev;if(s.chatRev)pollChat()}render()}
++// Round 157: when the network drops, a banner says so after two seconds (a short blip shows nothing). The monitor keeps the
++// last picture it drew and is marked as such; the browser reconnects by itself and everything comes back with the next state.
++var isOn=true,offT=0;
++function online(ok){pill($('conn'),ok?'ok':'bad',ok?'Connected':'Reconnecting…');if(ok===isOn)return;isOn=ok;clearTimeout(offT);
++  if(ok){$('reconn').classList.add('hidden');$('reconnWhy').textContent='The monitor keeps the last picture. Buttons work again as soon as it answers.';$('moncap').textContent='Live';document.documentElement.removeAttribute('data-offline')}
++  else offT=setTimeout(function(){if(isOn)return;$('reconn').classList.remove('hidden');$('moncap').textContent='Last picture (reconnecting)';document.documentElement.setAttribute('data-offline','')},2000)}
++function apply(s){st=s;perms=(s.access&&s.access.permissions)||[];online(true);loadOutline();if(s.chatRev!==chatRev){chatRev=s.chatRev;if(s.chatRev)pollChat()}render()}
+ function loadLib(){api('/api/desk/library').then(function(r){if(r.status===200){lib=r.body;renderLib()}else if(r.status===401)signOut('Sign in again.')},function(){})}
+ $('md-refresh').addEventListener('click',loadLib);setInterval(function(){if(token)loadLib()},60000);
+ function loadOutline(){if(!st||st.outlineRev===outRev||!can('slides'))return;outRev=st.outlineRev;api('/api/outline').then(function(r){if(r.status===200){outRev=r.body.rev;outline=r.body.slides||[];flowSig='';slideSig='';render()}else outRev=-1},function(){outRev=-1})}
+@@ -526,7 +555,8 @@ $('prev').addEventListener('click',prev);$('next').addEventListener('click',next
+ $('itemPrev').addEventListener('click',function(){cmd({type:'item',op:'previous'})});$('itemNext').addEventListener('click',function(){cmd({type:'item',op:'next'})});
+ function black(){cmd({type:'black',state:'toggle'})}
+ function hideText(){if(st&&st.live.textCleared&&st.live.liveSlideId)cmd({type:'goto',slideId:st.live.liveSlideId});else cmd({type:'clear',what:'text'})}
+-$('blackBtn').addEventListener('click',black);$('rblack').addEventListener('click',black);$('textBtn').addEventListener('click',hideText);$('rtext').addEventListener('click',hideText);
++// Blank needs the hold on a phone only when it would blank the screen; showing the output again is one tap.
++[$('blackBtn'),$('rblack')].forEach(function(b){holdBtn(b,'blank',function(){cmd({type:'black',state:'on'})},black,function(){if(st&&st.live&&st.live.black)black();else holdSay()})});$('textBtn').addEventListener('click',hideText);$('rtext').addEventListener('click',hideText);
+ $('clearBtn').addEventListener('click',function(){confirmClick(this,'Click again to clear the screen',function(){cmd({type:'clear',what:'all'})})});
+ [['zIn','in'],['zOut','out'],['zReset','reset'],['zL','left'],['zR','right'],['zU','up'],['zD','down']].forEach(function(z){$(z[0]).addEventListener('click',function(){cmd({type:'zoom',step:z[1]})})});
+ $('sermonPrev').addEventListener('click',function(){cmd({type:'sermon',op:'previous'})});$('sermonNext').addEventListener('click',function(){cmd({type:'sermon',op:'next'})});
+@@ -656,7 +686,8 @@ $('cname').value=store.chatName||'';chatEmpty();
+ [['Repeat the chorus','reset'],['Go to the next song','skipFwd'],['Hold this slide','pause'],['Back one slide','left'],['Sound check, please','sound'],['The stream is live','stream']].forEach(function(c){$('chips').appendChild(btn(c[0],false,function(){sendChat(c[0])},'',c[1]))});
+ 
+ // ----- Streaming
+-$('streamBtn').addEventListener('click',function(){var live=st&&['live','starting','reconnecting'].indexOf(st.stream.state)>=0;confirmClick(this,live?'Click again to STOP the stream':'Click again to go live',function(){cmd({type:'stream',op:live?'stop':'start'})})});
++function streamLive(){return !!(st&&['live','starting','reconnecting'].indexOf(st.stream.state)>=0)}
++holdBtn($('streamBtn'),'stream',function(){cmd({type:'stream',op:streamLive()?'stop':'start'});render()},function(){var b=$('streamBtn'),live=streamLive();confirmClick(b,live?'Click again to STOP the stream':'Click again to go live',function(){cmd({type:'stream',op:live?'stop':'start'})})},holdSay);
+ $('recBtn').addEventListener('click',function(){var on=st&&['recording','starting'].indexOf(st.record.state)>=0;confirmClick(this,on?'Click again to stop recording':'Click again to record',function(){cmd({type:'record',op:on?'stop':'start'})})});
+ // ----- Cameras
+ $('ptz-home').addEventListener('click',function(){cmd({type:'ptz',cmd:{op:'home'}})});
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index f5468fe..c7a26bb 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -35,6 +35,14 @@ const APP_META = `
+ <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LeurCast">
+ <meta name="theme-color" content="#0b1220"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">`
+ 
++/**
++ * Round 157: the technician desk's own Home Screen icon. It opens the desk (not the phone remote) in its own window without the
++ * browser's address bar; the phone's status bar stays, as the desk shows the clock and the pills under it.
++ */
++export function deskManifest(): string {
++  return JSON.stringify({ name: 'LeurCast desk', short_name: 'LC Desk', id: '/desk', start_url: '/desk', scope: '/desk', display: 'standalone', orientation: 'any', background_color: '#0b1220', theme_color: '#0b1220', icons: [{ src: '/app-icon.png', sizes: '180x180', type: 'image/png', purpose: 'any' }] })
++}
++
+ /** The web app manifest for the Home Screen icon: full screen, dark, starting at the page it was added from. */
+ export function appManifest(): string {
+   return JSON.stringify({ name: 'LeurCast', short_name: 'LeurCast', start_url: '.', scope: '/', display: 'fullscreen', orientation: 'any', background_color: '#0b1220', theme_color: '#0b1220', icons: [{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }] })
+@@ -1376,7 +1384,7 @@ export function stagePage(nonce: string): string {
+ // remote design (CSS variables written by remoteDesignCss).
+ 
+ const REMOTE_CSS = `
+-*{box-sizing:border-box}html,body{margin:0;background:var(--bg,#0f1419);color:var(--text,#e8edf2);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
++*{box-sizing:border-box}html,body{margin:0;background:var(--bg,#0f1419);color:var(--text,#e8edf2);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}body{overflow-wrap:anywhere}
+ button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--btn,#243040);padding:8px 10px;min-height:44px;touch-action:manipulation;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+ button:active{filter:brightness(1.25);transform:scale(.98)}button:disabled{opacity:.4}
+ button.on{background:#2f6f4f;color:#fff}button.pre{box-shadow:inset 0 0 0 2px #2f6f4f}button.warn{background:#7a2b2b;color:#fff}button.go{background:var(--accent,#2a5db0);color:#fff;font-weight:700}
+@@ -1399,6 +1407,8 @@ h1{font-size:15px;margin:14px 0 8px;color:var(--head);font-weight:600;letter-spa
+ .badge.live{background:#e5484d;color:#fff}.badge.live i{animation:pulse 1.4s infinite}.badge.black{background:#000;color:#fff;box-shadow:inset 0 0 0 1px #555}
+ @keyframes pulse{50%{opacity:.25}}
+ #gear{flex:none;min-height:34px;width:34px;padding:0;border-radius:10px;position:relative}#gear .ico{width:18px;height:18px}
++[data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
++#reconn{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 50px);z-index:9;background:#8a5a00;color:#fff;border-radius:12px;padding:8px 12px;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.4)}#reconn[hidden]{display:none}#pic img.stale{filter:grayscale(.6) brightness(.8)}
+ #conn{position:absolute;right:2px;top:2px;width:7px;height:7px;border-radius:50%;background:#e5a50a}#conn.ok{background:#30a46c}
+ #dock{padding:0 10px 6px}
+ .pic{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--border);margin:0 auto;height:min(calc((100vw - 20px) * .5625),26vh);max-width:100%}
+@@ -1467,7 +1477,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+ .bub{max-width:82%;width:fit-content;padding:7px 11px;border-radius:14px;margin:5px 0;background:var(--btn);font-size:14px;line-height:1.3;word-break:break-word}
+ .bub b{display:block;font-size:10px;opacity:.75;margin-bottom:2px}.bub.me{margin-left:auto;background:var(--accent);color:#fff}
+ .empty{text-align:center;padding:20px 10px;color:var(--muted);font-size:13px}.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+-.chips{display:flex;flex-wrap:nowrap;gap:6px;margin:8px -10px;padding:0 10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
++.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:0}.chips::-webkit-scrollbar{display:none}
+ .chips button{flex:none;min-height:32px;padding:4px 11px;border-radius:99px;font-size:12px;white-space:nowrap;background:var(--card);border:1px solid var(--border)}
+ .sendrow{display:flex;gap:6px}.sendrow button{flex:none;width:44px;padding:0}#bver{width:92px;flex:none}#cname{width:32%;flex:none}
+ .act.short .lw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+@@ -1476,7 +1486,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+ /* Stage */
+ .snow{white-space:pre-wrap;font-size:22px;line-height:1.3;font-weight:600}.snext{white-space:pre-wrap;font-size:15px;line-height:1.3;color:var(--muted)}
+ .notes{background:#3a3318;border-color:#6b5b1e;color:#fff4c2;white-space:pre-wrap;font-size:16px;line-height:1.4}
+-.lab2{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--head);margin-bottom:5px;display:flex;align-items:center;gap:5px}.lab2 .ico{width:13px;height:13px}
++.lab2{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--head);margin-bottom:5px;display:flex;align-items:center;gap:5px}.lab2 .nw{flex:none;white-space:nowrap}.lab2>span{min-width:0}.lab2 .ico{width:13px;height:13px}
+ .clicker{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));margin-top:10px;padding:6px 0;background:var(--bg);box-shadow:0 -12px 16px -8px var(--bg)}.act span{max-width:100%}
+ #sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+ #sheet .card{width:100%;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
+@@ -1487,6 +1497,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+ .verse.live{background:rgba(229,72,77,.14);border-color:#e5484d}.verse .vb{display:inline-flex;vertical-align:-2px;color:#e5484d;margin-right:4px}.verse .vb .ico{width:14px;height:14px}
+ .bnow{display:flex;align-items:center;gap:6px;font-size:12px;padding:6px 9px;border-radius:10px;background:rgba(229,72,77,.14);color:var(--text);margin-top:8px}.bnow .ico{width:15px;height:15px;color:#e5484d}
+ .bacts{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));padding:6px 0;background:var(--bg);z-index:2}
++@media (max-height:560px){.bacts{position:static}.pic .sb{display:none}.pic .cap{font-size:10px;padding:8px 6px 3px}}
+ .hit{display:block;width:100%;text-align:left;margin-bottom:6px;background:var(--card);border:1px solid var(--border);font-size:13px}.hit b{display:block;font-size:11px;color:var(--head)}
+ #sermontext{white-space:pre-wrap;font-size:17px;line-height:1.45;padding:10px;border-radius:12px;background:rgba(127,127,127,.12);max-height:50vh;overflow:auto}#sermonpage{opacity:.7;margin:-4px 0 6px}
+ .hold{touch-action:none;user-select:none;-webkit-user-select:none}
+@@ -1607,7 +1618,24 @@ function act(label,sub,cls,fn,parent,icon){var b=mk('button','act '+cls,undefine
+ function tool(icon,label,cls,fn,parent){var b=mk('button','tool '+cls,undefined,parent);b.appendChild(ic(icon));mk('span',undefined,label,b);b.onclick=fn;return b}
+ function ibtn(icon,label,cls,fn,parent){var b=mk('button',cls,undefined,parent);b.appendChild(ic(icon));if(label)mk('span',undefined,label,b);b.onclick=fn;return b}
+ function fmt(ms){var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+-function setConn(ok){$('conn').classList.toggle('ok',!!ok)}
++// Round 157: on a phone, Start stream, Stop stream and Blank need a press held for one second, with a bar filling up while
++// the finger stays on (a pocket, a slip or a stray tap cannot do them). The press is followed on the page, not on one
++// button, so a button rebuilt by a new state during the hold keeps its bar. A keyboard still works as before.
++var HOLD_MS=1000,held=null,heldAt=0;
++function holdPaint(){var all=document.querySelectorAll('[data-hold]');for(var i=0;i<all.length;i++){var b=all[i],on=!!(held&&b.dataset.hold===held.key);b.classList.toggle('holding',on);if(on)b.style.setProperty('--hd',(held.at-Date.now())+'ms')}}
++function holdEnd(){if(!held)return;clearTimeout(held.t);held=null;holdPaint()}
++document.addEventListener('pointerdown',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-hold]');if(!b||b.disabled||!holdOn()||!b._hold)return;holdEnd();
++  var fn=b._hold;held={key:b.dataset.hold,at:Date.now(),t:setTimeout(function(){held=null;heldAt=Date.now();holdPaint();if(navigator.vibrate)try{navigator.vibrate(30)}catch(x){}fn()},HOLD_MS)};holdPaint()});
++document.addEventListener('pointerup',holdEnd);document.addEventListener('pointercancel',holdEnd);
++document.addEventListener('contextmenu',function(e){if(held)e.preventDefault()});
++function holdBtn(b,key,fn,kb,say){b.dataset.hold=key;b._hold=fn;b.onclick=function(e){if(holdOn()&&e.detail!==0){if(Date.now()-heldAt>800)say();return}(kb||fn)()};if(held&&held.key===key)holdPaint();return b}
++function holdOn(){return !!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)}
++function holdSay(){flash('Press and hold to confirm')}
++// Round 157: when the Wi-Fi drops, a banner says so after two seconds (a short blip shows nothing) and the last picture stays.
++var online=true,reconnT=0;
++function setConn(ok){ok=!!ok;$('conn').classList.toggle('ok',ok);if(ok===online)return;online=ok;clearTimeout(reconnT);
++  if(ok){$('reconn').hidden=true;var o=$('pic').querySelector('img.stale');if(o)o.classList.remove('stale')}
++  else reconnT=setTimeout(function(){if(!online)$('reconn').hidden=false},2000)}
+ 
+ // ---- PTZ: hold a button to move or zoom, let go to stop (built once, so the finger lift is always heard)
+ var ptzHeld=null,ptzSig='';
+@@ -1714,7 +1742,7 @@ function tickPic(){
+   var host=$('pic');if(small||!snapMode||document.hidden||picBusy||PREVIEW||!tok)return;
+   picBusy=true;var im=new Image();
+   im.onload=function(){picBusy=false;if(!snapMode)return;var old=host.querySelector('img');im.alt='';if(old)host.replaceChild(im,old);else host.insertBefore(im,host.firstChild);host.querySelector('.fb').hidden=true};
+-  im.onerror=function(){picBusy=false;var old=host.querySelector('img');if(old)old.remove();host.querySelector('.fb').hidden=false};
++  im.onerror=function(){picBusy=false;var old=host.querySelector('img');if(old&&!online){old.classList.add('stale');return}if(old)old.remove();host.querySelector('.fb').hidden=false};
+   im.src='/api/live.jpg?t='+encodeURIComponent(tok)+'&n='+(++picN);
+ }
+ function drawPic(host,s){
+@@ -1754,7 +1782,8 @@ function draw(s){
+   if(tab==='actions'){
+     $('nextTxt').textContent=L.next?('Next: '+L.next.split('\\n')[0]):(L.nextItem?('Next item: '+L.nextItem):'');
+     var c=$('ctl');c.textContent='';
+-    tool(L.black?'screen':'blank',L.black?'Show output':'Blank output','r'+(L.black?' sel':''),function(){send({type:'black',state:'toggle'})},c);
++    var bk=tool(L.black?'screen':'blank',L.black?'Show output':'Blank output','r'+(L.black?' sel':''),function(){send({type:'black',state:'toggle'})},c);
++    if(!L.black)holdBtn(bk,'blank',function(){send({type:'black',state:'on'})},function(){send({type:'black',state:'toggle'})},holdSay);
+     tool(L.textCleared?'showText':'hideText',L.textCleared?'Show lyrics':'Hide lyrics','br'+(L.textCleared?' sel':''),function(){
+       if(state.live.textCleared&&state.live.liveSlideId)send({type:'goto',slideId:state.live.liveSlideId});else send({type:'clear',what:'text'})},c);
+     tool('clear','Clear all','',function(){if(confirm('Clear everything from the audience screen?'))send({type:'clear',what:'all'})},c);
+@@ -1929,7 +1958,7 @@ function drawStream(s){
+   var sc=$('stream');sc.textContent='';sc.parentNode.hidden=!s.stream.allowed;
+   if(!s.stream.allowed)return;
+   var live=s.stream.state==='live'||s.stream.state==='starting'||s.stream.state==='reconnecting';
+-  ibtn('stream',live?'Stop streaming':'Start streaming',live?'warn full':'go full',function(){if(!live||confirm('Stop the live stream?'))send({type:'stream',op:live?'stop':'start'})},sc);
++  holdBtn(ibtn('stream',live?'Stop streaming':'Start streaming',live?'warn full':'go full',null,sc),live?'streamStop':'streamStart',function(){send({type:'stream',op:live?'stop':'start'})},function(){if(!live||confirm('Stop the live stream?'))send({type:'stream',op:live?'stop':'start'})},holdSay);
+   if(s.stream.message)mk('div','muted',s.stream.message,sc);
+   var rec=s.record.state==='recording'||s.record.state==='starting';
+   ibtn('record',rec?'Stop recording':'Start recording',rec?'warn full gap':'full gap',function(){if(!rec||confirm('Stop recording?'))send({type:'record',op:rec?'stop':'start'})},sc);
+@@ -2184,8 +2213,10 @@ function refresh(){return api('/api/state').then(apply).catch(function(e){if(e.m
+ function connect(){
+   if(PREVIEW||!window.EventSource)return;
+   if(es)es.close();
+-  es=new EventSource('/api/events?t='+encodeURIComponent(tok));
++  // Round 157: the whole state when connected, then only the parts that changed (d=1).
++  es=new EventSource('/api/events?t='+encodeURIComponent(tok)+'&d=1');
+   es.onmessage=function(e){setConn(true);try{apply(JSON.parse(e.data))}catch(x){}};
++  es.addEventListener('patch',function(e){setConn(true);if(!state)return;try{var p=JSON.parse(e.data),n={},k;for(k in state)n[k]=state[k];for(k in p)n[k]=p[k];apply(n)}catch(x){}});
+   es.onopen=function(){setConn(true)};
+   es.onerror=function(){setConn(false)};
+   es.addEventListener('auth',function(){logout()});
+@@ -2263,6 +2294,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
+ <div id="pinned">
+ <header id="top"><img src="${BRAND_ICON_URI}" alt=""><div class="grow"><b id="hname">${safeName}</b><span id="who"></span></div>
+ <span id="livebadge" class="badge"><i></i><span>Off air</span></span><button id="gear" aria-label="Settings">${I.gear}<span id="conn"></span></button></header>
++<div id="reconn" role="status" hidden><b>Reconnecting…</b> The last picture stays on screen until LeurCast answers again.</div>
+ <div id="dock"><div data-sec="live"><div class="pic" id="pic"><div class="fb">Connecting…</div><span class="sb" hidden></span><div class="st"></div><div class="cap" id="title">Connecting…</div></div></div>
+ <div id="timebar"><div id="clock">${I.clock}<span id="clockv">--:--</span></div><div id="selapsed" class="selapsed" hidden><small id="selapsedl">Service</small><b id="selapsedv"></b></div><div id="ttimers"></div>
+ <button id="shrink" aria-label="Hide the screen picture" aria-expanded="true">${I.up}</button></div></div>
+@@ -2293,7 +2325,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
+ <div data-sec="vmix" hidden><div class="h">${I.camera}vMix</div><div id="vmixst" class="muted"></div><div id="vmix" class="row"></div><div id="vmixrec" class="row gap"></div></div>
+ </section>
+ <section data-tab="stage" hidden>
+-<div class="card"><div class="lab2">Now · <span id="ssec"></span></div><div id="snow" class="snow"></div></div>
++<div class="card"><div class="lab2"><span class="nw">Now ·</span><span id="ssec"></span></div><div id="snow" class="snow"></div></div>
+ <div class="card gap"><div class="lab2">Next</div><div id="snext" class="snext"></div></div>
+ <div id="snotesBox" class="card notes gap" hidden><div class="lab2">${I.notes}Notes</div><div id="snotes"></div></div>
+ <div id="ssermon" class="gap" hidden><div class="card notes"><div class="lab2">Sermon notes · <span id="ssermonpage"></span></div><div id="ssermontext"></div></div><div class="g2 gap"><button id="ssermonprev">${I.left}Page</button><button id="ssermonnext">Page${I.right}</button></div></div>
+diff --git a/src/main/webServer.ts b/src/main/webServer.ts
+index 4057777..2b306f0 100644
+--- a/src/main/webServer.ts
++++ b/src/main/webServer.ts
+@@ -13,7 +13,8 @@ import { parseRemoteCommand, phoneAskedSeconds, type NetworkSettings, type Remot
+ import type { StagePayload } from '../shared/stagePayload'
+ import { RemoteAuth, safeEqual } from './remoteAuth'
+ import { ALL_PERMISSIONS, commandAllowed, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
+-import { SOUND_TAP_JS, appManifest, outputPage, remotePage, stagePage } from './web/pages'
++import { memoOf, nextSend, partsOf, type DeltaMemo, type Parts } from './syncDelta'
++import { SOUND_TAP_JS, appManifest, deskManifest, outputPage, remotePage, stagePage } from './web/pages'
+ import { deskPage } from './web/deskPage'
+ import { deskApproval, deskName, deskNote, deskOn, isDeskSecret, type DeskDevice, type DeskExtras, type DeskLibrary } from '../shared/desk'
+ import type { DeskPairing } from './deskPairing'
+@@ -170,7 +171,7 @@ export class WebServer {
+   private phoneOut = new Map<http.ServerResponse, string>() // phone live screens on the output stream, with the token that opened each
+   private stageSse = new Set<http.ServerResponse>()
+   /** Phones that get the remote's state pushed to them (with the token they signed in with, and what they were last sent). */
+-  private phones = new Map<http.ServerResponse, { token: string; rest: string; tail: string }>()
++  private phones = new Map<http.ServerResponse, { token: string; rest: string; tail: string; delta?: DeltaMemo }>()
+   private phoneTicker: ReturnType<typeof setInterval> | null = null
+   private shot: { at: number; p: Promise<Buffer | null>; busy: boolean } | null = null
+   private lastStage = ''
+@@ -303,6 +304,10 @@ export class WebServer {
+     const restKey = JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest)
+     const restJson = JSON.stringify(rest)
+     const tails = new Map<string, string>()
++    // Round 157: pages that asked for patches compare part by part (the parts are made once per push, for all of them).
++    let restParts: Parts | null = null
++    const tailParts = new Map<string, Parts>()
++    const now = Date.now()
+     for (const [res, p] of this.phones) {
+       const a = this.accessFor(p.token)
+       if (!a) { res.write('event: auth\ndata: {}\n\n'); res.end(); this.phones.delete(res); continue }
+@@ -315,7 +320,22 @@ export class WebServer {
+         tails.set(memo, tail)
+       }
+       if (p.rest === restKey && p.tail === tail) continue
+-      p.rest = restKey; p.tail = tail
++      // A page on patches remembers what it was sent only when something is sent: a desk's extras held back for a second are
++      // looked at again on the next push.
++      if (!p.delta) { p.rest = restKey; p.tail = tail }
++      if (p.delta) {
++        restParts ??= WebServer.restParts(rest)
++        let tp = tailParts.get(memo)
++        if (!tp) {
++          const desk = dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null
++          tp = WebServer.tailParts(quick, stream, record, a, desk, this.chatRev(a))
++          tailParts.set(memo, tp)
++        }
++        const send = nextSend(p.delta, now, restParts, tp)
++        if (!send) continue
++        p.rest = restKey; p.tail = tail
++        if ('patch' in send) { res.write(`event: patch\ndata: ${send.patch}\n\n`); continue }
++      }
+       res.write(`data: ${WebServer.joinState(restJson, tail)}\n\n`)
+     }
+   }
+@@ -323,6 +343,14 @@ export class WebServer {
+   static stateTail(quick: RemoteState['quick'], stream: RemoteState['stream'], record: RemoteState['record'], a: RemoteAccess, desk: unknown, chatRev: string): string {
+     return `,"quick":${JSON.stringify({ ...quick, allowed: WebServer.can(a, 'announce') })},"stream":${JSON.stringify({ ...stream, allowed: WebServer.can(a, 'stream') })},"record":${JSON.stringify({ ...record, allowed: WebServer.can(a, 'stream') })},"access":${JSON.stringify(a)},"chatRev":${JSON.stringify(chatRev)}${desk ? `,"desk":${JSON.stringify(desk)}` : ''}`
+   }
++  /** Round 157: the shared state in parts; the service is compared without its clock, which alone is no reason to send. */
++  static restParts(rest: Record<string, unknown>): Parts {
++    return partsOf(rest, (k, v) => k === 'service' && v && typeof v === 'object' ? JSON.stringify({ ...(v as object), serverNow: 0 }) : null)
++  }
++  /** Round 157: one client's own part in parts (the same keys and values as stateTail). */
++  static tailParts(quick: RemoteState['quick'], stream: RemoteState['stream'], record: RemoteState['record'], a: RemoteAccess, desk: unknown, chatRev: string): Parts {
++    return partsOf({ quick: { ...quick, allowed: WebServer.can(a, 'announce') }, stream: { ...stream, allowed: WebServer.can(a, 'stream') }, record: { ...record, allowed: WebServer.can(a, 'stream') }, access: a, chatRev, ...(desk ? { desk } : {}) })
++  }
+   /** The shared state's JSON object with one client's part added before its closing brace. */
+   static joinState(restJson: string, tail: string): string {
+     return restJson === '{}' ? `{${tail.slice(1)}}` : `${restJson.slice(0, -1)}${tail}}`
+@@ -533,8 +561,14 @@ export class WebServer {
+     // ----- Keeping the phone or tablet awake (round 42): a tiny silent looping video. Nothing secret, but only served while the
+     // remote or the web pages are on. Ranges are honoured because Safari asks for the first bytes of a video before playing it.
+     // ----- Home Screen icon and manifest for the phone remote (round 43): opened from the icon, it fills the whole screen.
++    if (path === '/desk.webmanifest' && method !== 'POST') {
++      if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
++      const body = Buffer.from(deskManifest())
++      res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Content-Length': body.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
++      return void res.end(method === 'HEAD' ? undefined : body)
++    }
+     if ((path === '/app.webmanifest' || path === '/app-icon.png') && method !== 'POST') {
+-      if (!net.remoteEnabled && !this.deps.outputAllowed()) return this.fail(res, 404, 'Not found.')
++      if (!net.remoteEnabled && !this.deps.outputAllowed() && !(deskOn(net) && path === '/app-icon.png')) return this.fail(res, 404, 'Not found.')
+       const body = path === '/app-icon.png' ? APP_ICON_PNG : Buffer.from(appManifest())
+       res.writeHead(200, { 'Content-Type': path === '/app-icon.png' ? 'image/png' : 'application/manifest+json', 'Content-Length': body.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
+       return void res.end(method === 'HEAD' ? undefined : body)
+@@ -638,7 +672,10 @@ export class WebServer {
+       const dev = this.deps.desk?.pairing.deviceOf(token) ?? null
+       const tail = WebServer.stateTail(quick, stream, record, a, dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null, this.chatRev(a))
+       res.write(`retry: 1500\ndata: ${WebServer.joinState(JSON.stringify(rest), tail)}\n\n`)
+-      this.phones.set(res, { token, rest: JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest), tail })
++      // Round 157: a page that can take patches says so (&d=1); its memo starts from the whole state just sent.
++      const deskX = dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null
++      const delta = url.searchParams.get('d') === '1' ? memoOf(Date.now(), WebServer.restParts(rest), WebServer.tailParts(quick, stream, record, a, deskX, this.chatRev(a))) : undefined
++      this.phones.set(res, { token, rest: JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest), tail, delta })
+       req.on('close', () => this.phones.delete(res))
+       return
+     }
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 0f7551b..210e5ea 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Round 157: Reconnecting banner, hold to confirm, desk on the Home Screen, lighter sync',
++    items: [
++      'Phone remote and technician desk: when the Wi-Fi drops, a Reconnecting banner shows and the last picture stays until LeurCast answers again. A desk that was signed out meanwhile goes back to the sign-in and says why.',
++      'On a phone, Start stream, Stop stream and Blank need a one-second hold (a bar fills the button); a tap only reminds you. Showing the output again is one tap.',
++      'The technician desk can be added to the Home Screen as “LC Desk” and opens in its own window.',
++      'Phones and desks now get only what changed instead of the whole state, and the desk’s stream and computer figures at most once a second when nothing else changes: less work for the main computer with several devices connected.',
++      'Fixed: a song with a long title (over 120 characters) could not go live; one long word without spaces could widen the phone remote so far that its tabs could not be tapped; chat quick replies ran off the screen; the Bible bar covered Search on a phone held sideways.'
++    ]
++  },
+   {
+     title: 'Round 156: the technician desk on phones, and coloured icons',
+     items: [
+diff --git a/src/shared/validate.ts b/src/shared/validate.ts
+index 9ce5cd6..565e8ab 100644
+--- a/src/shared/validate.ts
++++ b/src/shared/validate.ts
+@@ -73,7 +73,7 @@ export function isSlide(x: unknown): x is Slide {
+     (s.media === undefined || s.media === null || parseBackgroundMedia(s.media) !== null) &&
+     (s.action === undefined || isMediaAction(s.action)) &&
+     (s.elements === undefined || (Array.isArray(s.elements) && s.elements.length <= MAX_SLIDE_ELEMENTS && s.elements.every(isElement))) &&
+-    (s.label === undefined || str(s.label, 120)) && (s.group === undefined || str(s.group, 120)) && (s.notes === undefined || str(s.notes, 2000)) && (s.chords === undefined || str(s.chords, 8000)) &&
++    (s.label === undefined || str(s.label, 200)) && (s.group === undefined || str(s.group, 200)) && (s.notes === undefined || str(s.notes, 2000)) && (s.chords === undefined || str(s.chords, 8000)) &&
+     (s.chordKey === undefined || str(s.chordKey, 6)) && (s.chordMode === undefined || s.chordMode === 'letters' || s.chordMode === 'numbers') &&
+     (s.advanceSec === undefined || s.advanceSec === null || isAdvance(s.advanceSec)) &&
+     (s.transition === undefined || s.transition === null || isSlideTransition(s.transition)) &&
+diff --git a/tests/round157.test.ts b/tests/round157.test.ts
+new file mode 100644
+index 0000000..a5b28c1
+--- /dev/null
++++ b/tests/round157.test.ts
+@@ -0,0 +1,183 @@
++import { afterAll, beforeAll, describe, expect, it } from 'vitest'
++import http from 'node:http'
++import { readFileSync } from 'node:fs'
++import { join } from 'node:path'
++import { RemoteAuth } from '../src/main/remoteAuth'
++import { WebServer } from '../src/main/webServer'
++import { deskPage } from '../src/main/web/deskPage'
++import { remotePage, deskManifest } from '../src/main/web/pages'
++import { DESK_QUIET_MS, FULL_EVERY_MS, joinParts, memoOf, nextSend, partsOf } from '../src/main/syncDelta'
++import { parseCommand } from '../src/shared/validate'
++import { buildBrowserOutput } from '../src/shared/browserOutput'
++import { initialAudio } from '../src/shared/audioBin'
++import { initialStream } from '../src/shared/stream'
++import { initialRecord } from '../src/shared/record'
++import { DEFAULT_CAMERA } from '../src/shared/camera'
++import { buildRemoteState, parseRemoteCommand, DEFAULT_NETWORK, type NetworkSettings, type RemoteState } from '../src/shared/remote'
++import { reduceLive } from '../src/shared/liveReducer'
++import { buildStagePayload } from '../src/shared/stagePayload'
++import { BUILTIN_LAYOUTS, SAMPLE_FEED } from '../src/shared/stage'
++import { ChatService } from '../src/main/chatService'
++import type { LiveState, OverlayState } from '../src/shared/types'
++import { roleOf, type RemoteUser } from '../src/shared/remoteUsers'
++
++const src = (p: string): string => readFileSync(join(__dirname, '..', p), 'utf8')
++const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
++const script = (html: string): string => html.slice(html.indexOf('<script nonce'), html.lastIndexOf('</script>'))
++const css = (html: string): string => html.slice(html.indexOf('<style'), html.indexOf('</style>'))
++
++// A server like the app's, with a state that the test can change and a picture of the screen that takes a while.
++const users: RemoteUser[] = [{ id: 'band', name: 'Jo', role: 'band', permissions: [...roleOf('band').permissions], code: '222222', enabled: true }]
++const net: NetworkSettings = { ...DEFAULT_NETWORK, remoteEnabled: true, outputEnabled: true, pin: '4821', users }
++const live: LiveState = reduceLive({ current: null, black: false, textCleared: false, bgCleared: false, frozen: null, testPattern: false, cut: false, build: 0, zoom: { scale: 1, x: 50, y: 50 }, rehearsal: false, revision: 0 }, { type: 'goLive', slide: { id: 's', text: 'Hello church', background: '#112233', label: 'Verse' } })
++const overlay: OverlayState = { timers: {}, messages: [], props: [], revision: 0 }
++const chat = new ChatService(() => {})
++let current = 'Hello church', stateCalls = 0, snapCalls = 0, pos = 0
++const server = new WebServer({
++  network: () => net, outputKey: () => 'k'.repeat(32), outputAllowed: () => true, churchName: () => 'Grace',
++  state: () => {
++    stateCalls++
++    return buildRemoteState({
++      feed: { hasLive: true, title: 'Song', section: 'Verse', current, next: 'More', nextSection: '', nextItem: '', position: '1 / 4', notes: '', chords: '', key: '', black: false, frozen: false, textCleared: false },
++      macros: [], timers: [], messages: [], props: [], overlay, audio: { ...initialAudio, positionMs: pos }, stream: initialStream, record: initialRecord, camera: DEFAULT_CAMERA, allowStream: false, allowOverlay: true, liveSlideId: 's1', outlineRev: 3
++    })
++  },
++  stage: () => buildStagePayload(SAMPLE_FEED, BUILTIN_LAYOUTS[0], overlay, [], 0),
++  outline: () => ({ rev: 3, slides: [] }),
++  output: () => buildBrowserOutput(live, overlay, { transitionType: 'push', transitionMs: 400, width: 1920, height: 1080 }),
++  execute: async () => undefined,
++  chatList: (since) => chat.list(since), chatPost: (client, name, text) => chat.fromPhone(client, name, text), quick: () => undefined,
++  media: () => null,
++  snapshot: async () => { snapCalls++; await sleep(300); return Buffer.from([0xff, 0xd8, 0xff, 0xd9]) },
++  auth: new RemoteAuth()
++})
++let port = 0
++beforeAll(async () => { port = (await server.start('127.0.0.1', 0)).port })
++afterAll(async () => { await server.stop() })
++const base = () => `http://127.0.0.1:${port}`
++const login = async (pin: string): Promise<string> => ((await (await fetch(base() + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) })).json()) as { token: string }).token
++
++/** An event stream like a phone's: every state it was sent, parsed. */
++function listen(token: string, delta = false): { states: RemoteState[]; patches: Record<string, unknown>[]; bytes: () => number; view: () => Record<string, unknown> | null; close: () => void } {
++  const states: RemoteState[] = []
++  const patches: Record<string, unknown>[] = []
++  let buf = '', bytes = 0, view: Record<string, unknown> | null = null
++  const req = http.get(`${base()}/api/events?t=${encodeURIComponent(token)}${delta ? '&d=1' : ''}`, (res) => {
++    res.setEncoding('utf8')
++    res.on('data', (c: string) => {
++      bytes += Buffer.byteLength(c); buf += c
++      let i: number
++      while ((i = buf.indexOf('\n\n')) >= 0) {
++        const block = buf.slice(0, i); buf = buf.slice(i + 2)
++        const line = block.split('\n').find((l) => l.startsWith('data: '))
++        if (line && !block.includes('event: ')) { const s = JSON.parse(line.slice(6)) as RemoteState; states.push(s); view = { ...s } }
++        if (line && block.includes('event: patch')) { const p = JSON.parse(line.slice(6)) as Record<string, unknown>; patches.push(p); view = { ...(view ?? {}), ...p } }
++      }
++    })
++  })
++  req.on('error', () => undefined)
++  return { states, patches, bytes: () => bytes, view: () => view, close: () => req.destroy() }
++}
++
++
++describe('Round 157: the layout check found these', () => {
++  it('a song whose title is up to 200 characters can go live (slide labels and groups up to 200)', () => {
++    const long = 'The Goodness of God (Live at the Arena with Choir, Strings and the Full Band, Extended Version) ' + 'x'.repeat(100)
++    expect(long.length).toBeGreaterThan(120)
++    expect(parseCommand({ type: 'goLive', slide: { id: 's', text: 'Line', background: '#000000', label: long, group: long } })).not.toBeNull()
++    expect(parseCommand({ type: 'goLive', slide: { id: 's', text: 'Line', background: '#000000', label: 'y'.repeat(201) } })).toBeNull()
++  })
++  it('a long unbroken word wraps on the phone remote and the desk instead of widening the page', () => {
++    expect(css(remotePage('n', 'Grace'))).toContain('body{overflow-wrap:anywhere}')
++    expect(css(deskPage('n', 'Grace'))).toContain('body{overflow-wrap:anywhere}')
++  })
++  it('the chat chips wrap; the Bible bar stops sticking on short screens; the small landscape picture hides its label', () => {
++    const c = css(remotePage('n', 'Grace'))
++    expect(c).toContain('.chips{display:flex;flex-wrap:wrap')
++    expect(c).toMatch(/@media \(max-height:560px\)\{\.bacts\{position:static\}\.pic \.sb\{display:none\}/)
++    expect(remotePage('n', 'Grace')).toContain('<span class="nw">Now ·</span><span id="ssec"></span>')
++  })
++  it('the desk script still has no backslash (it lives in a template string)', () => {
++    const f = src('src/main/web/deskPage.ts')
++    expect(f.slice(f.indexOf('<script nonce'), f.lastIndexOf('</script>'))).not.toContain(String.fromCharCode(92))
++  })
++})
++
++describe('Round 157: reconnecting, hold to confirm, Home Screen', () => {
++  const remote = remotePage('n', 'Grace'), desk = deskPage('n', 'Grace')
++  it('both pages show a Reconnecting banner after two seconds and keep the last picture', () => {
++    expect(remote).toContain('<div id="reconn" role="status" hidden><b>Reconnecting…</b>')
++    expect(script(remote)).toContain("if(old&&!online){old.classList.add('stale');return}")
++    expect(script(remote)).toMatch(/reconnT=setTimeout\(function\(\)\{if\(!online\)\$\('reconn'\)\.hidden=false\},2000\)/)
++    expect(desk).toContain('<div id="reconn" class="reconn hidden" role="status">')
++    expect(script(desk)).toContain("if(r.status===401){signOut(")
++    expect(script(desk)).toContain("Last picture (reconnecting)")
++    expect(script(desk)).toContain('es.onerror=function(){online(false);if(es&&es.readyState===2&&token)')
++    // the banner has no inline style (the phone page's rules forbid it)
++    expect(remote).not.toMatch(/<[^>]+ style="/)
++  })
++  it('Start stream, Stop stream and Blank need a one-second hold on a phone; a keyboard and a mouse work as before', () => {
++    for (const h of [script(remote), script(desk)]) {
++      expect(h).toContain('var HOLD_MS=1000')
++      expect(h).toContain("b.onclick=function(e){if(holdOn()&&e.detail!==0){if(Date.now()-heldAt>800)say();return}(kb||fn)()}")
++    }
++    expect(script(remote)).toContain("holdOn(){return !!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)}")
++    expect(script(remote)).toContain("holdBtn(bk,'blank',function(){send({type:'black',state:'on'})}")
++    expect(script(remote)).toContain("live?'streamStop':'streamStart'")
++    expect(script(desk)).toContain("holdOn(){return document.documentElement.getAttribute('data-device')==='phone'}")
++    expect(script(desk)).toContain("holdBtn($('streamBtn'),'stream'")
++    expect(script(desk)).toContain("[$('blackBtn'),$('rblack')].forEach(function(b){holdBtn(b,'blank'")
++    expect(parseRemoteCommand({ type: 'black', state: 'on' })).toEqual({ type: 'black', state: 'on' })
++  })
++  it('the desk has its own Home Screen icon that opens the desk', async () => {
++    expect(desk).toContain('<link rel="manifest" href="/desk.webmanifest">')
++    expect(desk).toContain('<meta name="apple-mobile-web-app-capable" content="yes">')
++    const m = JSON.parse(deskManifest())
++    expect(m).toMatchObject({ start_url: '/desk', scope: '/desk', display: 'standalone' })
++    // served only while the desk is on (it is off in this server)
++    expect((await fetch(base() + '/desk.webmanifest')).status).toBe(404)
++  })
++})
++
++describe('Round 157: lighter sync (only what changed)', () => {
++  it('parts join to the same JSON as before, and only changed parts are sent', () => {
++    const obj = { a: 1, b: { c: 'x' }, gone: undefined, s: { serverNow: 5, start: 1 } }
++    const cmp = (k: string, v: unknown) => (k === 's' ? JSON.stringify({ ...(v as object), serverNow: 0 }) : null)
++    expect(joinParts(partsOf(obj, cmp))).toBe(JSON.stringify(obj))
++    const memo = memoOf(0, partsOf(obj, cmp))
++    expect(nextSend(memo, 100, partsOf({ ...obj, s: { serverNow: 9, start: 1 } }, cmp))).toBeNull() // the clock alone
++    expect(nextSend(memo, 200, partsOf({ ...obj, a: 2 }, cmp))).toEqual({ patch: '{"a":2}' })
++    expect(nextSend(memo, 300, partsOf({ a: 2, s: obj.s }, cmp))).toEqual({ patch: '{"b":null}' }) // a part that is gone
++    expect(nextSend(memo, FULL_EVERY_MS + 1, partsOf({ a: 3 }, cmp))).toEqual({ full: true })
++  })
++  it('a desk’s extras alone go at most once a second', () => {
++    const memo = memoOf(0, partsOf({ a: 1, desk: { n: 0 } }))
++    expect(nextSend(memo, DESK_QUIET_MS - 1, partsOf({ a: 1, desk: { n: 1 } }))).toBeNull()
++    expect(nextSend(memo, DESK_QUIET_MS, partsOf({ a: 1, desk: { n: 1 } }))).toEqual({ patch: '{"desk":{"n":1}}' })
++    // with another change the extras come along at once
++    expect(nextSend(memo, DESK_QUIET_MS + 10, partsOf({ a: 2, desk: { n: 2 } }))).toEqual({ patch: '{"a":2,"desk":{"n":2}}' })
++  })
++  it('a page on patches ends with the same state as a page on whole states, for far fewer bytes', async () => {
++    const tok = await login('4821')
++    const full = listen(tok), delta = listen(tok, true)
++    await sleep(400)
++    const before = [full.bytes(), delta.bytes()]
++    for (let i = 0; i < 12; i++) { pos += 250; if (i === 6) current = 'Second slide'; await sleep(260) }
++    await sleep(400)
++    const fb = full.bytes() - before[0], db = delta.bytes() - before[1]
++    full.close(); delta.close()
++    const last = full.states[full.states.length - 1]
++    expect(delta.view()).toEqual(JSON.parse(JSON.stringify(last)))
++    expect(delta.patches.length).toBeGreaterThan(5)
++    expect(delta.patches.every((p) => !('access' in p))).toBe(true)
++    // eslint-disable-next-line no-console
++    console.log(`[round157] whole states ${fb} bytes, patches ${db} bytes (${Math.round((100 * db) / Math.max(1, fb))}%)`)
++    expect(db).toBeLessThan(fb / 3)
++  })
++  it('both pages ask for patches and apply them', () => {
++    expect(script(remotePage('n', 'Grace'))).toContain("'/api/events?t='+encodeURIComponent(tok)+'&d=1'")
++    expect(script(remotePage('n', 'Grace'))).toContain("es.addEventListener('patch'")
++    expect(script(deskPage('n', 'Grace'))).toContain("'/api/events?t='+encodeURIComponent(token)+'&d=1'")
++    expect(script(deskPage('n', 'Grace'))).toContain("es.addEventListener('patch'")
++  })
++})
+-- 
+2.43.0
+

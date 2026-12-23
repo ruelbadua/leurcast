@@ -1,0 +1,1112 @@
+From 296686028be827c905fd5862baa534ed25ad8ba8 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Wed, 23 Dec 2026 06:21:15 +0000
+Subject: [PATCH] Round 152: saved layouts in macros, two cameras in Equal,
+ live draft picture
+
+- Macros: new steps "Saved camera layout" (stream, projector or both) and
+  "Stream transition (saved)", resolved when the macro runs; a removed
+  preset is skipped with a warning.
+- Equal with two cameras: the other picture can be a second named camera
+  (CameraScene.second). The stream page (#cam2) and the audience window show
+  it only once it plays; until then, or on failure, stall or the same
+  camera, the slides stay there. Retried every 5 s, with its own watchdog.
+- Two cameras at once (Settings > Camera): measures one camera, then both,
+  frame rates and processor use; the second camera can be chosen only
+  after a check that did not fail (setting twoCameraCheck).
+- Streaming layout draws the draft layout live (camera, current slide,
+  background, stream layout box), with a diagram toggle.
+- Tests: round152 (13); round123/round150 updated for #cam2 and the draft
+  monitor.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  15 ++
+ docs/STREAM-LAYOUT-PLAN.md                    |  17 +++
+ docs/missing-modules.md                       |   6 +
+ src/main/index.ts                             |   3 +
+ src/main/macroRunner.ts                       |   8 +-
+ src/main/web/pages.ts                         |  61 +++++++-
+ src/main/webMirror.ts                         |   2 +-
+ src/renderer/src/components/CameraLayer.tsx   |  15 +-
+ src/renderer/src/operator/CameraViews.tsx     |  22 ++-
+ src/renderer/src/operator/ControlViews.tsx    |  10 +-
+ .../src/operator/StreamingWorkspace.tsx       |  42 +++++-
+ src/renderer/src/operator/TwoCameraCheck.tsx  | 130 ++++++++++++++++
+ src/shared/appInfo.ts                         |   8 +
+ src/shared/browserOutput.ts                   |  10 +-
+ src/shared/camera.ts                          |  28 +++-
+ src/shared/macros.ts                          |  29 +++-
+ src/shared/twoCamera.ts                       |  52 +++++++
+ src/shared/types.ts                           |   2 +
+ src/shared/validate.ts                        |   3 +
+ tests/round123.test.ts                        |   2 +-
+ tests/round150.test.ts                        |   3 +-
+ tests/round152.test.ts                        | 139 ++++++++++++++++++
+ 22 files changed, 587 insertions(+), 20 deletions(-)
+ create mode 100644 src/renderer/src/operator/TwoCameraCheck.tsx
+ create mode 100644 src/shared/twoCamera.ts
+ create mode 100644 tests/round152.test.ts
+
+diff --git a/README.md b/README.md
+index d826cbe..4c6045c 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,21 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 152: saved layouts in macros, two cameras in Equal, a live picture of the draft
++
++**Saved layouts and transitions in macros.** A macro step can now switch to a saved camera layout (stream, projector or both) or set a saved stream transition. Like the other steps, it uses the saved item as it is when the macro runs. If the item has been removed, that step is skipped with a note, and the rest of the macro still runs.
++
++**Equal with two cameras.** In the Equal layout, the other picture can now be a second named camera instead of the slides. You choose it under "The other picture" in the Equal settings, for the stream, the projector or both.
++- Choosing a second camera is locked until **Two cameras at once** has run on this computer (Settings › Camera). The check:
++  - opens the first camera alone for 6 s, then both for 10 s;
++  - counts the pictures each camera really sends, and samples LeurCast's and the computer's processor use;
++  - keeps the result with the date: smooth, usable with care, or not recommended.
++- A result of "not recommended" keeps the choice locked.
++- The second camera is shown only once it plays. Until then, or if it fails, stops sending pictures or turns out to be the camera already in use, the slides stay in that picture. The stream never shows an empty box. After a failure it is tried again every 5 s, and the stream log says why.
++- Two cameras cost twice the camera work, so run the check on the church computer itself, with the real cameras and ideally with the stream running. Here it was only tested with Chromium's fake cameras.
++
++**A live picture of the draft.** Streaming layout now draws the layout you are arranging for real, before you apply it. It shows the live camera, the slide the audience screen shows now, the Equal background and the stream layout's box. "Show the diagram" switches back to the plain diagram. The camera is drawn only when the Live monitor may show it (Settings › Camera).
++
+ ## Round 151: saved transitions and saved camera layouts
+ 
+ Asked after Round 150: the two recommendations at the top of its list, "Transition presets" and "Camera layout presets".
+diff --git a/docs/STREAM-LAYOUT-PLAN.md b/docs/STREAM-LAYOUT-PLAN.md
+index 2a47b9f..197fbb4 100644
+--- a/docs/STREAM-LAYOUT-PLAN.md
++++ b/docs/STREAM-LAYOUT-PLAN.md
+@@ -36,6 +36,23 @@ The first two steps of the order below, kept behind the **Follow audience** defa
+ - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
+ - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
+ 
++## What Round 152 built
++
++- **Macros**: `MacroAction` `cameraPreset {presetId, target}` and `streamTransition {presetId}`.
++  - `planMacro` resolves each one against `cameraPresets` or `transitionPresets` when the macro runs, giving the effects `cameraScene` or `streamTransition`.
++  - The runner applies them through `withCameraScene` or the `streamTransition` setting.
++- **Two cameras in Equal**:
++  - `CameraScene.second` holds a named camera id, and `cameraRects` gives `secondCamera` (the slides' rectangle) only in Equal.
++  - `secondCameraOf` refuses a missing camera, or one that is the same as the camera in use.
++  - `browserCameraOf` sends `second {deviceId, deviceLabel, size, fps, mirror, rect}`.
++  - The stream page opens it in `#cam2` and shows it, hiding the slides, only while `cam2State==='ok'`. It has its own stall watchdog (4 s), a 5 s retry and a frame-rate log line.
++  - The audience window does the same in `useCameraPlacement`.
++- **Two-camera check** (`shared/twoCamera.ts`, `TwoCameraCheck.tsx`):
++  - it runs one camera for 6 s, then both for 10 s, with requestVideoFrameCallback counts and `perf.sample()`;
++  - the verdict measures against the lower of the rate asked and what one camera sends alone: ok means at least 85% with the computer under 75% busy; warn means at least 60% and under 90%;
++  - a verdict of `bad` keeps the choice locked.
++- **Draft monitor**: `DraftMonitor` in StreamingWorkspace draws `{...camera, screen: draft}` with the audience-screen drawing code on a still `OutputView` of the live slide, inside `StreamLayoutView` when a stream layout is on.
++
+ ## What Round 151 built
+ 
+ - `shared/presets.ts`:
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 896c640..7a2aa08 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 152**
++238. ~~Saved camera layouts and saved transitions in macros~~ (237): macro steps `cameraPreset` (target stream, projector or both) and `streamTransition`. If the saved item is missing, that step is skipped with a warning. Tested, and run in the real app.
++239. ~~Equal with two cameras~~ (237): `CameraScene.second` (a named camera) takes the slides' picture on the stream page (`#cam2`) and in the audience window. The slides stay there until it plays, or if it fails, stalls or is the camera already in use. It is gated by the two-camera check (setting `twoCameraCheck`, verdict ok, warn or bad). Tested with Chromium fake cameras only; **not yet measured on the church PC or with real cameras.**
++240. ~~Live picture of the draft layout~~ (237): the Streaming layout draft monitor, with a diagram toggle. Checked in the real app.
++241. **Possible next**: saved camera layouts in pre-service scene steps; the two-camera check run from the phone; a second camera in other layouts (side by side).
++
+ **Round 151**
+ 235. ~~Transition presets~~ (234): named transitions (three ready), picked from the stream bar and scene steps as a copy, managed in Streaming layout. Tested and checked in the real app.
+ 236. ~~Camera layout presets~~ (234): the whole camera layout saved by name; Streaming layout (save, load, replace), camera strip (stream, projector or both), phone remote, Control API `/do/camera-preset/<id>[/screen|/both]`. Tested and checked in the real app (not on a real phone).
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 0e17396..5cfbe28 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -23,6 +23,7 @@ import { MediaController } from './mediaController'
+ import { OverlayController } from './overlayController'
+ import { handleMediaProtocol, registerMediaScheme } from './mediaProtocol'
+ import { applyGpuChoice } from './perfMonitor'
++import { withCameraScene } from '@shared/presets'
+ import { normalizeUiPrefs } from '@shared/uiPrefs'
+ import { handleRemotePreview } from './remotePreview'
+ import { ensurePresets } from './themeRepo'
+@@ -525,6 +526,8 @@ app.whenReady().then(async () => {
+     stream: (op) => (op === 'start' ? startStream() : stopStream()),
+     record: (op) => (op === 'start' ? startRecord() : stopRecord()),
+     setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) },
++    setCameraScene: (target, scene) => { settings.set('camera', withCameraScene(settings.get('camera'), target, scene)) },
++    setStreamTransition: (t) => { settings.set('streamTransition', t) },
+     vmix: (action) => vmix.run(action),
+     obs: (c) => obs.run(c),
+     dmx: (sceneId, fadeMs) => { try { dmx.run(sceneId, fadeMs) } catch (e) { log('warn', `A macro could not change the lights: ${(e as Error).message}`) } },
+diff --git a/src/main/macroRunner.ts b/src/main/macroRunner.ts
+index 911a3ba..229b6c3 100644
+--- a/src/main/macroRunner.ts
++++ b/src/main/macroRunner.ts
+@@ -16,6 +16,9 @@ export interface MacroDeps {
+   record(op: 'start' | 'stop'): Promise<void> | void
+   setCameraLayout(target: CameraTarget, layout: CameraLayout): void
+   setCameraSource?(id: string): void
++  /** Round 152: a saved camera layout (the whole scene) and a saved stream transition. */
++  setCameraScene?(target: CameraTarget, scene: import('@shared/camera').CameraScene): void
++  setStreamTransition?(t: import('@shared/streamTransition').StreamTransition): void
+   ptz?(cmd: PtzCommand): Promise<void>
+   dmx?(sceneId: string, fadeMs: number): void
+   /** Round 58: a vMix function. The operator made the macro, so vMix's stream and recording are allowed here. */
+@@ -45,7 +48,8 @@ export class MacroRunner {
+       audioPlaylistIds: new Set(s.get('audioPlaylists').map((p) => p.id)),
+       cameraSourceIds: new Set((s.get('camera').sources ?? []).map((c) => c.id)),
+       cameraPositions: new Set((s.get('camera').ptz?.presets ?? []).map((p) => p.slot)),
+-      dmxSceneIds: new Set((s.get('dmx')?.scenes ?? []).map((c) => c.id))
++      dmxSceneIds: new Set((s.get('dmx')?.scenes ?? []).map((c) => c.id)),
++      cameraPresets: s.get('cameraPresets') ?? [], transitionPresets: s.get('transitionPresets') ?? []
+     }
+   }
+ 
+@@ -89,6 +93,8 @@ export class MacroRunner {
+         case 'stream': void Promise.resolve(this.d.stream(e.op)).catch((err) => this.d.onError?.('A macro could not change the stream', err)); break
+         case 'camera': this.d.setCameraLayout(e.target, e.layout); break
+         case 'cameraSource': this.d.setCameraSource?.(e.sourceId); break
++        case 'cameraScene': this.d.setCameraScene?.(e.target, e.scene); break
++        case 'streamTransition': this.d.setStreamTransition?.(e.transition); break
+         case 'cameraPosition': void this.d.ptz?.({ op: 'preset', action: 'recall', slot: e.slot }).catch((err: Error) => this.d.onError?.('A macro could not move the camera', err)); break
+         case 'dmx': this.d.dmx?.(e.sceneId, e.fadeMs); break
+         case 'vmix': void Promise.resolve(this.d.vmix?.(e.action)).catch((err) => this.d.onError?.('A macro could not run the vMix step', err)); break
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index e131d3b..aae0429 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -56,6 +56,7 @@ body.transparent{background:transparent}
+ #slides{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;isolation:isolate}
+ #cam{position:absolute;display:none;overflow:hidden;background:#000}
+ #cam.round{border-radius:1.2vw;box-shadow:0 .6vw 2vw rgba(0,0,0,.55)}
++#cam2{position:absolute;display:none;overflow:hidden;background:#000;border-radius:1.2vw;box-shadow:0 .6vw 2vw rgba(0,0,0,.55)}
+ #fg{position:absolute;inset:0;pointer-events:none}
+ #black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 120ms linear}
+ #msgs{position:absolute;inset:0;pointer-events:none}
+@@ -671,6 +672,52 @@ function retryCam(){
+ }
+ // Round 149: the camera's real picture rate, measured, in the log (another computer's camera can send 15 or 20 a second, not 30:
+ // most often its low-light setting, which lengthens each picture's exposure when the room is dim).
++// ---- Round 152: a second camera in the "equal" layout (two cameras side by side). It has its own picture (#cam2, in the slides'
++// place) and is shown only once it plays: until then, or when it fails or stops sending pictures, the slides stay in that picture,
++// so the stream never shows an empty box. It is opened only while the stream shows it, and tried again every 5 s after a failure.
++var cam2El=document.getElementById('cam2'),cam2Vid=null,cam2Stream=null,cam2Key='',cam2State='off',cam2Last=0,cam2Frames=0,cam2Watch=null,cam2Fails=0,cam2Hold=0,cam2RateT=null;
++function stopCam2(){
++  if(cam2Stream){cam2Stream.getTracks().forEach(function(t){t.onended=null;t.stop()});cam2Stream=null}
++  if(cam2Vid)cam2Vid.srcObject=null;
++  if(cam2RateT){clearTimeout(cam2RateT);cam2RateT=null}
++  cam2Key='';cam2State='off';
++}
++function watchCam2(){
++  if(cam2Vid&&cam2Vid.requestVideoFrameCallback&&!cam2Vid.__rvfc){cam2Vid.__rvfc=true;var tick=function(){cam2Last=Date.now();cam2Frames++;if(cam2Vid)cam2Vid.requestVideoFrameCallback(tick)};cam2Vid.requestVideoFrameCallback(tick)}
++  if(!cam2Watch)cam2Watch=setInterval(function(){
++    if(cam2State!=='ok'||!cam2Vid||!cam2Vid.requestVideoFrameCallback||cam2El.style.display==='none'||document.hidden)return;
++    var still=Date.now()-cam2Last;
++    if(still>4000){camSay('The second camera sent no new picture for '+Math.round(still/1000)+' s; opening it again (the slides show meanwhile)');
++      stopCam2();cam2Hold=Date.now()+1500;setTimeout(function(){if(lastO)render(lastO)},1600);if(lastO)render(lastO)}
++  },1000);
++}
++function openCam2(c){
++  var key=[c.deviceId,c.deviceLabel,c.width,c.height,c.fps].join('|');
++  if(key===cam2Key||Date.now()<cam2Hold)return;
++  stopCam2();cam2Key=key;
++  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){cam2State='unavailable';return}
++  cam2State='opening';var mine=key;
++  camFind(c).then(function(id){
++    var dev=id?{deviceId:{exact:id}}:{};
++    var full={width:{ideal:c.width},height:{ideal:c.height},frameRate:{ideal:c.fps}};for(var k in dev)full[k]=dev[k];
++    return navigator.mediaDevices.getUserMedia({video:full,audio:false})
++      .catch(function(e){if(e&&(e.name==='OverconstrainedError'||e.name==='NotReadableError'||e.name==='AbortError'))return navigator.mediaDevices.getUserMedia({video:dev,audio:false});throw e});
++  }).then(function(s){
++    if(cam2Key!==mine){s.getTracks().forEach(function(t){t.stop()});return}
++    var a=camStream&&camStream.getVideoTracks()[0],b=s.getVideoTracks()[0];
++    if(a&&b&&a.label&&a.label===b.label){s.getTracks().forEach(function(t){t.stop()});cam2State='same';camSay('The second camera is the camera already on the stream ('+b.label+'); the slides stay in that picture');return}
++    cam2Stream=s;
++    if(!cam2Vid){cam2Vid=document.createElement('video');cam2Vid.muted=true;cam2Vid.autoplay=true;cam2Vid.playsInline=true;cam2Vid.style.cssText='width:100%;height:100%;display:block;object-fit:cover';cam2El.appendChild(cam2Vid)}
++    cam2Vid.srcObject=s;var p=cam2Vid.play();if(p&&p.catch)p.catch(function(){});
++    b.onended=function(){stopCam2();cam2State='lost';cam2Hold=Date.now()+5000;setTimeout(function(){if(lastO)render(lastO)},5100);if(lastO)render(lastO)};
++    cam2Last=Date.now();watchCam2();cam2State='ok';cam2Fails=0;
++    var f0=cam2Frames,st=b.getSettings?b.getSettings():{};
++    cam2RateT=setTimeout(function(){cam2RateT=null;if(cam2Stream!==s)return;camSay('Second stream camera: '+(st.width||'?')+'x'+(st.height||'?')+', it sent '+Math.round((cam2Frames-f0)/10)+' pictures a second (asked '+Math.round(st.frameRate||c.fps||30)+')')},10000);
++    camSay('The stream shows a second camera '+(b.label||c.deviceLabel||''));if(lastO)render(lastO);
++  }).catch(function(e){if(cam2Key===mine){stopCam2();cam2State='failed';cam2Fails++;cam2Hold=Date.now()+5000;
++    if(cam2Fails===1||cam2Fails%12===0)camSay('The stream could not open the second camera '+(c.deviceLabel||'')+': '+((e&&(e.name+' '+(e.message||'')))||'unknown')+' (the slides stay in that picture; trying again every 5 s)');
++    setTimeout(function(){if(lastO)render(lastO)},5100)}});
++}
+ function camRate(s,c){
+   if(camRateT)clearTimeout(camRateT);
+   var tr=s.getVideoTracks()[0],st=tr&&tr.getSettings?tr.getSettings():{},f0=camFrames;
+@@ -780,11 +827,15 @@ function applyCamera(o){
+   if(c)openCam(c);else if(camStream||camState!=='off'){if(o.cameraKeep&&!(mode!=='frame'||transparent||phone||AUDIENCE))keepCam(o.cameraKeep);else stopCam()}
+   var r=(c&&camState==='ok')?c.rects:null;
+   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
++  // Round 152: a second camera in the slides' picture ("equal" with two cameras), shown once it plays.
++  var c2=(c&&r&&r.secondCamera&&c.second)?c.second:null;
++  if(c2)openCam2(c2);else if(cam2Stream||cam2State!=='off')stopCam2();
++  var two=!!(c2&&cam2State==='ok');
+   var z=(mode==='frame'&&o.zoom&&o.zoom.scale>1)?o.zoom:null; // live zoom magnifies only the slides, not the messages or the camera
+-  slidesEl.style.cssText='position:absolute;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)?'visible':'hidden')+(z?';transform:scale('+z.scale+');transform-origin:'+z.x+'% '+z.y+'%':'')+(ptMoveMs?ptMoveCss()+',transform 150ms ease-out':';transition:transform 150ms ease-out');
++  slidesEl.style.cssText='position:absolute;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)&&!two?'visible':'hidden')+(z?';transform:scale('+z.scale+');transform-origin:'+z.x+'% '+z.y+'%':'')+(ptMoveMs?ptMoveCss()+',transform 150ms ease-out':';transition:transform 150ms ease-out');
+   // Round 123: a video from the media bar takes the slides' place in the camera layout (same area, shown when they are), instead of
+   // covering everything: with "camera in a corner" the stream and the recording showed the video alone, without the camera.
+-  fgEl.style.cssText='position:absolute;pointer-events:none;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)?'visible':'hidden')+ptMoveCss();
++  fgEl.style.cssText='position:absolute;pointer-events:none;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)&&!two?'visible':'hidden')+ptMoveCss();
+   // Slides in a corner over the camera: the camera goes behind them (and the video), and the small slides get rounded corners and a shadow.
+   var onTop=!!(r&&r.slidesOnTop);
+   var order=onTop?[camEl,slidesEl,fgEl]:[slidesEl,fgEl,camEl], st=slidesEl.parentNode;
+@@ -803,6 +854,8 @@ function applyCamera(o){
+     if(camVid){camVid.style.objectFit=r.fit;camVid.style.transform=c.mirror?'scaleX(-1)':'none'}
+     if(camCanvas){camCanvas.style.objectFit=r.fit;camCanvas.style.transform=c.mirror?'scaleX(-1)':'none'}
+   } else camEl.style.display='none';
++  if(two){var q=c2.rect;cam2El.style.cssText='display:block;left:'+q.x+'%;top:'+q.y+'%;width:'+q.w+'%;height:'+q.h+'%'+ptMoveCss();if(cam2Vid)cam2Vid.style.transform=c2.mirror?'scaleX(-1)':'none'}
++  else cam2El.style.display='none';
+   var asig=slidesEl.clientWidth+'x'+slidesEl.clientHeight; // the slides were laid out for another size: draw them again
+   if(asig!==areaSig){areaSig=asig;lastSig=''}
+   return !!(r&&r.lowerThird);
+@@ -904,7 +957,7 @@ function ptMove(ms){
+ }
+ function ptKeyOf(o,own){
+   var c=cdCamOf(o)||o.camera,r=(c&&camState==='ok'&&!o.frame.black)?c.rects:null,L=o.streamLayout||null;
+-  return {camera:r?[c.deviceId,c.deviceLabel,r.slidesVisible?1:0,r.slidesOnTop?1:0,c.bg?JSON.stringify(c.bg).replace(/#/g,''):''].join('|')+'#'+JSON.stringify([r.camera,r.slides]):'',
++  return {camera:r?[c.deviceId,c.deviceLabel,r.slidesVisible?1:0,r.slidesOnTop?1:0,c.bg?JSON.stringify(c.bg).replace(/#/g,''):'',c.second&&cam2State==='ok'?'2:'+c.second.deviceId+':'+c.second.deviceLabel:''].join('|')+'#'+JSON.stringify([r.camera,r.slides]):'',
+     camStream:r&&camStream?String(camStream.id):'',video:o.media?String(o.media.assetId):'',
+     layout:L?JSON.stringify([L.background,L.program,L.layers]):'',source:own?'own':'follow',countdown:o.countdown&&!o.frame.black?'1':'',
+     step:own&&o.streamOwn.stepTransition&&o.streamOwn.step?o.streamOwn.step:''};
+@@ -1182,7 +1235,7 @@ registerProcessor('leurcast-tap',T)
+ 
+ export function outputPage(nonce: string): string {
+   return `${HEAD('LeurCast output', nonce, OUTPUT_CSS)}<body>
+-<div id="bgl"></div><div id="prog"><div id="cbg"></div><div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="cd"></div></div><div id="lay"></div><div id="props"></div><div id="msgs"></div>
++<div id="bgl"></div><div id="prog"><div id="cbg"></div><div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div><div id="cam2"></div></div><div id="cd"></div></div><div id="lay"></div><div id="props"></div><div id="msgs"></div>
+ <div id="cap"><div class="line"></div></div><div id="black"></div>
+ <script nonce="${nonce}">${OUTPUT_JS}</script></body></html>`
+ }
+diff --git a/src/main/webMirror.ts b/src/main/webMirror.ts
+index f2f9fc2..912788b 100644
+--- a/src/main/webMirror.ts
++++ b/src/main/webMirror.ts
+@@ -128,7 +128,7 @@ export function sameCameraPlace(c: CameraSettings | null | undefined): boolean {
+   if (a.layout !== b.layout) return false
+   if (a.layout === 'pip' || a.layout === 'slides') return a.corner === b.corner && a.size === b.size
+   if (a.layout === 'split') return a.side === b.side && a.ratio === b.ratio
+-  if (a.layout === 'equal') return a.side === b.side && a.gap === b.gap && a.fill === b.fill && a.pos === b.pos && JSON.stringify(a.bg ?? null) === JSON.stringify(b.bg ?? null)
++  if (a.layout === 'equal') return a.side === b.side && a.gap === b.gap && a.fill === b.fill && a.pos === b.pos && JSON.stringify(a.bg ?? null) === JSON.stringify(b.bg ?? null) && (a.second ?? '') === (b.second ?? '')
+   return true
+ }
+ 
+diff --git a/src/renderer/src/components/CameraLayer.tsx b/src/renderer/src/components/CameraLayer.tsx
+index 6f1fa5e..abaac5c 100644
+--- a/src/renderer/src/components/CameraLayer.tsx
++++ b/src/renderer/src/components/CameraLayer.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useRef, useState, type CSSProperties } from 'react'
+-import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings, type Rect } from '@shared/camera'
++import { cameraRects, equalBg, sceneUsesCamera, secondCameraOf, type CameraRects, type CameraSettings, type Rect } from '@shared/camera'
+ import { chromaUniforms, DEFAULT_CHROMA, startChromaKey, type ChromaKey } from '@shared/chromaKey'
+ import type { CameraPlacement } from './OutputView'
+ import { BackgroundView } from './BackgroundView'
+@@ -101,12 +101,23 @@ export function CameraBox({ stream, rects, mirror, w, chroma }: { stream: MediaS
+ export function useCameraPlacement(cam: CameraSettings, enabled: boolean, w: number, h: number, captionText: string): CameraPlacement | undefined {
+   const on = enabled && sceneUsesCamera(cam.screen)
+   const { stream } = useCameraStream(cam, on)
++  // Round 152: "equal" with two cameras: the second named camera in the slides' picture, opened only while the first one plays.
++  // Until it plays (or if it fails) the slides stay in that picture.
++  const src2 = secondCameraOf(cam, cam.screen)
++  const { stream: stream2 } = useCameraStream(src2 ? { deviceId: src2.deviceId, deviceLabel: src2.deviceLabel, width: cam.width, height: cam.height, fps: cam.fps } : cam, on && !!src2 && !!stream)
+   if (!on || !stream) return undefined
+   const keyed = !!cam.chroma?.on
+   const rects = cameraRects(cam.screen, w / h, keyed)
++  const two = !!(src2 && stream2 && rects.secondCamera)
+   // Round 150: "two equal pictures": the scene's background behind both, and the slides with rounded corners like the camera.
+   const backdrop = rects.backdrop ? <BackgroundView b={equalBg(cam.screen)} w={w} h={h} play /> : undefined
+-  return { slides: rects.slides, slidesVisible: rects.slidesVisible, slidesOnTop: !!rects.slidesOnTop, node: <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null, ...(backdrop ? { backdrop, slidesRounded: true } : {}) }
++  const node = <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />
++  const node2 = two && stream2 && rects.secondCamera ? (
++    <div data-shepherd-cam2="" style={{ ...pct(rects.secondCamera), overflow: 'hidden', background: '#000', borderRadius: w * 0.012, boxShadow: `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` }}>
++      <CameraVideo stream={stream2} mirror={!!src2?.mirror} fit="cover" />
++    </div>
++  ) : null
++  return { slides: rects.slides, slidesVisible: rects.slidesVisible && !two, slidesOnTop: !!rects.slidesOnTop, node: node2 ? <>{node}{node2}</> : node, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null, ...(backdrop ? { backdrop, slidesRounded: true } : {}) }
+ }
+ 
+ /** The slide's words as a caption over the camera ("words over the camera"). */
+diff --git a/src/renderer/src/operator/CameraViews.tsx b/src/renderer/src/operator/CameraViews.tsx
+index 3d9c462..f7811cc 100644
+--- a/src/renderer/src/operator/CameraViews.tsx
++++ b/src/renderer/src/operator/CameraViews.tsx
+@@ -10,6 +10,8 @@ import { BackgroundFields } from './BackgroundFields'
+ import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
+ import { btn, field } from './controlUi'
+ import { useOperator } from './store'
++import { TwoCameraCheckBox } from './TwoCameraCheck'
++import { twoCamerasAllowed } from '@shared/twoCamera'
+ import { cameraPresetFor, isCameraPresets, withCameraScene } from '@shared/presets'
+ 
+ /** A slider that saves when you let go, so dragging does not send a change for every pixel. */
+@@ -33,7 +35,7 @@ export function LayoutPreview({ scene, size = 'normal' }: { scene: CameraScene;
+     <div className={`relative shrink-0 overflow-hidden rounded-sm border border-line bg-base ${size === 'big' ? 'h-[180px] w-[320px]' : size === 'small' ? 'h-[45px] w-[80px]' : 'h-[90px] w-[160px]'}`} role="img" aria-label={`Preview of the layout: ${scene.layout}`}
+       style={r.backdrop ? (() => { const b = equalBg(scene); return { background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.kind === 'color' ? b.color : '#1e293b' } })() : undefined}>
+       {r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={box(r.camera)}><Camera size={12} /></div>}
+-      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop || r.backdrop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
++      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop || r.backdrop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={{ ...box(r.slides), ...(r.secondCamera ? { background: '#0a7a2a' } : {}) }}>{r.secondCamera ? <Camera size={12} /> : r.slidesVisible ? 'Slides' : ''}</div>
+       {!r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={{ ...box(r.camera), borderRadius: r.rounded ? 4 : 0 }}><Camera size={12} /></div>}
+       {r.lowerThird && <div className="absolute bottom-[6%] left-[15%] right-[15%] rounded-sm bg-black/60 text-center text-[9px] text-white">Words</div>}
+     </div>
+@@ -87,8 +89,25 @@ function EqualFields({ title, scene, onChange }: { title: string; scene: CameraS
+     void window.api.media.list({ query: '', type: 'video', category: null, trashed: false }).then(setVideos).catch(() => {})
+   }, [])
+   const bg = equalBg(scene)
++  const cam = useOperator((s) => s.settings.camera)
++  const check = useOperator((s) => s.settings.twoCameraCheck)
++  const sources = cam.sources ?? []
++  const allowed = twoCamerasAllowed(check)
+   return (
+     <div className="flex flex-col gap-2" data-equal-fields>
++      {/* Round 152: two cameras: a second named camera in the slides' picture, offered once the two-camera check has run here. */}
++      <label className="flex flex-wrap items-center gap-2 text-xs text-muted">The other picture
++        <select className={field} aria-label={`${title}: the other picture`} value={scene.second ?? ''} disabled={!allowed && !scene.second} data-equal-second
++          onChange={(e) => { const v = e.target.value; const n = { ...scene }; if (v) n.second = v; else delete n.second; onChange(n) }}>
++          <option value="">The slides</option>
++          {sources.map((x) => <option key={x.id} value={x.id} disabled={!allowed}>Camera: {x.name}</option>)}
++        </select>
++        {sources.length < 2 && <span>Name two cameras above to show two cameras.</span>}
++        {sources.length >= 2 && !check && <span className="text-warn">Run “Two cameras at once” in Settings › Camera first.</span>}
++        {check && check.verdict === 'bad' && <span className="text-live">The two-camera check says this computer cannot keep two cameras smooth.</span>}
++        {check && check.verdict === 'warn' && scene.second && <span className="text-warn">Usable with care on this computer (see the two-camera check).</span>}
++      </label>
++      {scene.second && <p className="text-[11px] text-muted">The camera in use goes in its picture and this one in the other. If this camera is the one in use, or until it opens, the slides show there instead.</p>}
+       <label className="flex items-center gap-2 text-xs text-muted">Camera on the
+         <select className={field} aria-label={`${title}: camera side`} value={scene.side} onChange={(e) => onChange({ ...scene, side: e.target.value as 'left' | 'right' })}><option value="right">right</option><option value="left">left</option></select>
+         <button className={btn} title="Back to the starting size, gap and place" onClick={() => onChange({ ...scene, gap: EQUAL_DEFAULTS.gap, fill: EQUAL_DEFAULTS.fill, pos: EQUAL_DEFAULTS.pos })}>Reset</button>
+@@ -169,6 +188,7 @@ export function CameraTab() {
+       </div>
+ 
+       <CameraSources cam={cam} devices={devices} update={update} />
++      <TwoCameraCheckBox cam={cam} />
+       <ChromaSettings cam={cam} update={update} />
+       <PtzSettingsBox cam={cam} update={update} />
+       <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={cam.preview !== false} onChange={(e) => update({ preview: e.target.checked })} /> Show the camera in the Live monitor, as the projector shows it</label>
+diff --git a/src/renderer/src/operator/ControlViews.tsx b/src/renderer/src/operator/ControlViews.tsx
+index b2e2bfd..deaa2c1 100644
+--- a/src/renderer/src/operator/ControlViews.tsx
++++ b/src/renderer/src/operator/ControlViews.tsx
+@@ -68,7 +68,7 @@ export function ControlProperties() {
+ 
+ const ACTION_KINDS = [
+   ['black', 'Black screen'], ['freeze', 'Freeze output'], ['clear', 'Clear'], ['timer', 'Timer'], ['message', 'Message'], ['prop', 'Prop'],
+-  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['dmx', 'Lights (DMX scene)'], ['vmix', 'vMix'], ['obs', 'OBS'], ['delay', 'Wait']
++  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['cameraPreset', 'Saved camera layout'], ['streamTransition', 'Stream transition (saved)'], ['dmx', 'Lights (DMX scene)'], ['vmix', 'vMix'], ['obs', 'OBS'], ['delay', 'Wait']
+ ] as const
+ type Kind = (typeof ACTION_KINDS)[number][0]
+ 
+@@ -102,6 +102,8 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
+       case 'camera': return { type: 'camera', target: (b || 'stream') as CameraTarget, layout: (a || 'pip') as CameraLayout }
+       case 'cameraSource': return b ? { type: 'cameraSource', sourceId: b } : null
+       case 'cameraPosition': return b ? { type: 'cameraPosition', slot: Number(b) } : null
++      case 'cameraPreset': return a ? { type: 'cameraPreset', presetId: a, target: (b || 'stream') as CameraTarget } : null
++      case 'streamTransition': return a ? { type: 'streamTransition', presetId: a } : null
+       case 'delay': return { type: 'delay', ms: Math.round(n * 1000) }
+       case 'dmx': return b ? { type: 'dmx', sceneId: b, fadeMs: Math.round(n * 1000) } : null
+       case 'vmix': return { type: 'vmix', action: (a || 'overlayToggle') as VmixAction }
+@@ -133,6 +135,8 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
+       {kind === 'camera' && <>{sel(b || 'stream', setB, [['stream', 'on the stream'], ['screen', 'on the projector'], ['both', 'on both']], 'Where')}{sel(a || 'pip', setA, CAMERA_LAYOUTS.map((l) => [l.layout, l.label]), 'Camera layout')}</>}
+       {kind === 'cameraSource' && sel(b, setB, (settings.camera.sources ?? []).map((c) => [c.id, c.name]), 'Camera', (settings.camera.sources ?? []).length ? 'Choose a camera…' : 'Name cameras in the Camera tab first')}
+       {kind === 'cameraPosition' && sel(b, setB, (settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name]), 'Camera position', (settings.camera.ptz?.presets ?? []).length ? 'Choose a position…' : 'Save positions in the Camera tab first')}
++      {kind === 'cameraPreset' && <>{sel(b || 'stream', setB, [['stream', 'on the stream'], ['screen', 'on the projector'], ['both', 'on both']], 'Where')}{sel(a, setA, (settings.cameraPresets ?? []).map((p) => [p.id, p.name]), 'Saved camera layout', (settings.cameraPresets ?? []).length ? 'Choose a saved layout…' : 'Save layouts in Streaming layout first')}</>}
++      {kind === 'streamTransition' && sel(a, setA, (settings.transitionPresets ?? []).map((p) => [p.id, p.name]), 'Saved transition', (settings.transitionPresets ?? []).length ? 'Choose a saved transition…' : 'Save transitions in Streaming layout first')}
+       {kind === 'record' && sel(a || 'start', setA, [['start', 'start recording'], ['stop', 'stop recording']], 'Recording action')}
+       {kind === 'dmx' && <>{sel(b, setB, [['__blackout', 'Blackout (all off)'], ...(settings.dmx?.scenes ?? []).map((c): [string, string] => [c.id, c.name])], 'Lighting scene', (settings.dmx?.scenes ?? []).length ? 'Choose a scene…' : 'Choose (add scenes in Settings › Lighting)')}
+         <label className="flex items-center gap-1 text-xs text-muted">fade, seconds <input type="number" min={0} max={30} step={0.5} value={n} aria-label="Fade seconds" onChange={(e) => setN(Math.min(30, Math.max(0, Number(e.target.value) || 0)))} className={`${field} w-20`} /></label></>}
+@@ -159,7 +163,9 @@ function MacrosTab() {
+     playlists: Object.fromEntries(settings.audioPlaylists.map((p) => [p.id, p.name])), layouts: Object.fromEntries(allLayouts(settings.stageLayouts).map((l) => [l.id, l.name])),
+     cameras: Object.fromEntries((settings.camera.sources ?? []).map((c) => [c.id, c.name])),
+     positions: Object.fromEntries((settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name])),
+-    scenes: Object.fromEntries((settings.dmx?.scenes ?? []).map((c) => [c.id, c.name]))
++    scenes: Object.fromEntries((settings.dmx?.scenes ?? []).map((c) => [c.id, c.name])),
++    cameraPresets: Object.fromEntries((settings.cameraPresets ?? []).map((p) => [p.id, p.name])),
++    transitionPresets: Object.fromEntries((settings.transitionPresets ?? []).map((p) => [p.id, p.name]))
+   }), [settings.dmx, settings.camera.sources, settings.camera.ptz, settings.timers, settings.countdown, settings.messages, settings.props, settings.looks, settings.audioPlaylists, settings.stageLayouts])
+ 
+   const commit = (next: Macro[]): void => { void save('macros', next) }
+diff --git a/src/renderer/src/operator/StreamingWorkspace.tsx b/src/renderer/src/operator/StreamingWorkspace.tsx
+index 5eb2acf..9989b19 100644
+--- a/src/renderer/src/operator/StreamingWorkspace.tsx
++++ b/src/renderer/src/operator/StreamingWorkspace.tsx
+@@ -1,4 +1,9 @@
+ import { useEffect, useState } from 'react'
++import { computeView } from '@shared/liveReducer'
++import { lyricsOf } from '@shared/browserOutput'
++import { OutputView, Stage } from '../components/OutputView'
++import { useCameraPlacement } from '../components/CameraLayer'
++import { StreamLayoutView } from './StreamLayoutView'
+ import { Blend, Camera, Cast, Check, Clapperboard, LayoutTemplate, RotateCcw } from 'lucide-react'
+ import { CAMERA_LAYOUTS, isCameraScene, type CameraLayout, type CameraScene } from '@shared/camera'
+ import { StreamLayoutDialog } from './StreamLayout'
+@@ -67,7 +72,7 @@ export function StreamingWorkspace() {
+               </button>
+             ))}
+           </div>
+-          <div className="flex justify-center"><LayoutPreview scene={draft} size="big" /></div>
++          <DraftMonitor scene={draft} changed={changed} />
+           <SceneEditor title="On the stream" hint="Size, place and background of the camera and the slides on the stream." scene={draft} onChange={setDraft} preview={false} />
+           <div className="flex items-center gap-2">
+             <button className={primary} disabled={!changed} onClick={() => apply(draft)} data-streaming-apply><Check size={14} aria-hidden /> Apply to the stream</button>
+@@ -102,3 +107,38 @@ export function StreamingWorkspace() {
+     </section>
+   )
+ }
++
++/**
++ * Round 152: the layout being arranged drawn for real (the camera live, the slide on the audience screen now, the Equal background,
++ * the stream layout's box if one is on) before it is applied. The camera is opened here only while this shows and the Live monitor
++ * is allowed to show the camera (Settings › Camera); the diagram stays available.
++ */
++function DraftMonitor({ scene, changed }: { scene: CameraScene; changed: boolean }) {
++  const live = useOperator((s) => s.live)
++  const settings = useOperator((s) => s.settings)
++  const [real, setReal] = useState(true)
++  const { outputWidth: w, outputHeight: h } = settings
++  const view = computeView(live)
++  const camOk = settings.camera.preview !== false
++  const camera = useCameraPlacement({ ...settings.camera, screen: scene }, real && camOk, w, h, lyricsOf(view))
++  const program = (
++    <OutputView frame={view} camera={camera} w={w} h={h} fadeMs={0} mode={settings.transitionType} creditScale={settings.ccli.creditScale}
++      altStyle={settings.secondLanguage} still playMedia={false} motion={false} />
++  )
++  const layout = settings.streamLayout
++  return (
++    <div className="flex flex-col items-center gap-1.5" data-streaming-draft-monitor={real ? 'live' : 'diagram'}>
++      {real ? (
++        <div className={`w-full max-w-[560px] overflow-hidden rounded-sm border-2 ${changed ? 'border-warn/70' : 'border-ok/60'}`} aria-label="The layout being arranged, drawn live">
++          <Stage w={w} h={h}>
++            {layout?.enabled ? <StreamLayoutView layout={layout} w={w} h={h} church={settings.churchName ?? ''}>{program}</StreamLayoutView> : program}
++          </Stage>
++        </div>
++      ) : <LayoutPreview scene={scene} size="big" />}
++      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
++        <span>{real ? (changed ? 'Live picture of the preview: not on the stream yet.' : 'Live picture: what the stream shows.') : 'Diagram of the layout.'}{real && !camOk ? ' The camera is not drawn (Settings › Camera › Show the camera in the Live monitor is off).' : ''}</span>
++        <button className="rounded-md border border-line bg-raised px-2 py-0.5 text-[11px] text-ink hover:border-muted" onClick={() => setReal((v) => !v)} data-streaming-draft-toggle>{real ? 'Show the diagram' : 'Show the live picture'}</button>
++      </div>
++    </div>
++  )
++}
+diff --git a/src/renderer/src/operator/TwoCameraCheck.tsx b/src/renderer/src/operator/TwoCameraCheck.tsx
+new file mode 100644
+index 0000000..ae471d4
+--- /dev/null
++++ b/src/renderer/src/operator/TwoCameraCheck.tsx
+@@ -0,0 +1,130 @@
++import { useEffect, useRef, useState } from 'react'
++import { Gauge } from 'lucide-react'
++import type { CameraSettings, CameraSource } from '@shared/camera'
++import { twoCameraSummary, twoCameraVerdict, type TwoCameraCheck } from '@shared/twoCamera'
++import { openCamera } from '../lib/camera'
++import { btn, field } from './controlUi'
++import { useOperator } from './store'
++
++const ONE_MS = 6000
++const TWO_MS = 10000
++const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
++const avg = (a: number[]): number => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : 0)
++
++/** Pictures a second a <video> showed over `ms` (each new picture is counted as it is painted). */
++function countFps(v: HTMLVideoElement, ms: number): Promise<number> {
++  return new Promise((resolve) => {
++    let n = 0
++    let on = true
++    const started = performance.now()
++    const rv = (v as unknown as { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback
++    const rvfc = typeof rv === 'function' ? rv.bind(v) : null
++    if (rvfc) {
++      const tick = (): void => { if (!on) return; n++; rvfc(tick) }
++      rvfc(tick)
++    }
++    const q0 = v.getVideoPlaybackQuality?.().totalVideoFrames ?? 0
++    setTimeout(() => {
++      on = false
++      const secs = (performance.now() - started) / 1000
++      const frames = rvfc ? n : (v.getVideoPlaybackQuality?.().totalVideoFrames ?? 0) - q0
++      resolve(Math.round((frames / secs) * 10) / 10)
++    }, ms)
++  })
++}
++
++/** LeurCast's and the computer's processor use while `during` runs, sampled every 1.5 s (the first sample only starts the count). */
++async function cpuWhile<T>(during: Promise<T>): Promise<{ app: number; sys: number; value: T }> {
++  const apps: number[] = [], syss: number[] = []
++  let done = false
++  void window.api.perf.sample().catch(() => null)
++  const loop = (async () => {
++    while (!done) {
++      await sleep(1500)
++      if (done) break
++      const s = await window.api.perf.sample().catch(() => null)
++      if (s) { apps.push(s.appCpu); syss.push(s.systemCpu) }
++    }
++  })()
++  const value = await during
++  done = true
++  await loop
++  return { app: avg(apps), sys: avg(syss), value }
++}
++
++/**
++ * Round 152: Settings › Camera › Two cameras at once. Opens the first named camera alone, then both, and measures the pictures each
++ * delivers and the processor use. "Equal" offers a second camera only once this has run here and did not fail.
++ */
++export function TwoCameraCheckBox({ cam }: { cam: CameraSettings }) {
++  const sources = cam.sources ?? []
++  const last = useOperator((s) => s.settings.twoCameraCheck)
++  const save = useOperator((s) => s.saveSetting)
++  const [a, setA] = useState(sources[0]?.id ?? '')
++  const [b, setB] = useState(sources[1]?.id ?? '')
++  const [phase, setPhase] = useState<'idle' | 'one' | 'two' | 'error'>('idle')
++  const [err, setErr] = useState('')
++  const v1 = useRef<HTMLVideoElement>(null)
++  const v2 = useRef<HTMLVideoElement>(null)
++  const streams = useRef<MediaStream[]>([])
++  const stopAll = (): void => { streams.current.forEach((s) => s.getTracks().forEach((t) => t.stop())); streams.current = [] }
++  useEffect(() => stopAll, [])
++  if (sources.length < 2) return null
++  const srcA = sources.find((s) => s.id === a), srcB = sources.find((s) => s.id === b)
++  const same = !!srcA && !!srcB && (srcA.id === srcB.id || (srcA.deviceLabel !== '' && srcA.deviceLabel === srcB.deviceLabel) || (srcA.deviceId !== '' && srcA.deviceId === srcB.deviceId))
++  const open = async (s: CameraSource, v: HTMLVideoElement): Promise<void> => {
++    const st = await openCamera({ deviceId: s.deviceId, deviceLabel: s.deviceLabel, width: cam.width, height: cam.height, fps: cam.fps })
++    streams.current.push(st)
++    v.srcObject = st
++    await v.play().catch(() => {})
++  }
++  const run = async (): Promise<void> => {
++    if (!srcA || !srcB || same || !v1.current || !v2.current) return
++    setErr('')
++    try {
++      setPhase('one')
++      await open(srcA, v1.current)
++      await sleep(1000) // let the camera settle
++      const one = await cpuWhile(countFps(v1.current, ONE_MS))
++      setPhase('two')
++      await open(srcB, v2.current)
++      await sleep(1000)
++      const two = await cpuWhile(Promise.all([countFps(v1.current, TWO_MS), countFps(v2.current, TWO_MS)]))
++      const m = { asked: cam.fps, fps1: two.value[0], fps2: two.value[1], sysTwo: Math.round(two.sys), fpsOne: one.value }
++      const result: TwoCameraCheck = {
++        at: Date.now(), cameras: [srcA.name, srcB.name], asked: cam.fps, fpsOne: one.value, fps1: m.fps1, fps2: m.fps2,
++        cpuOne: Math.round(one.app), cpuTwo: Math.round(two.app), sysTwo: m.sysTwo, verdict: twoCameraVerdict(m)
++      }
++      await save('twoCameraCheck', result)
++      setPhase('idle')
++    } catch (e) {
++      setErr(e instanceof Error ? e.message : String(e)); setPhase('error')
++    } finally {
++      stopAll()
++      if (v1.current) v1.current.srcObject = null
++      if (v2.current) v2.current.srcObject = null
++    }
++  }
++  const busy = phase === 'one' || phase === 'two'
++  const tone = last?.verdict === 'ok' ? 'text-ok' : last?.verdict === 'warn' ? 'text-warn' : 'text-live'
++  return (
++    <section className="flex flex-col gap-2 rounded-sm border border-line p-3" aria-label="Two cameras at once" data-two-camera-check>
++      <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted"><Gauge size={13} aria-hidden /> Two cameras at once</h3>
++      <p className="text-xs text-muted">Before the stream or the projector shows two cameras side by side (camera layout Equal), check that this computer keeps both smooth. It opens the first camera alone for {ONE_MS / 1000} s, then both for {TWO_MS / 1000} s, and measures the pictures each one sends and the processor use. Run it on the church computer, with the cameras you will use, ideally with the stream running.</p>
++      <div className="flex flex-wrap items-center gap-2 text-xs">
++        <select className={field} aria-label="First camera" value={a} disabled={busy} onChange={(e) => setA(e.target.value)}>{sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
++        <span className="text-muted">and</span>
++        <select className={field} aria-label="Second camera" value={b} disabled={busy} onChange={(e) => setB(e.target.value)}>{sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
++        <button className={btn} disabled={busy || same || !srcA || !srcB} onClick={() => void run()} data-two-camera-run>{busy ? (phase === 'one' ? 'Measuring one camera…' : 'Measuring both cameras…') : 'Run the check'}</button>
++      </div>
++      {same && <p className="text-xs text-warn">Pick two different cameras.</p>}
++      <div className={`grid grid-cols-2 gap-2 ${busy ? '' : 'hidden'}`}>
++        <video ref={v1} muted playsInline className="aspect-video w-full rounded-sm bg-black object-cover" aria-label="First camera" />
++        <video ref={v2} muted playsInline className="aspect-video w-full rounded-sm bg-black object-cover" aria-label="Second camera" />
++      </div>
++      {phase === 'error' && <p role="alert" className="text-xs text-warn">The check stopped: {err}</p>}
++      {last && <p className={`text-xs ${tone}`} data-two-camera-result={last.verdict}>{twoCameraSummary(last)}</p>}
++      {!last && <p className="text-xs text-muted">Not checked on this computer yet: Equal shows the slides and one camera until it is.</p>}
++    </section>
++  )
++}
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 7e6ada5..1606e79 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Round 152: saved layouts in macros, two cameras in Equal, a live picture of the draft',
++    items: [
++      'Macros: new steps “Saved camera layout” (stream, projector or both) and “Stream transition (saved)”.',
++      'Equal with two cameras: the other picture can be a second named camera. You can choose it after “Two cameras at once” (Settings › Camera) has measured this computer. Until the second camera plays, the slides stay in its place.',
++      'Streaming layout draws the layout you are arranging live, with the camera and the slide on screen now. “Show the diagram” switches back to the diagram.'
++    ]
++  },
+   {
+     title: 'Saved transitions and saved camera layouts',
+     items: [
+diff --git a/src/shared/browserOutput.ts b/src/shared/browserOutput.ts
+index bacbd58..ac371cc 100644
+--- a/src/shared/browserOutput.ts
++++ b/src/shared/browserOutput.ts
+@@ -3,7 +3,7 @@ import type { StreamTransition } from './streamTransition'
+ import type { BrowserMusic } from './streamMix'
+ import type { FontFile } from './fonts'
+ import { chromaUniforms } from './chromaKey'
+-import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings } from './camera'
++import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings, secondCameraOf } from './camera'
+ import type { StreamBackground } from './streamLayout'
+ import { computeView } from './liveReducer'
+ import type { AudienceLayout } from './audienceLayout'
+@@ -25,7 +25,9 @@ export interface BrowserMedia { assetId: number; playing: boolean; loop: boolean
+ /** The live camera as the stream and the web pages should draw it. Absent when the stream's scene is "slides only". */
+ export interface BrowserCamera { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean; rects: CameraRects; chroma?: ReturnType<typeof chromaUniforms> | null
+   /** Round 150: the background around the two pictures of the "equal" layout (with its motion design, as the stream layout's). */
+-  bg?: StreamBackground & { design?: StreamDesign } }
++  bg?: StreamBackground & { design?: StreamDesign }
++  /** Round 152: a second camera in the slides' picture ("equal" with two cameras); the page shows it only once it plays. */
++  second?: { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean; rect: { x: number; y: number; w: number; h: number } } }
+ 
+ export interface BrowserOutput {
+   revision: number
+@@ -102,7 +104,9 @@ export function browserCameraOf(c: CameraSettings | null | undefined, width: num
+     const md = b.kind === 'motion' && b.motion ? streamDesignFor(b.motion, motionDesigns) : null
+     bg = { ...b, ...(md ? { design: md } : {}) }
+   }
+-  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: c.mirror, rects, chroma: keyed && c.chroma ? chromaUniforms(c.chroma) : null, ...(bg ? { bg } : {}) }
++  const two = rects.secondCamera ? secondCameraOf(c, c.stream) : null
++  const second = two && rects.secondCamera ? { deviceId: two.deviceId, deviceLabel: two.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: two.mirror, rect: rects.secondCamera } : null
++  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: c.mirror, rects, chroma: keyed && c.chroma ? chromaUniforms(c.chroma) : null, ...(bg ? { bg } : {}), ...(second ? { second } : {}) }
+ }
+ 
+ /**
+diff --git a/src/shared/camera.ts b/src/shared/camera.ts
+index 9f0428f..ce6f274 100644
+--- a/src/shared/camera.ts
++++ b/src/shared/camera.ts
+@@ -22,6 +22,12 @@ export interface CameraScene {
+   fill?: number // the width both pictures take together with the gap, percent of the screen width (50–100)
+   pos?: number // up and down: 0 at the top, 50 in the middle, 100 at the bottom
+   bg?: StreamBackground // what shows around the two pictures
++  /**
++   * Round 152 ("equal" with two cameras): a named camera (Settings › Camera, id c1…c9) shown in the slides' picture, so the two
++   * pictures are two cameras. Used only while that camera is another device than the one in use and has opened; until then, or if it
++   * fails, the slides stay in that picture (never an empty box). Missing: the slides, as in Round 150.
++   */
++  second?: string
+ }
+ export const EQUAL_DEFAULTS = { gap: 3, fill: 94, pos: 50 } as const
+ export const EQUAL_LIMITS = { gap: [0, 10], fill: [50, 100], pos: [0, 100] } as const
+@@ -88,7 +94,8 @@ export function isCameraScene(x: unknown): x is CameraScene {
+   return isCameraLayout(s.layout) && ['tl', 'tr', 'bl', 'br'].includes(s.corner as string) && int(s.size, 15, 60) &&
+     (s.side === 'left' || s.side === 'right') && int(s.ratio, 25, 75) &&
+     (s.gap === undefined || int(s.gap, EQUAL_LIMITS.gap[0], EQUAL_LIMITS.gap[1])) && (s.fill === undefined || int(s.fill, EQUAL_LIMITS.fill[0], EQUAL_LIMITS.fill[1])) &&
+-    (s.pos === undefined || int(s.pos, EQUAL_LIMITS.pos[0], EQUAL_LIMITS.pos[1])) && (s.bg === undefined || isStreamBackground(s.bg))
++    (s.pos === undefined || int(s.pos, EQUAL_LIMITS.pos[0], EQUAL_LIMITS.pos[1])) && (s.bg === undefined || isStreamBackground(s.bg)) &&
++    (s.second === undefined || isCameraSourceId(s.second))
+ }
+ 
+ export function isCameraSettings(x: unknown): x is CameraSettings {
+@@ -181,6 +188,7 @@ export interface CameraRects {
+   rounded: boolean
+   slidesOnTop?: boolean // the slides are the small picture, drawn over the camera ("slides")
+   backdrop?: boolean // Round 150: the scene's own background shows around the pictures ("equal")
++  secondCamera?: Rect // Round 152: where a second camera goes ("equal" with `second`): the slides' picture
+ }
+ 
+ const FULL: Rect = { x: 0, y: 0, w: 100, h: 100 }
+@@ -219,7 +227,10 @@ export function cameraRects(scene: CameraScene, outputAspect: number, keyed = fa
+       const slides: Rect = scene.side === 'left' ? { x: r, y: 0, w: 100 - r, h: 100 } : { x: 0, y: 0, w: 100 - r, h: 100 }
+       return { camera: cam, slides, slidesVisible: true, lowerThird: false, fit: 'cover', rounded: false }
+     }
+-    case 'equal': return { ...equalRects(scene, aspect), slidesVisible: true, lowerThird: false, fit: 'cover', rounded: true, backdrop: true }
++    case 'equal': {
++      const r = equalRects(scene, aspect)
++      return { ...r, slidesVisible: true, lowerThird: false, fit: 'cover', rounded: true, backdrop: true, ...(scene.second ? { secondCamera: { ...r.slides } } : {}) }
++    }
+   }
+ }
+ 
+@@ -325,3 +336,16 @@ export function cameraBusyNotice(logLine: string): string | null {
+     'or set Camera on the stream to Slides so LeurCast leaves the camera to OBS.'
+ }
+ 
++
++/**
++ * Round 152: the named camera a scene shows as its second picture ("equal" with `second`), or null: none chosen, not in the list any
++ * more, or the same device as the camera in use (one device cannot be shown twice as two cameras).
++ */
++export function secondCameraOf(c: CameraSettings, scene: CameraScene): CameraSource | null {
++  if (scene.layout !== 'equal' || !scene.second) return null
++  const s = (c.sources ?? []).find((x) => x.id === scene.second)
++  if (!s) return null
++  const sameId = s.deviceId !== '' && s.deviceId === c.deviceId
++  const sameLabel = s.deviceLabel !== '' && s.deviceLabel === c.deviceLabel
++  return sameId || sameLabel ? null : s
++}
+diff --git a/src/shared/macros.ts b/src/shared/macros.ts
+index bbabbbd..5e1a56a 100644
+--- a/src/shared/macros.ts
++++ b/src/shared/macros.ts
+@@ -3,6 +3,9 @@ import { isCameraLayout, isCameraSourceId, isCameraTarget, layoutLabel, type Cam
+ import { isVmixAction, VMIX_ACTIONS, type VmixAction } from './vmix'
+ import { OBS_ACTIONS, parseObsCommand, type ObsAction } from './obs'
+ import type { MessageDef, OverlayCommand, PropDef, TransitionType } from './types'
++import type { CameraScene } from './camera'
++import type { StreamTransition } from './streamTransition'
++import type { CameraPreset, TransitionPreset } from './presets'
+ 
+ export type Toggle = 'on' | 'off' | 'toggle'
+ export type AudioOp = 'resume' | 'pause' | 'stop' | 'fadeOut' | 'next' | 'previous' | 'playPlaylist'
+@@ -21,6 +24,10 @@ export type MacroAction =
+   | { type: 'camera'; target: CameraTarget; layout: CameraLayout }
+   | { type: 'cameraSource'; sourceId: string }
+   | { type: 'cameraPosition'; slot: number }
++  /** Round 152: a saved camera layout (setting cameraPresets) on the stream, the projector or both. */
++  | { type: 'cameraPreset'; presetId: string; target: CameraTarget }
++  /** Round 152: a saved transition (setting transitionPresets) as the stream's transition. */
++  | { type: 'streamTransition'; presetId: string }
+   | { type: 'stage'; layoutId: string }
+   | { type: 'transition'; transition: TransitionType; ms: number | null }
+   | { type: 'delay'; ms: number }
+@@ -76,6 +83,8 @@ export function isMacroAction(x: unknown): x is MacroAction {
+     case 'cameraSource': return isCameraSourceId(a.sourceId)
+     case 'cameraPosition': return typeof a.slot === 'number' && Number.isInteger(a.slot) && a.slot >= 0 && a.slot <= 127
+     case 'stage': return str(a.layoutId, 80)
++    case 'cameraPreset': return str(a.presetId, 40) && isCameraTarget(a.target)
++    case 'streamTransition': return str(a.presetId, 40)
+     case 'transition': return isTransitionType(a.transition) && (a.ms === null || (typeof a.ms === 'number' && Number.isInteger(a.ms) && a.ms >= 0 && a.ms <= 5000))
+     case 'delay': return typeof a.ms === 'number' && Number.isInteger(a.ms) && a.ms >= 0 && a.ms <= MAX_DELAY_MS
+     case 'dmx': return typeof a.sceneId === 'string' && /^[a-z0-9_-]{1,40}$/.test(a.sceneId) && typeof a.fadeMs === 'number' && Number.isInteger(a.fadeMs) && a.fadeMs >= 0 && a.fadeMs <= 30_000
+@@ -135,6 +144,8 @@ export type Effect =
+   | { kind: 'camera'; target: CameraTarget; layout: CameraLayout }
+   | { kind: 'cameraSource'; sourceId: string }
+   | { kind: 'cameraPosition'; slot: number }
++  | { kind: 'cameraScene'; target: CameraTarget; scene: CameraScene }
++  | { kind: 'streamTransition'; transition: StreamTransition }
+   | { kind: 'dmx'; sceneId: string; fadeMs: number }
+   | { kind: 'vmix'; action: VmixAction }
+   | { kind: 'obs'; action: ObsAction; scene?: string }
+@@ -150,6 +161,8 @@ export interface PlanContext {
+   cameraSourceIds?: ReadonlySet<string> // the named cameras; a step for one that was removed is skipped with a warning
+   cameraPositions?: ReadonlySet<number> // saved PTZ positions (preset slots)
+   dmxSceneIds?: ReadonlySet<string> // round 56: saved lighting scenes
++  cameraPresets?: readonly CameraPreset[] // round 152: saved camera layouts (the macro uses the layout saved when it runs)
++  transitionPresets?: readonly TransitionPreset[] // round 152: saved transitions
+ }
+ export interface RunResult { warnings: string[]; steps: number; totalMs: number }
+ export interface Plan { steps: PlannedStep[]; warnings: string[]; totalMs: number }
+@@ -213,6 +226,18 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
+         if (ctx.cameraPositions && !ctx.cameraPositions.has(a.slot)) { skip('A camera position'); break }
+         push({ kind: 'cameraPosition', slot: a.slot })
+         break
++      case 'cameraPreset': {
++        const p = ctx.cameraPresets?.find((x) => x.id === a.presetId)
++        if (!p) { skip('A saved camera layout'); break }
++        push({ kind: 'cameraScene', target: a.target, scene: p.scene })
++        break
++      }
++      case 'streamTransition': {
++        const p = ctx.transitionPresets?.find((x) => x.id === a.presetId)
++        if (!p) { skip('A saved transition'); break }
++        push({ kind: 'streamTransition', transition: p.transition })
++        break
++      }
+       case 'stage':
+         if (!ctx.stageLayoutIds.has(a.layoutId)) { skip('A stage layout'); break }
+         push({ kind: 'setting', key: 'stageLayoutId', value: a.layoutId })
+@@ -232,7 +257,7 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
+   return { steps, warnings, totalMs: at }
+ }
+ 
+-export const describeAction = (a: MacroAction, names: { timers?: Record<string, string>; messages?: Record<string, string>; props?: Record<string, string>; looks?: Record<string, string>; playlists?: Record<string, string>; layouts?: Record<string, string>; cameras?: Record<string, string>; positions?: Record<string, string>; scenes?: Record<string, string> } = {}): string => {
++export const describeAction = (a: MacroAction, names: { timers?: Record<string, string>; messages?: Record<string, string>; props?: Record<string, string>; looks?: Record<string, string>; playlists?: Record<string, string>; layouts?: Record<string, string>; cameras?: Record<string, string>; positions?: Record<string, string>; scenes?: Record<string, string>; cameraPresets?: Record<string, string>; transitionPresets?: Record<string, string> } = {}): string => {
+   const n = (map: Record<string, string> | undefined, id: string): string => map?.[id] ?? 'missing item'
+   switch (a.type) {
+     case 'black': return a.state === 'toggle' ? 'Toggle black' : `Black ${a.state}`
+@@ -250,6 +275,8 @@ export const describeAction = (a: MacroAction, names: { timers?: Record<string,
+     case 'cameraSource': return `Switch to camera “${n(names.cameras, a.sourceId)}”`
+     case 'cameraPosition': return `Camera position “${n(names.positions, String(a.slot))}”`
+     case 'stage': return `Stage layout “${n(names.layouts, a.layoutId)}”`
++    case 'cameraPreset': return `Saved camera layout “${n(names.cameraPresets, a.presetId)}”${a.target === 'both' ? ' (stream and projector)' : a.target === 'stream' ? ' (stream)' : ' (projector)'}`
++    case 'streamTransition': return `Stream transition “${n(names.transitionPresets, a.presetId)}”`
+     case 'transition': return `Transition: ${a.transition}${a.ms === null ? '' : ` (${a.ms} ms)`}`
+     case 'delay': return `Wait ${(a.ms / 1000).toFixed(a.ms % 1000 === 0 ? 0 : 1)} s`
+     case 'vmix': return `vMix: ${VMIX_ACTIONS.find((x) => x.id === a.action)?.label ?? a.action}`
+diff --git a/src/shared/twoCamera.ts b/src/shared/twoCamera.ts
+new file mode 100644
+index 0000000..50d8f44
+--- /dev/null
++++ b/src/shared/twoCamera.ts
+@@ -0,0 +1,52 @@
++/**
++ * Round 152 (user: "Equal with two cameras: only after measuring CPU on the church PC, since it means running two cameras at
++ * once"). The two-camera check (Settings › Camera) opens one named camera, then two at once, on this computer, and measures how
++ * many pictures a second each camera really delivers and how busy the processor is. "Equal" can show a second camera only after
++ * the check has run here and did not fail; the result is kept, with the date, so it can be read again and run again.
++ */
++export type TwoCameraVerdict = 'ok' | 'warn' | 'bad'
++export interface TwoCameraCheck {
++  at: number // when it ran (ms since 1970)
++  cameras: string[] // the two camera names
++  asked: number // the frame rate asked (Settings › Camera)
++  fpsOne: number // pictures a second from the first camera alone
++  fps1: number // with both open: the first camera
++  fps2: number // with both open: the second camera
++  cpuOne: number // LeurCast's processor use (% of the whole computer) with one camera
++  cpuTwo: number // the same with both cameras
++  sysTwo: number // the whole computer's processor use with both cameras
++  verdict: TwoCameraVerdict
++}
++
++/**
++ * Smooth: with both open, each camera keeps at least 85% of its full rate and the computer stays under 75% busy. Usable with care: at
++ * least 60% and under 90%. Otherwise not recommended on this computer (the stream itself also needs the processor). The full rate is
++ * the rate asked, or what the first camera delivers alone if that is lower (a camera that only does 25 a second is not slowed down
++ * by the second one).
++ */
++export function twoCameraVerdict(m: { asked: number; fps1: number; fps2: number; sysTwo: number; fpsOne?: number }): TwoCameraVerdict {
++  const asked = m.asked > 0 ? m.asked : 30
++  const full = m.fpsOne && m.fpsOne > 0 ? Math.min(asked, m.fpsOne) : asked
++  const low = Math.min(m.fps1, m.fps2) / full
++  if (low >= 0.85 && m.sysTwo < 75) return 'ok'
++  if (low >= 0.6 && m.sysTwo < 90) return 'warn'
++  return 'bad'
++}
++
++const num = (v: unknown, lo: number, hi: number): boolean => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
++export function isTwoCameraCheck(x: unknown): x is TwoCameraCheck {
++  if (typeof x !== 'object' || x === null) return false
++  const c = x as Record<string, unknown>
++  return num(c.at, 0, 1e15) && Array.isArray(c.cameras) && c.cameras.length === 2 && c.cameras.every((n) => typeof n === 'string' && n.length <= 40) &&
++    num(c.asked, 1, 120) && num(c.fpsOne, 0, 240) && num(c.fps1, 0, 240) && num(c.fps2, 0, 240) && num(c.cpuOne, 0, 100) && num(c.cpuTwo, 0, 100) && num(c.sysTwo, 0, 100) &&
++    (c.verdict === 'ok' || c.verdict === 'warn' || c.verdict === 'bad')
++}
++
++/** Whether "equal" may offer a second camera on this computer. */
++export const twoCamerasAllowed = (c: TwoCameraCheck | null | undefined): boolean => !!c && c.verdict !== 'bad'
++
++export function twoCameraSummary(c: TwoCameraCheck): string {
++  const when = new Date(c.at).toLocaleDateString()
++  const head = c.verdict === 'ok' ? 'Smooth on this computer' : c.verdict === 'warn' ? 'Usable with care on this computer' : 'Not recommended on this computer'
++  return `${head} (checked ${when} with ${c.cameras.join(' and ')}): one camera ${c.fpsOne}/s; both open ${c.fps1}/s and ${c.fps2}/s of ${c.asked} asked; LeurCast used ${c.cpuOne}% of the processor with one camera and ${c.cpuTwo}% with two; the computer was ${c.sysTwo}% busy.`
++}
+diff --git a/src/shared/types.ts b/src/shared/types.ts
+index 3e06dce..8be92df 100644
+--- a/src/shared/types.ts
++++ b/src/shared/types.ts
+@@ -206,6 +206,8 @@ export interface Settings {
+   transitionPresets: import('./presets').TransitionPreset[]
+   /** Round 151: named camera layouts (the whole layout: kind, size, place, background), for the stream or the projector. */
+   cameraPresets: import('./presets').CameraPreset[]
++  /** Round 152: the last two-camera check on this computer (shared/twoCamera.ts), or null: never run. */
++  twoCameraCheck: import('./twoCamera').TwoCameraCheck | null
+   bible: BibleSettings
+   videoAutoplay: boolean // a file picked in the Media library starts at once (Go Live on a video item always starts it, Round 81)
+   advanceAfterMedia: boolean // move to the next slide when a video or audio file finishes
+diff --git a/src/shared/validate.ts b/src/shared/validate.ts
+index 036a6fd..9ce5cd6 100644
+--- a/src/shared/validate.ts
++++ b/src/shared/validate.ts
+@@ -27,6 +27,7 @@ import { isMotionDesign } from './motionDesigns'
+ import { isStreamScenes } from './streamScenes'
+ import { DEFAULT_STREAM_LAYOUT, isSavedStreamLayouts, isStreamLayout } from './streamLayout'
+ import { DEFAULT_STREAM_TRANSITION, isStreamTransition } from './streamTransition'
++import { isTwoCameraCheck } from './twoCamera'
+ import { DEFAULT_TRANSITION_PRESETS, isCameraPresets, isTransitionPresets } from './presets'
+ import { isTextMotion } from './textMotion'
+ import { DEFAULT_REMOTE_DESIGN, isRemoteDesign } from './remoteDesign'
+@@ -210,6 +211,7 @@ export const DEFAULT_SETTINGS: Settings = {
+   streamTransition: DEFAULT_STREAM_TRANSITION,
+   transitionPresets: DEFAULT_TRANSITION_PRESETS,
+   cameraPresets: [],
++  twoCameraCheck: null,
+   bible: DEFAULT_BIBLE_SETTINGS,
+   videoAutoplay: true,
+   advanceAfterMedia: false,
+@@ -336,6 +338,7 @@ export function validateSetting(key: string, value: unknown): Validation {
+     case 'streamTransition': return isStreamTransition(value) ? { ok: true } : bad('Invalid stream transition.')
+     case 'transitionPresets': return isTransitionPresets(value) ? { ok: true } : bad('Invalid transition presets.')
+     case 'cameraPresets': return isCameraPresets(value) ? { ok: true } : bad('Invalid camera layout presets.')
++    case 'twoCameraCheck': return value === null || isTwoCameraCheck(value) ? { ok: true } : bad('Invalid two-camera check.')
+     case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
+     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')
+     case 'output2': return isOutput2Settings(value) ? { ok: true } : bad('Invalid second screen settings.')
+diff --git a/tests/round123.test.ts b/tests/round123.test.ts
+index f38193a..3ea80ab 100644
+--- a/tests/round123.test.ts
++++ b/tests/round123.test.ts
+@@ -92,7 +92,7 @@ describe('round 123: the stream page', () => {
+   it('finds the camera by its name when the saved id does not fit, and keeps the camera above the video', () => {
+     const page = outputPage('N')
+     expect(page).toContain('function camFind(')
+-    expect(page).toContain('<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div>')
++    expect(page).toContain('<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div><div id="cam2"></div></div>') // Round 152: the second camera after the first
+     expect(page).toContain('[slidesEl,fgEl,camEl]')
+   })
+ })
+diff --git a/tests/round150.test.ts b/tests/round150.test.ts
+index 43d8d09..9ef72d9 100644
+--- a/tests/round150.test.ts
++++ b/tests/round150.test.ts
+@@ -174,7 +174,8 @@ describe('Round 150: the Streaming layout workspace', () => {
+   it('changes only the stream: the camera layout it applies is camera.stream, never the projector', () => {
+     const w = src('src/renderer/src/operator/StreamingWorkspace.tsx')
+     expect(w).toContain("save('camera', { ...cam, stream: s })")
+-    expect(w).not.toMatch(/screen:/)
++    // Round 152: the draft monitor draws the draft with the audience-screen drawing code (screen: scene), only on the operator's screen
++    expect(w.replace('{ ...settings.camera, screen: scene }', '')).not.toMatch(/screen:/)
+     expect(w).not.toMatch(/audienceLayout|stageLayouts|'stage'/)
+   })
+   it('a layout is previewed first and only goes on the stream with Apply', () => {
+diff --git a/tests/round152.test.ts b/tests/round152.test.ts
+new file mode 100644
+index 0000000..2b9d253
+--- /dev/null
++++ b/tests/round152.test.ts
+@@ -0,0 +1,139 @@
++import { describe, expect, it } from 'vitest'
++import { readFileSync } from 'node:fs'
++import { describeAction, isMacroAction, planMacro, type PlanContext } from '../src/shared/macros'
++import { MacroRunner, type MacroDeps } from '../src/main/macroRunner'
++import { DEFAULT_SETTINGS, validateSetting } from '../src/shared/validate'
++import { initialLive } from '../src/shared/liveReducer'
++import { DEFAULT_CAMERA, cameraRects, isCameraScene, secondCameraOf, type CameraScene, type CameraSettings } from '../src/shared/camera'
++import { DEFAULT_TRANSITION_PRESETS, type CameraPreset } from '../src/shared/presets'
++import { browserCameraOf } from '../src/shared/browserOutput'
++import { sameCameraPlace } from '../src/main/webMirror'
++import { outputPage } from '../src/main/web/pages'
++import { isTwoCameraCheck, twoCameraVerdict, twoCamerasAllowed, type TwoCameraCheck } from '../src/shared/twoCamera'
++
++const src = (p: string): string => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8')
++const equal: CameraScene = { ...DEFAULT_CAMERA.stream, layout: 'equal' }
++const presets: CameraPreset[] = [{ id: 'cp-a', name: 'Equal', scene: equal }]
++const two: CameraSettings = {
++  ...DEFAULT_CAMERA, deviceId: 'dev-a', deviceLabel: 'Pulpit cam',
++  sources: [{ id: 'c1', name: 'Pulpit', deviceId: 'dev-a', deviceLabel: 'Pulpit cam', mirror: false }, { id: 'c2', name: 'Wide', deviceId: 'dev-b', deviceLabel: 'Wide cam', mirror: true }],
++  stream: { ...equal, second: 'c2' }
++}
++
++describe('Round 152: saved layouts and transitions in macros', () => {
++  const ctx: PlanContext = { looks: [], messages: [], props: [], timerIds: new Set(), stageLayoutIds: new Set(), audioPlaylistIds: new Set(), cameraPresets: presets, transitionPresets: DEFAULT_TRANSITION_PRESETS }
++  it('validates the new steps', () => {
++    expect(isMacroAction({ type: 'cameraPreset', presetId: 'cp-a', target: 'both' })).toBe(true)
++    expect(isMacroAction({ type: 'cameraPreset', presetId: 'cp-a', target: 'moon' })).toBe(false)
++    expect(isMacroAction({ type: 'streamTransition', presetId: 'tp-soft' })).toBe(true)
++    expect(isMacroAction({ type: 'streamTransition', presetId: '' })).toBe(false)
++  })
++  it('plans the saved layout and transition as they are when the macro runs, and warns about removed ones', () => {
++    const plan = planMacro({ id: 'm', name: 'm', color: '#336699', actions: [
++      { type: 'cameraPreset', presetId: 'cp-a', target: 'stream' }, { type: 'streamTransition', presetId: 'tp-glide' },
++      { type: 'cameraPreset', presetId: 'gone', target: 'stream' }, { type: 'streamTransition', presetId: 'gone' }
++    ] }, ctx)
++    expect(plan.steps.map((s) => s.effect)).toEqual([{ kind: 'cameraScene', target: 'stream', scene: equal }, { kind: 'streamTransition', transition: { type: 'move', ms: 750 } }])
++    expect(plan.warnings.join(' ')).toContain('saved camera layout')
++    expect(plan.warnings.join(' ')).toContain('saved transition')
++  })
++  it('describes the steps by name', () => {
++    expect(describeAction({ type: 'cameraPreset', presetId: 'cp-a', target: 'both' }, { cameraPresets: { 'cp-a': 'Equal' } })).toBe('Saved camera layout “Equal” (stream and projector)')
++    expect(describeAction({ type: 'streamTransition', presetId: 'tp-soft' }, { transitionPresets: { 'tp-soft': 'Soft' } })).toBe('Stream transition “Soft”')
++  })
++  it('the runner asks the app to apply them', () => {
++    const calls: unknown[] = []
++    const settings = { ...DEFAULT_SETTINGS, cameraPresets: presets, macros: [{ id: 'go', name: 'Go', color: '#336699', actions: [{ type: 'cameraPreset' as const, presetId: 'cp-a', target: 'screen' as const }, { type: 'streamTransition' as const, presetId: 'tp-quick' }] }] }
++    const d: MacroDeps = {
++      settings: { get: (k) => settings[k] }, setSetting: () => {}, live: { get: () => initialLive, dispatch: () => {} }, overlay: { dispatch: () => {} },
++      audio: () => {}, stream: () => {}, record: () => {}, setCameraLayout: () => {},
++      setCameraScene: (t, sc) => calls.push([t, sc.layout]), setStreamTransition: (t) => calls.push(t),
++      schedule: (fn) => { fn(); return 0 as never }, cancel: () => {}, onError: (m) => calls.push(`error ${m}`)
++    }
++    new MacroRunner(d).run('go')
++    expect(calls).toEqual([['screen', 'equal'], { type: 'crossfade', ms: 300 }])
++  })
++  it('the macro editor offers them; main wires them', () => {
++    const cv = src('renderer/src/operator/ControlViews.tsx')
++    expect(cv).toContain("['cameraPreset', 'Saved camera layout']")
++    expect(cv).toContain("['streamTransition', 'Stream transition (saved)']")
++    const main = src('main/index.ts')
++    expect(main).toContain("setCameraScene: (target, scene) => { settings.set('camera', withCameraScene(settings.get('camera'), target, scene)) }")
++    expect(main).toContain("setStreamTransition: (t) => { settings.set('streamTransition', t) }")
++  })
++})
++
++describe('Round 152: Equal with two cameras', () => {
++  it('stores the second camera as a named camera id', () => {
++    expect(isCameraScene({ ...equal, second: 'c2' })).toBe(true)
++    expect(isCameraScene({ ...equal, second: 'webcam' })).toBe(false)
++    expect(validateSetting('camera', two)).toEqual({ ok: true })
++  })
++  it('puts the second camera in the slides picture', () => {
++    const r = cameraRects(two.stream, 16 / 9)
++    expect(r.secondCamera).toEqual(r.slides)
++    expect(cameraRects(equal, 16 / 9).secondCamera).toBeUndefined()
++    expect(cameraRects({ ...DEFAULT_CAMERA.stream, layout: 'pip', second: 'c2' }, 16 / 9).secondCamera).toBeUndefined()
++  })
++  it('never uses the camera in use, a removed camera, or another layout', () => {
++    expect(secondCameraOf(two, two.stream)?.name).toBe('Wide')
++    expect(secondCameraOf(two, { ...two.stream, second: 'c1' })).toBeNull()
++    expect(secondCameraOf(two, { ...two.stream, second: 'c3' })).toBeNull()
++    expect(secondCameraOf(two, { ...two.stream, layout: 'split' })).toBeNull()
++    expect(secondCameraOf({ ...two, deviceId: 'other', deviceLabel: 'Wide cam' }, two.stream)).toBeNull() // same camera by name
++  })
++  it('sends it to the stream page and the page shows it only once it plays', () => {
++    const c = browserCameraOf(two, 1920, 1080)
++    expect(c?.second).toMatchObject({ deviceId: 'dev-b', deviceLabel: 'Wide cam', mirror: true, rect: cameraRects(two.stream, 16 / 9).slides })
++    expect(browserCameraOf({ ...two, stream: equal }, 1920, 1080)?.second).toBeUndefined()
++    const page = outputPage('stream')
++    expect(page).toContain('<div id="cam"></div><div id="cam2"></div>')
++    expect(page).toContain("var two=!!(c2&&cam2State==='ok');")
++    expect(page).toContain("((!r||r.slidesVisible)&&!two?'visible':'hidden')")
++    expect(page).toContain("c.second&&cam2State==='ok'?'2:'")
++    const scripts = [...page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1])
++    for (const x of scripts) expect(() => new Function(x)).not.toThrow()
++  })
++  it('the projector and the web mirror know it', () => {
++    const cl = src('renderer/src/components/CameraLayer.tsx')
++    expect(cl).toContain('const src2 = secondCameraOf(cam, cam.screen)')
++    expect(cl).toContain('slidesVisible: rects.slidesVisible && !two')
++    expect(sameCameraPlace({ ...two, screen: two.stream })).toBe(true)
++    expect(sameCameraPlace({ ...two, screen: equal })).toBe(false)
++  })
++})
++
++describe('Round 152: the two-camera check', () => {
++  const base: TwoCameraCheck = { at: 1, cameras: ['Pulpit', 'Wide'], asked: 30, fpsOne: 30, fps1: 29.5, fps2: 29.8, cpuOne: 8, cpuTwo: 14, sysTwo: 40, verdict: 'ok' }
++  it('judges from the frame rates and the processor', () => {
++    expect(twoCameraVerdict({ asked: 30, fps1: 29, fps2: 28, sysTwo: 50 })).toBe('ok')
++    expect(twoCameraVerdict({ asked: 30, fps1: 29, fps2: 20, sysTwo: 50 })).toBe('warn')
++    expect(twoCameraVerdict({ asked: 30, fps1: 29, fps2: 29, sysTwo: 85 })).toBe('warn')
++    expect(twoCameraVerdict({ asked: 30, fps1: 29, fps2: 12, sysTwo: 50 })).toBe('bad')
++    expect(twoCameraVerdict({ asked: 30, fps1: 29, fps2: 29, sysTwo: 95 })).toBe('bad')
++    // a camera that only sends 20 a second even alone is judged against that, not against the 30 asked
++    expect(twoCameraVerdict({ asked: 30, fpsOne: 19.8, fps1: 19.9, fps2: 19.9, sysTwo: 8 })).toBe('ok')
++    expect(twoCameraVerdict({ asked: 30, fpsOne: 19.8, fps1: 10, fps2: 19.9, sysTwo: 8 })).toBe('bad')
++  })
++  it('is stored and gates the choice', () => {
++    expect(DEFAULT_SETTINGS.twoCameraCheck).toBeNull()
++    expect(isTwoCameraCheck(base)).toBe(true)
++    expect(validateSetting('twoCameraCheck', base)).toEqual({ ok: true })
++    expect(validateSetting('twoCameraCheck', { ...base, verdict: 'great' }).ok).toBe(false)
++    expect(twoCamerasAllowed(null)).toBe(false)
++    expect(twoCamerasAllowed(base)).toBe(true)
++    expect(twoCamerasAllowed({ ...base, verdict: 'warn' })).toBe(true)
++    expect(twoCamerasAllowed({ ...base, verdict: 'bad' })).toBe(false)
++    const cv = src('renderer/src/operator/CameraViews.tsx')
++    expect(cv).toContain('<TwoCameraCheckBox cam={cam} />')
++    expect(cv).toContain('disabled={!allowed && !scene.second} data-equal-second')
++  })
++})
++
++describe('Round 152: the draft layout drawn live', () => {
++  it('Streaming layout draws the draft with the real camera and slide', () => {
++    const w = src('renderer/src/operator/StreamingWorkspace.tsx')
++    expect(w).toContain('<DraftMonitor scene={draft} changed={changed} />')
++    expect(w).toContain("useCameraPlacement({ ...settings.camera, screen: scene }, real && camOk, w, h, lyricsOf(view))")
++  })
++})
+-- 
+2.43.0
+

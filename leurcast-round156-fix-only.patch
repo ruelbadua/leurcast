@@ -1,0 +1,177 @@
+From 3519bd45400d7c886406c9bf5fb92fea89b88945 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Wed, 23 Dec 2026 13:06:29 +0000
+Subject: [PATCH] Round 156 fix: desk Audio lists no longer run past the card
+
+Long track names widened the two-column grid (plain 1fr columns never
+shrink below the longest unbroken line) and the music search box could
+not shrink, so Playlists and Music library ran past the Audio card; on a
+phone the search box even covered the More button. Every desk grid
+column is now minmax(0,1fr), grid children may shrink, the search box
+shrinks, list buttons keep their size and names wrap to two lines with
+the full name on hover.
+
+The device check now seeds long track names and playlists, compares each
+element with its own card or scroll box and flags sideways-scrolling
+boxes; it reports the old bug at tablet, 900 px and 1280 px widths and
+nothing on the new code across 11 sizes x 10 sections.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                |  4 +++-
+ docs/missing-modules.md  |  1 +
+ src/main/web/deskPage.ts | 20 +++++++++++---------
+ src/shared/appInfo.ts    |  3 ++-
+ tests/round156.test.ts   | 12 +++++++++++-
+ 5 files changed, 28 insertions(+), 12 deletions(-)
+
+diff --git a/README.md b/README.md
+index a9dda8a..330e44f 100644
+--- a/README.md
++++ b/README.md
+@@ -715,7 +715,9 @@ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduc
+ 
+ **Coloured icons, light and dark.** Each icon has a colour by what it does, from seven tones: blue moves through the service (previous, next, flow, slides, layouts), red is what goes out live (stream, record, blank, clear, stop, sign out), green starts or sends (play, send, connect), amber is quick actions and words on screen (actions, timers, messages, Bible, zoom), violet is the stage, sound and effects, cyan is pictures and cameras, grey the rest (`ICON_TONES`, `TONED_ICONS`). Every tone has a lighter version for the dark theme and a deeper one for the light theme. Filled buttons (Next, Start stream, confirm) draw their icon in their own text colour for contrast. The desk follows the device’s light or dark setting; the sun/moon button in the header switches and is remembered on that device.
+ 
+-**Tested** (`$S/r156/app/devices.mjs`, a browser beside the real app): Pixel 7 and iPhone 13 upright, a 360 × 740 phone, iPhone 13 sideways, iPad upright and sideways, a 1440 × 900 computer, each in dark and/or light; all ten sections on each: no sideways scrolling, no control outside the screen, no button under 40 px on a phone, the tab bar at the bottom edge, the live bar’s Next moving the operator’s slide, no page errors. The Round 155 desktop check (slides, Bible to output, chat both ways) passes unchanged. `tests/round156.test.ts` (5). Not tested on a real phone in the hand; the sizes are the browser’s device profiles.
++**Fix after the first check on a real computer (Audio lists running past the card).** The Playlists and Music library lists ran past the right edge of the Audio card, with the Play and + buttons cut off. Cause: the two-column grid used plain `1fr` columns, which never shrink below the longest unbroken line, so a long track name (“Cody Carnes – Firm Foundation (He Won’t) (Official Lyric Video)”) widened the whole column; the search box in the heading had no way to shrink either. On a phone the same box spread so far it covered the More button. My first check missed it: it had no music in the library and skipped what was inside lists. Now every grid column on the desk can shrink (`minmax(0,1fr)`), grid children may be narrower than their content, the search box shrinks, list buttons keep their size, and names wrap to two lines with … after that (the full name shows on hover). The check now has four long track names and three playlists, compares every element with its own card or scroll box (not only the screen), and flags any box that scrolls sideways; run on the old code it reports the bug on a tablet, a 900 px window and a 1280 px laptop (the page scrolled sideways by up to 276 px), and on the new code nothing in 11 sizes × 10 sections.
++
++**Tested** (`$S/r156/app/devices.mjs`, a browser beside the real app): Pixel 7 and iPhone 13 upright, a 360 × 740 phone, iPhone 13 sideways, iPad upright and sideways, a 900 px window, 1280 × 720, 1440 × 900 and 1920 × 1080 computers, each in dark and/or light; all ten sections on each: no sideways scrolling, no control outside the screen, no button under 40 px on a phone, the tab bar at the bottom edge, the live bar’s Next moving the operator’s slide, no page errors. The Round 155 desktop check (slides, Bible to output, chat both ways) passes unchanged. `tests/round156.test.ts` (5). Not tested on a real phone in the hand; the sizes are the browser’s device profiles.
+ 
+ ## Round 155: Settings pages for Performance and What’s New, a fuller technician desk, and what remote devices cost the main computer
+ 
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 93c0dd6..bb0e35d 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -132,6 +132,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ **Round 156**
+ 252. ~~Technician desk on phones~~ (user request): automatic phone/tablet/desktop layout, bottom tab bar with More, live bar, sideways layout, tablet top bar without sideways scrolling. Checked on 8 device sizes × 10 sections.
+ 253. ~~Coloured desk icons in light and dark~~ (user request): seven tones by function, light/dark palettes, theme switch.
++255. ~~Desk Audio lists running past the card with long names~~ (user report with screenshot): shrinkable grid columns, search box, two-line names; the device check now measures against each card and seeds long names.
+ 254. **Open**: check on a real phone in the hand (Safari and Chrome); the checks here use the browser's device profiles.
+ 
+ **Round 155**
+diff --git a/src/main/web/deskPage.ts b/src/main/web/deskPage.ts
+index a6a2d89..2024d7f 100644
+--- a/src/main/web/deskPage.ts
++++ b/src/main/web/deskPage.ts
+@@ -101,9 +101,11 @@ section>h2,.card>h2{margin:0;font-size:13px;letter-spacing:.08em;text-transform:
+ section>h2 .pill,.card>h2 .pill{margin-left:auto;text-transform:none;letter-spacing:0}
+ .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+ h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
++h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
++.list{min-width:0;overflow-x:hidden;overflow-y:auto}.list>div>button{flex:none}
+ .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.row.end{justify-content:flex-end}
+ .big{font-size:15px;padding:10px 16px}
+-.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
++.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .huge{font-size:17px;font-weight:600;padding:14px 12px;min-height:56px}
+ .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ .stat{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}.stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+@@ -112,10 +114,10 @@ h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex
+ .meter{height:8px;background:var(--raised);border-radius:999px;overflow:hidden}.meter>div{height:100%;width:0;background:var(--ok);transition:width .2s}
+ .box{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.015)}
+ .box>.hd{display:flex;align-items:center;gap:8px;font-weight:600}.box>.hd .pill,.box>.hd>select,.box>.hd>button{margin-left:auto}
+-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
++.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid2>*,.g2>*,.g3>*,.stats>*{min-width:0}
+ .list{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+ .list>div{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}.list>div:last-child{border-bottom:0}
+-.list>div span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.list>div button{padding:4px 10px;min-height:28px;font-size:12px}
++.list>div span{flex:1;min-width:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}.list>div button{padding:4px 10px;min-height:28px;font-size:12px}
+ .empty{padding:10px;color:var(--muted);font-size:12px}
+ .mon{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+ .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+@@ -148,7 +150,7 @@ h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex
+ #toast.ok{border-left-color:var(--ok)}
+ .lock{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:10px}
+ @media (max-width:1280px){.layout{grid-template-columns:minmax(0,1fr) 330px}}
+-@media (max-width:1000px){.layout{grid-template-columns:1fr}#rail{position:static;order:-1}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.bar .pill.opt{display:none}}
++@media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}#rail{position:static;order:-1}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:minmax(0,1fr)}.bar .pill.opt{display:none}}
+ @media (max-width:640px){nav .grp,nav .sep{display:none}}
+ .pills{display:flex;align-items:center;gap:8px;min-width:0}
+ #more,#mini,#sheet{display:none}
+@@ -174,7 +176,7 @@ html[data-device=phone] nav button .ico{width:22px;height:22px}
+ html[data-device=phone] nav button.cur{box-shadow:inset 0 3px 0 var(--accent)}
+ html[data-device=phone] nav button .dot{position:absolute;top:3px;right:calc(50% - 22px)}
+ html[data-device=phone] #more{display:inline-flex}
+-html[data-device=phone] .layout{grid-template-columns:1fr;gap:12px;padding:10px 10px calc(150px + env(safe-area-inset-bottom))}
++html[data-device=phone] .layout{grid-template-columns:minmax(0,1fr);gap:12px;padding:10px 10px calc(150px + env(safe-area-inset-bottom))}
+ html[data-device=phone] #rail{position:static;order:-1}
+ html[data-device=phone] body:not([data-tab=actions]) #rail{display:none}
+ html[data-device=phone] #rail .g2{display:none}
+@@ -182,7 +184,7 @@ html[data-device=phone] section,html[data-device=phone] .card{padding:12px;borde
+ html[data-device=phone] .g3>button{flex-direction:column;gap:4px;font-size:13px;padding:8px 4px}
+ html[data-device=phone] .huge{min-height:64px}
+ html[data-device=phone] .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+-html[data-device=phone] .grid2{grid-template-columns:1fr}
++html[data-device=phone] .grid2{grid-template-columns:minmax(0,1fr)}
+ html[data-device=phone] .slides{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+ html[data-device=phone] .sendrow{flex-wrap:wrap}
+ html[data-device=phone] .sendrow>select,html[data-device=phone] #cname{flex:1 1 100%}
+@@ -688,16 +690,16 @@ function renderLib(){
+   var q=($('au-q').value||'').toLowerCase();
+   fill($('au-playlists'),[lib.playlists,can('audio')],function(el){
+     if(!lib.playlists.length){empty(el,'No playlists in the music widget yet.');return}
+-    lib.playlists.forEach(function(p){var r=document.createElement('div');var s=document.createElement('span');s.textContent=p.name+' ('+p.tracks+')';r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playPlaylist',playlistId:p.id})},'primary','play'));el.appendChild(r)})
++    lib.playlists.forEach(function(p){var r=document.createElement('div');var s=document.createElement('span');s.textContent=p.name+' ('+p.tracks+')';s.title=s.textContent;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playPlaylist',playlistId:p.id})},'primary','play'));el.appendChild(r)})
+   });
+   var music=lib.music.filter(function(m){return!q||m.title.toLowerCase().indexOf(q)>=0}).slice(0,200);
+   fill($('au-music'),[music,q],function(el){
+     if(!music.length){empty(el,q?'Nothing matches.':'No music in the media library.');return}
+-    music.forEach(function(m){var r=document.createElement('div');var s=document.createElement('span');s.textContent=m.title;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playTrack',assetId:m.id})},'','play'));r.appendChild(btn('Add to queue',false,function(){au({type:'enqueue',assetIds:[m.id]}).then(function(ok){if(ok)toast('Added to the queue.',true)})},'','plus'));el.appendChild(r)})
++    music.forEach(function(m){var r=document.createElement('div');var s=document.createElement('span');s.textContent=m.title;s.title=m.title;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playTrack',assetId:m.id})},'','play'));r.appendChild(btn('Add to queue',false,function(){au({type:'enqueue',assetIds:[m.id]}).then(function(ok){if(ok)toast('Added to the queue.',true)})},'','plus'));el.appendChild(r)})
+   });
+   fill($('md-list'),[lib.photos],function(el){
+     if(!lib.photos.length){empty(el,'No photos or videos in the media library.');return}
+-    lib.photos.forEach(function(p){var r=document.createElement('div');r.appendChild(ic(p.kind==='video'?'film':'image'));var s=document.createElement('span');s.textContent=p.name;r.appendChild(s);
++    lib.photos.forEach(function(p){var r=document.createElement('div');r.appendChild(ic(p.kind==='video'?'film':'image'));var s=document.createElement('span');s.textContent=p.name;s.title=p.name;r.appendChild(s);
+       r.appendChild(btn('Show on screen',false,function(){api('/api/quick',{method:'POST',body:{full:true,photo:p.id}}).then(function(x){if(x.status!==200)toast(x.body.error||'Could not show it.');else toast('On the audience screen.',true)})},'','screen'));el.appendChild(r)})
+   });
+ }
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index b1e7bb5..0f7551b 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -25,7 +25,8 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
+     title: 'Round 156: the technician desk on phones, and coloured icons',
+     items: [
+       'The technician desk now fits a phone: a tab bar at the bottom with More for every section, a live bar with Previous and Next, and larger buttons. Turned sideways it keeps the controls in view; tablets show all sections across the top.',
+-      'Icons have colours by what they do (red for what goes out live, green to start, blue to move through the service, cyan for cameras and pictures), in light and dark. The sun/moon button switches the theme.'
++      'Icons have colours by what they do (red for what goes out live, green to start, blue to move through the service, cyan for cameras and pictures), in light and dark. The sun/moon button switches the theme.',
++      'Fixed: on the desk’s Audio section, long song names pushed the playlists and music library past the edge of the card. Names now wrap to two lines and the buttons stay in view on every screen size.'
+     ]
+   },
+   {
+diff --git a/tests/round156.test.ts b/tests/round156.test.ts
+index bd062ce..bba96f3 100644
+--- a/tests/round156.test.ts
++++ b/tests/round156.test.ts
+@@ -24,7 +24,7 @@ describe('Round 156: technician desk on phones, tablets and computers', () => {
+     expect(src).toContain('html[data-device=phone][data-orient=land]')
+     expect(src).toContain('html[data-device=tablet] nav{overflow:visible')
+     // Desktop rules are unchanged.
+-    expect(src).toContain('@media (max-width:1000px){.layout{grid-template-columns:1fr}#rail{position:static;order:-1}')
++    expect(src).toContain('@media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}#rail{position:static;order:-1}')
+     // A tap leaves no hover highlight on touch screens.
+     expect(src).toContain('@media (hover:hover){nav button:hover')
+   })
+@@ -49,4 +49,14 @@ describe('Round 156: technician desk on phones, tablets and computers', () => {
+     expect(html).not.toMatch(/https?:\/\//)
+     expect(script).not.toContain('\\')
+   })
++  it('long names never push a card wider than the screen (the Audio lists in Round 156)', () => {
++    // A plain 1fr column grows to the longest unbroken name; every grid column must be able to shrink.
++    const cols = [...src.matchAll(/grid-template-columns:([^;}]*)/g)].map((m) => m[1])
++    for (const c of cols) expect(c, c).toMatch(/minmax\(0,1fr\)|minmax\(\d+px/)
++    expect(src).toContain('.grid2>*,.g2>*,.g3>*,.stats>*{min-width:0}')
++    expect(src).toContain('h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}')
++    expect(src).toContain('.list{min-width:0;overflow-x:hidden;overflow-y:auto}')
++    expect(src).toContain('-webkit-line-clamp:2')
++    expect(script).toContain('s.textContent=m.title;s.title=m.title')
++  })
+ })
+-- 
+2.43.0
+

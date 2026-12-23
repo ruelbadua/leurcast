@@ -161,7 +161,7 @@ describe('Round 155: technician desk sections and icons', () => {
   it('every button in the page has an icon from the phone remote’s set', () => {
     const buttons = html.match(/<button[^>]*>[\s\S]*?<\/button>/g) ?? []
     expect(buttons.length).toBeGreaterThan(60)
-    for (const b of buttons) expect(b, b.slice(0, 120)).toContain('<svg class="ico"')
+    for (const b of buttons) expect(b, b.slice(0, 120)).toContain('<svg class="ico t-')
     // Buttons made by the script: btn(label, on, click, cls, icon) always with an icon name from the set.
     const script = html.slice(html.indexOf('<script'))
     const made = [...script.matchAll(/btn\((?:[^()]|\([^()]*\)|\((?:[^()]|\([^()]*\))*\))*?,'(?:primary)?',(?:'([a-zA-Z]+)'|([a-z.?:'A-Z!]+))\)/g)]

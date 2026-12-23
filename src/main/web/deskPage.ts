@@ -28,18 +28,46 @@ export const DESK_ICONS: Record<string, string> = {
   layout: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>'),
   check: svg('<path d="M20 6 9 17l-5-5"/>'),
   scissors: svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'),
-  login: svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>')
+  login: svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  grid: svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>')
 }
-const I = DESK_ICONS
+
+/**
+ * Round 156: each icon has a colour by what it does, from a small palette that has a light and a dark version (see CSS --t-*):
+ * blue moves through the service, red is what goes out live (stream, record, blank, clear, stop), green starts or sends,
+ * amber is quick actions and words on screen, violet is the stage, sound and effects, cyan is pictures and cameras, and
+ * grey is the rest. A filled button (primary, danger, confirm) draws its icon in its own text colour, for contrast.
+ */
+export const ICON_TONES: Record<string, 'blue' | 'red' | 'green' | 'amber' | 'violet' | 'cyan' | 'grey'> = {
+  left: 'blue', right: 'blue', up: 'blue', down: 'blue', skipBack: 'blue', skipFwd: 'blue', flow: 'blue', slides: 'blue', layout: 'blue', home: 'blue', grid: 'blue', pointer: 'blue', globe: 'blue',
+  stream: 'red', record: 'red', blank: 'red', clear: 'red', stop: 'red', logout: 'red', scissors: 'red',
+  play: 'green', send: 'green', check: 'green', login: 'green', refresh: 'green', plus: 'green', sound: 'green', showText: 'green',
+  actions: 'amber', timer: 'amber', clock: 'amber', megaphone: 'amber', message: 'amber', bible: 'amber', zoomIn: 'amber', zoomOut: 'amber', notes: 'amber', sun: 'amber',
+  stage: 'violet', music: 'violet', fade: 'violet', layers: 'violet', shuffle: 'violet', repeat: 'violet', moon: 'violet',
+  camera: 'cyan', screen: 'cyan', image: 'cyan', film: 'cyan', eye: 'cyan', search: 'cyan', chat: 'cyan', user: 'cyan',
+  pause: 'grey', hideText: 'grey', soundOff: 'grey', reset: 'grey', gear: 'grey'
+}
+/** The desk's icons, each with its colour class (the same shapes as DESK_ICONS). */
+export const TONED_ICONS: Record<string, string> = Object.fromEntries(Object.entries(DESK_ICONS).map(([k, v]) => [k, v.replace('class="ico"', `class="ico t-${ICON_TONES[k] ?? 'grey'}"`)]))
+const I = TONED_ICONS
 
 const CSS = `
-:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--raised:#1d2530;--line:#2a3441;--ink:#e6edf3;--muted:#8b98a7;--accent:#4f9cf9;--live:#ef4444;--ok:#22c55e;--warn:#f59e0b;--onaccent:#06101e;--pick:#2563eb}
+:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--raised:#1d2530;--line:#2a3441;--ink:#e6edf3;--muted:#8b98a7;--accent:#4f9cf9;--live:#ef4444;--ok:#22c55e;--warn:#f59e0b;--onaccent:#06101e;--pick:#2563eb;
+--head:rgba(13,17,23,.96);--on-ink:#cfe3ff;--live-ink:#fecaca;--bad-ink:#fca5a5;--shadow:rgba(0,0,0,.5);
+--t-blue:#60a5fa;--t-red:#f87171;--t-green:#4ade80;--t-amber:#fbbf24;--t-violet:#a78bfa;--t-cyan:#22d3ee;--t-grey:#9aa7b6}
+html[data-theme=light]{color-scheme:light;--bg:#f3f5f9;--panel:#ffffff;--raised:#eef1f6;--line:#d5dbe4;--ink:#111827;--muted:#5b6675;--accent:#2563eb;--live:#dc2626;--ok:#16a34a;--warn:#d97706;--onaccent:#ffffff;--pick:#2563eb;
+--head:rgba(255,255,255,.95);--on-ink:#1e3a8a;--live-ink:#991b1b;--bad-ink:#b91c1c;--shadow:rgba(15,23,42,.18);
+--t-blue:#2563eb;--t-red:#dc2626;--t-green:#16a34a;--t-amber:#d97706;--t-violet:#7c3aed;--t-cyan:#0891b2;--t-grey:#64748b}
+.t-blue{color:var(--t-blue)}.t-red{color:var(--t-red)}.t-green{color:var(--t-green)}.t-amber{color:var(--t-amber)}.t-violet{color:var(--t-violet)}.t-cyan{color:var(--t-cyan)}.t-grey{color:var(--t-grey)}
+button.primary .ico,button.danger .ico,button.confirm .ico{color:inherit}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,select,input,textarea{font:inherit;color:inherit}
 .ico{width:16px;height:16px;flex:none}
 button{cursor:pointer;border:1px solid var(--line);background:var(--raised);border-radius:8px;padding:7px 12px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}
-button:hover:not(:disabled){border-color:var(--muted)}button:disabled{opacity:.4;cursor:not-allowed}
-button.on{border-color:var(--accent);background:rgba(79,156,249,.18);color:#cfe3ff}
+@media (hover:hover){button:hover:not(:disabled){border-color:var(--muted)}}button:disabled{opacity:.4;cursor:not-allowed}
+button.on{border-color:var(--accent);background:rgba(79,156,249,.18);color:var(--on-ink)}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
 button.danger{background:var(--live);border-color:var(--live);color:#fff;font-weight:600}
 button.confirm{background:var(--warn);border-color:var(--warn);color:#1a1200;font-weight:700}
@@ -50,20 +78,20 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .hidden{display:none !important}
 #login{max-width:420px;margin:8vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:12px}
 #login h1{margin:0;font-size:22px}#login p{margin:0;color:var(--muted)}#login label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
-#err{color:#fca5a5;min-height:1.2em}#wait{color:var(--warn)}
-header{position:sticky;top:0;z-index:5;background:rgba(13,17,23,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+#err{color:var(--bad-ink);min-height:1.2em}#wait{color:var(--warn)}
+header{position:sticky;top:0;z-index:5;background:var(--head);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
 .bar{display:flex;align-items:center;gap:12px;padding:10px 18px}
 .bar>img{width:28px;height:28px}.bar .t{display:flex;flex-direction:column;line-height:1.15;min-width:0}.bar .t b{font-size:15px}.bar .t span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 nav{display:flex;align-items:center;gap:4px;padding:0 14px 8px;overflow-x:auto;scrollbar-width:thin}
 nav .grp{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 6px 0 8px;white-space:nowrap}
 nav .sep{width:1px;align-self:stretch;background:var(--line);margin:4px 8px}
 nav button{border-color:transparent;background:transparent;color:var(--muted);padding:6px 11px;white-space:nowrap}
-nav button:hover:not(:disabled){background:var(--raised);color:var(--ink);border-color:transparent}
+@media (hover:hover){nav button:hover:not(:disabled){background:var(--raised);color:var(--ink);border-color:transparent}}
 nav button.cur{background:var(--raised);color:var(--ink);border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
 nav button .dot{min-width:16px;height:16px;border-radius:8px;background:var(--live);color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
 .grow{flex:1}.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);white-space:nowrap}
 .pill i{width:8px;height:8px;border-radius:50%;background:var(--muted)}.pill.ok i{background:var(--ok)}.pill.bad i{background:var(--live)}.pill.warn i{background:var(--warn)}
-.pill.live{border-color:var(--live);color:#fecaca}.pill.live i{background:var(--live);animation:blink 1.2s infinite}
+.pill.live{border-color:var(--live);color:var(--live-ink)}.pill.live i{background:var(--live);animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;padding:16px 18px 40px;max-width:1900px;margin:0 auto;align-items:start}
 #rail{position:sticky;top:112px;display:flex;flex-direction:column;gap:12px}
@@ -79,8 +107,8 @@ h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex
 .huge{font-size:17px;font-weight:600;padding:14px 12px;min-height:56px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .stat{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}.stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
-.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat b.good{color:var(--ok)}.stat b.busy{color:var(--warn)}.stat b.bad{color:#fca5a5}
-.note{font-size:12px;color:var(--muted)}.note.warn{color:var(--warn)}.note.bad{color:#fca5a5}.note.good{color:var(--ok)}
+.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat b.good{color:var(--ok)}.stat b.busy{color:var(--warn)}.stat b.bad{color:var(--bad-ink)}
+.note{font-size:12px;color:var(--muted)}.note.warn{color:var(--warn)}.note.bad{color:var(--bad-ink)}.note.good{color:var(--ok)}
 .meter{height:8px;background:var(--raised);border-radius:999px;overflow:hidden}.meter>div{height:100%;width:0;background:var(--ok);transition:width .2s}
 .box{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.015)}
 .box>.hd{display:flex;align-items:center;gap:8px;font-weight:600}.box>.hd .pill,.box>.hd>select,.box>.hd>button{margin-left:auto}
@@ -116,12 +144,83 @@ h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex
 .bub{max-width:80%;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px 10px;white-space:pre-wrap;word-break:break-word}.bub b{display:block;font-size:11px;color:var(--muted)}
 .bub.me{align-self:flex-end;background:rgba(79,156,249,.16);border-color:rgba(79,156,249,.5)}
 .sendrow{display:flex;gap:6px}.sendrow input[type=text]{flex:1;min-width:0}
-#toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:var(--raised);border:1px solid var(--line);border-left:4px solid var(--live);border-radius:10px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:20}
+#toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:var(--raised);border:1px solid var(--line);border-left:4px solid var(--live);border-radius:10px;padding:10px 14px;box-shadow:0 8px 30px var(--shadow);z-index:20}
 #toast.ok{border-left-color:var(--ok)}
 .lock{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:10px}
 @media (max-width:1280px){.layout{grid-template-columns:minmax(0,1fr) 330px}}
 @media (max-width:1000px){.layout{grid-template-columns:1fr}#rail{position:static;order:-1}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.bar .pill.opt{display:none}}
 @media (max-width:640px){nav .grp,nav .sep{display:none}}
+.pills{display:flex;align-items:center;gap:8px;min-width:0}
+#more,#mini,#sheet{display:none}
+/* Round 156: the phone layout. A bottom tab bar (four sections and More), a live bar above it, touch-size controls. */
+html[data-device=phone] body{font-size:15px}
+html[data-device=phone] header{backdrop-filter:none}
+html[data-device=phone] .bar{flex-wrap:wrap;gap:8px 10px;padding:8px 12px}
+html[data-device=phone] .bar>img{width:26px;height:26px}
+html[data-device=phone] .bar .t{flex:1}
+html[data-device=phone] .bar .grow{display:none}
+html[data-device=phone] .pills{order:5;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+html[data-device=phone] .pills::-webkit-scrollbar{display:none}
+html[data-device=phone] .pill.opt{display:inline-flex}
+html[data-device=phone] #out span,html[data-device=phone] #theme span{display:none}
+html[data-device=phone] #out,html[data-device=phone] #theme{min-width:44px;min-height:44px;padding:0}
+html[data-device=phone] button{min-height:44px}
+html[data-device=phone] .ico{width:18px;height:18px}
+html[data-device=phone] nav{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--head);border-top:1px solid var(--line);backdrop-filter:blur(8px);padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:2px;overflow:hidden}
+html[data-device=phone] nav .grp,html[data-device=phone] nav .sep,html[data-device=phone] nav .m-off{display:none}
+html[data-device=phone] nav button{flex:1 1 0;min-width:0;flex-direction:column;gap:2px;padding:6px 2px;font-size:11px;min-height:54px;position:relative}
+html[data-device=phone] nav button span:not(.dot){max-width:100%;overflow:hidden;text-overflow:ellipsis}
+html[data-device=phone] nav button .ico{width:22px;height:22px}
+html[data-device=phone] nav button.cur{box-shadow:inset 0 3px 0 var(--accent)}
+html[data-device=phone] nav button .dot{position:absolute;top:3px;right:calc(50% - 22px)}
+html[data-device=phone] #more{display:inline-flex}
+html[data-device=phone] .layout{grid-template-columns:1fr;gap:12px;padding:10px 10px calc(150px + env(safe-area-inset-bottom))}
+html[data-device=phone] #rail{position:static;order:-1}
+html[data-device=phone] body:not([data-tab=actions]) #rail{display:none}
+html[data-device=phone] #rail .g2{display:none}
+html[data-device=phone] section,html[data-device=phone] .card{padding:12px;border-radius:12px}
+html[data-device=phone] .g3>button{flex-direction:column;gap:4px;font-size:13px;padding:8px 4px}
+html[data-device=phone] .huge{min-height:64px}
+html[data-device=phone] .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-device=phone] .grid2{grid-template-columns:1fr}
+html[data-device=phone] .slides{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+html[data-device=phone] .sendrow{flex-wrap:wrap}
+html[data-device=phone] .sendrow>select,html[data-device=phone] #cname{flex:1 1 100%}
+html[data-device=phone] .row>select{flex:1 1 140px;min-width:0}
+html[data-device=phone] .box>.hd{flex-wrap:wrap}
+html[data-device=phone] .big-now{font-size:22px}html[data-device=phone] .big-next{font-size:16px}
+html[data-device=phone] .list{max-height:50vh}
+html[data-device=phone] #mini{display:flex;position:fixed;left:0;right:0;bottom:calc(63px + env(safe-area-inset-bottom));z-index:7;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:var(--panel);border-top:1px solid var(--line)}
+html[data-device=phone] body[data-tab=actions] #mini{display:none}
+#mini .mt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2;cursor:pointer}
+#mini .mt b{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mini .mt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mini button{min-width:48px}
+html[data-device=phone] #toast{left:10px;right:10px;bottom:calc(130px + env(safe-area-inset-bottom));max-width:none}
+html[data-device=phone] #sheet.open{display:flex;position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);align-items:flex-end}
+#sheet .sh{width:100%;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 12px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#sheet .sh .lab{padding:0 4px}
+#sheet .shg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#sheet .shg button{flex-direction:column;gap:6px;min-height:72px;font-size:13px}#sheet .shg button .ico{width:24px;height:24px}
+#sheet .shg button.cur{border-color:var(--accent)}
+/* A tablet: all ten sections fit across the top (icon over the name), no sideways scrolling. */
+html[data-device=tablet] nav{overflow:visible;padding:0 8px 6px;gap:2px}
+html[data-device=tablet] nav .grp{display:none}
+html[data-device=tablet] nav .sep{margin:6px 4px}
+html[data-device=tablet] nav button{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:6px 2px;font-size:12px;position:relative}
+html[data-device=tablet] nav button span:not(.dot){max-width:100%;overflow:hidden;text-overflow:ellipsis}
+html[data-device=tablet] nav button .ico{width:20px;height:20px}
+html[data-device=tablet] nav button .dot{position:absolute;top:2px;right:calc(50% - 22px)}
+html[data-device=tablet] button{min-height:40px}
+/* Phone held sideways: icons only in the tab bar, the audience screen beside the Actions. */
+html[data-device=phone][data-orient=land] nav button{min-height:44px;flex-direction:row}
+html[data-device=phone][data-orient=land] nav button span:not(.dot){display:none}
+html[data-device=phone][data-orient=land] #mini{bottom:calc(53px + env(safe-area-inset-bottom))}
+html[data-device=phone][data-orient=land] .layout{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+html[data-device=phone][data-orient=land] body[data-tab=actions] .layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-bottom:70px}
+html[data-device=phone][data-orient=land] .pills{order:0;flex:1 1 auto}
+html[data-device=phone][data-orient=land] .bar .t{display:none}
+html[data-device=phone][data-orient=land] header{position:static}
+
 `
 
 // The sections: the tab's id, its label and icon, and its group.
@@ -130,7 +229,7 @@ const TABS: [string, string, string, 'pres' | 'prod'][] = [
   ['bible', 'Bible', 'bible', 'pres'], ['chat', 'Chat', 'chat', 'pres'],
   ['stream', 'Streaming', 'stream', 'prod'], ['cameras', 'Cameras', 'camera', 'prod'], ['audio', 'Audio', 'music', 'prod'], ['media', 'Media', 'image', 'prod']
 ]
-const tabBtn = (t: (typeof TABS)[number]): string => `<button type="button" data-tab="${t[0]}" aria-controls="s-${t[0]}">${I[t[2]]}<span>${t[1]}</span>${t[0] === 'chat' ? '<span class="dot hidden" id="chatdot"></span>' : ''}</button>`
+const tabBtn = (t: (typeof TABS)[number]): string => `<button type="button" data-tab="${t[0]}" data-group="${t[3]}" data-label="${t[1]}" data-icon="${t[2]}" aria-controls="s-${t[0]}">${I[t[2]]}<span>${t[1]}</span>${t[0] === 'chat' ? '<span class="dot hidden" id="chatdot"></span>' : ''}</button>`
 
 export function deskPage(nonce: string, churchName: string): string {
   const name = churchName.replace(/[<>&"']/g, '').slice(0, 80) || 'LeurCast'
@@ -154,14 +253,17 @@ export function deskPage(nonce: string, churchName: string): string {
   <div class="bar">
   <img src="${BRAND_ICON_URI}" alt=""><div class="t"><b>Technician desk</b><span id="who"></span></div>
   <span class="grow"></span>
+  <div class="pills">
   <span id="livepill" class="pill opt"><i></i><span>Nothing live</span></span>
   <span id="onair" class="pill"><i></i><span>Off air</span></span>
   <span id="recpill" class="pill"><i></i><span>Not recording</span></span>
   <span id="load" class="pill opt" title="The main computer’s processor and memory"><i></i><span>Main PC</span></span>
   <span id="conn" class="pill"><i></i><span>Connecting…</span></span>
-  <button id="out" title="Sign out of the technician desk">${I.logout}<span>Sign out</span></button>
   </div>
-  <nav aria-label="Sections"><span class="grp">Presentation</span>${TABS.filter((t) => t[3] === 'pres').map(tabBtn).join('')}<span class="sep"></span><span class="grp">Production</span>${TABS.filter((t) => t[3] === 'prod').map(tabBtn).join('')}</nav>
+  <button id="theme" title="Light or dark" aria-label="Light or dark">${I.moon}<span>Theme</span></button>
+  <button id="out" title="Sign out of the technician desk" aria-label="Sign out">${I.logout}<span>Sign out</span></button>
+  </div>
+  <nav aria-label="Sections"><span class="grp">Presentation</span>${TABS.filter((t) => t[3] === 'pres').map(tabBtn).join('')}<span class="sep"></span><span class="grp">Production</span>${TABS.filter((t) => t[3] === 'prod').map(tabBtn).join('')}<button type="button" id="more" aria-haspopup="dialog">${I.grid}<span>More</span></button></nav>
 </header>
 <div class="layout">
 <main>
@@ -296,10 +398,12 @@ export function deskPage(nonce: string, churchName: string): string {
 </aside>
 </div>
 </div>
+<div id="mini" aria-label="On the audience screen"><div class="mt" id="minit"><b id="minititle">Nothing live</b><span id="mininow"></span></div><button id="miniprev" class="icon" aria-label="Previous slide" title="Previous slide">${I.left}</button><button id="mininext" class="icon primary" aria-label="Next slide" title="Next slide">${I.right}</button></div>
+<div id="sheet" role="dialog" aria-label="All sections"><div class="sh"><div class="lab">Presentation</div><div class="shg" id="shpres"></div><div class="lab">Production</div><div class="shg" id="shprod"></div></div></div>
 <div id="toast" class="hidden" role="status"></div>
 <script nonce="${nonce}">
 (function(){
-var LAYOUTS=${layouts}, EFFECTS=${effects}, TMIN=${STREAM_TRANSITION_MIN_MS}, TMAX=${STREAM_TRANSITION_MAX_MS}, IC=${scriptJson(DESK_ICONS)};
+var LAYOUTS=${layouts}, EFFECTS=${effects}, TMIN=${STREAM_TRANSITION_MIN_MS}, TMAX=${STREAM_TRANSITION_MAX_MS}, IC=${scriptJson(TONED_ICONS)};
 var KEY='leurcast.desk';
 var $=function(id){return document.getElementById(id)};
 var store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){store={}}
@@ -307,7 +411,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
 if(!/^[0-9a-f]{64}$/.test(store.secret||'')){var b=new Uint8Array(32);crypto.getRandomValues(b);store.secret=Array.prototype.map.call(b,function(x){return(x<16?'0':'')+x.toString(16)}).join('');save()}
 $('dname').value=store.name||'';
 var token=store.token||'', st=null, es=null, lib={playlists:[],music:[],photos:[]}, perms=[], pollT=null, toastT=null;
-var tab=store.tab||'stream', outRev=-1, outline=[], pickG=null, toStream=false, flowSig='', slideSig='', lastActive=null;
+var lastPerms='',tab=store.tab||'stream', outRev=-1, outline=[], pickG=null, toStream=false, flowSig='', slideSig='', lastActive=null;
 var chatId=0, chatEpoch=null, chatRev=null, chatFirst=true, unread=0, bibleLoaded=false, bref='', bShown=null, bPick=null, bLive=null, bchap=[];
 function toast(t,ok){var el=$('toast');el.textContent=t;el.className=ok?'ok':'';clearTimeout(toastT);toastT=setTimeout(function(){el.className='hidden'},ok?2500:6000)}
 function show(app){$('login').classList.toggle('hidden',app);$('app').classList.toggle('hidden',!app)}
@@ -330,10 +434,35 @@ function confirmClick(b,label,run){
 function fill(el,key,make){var k=JSON.stringify(key);if(el.dataset.k===k)return;el.dataset.k=k;el.textContent='';make(el)}
 function empty(el,text){return mk('div','empty',text,el)}
 
+// ----- Round 156: phone, tablet or desktop, chosen from the screen (width, touch, orientation) and kept up to date.
+function deviceOf(){var w=window.innerWidth,h=window.innerHeight,coarse=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches;if(w<700||(coarse&&Math.min(w,h)<500))return 'phone';if(w<1100)return 'tablet';return 'desktop'}
+var device='';
+function applyDevice(){var d=deviceOf(),o=window.innerWidth>window.innerHeight?'land':'port';var r=document.documentElement;r.dataset.orient=o;if(d!==device){device=d;r.dataset.device=d;arrangeNav()}}
+window.addEventListener('resize',applyDevice);window.addEventListener('orientationchange',function(){setTimeout(applyDevice,150)});
+// Light or dark: the computer's own setting until the person picks one here.
+function themeNow(){if(store.theme==='light'||store.theme==='dark')return store.theme;return window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}
+function applyTheme(){var t=themeNow();document.documentElement.dataset.theme=t;var b=$('theme');var old=b.querySelector('svg');var n=ic(t==='light'?'moon':'sun');if(old)b.replaceChild(n,old);b.title=t==='light'?'Dark theme':'Light theme'}
+$('theme').addEventListener('click',function(){store.theme=themeNow()==='light'?'dark':'light';save();applyTheme()});
+if(window.matchMedia)window.matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyTheme);
+// On a phone the bottom bar holds four sections (the first allowed of these) and More, which opens all of them.
+var PHONE_TABS=['actions','slides','stream','cameras','stage','flow','audio','media','bible','chat'];
+function arrangeNav(){
+  var ok=PHONE_TABS.filter(function(t){return tabOk(t)}),main=ok.slice(0,4);
+  if(main.indexOf(tab)<0&&ok.indexOf(tab)>=0)main[3]=tab;
+  Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){b.classList.toggle('m-off',main.indexOf(b.dataset.tab)<0)});
+  ['pres','prod'].forEach(function(g){var box=$('sh'+g);box.textContent='';Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){if(b.dataset.group!==g||b.classList.contains('hidden'))return;var c=btn(b.dataset.label,false,function(){closeSheet();if(b.dataset.tab==='slides')pickG=null;setTab(b.dataset.tab)},'',b.dataset.icon);if(b.dataset.tab===tab)c.classList.add('cur');box.appendChild(c)})});
+}
+function closeSheet(){$('sheet').classList.remove('open')}
+$('more').addEventListener('click',function(){arrangeNav();$('sheet').classList.add('open')});
+$('sheet').addEventListener('click',function(e){if(e.target===this)closeSheet()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
+$('miniprev').addEventListener('click',function(){cmd({type:'previous'})});$('mininext').addEventListener('click',function(){cmd({type:'next'})});
+$('minit').addEventListener('click',function(){setTab('actions')});
+
 // ----- Sections: one shown at a time, remembered on this computer
 function tabOk(t){if(t==='flow'||t==='slides'||t==='bible')return can('slides');if(t==='chat')return can('chat');return true}
 function setTab(t){
-  if(st&&!tabOk(t))t='stream';tab=t;store.tab=t;save();
+  if(st&&!tabOk(t))t='stream';tab=t;store.tab=t;save();document.body.dataset.tab=t;arrangeNav();
   Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){var on=b.dataset.tab===t;b.classList.toggle('cur',on);b.setAttribute('aria-current',on?'page':'false')});
   Array.prototype.forEach.call(document.querySelectorAll('main>section'),function(s){s.classList.toggle('hidden',s.dataset.sec!==t)});
   if(t==='chat'){unread=0;drawUnread()}
@@ -578,7 +707,8 @@ function render(){
   if(!st)return;
   var a=st.access||{permissions:[]};perms=a.permissions||[];var d=st.desk,L=st.live;
   $('who').textContent=(a.name||a.role||'')+(d&&d.device?' · '+d.device.name:'');
-  Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){b.classList.toggle('hidden',!tabOk(b.dataset.tab))});
+  var permKey=perms.join(',');Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){b.classList.toggle('hidden',!tabOk(b.dataset.tab))});
+  if(permKey!==lastPerms){lastPerms=permKey;arrangeNav()}
   if(!tabOk(tab))return setTab('stream');
   Array.prototype.forEach.call(document.querySelectorAll('[data-need]'),function(el){el.classList.toggle('hidden',!can(el.dataset.need))});
   $('cname').classList.toggle('hidden',!!a.name);
@@ -595,6 +725,9 @@ function render(){
   $('rnow').textContent=L.black?'(blank output)':L.textCleared?'(lyrics hidden)':(L.current||'');
   $('rnext').textContent=L.next||(L.nextItem?'Next item: '+L.nextItem:'—');
   $('moncap').textContent=L.black?'Blank':'Live';
+  $('minititle').textContent=L.black?'Blank':L.hasLive?((L.title||'')+(L.position?' · '+L.position:'')):vidNow?'Video':'Nothing live';
+  $('mininow').textContent=L.black?'The output is blank':L.textCleared?'Lyrics hidden':((L.current||'').split(String.fromCharCode(10))[0]||(vidNow?vidNow.title:''));
+  $('miniprev').disabled=!sOk;$('mininext').disabled=!sOk;
   ['rprev','rnextBtn','prev','next','itemPrev','itemNext','zIn','zOut','zReset','zL','zR','zU','zD','sermonPrev','sermonNext'].forEach(function(id){$(id).disabled=!sOk});
   ['rblack','blackBtn','rtext','textBtn','clearBtn'].forEach(function(id){$(id).disabled=!scrOk});
   [$('rblack'),$('blackBtn')].forEach(function(b){b.classList.toggle('danger',L.black);setLabel(b,L.black?(b.id==='rblack'?'Show':'Show output'):(b.id==='rblack'?'Blank':'Blank output'),L.black?'screen':'blank')});
@@ -717,7 +850,7 @@ function label(id){for(var i=0;i<LAYOUTS.length;i++)if(LAYOUTS[i].id===id)return
 var skew=0;setInterval(function(){if(!st)return;if(st.service&&st.service.serverNow)skew=st.service.serverNow-Date.now();var dd=new Date(Date.now()+skew);$('sclock').lastChild.textContent=dd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})},1000);
 // Positions move between updates (the main computer sends a change, not every second).
 setInterval(function(){if(!st)return;var t=0;if(st.audio.status==='playing'){st.audio.positionMs+=500;t=1}if(st.video&&st.video.playing){st.video.positionMs+=500;t=1}if(t)render()},500);
-setTab(tab);
+applyTheme();applyDevice();setTab(tab);
 })();
 </script></body></html>`
 }

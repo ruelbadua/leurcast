@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 156: the technician desk on phones, and coloured icons',
+    items: [
+      'The technician desk now fits a phone: a tab bar at the bottom with More for every section, a live bar with Previous and Next, and larger buttons. Turned sideways it keeps the controls in view; tablets show all sections across the top.',
+      'Icons have colours by what they do (red for what goes out live, green to start, blue to move through the service, cyan for cameras and pictures), in light and dark. The sun/moon button switches the theme.'
+    ]
+  },
+  {
     title: 'Round 155: Performance and What’s New pages, a fuller technician desk, lighter remotes',
     items: [
       'Settings › Performance and Settings › What’s New are pages of their own. Application keeps the version and updates.',

@@ -129,6 +129,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 156**
+252. ~~Technician desk on phones~~ (user request): automatic phone/tablet/desktop layout, bottom tab bar with More, live bar, sideways layout, tablet top bar without sideways scrolling. Checked on 8 device sizes × 10 sections.
+253. ~~Coloured desk icons in light and dark~~ (user request): seven tones by function, light/dark palettes, theme switch.
+254. **Open**: check on a real phone in the hand (Safari and Chrome); the checks here use the browser's device profiles.
+
 **Round 155**
 248. ~~Settings: Performance and What’s New as pages of their own~~ (user request): own SECTIONS entries with icons, Application keeps general settings; the meter and the top bar open the new pages. Checked in the real app.
 249. ~~Technician desk: icons on every button; Actions, Stage, Flow, Slides, Bible, Chat~~ (user request): ten sections in two groups, a live rail, permission-gated, server-checked; checked in the real app beside a browser (desk → main 77–95 ms, main → desk 130–273 ms, chat ~170 ms, Bible to output).

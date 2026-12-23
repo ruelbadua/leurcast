@@ -77,6 +77,7 @@ jobs:
           path: |
             ${{ runner.temp }}/leurcast-check/*.json
             ${{ runner.temp }}/leurcast-e2e/*.png
+            ${{ runner.temp }}/leurcast-e2e/*.txt
       - name: Keep the installer (3 days)
         continue-on-error: true
         uses: actions/upload-artifact@v4

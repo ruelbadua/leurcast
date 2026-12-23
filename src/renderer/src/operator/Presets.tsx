@@ -43,13 +43,13 @@ export function TransitionPresetPick({ value, onPick, className = '' }: { value:
   }
   return (
     <span className={`flex items-center gap-1 ${className}`} data-transition-preset-pick>
-      <select className="h-6 min-w-0 max-w-[9rem] rounded-md border border-line bg-raised px-1 text-[10px] text-ink" aria-label="Saved transitions" title="Saved transitions (Streaming layout › Saved transitions)"
+      <select className="h-6 w-full min-w-0 max-w-[9rem] rounded-md border border-line bg-raised px-1 text-[10px] text-ink" aria-label="Saved transitions" title="Saved transitions (Streaming layout › Saved transitions)"
         value={match?.id ?? ''} onChange={(e) => { const p = list.find((x) => x.id === e.target.value); if (p) onPick({ ...p.transition }) }} data-transition-preset-select>
         <option value="" disabled>{list.length ? 'Saved…' : 'No saved transitions'}</option>
         {list.map((p) => <option key={p.id} value={p.id}>{p.name === trLabel(p.transition) ? p.name : `${p.name} (${trLabel(p.transition)})`}</option>)}
       </select>
       {value && !match && (
-        <button type="button" className="flex h-6 items-center rounded-md border border-line bg-raised px-1 text-muted hover:text-ink" title="Save this transition by name" aria-label="Save this transition" onClick={saveCurrent} data-transition-preset-save>
+        <button type="button" className="flex h-6 shrink-0 items-center rounded-md border border-line bg-raised px-1 text-muted hover:text-ink" title="Save this transition by name" aria-label="Save this transition" onClick={saveCurrent} data-transition-preset-save>
           <Bookmark size={12} aria-hidden />
         </button>
       )}

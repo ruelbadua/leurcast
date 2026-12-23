@@ -22,6 +22,10 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 153: the transition row fits',
+    items: ['In the stream bar the transition row no longer runs off narrow screens: the effect list reads “Transition: Crossfade”, the length list is narrow, and the saved list takes what is left.']
+  },
+  {
     title: 'Round 152: saved layouts in macros, two cameras in Equal, a live picture of the draft',
     items: [
       'Macros: new steps “Saved camera layout” (stream, projector or both) and “Stream transition (saved)”.',

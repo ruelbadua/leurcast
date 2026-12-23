@@ -159,19 +159,21 @@ export function StreamProgramBar() {
         )}
       </div>
       {/* Round 149: how the stream goes from one picture to the next (camera on or off, its place, another camera, layouts, scenes). */}
-      <div className="flex items-center gap-1.5 text-[10px] text-muted" data-stream-transition>
-        <Blend size={12} aria-hidden /> <span className="font-semibold">Transition</span>
-        <select className="h-6 min-w-0 flex-1 rounded-md border border-line bg-raised px-1 text-[10px] text-ink" aria-label="Stream transition"
+      {/* Round 153: no separate "Transition" label (it pushed the row off narrow columns): the effect list carries the name
+          ("Transition: Crossfade"), the length list is narrow, and the saved list takes what is left. */}
+      <div className="flex min-w-0 items-center gap-1 text-[10px] text-muted" data-stream-transition>
+        <Blend size={12} className="shrink-0" aria-hidden />
+        <select className="h-6 min-w-[6rem] flex-[3_1_0] rounded-md border border-line bg-raised px-1 text-[10px] text-ink" aria-label="Stream transition"
           title={(STREAM_TRANSITIONS.find((t) => t.id === tr.type)?.hint ?? '') + ' Used when the camera comes or goes or moves, another camera is chosen, the stream layout changes, a scene moves on, or the stream starts or stops showing its own content.'}
           value={tr.type} onChange={(e) => setTransition({ type: e.target.value as StreamTransitionType, ms: tr.type === 'cut' && tr.ms <= 0 ? DEFAULT_STREAM_TRANSITION.ms : tr.ms })} data-stream-transition-type>
-          {STREAM_TRANSITIONS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          {STREAM_TRANSITIONS.map((t) => <option key={t.id} value={t.id}>{t.id === tr.type ? `Transition: ${t.label}` : t.label}</option>)}
         </select>
-        <select className="h-6 rounded-md border border-line bg-raised px-1 text-[10px] text-ink disabled:opacity-50" aria-label="Stream transition length" title="How long the transition takes"
+        <select className="h-6 w-[4.4rem] shrink-0 rounded-md border border-line bg-raised px-1 text-[10px] text-ink disabled:opacity-50" aria-label="Stream transition length" title="How long the transition takes"
           value={String(tr.ms)} disabled={tr.type === 'cut'} onChange={(e) => setTransition({ type: tr.type, ms: Number(e.target.value) })} data-stream-transition-ms>
           {durations.map((ms) => <option key={ms} value={String(ms)}>{ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms % 1000 ? 2 : 0).replace(/0$/, '')} s`}</option>)}
         </select>
         {/* Round 151: saved transitions (Streaming layout › Saved transitions). */}
-        <TransitionPresetPick value={tr} onPick={setTransition} />
+        <TransitionPresetPick value={tr} onPick={setTransition} className="min-w-[4.5rem] flex-[2_1_0]" />
       </div>
       {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
       {/* Round 148: with a layout on, the monitor shows the stream's whole picture (background, the program in its box, layers),

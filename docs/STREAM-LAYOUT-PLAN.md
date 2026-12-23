@@ -36,6 +36,24 @@ The first two steps of the order below, kept behind the **Follow audience** defa
 - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
 - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
 
+## What Round 151 built
+
+- `shared/presets.ts`:
+  - `TransitionPreset {id, name, transition}` and `CameraPreset {id, name, scene}`, kept in the settings `transitionPresets` (three defaults) and `cameraPresets`;
+  - checked by `isTransitionPresets` and `isCameraPresets`: exact keys, unique ids, at most 24, names up to 40 characters.
+- **Copies, not references**:
+  - a picker copies the value into `streamTransition`, a scene step's `transition`, or `camera.stream` / `camera.screen` (`withCameraScene`);
+  - `transitionPresetFor` and `cameraPresetFor` (key-order-independent) find the name to show.
+  - So the stream engine, the stream page and scenes did not change.
+- **Phone and Control API**:
+  - `RemoteCommand {type:'cameraPreset', id, target}` (default target: the stream), with the `camera` permission;
+  - `network.ts` applies it from `settings.cameraPresets`;
+  - `RemoteState.camera.saved` and `savedStream` feed the phone's `#camsaved` row;
+  - Control API path: `camera-preset`.
+- **Renderer**:
+  - `operator/Presets.tsx`: `TransitionPresetPick`, `TransitionPresetsCard`, `CameraPresetsPanel`;
+  - the camera strip's Saved group is in `CameraStrip` (it reads the setting directly, so `Presets.tsx`, which imports `LayoutPreview` from `CameraViews`, is not imported back).
+
 ## What Round 150 built
 
 - **A transition per scene step**:

@@ -1,3 +1,4 @@
+import { TransitionPresetPick } from './Presets'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowDown, ArrowUp, Clapperboard, Copy, Film, Layers, Plus, Timer, Trash2, X } from 'lucide-react'
@@ -163,6 +164,8 @@ function StepTransition({ value, onChange, slides }: { value: StreamTransition |
           {TR_MS.map((ms) => <option key={ms} value={ms}>{ms < 1000 ? `${ms} ms` : `${ms / 1000} s`}</option>)}
         </select>
       )}
+      {/* Round 151: a saved transition (copied into the step). */}
+      <TransitionPresetPick value={value} onPick={onChange} />
     </div>
   )
 }

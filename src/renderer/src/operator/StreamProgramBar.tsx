@@ -14,6 +14,7 @@ import { usePreviewSlide } from './Monitors'
 import { StreamLayoutView } from './StreamLayoutView'
 import { DEFAULT_STREAM_TRANSITION, STREAM_TRANSITIONS, isStreamTransition, type StreamTransitionType } from '@shared/streamTransition'
 import { toast } from './Toasts'
+import { TransitionPresetPick } from './Presets'
 
 const useStreamProgram = create<{ s: StreamProgramState }>(() => ({ s: initialStreamProgram }))
 let listening = false
@@ -169,6 +170,8 @@ export function StreamProgramBar() {
           value={String(tr.ms)} disabled={tr.type === 'cut'} onChange={(e) => setTransition({ type: tr.type, ms: Number(e.target.value) })} data-stream-transition-ms>
           {durations.map((ms) => <option key={ms} value={String(ms)}>{ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms % 1000 ? 2 : 0).replace(/0$/, '')} s`}</option>)}
         </select>
+        {/* Round 151: saved transitions (Streaming layout › Saved transitions). */}
+        <TransitionPresetPick value={tr} onPick={setTransition} />
       </div>
       {layoutOpen && <StreamLayoutDialog onClose={() => setLayoutOpen(false)} />}
       {/* Round 148: with a layout on, the monitor shows the stream's whole picture (background, the program in its box, layers),

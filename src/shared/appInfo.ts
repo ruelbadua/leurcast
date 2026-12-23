@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Saved transitions and saved camera layouts',
+    items: [
+      'Save a transition (effect and length) by name and pick it next to Transition in the stream bar or in a scene step. Soft, Quick and Glide come ready.',
+      'Save whole camera layouts (kind, size, place, background) by name in Streaming layout, and switch to them in one click from the camera strip, the phone remote or the Control API.',
+      'Renaming or deleting a saved one never changes a scene or what is on the stream.'
+    ]
+  },
+  {
     title: 'Streaming layout, two equal pictures, and a transition for each scene step',
     items: [
       'Streaming layout, next to Stage layout: the camera on the stream with presets you preview and then apply, the stream bar, stream layouts and scenes, in one place. It never changes the audience screen or the stage display.',

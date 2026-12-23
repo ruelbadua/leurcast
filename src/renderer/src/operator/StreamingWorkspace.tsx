@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Camera, Cast, Check, Clapperboard, LayoutTemplate, RotateCcw } from 'lucide-react'
+import { Blend, Camera, Cast, Check, Clapperboard, LayoutTemplate, RotateCcw } from 'lucide-react'
 import { CAMERA_LAYOUTS, isCameraScene, type CameraLayout, type CameraScene } from '@shared/camera'
 import { StreamLayoutDialog } from './StreamLayout'
 import { StreamScenesDialog } from './StreamScenes'
@@ -7,11 +7,14 @@ import { StreamProgramBar } from './StreamProgramBar'
 import { LayoutPreview, SceneEditor } from './CameraViews'
 import { useOperator } from './store'
 import { toast } from './Toasts'
+import { CameraPresetsPanel, TransitionPresetsCard } from './Presets'
+import { sameCameraScene } from '@shared/presets'
+import { DEFAULT_STREAM_TRANSITION, isStreamTransition } from '@shared/streamTransition'
 
 const card = 'flex flex-col gap-3 rounded-xl border border-line bg-panel p-4'
 const action = 'flex items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-2 text-xs font-semibold text-ink hover:border-muted disabled:opacity-45'
 const primary = 'flex items-center gap-1.5 rounded-lg bg-preview px-3 py-2 text-xs font-semibold text-onaccent disabled:opacity-45'
-const same = (a: CameraScene, b: CameraScene): boolean => JSON.stringify(a) === JSON.stringify(b)
+const same = sameCameraScene
 
 /**
  * Round 150: the Streaming layout workspace (next to Audience layout and Stage layout in the module bar). One place for what the
@@ -27,6 +30,8 @@ export function StreamingWorkspace() {
   const layoutOn = useOperator((s) => !!s.settings.streamLayout?.enabled)
   const scenes = useOperator((s) => s.settings.streamScenes) ?? []
   const save = useOperator((s) => s.saveSetting)
+  const trSetting = useOperator((s) => s.settings.streamTransition)
+  const tr = isStreamTransition(trSetting) ? trSetting : DEFAULT_STREAM_TRANSITION
   const [draft, setDraft] = useState<CameraScene>(cam.stream)
   const [dialog, setDialog] = useState<'layout' | 'scenes' | null>(null)
   // Follow changes made elsewhere (the camera strip, the phone, a macro) while nothing here is waiting to be applied.
@@ -68,6 +73,7 @@ export function StreamingWorkspace() {
             <button className={primary} disabled={!changed} onClick={() => apply(draft)} data-streaming-apply><Check size={14} aria-hidden /> Apply to the stream</button>
             <button className={action} disabled={!changed} onClick={() => setDraft(cam.stream)} data-streaming-undo><RotateCcw size={14} aria-hidden /> Back to what is on the stream</button>
           </div>
+          <div className="border-t border-line pt-3"><CameraPresetsPanel draft={draft} onLoad={setDraft} /></div>
         </div>
         <div className="flex flex-col gap-3">
           <div className={card}>
@@ -84,6 +90,10 @@ export function StreamingWorkspace() {
             <div className="flex items-center gap-2"><Clapperboard size={15} aria-hidden /><b className="flex-1 text-sm">Pre-service scenes</b><span className="text-[11px] text-muted">{scenes.length} saved</span></div>
             <p className="text-xs text-muted">Videos, announcements and a countdown that play one after another on the stream before the service, each step with its own transition and layout if you like.</p>
             <button className={`${action} self-start`} onClick={() => setDialog('scenes')} data-streaming-open-scenes><Clapperboard size={14} aria-hidden /> Edit scenes</button>
+          </div>
+          <div className={card} data-streaming-transitions>
+            <div className="flex items-center gap-2"><Blend size={15} aria-hidden /><b className="flex-1 text-sm">Saved transitions</b></div>
+            <TransitionPresetsCard current={tr} onUse={(t) => void save('streamTransition', t).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e), 'warn'))} />
           </div>
         </div>
       </div>

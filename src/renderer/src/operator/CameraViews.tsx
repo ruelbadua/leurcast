@@ -10,6 +10,7 @@ import { BackgroundFields } from './BackgroundFields'
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
 import { btn, field } from './controlUi'
 import { useOperator } from './store'
+import { cameraPresetFor, isCameraPresets, withCameraScene } from '@shared/presets'
 
 /** A slider that saves when you let go, so dragging does not send a change for every pixel. */
 function CommitRange({ value, min, max, onCommit, label }: { value: number; min: number; max: number; onCommit: (v: number) => void; label: string }) {
@@ -384,6 +385,9 @@ export function CameraStrip() {
   const save = useOperator((s) => s.saveSetting)
   const [target, setTarget] = useState<CameraTarget>('stream')
   const cams = stripCameras(cam)
+  const savedList = useOperator((s) => s.settings.cameraPresets)
+  const presets = isCameraPresets(savedList) ? savedList : []
+  const savedNow = (t: 'screen' | 'stream'): string | null => cameraPresetFor(presets, cam[t])?.id ?? null
   if (cam.deviceId === '' && cams.length === 0 && !sceneUsesCamera(cam.screen) && !sceneUsesCamera(cam.stream) && !(cam.ptz && cam.ptz.mode !== 'off')) return null
   const current = (t: CameraTarget): CameraLayout | null => (t === 'both' ? (cam.screen.layout === cam.stream.layout ? cam.stream.layout : null) : t === 'screen' ? cam.screen.layout : cam.stream.layout)
   const now = current(target)
@@ -409,6 +413,18 @@ export function CameraStrip() {
         <button key={l.layout} aria-pressed={now === l.layout} className={`rounded-sm border px-2.5 py-1 hover:border-muted ${now === l.layout ? 'border-preview bg-raised text-ink' : 'border-line bg-raised text-muted'}`}
           onClick={() => void save('camera', withLayout(cam, target, l.layout))}>{l.short}</button>
       ))}
+      {/* Round 151: saved camera layouts (Streaming layout › Saved camera layouts), the whole layout at once. */}
+      {presets.length > 0 && (
+        <span role="group" aria-label="Saved camera layouts" className="flex flex-wrap items-center gap-1 border-l border-line pl-2" data-camera-strip-presets>
+          <span className="text-muted">Saved</span>
+          {presets.map((p) => {
+            const on = target === 'both' ? savedNow('screen') === p.id && savedNow('stream') === p.id : savedNow(target) === p.id
+            return <button key={p.id} aria-pressed={on} title={`${p.name}: the saved layout on ${target === 'both' ? 'the stream and the projector' : target === 'screen' ? 'the projector' : 'the stream'}`}
+              className={`rounded-sm border px-2.5 py-1 hover:border-muted ${on ? 'border-preview bg-raised text-ink' : 'border-line bg-raised text-muted'}`}
+              onClick={() => void save('camera', withCameraScene(cam, target, p.scene))} data-camera-strip-preset={p.id}>{p.name}</button>
+          })}
+        </span>
+      )}
       <span role="group" aria-label="Camera position" className="flex items-center gap-1 border-l border-line pl-2">
         <span className="text-muted">Position</span>
         {(['tl', 'tr', 'bl', 'br'] as Corner[]).map((c) => (

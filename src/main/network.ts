@@ -36,6 +36,7 @@ import { WebServer, type MediaFile, type PhoneBible, type WebServerStatus } from
 import { browserCountdown, countdownOnAudience } from '@shared/streamCountdown'
 import { activeLayoutId, browserStreamLayout, applySavedLayout } from '@shared/streamLayout'
 import { browserStreamTransition } from '@shared/streamTransition'
+import { withCameraScene } from '@shared/presets'
 
 /**
  * IPv4 addresses that other devices on the same network can reach, best first (round 85: the Wi-Fi or Ethernet adapter the
@@ -246,7 +247,7 @@ export class NetworkManager {
     const s = this.d.settings
     return buildRemoteState({
       feed: this.d.feed(), macros: s.get('macros'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), messages: s.get('messages'), props: s.get('props'),
-      overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), zoom: this.d.live.get().zoom,
+      overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), cameraPresets: s.get('cameraPresets'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), zoom: this.d.live.get().zoom,
       liveSlideId: this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
     })
   }
@@ -442,6 +443,13 @@ export class NetworkManager {
       case 'next': case 'previous': return this.d.relay({ type: cmd.type })
       case 'camera': return this.d.setCameraLayout(cmd.target, cmd.layout)
       case 'cameraSource': return this.d.setCameraSource?.(cmd.id)
+      case 'cameraPreset': {
+        const s = this.d.settings
+        const p = (s.get('cameraPresets') ?? []).find((x) => x.id === cmd.id)
+        if (!p) throw new Error('That saved camera layout is no longer there.')
+        s.set('camera', withCameraScene(s.get('camera'), cmd.target, p.scene))
+        return
+      }
       case 'ptz': return this.d.ptz?.(cmd.cmd)
       case 'vmix': { if (!this.d.vmix) throw new Error('vMix is not available.'); await this.d.vmix.run(cmd.action, true); return }
       case 'obs': { if (!this.d.obs) throw new Error('OBS is not available.'); await this.d.obs.run({ action: cmd.action, ...(cmd.scene ? { scene: cmd.scene } : {}) }, true); return }

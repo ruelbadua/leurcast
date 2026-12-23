@@ -1711,6 +1711,8 @@ function draw(s){
     $('nextSub').textContent=L.next?L.next.split('\\n')[0]:'';
     var cb=$('camera');cb.parentNode.hidden=!s.camera.configured;cb.textContent='';
     [['off','Slides'],['full','Camera'],['pip','Corner'],['slides','Slides in corner'],['split','Side by side'],['equal','Equal'],['lower','Words on camera']].forEach(function(p){btn(p[1],s.camera.stream===p[0]?'on':'',function(){send({type:'camera',target:'stream',layout:p[0]})},cb)});
+    var sv=$('camsaved'),saved=s.camera.saved||[];sv.hidden=!saved.length;sv.textContent='';
+    saved.forEach(function(p){btn(p.name,s.camera.savedStream===p.id?'on':'',function(){send({type:'cameraPreset',id:p.id,target:'stream'})},sv)});
     var cs=$('camsrc');cs.hidden=s.camera.sources.length<2;cs.textContent='';
     s.camera.sources.forEach(function(c){btn(c.name,s.camera.active===c.id?'on':'',function(){send({type:'cameraSource',id:c.id})},cs)});
     buildPtz(s.camera);
@@ -2223,7 +2225,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div id="sermon" hidden><div class="h">${I.notes}Sermon notes</div><div id="sermonpage" class="muted"></div><div id="sermontext"></div>
 <div class="g2 gap"><button id="sermonprev">${I.left}Page</button><button id="sermonnext">Page${I.right}</button></div></div>
 <div data-sec="stage" hidden><div class="h">${I.stage}Stage display</div><div id="stagebtns" class="row"></div></div>
-<div data-sec="camera" hidden><div class="h">${I.camera}Camera on the stream</div><div id="camera" class="row"></div><div id="camsrc" class="row gap" hidden></div>
+<div data-sec="camera" hidden><div class="h">${I.camera}Camera on the stream</div><div id="camera" class="row"></div><div id="camsaved" class="row gap" hidden></div><div id="camsrc" class="row gap" hidden></div>
 <div id="ptz" hidden><div class="h">Move the camera</div><div id="ptzpad" class="row three hold"></div><div id="ptzzoom" class="row two gap hold"></div><div id="ptzpre" class="row gap"></div></div></div>
 <div data-sec="macros" hidden><div class="h">${I.actions}Macros</div><div id="macros" class="row"></div></div>
 <div data-sec="timers" hidden><div class="h">${I.timer}Timers</div><div id="timers" class="row"></div></div>

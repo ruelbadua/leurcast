@@ -51,6 +51,8 @@ export function commandFromPath(segments: readonly string[], query: URLSearchPar
       case 'stream-layout': return segments.length === 2 ? { type: 'streamLayout', id: b === 'off' ? null : b } : null
       case 'zoom': return segments.length === 2 ? { type: 'zoom', step: b } : null
       case 'camera-source': return segments.length === 2 ? { type: 'cameraSource', id: b } : null
+      // Round 151: /do/camera-preset/<id> (on the stream), /do/camera-preset/<id>/screen or /both
+      case 'camera-preset': return segments.length === 2 ? { type: 'cameraPreset', id: b } : segments.length === 3 ? { type: 'cameraPreset', id: b, target: c } : null
       case 'stream': case 'record': return segments.length === 2 ? { type: a, op: b } : null
       // Round 58: /do/vmix/cut, /do/vmix/overlay-toggle, /do/vmix/fade-to-black… (camelCase works too)
       case 'vmix': return segments.length === 2 ? { type: 'vmix', action: b.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase()) } : null

@@ -2,6 +2,7 @@ import { areRemoteUsers } from './remoteUsers'
 import { parsePtzCommand, type PtzCommand } from './ptz'
 import { isVmixAction, type VmixAction, type VmixState } from './vmix'
 import { parseObsCommand, type ObsCommand, type ObsState } from './obs'
+import { cameraPresetFor, type CameraPreset } from './presets'
 import { activeSource, isCameraLayout, isCameraSourceId, isCameraTarget, type CameraLayout, type CameraSettings, type CameraTarget } from './camera'
 import { parseAudioRequest, type AudioBinState, type AudioRequest } from './audioBin'
 import type { Macro } from './macros'
@@ -126,6 +127,8 @@ export type RemoteCommand =
   | { type: 'goto'; slideId: string } // put one slide of the current list live
   | { type: 'camera'; target: CameraTarget; layout: CameraLayout }
   | { type: 'cameraSource'; id: string }
+  /** Round 151: a saved camera layout (setting cameraPresets) on the stream (default), the projector or both. */
+  | { type: 'cameraPreset'; id: string; target: CameraTarget }
   | { type: 'sermon'; op: 'next' | 'previous' } // turn the sermon notes page
   | { type: 'ptz'; cmd: PtzCommand }
   | { type: 'vmix'; action: VmixAction } // round 58: run a vMix function (cut, overlay, fade to black…)
@@ -165,6 +168,7 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
     case 'audio': { const r = parseAudioRequest(c.request); return r ? { type: 'audio', request: r } : null }
     case 'camera': return isCameraTarget(c.target) && isCameraLayout(c.layout) ? { type: 'camera', target: c.target, layout: c.layout } : null
     case 'cameraSource': return isCameraSourceId(c.id) ? { type: 'cameraSource', id: c.id } : null
+    case 'cameraPreset': return typeof c.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(c.id) && (c.target === undefined || isCameraTarget(c.target)) ? { type: 'cameraPreset', id: c.id, target: c.target ?? 'stream' } : null
     case 'sermon': return c.op === 'next' || c.op === 'previous' ? { type: 'sermon', op: c.op } : null
     case 'ptz': { const p = parsePtzCommand(c.cmd); return p ? { type: 'ptz', cmd: p } : null }
     case 'vmix': return isVmixAction(c.action) ? { type: 'vmix', action: c.action } : null
@@ -207,7 +211,9 @@ export interface RemoteState {
   service?: import('./serviceStart').RemoteService // the open service's start time and clock (round 40)
   screen?: { snap: boolean } // round 41: true when the live screen shows a web page or a camera, which the phone's live frame cannot draw
   access?: import('./remoteUsers').RemoteAccess // who is signed in and what they may do (added per phone by the server)
-  camera: { configured: boolean; stream: CameraLayout; screen: CameraLayout; sources: { id: string; name: string }[]; active: string | null; ptz: boolean; presets: { name: string; slot: number }[] }
+  camera: { configured: boolean; stream: CameraLayout; screen: CameraLayout; sources: { id: string; name: string }[]; active: string | null; ptz: boolean; presets: { name: string; slot: number }[]
+    /** Round 151: saved camera layouts, and the one on the stream now (null: none of them). */
+    saved: { id: string; name: string }[]; savedStream: string | null }
   vmix?: VmixState // round 58: vMix's program, preview, overlay, stream and recording, when LeurCast is linked to vMix
   obs?: ObsState // round 59: OBS's scenes, Studio Mode, LeurCast's source, stream and recording, when LeurCast is linked to OBS
   quickShown?: QuickOnScreen // round 74
@@ -244,6 +250,8 @@ export interface RemoteStateInput {
   stream: StreamStatus
   record: RecordStatus
   camera: CameraSettings
+  /** Round 151: saved camera layouts. */
+  cameraPresets?: CameraPreset[]
   allowStream: boolean
   allowOverlay: boolean
   quickSeconds?: number // Round 76: how long a phone announcement stays
@@ -290,7 +298,8 @@ export function buildRemoteState(i: RemoteStateInput): RemoteState {
     camera: {
       configured: i.camera.deviceId !== '' || (i.camera.sources ?? []).length > 0, stream: i.camera.stream.layout, screen: i.camera.screen.layout,
       sources: (i.camera.sources ?? []).map((s) => ({ id: s.id, name: s.name })), active: activeSource(i.camera)?.id ?? null,
-      ptz: !!i.camera.ptz && i.camera.ptz.mode !== 'off', presets: (i.camera.ptz?.presets ?? []).map((p) => ({ name: p.name, slot: p.slot }))
+      ptz: !!i.camera.ptz && i.camera.ptz.mode !== 'off', presets: (i.camera.ptz?.presets ?? []).map((p) => ({ name: p.name, slot: p.slot })),
+      saved: (i.cameraPresets ?? []).map((p) => ({ id: p.id, name: p.name })), savedStream: cameraPresetFor(i.cameraPresets ?? [], i.camera.stream)?.id ?? null
     }
   }
 }

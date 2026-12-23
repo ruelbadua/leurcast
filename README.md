@@ -705,6 +705,54 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 151: saved transitions and saved camera layouts
+
+Asked after Round 150: the two recommendations at the top of its list, "Transition presets" and "Camera layout presets".
+
+**1. Saved transitions.**
+
+- A saved transition is a name for an effect and its length.
+- Three come ready (Soft: Crossfade 1 s, Quick: Crossfade 300 ms, Glide: Move 750 ms). They can be renamed, changed or deleted like any other, up to 24.
+- Where you pick one:
+  - **the stream bar**, next to Transition: a "Saved…" list, plus a bookmark button that saves the transition in use when it is not saved yet;
+  - **each scene step**, next to "Into this step".
+- **Streaming layout › Saved transitions** lists them: rename, change the effect or length, **Use** (makes it the stream bar's transition; "In use" when it already is), delete, and **Save the stream bar's transition**.
+- Picking one **copies** the effect and length. So renaming, changing or deleting a saved transition never changes a scene that already uses it, or breaks it. The list shows the saved name while the transition in use is the same.
+
+**2. Saved camera layouts.**
+
+- A saved camera layout is the whole layout:
+  - the kind (Corner, Side by side, Equal…);
+  - the size and the corner;
+  - for Equal: the side, size, space and height;
+  - the background.
+- **Streaming layout › Saved camera layouts**: **Save this layout** saves what you are arranging (the button says "Saved as …" when it already is). Each saved layout has a small drawing, its name (rename in place), **Load** (puts it in the arranging area, so you check it and press Apply), replace with what you are arranging, and delete. Up to 24.
+- **The camera strip** (Camera on, in the bottom bar) shows a **Saved** group. One click puts the whole saved layout on the stream, the projector or both (the strip's "Camera on" choice). The one in use is lit.
+- **The phone remote** shows the saved layouts under "Camera on the stream"; a tap puts one on the stream. It needs the Camera permission, like the other camera buttons.
+- **Control API and Companion**:
+  - `/do/camera-preset/<id>` (the stream);
+  - `/do/camera-preset/<id>/screen` (the projector);
+  - `/do/camera-preset/<id>/both`.
+- A saved layout put on the stream is a camera change, so it uses the stream's transition (Move glides it).
+
+**Checked**:
+
+- 11 new tests, covering:
+  - validation of both settings;
+  - copies, not references;
+  - matching whatever the field order;
+  - the phone command and its permission, the Control API paths, the phone state;
+  - the phone page script still parses.
+- In the real app (fresh profile, a fake camera), each of these worked with no page errors:
+  - saved Equal and Corner, loaded Equal and applied it (stream: equal);
+  - clicked Corner in the camera strip (stream: pip, projector unchanged, Corner lit);
+  - picked Glide in the stream bar (move/750);
+  - changed to Wipe and saved it with the bookmark (the list then showed "Wipe, 750 ms");
+  - picked Soft in a scene step (crossfade/1000).
+- Full test suite, build and e2e passed.
+
+**Not tested here**: the phone buttons on a real phone (the page and the command are tested), and a real camera, OBS or projector.
+
 ## Round 150: a transition for each scene step, two equal pictures on a background, and a Streaming layout workspace
 
 Asked after Round 149, with two pictures: an OBS preview of "side by side" (the video in a tall slot with black bars above and below it) and the module bar with room next to Stage layout. The 5 GHz Wi-Fi fix is provisionally resolved by the user; nothing changed there.

@@ -129,6 +129,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 151**
+235. ~~Transition presets~~ (234): named transitions (three ready), picked from the stream bar and scene steps as a copy, managed in Streaming layout. Tested and checked in the real app.
+236. ~~Camera layout presets~~ (234): the whole camera layout saved by name; Streaming layout (save, load, replace), camera strip (stream, projector or both), phone remote, Control API `/do/camera-preset/<id>[/screen|/both]`. Tested and checked in the real app (not on a real phone).
+237. **Still open from 234**: Equal with two cameras (after measuring CPU on the church PC); a live-drawn draft monitor for the stream. Possible next: saved camera layouts in macros and in scene steps.
+
 **Round 150**
 230. ~~A transition per scene step~~ (left open in 227): each step chooses its own transition and length, or the stream's; a presentation step uses it into each slide. Tested (engine, page) and measured on the stream page.
 231. ~~Side by side leaves black bars around a 16:9 video~~ (the user's OBS picture): new layout **Equal**, two 16:9 boxes of the same size on a background (colour, blend, picture, video, motion loop), with size, gap, up/down and side. Stream and audience screen. Measured on the stream page.

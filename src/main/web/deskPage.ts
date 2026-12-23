@@ -1,53 +1,91 @@
 import { BRAND_ICON_URI } from '@shared/brand'
 import { CAMERA_LAYOUTS } from '../../shared/camera'
 import { STREAM_TRANSITIONS, STREAM_TRANSITION_MAX_MS, STREAM_TRANSITION_MIN_MS } from '../../shared/streamTransition'
+import { ICONS, scriptJson, svg } from './pages'
 
 /**
  * Round 154: the technician desk, a page for a laptop or desktop on the same network (see shared/desk.ts). It uses the phone
- * remote's commands and live state, laid out for a larger screen in four sections: Streaming, Cameras, Audio and Media.
+ * remote's commands and live state, laid out for a larger screen.
+ * Round 155: every button has an icon from the phone remote's set, and the page has ten sections in two groups, one shown at a
+ * time: Presentation (Actions, Stage, Flow, Slides, Bible, Chat, as on the phone remote) and Production (Streaming, Cameras,
+ * Audio, Media). A live rail (the audience screen, what is on it and what comes next, Previous and Next) stays in view on a wide
+ * screen. Every part is shown only with the matching permission, and the server checks each command again.
  * No libraries, no outside requests; every name and title is inserted with textContent. The page's policy forbids inline style
- * attributes, so sizes that change (bars, meters) are set from the script.
+ * attributes, so sizes that change (bars, meters) are set from the script. The script has no backslashes (it sits in a template).
  */
 
+/** The phone remote's icons, and a few more a desk needs (same 24 × 24 line style). */
+export const DESK_ICONS: Record<string, string> = {
+  ...ICONS,
+  logout: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'),
+  refresh: svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
+  home: svg('<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  shuffle: svg('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
+  repeat: svg('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
+  image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>'),
+  film: svg('<rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/>'),
+  layout: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>'),
+  check: svg('<path d="M20 6 9 17l-5-5"/>'),
+  scissors: svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'),
+  login: svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>')
+}
+const I = DESK_ICONS
+
 const CSS = `
-:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--raised:#1d2530;--line:#2a3441;--ink:#e6edf3;--muted:#8b98a7;--accent:#4f9cf9;--live:#ef4444;--ok:#22c55e;--warn:#f59e0b;--onaccent:#06101e}
+:root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--raised:#1d2530;--line:#2a3441;--ink:#e6edf3;--muted:#8b98a7;--accent:#4f9cf9;--live:#ef4444;--ok:#22c55e;--warn:#f59e0b;--onaccent:#06101e;--pick:#2563eb}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-button,select,input{font:inherit;color:inherit}
-button{cursor:pointer;border:1px solid var(--line);background:var(--raised);border-radius:8px;padding:7px 12px;min-height:34px}
+button,select,input,textarea{font:inherit;color:inherit}
+.ico{width:16px;height:16px;flex:none}
+button{cursor:pointer;border:1px solid var(--line);background:var(--raised);border-radius:8px;padding:7px 12px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}
 button:hover:not(:disabled){border-color:var(--muted)}button:disabled{opacity:.4;cursor:not-allowed}
 button.on{border-color:var(--accent);background:rgba(79,156,249,.18);color:#cfe3ff}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:600}
 button.danger{background:var(--live);border-color:var(--live);color:#fff;font-weight:600}
 button.confirm{background:var(--warn);border-color:var(--warn);color:#1a1200;font-weight:700}
-select,input[type=text],input[type=password],input[type=search]{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:34px}
+button.icon{padding:7px;min-width:34px}
+select,input[type=text],input[type=password],input[type=search],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:34px}
+textarea{resize:vertical;width:100%}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .hidden{display:none !important}
 #login{max-width:420px;margin:8vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;gap:12px}
 #login h1{margin:0;font-size:22px}#login p{margin:0;color:var(--muted)}#login label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 #err{color:#fca5a5;min-height:1.2em}#wait{color:var(--warn)}
-header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:10px 18px;background:rgba(13,17,23,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
-header img{width:28px;height:28px}header .t{display:flex;flex-direction:column;line-height:1.15}header .t b{font-size:15px}header .t span{font-size:12px;color:var(--muted)}
-nav{display:flex;gap:4px;margin-left:12px}nav a{color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:8px}nav a:hover{background:var(--raised);color:var(--ink)}
+header{position:sticky;top:0;z-index:5;background:rgba(13,17,23,.96);border-bottom:1px solid var(--line);backdrop-filter:blur(6px)}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 18px}
+.bar>img{width:28px;height:28px}.bar .t{display:flex;flex-direction:column;line-height:1.15;min-width:0}.bar .t b{font-size:15px}.bar .t span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{display:flex;align-items:center;gap:4px;padding:0 14px 8px;overflow-x:auto;scrollbar-width:thin}
+nav .grp{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:0 6px 0 8px;white-space:nowrap}
+nav .sep{width:1px;align-self:stretch;background:var(--line);margin:4px 8px}
+nav button{border-color:transparent;background:transparent;color:var(--muted);padding:6px 11px;white-space:nowrap}
+nav button:hover:not(:disabled){background:var(--raised);color:var(--ink);border-color:transparent}
+nav button.cur{background:var(--raised);color:var(--ink);border-color:var(--line);box-shadow:inset 0 -2px 0 var(--accent)}
+nav button .dot{min-width:16px;height:16px;border-radius:8px;background:var(--live);color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
 .grow{flex:1}.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);white-space:nowrap}
 .pill i{width:8px;height:8px;border-radius:50%;background:var(--muted)}.pill.ok i{background:var(--ok)}.pill.bad i{background:var(--live)}.pill.warn i{background:var(--warn)}
 .pill.live{border-color:var(--live);color:#fecaca}.pill.live i{background:var(--live);animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:16px;padding:16px 18px 40px;max-width:1800px;margin:0 auto}
-section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:70px}
-section>h2{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
-section>h2 .pill{margin-left:auto;text-transform:none;letter-spacing:0}
-h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;padding:16px 18px 40px;max-width:1900px;margin:0 auto;align-items:start}
+#rail{position:sticky;top:112px;display:flex;flex-direction:column;gap:12px}
+main{display:flex;flex-direction:column;gap:16px;min-width:0}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+section>h2,.card>h2{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+section>h2 .pill,.card>h2 .pill{margin-left:auto;text-transform:none;letter-spacing:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.row.end{justify-content:flex-end}
 .big{font-size:15px;padding:10px 16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.huge{font-size:17px;font-weight:600;padding:14px 12px;min-height:56px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .stat{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}.stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
 .stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat b.good{color:var(--ok)}.stat b.busy{color:var(--warn)}.stat b.bad{color:#fca5a5}
 .note{font-size:12px;color:var(--muted)}.note.warn{color:var(--warn)}.note.bad{color:#fca5a5}.note.good{color:var(--ok)}
 .meter{height:8px;background:var(--raised);border-radius:999px;overflow:hidden}.meter>div{height:100%;width:0;background:var(--ok);transition:width .2s}
 .box{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.015)}
-.box>.hd{display:flex;align-items:center;gap:8px;font-weight:600}.box>.hd .pill{margin-left:auto}
+.box>.hd{display:flex;align-items:center;gap:8px;font-weight:600}.box>.hd .pill,.box>.hd>select,.box>.hd>button{margin-left:auto}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.list{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.list{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .list>div{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}.list>div:last-child{border-bottom:0}
 .list>div span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.list>div button{padding:4px 10px;min-height:28px;font-size:12px}
 .empty{padding:10px;color:var(--muted);font-size:12px}
@@ -55,11 +93,44 @@ h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600}
 .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 .mon .cap{position:absolute;left:8px;bottom:8px;font-size:11px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:6px;color:#ddd}
 .seek{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+.now{font-size:15px;white-space:pre-wrap;max-height:150px;overflow:auto}.nxt{font-size:13px;color:var(--muted);white-space:pre-wrap;max-height:90px;overflow:auto}
+.lab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px}
+.big-now{font-size:28px;line-height:1.3;white-space:pre-wrap}.big-next{font-size:19px;color:var(--muted);white-space:pre-wrap}
+.flow{display:flex;flex-direction:column;gap:6px}
+.flow button{justify-content:flex-start;text-align:left;padding:10px 12px;gap:12px}
+.flow button .n{width:26px;height:26px;border-radius:7px;background:var(--bg);display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);flex:none}
+.flow button .f{flex:1;min-width:0;display:flex;flex-direction:column}.flow button .f b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.flow button .f span{font-size:12px;color:var(--muted)}
+.flow button.cur{border-color:var(--live);background:rgba(239,68,68,.12)}.flow button.pick{border-color:var(--accent)}
+.tag{font-size:10px;font-weight:700;letter-spacing:.06em;border-radius:5px;padding:2px 6px;background:var(--live);color:#fff}.tag.pv{background:var(--pick)}
+.slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.sl{flex-direction:column;align-items:stretch;padding:0;overflow:hidden;gap:0;text-align:left}
+.sl .th{position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:8px;font-size:12px;text-align:center;white-space:pre-wrap;overflow:hidden}
+.sl .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sl .meta{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12px;color:var(--muted)}.sl .meta .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl.cur{border-color:var(--live);box-shadow:0 0 0 1px var(--live)}
+.shead{display:flex;align-items:center;gap:10px}.shead>div{flex:1;min-width:0;display:flex;flex-direction:column}.shead>div span{font-size:12px;color:var(--muted)}
+.verses{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow:auto}.verses>*,.chatlog>*,.flow>*,.list>div{flex:none}
+.verse{justify-content:flex-start;text-align:left;align-items:baseline;gap:6px;white-space:normal}.verse sup{color:var(--muted)}
+.verse.pick{border-color:var(--pick);background:rgba(37,99,235,.15)}.verse.live{border-color:var(--live)}
+.chatlog{display:flex;flex-direction:column;gap:8px;max-height:52vh;min-height:160px;overflow:auto;padding:4px}
+.bub{max-width:80%;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px 10px;white-space:pre-wrap;word-break:break-word}.bub b{display:block;font-size:11px;color:var(--muted)}
+.bub.me{align-self:flex-end;background:rgba(79,156,249,.16);border-color:rgba(79,156,249,.5)}
+.sendrow{display:flex;gap:6px}.sendrow input[type=text]{flex:1;min-width:0}
 #toast{position:fixed;right:18px;bottom:18px;max-width:420px;background:var(--raised);border:1px solid var(--line);border-left:4px solid var(--live);border-radius:10px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:20}
 #toast.ok{border-left-color:var(--ok)}
 .lock{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:10px;padding:10px}
-@media (max-width:980px){main{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}nav{display:none}.grid2{grid-template-columns:1fr}}
+@media (max-width:1280px){.layout{grid-template-columns:minmax(0,1fr) 330px}}
+@media (max-width:1000px){.layout{grid-template-columns:1fr}#rail{position:static;order:-1}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.bar .pill.opt{display:none}}
+@media (max-width:640px){nav .grp,nav .sep{display:none}}
 `
+
+// The sections: the tab's id, its label and icon, and its group.
+const TABS: [string, string, string, 'pres' | 'prod'][] = [
+  ['actions', 'Actions', 'actions', 'pres'], ['stage', 'Stage', 'stage', 'pres'], ['flow', 'Flow', 'flow', 'pres'], ['slides', 'Slides', 'slides', 'pres'],
+  ['bible', 'Bible', 'bible', 'pres'], ['chat', 'Chat', 'chat', 'pres'],
+  ['stream', 'Streaming', 'stream', 'prod'], ['cameras', 'Cameras', 'camera', 'prod'], ['audio', 'Audio', 'music', 'prod'], ['media', 'Media', 'image', 'prod']
+]
+const tabBtn = (t: (typeof TABS)[number]): string => `<button type="button" data-tab="${t[0]}" aria-controls="s-${t[0]}">${I[t[2]]}<span>${t[1]}</span>${t[0] === 'chat' ? '<span class="dot hidden" id="chatdot"></span>' : ''}</button>`
 
 export function deskPage(nonce: string, churchName: string): string {
   const name = churchName.replace(/[<>&"']/g, '').slice(0, 80) || 'LeurCast'
@@ -72,27 +143,82 @@ export function deskPage(nonce: string, churchName: string): string {
 <div id="login">
   <img src="${BRAND_ICON_URI}" width="52" height="52" alt="LeurCast">
   <h1>Technician desk</h1>
-  <p>${name}: streaming, cameras, sound and media from this computer. Enter the PIN or your access code from LeurCast → Phone, OBS and vMix.</p>
+  <p>${name}: the service, streaming, cameras, sound and media from this computer. Enter the PIN or your access code from LeurCast → Phone, OBS and vMix.</p>
   <label>This computer’s name (the operator sees it)<input id="dname" type="text" maxlength="40" autocomplete="off" placeholder="Sound desk laptop"></label>
   <label>PIN or access code<input id="dcode" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>
   <div id="err" role="alert"></div><div id="wait" class="hidden" role="status"></div>
-  <button id="go" class="primary big">Connect</button>
+  <button id="go" class="primary big">${I.login}<span>Connect</span></button>
 </div>
 <div id="app" class="hidden">
 <header>
+  <div class="bar">
   <img src="${BRAND_ICON_URI}" alt=""><div class="t"><b>Technician desk</b><span id="who"></span></div>
-  <nav aria-label="Sections"><a href="#s-stream">Streaming</a><a href="#s-cameras">Cameras</a><a href="#s-audio">Audio</a><a href="#s-media">Media</a></nav>
   <span class="grow"></span>
+  <span id="livepill" class="pill opt"><i></i><span>Nothing live</span></span>
   <span id="onair" class="pill"><i></i><span>Off air</span></span>
   <span id="recpill" class="pill"><i></i><span>Not recording</span></span>
-  <span id="load" class="pill" title="The main computer’s processor and memory"><i></i><span>Main PC</span></span>
+  <span id="load" class="pill opt" title="The main computer’s processor and memory"><i></i><span>Main PC</span></span>
   <span id="conn" class="pill"><i></i><span>Connecting…</span></span>
-  <button id="out">Sign out</button>
+  <button id="out" title="Sign out of the technician desk">${I.logout}<span>Sign out</span></button>
+  </div>
+  <nav aria-label="Sections"><span class="grp">Presentation</span>${TABS.filter((t) => t[3] === 'pres').map(tabBtn).join('')}<span class="sep"></span><span class="grp">Production</span>${TABS.filter((t) => t[3] === 'prod').map(tabBtn).join('')}</nav>
 </header>
+<div class="layout">
 <main>
-<section id="s-stream" aria-labelledby="h-stream"><h2 id="h-stream">Streaming <span id="health" class="pill"><i></i><span>Idle</span></span></h2>
+<section id="s-actions" data-sec="actions" aria-labelledby="h-actions"><h2 id="h-actions">${I.actions}Actions</h2>
+  <div id="act-lock" class="lock hidden">Your access does not include changing slides. You can still see what is on the screen.</div>
+  <div class="g2"><button id="prev" class="huge">${I.left}<span>Previous</span></button><button id="next" class="huge primary">${I.right}<span>Next</span></button></div>
+  <div class="g2"><button id="itemPrev">${I.skipBack}<span id="itemPrevL">Previous item</span></button><button id="itemNext">${I.skipFwd}<span id="itemNextL">Next item</span></button></div>
+  <div class="box"><div class="hd">${I.screen}Output</div><div id="out-lock" class="lock hidden">Your access does not include blanking or clearing the screen.</div>
+    <div class="g3"><button id="blackBtn">${I.blank}<span>Blank output</span></button><button id="textBtn">${I.hideText}<span>Hide lyrics</span></button><button id="clearBtn">${I.clear}<span>Clear all</span></button></div></div>
+  <div class="box" id="zoomBox"><div class="hd">${I.zoomIn}Zoom <span class="pill" id="zLabel"><i></i><span>100%</span></span></div>
+    <div class="row"><button id="zOut" class="icon" title="Zoom out" aria-label="Zoom out">${I.zoomOut}</button><button id="zReset" title="Reset zoom">${I.reset}<span>100%</span></button><button id="zIn" class="icon" title="Zoom in" aria-label="Zoom in">${I.zoomIn}</button>
+    <span class="grow"></span><span id="zPad" class="row"><button id="zL" class="icon" aria-label="Move left" title="Move left">${I.left}</button><button id="zU" class="icon" aria-label="Move up" title="Move up">${I.up}</button><button id="zD" class="icon" aria-label="Move down" title="Move down">${I.down}</button><button id="zR" class="icon" aria-label="Move right" title="Move right">${I.right}</button></span></div></div>
+  <div class="box hidden" id="sermonBox"><div class="hd">${I.notes}Sermon notes <span class="pill" id="sermonPage"><i></i><span></span></span></div><div id="sermonText" class="nxt"></div>
+    <div class="row"><button id="sermonPrev">${I.left}<span>Page</span></button><button id="sermonNext"><span>Page</span>${I.right}</button></div></div>
+  <div class="grid2">
+    <div class="box" data-need="macros"><div class="hd">${I.actions}Macros</div><div class="row" id="macros"></div></div>
+    <div class="box" data-need="overlays"><div class="hd">${I.timer}Timers</div><div class="row" id="timers"></div></div>
+    <div class="box" data-need="overlays"><div class="hd">${I.message}Messages</div><div class="row" id="messages"></div></div>
+    <div class="box" data-need="overlays"><div class="hd">${I.layers}Props</div><div class="row" id="props"></div></div>
+  </div>
+  <div class="box" data-need="announce"><div class="hd">${I.megaphone}Announce on screen</div>
+    <textarea id="qtext" maxlength="200" rows="2" placeholder="Short announcement" autocomplete="off" aria-label="Announcement"></textarea>
+    <div class="row"><button id="qAud">${I.screen}<span>To audience</span></button><button id="qStage">${I.stage}<span>To stage</span></button><button id="qFull">${I.screen}<span>Full screen on the audience</span></button><span class="grow"></span><button id="qTake" class="hidden">${I.clear}<span>Take it down</span></button></div>
+    <div class="note" id="qNote"></div></div>
+</section>
+<section id="s-stage" data-sec="stage" aria-labelledby="h-stage"><h2 id="h-stage">${I.stage}Stage <span class="pill" id="sclock"><i></i><span>--:--</span></span></h2>
+  <div class="box"><div class="lab">Now · <span id="ssec"></span></div><div id="snow" class="big-now"></div></div>
+  <div class="box"><div class="lab">Next</div><div id="snext" class="big-next"></div></div>
+  <div class="box hidden" id="snotesBox"><div class="lab">${I.notes}Notes</div><div id="snotes" class="nxt"></div></div>
+  <div class="row" id="stimers"></div>
+  <div class="box" data-need="stage"><div class="hd">${I.stage}Stage display layout</div><div class="row" id="stagebtns"></div></div>
+</section>
+<section id="s-flow" data-sec="flow" aria-labelledby="h-flow"><h2 id="h-flow">${I.flow}Service flow <span class="pill" id="flowcount"><i></i><span></span></span></h2>
+  <div class="note">Click an item to see its slides. An item with one slide goes on screen at once.</div>
+  <div id="flowlist" class="flow"></div>
+</section>
+<section id="s-slides" data-sec="slides" aria-labelledby="h-slides"><h2 id="h-slides">${I.slides}Slides</h2>
+  <div class="shead"><button id="gprev" class="icon" aria-label="Previous item" title="Previous item">${I.left}</button><div><b id="slidegroup"></b><span><span id="slidecount"></span> · click a slide to show it</span></div><button id="gnext" class="icon" aria-label="Next item" title="Next item">${I.right}</button></div>
+  <div id="sendTo" class="g2 hidden"><button id="toScreen" class="on">${I.screen}<span>Audience screen</span></button><button id="toStream">${I.stream}<span>Stream only</span></button></div>
+  <div id="slides" class="slides"></div>
+</section>
+<section id="s-bible" data-sec="bible" aria-labelledby="h-bible"><h2 id="h-bible">${I.bible}Bible</h2>
+  <div class="sendrow"><select id="bver" aria-label="Translation"></select><input id="bq" type="text" placeholder="John 3:16 or words" autocomplete="off" aria-label="Reference or words"><button id="bgo" class="primary">${I.search}<span>Find</span></button></div>
+  <div class="g3"><select id="bbook" aria-label="Book"></select><select id="bch" aria-label="Chapter"></select><select id="bvs" aria-label="Verse"></select></div>
+  <div id="bnow" class="note hidden"></div>
+  <div id="bres" class="verses"></div>
+  <div class="row end"><button id="bprev">${I.eye}<span>Preview</span></button><button id="bsend" class="primary">${I.send}<span>Send to output</span></button></div>
+  <div class="note">Click a verse to pick it; a click next to the picked verses adds to them. Picked verses are blue; verses on the output are red.</div>
+</section>
+<section id="s-chat" data-sec="chat" aria-labelledby="h-chat"><h2 id="h-chat">${I.chat}Chat with the operator</h2>
+  <div id="chatlog" class="chatlog"></div>
+  <div class="row" id="chips"></div>
+  <div class="sendrow"><input id="cname" type="text" maxlength="24" placeholder="Your name" autocomplete="off" aria-label="Your name"><input id="ctext" type="text" maxlength="300" placeholder="Message the operator" autocomplete="off" aria-label="Message"><button id="csend" class="primary">${I.send}<span>Send</span></button></div>
+</section>
+<section id="s-stream" data-sec="stream" aria-labelledby="h-stream"><h2 id="h-stream">${I.stream}Streaming <span id="health" class="pill"><i></i><span>Idle</span></span></h2>
   <div id="stream-lock" class="lock hidden">Your access does not include starting or stopping the stream. You can still watch how it is doing.</div>
-  <div class="row"><button id="streamBtn" class="primary big">Start stream</button><button id="recBtn" class="big">Start recording</button><span id="uptime" class="note"></span></div>
+  <div class="row"><button id="streamBtn" class="primary big">${I.stream}<span>Start stream</span></button><button id="recBtn" class="big">${I.record}<span>Start recording</span></button><span id="uptime" class="note"></span></div>
   <div class="stats">
     <div class="stat"><small>Frames / s</small><b id="st-fps">–</b></div>
     <div class="stat"><small>Bitrate</small><b id="st-kbps">–</b></div>
@@ -106,64 +232,74 @@ export function deskPage(nonce: string, churchName: string): string {
   <div><div class="note">Stream sound</div><div class="meter"><div id="st-level"></div></div></div>
   <div id="st-note" class="note"></div>
   <div class="note" id="st-cfg"></div>
-  <div class="box"><div class="hd">What the stream shows <span id="sc-mode" class="pill"><i></i><span>Follows the audience screen</span></span></div>
+  <div class="box"><div class="hd">${I.layout}What the stream shows <span id="sc-mode" class="pill"><i></i><span>Follows the audience screen</span></span></div>
     <div class="row" id="sc-ops"></div>
     <h3>Pre-service scenes</h3><div class="row" id="sc-scenes"></div>
     <h3>Stream layouts</h3><div class="row" id="sc-layouts"></div>
   </div>
   <div class="grid2">
-    <div class="box" id="obs"><div class="hd">OBS <span class="pill" id="obs-pill"><i></i><span>Not linked</span></span></div><div class="row" id="obs-ops"></div><h3>Scenes</h3><div class="row" id="obs-scenes"></div></div>
-    <div class="box" id="vmix"><div class="hd">vMix <span class="pill" id="vmix-pill"><i></i><span>Not linked</span></span></div><div class="row" id="vmix-ops"></div><div class="note" id="vmix-note"></div></div>
+    <div class="box" id="obs"><div class="hd">${I.camera}OBS <span class="pill" id="obs-pill"><i></i><span>Not linked</span></span></div><div class="row" id="obs-ops"></div><h3>Scenes</h3><div class="row" id="obs-scenes"></div></div>
+    <div class="box" id="vmix"><div class="hd">${I.camera}vMix <span class="pill" id="vmix-pill"><i></i><span>Not linked</span></span></div><div class="row" id="vmix-ops"></div><div class="note" id="vmix-note"></div></div>
   </div>
 </section>
-<section id="s-cameras" aria-labelledby="h-cam"><h2 id="h-cam">Cameras <span id="cam-pill" class="pill"><i></i><span>–</span></span></h2>
+<section id="s-cameras" data-sec="cameras" aria-labelledby="h-cam"><h2 id="h-cam">${I.camera}Cameras <span id="cam-pill" class="pill"><i></i><span>–</span></span></h2>
   <div id="cam-lock" class="lock hidden">Your access does not include the cameras.</div>
   <div id="cam-none" class="lock hidden">No camera is set up in LeurCast yet (Settings › Camera on the main computer).</div>
-  <div class="mon"><iframe id="mon" title="Audience screen" tabindex="-1" aria-hidden="true"></iframe><span class="cap">Audience screen, live</span></div>
-  <h3>Camera</h3><div class="row" id="cam-sources"></div>
+  <h3>${I.camera}Camera</h3><div class="row" id="cam-sources"></div>
   <div class="grid2">
-    <div class="box"><div class="hd">On the stream</div><div class="row" id="cam-stream"></div></div>
-    <div class="box"><div class="hd">On the audience screen</div><div class="row" id="cam-screen"></div></div>
+    <div class="box"><div class="hd">${I.stream}On the stream</div><div class="row" id="cam-stream"></div></div>
+    <div class="box"><div class="hd">${I.screen}On the audience screen</div><div class="row" id="cam-screen"></div></div>
   </div>
-  <div class="box"><div class="hd">Saved camera layouts <select id="cam-target" aria-label="Where a saved layout goes"><option value="stream">Stream</option><option value="screen">Audience screen</option><option value="both">Both</option></select></div><div class="row" id="cam-saved"></div><div class="note" id="cam-two"></div></div>
-  <div class="box"><div class="hd">Stream transition</div>
-    <div class="row"><select id="tr-type" aria-label="Transition effect"></select><select id="tr-ms" aria-label="Transition length"></select><button id="tr-set">Use</button></div>
+  <div class="box"><div class="hd">${I.layout}Saved camera layouts <select id="cam-target" aria-label="Where a saved layout goes"><option value="stream">Stream</option><option value="screen">Audience screen</option><option value="both">Both</option></select></div><div class="row" id="cam-saved"></div><div class="note" id="cam-two"></div></div>
+  <div class="box"><div class="hd">${I.fade}Stream transition</div>
+    <div class="row"><select id="tr-type" aria-label="Transition effect"></select><select id="tr-ms" aria-label="Transition length"></select><button id="tr-set">${I.check}<span>Use</span></button></div>
     <div class="row" id="tr-saved"></div><div class="note">Used when the stream changes camera, layout or scene.</div></div>
-  <div class="box hidden" id="ptz"><div class="hd">Camera positions (PTZ)</div><div class="row" id="ptz-presets"></div>
-    <div class="row"><button data-ptz="left">◀</button><button data-ptz="up">▲</button><button data-ptz="down">▼</button><button data-ptz="right">▶</button><button data-ptz="stop">Stop</button><button data-zoom="in">Zoom +</button><button data-zoom="out">Zoom −</button><button data-zoom="stop">Zoom stop</button><button id="ptz-home">Home</button></div></div>
+  <div class="box hidden" id="ptz"><div class="hd">${I.camera}Camera positions (PTZ)</div><div class="row" id="ptz-presets"></div>
+    <div class="row"><button data-ptz="left" class="icon" aria-label="Pan left" title="Pan left">${I.left}</button><button data-ptz="up" class="icon" aria-label="Tilt up" title="Tilt up">${I.up}</button><button data-ptz="down" class="icon" aria-label="Tilt down" title="Tilt down">${I.down}</button><button data-ptz="right" class="icon" aria-label="Pan right" title="Pan right">${I.right}</button><button data-ptz="stop">${I.stop}<span>Stop</span></button><button data-zoom="in">${I.zoomIn}<span>Zoom +</span></button><button data-zoom="out">${I.zoomOut}<span>Zoom −</span></button><button data-zoom="stop">${I.stop}<span>Zoom stop</span></button><button id="ptz-home">${I.home}<span>Home</span></button></div></div>
 </section>
-<section id="s-audio" aria-labelledby="h-audio"><h2 id="h-audio">Audio <span id="au-pill" class="pill"><i></i><span>Stopped</span></span></h2>
+<section id="s-audio" data-sec="audio" aria-labelledby="h-audio"><h2 id="h-audio">${I.music}Audio <span id="au-pill" class="pill"><i></i><span>Stopped</span></span></h2>
   <div id="audio-lock" class="lock hidden">Your access does not include the background music.</div>
-  <div class="box"><div class="hd"><span id="au-track">Nothing playing</span></div><div class="note" id="au-list"></div>
+  <div class="box"><div class="hd">${I.music}<span id="au-track">Nothing playing</span></div><div class="note" id="au-list"></div>
     <div class="seek"><span id="au-pos">0:00</span><input type="range" id="au-seek" min="0" max="1000" value="0" aria-label="Position in the track"><span id="au-dur">0:00</span></div>
-    <div class="row"><button id="au-prev">⏮ Previous</button><button id="au-play" class="primary">Play</button><button id="au-stop">Stop</button><button id="au-next">Next ⏭</button><button id="au-fade">Fade out</button></div>
+    <div class="row"><button id="au-prev">${I.skipBack}<span>Previous</span></button><button id="au-play" class="primary">${I.play}<span>Play</span></button><button id="au-stop">${I.stop}<span>Stop</span></button><button id="au-next"><span>Next</span>${I.skipFwd}</button><button id="au-fade">${I.fade}<span>Fade out</span></button></div>
     <div class="row"><span class="note">Volume</span><input type="range" id="au-vol" min="0" max="100" aria-label="Music volume"><span id="au-volv" class="note"></span></div>
-    <div class="row"><button id="au-loop">Repeat: off</button><button id="au-shuffle">Shuffle</button></div>
+    <div class="row"><button id="au-loop">${I.repeat}<span>Repeat: off</span></button><button id="au-shuffle">${I.shuffle}<span>Shuffle</span></button></div>
     <div id="au-err" class="note bad"></div>
   </div>
   <div class="grid2">
-    <div><h3>Playlists</h3><div class="list" id="au-playlists"></div></div>
-    <div><h3>Music library <input id="au-q" type="search" placeholder="Search" aria-label="Search the music"></h3><div class="list" id="au-music"></div></div>
+    <div><h3>${I.flow}Playlists</h3><div class="list" id="au-playlists"></div></div>
+    <div><h3>${I.music}Music library <input id="au-q" type="search" placeholder="Search" aria-label="Search the music"></h3><div class="list" id="au-music"></div></div>
   </div>
 </section>
-<section id="s-media" aria-labelledby="h-media"><h2 id="h-media">Media <span id="md-pill" class="pill"><i></i><span>No video</span></span></h2>
-  <div class="box"><div class="hd">Video on the audience screen</div><div id="vid-title" class="note">No video is playing on the audience screen.</div>
+<section id="s-media" data-sec="media" aria-labelledby="h-media"><h2 id="h-media">${I.image}Media <span id="md-pill" class="pill"><i></i><span>No video</span></span></h2>
+  <div class="box"><div class="hd">${I.film}Video on the audience screen</div><div id="vid-title" class="note">No video is playing on the audience screen.</div>
     <div class="seek"><span id="vid-pos">0:00</span><input type="range" id="vid-seek" min="0" max="1000" value="0" aria-label="Position in the video"><span id="vid-dur">0:00</span></div>
-    <div class="row"><button id="vid-back">−10 s</button><button id="vid-play" class="primary">Play</button><button id="vid-stop">Stop</button><button id="vid-mute">Sound off</button></div>
+    <div class="row"><button id="vid-back">${I.skipBack}<span>−10 s</span></button><button id="vid-play" class="primary">${I.play}<span>Play</span></button><button id="vid-stop">${I.stop}<span>Stop</span></button><button id="vid-mute">${I.soundOff}<span>Sound off</span></button></div>
     <div class="row"><span class="note">Volume</span><input type="range" id="vid-vol" min="0" max="100" aria-label="Video volume"></div>
     <div id="vid-lock" class="lock hidden">Your access does not include the screen’s video.</div></div>
-  <div class="box"><div class="hd">The stream’s own video or motion loop</div><div id="sv-title" class="note">The stream follows the audience screen.</div>
-    <div class="row"><button data-sc="playPause">Play / pause</button><button data-sc="restart">From the start</button><button data-sc="loop" id="sv-loop">Loop</button></div></div>
-  <div class="box"><div class="hd">Photos and videos <button id="md-refresh">Refresh</button></div>
+  <div class="box"><div class="hd">${I.stream}The stream’s own video or motion loop</div><div id="sv-title" class="note">The stream follows the audience screen.</div>
+    <div class="row"><button data-sc="playPause">${I.play}<span>Play / pause</span></button><button data-sc="restart">${I.reset}<span>From the start</span></button><button data-sc="loop" id="sv-loop">${I.repeat}<span>Loop</span></button></div></div>
+  <div class="box"><div class="hd">${I.image}Photos and videos <button id="md-refresh">${I.refresh}<span>Refresh</span></button></div>
     <div id="md-lock" class="lock hidden">Your access does not include showing media on the screen (Announce on screen).</div>
-    <div class="list" id="md-list"></div><div class="row"><button id="md-clear">Take it down</button><span class="note">Shows the photo or video full screen on the audience screen, off the service order; the operator’s next slide replaces it.</span></div></div>
+    <div class="list" id="md-list"></div><div class="row"><button id="md-clear">${I.clear}<span>Take it down</span></button><span class="note">Shows the photo or video full screen on the audience screen, off the service order; the operator’s next slide replaces it.</span></div></div>
 </section>
 </main>
+<aside id="rail" aria-label="The audience screen">
+  <div class="card"><h2>${I.screen}Audience screen <span id="railpill" class="pill"><i></i><span>–</span></span></h2>
+    <div class="mon"><iframe id="mon" title="Audience screen" tabindex="-1" aria-hidden="true"></iframe><span class="cap" id="moncap">Live</span></div>
+    <div class="lab" id="rtitle"></div>
+    <div id="rnow" class="now"></div>
+    <div class="lab">Next</div><div id="rnext" class="nxt"></div>
+    <div class="g2"><button id="rprev" class="big">${I.left}<span>Previous</span></button><button id="rnextBtn" class="big primary"><span>Next</span>${I.right}</button></div>
+    <div class="g2"><button id="rblack">${I.blank}<span>Blank</span></button><button id="rtext">${I.hideText}<span>Hide lyrics</span></button></div>
+  </div>
+</aside>
+</div>
 </div>
 <div id="toast" class="hidden" role="status"></div>
 <script nonce="${nonce}">
 (function(){
-var LAYOUTS=${layouts}, EFFECTS=${effects}, TMIN=${STREAM_TRANSITION_MIN_MS}, TMAX=${STREAM_TRANSITION_MAX_MS};
+var LAYOUTS=${layouts}, EFFECTS=${effects}, TMIN=${STREAM_TRANSITION_MIN_MS}, TMAX=${STREAM_TRANSITION_MAX_MS}, IC=${scriptJson(DESK_ICONS)};
 var KEY='leurcast.desk';
 var $=function(id){return document.getElementById(id)};
 var store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){store={}}
@@ -171,20 +307,41 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
 if(!/^[0-9a-f]{64}$/.test(store.secret||'')){var b=new Uint8Array(32);crypto.getRandomValues(b);store.secret=Array.prototype.map.call(b,function(x){return(x<16?'0':'')+x.toString(16)}).join('');save()}
 $('dname').value=store.name||'';
 var token=store.token||'', st=null, es=null, lib={playlists:[],music:[],photos:[]}, perms=[], pollT=null, toastT=null;
+var tab=store.tab||'stream', outRev=-1, outline=[], pickG=null, toStream=false, flowSig='', slideSig='', lastActive=null;
+var chatId=0, chatEpoch=null, chatRev=null, chatFirst=true, unread=0, bibleLoaded=false, bref='', bShown=null, bPick=null, bLive=null, bchap=[];
 function toast(t,ok){var el=$('toast');el.textContent=t;el.className=ok?'ok':'';clearTimeout(toastT);toastT=setTimeout(function(){el.className='hidden'},ok?2500:6000)}
 function show(app){$('login').classList.toggle('hidden',app);$('app').classList.toggle('hidden',!app)}
 function clock(ms){var s=Math.max(0,Math.round((ms||0)/1000));var h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x}
-function pill(el,cls,text){el.className='pill'+(cls?' '+cls:'');el.lastChild.textContent=text}
+function pill(el,cls,text){var opt=el.classList.contains('opt');el.className='pill'+(cls?' '+cls:'')+(opt?' opt':'');el.lastChild.textContent=text}
 function api(path,opt){opt=opt||{};var h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;return fetch(path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined,cache:'no-store'}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{status:r.status,body:j}})})}
 function cmd(c){return api('/api/command',{method:'POST',body:c}).then(function(r){if(r.status===401){signOut('Signed out. Sign in again.');return false}if(r.status!==200){toast(r.body.error||'Could not do that.');return false}return true},function(){toast('The main computer did not answer. Check the network.');return false})}
 function can(p){return perms.indexOf(p)>=0}
-function btn(label,on,click,cls){var b=document.createElement('button');b.type='button';b.textContent=label;if(on)b.classList.add('on');if(cls)b.classList.add(cls);b.addEventListener('click',click);return b}
+function mk(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e}
+// An icon from the page's own set (constant SVG, never text from the network).
+function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';return t.firstChild||document.createTextNode('')}
+// A button with an icon and its words (the words in their own span, so the label can change without losing the icon).
+function btn(label,on,click,cls,icon){var b=document.createElement('button');b.type='button';if(icon)b.appendChild(ic(icon));mk('span',undefined,label,b);if(on)b.classList.add('on');if(cls)b.classList.add(cls);b.addEventListener('click',click);return b}
+function setLabel(b,text,icon){var s=b.querySelector('span:not(.dot)');if(s&&s.textContent!==text)s.textContent=text;if(icon&&b.dataset.ic!==icon){b.dataset.ic=icon;var old=b.querySelector('svg');var n=ic(icon);if(old)b.replaceChild(n,old);else b.insertBefore(n,b.firstChild)}}
 // Buttons that change what goes out ask once more: the first click arms them for four seconds.
 function confirmClick(b,label,run){
-  if(b.dataset.armed==='1'){b.dataset.armed='';b.classList.remove('confirm');b.textContent=b.dataset.old||b.textContent;run();render();return}
-  b.dataset.armed='1';b.dataset.old=b.textContent;b.textContent=label;b.classList.add('confirm');
-  setTimeout(function(){if(b.dataset.armed==='1'){b.dataset.armed='';b.classList.remove('confirm');b.textContent=b.dataset.old||b.textContent;render()}},4000)}
+  if(b.dataset.armed==='1'){b.dataset.armed='';b.classList.remove('confirm');setLabel(b,b.dataset.old||'');run();render();return}
+  b.dataset.armed='1';var s=b.querySelector('span');b.dataset.old=s?s.textContent:'';setLabel(b,label);b.classList.add('confirm');
+  setTimeout(function(){if(b.dataset.armed==='1'){b.dataset.armed='';b.classList.remove('confirm');setLabel(b,b.dataset.old||'');render()}},4000)}
 function fill(el,key,make){var k=JSON.stringify(key);if(el.dataset.k===k)return;el.dataset.k=k;el.textContent='';make(el)}
+function empty(el,text){return mk('div','empty',text,el)}
+
+// ----- Sections: one shown at a time, remembered on this computer
+function tabOk(t){if(t==='flow'||t==='slides'||t==='bible')return can('slides');if(t==='chat')return can('chat');return true}
+function setTab(t){
+  if(st&&!tabOk(t))t='stream';tab=t;store.tab=t;save();
+  Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){var on=b.dataset.tab===t;b.classList.toggle('cur',on);b.setAttribute('aria-current',on?'page':'false')});
+  Array.prototype.forEach.call(document.querySelectorAll('main>section'),function(s){s.classList.toggle('hidden',s.dataset.sec!==t)});
+  if(t==='chat'){unread=0;drawUnread()}
+  if(t==='bible')loadBible();
+  slideSig='';flowSig='';
+  render();
+}
+Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){b.addEventListener('click',function(){if(b.dataset.tab==='slides')pickG=null;setTab(b.dataset.tab)})});
 
 // ----- Sign-in and pairing
 $('go').addEventListener('click',signIn);$('dcode').addEventListener('keydown',function(e){if(e.key==='Enter')signIn()});
@@ -214,20 +371,158 @@ function signedIn(t){token=t;store.token=t;save();show(true);connect();loadLib()
 function signOut(msg){token='';store.token='';save();if(es){es.close();es=null}show(false);$('mon').removeAttribute('src');if(msg)$('err').textContent=msg}
 $('out').addEventListener('click',function(){signOut('')});
 
-// ----- Live state (the same events as the phone remote, a quarter of a second after a change)
+// ----- Live state (the same events as the phone remote, a quarter of a second after a change). Nothing here polls the main
+// computer: the slide list and the chat are fetched only when the state says they changed (the library on Refresh and once a minute).
 function connect(){
   if(es)es.close();pill($('conn'),'warn','Connecting…');
   es=new EventSource('/api/events?t='+encodeURIComponent(token));
   es.onopen=function(){pill($('conn'),'ok','Connected')};
   es.onerror=function(){pill($('conn'),'bad','Reconnecting…')};
   es.addEventListener('auth',function(){signOut('Signed out: the operator removed this computer, turned the desk off, or changed the codes.')});
-  es.onmessage=function(e){try{st=JSON.parse(e.data)}catch(x){return}pill($('conn'),'ok','Connected');render()};
+  es.onmessage=function(e){var s;try{s=JSON.parse(e.data)}catch(x){return}apply(s)};
   if(!$('mon').getAttribute('src'))$('mon').src='/output?t='+encodeURIComponent(token);
 }
+function apply(s){st=s;perms=(s.access&&s.access.permissions)||[];pill($('conn'),'ok','Connected');loadOutline();if(s.chatRev!==chatRev){chatRev=s.chatRev;if(s.chatRev)pollChat()}render()}
 function loadLib(){api('/api/desk/library').then(function(r){if(r.status===200){lib=r.body;renderLib()}else if(r.status===401)signOut('Sign in again.')},function(){})}
 $('md-refresh').addEventListener('click',loadLib);setInterval(function(){if(token)loadLib()},60000);
+function loadOutline(){if(!st||st.outlineRev===outRev||!can('slides'))return;outRev=st.outlineRev;api('/api/outline').then(function(r){if(r.status===200){outRev=r.body.rev;outline=r.body.slides||[];flowSig='';slideSig='';render()}else outRev=-1},function(){outRev=-1})}
 // A token kept from last time: try it first.
-if(token){api('/api/state').then(function(r){if(r.status===200){show(true);st=r.body;render();connect();loadLib()}else{token='';store.token='';save()}},function(){$('err').textContent='The main computer did not answer.'})}
+if(token){api('/api/state').then(function(r){if(r.status===200){show(true);apply(r.body);setTab(tab);connect();loadLib()}else{token='';store.token='';save()}},function(){$('err').textContent='The main computer did not answer.'})}
+
+// ----- Actions and the live rail
+function next(){cmd({type:'next'})}function prev(){cmd({type:'previous'})}
+$('prev').addEventListener('click',prev);$('next').addEventListener('click',next);$('rprev').addEventListener('click',prev);$('rnextBtn').addEventListener('click',next);
+$('itemPrev').addEventListener('click',function(){cmd({type:'item',op:'previous'})});$('itemNext').addEventListener('click',function(){cmd({type:'item',op:'next'})});
+function black(){cmd({type:'black',state:'toggle'})}
+function hideText(){if(st&&st.live.textCleared&&st.live.liveSlideId)cmd({type:'goto',slideId:st.live.liveSlideId});else cmd({type:'clear',what:'text'})}
+$('blackBtn').addEventListener('click',black);$('rblack').addEventListener('click',black);$('textBtn').addEventListener('click',hideText);$('rtext').addEventListener('click',hideText);
+$('clearBtn').addEventListener('click',function(){confirmClick(this,'Click again to clear the screen',function(){cmd({type:'clear',what:'all'})})});
+[['zIn','in'],['zOut','out'],['zReset','reset'],['zL','left'],['zR','right'],['zU','up'],['zD','down']].forEach(function(z){$(z[0]).addEventListener('click',function(){cmd({type:'zoom',step:z[1]})})});
+$('sermonPrev').addEventListener('click',function(){cmd({type:'sermon',op:'previous'})});$('sermonNext').addEventListener('click',function(){cmd({type:'sermon',op:'next'})});
+function quick(target,full){var t=$('qtext').value.trim();if(!t)return toast('Type the announcement first.');var secs=(st&&st.quick&&st.quick.seconds)||20;
+  api('/api/quick',{method:'POST',body:{text:t,target:target,seconds:secs,position:'lower',full:!!full}}).then(function(r){if(r.status!==200){toast(r.body.error||'Could not show it.');return}$('qtext').value='';toast(full?'On the audience screen until the next slide.':'Shown for '+secs+' seconds.',true)},function(){toast('The main computer did not answer.')})}
+$('qAud').addEventListener('click',function(){quick('audience')});$('qStage').addEventListener('click',function(){quick('stage')});$('qFull').addEventListener('click',function(){quick('audience',true)});
+$('qTake').addEventListener('click',function(){cmd({type:'quickClear'})});
+
+// ----- Flow and Slides (the slide list comes from the main computer only when it changes)
+function groups(){var out=[],at={};outline.forEach(function(sl,i){var g=sl.group||'Slides';if(!(g in at)||out[at[g]].last!==i-1){at[g]=out.length;out.push({name:g,first:sl.id,ids:[],last:i})}var o=out[at[g]];o.ids.push(sl.id);o.last=i});return out}
+function liveGroup(gs,active){for(var i=0;i<gs.length;i++)if(gs[i].ids.indexOf(active)>=0)return i;return -1}
+function itemOf(gs,first){for(var i=0;i<gs.length;i++)if(gs[i].first===first)return i;return -1}
+function openItem(g){if(g.ids.length<2){cmd({type:'goto',slideId:g.first}).then(function(ok){if(ok)toast('On screen: '+g.name,true)});return}pickG=g.first;setTab('slides')}
+function drawFlow(gs,gi){
+  var sig=outRev+'|'+gi+'|'+pickG;if(sig===flowSig)return;flowSig=sig;
+  var box=$('flowlist');box.textContent='';$('flowcount').lastChild.textContent=gs.length?gs.length+(gs.length===1?' item':' items'):'';
+  if(!gs.length){empty(box,'Nothing to show yet. Open a service in LeurCast and put a slide on screen.');return}
+  gs.forEach(function(g,i){
+    var b=mk('button',i===gi?'cur':g.first===pickG?'pick':'',undefined,box);b.type='button';
+    mk('span','n',String(i+1),b);var f=mk('span','f',undefined,b);mk('b',undefined,g.name,f);mk('span',undefined,g.ids.length+(g.ids.length===1?' slide · click to show':' slides'),f);
+    if(i===gi)mk('span','tag','LIVE',b);b.appendChild(ic(g.ids.length<2?'play':'right'));
+    b.addEventListener('click',function(){openItem(g)});
+  });
+}
+function drawSlides(gs,gi,active){
+  var pi=pickG?itemOf(gs,pickG):-1;if(pickG&&pi<0)pickG=null;
+  var at=pi>=0?pi:(gi>=0?gi:0),g=gs[at];
+  var sig=outRev+'|'+active+'|'+(g?g.first:'')+'|'+toStream;if(sig===slideSig)return;slideSig=sig;
+  var box=$('slides');box.textContent='';var ids=g?g.ids:[];
+  $('slidecount').textContent=ids.length?(ids.length+(ids.length===1?' slide':' slides')):'';$('slidegroup').textContent=g?g.name:'';
+  $('gprev').disabled=at<=0;$('gnext').disabled=at>=gs.length-1;
+  $('gprev').onclick=function(){if(at>0){pickG=gs[at-1].first;slideSig='';render()}};
+  $('gnext').onclick=function(){if(at<gs.length-1){pickG=gs[at+1].first;slideSig='';render()}};
+  if(!ids.length){empty(box,'No slides yet. Open a service or a song in LeurCast.');return}
+  var byId={};outline.forEach(function(sl){byId[sl.id]=sl});var activeEl=null;
+  ids.forEach(function(id,i){
+    var sl=byId[id]||{};var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.type='button';b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':''));
+    var th=mk('div','th',undefined,b);
+    if(sl.look&&sl.look.poster){var im=mk('img',undefined,undefined,th);im.alt='';im.loading='lazy';im.src='/media/'+sl.look.poster+'?t='+encodeURIComponent(token)+'&thumb=1'}
+    else th.textContent=sl.text||'(no words)';
+    var m=mk('div','meta',undefined,b);mk('b',undefined,String(i+1),m);mk('span','lb',sl.label||'Slide',m);if(id===active)mk('span','tag','LIVE',m);
+    b.addEventListener('click',function(){if(toStream)cmd({type:'streamSend',slideId:id}).then(function(ok){if(ok)toast('Sent to the stream: slide '+(i+1),true)});else cmd({type:'goto',slideId:id})});
+    if(id===active)activeEl=b;
+  });
+  if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'nearest'});lastActive=active;
+}
+function setSendTo(on){toStream=on;$('toScreen').classList.toggle('on',!on);$('toStream').classList.toggle('on',on);slideSig='';render()}
+$('toScreen').addEventListener('click',function(){setSendTo(false)});$('toStream').addEventListener('click',function(){setSendTo(true)});
+
+// ----- Bible: find a passage, read it here, and put it on the audience screen
+function opt(sel,value,label){var o=mk('option',undefined,label,sel);o.value=value;return o}
+function ver(){return $('bver').value}
+function loadBible(){
+  if(bibleLoaded||!token)return;bibleLoaded=true;
+  api('/api/bible').then(function(r){var j=r.body||{};var v=$('bver');v.textContent='';
+    if(!j.versions||!j.versions.length){$('bres').textContent='';empty($('bres'),'No Bible in LeurCast yet. Add a translation in LeurCast → Scripture.');return}
+    j.versions.forEach(function(x){opt(v,x.abbr,x.abbr+' — '+x.name)});
+    if(store.bible&&j.versions.some(function(x){return x.abbr===store.bible}))v.value=store.bible;loadBooks();
+  },function(){bibleLoaded=false});
+}
+function loadBooks(){api('/api/bible/books?v='+encodeURIComponent(ver())).then(function(r){var b=$('bbook');b.textContent='';opt(b,'','Book');((r.body&&r.body.books)||[]).forEach(function(x){opt(b,String(x.n),x.name)});$('bch').textContent='';opt($('bch'),'','Chapter');$('bvs').textContent='';opt($('bvs'),'','Verse')},function(){})}
+function loadChapters(){var n=$('bbook').value;$('bch').textContent='';opt($('bch'),'','Chapter');$('bvs').textContent='';opt($('bvs'),'','Verse');if(!n)return;
+  api('/api/bible/chapters?v='+encodeURIComponent(ver())+'&b='+n).then(function(r){bchap=(r.body&&r.body.chapters)||[];bchap.forEach(function(c){opt($('bch'),String(c.chapter),String(c.chapter))})},function(){})}
+function loadVerses(){var c=Number($('bch').value),vs=$('bvs');vs.textContent='';opt(vs,'','All verses');var ch=bchap.filter(function(x){return x.chapter===c})[0];if(ch)for(var i=1;i<=ch.verses;i++)opt(vs,String(i),String(i));pickRef()}
+function pickRef(){var b=$('bbook'),c=$('bch').value,v=$('bvs').value;if(!b.value)return;var nm=b.options[b.selectedIndex].textContent;bref=nm+(c?' '+c+(v?':'+v:''):'');$('bq').value=bref}
+// A reference split into book, chapter and verses ("1 John 3:16-18" → 1 John, 3, 16, 18). Null when it is not one.
+function parseRef(r){r=(r||'').trim();var i=r.lastIndexOf(' ');if(i<1)return null;var book=r.slice(0,i).trim(),p=r.slice(i+1).split(':'),ch=Number(p[0]);if(!ch||ch%1)return null;var from=0,to=0;if(p.length>1){var q=p[1].split('-');from=Number(q[0]);to=q.length>1?Number(q[1]):from;if(!from||!to)return null}return{book:book,ch:ch,from:from,to:Math.max(from,to)}}
+function refOf(p){return bShown.book+' '+bShown.ch+':'+p.from+(p.to>p.from?'-'+p.to:'')}
+function isLiveVerse(n){if(!bLive||!bShown||bLive.v!==bShown.v||bLive.book!==bShown.book||bLive.ch!==bShown.ch)return false;return !bLive.from||(n>=bLive.from&&n<=bLive.to)}
+function preview(){
+  var q=$('bq').value.trim();if(!q)return toast('Type a reference like John 3:16, or pick a book and chapter.');
+  var r=parseRef(q),ask=r?r.book+' '+r.ch:q;
+  api('/api/bible/passage?v='+encodeURIComponent(ver())+'&ref='+encodeURIComponent(ask)).then(function(x){var j=x.body||{};
+    if(!j.ok)return searchWords(q,j.error);
+    var got=parseRef(j.reference)||{book:ask,ch:0,from:0,to:0};
+    bShown={book:got.book,ch:got.ch,verses:j.verses||[],v:ver()};bPick=r&&r.from?{from:r.from,to:r.to}:null;
+    bref=bPick?refOf(bPick):(got.book+' '+got.ch);$('bq').value=bref;drawPassage(true);
+  },function(){toast('The main computer did not answer.')});
+}
+function drawPassage(scroll){
+  var r=$('bres');r.textContent='';if(!bShown)return;mk('div','lab',bShown.book+' '+bShown.ch+' · '+bShown.v,r);var first=null;
+  bShown.verses.forEach(function(x){
+    var picked=bPick&&x.verse>=bPick.from&&x.verse<=bPick.to,live=isLiveVerse(x.verse);
+    var b=mk('button','verse'+(picked?' pick':'')+(live?' live':''),undefined,r);b.type='button';
+    mk('sup',undefined,String(x.verse),b);mk('span',undefined,x.text,b);if(picked)mk('span','tag pv','PREVIEW',b);if(live)mk('span','tag','LIVE',b);
+    b.addEventListener('click',function(){if(bPick&&(x.verse===bPick.to+1||x.verse===bPick.from-1))bPick={from:Math.min(bPick.from,x.verse),to:Math.max(bPick.to,x.verse)};else bPick={from:x.verse,to:x.verse};bref=refOf(bPick);$('bq').value=bref;drawPassage(false)});
+    if(!first&&(picked||live))first=b;
+  });
+  if(scroll&&first)first.scrollIntoView({block:'nearest'});
+}
+function searchWords(q,why){
+  api('/api/bible/search?v='+encodeURIComponent(ver())+'&q='+encodeURIComponent(q)).then(function(x){var j=x.body||{};var r=$('bres');r.textContent='';bShown=null;
+    if(!j.hits||!j.hits.length){empty(r,why||'Nothing found.');return}
+    mk('div','lab',j.hits.length+' verses found',r);
+    j.hits.forEach(function(h){var b=mk('button','verse',undefined,r);b.type='button';mk('b',undefined,h.reference,b);mk('span',undefined,h.text,b);b.addEventListener('click',function(){$('bq').value=h.reference;preview()})});
+  },function(){});
+}
+function sendBible(){
+  var q=$('bq').value.trim()||bref;if(!q)return toast('Pick a passage first.');
+  cmd({type:'scripture',version:ver(),reference:q}).then(function(ok){if(!ok)return;toast('Sent to the output: '+q,true);
+    var r=parseRef(q);bLive=r?{v:ver(),book:r.book,ch:r.ch,from:r.from,to:r.to}:{v:ver(),book:'',ch:0,from:0,to:0};
+    var n=$('bnow');n.classList.remove('hidden');n.textContent='On the output: '+q+' · '+ver();if(bShown)drawPassage(false)});
+}
+$('bver').addEventListener('change',function(){store.bible=ver();save();loadBooks();$('bres').textContent=''});
+$('bbook').addEventListener('change',function(){loadChapters();pickRef()});$('bch').addEventListener('change',loadVerses);$('bvs').addEventListener('change',pickRef);
+$('bgo').addEventListener('click',preview);$('bq').addEventListener('keydown',function(e){if(e.key==='Enter')preview()});$('bprev').addEventListener('click',preview);$('bsend').addEventListener('click',sendBible);
+
+// ----- Chat with the operator (fetched when the state's chat position changes, not every few seconds)
+function drawUnread(){var d=$('chatdot');d.classList.toggle('hidden',unread===0);d.textContent=String(unread)}
+function addChat(m){var log=$('chatlog'),ph=log.querySelector('.empty');if(ph)ph.remove();var d=mk('div','bub'+(m.from==='operator'?'':' me'),undefined,log);mk('b',undefined,m.from==='operator'?(m.name||'Operator'):(m.name||'You'),d);mk('span',undefined,m.text,d);log.scrollTop=log.scrollHeight}
+function chatEmpty(){var log=$('chatlog');log.textContent='';empty(log,'Message the operator: ask for a song or a slide, or say when to move on.')}
+function pollChat(){
+  if(!can('chat'))return;
+  api('/api/chat?since='+chatId).then(function(r){var j=r.body||{};if(r.status!==200)return;
+    if(chatEpoch!==null&&(j.epoch!==chatEpoch||j.lastId<chatId)){chatId=0;chatEmpty();chatEpoch=j.epoch;return pollChat()}
+    chatEpoch=j.epoch;
+    (j.messages||[]).forEach(function(m){addChat(m);chatId=Math.max(chatId,m.id);if(!chatFirst&&m.from==='operator'&&tab!=='chat'){unread++;drawUnread();toast('Operator: '+m.text,true)}});
+    chatFirst=false;
+  },function(){});
+}
+function sendChat(text){
+  var t=(typeof text==='string'?text:$('ctext').value).trim();if(!t)return;var nm=$('cname').value.trim();store.chatName=nm;save();
+  api('/api/chat',{method:'POST',body:{name:nm,text:t}}).then(function(r){if(r.status!==200){toast(r.body.error||'Could not send it.');return}if(typeof text!=='string')$('ctext').value='';pollChat()},function(){toast('The main computer did not answer.')});
+}
+$('csend').addEventListener('click',function(){sendChat()});$('ctext').addEventListener('keydown',function(e){if(e.key==='Enter')sendChat()});
+$('cname').value=store.chatName||'';chatEmpty();
+[['Repeat the chorus','reset'],['Go to the next song','skipFwd'],['Hold this slide','pause'],['Back one slide','left'],['Sound check, please','sound'],['The stream is live','stream']].forEach(function(c){$('chips').appendChild(btn(c[0],false,function(){sendChat(c[0])},'',c[1]))});
 
 // ----- Streaming
 $('streamBtn').addEventListener('click',function(){var live=st&&['live','starting','reconnecting'].indexOf(st.stream.state)>=0;confirmClick(this,live?'Click again to STOP the stream':'Click again to go live',function(){cmd({type:'stream',op:live?'stop':'start'})})});
@@ -263,37 +558,79 @@ $('md-clear').addEventListener('click',function(){cmd({type:'quickClear'})});
 function renderLib(){
   var q=($('au-q').value||'').toLowerCase();
   fill($('au-playlists'),[lib.playlists,can('audio')],function(el){
-    if(!lib.playlists.length){el.innerHTML='<div class="empty">No playlists in the music widget yet.</div>';return}
-    lib.playlists.forEach(function(p){var r=document.createElement('div');var s=document.createElement('span');s.textContent=p.name+' ('+p.tracks+')';r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playPlaylist',playlistId:p.id})},'primary'));el.appendChild(r)})
+    if(!lib.playlists.length){empty(el,'No playlists in the music widget yet.');return}
+    lib.playlists.forEach(function(p){var r=document.createElement('div');var s=document.createElement('span');s.textContent=p.name+' ('+p.tracks+')';r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playPlaylist',playlistId:p.id})},'primary','play'));el.appendChild(r)})
   });
   var music=lib.music.filter(function(m){return!q||m.title.toLowerCase().indexOf(q)>=0}).slice(0,200);
   fill($('au-music'),[music,q],function(el){
-    if(!music.length){el.innerHTML='<div class="empty">'+(q?'Nothing matches.':'No music in the media library.')+'</div>';return}
-    music.forEach(function(m){var r=document.createElement('div');var s=document.createElement('span');s.textContent=m.title;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playTrack',assetId:m.id})}));r.appendChild(btn('Add to queue',false,function(){au({type:'enqueue',assetIds:[m.id]}).then(function(ok){if(ok)toast('Added to the queue.',true)})}));el.appendChild(r)})
+    if(!music.length){empty(el,q?'Nothing matches.':'No music in the media library.');return}
+    music.forEach(function(m){var r=document.createElement('div');var s=document.createElement('span');s.textContent=m.title;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playTrack',assetId:m.id})},'','play'));r.appendChild(btn('Add to queue',false,function(){au({type:'enqueue',assetIds:[m.id]}).then(function(ok){if(ok)toast('Added to the queue.',true)})},'','plus'));el.appendChild(r)})
   });
   fill($('md-list'),[lib.photos],function(el){
-    if(!lib.photos.length){el.innerHTML='<div class="empty">No photos or videos in the media library.</div>';return}
-    lib.photos.forEach(function(p){var r=document.createElement('div');var s=document.createElement('span');s.textContent=(p.kind==='video'?'🎬 ':'🖼 ')+p.name;r.appendChild(s);
-      r.appendChild(btn('Show on screen',false,function(){api('/api/quick',{method:'POST',body:{full:true,photo:p.id}}).then(function(x){if(x.status!==200)toast(x.body.error||'Could not show it.');else toast('On the audience screen.',true)})}));el.appendChild(r)})
+    if(!lib.photos.length){empty(el,'No photos or videos in the media library.');return}
+    lib.photos.forEach(function(p){var r=document.createElement('div');r.appendChild(ic(p.kind==='video'?'film':'image'));var s=document.createElement('span');s.textContent=p.name;r.appendChild(s);
+      r.appendChild(btn('Show on screen',false,function(){api('/api/quick',{method:'POST',body:{full:true,photo:p.id}}).then(function(x){if(x.status!==200)toast(x.body.error||'Could not show it.');else toast('On the audience screen.',true)})},'','screen'));el.appendChild(r)})
   });
 }
 
+function list(id,key,items,make,none){fill($(id),key,function(box){if(!items.length){empty(box,none);return}items.forEach(function(i){make(i,box)})})}
 function render(){
   if(!st)return;
-  var a=st.access||{permissions:[]};perms=a.permissions||[];var d=st.desk;
+  var a=st.access||{permissions:[]};perms=a.permissions||[];var d=st.desk,L=st.live;
   $('who').textContent=(a.name||a.role||'')+(d&&d.device?' · '+d.device.name:'');
+  Array.prototype.forEach.call(document.querySelectorAll('nav [data-tab]'),function(b){b.classList.toggle('hidden',!tabOk(b.dataset.tab))});
+  if(!tabOk(tab))return setTab('stream');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-need]'),function(el){el.classList.toggle('hidden',!can(el.dataset.need))});
+  $('cname').classList.toggle('hidden',!!a.name);
   // Header
-  var s=st.stream,live=s.state==='live',rec=st.record;
+  var s=st.stream,live=s.state==='live',rec=st.record,vidNow=!L.hasLive&&st.video?st.video:null;
+  pill($('livepill'),L.black?'warn':L.hasLive?'live':'',L.black?'Blank':L.hasLive?'Live'+(L.position?' '+L.position:''):(vidNow&&vidNow.playing?'Video':'Nothing live'));
   pill($('onair'),live?'live':s.state==='reconnecting'||s.state==='starting'?'warn':s.state==='error'?'bad':'',live?'LIVE'+(d&&d.stream.uptimeSec?' '+clock(d.stream.uptimeSec*1000):''):s.state==='reconnecting'?'Reconnecting':s.state==='starting'?'Starting…':s.state==='error'?'Stream error':'Off air');
   pill($('recpill'),rec.state==='recording'?'live':'',rec.state==='recording'?'REC'+(d&&d.record.uptimeSec?' '+clock(d.record.uptimeSec*1000):''):rec.state==='starting'?'Starting…':'Not recording');
   if(d&&d.system){pill($('load'),d.system.cpu>=85?'bad':d.system.cpu>=65?'warn':'ok','Main PC '+Math.round(d.system.cpu)+'% CPU');$('st-cpu').textContent=Math.round(d.system.cpu)+'%';$('st-cpu').className=d.system.cpu>=85?'bad':d.system.cpu>=65?'busy':'good';$('st-mem').textContent=Math.round(d.system.memUsedPct)+'%';$('st-mem').className=d.system.memUsedPct>=90?'bad':d.system.memUsedPct>=80?'busy':'good'}
+  // The live rail: what the audience sees, what comes next, and the buttons used most
+  var sOk=can('slides'),scrOk=can('screen');
+  pill($('railpill'),L.black?'warn':L.hasLive?'live':'',L.black?'Blank':L.textCleared?'Lyrics hidden':L.frozen?'Frozen':L.hasLive?'Live':vidNow?'Video':'Nothing live');
+  $('rtitle').textContent=L.hasLive?(L.title+(L.section?' · '+L.section:'')+(L.position?'  ('+L.position+')':'')):vidNow?'Video: '+vidNow.title:'Nothing live';
+  $('rnow').textContent=L.black?'(blank output)':L.textCleared?'(lyrics hidden)':(L.current||'');
+  $('rnext').textContent=L.next||(L.nextItem?'Next item: '+L.nextItem:'—');
+  $('moncap').textContent=L.black?'Blank':'Live';
+  ['rprev','rnextBtn','prev','next','itemPrev','itemNext','zIn','zOut','zReset','zL','zR','zU','zD','sermonPrev','sermonNext'].forEach(function(id){$(id).disabled=!sOk});
+  ['rblack','blackBtn','rtext','textBtn','clearBtn'].forEach(function(id){$(id).disabled=!scrOk});
+  [$('rblack'),$('blackBtn')].forEach(function(b){b.classList.toggle('danger',L.black);setLabel(b,L.black?(b.id==='rblack'?'Show':'Show output'):(b.id==='rblack'?'Blank':'Blank output'),L.black?'screen':'blank')});
+  [$('rtext'),$('textBtn')].forEach(function(b){b.classList.toggle('on',L.textCleared);setLabel(b,L.textCleared?'Show lyrics':'Hide lyrics',L.textCleared?'showText':'hideText')});
+  // Actions
+  if(tab==='actions'){
+    $('act-lock').classList.toggle('hidden',sOk);$('out-lock').classList.toggle('hidden',scrOk);
+    var gs=groups(),gi=liveGroup(gs,L.liveSlideId);
+    $('itemPrevL').textContent=gi>0?'Back to '+gs[gi-1].name:'Previous item';$('itemNextL').textContent=gi>=0&&gi<gs.length-1?'Next: '+gs[gi+1].name:(L.nextItem?'Next: '+L.nextItem:'Next item');
+    var zm=st.zoom||{scale:1,x:50,y:50},zoomed=zm.scale>1;pill($('zLabel'),zoomed?'warn':'',Math.round(zm.scale*100)+'%');
+    $('zPad').classList.toggle('hidden',!zoomed);if(sOk){$('zOut').disabled=!zoomed;$('zIn').disabled=zm.scale>=2||!L.hasLive;$('zReset').disabled=!zoomed}
+    $('sermonBox').classList.toggle('hidden',!st.sermon.on);if(st.sermon.on){$('sermonPage').lastChild.textContent=st.sermon.page;$('sermonText').textContent=st.sermon.text}
+    list('macros',[st.macros],st.macros,function(m,p){var b=btn(m.name,false,function(){cmd({type:'macro',id:m.id})},'','actions');b.style.borderLeft='5px solid '+m.color;p.appendChild(b)},'No macros.');
+    list('timers',[st.timers],st.timers,function(t,p){p.appendChild(btn((t.running?'Pause ':'Start ')+t.name+(t.text?' · '+t.text:''),t.running,function(){cmd({type:'timer',op:t.running?'pause':'start',id:t.id})},'',t.running?'pause':'play'))},'No timers.');
+    list('messages',[st.messages],st.messages,function(m,p){p.appendChild(btn(m.name,m.showing,function(){cmd({type:'message',op:m.showing?'hide':'show',id:m.id})},'','message'))},'No messages.');
+    list('props',[st.props],st.props,function(m,p){p.appendChild(btn(m.name,m.showing,function(){cmd({type:'prop',op:'toggle',id:m.id})},'','layers'))},'No props.');
+    var qs=st.quickShown||{slide:false,announcements:0};$('qTake').classList.toggle('hidden',!(qs.slide||qs.announcements>0));
+    $('qNote').textContent='To audience and To stage show it over the screen for '+((st.quick&&st.quick.seconds)||20)+' seconds. Full screen stays until the next slide.';
+  }
+  // Stage
+  if(tab==='stage'){
+    $('ssec').textContent=L.hasLive?((L.title||'')+(L.section?' · '+L.section:'')+(L.position?'  '+L.position:'')):vidNow?('Video: '+vidNow.title):'Nothing live';
+    $('snow').textContent=L.black?'(blank output)':L.textCleared?'(lyrics hidden)':(L.current||'');
+    $('snext').textContent=L.next||(L.nextItem?('Next item: '+L.nextItem):'—');
+    $('snotesBox').classList.toggle('hidden',!L.notes);$('snotes').textContent=L.notes||'';
+    fill($('stimers'),[st.timers],function(tm){(st.timers||[]).forEach(function(t){if(!t.text)return;var p=mk('span','pill'+(t.running?' ok':''),undefined,tm);mk('i',undefined,undefined,p);mk('span',undefined,t.name+' '+t.text,p)})});
+    var sg=st.stage;fill($('stagebtns'),[sg||null],function(el){if(!sg||!sg.layouts.length){empty(el,'No stage layouts.');return}sg.layouts.forEach(function(l){el.appendChild(btn(l.name,sg.active===l.id,function(){if(sg.active!==l.id)cmd({type:'stageLayout',id:l.id})},'','stage'))})});
+  }
+  if(tab==='flow'||tab==='slides'){var gs2=groups(),gi2=liveGroup(gs2,L.liveSlideId);if(tab==='flow')drawFlow(gs2,gi2);else{var stOk=!!st.streamContent&&scrOk;$('sendTo').classList.toggle('hidden',!stOk);if(!stOk&&toStream){toStream=false;slideSig=''}drawSlides(gs2,gi2,L.liveSlideId)}}
   // Streaming
   $('stream-lock').classList.toggle('hidden',can('stream'));
   var sb=$('streamBtn'),active=['live','starting','reconnecting'].indexOf(s.state)>=0;
-  if(sb.dataset.armed!=='1'){sb.textContent=active?'Stop stream':'Start stream';sb.className='big '+(active?'danger':'primary')}
+  if(sb.dataset.armed!=='1'){setLabel(sb,active?'Stop stream':'Start stream');sb.className='big '+(active?'danger':'primary')}
   sb.disabled=!can('stream')||s.state==='stopping';
   var rb=$('recBtn'),ron=['recording','starting'].indexOf(rec.state)>=0;
-  if(rb.dataset.armed!=='1'){rb.textContent=ron?'Stop recording':'Start recording';rb.className='big'+(ron?' danger':'')}
+  if(rb.dataset.armed!=='1'){setLabel(rb,ron?'Stop recording':'Start recording');rb.className='big'+(ron?' danger':'')}
   rb.disabled=!can('stream')||rec.state==='stopping';
   if(d){var x=d.stream,on=x.state==='live'||x.state==='reconnecting';
     $('st-fps').textContent=on?x.fps+' / '+x.targetFps:'–';$('st-fps').className=on?(x.fps<x.targetFps*0.8?'busy':'good'):'';
@@ -311,48 +648,48 @@ function render(){
   // What the stream shows
   var sc=st.streamContent;
   if(sc){pill($('sc-mode'),sc.mode==='own'?'warn':'ok',sc.mode==='own'?'Own content: '+(sc.label||'')+(sc.black?' (black)':''):'Follows the audience screen');
-    fill($('sc-ops'),[sc.mode,sc.black,!!sc.countdown,can('screen')],function(el){
-      el.appendChild(btn('Follow the audience screen',sc.mode==='follow',function(){cmd({type:'streamContent',op:'follow'})}));
-      el.appendChild(btn('Black',sc.black,function(){cmd({type:'streamContent',op:'black'})}));
-      el.appendChild(btn('Countdown',!!sc.countdown,function(){cmd({type:'streamContent',op:'countdown'})}));
-      if(sc.scene)el.appendChild(btn('Stop the scene',false,function(){cmd({type:'streamContent',op:'stopScene'})}));
+    fill($('sc-ops'),[sc.mode,sc.black,!!sc.countdown,!!sc.scene,can('screen')],function(el){
+      el.appendChild(btn('Follow the audience screen',sc.mode==='follow',function(){cmd({type:'streamContent',op:'follow'})},'','screen'));
+      el.appendChild(btn('Black',sc.black,function(){cmd({type:'streamContent',op:'black'})},'','blank'));
+      el.appendChild(btn('Countdown',!!sc.countdown,function(){cmd({type:'streamContent',op:'countdown'})},'','timer'));
+      if(sc.scene)el.appendChild(btn('Stop the scene',false,function(){cmd({type:'streamContent',op:'stopScene'})},'','stop'));
       Array.prototype.forEach.call(el.children,function(b){b.disabled=!can('screen')})});
-    fill($('sc-scenes'),[sc.scenes||[],sc.scene?sc.scene.id:null,can('screen')],function(el){var l=sc.scenes||[];if(!l.length){el.innerHTML='<span class="note">No saved scenes.</span>';return}
-      l.forEach(function(x){var b=btn(x.name,sc.scene&&sc.scene.id===x.id,function(){cmd({type:'streamScene',id:x.id})});b.disabled=!can('screen');el.appendChild(b)})});
-    fill($('sc-layouts'),[sc.layouts||[],sc.layout||null,can('screen')],function(el){var l=sc.layouts||[];if(!l.length){el.innerHTML='<span class="note">No saved stream layouts.</span>';return}
-      el.appendChild(btn('Layout off',!sc.layout,function(){cmd({type:'streamLayout',id:null})}));
-      l.forEach(function(x){el.appendChild(btn(x.name,sc.layout===x.id,function(){cmd({type:'streamLayout',id:x.id})}))});Array.prototype.forEach.call(el.children,function(b){b.disabled=!can('screen')})});
+    fill($('sc-scenes'),[sc.scenes||[],sc.scene?sc.scene.id:null,can('screen')],function(el){var l=sc.scenes||[];if(!l.length){mk('span','note','No saved scenes.',el);return}
+      l.forEach(function(x){var b=btn(x.name,sc.scene&&sc.scene.id===x.id,function(){cmd({type:'streamScene',id:x.id})},'','play');b.disabled=!can('screen');el.appendChild(b)})});
+    fill($('sc-layouts'),[sc.layouts||[],sc.layout||null,can('screen')],function(el){var l=sc.layouts||[];if(!l.length){mk('span','note','No saved stream layouts.',el);return}
+      el.appendChild(btn('Layout off',!sc.layout,function(){cmd({type:'streamLayout',id:null})},'','clear'));
+      l.forEach(function(x){el.appendChild(btn(x.name,sc.layout===x.id,function(){cmd({type:'streamLayout',id:x.id})},'','layout'))});Array.prototype.forEach.call(el.children,function(b){b.disabled=!can('screen')})});
     var v=sc.video;$('sv-title').textContent=v?v.title+' · '+(v.playing?'playing':'paused')+' · '+clock(v.positionMs)+' / '+clock(v.durationMs):(sc.mode==='own'?'No video of its own on the stream.':'The stream follows the audience screen.');
     $('sv-loop').classList.toggle('on',!!(v&&v.loop));
     Array.prototype.forEach.call(document.querySelectorAll('[data-sc]'),function(b){b.disabled=!v||!can('screen')});
   }
   // OBS and vMix
   var o=st.obs;pill($('obs-pill'),o&&o.connected?'ok':o&&o.enabled?'bad':'',o&&o.connected?'Connected'+(o.streaming?' · live':'')+(o.recording?' · rec':''):o&&o.enabled?(o.error||'Not connected'):'Not linked');
-  fill($('obs-ops'),[o?[o.connected,o.streaming,o.recording,o.sourceOn]:null,perms],function(el){if(!o||!o.connected){el.innerHTML='<span class="note">'+(o&&o.enabled?'LeurCast cannot reach OBS. Check OBS WebSocket on the main computer.':'Link OBS in LeurCast → Phone, OBS and vMix.')+'</span>';return}
-    el.appendChild(btn(o.sourceOn?'LeurCast source: on':'LeurCast source: off',o.sourceOn,function(){cmd({type:'obs',action:'sourceToggle'})}));
-    var sb2=btn(o.streaming?'Stop OBS stream':'Start OBS stream',o.streaming,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'obs',action:o.streaming?'stopStreaming':'startStreaming'})})});sb2.disabled=!can('stream');el.appendChild(sb2);
-    var rb2=btn(o.recording?'Stop OBS recording':'Start OBS recording',o.recording,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'obs',action:o.recording?'stopRecording':'startRecording'})})});rb2.disabled=!can('stream');el.appendChild(rb2)});
-  fill($('obs-scenes'),[o&&o.connected?o.scenes:[],o?o.program:'',can('camera')],function(el){if(!o||!o.connected)return;o.scenes.forEach(function(n){var b=btn(n,o.program===n,function(){cmd({type:'obs',action:'programScene',scene:n})});b.disabled=!can('camera');el.appendChild(b)})});
+  fill($('obs-ops'),[o?[o.connected,o.streaming,o.recording,o.sourceOn]:null,perms],function(el){if(!o||!o.connected){mk('span','note',o&&o.enabled?'LeurCast cannot reach OBS. Check OBS WebSocket on the main computer.':'Link OBS in LeurCast → Phone, OBS and vMix.',el);return}
+    el.appendChild(btn(o.sourceOn?'LeurCast source: on':'LeurCast source: off',o.sourceOn,function(){cmd({type:'obs',action:'sourceToggle'})},'','layers'));
+    var sb2=btn(o.streaming?'Stop OBS stream':'Start OBS stream',o.streaming,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'obs',action:o.streaming?'stopStreaming':'startStreaming'})})},'','stream');sb2.disabled=!can('stream');el.appendChild(sb2);
+    var rb2=btn(o.recording?'Stop OBS recording':'Start OBS recording',o.recording,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'obs',action:o.recording?'stopRecording':'startRecording'})})},'','record');rb2.disabled=!can('stream');el.appendChild(rb2)});
+  fill($('obs-scenes'),[o&&o.connected?o.scenes:[],o?o.program:'',can('camera')],function(el){if(!o||!o.connected)return;o.scenes.forEach(function(nm){var b=btn(nm,o.program===nm,function(){cmd({type:'obs',action:'programScene',scene:nm})},'','layout');b.disabled=!can('camera');el.appendChild(b)})});
   var vm=st.vmix;pill($('vmix-pill'),vm&&vm.connected?'ok':vm&&vm.enabled?'bad':'',vm&&vm.connected?'Connected'+(vm.streaming?' · live':'')+(vm.recording?' · rec':''):vm&&vm.enabled?(vm.error||'Not connected'):'Not linked');
-  fill($('vmix-ops'),[vm?[vm.connected,vm.streaming,vm.recording,vm.overlayOn,vm.fadeToBlack]:null,perms],function(el){if(!vm||!vm.connected){el.innerHTML='<span class="note">'+(vm&&vm.enabled?'LeurCast cannot reach vMix on the main computer’s network.':'Link vMix in LeurCast → Phone, OBS and vMix.')+'</span>';return}
-    el.appendChild(btn('Cut',false,function(){cmd({type:'vmix',action:'cut'})}));el.appendChild(btn('Fade',false,function(){cmd({type:'vmix',action:'fade'})}));
-    el.appendChild(btn(vm.overlayOn?'LeurCast overlay: on':'LeurCast overlay: off',vm.overlayOn,function(){cmd({type:'vmix',action:'overlayToggle'})}));
-    el.appendChild(btn('Fade to black',vm.fadeToBlack,function(){cmd({type:'vmix',action:'fadeToBlack'})}));
-    var s3=btn(vm.streaming?'Stop vMix stream':'Start vMix stream',vm.streaming,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'vmix',action:vm.streaming?'stopStreaming':'startStreaming'})})});s3.disabled=!can('stream');el.appendChild(s3);
-    var r3=btn(vm.recording?'Stop vMix recording':'Start vMix recording',vm.recording,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'vmix',action:vm.recording?'stopRecording':'startRecording'})})});r3.disabled=!can('stream');el.appendChild(r3);
+  fill($('vmix-ops'),[vm?[vm.connected,vm.streaming,vm.recording,vm.overlayOn,vm.fadeToBlack]:null,perms],function(el){if(!vm||!vm.connected){mk('span','note',vm&&vm.enabled?'LeurCast cannot reach vMix on the main computer’s network.':'Link vMix in LeurCast → Phone, OBS and vMix.',el);return}
+    el.appendChild(btn('Cut',false,function(){cmd({type:'vmix',action:'cut'})},'','scissors'));el.appendChild(btn('Fade',false,function(){cmd({type:'vmix',action:'fade'})},'','fade'));
+    el.appendChild(btn(vm.overlayOn?'LeurCast overlay: on':'LeurCast overlay: off',vm.overlayOn,function(){cmd({type:'vmix',action:'overlayToggle'})},'','layers'));
+    el.appendChild(btn('Fade to black',vm.fadeToBlack,function(){cmd({type:'vmix',action:'fadeToBlack'})},'','blank'));
+    var s3=btn(vm.streaming?'Stop vMix stream':'Start vMix stream',vm.streaming,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'vmix',action:vm.streaming?'stopStreaming':'startStreaming'})})},'','stream');s3.disabled=!can('stream');el.appendChild(s3);
+    var r3=btn(vm.recording?'Stop vMix recording':'Start vMix recording',vm.recording,function(){var me=this;confirmClick(me,'Click again to confirm',function(){cmd({type:'vmix',action:vm.recording?'stopRecording':'startRecording'})})},'','record');r3.disabled=!can('stream');el.appendChild(r3);
     Array.prototype.forEach.call(el.children,function(b,i){if(i<4)b.disabled=!can('camera')})});
   $('vmix-note').textContent=vm&&vm.connected?'Program: '+(vm.program||'–')+(vm.previewTitle?' · Preview: '+vm.previewTitle:''):'';
   // Cameras
   var c=st.camera,camOk=can('camera');
   $('cam-lock').classList.toggle('hidden',camOk);$('cam-none').classList.toggle('hidden',c.configured);
   pill($('cam-pill'),c.configured?(c.stream==='off'&&c.screen==='off'?'':'ok'):'',!c.configured?'Not set up':c.stream==='off'&&c.screen==='off'?'Off':'Stream: '+label(c.stream)+' · Screen: '+label(c.screen));
-  fill($('cam-sources'),[c.sources,c.active,camOk],function(el){if(!c.sources.length){el.innerHTML='<span class="note">One camera (set in Settings › Camera).</span>';return}c.sources.forEach(function(x){var b=btn(x.name,c.active===x.id,function(){cmd({type:'cameraSource',id:x.id})});b.disabled=!camOk;el.appendChild(b)})});
-  ['stream','screen'].forEach(function(t){fill($('cam-'+t),[c[t],camOk,c.configured],function(el){LAYOUTS.forEach(function(l){var b=btn(l.id==='off'?'Camera off':l.label,c[t]===l.id,function(){cmd({type:'camera',target:t,layout:l.id})});b.title=l.hint;b.disabled=!camOk||!c.configured;el.appendChild(b)})})});
-  fill($('cam-saved'),[c.saved||[],c.savedStream,camOk],function(el){var l=c.saved||[];if(!l.length){el.innerHTML='<span class="note">No saved camera layouts.</span>';return}l.forEach(function(x){var b=btn(x.name,c.savedStream===x.id,function(){cmd({type:'cameraPreset',id:x.id,target:$('cam-target').value})});b.disabled=!camOk;el.appendChild(b)})});
-  var trs=d?d.cameras.transitions:[];fill($('tr-saved'),[trs,camOk],function(el){trs.forEach(function(x){var b=btn(x.name,false,function(){cmd({type:'streamTransition',preset:x.id}).then(function(ok){if(ok)toast('Stream transition: '+x.name,true)})});b.disabled=!camOk;el.appendChild(b)})});
-  var ct=d&&d.cameras.transition;if(ct&&!trDirty){$('tr-type').value=ct.type;var ms=String(ct.ms);if(!Array.prototype.some.call($('tr-ms').options,function(o){return o.value===ms})){var op2=document.createElement('option');op2.value=ms;op2.textContent=ms+' ms';$('tr-ms').appendChild(op2)}$('tr-ms').value=ms}
+  fill($('cam-sources'),[c.sources,c.active,camOk],function(el){if(!c.sources.length){mk('span','note','One camera (set in Settings › Camera).',el);return}c.sources.forEach(function(x){var b=btn(x.name,c.active===x.id,function(){cmd({type:'cameraSource',id:x.id})},'','camera');b.disabled=!camOk;el.appendChild(b)})});
+  ['stream','screen'].forEach(function(t){fill($('cam-'+t),[c[t],camOk,c.configured],function(el){LAYOUTS.forEach(function(l){var b=btn(l.id==='off'?'Camera off':l.label,c[t]===l.id,function(){cmd({type:'camera',target:t,layout:l.id})},'',l.id==='off'?'blank':'layout');b.title=l.hint;b.disabled=!camOk||!c.configured;el.appendChild(b)})})});
+  fill($('cam-saved'),[c.saved||[],c.savedStream,camOk],function(el){var l=c.saved||[];if(!l.length){mk('span','note','No saved camera layouts.',el);return}l.forEach(function(x){var b=btn(x.name,c.savedStream===x.id,function(){cmd({type:'cameraPreset',id:x.id,target:$('cam-target').value})},'','layout');b.disabled=!camOk;el.appendChild(b)})});
+  var trs=d?d.cameras.transitions:[];fill($('tr-saved'),[trs,camOk],function(el){trs.forEach(function(x){var b=btn(x.name,false,function(){cmd({type:'streamTransition',preset:x.id}).then(function(ok){if(ok)toast('Stream transition: '+x.name,true)})},'','fade');b.disabled=!camOk;el.appendChild(b)})});
+  var ct=d&&d.cameras.transition;if(ct&&!trDirty){$('tr-type').value=ct.type;var ms=String(ct.ms);if(!Array.prototype.some.call($('tr-ms').options,function(op){return op.value===ms})){var op2=document.createElement('option');op2.value=ms;op2.textContent=ms+' ms';$('tr-ms').appendChild(op2)}$('tr-ms').value=ms}
   $('tr-set').disabled=!camOk;$('ptz').classList.toggle('hidden',!c.ptz);
-  fill($('ptz-presets'),[c.presets,camOk],function(el){c.presets.forEach(function(p){var b=btn(p.name||('Position '+p.slot),false,function(){cmd({type:'ptz',cmd:{op:'preset',action:'recall',slot:p.slot}})});b.disabled=!camOk;el.appendChild(b)})});
+  fill($('ptz-presets'),[c.presets,camOk],function(el){c.presets.forEach(function(p){var b=btn(p.name||('Position '+p.slot),false,function(){cmd({type:'ptz',cmd:{op:'preset',action:'recall',slot:p.slot}})},'','camera');b.disabled=!camOk;el.appendChild(b)})});
   // Audio
   var u=st.audio,aOk=can('audio');$('audio-lock').classList.toggle('hidden',aOk);
   pill($('au-pill'),u.status==='playing'?'ok':u.status==='paused'?'warn':'',u.status==='playing'?'Playing':u.status==='paused'?'Paused':'Stopped');
@@ -360,7 +697,7 @@ function render(){
   $('au-pos').textContent=clock(u.positionMs);$('au-dur').textContent=clock(u.durationMs);
   if(document.activeElement!==$('au-seek'))$('au-seek').value=String(u.durationMs>0?Math.round(1000*u.positionMs/u.durationMs):0);
   if(document.activeElement!==$('au-vol')){$('au-vol').value=String(Math.round(u.volume*100));$('au-volv').textContent=Math.round(u.volume*100)+'%'}
-  $('au-play').textContent=u.status==='playing'?'Pause':'Play';$('au-loop').textContent='Repeat: '+(u.loop==='all'?'all':u.loop==='one'?'one track':'off');$('au-loop').classList.toggle('on',u.loop!=='off');$('au-shuffle').classList.toggle('on',!!u.shuffle);
+  setLabel($('au-play'),u.status==='playing'?'Pause':'Play',u.status==='playing'?'pause':'play');setLabel($('au-loop'),'Repeat: '+(u.loop==='all'?'all':u.loop==='one'?'one track':'off'));$('au-loop').classList.toggle('on',u.loop!=='off');$('au-shuffle').classList.toggle('on',!!u.shuffle);
   $('au-err').textContent=u.error||'';
   Array.prototype.forEach.call(document.querySelectorAll('#s-audio button, #s-audio input[type=range]'),function(b){b.disabled=!aOk});
   // Media
@@ -370,14 +707,17 @@ function render(){
   $('vid-pos').textContent=clock(vd?vd.positionMs:0);$('vid-dur').textContent=clock(vd?vd.durationMs:0);
   if(document.activeElement!==$('vid-seek'))$('vid-seek').value=String(vd&&vd.durationMs>0?Math.round(1000*vd.positionMs/vd.durationMs):0);
   if(vd&&document.activeElement!==$('vid-vol'))$('vid-vol').value=String(Math.round(vd.volume*100));
-  $('vid-play').textContent=vd&&vd.playing?'Pause':'Play';$('vid-mute').textContent=vd&&vd.muted?'Sound on':'Sound off';
+  setLabel($('vid-play'),vd&&vd.playing?'Pause':'Play',vd&&vd.playing?'pause':'play');setLabel($('vid-mute'),vd&&vd.muted?'Sound on':'Sound off',vd&&vd.muted?'sound':'soundOff');
   ['vid-back','vid-play','vid-stop','vid-mute','vid-seek','vid-vol'].forEach(function(id){$(id).disabled=!vd||!vOk});
   $('md-lock').classList.toggle('hidden',can('announce'));$('md-clear').disabled=!can('announce')||!(st.quickShown&&(st.quickShown.slide||st.quickShown.announcements));
   Array.prototype.forEach.call($('md-list').querySelectorAll('button'),function(b){b.disabled=!can('announce')});
 }
 function label(id){for(var i=0;i<LAYOUTS.length;i++)if(LAYOUTS[i].id===id)return LAYOUTS[i].label;return id}
+// The clock on the Stage section, in the main computer's time.
+var skew=0;setInterval(function(){if(!st)return;if(st.service&&st.service.serverNow)skew=st.service.serverNow-Date.now();var dd=new Date(Date.now()+skew);$('sclock').lastChild.textContent=dd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})},1000);
 // Positions move between updates (the main computer sends a change, not every second).
 setInterval(function(){if(!st)return;var t=0;if(st.audio.status==='playing'){st.audio.positionMs+=500;t=1}if(st.video&&st.video.playing){st.video.positionMs+=500;t=1}if(t)render()},500);
+setTab(tab);
 })();
 </script></body></html>`
 }

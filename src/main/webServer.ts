@@ -170,9 +170,9 @@ export class WebServer {
   private phoneOut = new Map<http.ServerResponse, string>() // phone live screens on the output stream, with the token that opened each
   private stageSse = new Set<http.ServerResponse>()
   /** Phones that get the remote's state pushed to them (with the token they signed in with, and what they were last sent). */
-  private phones = new Map<http.ServerResponse, { token: string; last: string }>()
+  private phones = new Map<http.ServerResponse, { token: string; rest: string; tail: string }>()
   private phoneTicker: ReturnType<typeof setInterval> | null = null
-  private shot: { at: number; p: Promise<Buffer | null> } | null = null
+  private shot: { at: number; p: Promise<Buffer | null>; busy: boolean } | null = null
   private lastStage = ''
   private stageTicker: ReturnType<typeof setInterval> | null = null
   private keepAlive: ReturnType<typeof setInterval> | null = null
@@ -281,31 +281,67 @@ export class WebServer {
     const dev = token ? this.deps.desk?.pairing.deviceOf(token) ?? null : null
     const desk = dev && this.deps.desk ? { desk: this.deps.desk.extras(a, dev) } : {}
     // The page shows only what this person may use; the server checks every command again anyway.
-    return { ...st, ...desk, access: a, quick: { ...st.quick, allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') } }
+    return { ...st, ...desk, access: a, quick: { ...st.quick, allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') }, chatRev: this.chatRev(a) }
+  }
+  /** Round 155: the chat's position (no messages), so a page asks for the chat only after it changed. */
+  private chatRev(a: RemoteAccess): string {
+    if (!WebServer.can(a, 'chat')) return ''
+    try { const c = this.deps.chatList(Number.MAX_SAFE_INTEGER); return `${c.epoch}:${c.lastId}` } catch { return '' }
   }
 
-  /** Sends each connected phone its state, only when it changed. A phone whose sign-in was taken away is told and let go. */
+  /**
+   * Sends each connected phone and desk its state, only when it changed. A phone whose sign-in was taken away is told and let go.
+   * Round 155: the state that is the same for everyone is turned into text once per push; each client adds only its own small part
+   * (its access, what it may use, a desk's extras), and the parts are compared as they are, so twenty clients cost about one.
+   */
   private pushPhones(): void {
     if (this.phones.size === 0) return
     if (!this.deps.network().remoteEnabled) { for (const c of this.phones.keys()) c.end(); this.phones.clear(); return }
     const st = this.deps.state()
+    const { quick, stream, record, ...rest } = st
+    // The computer's clock (service.serverNow) is in every state; it alone is no reason to send again.
+    const restKey = JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest)
+    const restJson = JSON.stringify(rest)
+    const tails = new Map<string, string>()
     for (const [res, p] of this.phones) {
       const a = this.accessFor(p.token)
       if (!a) { res.write('event: auth\ndata: {}\n\n'); res.end(); this.phones.delete(res); continue }
-      const view = this.phoneState(st, a, p.token)
-      // The computer's clock (service.serverNow) is in every state; it alone is no reason to send again.
-      const key = JSON.stringify(view.service ? { ...view, service: { ...view.service, serverNow: 0 } } : view)
-      if (key === p.last) continue
-      p.last = key
-      res.write(`data: ${JSON.stringify(view)}\n\n`)
+      const dev = this.deps.desk?.pairing.deviceOf(p.token) ?? null
+      const memo = `${JSON.stringify(a)}|${dev ? dev.id : ''}`
+      let tail = tails.get(memo)
+      if (tail === undefined) {
+        const desk = dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null
+        tail = WebServer.stateTail(quick, stream, record, a, desk, this.chatRev(a))
+        tails.set(memo, tail)
+      }
+      if (p.rest === restKey && p.tail === tail) continue
+      p.rest = restKey; p.tail = tail
+      res.write(`data: ${WebServer.joinState(restJson, tail)}\n\n`)
     }
   }
+  /** One client's own part of the state, as the end of a JSON object (each key starts with a comma). */
+  static stateTail(quick: RemoteState['quick'], stream: RemoteState['stream'], record: RemoteState['record'], a: RemoteAccess, desk: unknown, chatRev: string): string {
+    return `,"quick":${JSON.stringify({ ...quick, allowed: WebServer.can(a, 'announce') })},"stream":${JSON.stringify({ ...stream, allowed: WebServer.can(a, 'stream') })},"record":${JSON.stringify({ ...record, allowed: WebServer.can(a, 'stream') })},"access":${JSON.stringify(a)},"chatRev":${JSON.stringify(chatRev)}${desk ? `,"desk":${JSON.stringify(desk)}` : ''}`
+  }
+  /** The shared state's JSON object with one client's part added before its closing brace. */
+  static joinState(restJson: string, tail: string): string {
+    return restJson === '{}' ? `{${tail.slice(1)}}` : `${restJson.slice(0, -1)}${tail}}`
+  }
 
-  /** One picture of the audience screen serves every phone that asks within a fifth of a second. */
+  /**
+   * One picture of the audience screen serves every phone that asks within a short time. Round 155: never two at once (while
+   * one is being taken, everyone who asks waits for that one), and one picture serves for 450 ms, not 200: phones ask every
+   * 500 ms, so each phone still gets a new picture every time, but ten phones cost about two captures a second instead of five
+   * (measured: with a camera on the screen and recording, captures compete with the screen's own drawing).
+   */
+  static readonly SHOT_SHARE_MS = 450
   private snapshot(): Promise<Buffer | null> {
     const now = Date.now()
-    if (!this.shot || now - this.shot.at > 200) this.shot = { at: now, p: this.deps.snapshot ? this.deps.snapshot().catch(() => null) : Promise.resolve(null) }
-    return this.shot.p
+    if (this.shot && (this.shot.busy || now - this.shot.at <= WebServer.SHOT_SHARE_MS)) return this.shot.p
+    const shot: { at: number; p: Promise<Buffer | null>; busy: boolean } = { at: now, p: Promise.resolve(null), busy: true }
+    shot.p = (this.deps.snapshot ? this.deps.snapshot().catch(() => null) : Promise.resolve(null)).finally(() => { shot.busy = false; shot.at = Date.now() })
+    this.shot = shot
+    return shot.p
   }
 
   private outputJson(): string {
@@ -598,9 +634,11 @@ export class WebServer {
       if (!a) return this.fail(res, 401, 'Sign in again.')
       if (this.phones.size >= MAX_SSE_CLIENTS) return this.fail(res, 503, 'Too many phones.')
       res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
-      const json = JSON.stringify(this.phoneState(this.deps.state(), a, token))
-      res.write(`retry: 1500\ndata: ${json}\n\n`)
-      this.phones.set(res, { token, last: json })
+      const { quick, stream, record, ...rest } = this.deps.state()
+      const dev = this.deps.desk?.pairing.deviceOf(token) ?? null
+      const tail = WebServer.stateTail(quick, stream, record, a, dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null, this.chatRev(a))
+      res.write(`retry: 1500\ndata: ${WebServer.joinState(JSON.stringify(rest), tail)}\n\n`)
+      this.phones.set(res, { token, rest: JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest), tail })
       req.on('close', () => this.phones.delete(res))
       return
     }

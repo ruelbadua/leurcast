@@ -49,7 +49,7 @@ export function DeskCard({ net, info, set }: { net: NetworkSettings; info: Netwo
   return (
     <section className="flex flex-col gap-2 rounded-sm border border-line p-3" data-desk-card>
       <h3 className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Laptop size={14} aria-hidden /> Technician desk (another computer)</h3>
-      <p className="text-xs text-muted">An off-stage technician runs the stream, cameras, sound and media from a laptop or desktop on the same network (wired or Wi-Fi), in its web browser. Nothing to install there. The slides stay with you.</p>
+      <p className="text-xs text-muted">An off-stage technician runs the stream, cameras, sound and media from a laptop or desktop on the same network (wired or Wi-Fi), in its web browser. Nothing to install there. Slides, Bible and chat are there too, only for people whose access includes them.</p>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={on} disabled={!net.remoteEnabled} data-desk-enabled onChange={(e) => set({ deskEnabled: e.target.checked })} />
         <span>Turn on the technician desk<br /><span className="text-xs text-muted">{net.remoteEnabled ? 'Off signs every desk out at once. The phone remote is not affected.' : 'Turn on the phone remote first: the desk uses its sign-in (the PIN or a person’s access code).'}</span></span></label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={net.deskApproval !== false} disabled={!on} data-desk-approval onChange={(e) => set({ deskApproval: e.target.checked })} />

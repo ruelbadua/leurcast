@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 155**
+248. ~~Settings: Performance and What’s New as pages of their own~~ (user request): own SECTIONS entries with icons, Application keeps general settings; the meter and the top bar open the new pages. Checked in the real app.
+249. ~~Technician desk: icons on every button; Actions, Stage, Flow, Slides, Bible, Chat~~ (user request): ten sections in two groups, a live rail, permission-gated, server-checked; checked in the real app beside a browser (desk → main 77–95 ms, main → desk 130–273 ms, chat ~170 ms, Bible to output).
+250. ~~Remote clients' cost on the main computer, measured~~: 0–20 clients, slides only, with screen pictures, and with a motion loop + camera + recording. Optimized: one JSON per push, desk extras once per tick, chat on change (no 2 s polling), one screen capture at a time and at most ~2 a second.
+251. **Open**: measured here under xvfb with software drawing; check on the church PC with real phones and a desk (Settings › Performance shows the processor while they are connected). The phones' screen picture is still captured on the main computer while a web page or camera is live; a picture from a streaming computer is not offered.
+
 **Round 154**
 244. ~~Remote media technician desk~~ (user request): a browser page on the phone remote's server (`/desk`), operator approval per computer (only a hash of each computer's secret is kept), removal and off sign out at once, the phone remote's roles and lock-out, no slide controls, operator notes for desk changes. Tested with a desk browser and the operator at once (pairing, wrong code, camera and layout switch, transition, sync in 110–160 ms, remove, refuse, off).
 245. ~~Hardware detection and recommendation~~ (user request): background detection after start, profiles from measurement (High only after the speed check), bottlenecks with fixes, a System information dashboard; applying never changes the cameras and waits while live. Checked in the real app here (no graphics card: shown as not available; nvenc and qsv tested and failed).
@@ -556,7 +562,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - Owner steps: Companion module publishing and the licence server.
 
 ## Next candidates (Round 79 review)
-- On the church computer: open the audience screen and the stage display, play the usual service video and a motion loop, and read the processor and memory in Settings › Application › Performance. Run the Speed and quality check there with the projector connected, and send the result. (Here there was no graphics card; everything was drawn by the processor.)
+- On the church computer: open the audience screen and the stage display, play the usual service video and a motion loop, and read the processor and memory in Settings › Performance. Run the Speed and quality check there with the projector connected, and send the result. (Here there was no graphics card; everything was drawn by the processor.)
 - Plan to lower memory further, by the app itself: close the stage display and second screen windows when no stage or second display is connected (each window is about 115–150 MB); turn the heaviest motion loops into short video files once, so the screens play a video instead of redrawing a picture; limit each screen window’s memory.
 - Curved motion paths: follow the curve instead of moving straight to its end.
 - More emphasis effects (colour changes, bold flash, underline, wave) instead of playing them as a pulse.

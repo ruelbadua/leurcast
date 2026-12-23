@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 155: Performance and What’s New pages, a fuller technician desk, lighter remotes',
+    items: [
+      'Settings › Performance and Settings › What’s New are pages of their own. Application keeps the version and updates.',
+      'Technician desk: every button has an icon, and new sections Actions, Stage, Flow, Slides, Bible and Chat sit next to Streaming, Cameras, Audio and Media. The audience screen stays in view on the right. Each section shows only with the matching permission.',
+      'Phones and desks cost the main computer less: the state is prepared once for all of them, the chat is fetched only when there is a new message, and the screen picture for phones is taken at most about twice a second. Measured with 20 devices, a motion loop, a camera and recording: no extra dropped frames on the audience screen.'
+    ]
+  },
+  {
     title: 'Round 154: technician desk and Recommended for this computer',
     items: [
       'Technician desk: an off-stage technician runs the stream, cameras, sound and media from another computer’s web browser on the same network. Turn it on in Phone, OBS and vMix; you allow each new computer once, and can remove it any time. The slides stay with you.',

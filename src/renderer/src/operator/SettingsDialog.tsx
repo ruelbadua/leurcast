@@ -2,7 +2,7 @@ import { openOutput2Editor } from './openEditors'
 import { ScreenNamesEditor } from './ScreenPanel'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
-import { Archive, Info, Globe, Monitor, Palette, Settings2, SlidersHorizontal, RefreshCw, Check, Music, Settings, Copyright, Trash2, Volume2, BookOpen, KeyRound } from 'lucide-react'
+import { Archive, Info, Globe, Monitor, Palette, Settings2, SlidersHorizontal, RefreshCw, Check, Music, Settings, Copyright, Trash2, Volume2, BookOpen, KeyRound, Gauge, Sparkles } from 'lucide-react'
 import { TRANSITIONS, durationFor } from '@shared/animation'
 import { ACCENT_THEMES, APPEARANCES, ICON_HUES, ICON_MEANING, iconModeOf, iconPalette, isHexColor, resolveAccent, styleVars, type AccentThemeId, type AppearanceId, type IconHue, type Look, type RGB } from '@shared/appearance'
 import { updateUi, useUi } from './uiPrefs'
@@ -14,7 +14,7 @@ import { creditLine, songCredit, type CcliSettings, type CreditMode } from '@sha
 import { MIDI_COMMANDS, describeTrigger, type MidiAction, type MidiTrigger } from '@shared/midi'
 import { runMidiAction, startMidi, stopMidi, useMidi } from './midiStore'
 import { OUTPUT2_LOOKS, isKeyLook, type Output2Look } from '@shared/output2'
-import { ApplicationPage, DataPage } from './ApplicationPages'
+import { ApplicationPage, DataPage, WhatsNewPage } from './ApplicationPages'
 import { LicensePage } from './LicenseCard'
 import { LightingPage } from './LightingPage'
 import { AudioPage, BiblePage } from './SettingsExtra'
@@ -32,7 +32,7 @@ import { SCREEN_SHAPES, shapeOf, sizeInShape } from '@shared/screenSizes'
 
 const CORNERS = [['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']] as const
 
-export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'lighting' | 'playback' | 'audio' | 'bible' | 'data' | 'license' | 'application'
+export type Section = 'general' | 'language' | 'displays' | 'appearance' | 'screen' | 'performance' | 'logo' | 'ccli' | 'midi' | 'lighting' | 'playback' | 'audio' | 'bible' | 'data' | 'license' | 'application' | 'whatsnew'
 /** The pages of Settings (round 43 adds Audio and Bible); each groups related parts (a link to any part opens the page it belongs to). */
 const SECTIONS: ({ id: Section; icon: typeof Globe; hue: string; members: Section[] } & ({ key: Key; label?: undefined } | { key?: undefined; label: string }))[] = [
   { id: 'general', key: 'settings.general', icon: Settings2, hue: 'yellow', members: ['general', 'language'] },
@@ -44,7 +44,10 @@ const SECTIONS: ({ id: Section; icon: typeof Globe; hue: string; members: Sectio
   { id: 'ccli', key: 'settings.ccli', icon: Copyright, hue: 'green', members: ['ccli'] },
   { id: 'data', label: 'Backup & import', icon: Archive, hue: 'violet', members: ['data'] },
   { id: 'license', label: 'Licence', icon: KeyRound, hue: 'yellow', members: ['license'] },
-  { id: 'application', label: 'Application', icon: Info, hue: 'blue', members: ['application', 'performance'] }
+  // Round 155: Performance and What's New have their own pages; Application keeps the version, updates, storage and support.
+  { id: 'performance', label: 'Performance', icon: Gauge, hue: 'green', members: ['performance'] },
+  { id: 'whatsnew', label: 'What’s New', icon: Sparkles, hue: 'violet', members: ['whatsnew'] },
+  { id: 'application', label: 'Application', icon: Info, hue: 'blue', members: ['application'] }
 ]
 /** The page a part of Settings is on. */
 export const pageOf = (part: Section): Section => SECTIONS.find((g) => g.members.includes(part))?.id ?? 'general'
@@ -566,6 +569,7 @@ export function SettingsDialog() {
           {show('screen') && <div data-anchor="section-screen" className="scroll-mt-3 pb-6"><ScreenLayoutPage /></div>}
           {show('license') && <div data-anchor="section-license" className="scroll-mt-3 pb-6"><LicensePage /></div>}
           {show('application') && <div data-anchor="section-application" className="scroll-mt-3 pb-6"><ApplicationPage /></div>}
+          {show('whatsnew') && <div data-anchor="section-whatsnew" className="scroll-mt-3 pb-6"><WhatsNewPage /></div>}
           {show('data') && <div data-anchor="section-data" className="scroll-mt-3 pb-6"><DataPage /></div>}
           {show('audio') && <div data-anchor="section-audio" className="scroll-mt-3 pb-6"><AudioPage /></div>}
           {show('bible') && <div data-anchor="section-bible" className="scroll-mt-3 pb-6"><BiblePage /></div>}

@@ -210,8 +210,15 @@ export class NetworkManager {
   removeDeskDevice(id: string): void { this.desk.remove(id); this.d.log?.('info', 'Technician desk: the operator removed a computer') }
 
   /** What a technician desk sees besides a phone's state. */
+  // Round 155: worked out once per push (a quarter of a second) for every desk, not once per desk.
+  private extrasMemo: { at: number; v: DeskExtras } | null = null
   private deskExtras(): DeskExtras {
     const now = Date.now()
+    if (this.extrasMemo && now - this.extrasMemo.at < 200) return this.extrasMemo.v
+    this.extrasMemo = { at: now, v: this.deskExtrasNow(now) }
+    return this.extrasMemo.v
+  }
+  private deskExtrasNow(now: number): DeskExtras {
     const cfg = this.d.settings.get('stream')
     const s = this.d.stream.get()
     const r = this.d.record.get() as RecordStatus & { startedAt?: number | null; file?: string | null }

@@ -29,7 +29,26 @@ export function useAppInfo(): AppInfo | null {
   return info
 }
 
-/** Settings > Application: version, what is new, updates, storage, logs, and the project's details. */
+/** Settings > What's New (round 155: its own page, before under Application): what each recent round changed. */
+export function WhatsNewPage() {
+  const info = useAppInfo()
+  return (
+    <Page title="What’s New" blurb={`What changed in LeurCast recently${info?.version ? `, up to version ${info.version}` : ''}. Newest first.`}>
+      <Card>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {WHATS_NEW.map((g) => (
+            <div key={g.title} className="flex flex-col gap-1.5 rounded-lg border border-line bg-raised/40 p-3">
+              <b className="flex items-center gap-1.5 text-sm text-ink"><Sparkles size={14} aria-hidden className="text-preview" /> {g.title}</b>
+              <ul className="flex list-disc flex-col gap-1 pl-4">{g.items.map((i) => <li key={i}>{i}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+      </Card>
+    </Page>
+  )
+}
+
+/** Settings > Application: version, updates, storage, logs, and the project's details. */
 export function ApplicationPage() {
   const info = useAppInfo()
   const repo = useOperator((s) => updateSource(s.settings.updates ?? DEFAULT_UPDATES))
@@ -41,7 +60,7 @@ export function ApplicationPage() {
   const act = (p: Promise<unknown> | undefined) => { void p?.catch((e: Error) => setNotice(e.message)) }
   const bar = (n: number) => (storage && storage.total ? `${Math.max(2, (n / storage.total) * 100)}%` : '0%')
   return (
-    <Page title="Application" blurb="About this copy of LeurCast: version, updates, storage and support.">
+    <Page title="Application" blurb="About this copy of LeurCast: version, updates, storage and support. Performance and What’s New have their own pages.">
       <Card>
         <div className="flex flex-wrap items-center gap-4">
           <BrandLockup height={40} />
@@ -50,17 +69,6 @@ export function ApplicationPage() {
             <span>Build {info?.build.date || 'development'}{info?.build.commit ? ` · ${info.build.commit}` : ''}</span>
             <span>Electron {info?.electron} · Chromium {info?.chrome?.split('.')[0]} · {info?.platform} {info?.arch}</span>
           </div>
-        </div>
-      </Card>
-
-      <Card title="What’s new">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {WHATS_NEW.map((g) => (
-            <div key={g.title} className="flex flex-col gap-1.5 rounded-lg border border-line bg-raised/40 p-3">
-              <b className="flex items-center gap-1.5 text-sm text-ink"><Sparkles size={14} aria-hidden className="text-preview" /> {g.title}</b>
-              <ul className="flex list-disc flex-col gap-1 pl-4">{g.items.map((i) => <li key={i}>{i}</li>)}</ul>
-            </div>
-          ))}
         </div>
       </Card>
 

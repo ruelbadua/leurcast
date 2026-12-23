@@ -1497,8 +1497,8 @@ input[type=range]{padding:0;border:0;height:30px;background:transparent}
 [hidden]{display:none !important}.deny{display:none !important}`
 
 // Small line icons (24×24, drawn with the text colour).
-const svg = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
-const ICONS = {
+export const svg = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+export const ICONS = {
   actions: svg('<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>'),
   stage: svg('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>'),
   flow: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
@@ -2177,7 +2177,9 @@ function sendQuick(target,full){
 }
 
 // ---- Keeping up with LeurCast: pushed state (a change shows within a quarter of a second), with polling as the fallback
-function apply(s){if(s.service&&s.service.serverNow)skew=s.service.serverNow-Date.now();state=s;draw(s);loadOutline(s);tickClock()}
+// Round 155: the chat is fetched when the state says it changed (chatRev), with a slow poll only as a fallback.
+var chatRev=null;
+function apply(s){if(s.service&&s.service.serverNow)skew=s.service.serverNow-Date.now();state=s;draw(s);loadOutline(s);tickClock();if(s.chatRev!==undefined&&s.chatRev!==chatRev){var first=chatRev===null;chatRev=s.chatRev;if(!first&&s.chatRev)pollChat()}}
 function refresh(){return api('/api/state').then(apply).catch(function(e){if(e.message!=='auth')$('title').textContent='Connection lost…'})}
 function connect(){
   if(PREVIEW||!window.EventSource)return;
@@ -2193,7 +2195,7 @@ function start(){
   if(!PREVIEW)keepAwake();
   refresh();connect();pollChat();tickClock();
   poll=setInterval(function(){if(!es||es.readyState!==1){refresh();if(es&&es.readyState===2)connect()}},1500);
-  chatT=setInterval(pollChat,2000);picT=setInterval(tickPic,500);clockT=setInterval(tickClock,1000);
+  chatT=setInterval(pollChat,15000);picT=setInterval(tickPic,500);clockT=setInterval(tickClock,1000);
   if(PREVIEW)setConn(true);
 }
 document.addEventListener('visibilitychange',function(){syncScreen();if(!document.hidden&&tok&&!$('app').hidden){refresh();if(!es||es.readyState===2)connect()}});
@@ -2241,7 +2243,7 @@ else if(PREVIEW){if(PREVIEW.screen==='app')start()}else if(tok)start();
 })();`
 
 /** JSON that is safe inside a <script> element. */
-const scriptJson = (v: unknown): string => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+export const scriptJson = (v: unknown): string => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 
 const tabBtn = (id: string, label: string, icon: string, sec?: string): string =>
   `<button data-tabbtn="${id}"${sec ? ` data-sec="${sec}"` : ''} aria-label="${label}">${icon}<span>${label}</span>${id === 'chat' ? '<span id="chatdot" class="dot" hidden></span>' : ''}</button>`

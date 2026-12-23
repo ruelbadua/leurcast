@@ -124,10 +124,11 @@ describe('Round 154: desk settings and commands', () => {
     expect(deskNote({ type: 'stream', action: 'start' } as never, 'Ana (Laptop)')).toMatch(/Ana \(Laptop\).*stream/)
     expect(deskNote({ type: 'next' } as never, 'Ana (Laptop)')).toBeNull()
   })
-  it('the desk page has no slide controls and keeps its secret in this browser only', () => {
+  it('the desk page keeps its secret in this browser only (round 155 adds the slide sections, behind the Slides permission)', () => {
     const page = src('src/main/web/deskPage.ts')
-    // Slide commands never go out (the audio player's own next/previous goes through au(), the music player).
-    expect(page).not.toMatch(/cmd\(\{type:'(next|prev|previous|goto|clear|black)'/)
+    // Round 155: slide commands go out from the Actions, Flow and Slides sections; the page shows them only with Slides, and the
+    // server checks every command against the person's permissions again (see round155.test.ts).
+    expect(page).toMatch(/function tabOk\(t\)\{if\(t==='flow'\|\|t==='slides'\|\|t==='bible'\)return can\('slides'\)/)
     expect(page).toContain('crypto.getRandomValues')
     expect(page).toContain("localStorage")
   })

@@ -94,7 +94,7 @@ function HelpMenu({ className, label }: { className: string; label: string }) {
           {item('Keyboard shortcuts', Keyboard, () => setDialog('shortcuts'), 'See and change the keys')}
           {item('Getting started tour', Sparkles, () => setDialog('tour'), 'A one-minute tour of a service')}
           {item('Setup checklist', ListChecks, () => setDialog('checklist'), 'Screens, stream, sound, chat and backup')}
-          {item('What’s new and updates', Info, () => openSettingsAt('application', 'whats-new'), 'Settings › Application › What’s new')}
+          {item('What’s new', Info, () => openSettingsAt('whatsnew'), 'Settings › What’s New')}
           {item('Licence and plans', KeyRound, () => openSettingsAt('license', 'licence'), 'Settings › Licence')}
           {item('Support this project', Heart, () => setDialog('support'), 'Send a gift to the developer')}
         </FloatingMenu>

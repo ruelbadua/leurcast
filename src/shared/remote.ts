@@ -214,6 +214,7 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
 
 export interface RemoteState {
   outlineRev: number // changes when the slide list changes, so a phone fetches it only when needed
+  chatRev?: string // round 155: changes when a chat message comes or the chat is cleared, so phones and desks fetch the chat only then
   live: { liveSlideId: string | null; hasLive: boolean; title: string; section: string; current: string; next: string; nextItem: string; position: string; black: boolean; frozen: boolean; textCleared: boolean; zoom: number; notes: string; nextSection: string }
   macros: { id: string; name: string; color: string }[]
   timers: { id: string; name: string; running: boolean; text: string }[] // text: what the timer shows now ("4:32")

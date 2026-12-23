@@ -10,6 +10,8 @@ import { BackgroundFields } from './BackgroundFields'
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
 import { btn, field } from './controlUi'
 import { useOperator } from './store'
+import { TwoCameraCheckBox } from './TwoCameraCheck'
+import { twoCamerasAllowed } from '@shared/twoCamera'
 import { cameraPresetFor, isCameraPresets, withCameraScene } from '@shared/presets'
 
 /** A slider that saves when you let go, so dragging does not send a change for every pixel. */
@@ -33,7 +35,7 @@ export function LayoutPreview({ scene, size = 'normal' }: { scene: CameraScene; 
     <div className={`relative shrink-0 overflow-hidden rounded-sm border border-line bg-base ${size === 'big' ? 'h-[180px] w-[320px]' : size === 'small' ? 'h-[45px] w-[80px]' : 'h-[90px] w-[160px]'}`} role="img" aria-label={`Preview of the layout: ${scene.layout}`}
       style={r.backdrop ? (() => { const b = equalBg(scene); return { background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.kind === 'color' ? b.color : '#1e293b' } })() : undefined}>
       {r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={box(r.camera)}><Camera size={12} /></div>}
-      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop || r.backdrop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={box(r.slides)}>{r.slidesVisible ? 'Slides' : ''}</div>
+      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop || r.backdrop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={{ ...box(r.slides), ...(r.secondCamera ? { background: '#0a7a2a' } : {}) }}>{r.secondCamera ? <Camera size={12} /> : r.slidesVisible ? 'Slides' : ''}</div>
       {!r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={{ ...box(r.camera), borderRadius: r.rounded ? 4 : 0 }}><Camera size={12} /></div>}
       {r.lowerThird && <div className="absolute bottom-[6%] left-[15%] right-[15%] rounded-sm bg-black/60 text-center text-[9px] text-white">Words</div>}
     </div>
@@ -87,8 +89,25 @@ function EqualFields({ title, scene, onChange }: { title: string; scene: CameraS
     void window.api.media.list({ query: '', type: 'video', category: null, trashed: false }).then(setVideos).catch(() => {})
   }, [])
   const bg = equalBg(scene)
+  const cam = useOperator((s) => s.settings.camera)
+  const check = useOperator((s) => s.settings.twoCameraCheck)
+  const sources = cam.sources ?? []
+  const allowed = twoCamerasAllowed(check)
   return (
     <div className="flex flex-col gap-2" data-equal-fields>
+      {/* Round 152: two cameras: a second named camera in the slides' picture, offered once the two-camera check has run here. */}
+      <label className="flex flex-wrap items-center gap-2 text-xs text-muted">The other picture
+        <select className={field} aria-label={`${title}: the other picture`} value={scene.second ?? ''} disabled={!allowed && !scene.second} data-equal-second
+          onChange={(e) => { const v = e.target.value; const n = { ...scene }; if (v) n.second = v; else delete n.second; onChange(n) }}>
+          <option value="">The slides</option>
+          {sources.map((x) => <option key={x.id} value={x.id} disabled={!allowed}>Camera: {x.name}</option>)}
+        </select>
+        {sources.length < 2 && <span>Name two cameras above to show two cameras.</span>}
+        {sources.length >= 2 && !check && <span className="text-warn">Run “Two cameras at once” in Settings › Camera first.</span>}
+        {check && check.verdict === 'bad' && <span className="text-live">The two-camera check says this computer cannot keep two cameras smooth.</span>}
+        {check && check.verdict === 'warn' && scene.second && <span className="text-warn">Usable with care on this computer (see the two-camera check).</span>}
+      </label>
+      {scene.second && <p className="text-[11px] text-muted">The camera in use goes in its picture and this one in the other. If this camera is the one in use, or until it opens, the slides show there instead.</p>}
       <label className="flex items-center gap-2 text-xs text-muted">Camera on the
         <select className={field} aria-label={`${title}: camera side`} value={scene.side} onChange={(e) => onChange({ ...scene, side: e.target.value as 'left' | 'right' })}><option value="right">right</option><option value="left">left</option></select>
         <button className={btn} title="Back to the starting size, gap and place" onClick={() => onChange({ ...scene, gap: EQUAL_DEFAULTS.gap, fill: EQUAL_DEFAULTS.fill, pos: EQUAL_DEFAULTS.pos })}>Reset</button>
@@ -169,6 +188,7 @@ export function CameraTab() {
       </div>
 
       <CameraSources cam={cam} devices={devices} update={update} />
+      <TwoCameraCheckBox cam={cam} />
       <ChromaSettings cam={cam} update={update} />
       <PtzSettingsBox cam={cam} update={update} />
       <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={cam.preview !== false} onChange={(e) => update({ preview: e.target.checked })} /> Show the camera in the Live monitor, as the projector shows it</label>

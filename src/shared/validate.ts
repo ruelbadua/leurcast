@@ -27,6 +27,7 @@ import { isMotionDesign } from './motionDesigns'
 import { isStreamScenes } from './streamScenes'
 import { DEFAULT_STREAM_LAYOUT, isSavedStreamLayouts, isStreamLayout } from './streamLayout'
 import { DEFAULT_STREAM_TRANSITION, isStreamTransition } from './streamTransition'
+import { isTwoCameraCheck } from './twoCamera'
 import { DEFAULT_TRANSITION_PRESETS, isCameraPresets, isTransitionPresets } from './presets'
 import { isTextMotion } from './textMotion'
 import { DEFAULT_REMOTE_DESIGN, isRemoteDesign } from './remoteDesign'
@@ -210,6 +211,7 @@ export const DEFAULT_SETTINGS: Settings = {
   streamTransition: DEFAULT_STREAM_TRANSITION,
   transitionPresets: DEFAULT_TRANSITION_PRESETS,
   cameraPresets: [],
+  twoCameraCheck: null,
   bible: DEFAULT_BIBLE_SETTINGS,
   videoAutoplay: true,
   advanceAfterMedia: false,
@@ -336,6 +338,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'streamTransition': return isStreamTransition(value) ? { ok: true } : bad('Invalid stream transition.')
     case 'transitionPresets': return isTransitionPresets(value) ? { ok: true } : bad('Invalid transition presets.')
     case 'cameraPresets': return isCameraPresets(value) ? { ok: true } : bad('Invalid camera layout presets.')
+    case 'twoCameraCheck': return value === null || isTwoCameraCheck(value) ? { ok: true } : bad('Invalid two-camera check.')
     case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')
     case 'output2': return isOutput2Settings(value) ? { ok: true } : bad('Invalid second screen settings.')

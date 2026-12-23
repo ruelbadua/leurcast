@@ -128,7 +128,7 @@ export function sameCameraPlace(c: CameraSettings | null | undefined): boolean {
   if (a.layout !== b.layout) return false
   if (a.layout === 'pip' || a.layout === 'slides') return a.corner === b.corner && a.size === b.size
   if (a.layout === 'split') return a.side === b.side && a.ratio === b.ratio
-  if (a.layout === 'equal') return a.side === b.side && a.gap === b.gap && a.fill === b.fill && a.pos === b.pos && JSON.stringify(a.bg ?? null) === JSON.stringify(b.bg ?? null)
+  if (a.layout === 'equal') return a.side === b.side && a.gap === b.gap && a.fill === b.fill && a.pos === b.pos && JSON.stringify(a.bg ?? null) === JSON.stringify(b.bg ?? null) && (a.second ?? '') === (b.second ?? '')
   return true
 }
 

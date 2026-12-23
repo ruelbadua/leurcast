@@ -56,6 +56,7 @@ body.transparent{background:transparent}
 #slides{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden;isolation:isolate}
 #cam{position:absolute;display:none;overflow:hidden;background:#000}
 #cam.round{border-radius:1.2vw;box-shadow:0 .6vw 2vw rgba(0,0,0,.55)}
+#cam2{position:absolute;display:none;overflow:hidden;background:#000;border-radius:1.2vw;box-shadow:0 .6vw 2vw rgba(0,0,0,.55)}
 #fg{position:absolute;inset:0;pointer-events:none}
 #black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 120ms linear}
 #msgs{position:absolute;inset:0;pointer-events:none}
@@ -671,6 +672,52 @@ function retryCam(){
 }
 // Round 149: the camera's real picture rate, measured, in the log (another computer's camera can send 15 or 20 a second, not 30:
 // most often its low-light setting, which lengthens each picture's exposure when the room is dim).
+// ---- Round 152: a second camera in the "equal" layout (two cameras side by side). It has its own picture (#cam2, in the slides'
+// place) and is shown only once it plays: until then, or when it fails or stops sending pictures, the slides stay in that picture,
+// so the stream never shows an empty box. It is opened only while the stream shows it, and tried again every 5 s after a failure.
+var cam2El=document.getElementById('cam2'),cam2Vid=null,cam2Stream=null,cam2Key='',cam2State='off',cam2Last=0,cam2Frames=0,cam2Watch=null,cam2Fails=0,cam2Hold=0,cam2RateT=null;
+function stopCam2(){
+  if(cam2Stream){cam2Stream.getTracks().forEach(function(t){t.onended=null;t.stop()});cam2Stream=null}
+  if(cam2Vid)cam2Vid.srcObject=null;
+  if(cam2RateT){clearTimeout(cam2RateT);cam2RateT=null}
+  cam2Key='';cam2State='off';
+}
+function watchCam2(){
+  if(cam2Vid&&cam2Vid.requestVideoFrameCallback&&!cam2Vid.__rvfc){cam2Vid.__rvfc=true;var tick=function(){cam2Last=Date.now();cam2Frames++;if(cam2Vid)cam2Vid.requestVideoFrameCallback(tick)};cam2Vid.requestVideoFrameCallback(tick)}
+  if(!cam2Watch)cam2Watch=setInterval(function(){
+    if(cam2State!=='ok'||!cam2Vid||!cam2Vid.requestVideoFrameCallback||cam2El.style.display==='none'||document.hidden)return;
+    var still=Date.now()-cam2Last;
+    if(still>4000){camSay('The second camera sent no new picture for '+Math.round(still/1000)+' s; opening it again (the slides show meanwhile)');
+      stopCam2();cam2Hold=Date.now()+1500;setTimeout(function(){if(lastO)render(lastO)},1600);if(lastO)render(lastO)}
+  },1000);
+}
+function openCam2(c){
+  var key=[c.deviceId,c.deviceLabel,c.width,c.height,c.fps].join('|');
+  if(key===cam2Key||Date.now()<cam2Hold)return;
+  stopCam2();cam2Key=key;
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){cam2State='unavailable';return}
+  cam2State='opening';var mine=key;
+  camFind(c).then(function(id){
+    var dev=id?{deviceId:{exact:id}}:{};
+    var full={width:{ideal:c.width},height:{ideal:c.height},frameRate:{ideal:c.fps}};for(var k in dev)full[k]=dev[k];
+    return navigator.mediaDevices.getUserMedia({video:full,audio:false})
+      .catch(function(e){if(e&&(e.name==='OverconstrainedError'||e.name==='NotReadableError'||e.name==='AbortError'))return navigator.mediaDevices.getUserMedia({video:dev,audio:false});throw e});
+  }).then(function(s){
+    if(cam2Key!==mine){s.getTracks().forEach(function(t){t.stop()});return}
+    var a=camStream&&camStream.getVideoTracks()[0],b=s.getVideoTracks()[0];
+    if(a&&b&&a.label&&a.label===b.label){s.getTracks().forEach(function(t){t.stop()});cam2State='same';camSay('The second camera is the camera already on the stream ('+b.label+'); the slides stay in that picture');return}
+    cam2Stream=s;
+    if(!cam2Vid){cam2Vid=document.createElement('video');cam2Vid.muted=true;cam2Vid.autoplay=true;cam2Vid.playsInline=true;cam2Vid.style.cssText='width:100%;height:100%;display:block;object-fit:cover';cam2El.appendChild(cam2Vid)}
+    cam2Vid.srcObject=s;var p=cam2Vid.play();if(p&&p.catch)p.catch(function(){});
+    b.onended=function(){stopCam2();cam2State='lost';cam2Hold=Date.now()+5000;setTimeout(function(){if(lastO)render(lastO)},5100);if(lastO)render(lastO)};
+    cam2Last=Date.now();watchCam2();cam2State='ok';cam2Fails=0;
+    var f0=cam2Frames,st=b.getSettings?b.getSettings():{};
+    cam2RateT=setTimeout(function(){cam2RateT=null;if(cam2Stream!==s)return;camSay('Second stream camera: '+(st.width||'?')+'x'+(st.height||'?')+', it sent '+Math.round((cam2Frames-f0)/10)+' pictures a second (asked '+Math.round(st.frameRate||c.fps||30)+')')},10000);
+    camSay('The stream shows a second camera '+(b.label||c.deviceLabel||''));if(lastO)render(lastO);
+  }).catch(function(e){if(cam2Key===mine){stopCam2();cam2State='failed';cam2Fails++;cam2Hold=Date.now()+5000;
+    if(cam2Fails===1||cam2Fails%12===0)camSay('The stream could not open the second camera '+(c.deviceLabel||'')+': '+((e&&(e.name+' '+(e.message||'')))||'unknown')+' (the slides stay in that picture; trying again every 5 s)');
+    setTimeout(function(){if(lastO)render(lastO)},5100)}});
+}
 function camRate(s,c){
   if(camRateT)clearTimeout(camRateT);
   var tr=s.getVideoTracks()[0],st=tr&&tr.getSettings?tr.getSettings():{},f0=camFrames;
@@ -780,11 +827,15 @@ function applyCamera(o){
   if(c)openCam(c);else if(camStream||camState!=='off'){if(o.cameraKeep&&!(mode!=='frame'||transparent||phone||AUDIENCE))keepCam(o.cameraKeep);else stopCam()}
   var r=(c&&camState==='ok')?c.rects:null;
   var sr=r?r.slides:{x:0,y:0,w:100,h:100};
+  // Round 152: a second camera in the slides' picture ("equal" with two cameras), shown once it plays.
+  var c2=(c&&r&&r.secondCamera&&c.second)?c.second:null;
+  if(c2)openCam2(c2);else if(cam2Stream||cam2State!=='off')stopCam2();
+  var two=!!(c2&&cam2State==='ok');
   var z=(mode==='frame'&&o.zoom&&o.zoom.scale>1)?o.zoom:null; // live zoom magnifies only the slides, not the messages or the camera
-  slidesEl.style.cssText='position:absolute;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)?'visible':'hidden')+(z?';transform:scale('+z.scale+');transform-origin:'+z.x+'% '+z.y+'%':'')+(ptMoveMs?ptMoveCss()+',transform 150ms ease-out':';transition:transform 150ms ease-out');
+  slidesEl.style.cssText='position:absolute;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)&&!two?'visible':'hidden')+(z?';transform:scale('+z.scale+');transform-origin:'+z.x+'% '+z.y+'%':'')+(ptMoveMs?ptMoveCss()+',transform 150ms ease-out':';transition:transform 150ms ease-out');
   // Round 123: a video from the media bar takes the slides' place in the camera layout (same area, shown when they are), instead of
   // covering everything: with "camera in a corner" the stream and the recording showed the video alone, without the camera.
-  fgEl.style.cssText='position:absolute;pointer-events:none;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)?'visible':'hidden')+ptMoveCss();
+  fgEl.style.cssText='position:absolute;pointer-events:none;overflow:hidden;left:'+sr.x+'%;top:'+sr.y+'%;width:'+sr.w+'%;height:'+sr.h+'%;visibility:'+((!r||r.slidesVisible)&&!two?'visible':'hidden')+ptMoveCss();
   // Slides in a corner over the camera: the camera goes behind them (and the video), and the small slides get rounded corners and a shadow.
   var onTop=!!(r&&r.slidesOnTop);
   var order=onTop?[camEl,slidesEl,fgEl]:[slidesEl,fgEl,camEl], st=slidesEl.parentNode;
@@ -803,6 +854,8 @@ function applyCamera(o){
     if(camVid){camVid.style.objectFit=r.fit;camVid.style.transform=c.mirror?'scaleX(-1)':'none'}
     if(camCanvas){camCanvas.style.objectFit=r.fit;camCanvas.style.transform=c.mirror?'scaleX(-1)':'none'}
   } else camEl.style.display='none';
+  if(two){var q=c2.rect;cam2El.style.cssText='display:block;left:'+q.x+'%;top:'+q.y+'%;width:'+q.w+'%;height:'+q.h+'%'+ptMoveCss();if(cam2Vid)cam2Vid.style.transform=c2.mirror?'scaleX(-1)':'none'}
+  else cam2El.style.display='none';
   var asig=slidesEl.clientWidth+'x'+slidesEl.clientHeight; // the slides were laid out for another size: draw them again
   if(asig!==areaSig){areaSig=asig;lastSig=''}
   return !!(r&&r.lowerThird);
@@ -904,7 +957,7 @@ function ptMove(ms){
 }
 function ptKeyOf(o,own){
   var c=cdCamOf(o)||o.camera,r=(c&&camState==='ok'&&!o.frame.black)?c.rects:null,L=o.streamLayout||null;
-  return {camera:r?[c.deviceId,c.deviceLabel,r.slidesVisible?1:0,r.slidesOnTop?1:0,c.bg?JSON.stringify(c.bg).replace(/#/g,''):''].join('|')+'#'+JSON.stringify([r.camera,r.slides]):'',
+  return {camera:r?[c.deviceId,c.deviceLabel,r.slidesVisible?1:0,r.slidesOnTop?1:0,c.bg?JSON.stringify(c.bg).replace(/#/g,''):'',c.second&&cam2State==='ok'?'2:'+c.second.deviceId+':'+c.second.deviceLabel:''].join('|')+'#'+JSON.stringify([r.camera,r.slides]):'',
     camStream:r&&camStream?String(camStream.id):'',video:o.media?String(o.media.assetId):'',
     layout:L?JSON.stringify([L.background,L.program,L.layers]):'',source:own?'own':'follow',countdown:o.countdown&&!o.frame.black?'1':'',
     step:own&&o.streamOwn.stepTransition&&o.streamOwn.step?o.streamOwn.step:''};
@@ -1182,7 +1235,7 @@ registerProcessor('leurcast-tap',T)
 
 export function outputPage(nonce: string): string {
   return `${HEAD('LeurCast output', nonce, OUTPUT_CSS)}<body>
-<div id="bgl"></div><div id="prog"><div id="cbg"></div><div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div><div id="cd"></div></div><div id="lay"></div><div id="props"></div><div id="msgs"></div>
+<div id="bgl"></div><div id="prog"><div id="cbg"></div><div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div><div id="cam2"></div></div><div id="cd"></div></div><div id="lay"></div><div id="props"></div><div id="msgs"></div>
 <div id="cap"><div class="line"></div></div><div id="black"></div>
 <script nonce="${nonce}">${OUTPUT_JS}</script></body></html>`
 }

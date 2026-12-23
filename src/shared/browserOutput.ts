@@ -3,7 +3,7 @@ import type { StreamTransition } from './streamTransition'
 import type { BrowserMusic } from './streamMix'
 import type { FontFile } from './fonts'
 import { chromaUniforms } from './chromaKey'
-import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings } from './camera'
+import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings, secondCameraOf } from './camera'
 import type { StreamBackground } from './streamLayout'
 import { computeView } from './liveReducer'
 import type { AudienceLayout } from './audienceLayout'
@@ -25,7 +25,9 @@ export interface BrowserMedia { assetId: number; playing: boolean; loop: boolean
 /** The live camera as the stream and the web pages should draw it. Absent when the stream's scene is "slides only". */
 export interface BrowserCamera { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean; rects: CameraRects; chroma?: ReturnType<typeof chromaUniforms> | null
   /** Round 150: the background around the two pictures of the "equal" layout (with its motion design, as the stream layout's). */
-  bg?: StreamBackground & { design?: StreamDesign } }
+  bg?: StreamBackground & { design?: StreamDesign }
+  /** Round 152: a second camera in the slides' picture ("equal" with two cameras); the page shows it only once it plays. */
+  second?: { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean; rect: { x: number; y: number; w: number; h: number } } }
 
 export interface BrowserOutput {
   revision: number
@@ -102,7 +104,9 @@ export function browserCameraOf(c: CameraSettings | null | undefined, width: num
     const md = b.kind === 'motion' && b.motion ? streamDesignFor(b.motion, motionDesigns) : null
     bg = { ...b, ...(md ? { design: md } : {}) }
   }
-  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: c.mirror, rects, chroma: keyed && c.chroma ? chromaUniforms(c.chroma) : null, ...(bg ? { bg } : {}) }
+  const two = rects.secondCamera ? secondCameraOf(c, c.stream) : null
+  const second = two && rects.secondCamera ? { deviceId: two.deviceId, deviceLabel: two.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: two.mirror, rect: rects.secondCamera } : null
+  return { deviceId: c.deviceId, deviceLabel: c.deviceLabel, width: c.width, height: c.height, fps: c.fps, mirror: c.mirror, rects, chroma: keyed && c.chroma ? chromaUniforms(c.chroma) : null, ...(bg ? { bg } : {}), ...(second ? { second } : {}) }
 }
 
 /**

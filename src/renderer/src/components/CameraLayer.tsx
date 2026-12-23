@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSettings, type Rect } from '@shared/camera'
+import { cameraRects, equalBg, sceneUsesCamera, secondCameraOf, type CameraRects, type CameraSettings, type Rect } from '@shared/camera'
 import { chromaUniforms, DEFAULT_CHROMA, startChromaKey, type ChromaKey } from '@shared/chromaKey'
 import type { CameraPlacement } from './OutputView'
 import { BackgroundView } from './BackgroundView'
@@ -101,12 +101,23 @@ export function CameraBox({ stream, rects, mirror, w, chroma }: { stream: MediaS
 export function useCameraPlacement(cam: CameraSettings, enabled: boolean, w: number, h: number, captionText: string): CameraPlacement | undefined {
   const on = enabled && sceneUsesCamera(cam.screen)
   const { stream } = useCameraStream(cam, on)
+  // Round 152: "equal" with two cameras: the second named camera in the slides' picture, opened only while the first one plays.
+  // Until it plays (or if it fails) the slides stay in that picture.
+  const src2 = secondCameraOf(cam, cam.screen)
+  const { stream: stream2 } = useCameraStream(src2 ? { deviceId: src2.deviceId, deviceLabel: src2.deviceLabel, width: cam.width, height: cam.height, fps: cam.fps } : cam, on && !!src2 && !!stream)
   if (!on || !stream) return undefined
   const keyed = !!cam.chroma?.on
   const rects = cameraRects(cam.screen, w / h, keyed)
+  const two = !!(src2 && stream2 && rects.secondCamera)
   // Round 150: "two equal pictures": the scene's background behind both, and the slides with rounded corners like the camera.
   const backdrop = rects.backdrop ? <BackgroundView b={equalBg(cam.screen)} w={w} h={h} play /> : undefined
-  return { slides: rects.slides, slidesVisible: rects.slidesVisible, slidesOnTop: !!rects.slidesOnTop, node: <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null, ...(backdrop ? { backdrop, slidesRounded: true } : {}) }
+  const node = <CameraBox stream={stream} rects={rects} mirror={cam.mirror} w={w} chroma={cam.chroma} />
+  const node2 = two && stream2 && rects.secondCamera ? (
+    <div data-shepherd-cam2="" style={{ ...pct(rects.secondCamera), overflow: 'hidden', background: '#000', borderRadius: w * 0.012, boxShadow: `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` }}>
+      <CameraVideo stream={stream2} mirror={!!src2?.mirror} fit="cover" />
+    </div>
+  ) : null
+  return { slides: rects.slides, slidesVisible: rects.slidesVisible && !two, slidesOnTop: !!rects.slidesOnTop, node: node2 ? <>{node}{node2}</> : node, caption: rects.lowerThird ? <LowerThird text={captionText} w={w} h={h} /> : null, ...(backdrop ? { backdrop, slidesRounded: true } : {}) }
 }
 
 /** The slide's words as a caption over the camera ("words over the camera"). */

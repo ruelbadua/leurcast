@@ -23,6 +23,7 @@ import { MediaController } from './mediaController'
 import { OverlayController } from './overlayController'
 import { handleMediaProtocol, registerMediaScheme } from './mediaProtocol'
 import { applyGpuChoice } from './perfMonitor'
+import { withCameraScene } from '@shared/presets'
 import { normalizeUiPrefs } from '@shared/uiPrefs'
 import { handleRemotePreview } from './remotePreview'
 import { ensurePresets } from './themeRepo'
@@ -525,6 +526,8 @@ app.whenReady().then(async () => {
     stream: (op) => (op === 'start' ? startStream() : stopStream()),
     record: (op) => (op === 'start' ? startRecord() : stopRecord()),
     setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) },
+    setCameraScene: (target, scene) => { settings.set('camera', withCameraScene(settings.get('camera'), target, scene)) },
+    setStreamTransition: (t) => { settings.set('streamTransition', t) },
     vmix: (action) => vmix.run(action),
     obs: (c) => obs.run(c),
     dmx: (sceneId, fadeMs) => { try { dmx.run(sceneId, fadeMs) } catch (e) { log('warn', `A macro could not change the lights: ${(e as Error).message}`) } },

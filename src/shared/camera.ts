@@ -22,6 +22,12 @@ export interface CameraScene {
   fill?: number // the width both pictures take together with the gap, percent of the screen width (50–100)
   pos?: number // up and down: 0 at the top, 50 in the middle, 100 at the bottom
   bg?: StreamBackground // what shows around the two pictures
+  /**
+   * Round 152 ("equal" with two cameras): a named camera (Settings › Camera, id c1…c9) shown in the slides' picture, so the two
+   * pictures are two cameras. Used only while that camera is another device than the one in use and has opened; until then, or if it
+   * fails, the slides stay in that picture (never an empty box). Missing: the slides, as in Round 150.
+   */
+  second?: string
 }
 export const EQUAL_DEFAULTS = { gap: 3, fill: 94, pos: 50 } as const
 export const EQUAL_LIMITS = { gap: [0, 10], fill: [50, 100], pos: [0, 100] } as const
@@ -88,7 +94,8 @@ export function isCameraScene(x: unknown): x is CameraScene {
   return isCameraLayout(s.layout) && ['tl', 'tr', 'bl', 'br'].includes(s.corner as string) && int(s.size, 15, 60) &&
     (s.side === 'left' || s.side === 'right') && int(s.ratio, 25, 75) &&
     (s.gap === undefined || int(s.gap, EQUAL_LIMITS.gap[0], EQUAL_LIMITS.gap[1])) && (s.fill === undefined || int(s.fill, EQUAL_LIMITS.fill[0], EQUAL_LIMITS.fill[1])) &&
-    (s.pos === undefined || int(s.pos, EQUAL_LIMITS.pos[0], EQUAL_LIMITS.pos[1])) && (s.bg === undefined || isStreamBackground(s.bg))
+    (s.pos === undefined || int(s.pos, EQUAL_LIMITS.pos[0], EQUAL_LIMITS.pos[1])) && (s.bg === undefined || isStreamBackground(s.bg)) &&
+    (s.second === undefined || isCameraSourceId(s.second))
 }
 
 export function isCameraSettings(x: unknown): x is CameraSettings {
@@ -181,6 +188,7 @@ export interface CameraRects {
   rounded: boolean
   slidesOnTop?: boolean // the slides are the small picture, drawn over the camera ("slides")
   backdrop?: boolean // Round 150: the scene's own background shows around the pictures ("equal")
+  secondCamera?: Rect // Round 152: where a second camera goes ("equal" with `second`): the slides' picture
 }
 
 const FULL: Rect = { x: 0, y: 0, w: 100, h: 100 }
@@ -219,7 +227,10 @@ export function cameraRects(scene: CameraScene, outputAspect: number, keyed = fa
       const slides: Rect = scene.side === 'left' ? { x: r, y: 0, w: 100 - r, h: 100 } : { x: 0, y: 0, w: 100 - r, h: 100 }
       return { camera: cam, slides, slidesVisible: true, lowerThird: false, fit: 'cover', rounded: false }
     }
-    case 'equal': return { ...equalRects(scene, aspect), slidesVisible: true, lowerThird: false, fit: 'cover', rounded: true, backdrop: true }
+    case 'equal': {
+      const r = equalRects(scene, aspect)
+      return { ...r, slidesVisible: true, lowerThird: false, fit: 'cover', rounded: true, backdrop: true, ...(scene.second ? { secondCamera: { ...r.slides } } : {}) }
+    }
   }
 }
 
@@ -325,3 +336,16 @@ export function cameraBusyNotice(logLine: string): string | null {
     'or set Camera on the stream to Slides so LeurCast leaves the camera to OBS.'
 }
 
+
+/**
+ * Round 152: the named camera a scene shows as its second picture ("equal" with `second`), or null: none chosen, not in the list any
+ * more, or the same device as the camera in use (one device cannot be shown twice as two cameras).
+ */
+export function secondCameraOf(c: CameraSettings, scene: CameraScene): CameraSource | null {
+  if (scene.layout !== 'equal' || !scene.second) return null
+  const s = (c.sources ?? []).find((x) => x.id === scene.second)
+  if (!s) return null
+  const sameId = s.deviceId !== '' && s.deviceId === c.deviceId
+  const sameLabel = s.deviceLabel !== '' && s.deviceLabel === c.deviceLabel
+  return sameId || sameLabel ? null : s
+}

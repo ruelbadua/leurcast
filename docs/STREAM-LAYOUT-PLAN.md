@@ -36,6 +36,23 @@ The first two steps of the order below, kept behind the **Follow audience** defa
 - **Scenes** (`shared/streamScenes.ts`, setting `streamScenes`): items `countdown` (seconds), `video` (library video, to its end) and `slides` (a presentation, seconds per slide). The engine in main (`StreamProgramEngine.startScene`) expands them into steps when Play is pressed, applies each with the same commands as the operator (`countdown`, `send`) and moves on by a timer or the video's end (`videoEnded`); `StreamProgramState.scene` says where it is. Operator content (`send`, `countdown`, `follow`) and `stopScene` end it; `followAtZero` watches the countdown screen's timer and follows the audience screen when it reaches zero (a countdown to a time that starts over counts too).
 - Phone (`streamScene`, ops `countdown` / `stopScene`), Control API (`stream-scene/<id>`, `stream-content/countdown|stop-scene`) and Companion 1.4.0.
 
+## What Round 152 built
+
+- **Macros**: `MacroAction` `cameraPreset {presetId, target}` and `streamTransition {presetId}`.
+  - `planMacro` resolves each one against `cameraPresets` or `transitionPresets` when the macro runs, giving the effects `cameraScene` or `streamTransition`.
+  - The runner applies them through `withCameraScene` or the `streamTransition` setting.
+- **Two cameras in Equal**:
+  - `CameraScene.second` holds a named camera id, and `cameraRects` gives `secondCamera` (the slides' rectangle) only in Equal.
+  - `secondCameraOf` refuses a missing camera, or one that is the same as the camera in use.
+  - `browserCameraOf` sends `second {deviceId, deviceLabel, size, fps, mirror, rect}`.
+  - The stream page opens it in `#cam2` and shows it, hiding the slides, only while `cam2State==='ok'`. It has its own stall watchdog (4 s), a 5 s retry and a frame-rate log line.
+  - The audience window does the same in `useCameraPlacement`.
+- **Two-camera check** (`shared/twoCamera.ts`, `TwoCameraCheck.tsx`):
+  - it runs one camera for 6 s, then both for 10 s, with requestVideoFrameCallback counts and `perf.sample()`;
+  - the verdict measures against the lower of the rate asked and what one camera sends alone: ok means at least 85% with the computer under 75% busy; warn means at least 60% and under 90%;
+  - a verdict of `bad` keeps the choice locked.
+- **Draft monitor**: `DraftMonitor` in StreamingWorkspace draws `{...camera, screen: draft}` with the audience-screen drawing code on a still `OutputView` of the live slide, inside `StreamLayoutView` when a stream layout is on.
+
 ## What Round 151 built
 
 - `shared/presets.ts`:

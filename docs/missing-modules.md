@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 152**
+238. ~~Saved camera layouts and saved transitions in macros~~ (237): macro steps `cameraPreset` (target stream, projector or both) and `streamTransition`. If the saved item is missing, that step is skipped with a warning. Tested, and run in the real app.
+239. ~~Equal with two cameras~~ (237): `CameraScene.second` (a named camera) takes the slides' picture on the stream page (`#cam2`) and in the audience window. The slides stay there until it plays, or if it fails, stalls or is the camera already in use. It is gated by the two-camera check (setting `twoCameraCheck`, verdict ok, warn or bad). Tested with Chromium fake cameras only; **not yet measured on the church PC or with real cameras.**
+240. ~~Live picture of the draft layout~~ (237): the Streaming layout draft monitor, with a diagram toggle. Checked in the real app.
+241. **Possible next**: saved camera layouts in pre-service scene steps; the two-camera check run from the phone; a second camera in other layouts (side by side).
+
 **Round 151**
 235. ~~Transition presets~~ (234): named transitions (three ready), picked from the stream bar and scene steps as a copy, managed in Streaming layout. Tested and checked in the real app.
 236. ~~Camera layout presets~~ (234): the whole camera layout saved by name; Streaming layout (save, load, replace), camera strip (stream, projector or both), phone remote, Control API `/do/camera-preset/<id>[/screen|/both]`. Tested and checked in the real app (not on a real phone).

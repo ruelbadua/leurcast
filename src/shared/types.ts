@@ -206,6 +206,8 @@ export interface Settings {
   transitionPresets: import('./presets').TransitionPreset[]
   /** Round 151: named camera layouts (the whole layout: kind, size, place, background), for the stream or the projector. */
   cameraPresets: import('./presets').CameraPreset[]
+  /** Round 152: the last two-camera check on this computer (shared/twoCamera.ts), or null: never run. */
+  twoCameraCheck: import('./twoCamera').TwoCameraCheck | null
   bible: BibleSettings
   videoAutoplay: boolean // a file picked in the Media library starts at once (Go Live on a video item always starts it, Round 81)
   advanceAfterMedia: boolean // move to the next slide when a video or audio file finishes

@@ -174,7 +174,8 @@ describe('Round 150: the Streaming layout workspace', () => {
   it('changes only the stream: the camera layout it applies is camera.stream, never the projector', () => {
     const w = src('src/renderer/src/operator/StreamingWorkspace.tsx')
     expect(w).toContain("save('camera', { ...cam, stream: s })")
-    expect(w).not.toMatch(/screen:/)
+    // Round 152: the draft monitor draws the draft with the audience-screen drawing code (screen: scene), only on the operator's screen
+    expect(w.replace('{ ...settings.camera, screen: scene }', '')).not.toMatch(/screen:/)
     expect(w).not.toMatch(/audienceLayout|stageLayouts|'stage'/)
   })
   it('a layout is previewed first and only goes on the stream with Apply', () => {

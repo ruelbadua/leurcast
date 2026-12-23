@@ -705,6 +705,21 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 152: saved layouts in macros, two cameras in Equal, a live picture of the draft
+
+**Saved layouts and transitions in macros.** A macro step can now switch to a saved camera layout (stream, projector or both) or set a saved stream transition. Like the other steps, it uses the saved item as it is when the macro runs. If the item has been removed, that step is skipped with a note, and the rest of the macro still runs.
+
+**Equal with two cameras.** In the Equal layout, the other picture can now be a second named camera instead of the slides. You choose it under "The other picture" in the Equal settings, for the stream, the projector or both.
+- Choosing a second camera is locked until **Two cameras at once** has run on this computer (Settings › Camera). The check:
+  - opens the first camera alone for 6 s, then both for 10 s;
+  - counts the pictures each camera really sends, and samples LeurCast's and the computer's processor use;
+  - keeps the result with the date: smooth, usable with care, or not recommended.
+- A result of "not recommended" keeps the choice locked.
+- The second camera is shown only once it plays. Until then, or if it fails, stops sending pictures or turns out to be the camera already in use, the slides stay in that picture. The stream never shows an empty box. After a failure it is tried again every 5 s, and the stream log says why.
+- Two cameras cost twice the camera work, so run the check on the church computer itself, with the real cameras and ideally with the stream running. Here it was only tested with Chromium's fake cameras.
+
+**A live picture of the draft.** Streaming layout now draws the layout you are arranging for real, before you apply it. It shows the live camera, the slide the audience screen shows now, the Equal background and the stream layout's box. "Show the diagram" switches back to the plain diagram. The camera is drawn only when the Live monitor may show it (Settings › Camera).
+
 ## Round 151: saved transitions and saved camera layouts
 
 Asked after Round 150: the two recommendations at the top of its list, "Transition presets" and "Camera layout presets".

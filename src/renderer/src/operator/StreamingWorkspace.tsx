@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react'
+import { computeView } from '@shared/liveReducer'
+import { lyricsOf } from '@shared/browserOutput'
+import { OutputView, Stage } from '../components/OutputView'
+import { useCameraPlacement } from '../components/CameraLayer'
+import { StreamLayoutView } from './StreamLayoutView'
 import { Blend, Camera, Cast, Check, Clapperboard, LayoutTemplate, RotateCcw } from 'lucide-react'
 import { CAMERA_LAYOUTS, isCameraScene, type CameraLayout, type CameraScene } from '@shared/camera'
 import { StreamLayoutDialog } from './StreamLayout'
@@ -67,7 +72,7 @@ export function StreamingWorkspace() {
               </button>
             ))}
           </div>
-          <div className="flex justify-center"><LayoutPreview scene={draft} size="big" /></div>
+          <DraftMonitor scene={draft} changed={changed} />
           <SceneEditor title="On the stream" hint="Size, place and background of the camera and the slides on the stream." scene={draft} onChange={setDraft} preview={false} />
           <div className="flex items-center gap-2">
             <button className={primary} disabled={!changed} onClick={() => apply(draft)} data-streaming-apply><Check size={14} aria-hidden /> Apply to the stream</button>
@@ -100,5 +105,40 @@ export function StreamingWorkspace() {
       {dialog === 'layout' && <StreamLayoutDialog onClose={() => setDialog(null)} />}
       {dialog === 'scenes' && <StreamScenesDialog onClose={() => setDialog(null)} />}
     </section>
+  )
+}
+
+/**
+ * Round 152: the layout being arranged drawn for real (the camera live, the slide on the audience screen now, the Equal background,
+ * the stream layout's box if one is on) before it is applied. The camera is opened here only while this shows and the Live monitor
+ * is allowed to show the camera (Settings › Camera); the diagram stays available.
+ */
+function DraftMonitor({ scene, changed }: { scene: CameraScene; changed: boolean }) {
+  const live = useOperator((s) => s.live)
+  const settings = useOperator((s) => s.settings)
+  const [real, setReal] = useState(true)
+  const { outputWidth: w, outputHeight: h } = settings
+  const view = computeView(live)
+  const camOk = settings.camera.preview !== false
+  const camera = useCameraPlacement({ ...settings.camera, screen: scene }, real && camOk, w, h, lyricsOf(view))
+  const program = (
+    <OutputView frame={view} camera={camera} w={w} h={h} fadeMs={0} mode={settings.transitionType} creditScale={settings.ccli.creditScale}
+      altStyle={settings.secondLanguage} still playMedia={false} motion={false} />
+  )
+  const layout = settings.streamLayout
+  return (
+    <div className="flex flex-col items-center gap-1.5" data-streaming-draft-monitor={real ? 'live' : 'diagram'}>
+      {real ? (
+        <div className={`w-full max-w-[560px] overflow-hidden rounded-sm border-2 ${changed ? 'border-warn/70' : 'border-ok/60'}`} aria-label="The layout being arranged, drawn live">
+          <Stage w={w} h={h}>
+            {layout?.enabled ? <StreamLayoutView layout={layout} w={w} h={h} church={settings.churchName ?? ''}>{program}</StreamLayoutView> : program}
+          </Stage>
+        </div>
+      ) : <LayoutPreview scene={scene} size="big" />}
+      <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+        <span>{real ? (changed ? 'Live picture of the preview: not on the stream yet.' : 'Live picture: what the stream shows.') : 'Diagram of the layout.'}{real && !camOk ? ' The camera is not drawn (Settings › Camera › Show the camera in the Live monitor is off).' : ''}</span>
+        <button className="rounded-md border border-line bg-raised px-2 py-0.5 text-[11px] text-ink hover:border-muted" onClick={() => setReal((v) => !v)} data-streaming-draft-toggle>{real ? 'Show the diagram' : 'Show the live picture'}</button>
+      </div>
+    </div>
   )
 }

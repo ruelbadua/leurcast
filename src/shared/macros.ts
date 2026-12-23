@@ -3,6 +3,9 @@ import { isCameraLayout, isCameraSourceId, isCameraTarget, layoutLabel, type Cam
 import { isVmixAction, VMIX_ACTIONS, type VmixAction } from './vmix'
 import { OBS_ACTIONS, parseObsCommand, type ObsAction } from './obs'
 import type { MessageDef, OverlayCommand, PropDef, TransitionType } from './types'
+import type { CameraScene } from './camera'
+import type { StreamTransition } from './streamTransition'
+import type { CameraPreset, TransitionPreset } from './presets'
 
 export type Toggle = 'on' | 'off' | 'toggle'
 export type AudioOp = 'resume' | 'pause' | 'stop' | 'fadeOut' | 'next' | 'previous' | 'playPlaylist'
@@ -21,6 +24,10 @@ export type MacroAction =
   | { type: 'camera'; target: CameraTarget; layout: CameraLayout }
   | { type: 'cameraSource'; sourceId: string }
   | { type: 'cameraPosition'; slot: number }
+  /** Round 152: a saved camera layout (setting cameraPresets) on the stream, the projector or both. */
+  | { type: 'cameraPreset'; presetId: string; target: CameraTarget }
+  /** Round 152: a saved transition (setting transitionPresets) as the stream's transition. */
+  | { type: 'streamTransition'; presetId: string }
   | { type: 'stage'; layoutId: string }
   | { type: 'transition'; transition: TransitionType; ms: number | null }
   | { type: 'delay'; ms: number }
@@ -76,6 +83,8 @@ export function isMacroAction(x: unknown): x is MacroAction {
     case 'cameraSource': return isCameraSourceId(a.sourceId)
     case 'cameraPosition': return typeof a.slot === 'number' && Number.isInteger(a.slot) && a.slot >= 0 && a.slot <= 127
     case 'stage': return str(a.layoutId, 80)
+    case 'cameraPreset': return str(a.presetId, 40) && isCameraTarget(a.target)
+    case 'streamTransition': return str(a.presetId, 40)
     case 'transition': return isTransitionType(a.transition) && (a.ms === null || (typeof a.ms === 'number' && Number.isInteger(a.ms) && a.ms >= 0 && a.ms <= 5000))
     case 'delay': return typeof a.ms === 'number' && Number.isInteger(a.ms) && a.ms >= 0 && a.ms <= MAX_DELAY_MS
     case 'dmx': return typeof a.sceneId === 'string' && /^[a-z0-9_-]{1,40}$/.test(a.sceneId) && typeof a.fadeMs === 'number' && Number.isInteger(a.fadeMs) && a.fadeMs >= 0 && a.fadeMs <= 30_000
@@ -135,6 +144,8 @@ export type Effect =
   | { kind: 'camera'; target: CameraTarget; layout: CameraLayout }
   | { kind: 'cameraSource'; sourceId: string }
   | { kind: 'cameraPosition'; slot: number }
+  | { kind: 'cameraScene'; target: CameraTarget; scene: CameraScene }
+  | { kind: 'streamTransition'; transition: StreamTransition }
   | { kind: 'dmx'; sceneId: string; fadeMs: number }
   | { kind: 'vmix'; action: VmixAction }
   | { kind: 'obs'; action: ObsAction; scene?: string }
@@ -150,6 +161,8 @@ export interface PlanContext {
   cameraSourceIds?: ReadonlySet<string> // the named cameras; a step for one that was removed is skipped with a warning
   cameraPositions?: ReadonlySet<number> // saved PTZ positions (preset slots)
   dmxSceneIds?: ReadonlySet<string> // round 56: saved lighting scenes
+  cameraPresets?: readonly CameraPreset[] // round 152: saved camera layouts (the macro uses the layout saved when it runs)
+  transitionPresets?: readonly TransitionPreset[] // round 152: saved transitions
 }
 export interface RunResult { warnings: string[]; steps: number; totalMs: number }
 export interface Plan { steps: PlannedStep[]; warnings: string[]; totalMs: number }
@@ -213,6 +226,18 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
         if (ctx.cameraPositions && !ctx.cameraPositions.has(a.slot)) { skip('A camera position'); break }
         push({ kind: 'cameraPosition', slot: a.slot })
         break
+      case 'cameraPreset': {
+        const p = ctx.cameraPresets?.find((x) => x.id === a.presetId)
+        if (!p) { skip('A saved camera layout'); break }
+        push({ kind: 'cameraScene', target: a.target, scene: p.scene })
+        break
+      }
+      case 'streamTransition': {
+        const p = ctx.transitionPresets?.find((x) => x.id === a.presetId)
+        if (!p) { skip('A saved transition'); break }
+        push({ kind: 'streamTransition', transition: p.transition })
+        break
+      }
       case 'stage':
         if (!ctx.stageLayoutIds.has(a.layoutId)) { skip('A stage layout'); break }
         push({ kind: 'setting', key: 'stageLayoutId', value: a.layoutId })
@@ -232,7 +257,7 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
   return { steps, warnings, totalMs: at }
 }
 
-export const describeAction = (a: MacroAction, names: { timers?: Record<string, string>; messages?: Record<string, string>; props?: Record<string, string>; looks?: Record<string, string>; playlists?: Record<string, string>; layouts?: Record<string, string>; cameras?: Record<string, string>; positions?: Record<string, string>; scenes?: Record<string, string> } = {}): string => {
+export const describeAction = (a: MacroAction, names: { timers?: Record<string, string>; messages?: Record<string, string>; props?: Record<string, string>; looks?: Record<string, string>; playlists?: Record<string, string>; layouts?: Record<string, string>; cameras?: Record<string, string>; positions?: Record<string, string>; scenes?: Record<string, string>; cameraPresets?: Record<string, string>; transitionPresets?: Record<string, string> } = {}): string => {
   const n = (map: Record<string, string> | undefined, id: string): string => map?.[id] ?? 'missing item'
   switch (a.type) {
     case 'black': return a.state === 'toggle' ? 'Toggle black' : `Black ${a.state}`
@@ -250,6 +275,8 @@ export const describeAction = (a: MacroAction, names: { timers?: Record<string, 
     case 'cameraSource': return `Switch to camera “${n(names.cameras, a.sourceId)}”`
     case 'cameraPosition': return `Camera position “${n(names.positions, String(a.slot))}”`
     case 'stage': return `Stage layout “${n(names.layouts, a.layoutId)}”`
+    case 'cameraPreset': return `Saved camera layout “${n(names.cameraPresets, a.presetId)}”${a.target === 'both' ? ' (stream and projector)' : a.target === 'stream' ? ' (stream)' : ' (projector)'}`
+    case 'streamTransition': return `Stream transition “${n(names.transitionPresets, a.presetId)}”`
     case 'transition': return `Transition: ${a.transition}${a.ms === null ? '' : ` (${a.ms} ms)`}`
     case 'delay': return `Wait ${(a.ms / 1000).toFixed(a.ms % 1000 === 0 ? 0 : 1)} s`
     case 'vmix': return `vMix: ${VMIX_ACTIONS.find((x) => x.id === a.action)?.label ?? a.action}`

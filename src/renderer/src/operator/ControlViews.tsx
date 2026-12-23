@@ -68,7 +68,7 @@ export function ControlProperties() {
 
 const ACTION_KINDS = [
   ['black', 'Black screen'], ['freeze', 'Freeze output'], ['clear', 'Clear'], ['timer', 'Timer'], ['message', 'Message'], ['prop', 'Prop'],
-  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['dmx', 'Lights (DMX scene)'], ['vmix', 'vMix'], ['obs', 'OBS'], ['delay', 'Wait']
+  ['hideOverlays', 'Hide all messages and props'], ['look', 'Apply a look'], ['audio', 'Audio'], ['stage', 'Stage layout'], ['transition', 'Transition'], ['stream', 'Streaming'], ['record', 'Recording'], ['camera', 'Camera'], ['cameraSource', 'Switch camera'], ['cameraPosition', 'Camera position'], ['cameraPreset', 'Saved camera layout'], ['streamTransition', 'Stream transition (saved)'], ['dmx', 'Lights (DMX scene)'], ['vmix', 'vMix'], ['obs', 'OBS'], ['delay', 'Wait']
 ] as const
 type Kind = (typeof ACTION_KINDS)[number][0]
 
@@ -102,6 +102,8 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
       case 'camera': return { type: 'camera', target: (b || 'stream') as CameraTarget, layout: (a || 'pip') as CameraLayout }
       case 'cameraSource': return b ? { type: 'cameraSource', sourceId: b } : null
       case 'cameraPosition': return b ? { type: 'cameraPosition', slot: Number(b) } : null
+      case 'cameraPreset': return a ? { type: 'cameraPreset', presetId: a, target: (b || 'stream') as CameraTarget } : null
+      case 'streamTransition': return a ? { type: 'streamTransition', presetId: a } : null
       case 'delay': return { type: 'delay', ms: Math.round(n * 1000) }
       case 'dmx': return b ? { type: 'dmx', sceneId: b, fadeMs: Math.round(n * 1000) } : null
       case 'vmix': return { type: 'vmix', action: (a || 'overlayToggle') as VmixAction }
@@ -133,6 +135,8 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
       {kind === 'camera' && <>{sel(b || 'stream', setB, [['stream', 'on the stream'], ['screen', 'on the projector'], ['both', 'on both']], 'Where')}{sel(a || 'pip', setA, CAMERA_LAYOUTS.map((l) => [l.layout, l.label]), 'Camera layout')}</>}
       {kind === 'cameraSource' && sel(b, setB, (settings.camera.sources ?? []).map((c) => [c.id, c.name]), 'Camera', (settings.camera.sources ?? []).length ? 'Choose a camera…' : 'Name cameras in the Camera tab first')}
       {kind === 'cameraPosition' && sel(b, setB, (settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name]), 'Camera position', (settings.camera.ptz?.presets ?? []).length ? 'Choose a position…' : 'Save positions in the Camera tab first')}
+      {kind === 'cameraPreset' && <>{sel(b || 'stream', setB, [['stream', 'on the stream'], ['screen', 'on the projector'], ['both', 'on both']], 'Where')}{sel(a, setA, (settings.cameraPresets ?? []).map((p) => [p.id, p.name]), 'Saved camera layout', (settings.cameraPresets ?? []).length ? 'Choose a saved layout…' : 'Save layouts in Streaming layout first')}</>}
+      {kind === 'streamTransition' && sel(a, setA, (settings.transitionPresets ?? []).map((p) => [p.id, p.name]), 'Saved transition', (settings.transitionPresets ?? []).length ? 'Choose a saved transition…' : 'Save transitions in Streaming layout first')}
       {kind === 'record' && sel(a || 'start', setA, [['start', 'start recording'], ['stop', 'stop recording']], 'Recording action')}
       {kind === 'dmx' && <>{sel(b, setB, [['__blackout', 'Blackout (all off)'], ...(settings.dmx?.scenes ?? []).map((c): [string, string] => [c.id, c.name])], 'Lighting scene', (settings.dmx?.scenes ?? []).length ? 'Choose a scene…' : 'Choose (add scenes in Settings › Lighting)')}
         <label className="flex items-center gap-1 text-xs text-muted">fade, seconds <input type="number" min={0} max={30} step={0.5} value={n} aria-label="Fade seconds" onChange={(e) => setN(Math.min(30, Math.max(0, Number(e.target.value) || 0)))} className={`${field} w-20`} /></label></>}
@@ -159,7 +163,9 @@ function MacrosTab() {
     playlists: Object.fromEntries(settings.audioPlaylists.map((p) => [p.id, p.name])), layouts: Object.fromEntries(allLayouts(settings.stageLayouts).map((l) => [l.id, l.name])),
     cameras: Object.fromEntries((settings.camera.sources ?? []).map((c) => [c.id, c.name])),
     positions: Object.fromEntries((settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name])),
-    scenes: Object.fromEntries((settings.dmx?.scenes ?? []).map((c) => [c.id, c.name]))
+    scenes: Object.fromEntries((settings.dmx?.scenes ?? []).map((c) => [c.id, c.name])),
+    cameraPresets: Object.fromEntries((settings.cameraPresets ?? []).map((p) => [p.id, p.name])),
+    transitionPresets: Object.fromEntries((settings.transitionPresets ?? []).map((p) => [p.id, p.name]))
   }), [settings.dmx, settings.camera.sources, settings.camera.ptz, settings.timers, settings.countdown, settings.messages, settings.props, settings.looks, settings.audioPlaylists, settings.stageLayouts])
 
   const commit = (next: Macro[]): void => { void save('macros', next) }

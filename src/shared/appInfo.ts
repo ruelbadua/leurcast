@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 152: saved layouts in macros, two cameras in Equal, a live picture of the draft',
+    items: [
+      'Macros: new steps “Saved camera layout” (stream, projector or both) and “Stream transition (saved)”.',
+      'Equal with two cameras: the other picture can be a second named camera. You can choose it after “Two cameras at once” (Settings › Camera) has measured this computer. Until the second camera plays, the slides stay in its place.',
+      'Streaming layout draws the layout you are arranging live, with the camera and the slide on screen now. “Show the diagram” switches back to the diagram.'
+    ]
+  },
+  {
     title: 'Saved transitions and saved camera layouts',
     items: [
       'Save a transition (effect and length) by name and pick it next to Transition in the stream bar or in a scene step. Soft, Quick and Glide come ready.',

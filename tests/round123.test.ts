@@ -92,7 +92,7 @@ describe('round 123: the stream page', () => {
   it('finds the camera by its name when the saved id does not fit, and keeps the camera above the video', () => {
     const page = outputPage('N')
     expect(page).toContain('function camFind(')
-    expect(page).toContain('<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div></div>')
+    expect(page).toContain('<div id="stage"><div id="slides"></div><div id="fg"></div><div id="cam"></div><div id="cam2"></div></div>') // Round 152: the second camera after the first
     expect(page).toContain('[slidesEl,fgEl,camEl]')
   })
 })

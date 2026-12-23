@@ -16,6 +16,9 @@ export interface MacroDeps {
   record(op: 'start' | 'stop'): Promise<void> | void
   setCameraLayout(target: CameraTarget, layout: CameraLayout): void
   setCameraSource?(id: string): void
+  /** Round 152: a saved camera layout (the whole scene) and a saved stream transition. */
+  setCameraScene?(target: CameraTarget, scene: import('@shared/camera').CameraScene): void
+  setStreamTransition?(t: import('@shared/streamTransition').StreamTransition): void
   ptz?(cmd: PtzCommand): Promise<void>
   dmx?(sceneId: string, fadeMs: number): void
   /** Round 58: a vMix function. The operator made the macro, so vMix's stream and recording are allowed here. */
@@ -45,7 +48,8 @@ export class MacroRunner {
       audioPlaylistIds: new Set(s.get('audioPlaylists').map((p) => p.id)),
       cameraSourceIds: new Set((s.get('camera').sources ?? []).map((c) => c.id)),
       cameraPositions: new Set((s.get('camera').ptz?.presets ?? []).map((p) => p.slot)),
-      dmxSceneIds: new Set((s.get('dmx')?.scenes ?? []).map((c) => c.id))
+      dmxSceneIds: new Set((s.get('dmx')?.scenes ?? []).map((c) => c.id)),
+      cameraPresets: s.get('cameraPresets') ?? [], transitionPresets: s.get('transitionPresets') ?? []
     }
   }
 
@@ -89,6 +93,8 @@ export class MacroRunner {
         case 'stream': void Promise.resolve(this.d.stream(e.op)).catch((err) => this.d.onError?.('A macro could not change the stream', err)); break
         case 'camera': this.d.setCameraLayout(e.target, e.layout); break
         case 'cameraSource': this.d.setCameraSource?.(e.sourceId); break
+        case 'cameraScene': this.d.setCameraScene?.(e.target, e.scene); break
+        case 'streamTransition': this.d.setStreamTransition?.(e.transition); break
         case 'cameraPosition': void this.d.ptz?.({ op: 'preset', action: 'recall', slot: e.slot }).catch((err: Error) => this.d.onError?.('A macro could not move the camera', err)); break
         case 'dmx': this.d.dmx?.(e.sceneId, e.fadeMs); break
         case 'vmix': void Promise.resolve(this.d.vmix?.(e.action)).catch((err) => this.d.onError?.('A macro could not run the vMix step', err)); break

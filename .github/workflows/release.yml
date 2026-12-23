@@ -40,7 +40,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npm run e2e
+      - name: End-to-end tests (drives the real app with a fresh library)
+        run: npm run e2e
+        env:
+          E2E_OUT: ${{ runner.temp }}/leurcast-e2e # Round 153: screenshots of failed steps, kept with the check reports
       - name: How the installer is signed
         shell: bash
         run: |
@@ -70,4 +73,7 @@ jobs:
           name: leurcast-release-checks-${{ github.ref_name }}
           retention-days: 30
           if-no-files-found: ignore
-          path: ${{ runner.temp }}/leurcast-check/*.json
+          path: |
+            ${{ runner.temp }}/leurcast-check/*.json
+            ${{ runner.temp }}/leurcast-e2e/*.png
+            ${{ runner.temp }}/leurcast-e2e/*.txt

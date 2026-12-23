@@ -25,7 +25,8 @@ export const WHATS_NEW: { title: string; items: string[] }[] = [
     title: 'Round 156: the technician desk on phones, and coloured icons',
     items: [
       'The technician desk now fits a phone: a tab bar at the bottom with More for every section, a live bar with Previous and Next, and larger buttons. Turned sideways it keeps the controls in view; tablets show all sections across the top.',
-      'Icons have colours by what they do (red for what goes out live, green to start, blue to move through the service, cyan for cameras and pictures), in light and dark. The sun/moon button switches the theme.'
+      'Icons have colours by what they do (red for what goes out live, green to start, blue to move through the service, cyan for cameras and pictures), in light and dark. The sun/moon button switches the theme.',
+      'Fixed: on the desk’s Audio section, long song names pushed the playlists and music library past the edge of the card. Names now wrap to two lines and the buttons stay in view on every screen size.'
     ]
   },
   {

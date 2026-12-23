@@ -132,6 +132,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 156**
 252. ~~Technician desk on phones~~ (user request): automatic phone/tablet/desktop layout, bottom tab bar with More, live bar, sideways layout, tablet top bar without sideways scrolling. Checked on 8 device sizes × 10 sections.
 253. ~~Coloured desk icons in light and dark~~ (user request): seven tones by function, light/dark palettes, theme switch.
+255. ~~Desk Audio lists running past the card with long names~~ (user report with screenshot): shrinkable grid columns, search box, two-line names; the device check now measures against each card and seeds long names.
 254. **Open**: check on a real phone in the hand (Safari and Chrome); the checks here use the browser's device profiles.
 
 **Round 155**

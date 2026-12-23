@@ -24,7 +24,7 @@ describe('Round 156: technician desk on phones, tablets and computers', () => {
     expect(src).toContain('html[data-device=phone][data-orient=land]')
     expect(src).toContain('html[data-device=tablet] nav{overflow:visible')
     // Desktop rules are unchanged.
-    expect(src).toContain('@media (max-width:1000px){.layout{grid-template-columns:1fr}#rail{position:static;order:-1}')
+    expect(src).toContain('@media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}#rail{position:static;order:-1}')
     // A tap leaves no hover highlight on touch screens.
     expect(src).toContain('@media (hover:hover){nav button:hover')
   })
@@ -48,5 +48,15 @@ describe('Round 156: technician desk on phones, tablets and computers', () => {
     expect(html).not.toMatch(/\sstyle="/)
     expect(html).not.toMatch(/https?:\/\//)
     expect(script).not.toContain('\\')
+  })
+  it('long names never push a card wider than the screen (the Audio lists in Round 156)', () => {
+    // A plain 1fr column grows to the longest unbroken name; every grid column must be able to shrink.
+    const cols = [...src.matchAll(/grid-template-columns:([^;}]*)/g)].map((m) => m[1])
+    for (const c of cols) expect(c, c).toMatch(/minmax\(0,1fr\)|minmax\(\d+px/)
+    expect(src).toContain('.grid2>*,.g2>*,.g3>*,.stats>*{min-width:0}')
+    expect(src).toContain('h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}')
+    expect(src).toContain('.list{min-width:0;overflow-x:hidden;overflow-y:auto}')
+    expect(src).toContain('-webkit-line-clamp:2')
+    expect(script).toContain('s.textContent=m.title;s.title=m.title')
   })
 })

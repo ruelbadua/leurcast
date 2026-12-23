@@ -87,6 +87,8 @@ step('starts with an empty library and the welcome tour, which can be skipped', 
       return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, button: r && [r.left, r.top, r.width, r.height].map(Math.round), hit: hit ? `${hit.tagName} ${hit.className} ${hit.textContent?.slice(0, 40)}` : null, tourSeen: localStorage.getItem('shepherd.tourSeen') }
     }).catch((e) => ({ error: String(e) }))
     writeFileSync(join(out, 'tour-still-open.txt'), JSON.stringify(seen, null, 1))
+    // Also in the run log, so it can be read even when the account's artifact storage is full.
+    console.log(`TOUR-STILL-OPEN ${JSON.stringify(seen)}`)
     await op.keyboard.press('Escape')
   }
   await welcome.waitFor({ state: 'hidden' })

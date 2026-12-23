@@ -705,6 +705,48 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 157: layout check on the phone remote and stage display, Reconnecting banner, hold to confirm, desk Home Screen icon, lighter sync
+
+Asked: "Do all suggested next round (157)". Honest note first: the three streaming items suggested again (per-step scene transitions, the Equal layout with a background, the Streaming layout button next to Stage layout) were **already done in Rounds 150–152**; the suggestion came from an out-of-date task list. They were re-checked in the real app this round instead of being built twice (below).
+
+**1. Layout check on the phone remote and the stage display (with data made to break layouts).**
+
+- The same check as the desk's (every visible box against the card or screen that holds it, sideways scrolling, buttons off screen, buttons covered by something else), at six sizes for the phone remote (Pixel 7, iPhone 13 in light, 320×640, iPhone 13 sideways, iPad, 1280×800) and five for the stage display, with a song whose title is 190 characters long and whose lines contain a 100-character word with no spaces (like a pasted link).
+- What it found, and fixed:
+  - **A song with a long title could not go live** ("Invalid live command"): slide labels and groups were limited to 120 characters while song titles allow 200. Now 200 for both.
+  - **One long word widened the whole phone page** by up to 796 px on every phone and tablet: the browser zoomed out and the Flow, Slides, Bible and Chat tabs went off screen and could not be tapped. Long words now wrap on the phone remote and on the desk.
+  - The chat's quick replies scrolled off the right edge: they now wrap onto more lines.
+  - On short screens (a phone sideways) the Bible's sticky bar covered the Search button: it no longer sticks below 560 px of height.
+  - Sideways, the small live picture had "SLIDE 1" and the title drawn over the lyrics: both are hidden or smaller there. "Now ·" no longer breaks into one letter per line next to a long title.
+- After the fixes: no overflow, no sideways scrolling and no button that cannot be tapped, at every size, on the phone remote (all six tabs and the settings sheet), the stage display, and the desk (110 size and tab combinations, again with the long song).
+
+**2. Reconnecting banner, keeping the last picture.**
+
+- Phone remote and desk: when the connection drops, a banner says **Reconnecting…** after two seconds (a short blip shows nothing). The last picture stays on screen, greyed; the desk's monitor is labelled "Last picture (reconnecting)". Everything comes back by itself.
+- Fixed on the desk: when the main computer had signed the desk out while it was away (the operator turned the phone remote or the desk off), the desk stayed on "Reconnecting…" for ever. It now asks the main computer, goes back to the sign-in with the reason, and while the desk is turned off says so in the banner.
+- Checked in the real app: the phone remote's banner after 2.2 s and gone 0.4 s after the server was back; the desk through a relay that the test cut like Wi-Fi: banner after 2.0 s, monitor kept, connected again 1.0 s after the network returned; desk turned off and on: banner, then the sign-in with the reason 1.2 s after.
+
+**3. Hold to confirm on phones.**
+
+- On a phone (desk in its phone layout; phone remote on a touch screen), **Start stream, Stop stream and Blank** need a press held for one second, with a bar filling across the button. A tap says "Press and hold to confirm" and does nothing. Showing the output again after Blank is one tap. A mouse and keyboard work as before (the desk's click-twice confirm, the remote's Stop question).
+- The press is followed on the page, not on one button, so a button rebuilt by a new state during the hold keeps its bar.
+- Checked in the real app: a tap does nothing, a 1.3 s hold blanks, a 0.3 s press does nothing (remote and desk).
+
+**4. The desk on the Home Screen.**
+
+- The desk has its own icon file (`/desk.webmanifest`, "LC Desk", opens `/desk` in its own window without the address bar) and the iPhone/iPad tags. The sign-in card says how: iPhone and iPad: Share → Add to Home Screen; Android: the browser menu → Add to Home screen.
+- Honest limit: on a plain-http LAN address Android Chrome adds a shortcut rather than "installing" the page as an app; it still opens without the address bar from the icon in most cases. Not tried on a real phone.
+
+**5. Lighter sync for phones and desks.**
+
+- A page now gets the whole state once when it connects and then **only the parts that changed** (`event: patch`; a part that is gone is sent as null). The whole state still goes every minute so a page cannot drift. A desk's extras (stream health, the main computer's load) are sent **at most once a second** when nothing else changed.
+- Older pages left open (they do not ask with `&d=1`) get whole states as before.
+- Measured: in the unit test with music playing and a slide change, 2,175 bytes of patches against 12,561 bytes of whole states (17%), ending in the same state; in the real app an idle desk received 6.5 KB instead of 16.6 KB in 10 seconds.
+
+**6. Re-check of Round 150 in the real app.** The Streaming layout button sits next to Stage layout; its workspace has the Equal preset, which previews ("Preview: not on the stream yet") until Apply; a pre-service scene step has its own "Into this step" transition. Nothing was changed in streaming or camera code (Rounds 139 and 154).
+
+**Not done / not checked:** none of this was tried on a real phone in the hand (the checks use the browser's device profiles); the Home Screen icon in particular needs a real iPhone and Android phone.
+
 ## Round 156: the technician desk on phones, and coloured icons
 
 **Phone, tablet or computer, chosen automatically.** The desk looks at the screen when it opens and again when the window is resized or the device is turned: under 700 px wide, or a touch screen whose short side is under 500 px, is a phone; under 1 100 px is a tablet; anything wider is a computer (`deviceOf` in `deskPage.ts`; the page sets `data-device` and `data-orient` on the page and the styles follow them). Computer layout: unchanged.

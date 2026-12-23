@@ -13,7 +13,8 @@ import { parseRemoteCommand, phoneAskedSeconds, type NetworkSettings, type Remot
 import type { StagePayload } from '../shared/stagePayload'
 import { RemoteAuth, safeEqual } from './remoteAuth'
 import { ALL_PERMISSIONS, commandAllowed, roleOf, type RemoteAccess, type RemotePermission } from '../shared/remoteUsers'
-import { SOUND_TAP_JS, appManifest, outputPage, remotePage, stagePage } from './web/pages'
+import { memoOf, nextSend, partsOf, type DeltaMemo, type Parts } from './syncDelta'
+import { SOUND_TAP_JS, appManifest, deskManifest, outputPage, remotePage, stagePage } from './web/pages'
 import { deskPage } from './web/deskPage'
 import { deskApproval, deskName, deskNote, deskOn, isDeskSecret, type DeskDevice, type DeskExtras, type DeskLibrary } from '../shared/desk'
 import type { DeskPairing } from './deskPairing'
@@ -170,7 +171,7 @@ export class WebServer {
   private phoneOut = new Map<http.ServerResponse, string>() // phone live screens on the output stream, with the token that opened each
   private stageSse = new Set<http.ServerResponse>()
   /** Phones that get the remote's state pushed to them (with the token they signed in with, and what they were last sent). */
-  private phones = new Map<http.ServerResponse, { token: string; rest: string; tail: string }>()
+  private phones = new Map<http.ServerResponse, { token: string; rest: string; tail: string; delta?: DeltaMemo }>()
   private phoneTicker: ReturnType<typeof setInterval> | null = null
   private shot: { at: number; p: Promise<Buffer | null>; busy: boolean } | null = null
   private lastStage = ''
@@ -303,6 +304,10 @@ export class WebServer {
     const restKey = JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest)
     const restJson = JSON.stringify(rest)
     const tails = new Map<string, string>()
+    // Round 157: pages that asked for patches compare part by part (the parts are made once per push, for all of them).
+    let restParts: Parts | null = null
+    const tailParts = new Map<string, Parts>()
+    const now = Date.now()
     for (const [res, p] of this.phones) {
       const a = this.accessFor(p.token)
       if (!a) { res.write('event: auth\ndata: {}\n\n'); res.end(); this.phones.delete(res); continue }
@@ -315,13 +320,36 @@ export class WebServer {
         tails.set(memo, tail)
       }
       if (p.rest === restKey && p.tail === tail) continue
-      p.rest = restKey; p.tail = tail
+      // A page on patches remembers what it was sent only when something is sent: a desk's extras held back for a second are
+      // looked at again on the next push.
+      if (!p.delta) { p.rest = restKey; p.tail = tail }
+      if (p.delta) {
+        restParts ??= WebServer.restParts(rest)
+        let tp = tailParts.get(memo)
+        if (!tp) {
+          const desk = dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null
+          tp = WebServer.tailParts(quick, stream, record, a, desk, this.chatRev(a))
+          tailParts.set(memo, tp)
+        }
+        const send = nextSend(p.delta, now, restParts, tp)
+        if (!send) continue
+        p.rest = restKey; p.tail = tail
+        if ('patch' in send) { res.write(`event: patch\ndata: ${send.patch}\n\n`); continue }
+      }
       res.write(`data: ${WebServer.joinState(restJson, tail)}\n\n`)
     }
   }
   /** One client's own part of the state, as the end of a JSON object (each key starts with a comma). */
   static stateTail(quick: RemoteState['quick'], stream: RemoteState['stream'], record: RemoteState['record'], a: RemoteAccess, desk: unknown, chatRev: string): string {
     return `,"quick":${JSON.stringify({ ...quick, allowed: WebServer.can(a, 'announce') })},"stream":${JSON.stringify({ ...stream, allowed: WebServer.can(a, 'stream') })},"record":${JSON.stringify({ ...record, allowed: WebServer.can(a, 'stream') })},"access":${JSON.stringify(a)},"chatRev":${JSON.stringify(chatRev)}${desk ? `,"desk":${JSON.stringify(desk)}` : ''}`
+  }
+  /** Round 157: the shared state in parts; the service is compared without its clock, which alone is no reason to send. */
+  static restParts(rest: Record<string, unknown>): Parts {
+    return partsOf(rest, (k, v) => k === 'service' && v && typeof v === 'object' ? JSON.stringify({ ...(v as object), serverNow: 0 }) : null)
+  }
+  /** Round 157: one client's own part in parts (the same keys and values as stateTail). */
+  static tailParts(quick: RemoteState['quick'], stream: RemoteState['stream'], record: RemoteState['record'], a: RemoteAccess, desk: unknown, chatRev: string): Parts {
+    return partsOf({ quick: { ...quick, allowed: WebServer.can(a, 'announce') }, stream: { ...stream, allowed: WebServer.can(a, 'stream') }, record: { ...record, allowed: WebServer.can(a, 'stream') }, access: a, chatRev, ...(desk ? { desk } : {}) })
   }
   /** The shared state's JSON object with one client's part added before its closing brace. */
   static joinState(restJson: string, tail: string): string {
@@ -533,8 +561,14 @@ export class WebServer {
     // ----- Keeping the phone or tablet awake (round 42): a tiny silent looping video. Nothing secret, but only served while the
     // remote or the web pages are on. Ranges are honoured because Safari asks for the first bytes of a video before playing it.
     // ----- Home Screen icon and manifest for the phone remote (round 43): opened from the icon, it fills the whole screen.
+    if (path === '/desk.webmanifest' && method !== 'POST') {
+      if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+      const body = Buffer.from(deskManifest())
+      res.writeHead(200, { 'Content-Type': 'application/manifest+json', 'Content-Length': body.length, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' })
+      return void res.end(method === 'HEAD' ? undefined : body)
+    }
     if ((path === '/app.webmanifest' || path === '/app-icon.png') && method !== 'POST') {
-      if (!net.remoteEnabled && !this.deps.outputAllowed()) return this.fail(res, 404, 'Not found.')
+      if (!net.remoteEnabled && !this.deps.outputAllowed() && !(deskOn(net) && path === '/app-icon.png')) return this.fail(res, 404, 'Not found.')
       const body = path === '/app-icon.png' ? APP_ICON_PNG : Buffer.from(appManifest())
       res.writeHead(200, { 'Content-Type': path === '/app-icon.png' ? 'image/png' : 'application/manifest+json', 'Content-Length': body.length, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
       return void res.end(method === 'HEAD' ? undefined : body)
@@ -638,7 +672,10 @@ export class WebServer {
       const dev = this.deps.desk?.pairing.deviceOf(token) ?? null
       const tail = WebServer.stateTail(quick, stream, record, a, dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null, this.chatRev(a))
       res.write(`retry: 1500\ndata: ${WebServer.joinState(JSON.stringify(rest), tail)}\n\n`)
-      this.phones.set(res, { token, rest: JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest), tail })
+      // Round 157: a page that can take patches says so (&d=1); its memo starts from the whole state just sent.
+      const deskX = dev && this.deps.desk ? this.deps.desk.extras(a, dev) : null
+      const delta = url.searchParams.get('d') === '1' ? memoOf(Date.now(), WebServer.restParts(rest), WebServer.tailParts(quick, stream, record, a, deskX, this.chatRev(a))) : undefined
+      this.phones.set(res, { token, rest: JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest), tail, delta })
       req.on('close', () => this.phones.delete(res))
       return
     }

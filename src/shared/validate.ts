@@ -73,7 +73,7 @@ export function isSlide(x: unknown): x is Slide {
     (s.media === undefined || s.media === null || parseBackgroundMedia(s.media) !== null) &&
     (s.action === undefined || isMediaAction(s.action)) &&
     (s.elements === undefined || (Array.isArray(s.elements) && s.elements.length <= MAX_SLIDE_ELEMENTS && s.elements.every(isElement))) &&
-    (s.label === undefined || str(s.label, 120)) && (s.group === undefined || str(s.group, 120)) && (s.notes === undefined || str(s.notes, 2000)) && (s.chords === undefined || str(s.chords, 8000)) &&
+    (s.label === undefined || str(s.label, 200)) && (s.group === undefined || str(s.group, 200)) && (s.notes === undefined || str(s.notes, 2000)) && (s.chords === undefined || str(s.chords, 8000)) &&
     (s.chordKey === undefined || str(s.chordKey, 6)) && (s.chordMode === undefined || s.chordMode === 'letters' || s.chordMode === 'numbers') &&
     (s.advanceSec === undefined || s.advanceSec === null || isAdvance(s.advanceSec)) &&
     (s.transition === undefined || s.transition === null || isSlideTransition(s.transition)) &&

@@ -62,7 +62,7 @@ html[data-theme=light]{color-scheme:light;--bg:#f3f5f9;--panel:#ffffff;--raised:
 --t-blue:#2563eb;--t-red:#dc2626;--t-green:#16a34a;--t-amber:#d97706;--t-violet:#7c3aed;--t-cyan:#0891b2;--t-grey:#64748b}
 .t-blue{color:var(--t-blue)}.t-red{color:var(--t-red)}.t-green{color:var(--t-green)}.t-amber{color:var(--t-amber)}.t-violet{color:var(--t-violet)}.t-cyan{color:var(--t-cyan)}.t-grey{color:var(--t-grey)}
 button.primary .ico,button.danger .ico,button.confirm .ico{color:inherit}
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}body{overflow-wrap:anywhere}
 button,select,input,textarea{font:inherit;color:inherit}
 .ico{width:16px;height:16px;flex:none}
 button{cursor:pointer;border:1px solid var(--line);background:var(--raised);border-radius:8px;padding:7px 12px;min-height:34px;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}
@@ -121,6 +121,8 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .empty{padding:10px;color:var(--muted);font-size:12px}
 .mon{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+[data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
+[data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .mon .cap{position:absolute;left:8px;bottom:8px;font-size:11px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:6px;color:#ddd}
 .seek{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
 .now{font-size:15px;white-space:pre-wrap;max-height:150px;overflow:auto}.nxt{font-size:13px;color:var(--muted);white-space:pre-wrap;max-height:90px;overflow:auto}
@@ -239,6 +241,7 @@ export function deskPage(nonce: string, churchName: string): string {
   const effects = JSON.stringify(STREAM_TRANSITIONS.map((t) => ({ id: t.id, label: t.label })))
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LC Desk"><meta name="theme-color" content="#0b1220"><link rel="manifest" href="/desk.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">
 <title>Technician desk · ${name}</title><link rel="icon" type="image/svg+xml" href="${BRAND_ICON_URI}">
 <style nonce="${nonce}">${CSS}</style></head><body>
 <div id="login">
@@ -249,6 +252,7 @@ export function deskPage(nonce: string, churchName: string): string {
   <label>PIN or access code<input id="dcode" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>
   <div id="err" role="alert"></div><div id="wait" class="hidden" role="status"></div>
   <button id="go" class="primary big">${I.login}<span>Connect</span></button>
+  <p class="note a2hs">On a phone or tablet: add this page to the Home Screen (iPhone and iPad: Share, then Add to Home Screen; Android: the browser menu, then Add to Home screen). The LC Desk icon then opens the desk in its own window.</p>
 </div>
 <div id="app" class="hidden">
 <header>
@@ -267,6 +271,7 @@ export function deskPage(nonce: string, churchName: string): string {
   </div>
   <nav aria-label="Sections"><span class="grp">Presentation</span>${TABS.filter((t) => t[3] === 'pres').map(tabBtn).join('')}<span class="sep"></span><span class="grp">Production</span>${TABS.filter((t) => t[3] === 'prod').map(tabBtn).join('')}<button type="button" id="more" aria-haspopup="dialog">${I.grid}<span>More</span></button></nav>
 </header>
+<div id="reconn" class="reconn hidden" role="status"><b>Reconnecting to the main computer…</b> <span id="reconnWhy">The monitor keeps the last picture. Buttons work again as soon as it answers.</span></div>
 <div class="layout">
 <main>
 <section id="s-actions" data-sec="actions" aria-labelledby="h-actions"><h2 id="h-actions">${I.actions}Actions</h2>
@@ -429,6 +434,19 @@ function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';
 function btn(label,on,click,cls,icon){var b=document.createElement('button');b.type='button';if(icon)b.appendChild(ic(icon));mk('span',undefined,label,b);if(on)b.classList.add('on');if(cls)b.classList.add(cls);b.addEventListener('click',click);return b}
 function setLabel(b,text,icon){var s=b.querySelector('span:not(.dot)');if(s&&s.textContent!==text)s.textContent=text;if(icon&&b.dataset.ic!==icon){b.dataset.ic=icon;var old=b.querySelector('svg');var n=ic(icon);if(old)b.replaceChild(n,old);else b.insertBefore(n,b.firstChild)}}
 // Buttons that change what goes out ask once more: the first click arms them for four seconds.
+// Round 157: on a phone, Start stream, Stop stream and Blank need a press held for one second, with a bar filling up while
+// the finger stays on (a pocket, a slip or a stray tap cannot do them). The press is followed on the page, not on one
+// button, so a button rebuilt by a new state during the hold keeps its bar. A keyboard still works as before.
+var HOLD_MS=1000,held=null,heldAt=0;
+function holdPaint(){var all=document.querySelectorAll('[data-hold]');for(var i=0;i<all.length;i++){var b=all[i],on=!!(held&&b.dataset.hold===held.key);b.classList.toggle('holding',on);if(on)b.style.setProperty('--hd',(held.at-Date.now())+'ms')}}
+function holdEnd(){if(!held)return;clearTimeout(held.t);held=null;holdPaint()}
+document.addEventListener('pointerdown',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-hold]');if(!b||b.disabled||!holdOn()||!b._hold)return;holdEnd();
+  var fn=b._hold;held={key:b.dataset.hold,at:Date.now(),t:setTimeout(function(){held=null;heldAt=Date.now();holdPaint();if(navigator.vibrate)try{navigator.vibrate(30)}catch(x){}fn()},HOLD_MS)};holdPaint()});
+document.addEventListener('pointerup',holdEnd);document.addEventListener('pointercancel',holdEnd);
+document.addEventListener('contextmenu',function(e){if(held)e.preventDefault()});
+function holdBtn(b,key,fn,kb,say){b.dataset.hold=key;b._hold=fn;b.onclick=function(e){if(holdOn()&&e.detail!==0){if(Date.now()-heldAt>800)say();return}(kb||fn)()};if(held&&held.key===key)holdPaint();return b}
+function holdOn(){return document.documentElement.getAttribute('data-device')==='phone'}
+function holdSay(){toast('Press and hold to confirm')}
 function confirmClick(b,label,run){
   if(b.dataset.armed==='1'){b.dataset.armed='';b.classList.remove('confirm');setLabel(b,b.dataset.old||'');run();render();return}
   b.dataset.armed='1';var s=b.querySelector('span');b.dataset.old=s?s.textContent:'';setLabel(b,label);b.classList.add('confirm');
@@ -506,14 +524,25 @@ $('out').addEventListener('click',function(){signOut('')});
 // computer: the slide list and the chat are fetched only when the state says they changed (the library on Refresh and once a minute).
 function connect(){
   if(es)es.close();pill($('conn'),'warn','Connecting…');
-  es=new EventSource('/api/events?t='+encodeURIComponent(token));
-  es.onopen=function(){pill($('conn'),'ok','Connected')};
-  es.onerror=function(){pill($('conn'),'bad','Reconnecting…')};
+  es=new EventSource('/api/events?t='+encodeURIComponent(token)+'&d=1');
+  es.onopen=function(){online(true)};
+  es.onerror=function(){online(false);if(es&&es.readyState===2&&token)setTimeout(retry,3000)};
+  // The browser gave up (the main computer answered with an error): ask whether this sign-in still holds. Signed out (the
+  // operator turned the desk or the phone remote off, or removed this computer): back to the sign-in. Otherwise try again.
+  function retry(){if(!token||(es&&es.readyState!==2))return;api('/api/state').then(function(r){if(!token)return;if(r.status===401){signOut('Signed out: the operator removed this computer, turned the desk off, or changed the codes.');return}if(r.status===200){connect();return}if(r.status===404)$('reconnWhy').textContent='The main computer answers, but the desk or the phone remote is turned off there. This page carries on when it is turned on again.';setTimeout(retry,3000)},function(){setTimeout(retry,3000)})}
   es.addEventListener('auth',function(){signOut('Signed out: the operator removed this computer, turned the desk off, or changed the codes.')});
   es.onmessage=function(e){var s;try{s=JSON.parse(e.data)}catch(x){return}apply(s)};
+  // Round 157: after the whole state, only the parts that changed come (a part that is gone comes as null).
+  es.addEventListener('patch',function(e){if(!st)return;var p;try{p=JSON.parse(e.data)}catch(x){return}var n={},k;for(k in st)n[k]=st[k];for(k in p)n[k]=p[k];apply(n)});
   if(!$('mon').getAttribute('src'))$('mon').src='/output?t='+encodeURIComponent(token);
 }
-function apply(s){st=s;perms=(s.access&&s.access.permissions)||[];pill($('conn'),'ok','Connected');loadOutline();if(s.chatRev!==chatRev){chatRev=s.chatRev;if(s.chatRev)pollChat()}render()}
+// Round 157: when the network drops, a banner says so after two seconds (a short blip shows nothing). The monitor keeps the
+// last picture it drew and is marked as such; the browser reconnects by itself and everything comes back with the next state.
+var isOn=true,offT=0;
+function online(ok){pill($('conn'),ok?'ok':'bad',ok?'Connected':'Reconnecting…');if(ok===isOn)return;isOn=ok;clearTimeout(offT);
+  if(ok){$('reconn').classList.add('hidden');$('reconnWhy').textContent='The monitor keeps the last picture. Buttons work again as soon as it answers.';$('moncap').textContent='Live';document.documentElement.removeAttribute('data-offline')}
+  else offT=setTimeout(function(){if(isOn)return;$('reconn').classList.remove('hidden');$('moncap').textContent='Last picture (reconnecting)';document.documentElement.setAttribute('data-offline','')},2000)}
+function apply(s){st=s;perms=(s.access&&s.access.permissions)||[];online(true);loadOutline();if(s.chatRev!==chatRev){chatRev=s.chatRev;if(s.chatRev)pollChat()}render()}
 function loadLib(){api('/api/desk/library').then(function(r){if(r.status===200){lib=r.body;renderLib()}else if(r.status===401)signOut('Sign in again.')},function(){})}
 $('md-refresh').addEventListener('click',loadLib);setInterval(function(){if(token)loadLib()},60000);
 function loadOutline(){if(!st||st.outlineRev===outRev||!can('slides'))return;outRev=st.outlineRev;api('/api/outline').then(function(r){if(r.status===200){outRev=r.body.rev;outline=r.body.slides||[];flowSig='';slideSig='';render()}else outRev=-1},function(){outRev=-1})}
@@ -526,7 +555,8 @@ $('prev').addEventListener('click',prev);$('next').addEventListener('click',next
 $('itemPrev').addEventListener('click',function(){cmd({type:'item',op:'previous'})});$('itemNext').addEventListener('click',function(){cmd({type:'item',op:'next'})});
 function black(){cmd({type:'black',state:'toggle'})}
 function hideText(){if(st&&st.live.textCleared&&st.live.liveSlideId)cmd({type:'goto',slideId:st.live.liveSlideId});else cmd({type:'clear',what:'text'})}
-$('blackBtn').addEventListener('click',black);$('rblack').addEventListener('click',black);$('textBtn').addEventListener('click',hideText);$('rtext').addEventListener('click',hideText);
+// Blank needs the hold on a phone only when it would blank the screen; showing the output again is one tap.
+[$('blackBtn'),$('rblack')].forEach(function(b){holdBtn(b,'blank',function(){cmd({type:'black',state:'on'})},black,function(){if(st&&st.live&&st.live.black)black();else holdSay()})});$('textBtn').addEventListener('click',hideText);$('rtext').addEventListener('click',hideText);
 $('clearBtn').addEventListener('click',function(){confirmClick(this,'Click again to clear the screen',function(){cmd({type:'clear',what:'all'})})});
 [['zIn','in'],['zOut','out'],['zReset','reset'],['zL','left'],['zR','right'],['zU','up'],['zD','down']].forEach(function(z){$(z[0]).addEventListener('click',function(){cmd({type:'zoom',step:z[1]})})});
 $('sermonPrev').addEventListener('click',function(){cmd({type:'sermon',op:'previous'})});$('sermonNext').addEventListener('click',function(){cmd({type:'sermon',op:'next'})});
@@ -656,7 +686,8 @@ $('cname').value=store.chatName||'';chatEmpty();
 [['Repeat the chorus','reset'],['Go to the next song','skipFwd'],['Hold this slide','pause'],['Back one slide','left'],['Sound check, please','sound'],['The stream is live','stream']].forEach(function(c){$('chips').appendChild(btn(c[0],false,function(){sendChat(c[0])},'',c[1]))});
 
 // ----- Streaming
-$('streamBtn').addEventListener('click',function(){var live=st&&['live','starting','reconnecting'].indexOf(st.stream.state)>=0;confirmClick(this,live?'Click again to STOP the stream':'Click again to go live',function(){cmd({type:'stream',op:live?'stop':'start'})})});
+function streamLive(){return !!(st&&['live','starting','reconnecting'].indexOf(st.stream.state)>=0)}
+holdBtn($('streamBtn'),'stream',function(){cmd({type:'stream',op:streamLive()?'stop':'start'});render()},function(){var b=$('streamBtn'),live=streamLive();confirmClick(b,live?'Click again to STOP the stream':'Click again to go live',function(){cmd({type:'stream',op:live?'stop':'start'})})},holdSay);
 $('recBtn').addEventListener('click',function(){var on=st&&['recording','starting'].indexOf(st.record.state)>=0;confirmClick(this,on?'Click again to stop recording':'Click again to record',function(){cmd({type:'record',op:on?'stop':'start'})})});
 // ----- Cameras
 $('ptz-home').addEventListener('click',function(){cmd({type:'ptz',cmd:{op:'home'}})});

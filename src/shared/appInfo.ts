@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 157: Reconnecting banner, hold to confirm, desk on the Home Screen, lighter sync',
+    items: [
+      'Phone remote and technician desk: when the Wi-Fi drops, a Reconnecting banner shows and the last picture stays until LeurCast answers again. A desk that was signed out meanwhile goes back to the sign-in and says why.',
+      'On a phone, Start stream, Stop stream and Blank need a one-second hold (a bar fills the button); a tap only reminds you. Showing the output again is one tap.',
+      'The technician desk can be added to the Home Screen as “LC Desk” and opens in its own window.',
+      'Phones and desks now get only what changed instead of the whole state, and the desk’s stream and computer figures at most once a second when nothing else changes: less work for the main computer with several devices connected.',
+      'Fixed: a song with a long title (over 120 characters) could not go live; one long word without spaces could widen the phone remote so far that its tabs could not be tapped; chat quick replies ran off the screen; the Bible bar covered Search on a phone held sideways.'
+    ]
+  },
+  {
     title: 'Round 156: the technician desk on phones, and coloured icons',
     items: [
       'The technician desk now fits a phone: a tab bar at the bottom with More for every section, a live bar with Previous and Next, and larger buttons. Turned sideways it keeps the controls in view; tablets show all sections across the top.',

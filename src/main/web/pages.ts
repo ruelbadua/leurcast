@@ -35,6 +35,14 @@ const APP_META = `
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LeurCast">
 <meta name="theme-color" content="#0b1220"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">`
 
+/**
+ * Round 157: the technician desk's own Home Screen icon. It opens the desk (not the phone remote) in its own window without the
+ * browser's address bar; the phone's status bar stays, as the desk shows the clock and the pills under it.
+ */
+export function deskManifest(): string {
+  return JSON.stringify({ name: 'LeurCast desk', short_name: 'LC Desk', id: '/desk', start_url: '/desk', scope: '/desk', display: 'standalone', orientation: 'any', background_color: '#0b1220', theme_color: '#0b1220', icons: [{ src: '/app-icon.png', sizes: '180x180', type: 'image/png', purpose: 'any' }] })
+}
+
 /** The web app manifest for the Home Screen icon: full screen, dark, starting at the page it was added from. */
 export function appManifest(): string {
   return JSON.stringify({ name: 'LeurCast', short_name: 'LeurCast', start_url: '.', scope: '/', display: 'fullscreen', orientation: 'any', background_color: '#0b1220', theme_color: '#0b1220', icons: [{ src: '/app-icon.png', sizes: '180x180', type: 'image/png' }] })
@@ -1376,7 +1384,7 @@ export function stagePage(nonce: string): string {
 // remote design (CSS variables written by remoteDesignCss).
 
 const REMOTE_CSS = `
-*{box-sizing:border-box}html,body{margin:0;background:var(--bg,#0f1419);color:var(--text,#e8edf2);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg,#0f1419);color:var(--text,#e8edf2);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}body{overflow-wrap:anywhere}
 button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--btn,#243040);padding:8px 10px;min-height:44px;touch-action:manipulation;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:active{filter:brightness(1.25);transform:scale(.98)}button:disabled{opacity:.4}
 button.on{background:#2f6f4f;color:#fff}button.pre{box-shadow:inset 0 0 0 2px #2f6f4f}button.warn{background:#7a2b2b;color:#fff}button.go{background:var(--accent,#2a5db0);color:#fff;font-weight:700}
@@ -1399,6 +1407,8 @@ h1{font-size:15px;margin:14px 0 8px;color:var(--head);font-weight:600;letter-spa
 .badge.live{background:#e5484d;color:#fff}.badge.live i{animation:pulse 1.4s infinite}.badge.black{background:#000;color:#fff;box-shadow:inset 0 0 0 1px #555}
 @keyframes pulse{50%{opacity:.25}}
 #gear{flex:none;min-height:34px;width:34px;padding:0;border-radius:10px;position:relative}#gear .ico{width:18px;height:18px}
+[data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#reconn{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 50px);z-index:9;background:#8a5a00;color:#fff;border-radius:12px;padding:8px 12px;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.4)}#reconn[hidden]{display:none}#pic img.stale{filter:grayscale(.6) brightness(.8)}
 #conn{position:absolute;right:2px;top:2px;width:7px;height:7px;border-radius:50%;background:#e5a50a}#conn.ok{background:#30a46c}
 #dock{padding:0 10px 6px}
 .pic{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--border);margin:0 auto;height:min(calc((100vw - 20px) * .5625),26vh);max-width:100%}
@@ -1467,7 +1477,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .bub{max-width:82%;width:fit-content;padding:7px 11px;border-radius:14px;margin:5px 0;background:var(--btn);font-size:14px;line-height:1.3;word-break:break-word}
 .bub b{display:block;font-size:10px;opacity:.75;margin-bottom:2px}.bub.me{margin-left:auto;background:var(--accent);color:#fff}
 .empty{text-align:center;padding:20px 10px;color:var(--muted);font-size:13px}.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
-.chips{display:flex;flex-wrap:nowrap;gap:6px;margin:8px -10px;padding:0 10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.chips::-webkit-scrollbar{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;padding:0}.chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;min-height:32px;padding:4px 11px;border-radius:99px;font-size:12px;white-space:nowrap;background:var(--card);border:1px solid var(--border)}
 .sendrow{display:flex;gap:6px}.sendrow button{flex:none;width:44px;padding:0}#bver{width:92px;flex:none}#cname{width:32%;flex:none}
 .act.short .lw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
@@ -1476,7 +1486,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 /* Stage */
 .snow{white-space:pre-wrap;font-size:22px;line-height:1.3;font-weight:600}.snext{white-space:pre-wrap;font-size:15px;line-height:1.3;color:var(--muted)}
 .notes{background:#3a3318;border-color:#6b5b1e;color:#fff4c2;white-space:pre-wrap;font-size:16px;line-height:1.4}
-.lab2{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--head);margin-bottom:5px;display:flex;align-items:center;gap:5px}.lab2 .ico{width:13px;height:13px}
+.lab2{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--head);margin-bottom:5px;display:flex;align-items:center;gap:5px}.lab2 .nw{flex:none;white-space:nowrap}.lab2>span{min-width:0}.lab2 .ico{width:13px;height:13px}
 .clicker{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));margin-top:10px;padding:6px 0;background:var(--bg);box-shadow:0 -12px 16px -8px var(--bg)}.act span{max-width:100%}
 #sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
 #sheet .card{width:100%;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
@@ -1487,6 +1497,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .verse.live{background:rgba(229,72,77,.14);border-color:#e5484d}.verse .vb{display:inline-flex;vertical-align:-2px;color:#e5484d;margin-right:4px}.verse .vb .ico{width:14px;height:14px}
 .bnow{display:flex;align-items:center;gap:6px;font-size:12px;padding:6px 9px;border-radius:10px;background:rgba(229,72,77,.14);color:var(--text);margin-top:8px}.bnow .ico{width:15px;height:15px;color:#e5484d}
 .bacts{position:sticky;bottom:calc(60px + env(safe-area-inset-bottom));padding:6px 0;background:var(--bg);z-index:2}
+@media (max-height:560px){.bacts{position:static}.pic .sb{display:none}.pic .cap{font-size:10px;padding:8px 6px 3px}}
 .hit{display:block;width:100%;text-align:left;margin-bottom:6px;background:var(--card);border:1px solid var(--border);font-size:13px}.hit b{display:block;font-size:11px;color:var(--head)}
 #sermontext{white-space:pre-wrap;font-size:17px;line-height:1.45;padding:10px;border-radius:12px;background:rgba(127,127,127,.12);max-height:50vh;overflow:auto}#sermonpage{opacity:.7;margin:-4px 0 6px}
 .hold{touch-action:none;user-select:none;-webkit-user-select:none}
@@ -1607,7 +1618,24 @@ function act(label,sub,cls,fn,parent,icon){var b=mk('button','act '+cls,undefine
 function tool(icon,label,cls,fn,parent){var b=mk('button','tool '+cls,undefined,parent);b.appendChild(ic(icon));mk('span',undefined,label,b);b.onclick=fn;return b}
 function ibtn(icon,label,cls,fn,parent){var b=mk('button',cls,undefined,parent);b.appendChild(ic(icon));if(label)mk('span',undefined,label,b);b.onclick=fn;return b}
 function fmt(ms){var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
-function setConn(ok){$('conn').classList.toggle('ok',!!ok)}
+// Round 157: on a phone, Start stream, Stop stream and Blank need a press held for one second, with a bar filling up while
+// the finger stays on (a pocket, a slip or a stray tap cannot do them). The press is followed on the page, not on one
+// button, so a button rebuilt by a new state during the hold keeps its bar. A keyboard still works as before.
+var HOLD_MS=1000,held=null,heldAt=0;
+function holdPaint(){var all=document.querySelectorAll('[data-hold]');for(var i=0;i<all.length;i++){var b=all[i],on=!!(held&&b.dataset.hold===held.key);b.classList.toggle('holding',on);if(on)b.style.setProperty('--hd',(held.at-Date.now())+'ms')}}
+function holdEnd(){if(!held)return;clearTimeout(held.t);held=null;holdPaint()}
+document.addEventListener('pointerdown',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-hold]');if(!b||b.disabled||!holdOn()||!b._hold)return;holdEnd();
+  var fn=b._hold;held={key:b.dataset.hold,at:Date.now(),t:setTimeout(function(){held=null;heldAt=Date.now();holdPaint();if(navigator.vibrate)try{navigator.vibrate(30)}catch(x){}fn()},HOLD_MS)};holdPaint()});
+document.addEventListener('pointerup',holdEnd);document.addEventListener('pointercancel',holdEnd);
+document.addEventListener('contextmenu',function(e){if(held)e.preventDefault()});
+function holdBtn(b,key,fn,kb,say){b.dataset.hold=key;b._hold=fn;b.onclick=function(e){if(holdOn()&&e.detail!==0){if(Date.now()-heldAt>800)say();return}(kb||fn)()};if(held&&held.key===key)holdPaint();return b}
+function holdOn(){return !!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)}
+function holdSay(){flash('Press and hold to confirm')}
+// Round 157: when the Wi-Fi drops, a banner says so after two seconds (a short blip shows nothing) and the last picture stays.
+var online=true,reconnT=0;
+function setConn(ok){ok=!!ok;$('conn').classList.toggle('ok',ok);if(ok===online)return;online=ok;clearTimeout(reconnT);
+  if(ok){$('reconn').hidden=true;var o=$('pic').querySelector('img.stale');if(o)o.classList.remove('stale')}
+  else reconnT=setTimeout(function(){if(!online)$('reconn').hidden=false},2000)}
 
 // ---- PTZ: hold a button to move or zoom, let go to stop (built once, so the finger lift is always heard)
 var ptzHeld=null,ptzSig='';
@@ -1714,7 +1742,7 @@ function tickPic(){
   var host=$('pic');if(small||!snapMode||document.hidden||picBusy||PREVIEW||!tok)return;
   picBusy=true;var im=new Image();
   im.onload=function(){picBusy=false;if(!snapMode)return;var old=host.querySelector('img');im.alt='';if(old)host.replaceChild(im,old);else host.insertBefore(im,host.firstChild);host.querySelector('.fb').hidden=true};
-  im.onerror=function(){picBusy=false;var old=host.querySelector('img');if(old)old.remove();host.querySelector('.fb').hidden=false};
+  im.onerror=function(){picBusy=false;var old=host.querySelector('img');if(old&&!online){old.classList.add('stale');return}if(old)old.remove();host.querySelector('.fb').hidden=false};
   im.src='/api/live.jpg?t='+encodeURIComponent(tok)+'&n='+(++picN);
 }
 function drawPic(host,s){
@@ -1754,7 +1782,8 @@ function draw(s){
   if(tab==='actions'){
     $('nextTxt').textContent=L.next?('Next: '+L.next.split('\\n')[0]):(L.nextItem?('Next item: '+L.nextItem):'');
     var c=$('ctl');c.textContent='';
-    tool(L.black?'screen':'blank',L.black?'Show output':'Blank output','r'+(L.black?' sel':''),function(){send({type:'black',state:'toggle'})},c);
+    var bk=tool(L.black?'screen':'blank',L.black?'Show output':'Blank output','r'+(L.black?' sel':''),function(){send({type:'black',state:'toggle'})},c);
+    if(!L.black)holdBtn(bk,'blank',function(){send({type:'black',state:'on'})},function(){send({type:'black',state:'toggle'})},holdSay);
     tool(L.textCleared?'showText':'hideText',L.textCleared?'Show lyrics':'Hide lyrics','br'+(L.textCleared?' sel':''),function(){
       if(state.live.textCleared&&state.live.liveSlideId)send({type:'goto',slideId:state.live.liveSlideId});else send({type:'clear',what:'text'})},c);
     tool('clear','Clear all','',function(){if(confirm('Clear everything from the audience screen?'))send({type:'clear',what:'all'})},c);
@@ -1929,7 +1958,7 @@ function drawStream(s){
   var sc=$('stream');sc.textContent='';sc.parentNode.hidden=!s.stream.allowed;
   if(!s.stream.allowed)return;
   var live=s.stream.state==='live'||s.stream.state==='starting'||s.stream.state==='reconnecting';
-  ibtn('stream',live?'Stop streaming':'Start streaming',live?'warn full':'go full',function(){if(!live||confirm('Stop the live stream?'))send({type:'stream',op:live?'stop':'start'})},sc);
+  holdBtn(ibtn('stream',live?'Stop streaming':'Start streaming',live?'warn full':'go full',null,sc),live?'streamStop':'streamStart',function(){send({type:'stream',op:live?'stop':'start'})},function(){if(!live||confirm('Stop the live stream?'))send({type:'stream',op:live?'stop':'start'})},holdSay);
   if(s.stream.message)mk('div','muted',s.stream.message,sc);
   var rec=s.record.state==='recording'||s.record.state==='starting';
   ibtn('record',rec?'Stop recording':'Start recording',rec?'warn full gap':'full gap',function(){if(!rec||confirm('Stop recording?'))send({type:'record',op:rec?'stop':'start'})},sc);
@@ -2184,8 +2213,10 @@ function refresh(){return api('/api/state').then(apply).catch(function(e){if(e.m
 function connect(){
   if(PREVIEW||!window.EventSource)return;
   if(es)es.close();
-  es=new EventSource('/api/events?t='+encodeURIComponent(tok));
+  // Round 157: the whole state when connected, then only the parts that changed (d=1).
+  es=new EventSource('/api/events?t='+encodeURIComponent(tok)+'&d=1');
   es.onmessage=function(e){setConn(true);try{apply(JSON.parse(e.data))}catch(x){}};
+  es.addEventListener('patch',function(e){setConn(true);if(!state)return;try{var p=JSON.parse(e.data),n={},k;for(k in state)n[k]=state[k];for(k in p)n[k]=p[k];apply(n)}catch(x){}});
   es.onopen=function(){setConn(true)};
   es.onerror=function(){setConn(false)};
   es.addEventListener('auth',function(){logout()});
@@ -2263,6 +2294,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div id="pinned">
 <header id="top"><img src="${BRAND_ICON_URI}" alt=""><div class="grow"><b id="hname">${safeName}</b><span id="who"></span></div>
 <span id="livebadge" class="badge"><i></i><span>Off air</span></span><button id="gear" aria-label="Settings">${I.gear}<span id="conn"></span></button></header>
+<div id="reconn" role="status" hidden><b>Reconnecting…</b> The last picture stays on screen until LeurCast answers again.</div>
 <div id="dock"><div data-sec="live"><div class="pic" id="pic"><div class="fb">Connecting…</div><span class="sb" hidden></span><div class="st"></div><div class="cap" id="title">Connecting…</div></div></div>
 <div id="timebar"><div id="clock">${I.clock}<span id="clockv">--:--</span></div><div id="selapsed" class="selapsed" hidden><small id="selapsedl">Service</small><b id="selapsedv"></b></div><div id="ttimers"></div>
 <button id="shrink" aria-label="Hide the screen picture" aria-expanded="true">${I.up}</button></div></div>
@@ -2293,7 +2325,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div data-sec="vmix" hidden><div class="h">${I.camera}vMix</div><div id="vmixst" class="muted"></div><div id="vmix" class="row"></div><div id="vmixrec" class="row gap"></div></div>
 </section>
 <section data-tab="stage" hidden>
-<div class="card"><div class="lab2">Now · <span id="ssec"></span></div><div id="snow" class="snow"></div></div>
+<div class="card"><div class="lab2"><span class="nw">Now ·</span><span id="ssec"></span></div><div id="snow" class="snow"></div></div>
 <div class="card gap"><div class="lab2">Next</div><div id="snext" class="snext"></div></div>
 <div id="snotesBox" class="card notes gap" hidden><div class="lab2">${I.notes}Notes</div><div id="snotes"></div></div>
 <div id="ssermon" class="gap" hidden><div class="card notes"><div class="lab2">Sermon notes · <span id="ssermonpage"></span></div><div id="ssermontext"></div></div><div class="g2 gap"><button id="ssermonprev">${I.left}Page</button><button id="ssermonnext">Page${I.right}</button></div></div>

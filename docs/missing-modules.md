@@ -129,6 +129,14 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 157**
+256. ~~Layout check on the phone remote and stage display~~ (suggested, asked for): six remote sizes, five stage sizes, long title and long unbroken word. Fixed: long titles could not go live (label limit 120 → 200), one long word widened the remote page so tabs could not be tapped, chat chips off screen, Bible bar covering Search sideways, small sideways picture labels over the lyrics.
+257. ~~Reconnecting banner, keeping the last picture~~ (phone remote and desk); fixed the desk staying on Reconnecting for ever after being signed out while away.
+258. ~~Hold to confirm on phones~~ for Start stream, Stop stream and Blank (phone remote on touch screens, desk in its phone layout).
+259. ~~Desk on the Home Screen~~ (own web app file, iPhone tags, how-to on the sign-in card). **Open**: try on a real iPhone and Android phone.
+260. ~~Lighter remote sync~~: whole state on connect and every minute, otherwise only the parts that changed; desk extras at most once a second when nothing else changes (17% of the bytes in the test; idle desk 6.5 KB instead of 16.6 KB per 10 s).
+261. Round 150 items (per-step scene transitions, Equal layout, Streaming layout button) were already done; re-checked in the real app.
+
 **Round 156**
 252. ~~Technician desk on phones~~ (user request): automatic phone/tablet/desktop layout, bottom tab bar with More, live bar, sideways layout, tablet top bar without sideways scrolling. Checked on 8 device sizes × 10 sections.
 253. ~~Coloured desk icons in light and dark~~ (user request): seven tones by function, light/dark palettes, theme switch.

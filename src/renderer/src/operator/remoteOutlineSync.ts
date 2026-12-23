@@ -5,6 +5,7 @@ import { lookOf } from '@shared/slideLook'
 
 let lastList: Slide[] = []
 let lastSent = ''
+let lastNav = ''
 
 /** The slide a phone asked for, looked up in the list the outline was built from. */
 export const outlineSlide = (id: string): Slide | undefined => lastList.find((s) => s.id === id)
@@ -21,6 +22,10 @@ export function startRemoteOutlineSync(): () => void {
     const list = computePlayable(s.mode, s.slides, s.song, s.playlist, s.extraSlides)
     const cur = s.live.current
     if ((cur && list.some((x) => x.id === cur.id)) || lastList.length === 0) lastList = list
+    // Round 158: the countdown or video item sent live, and the "Back to …" button, for the technician desk.
+    const nav = { cueId: s.cue && (s.live.current?.id ?? null) === s.cue.liveId ? s.cue.slide.id : null, back: s.detour && s.returnTo ? s.returnTo.title.slice(0, 120) : null }
+    const navKey = JSON.stringify(nav)
+    if (navKey !== lastNav) { lastNav = navKey; window.api.remote.setNav(nav).catch(() => { lastNav = '' }) }
     const outline = outlineOf(lastList)
     const key = JSON.stringify(outline)
     if (key === lastSent) return

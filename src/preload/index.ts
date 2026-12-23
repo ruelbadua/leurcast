@@ -226,6 +226,7 @@ const api = {
   remote: {
     /** The slide list a phone can pick from (the operator window publishes it). */
     setOutline: (slides: OutlineSlide[]): Promise<void> => ipcRenderer.invoke('remote:setOutline', slides),
+    setNav: (v: { cueId: string | null; back: string | null }): Promise<void> => ipcRenderer.invoke('remote:setNav', v), // round 158
     /** The open service's clock and start time, for the phones and the stage display (round 40). */
     setService: (s: { name: string; startsAt: number | null; startedAt: number | null; endedAt: number | null }): Promise<void> => ipcRenderer.invoke('remote:setService', s)
   },
@@ -491,5 +492,5 @@ const api = {
 }
 
 contextBridge.exposeInMainWorld('api', api)
-type RemoteNav = { type: 'next' | 'previous' | 'black'; clicker?: boolean } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
+type RemoteNav = { type: 'next' | 'previous' | 'black'; clicker?: boolean; move?: boolean } | { type: 'back' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
 export type Api = typeof api

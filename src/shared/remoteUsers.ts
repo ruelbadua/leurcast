@@ -75,7 +75,7 @@ export function commandAllowed(cmd: RemoteCommand, permissions: readonly RemoteP
 /** The permission a phone command needs. */
 export function commandPermission(cmd: RemoteCommand): RemotePermission {
   switch (cmd.type) {
-    case 'next': case 'previous': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
+    case 'next': case 'previous': case 'back': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
     case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': case 'streamContent': case 'streamSend': case 'streamScene': case 'streamLayout': return 'screen' // round 144: what the stream shows is part of the screens
     case 'timer': case 'message': case 'prop': return 'overlays'
     case 'macro': return 'macros'

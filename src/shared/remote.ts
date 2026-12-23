@@ -127,7 +127,10 @@ export function parseOutline(x: unknown, lookOk?: (l: unknown) => boolean): Outl
 // ---------- Commands a phone may send ----------
 
 export type RemoteCommand =
-  | { type: 'next' | 'previous' }
+  // Round 158: move (the technician desk): go on to the next or previous slide in LeurCast even when a slide-show web page is live
+  // (without it, Next and Previous turn that page's own slides, as they do from a clicker).
+  | { type: 'next' | 'previous'; move?: true }
+  | { type: 'back' } // round 158: Back to the service after a detour, as the operator's "Back to …" button
   | { type: 'black' | 'freeze'; state: 'on' | 'off' | 'toggle' }
   | { type: 'clear'; what: 'text' | 'background' | 'all' }
   | { type: 'macro'; id: string }
@@ -171,7 +174,8 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
   if (typeof x !== 'object' || x === null) return null
   const c = x as Record<string, unknown>
   switch (c.type) {
-    case 'next': case 'previous': case 'hideOverlays': return { type: c.type }
+    case 'next': case 'previous': return c.move === true ? { type: c.type, move: true } : { type: c.type }
+    case 'hideOverlays': case 'back': return { type: c.type }
     case 'black': case 'freeze': return oneOf(c.state, ['on', 'off', 'toggle'] as const) ? { type: c.type, state: c.state } : null
     case 'clear': return oneOf(c.what, ['text', 'background', 'all'] as const) ? { type: 'clear', what: c.what } : null
     case 'macro': return idOk(c.id) ? { type: 'macro', id: c.id } : null
@@ -240,6 +244,21 @@ export interface RemoteState {
   web?: import('./webControl').RemoteWeb | null // round 86: the web page live on the audience screen, for the phone's web controls
   streamContent?: RemoteStreamContent // round 144: what the stream shows (following the audience screen, or its own content)
   desk?: import('./desk').DeskExtras // round 154: only for a technician desk
+  /** Round 158: the operator's "Back to …" (a detour from the service is on screen): what it goes back to. Missing when there is none. */
+  back?: string
+}
+
+/** Round 158: what the operator window publishes about navigation, besides the slide list. */
+export interface RemoteNavInfo {
+  cueId: string | null // a countdown or video item sent live (it does not change the live slide); null when there is none
+  back: string | null // the operator's "Back to …" title while a detour is on screen
+}
+
+export function isRemoteNavInfo(x: unknown): x is RemoteNavInfo {
+  if (typeof x !== 'object' || x === null) return false
+  const v = x as Record<string, unknown>
+  const s = (y: unknown, n: number) => y === null || (typeof y === 'string' && y.length <= n)
+  return Object.keys(v).every((k) => k === 'cueId' || k === 'back') && s(v.cueId, 200) && s(v.back, 120)
 }
 
 /** Round 144: the stream's own content as a phone and Companion see it. */

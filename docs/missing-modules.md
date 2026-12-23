@@ -129,6 +129,15 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 158**
+262. ~~Desk Next / Previous stuck on web, countdown and video slides~~: the desk always moves LeurCast slides (move); countdown and video items are where Next / Previous carry on from; a Web page box turns the page's own slides.
+263. ~~Back to … on the desk~~ (the operator's own button, same title, only while it shows).
+264. ~~Desk slide previews~~ with the phone remote's thumbnail code (backgrounds, motion loops, objects, video posters, YouTube pictures, site cards, countdowns).
+265. ~~Bible double-click / double-tap to send~~; "Prev" on phones.
+266. ~~Audio and video times on one line.~~
+267. ~~Double-tap full screen on phones and tablets~~ (the phone remote's code) with a Full screen button. **Open**: try on a real iPhone and Android tablet.
+268. Microphone choice from the desk: **feasibility only** (see README Round 158): possible for the main PC's stream microphone (list on the main PC, short encoder restart on air) and for OBS on a streaming PC; not built yet.
+
 **Round 157**
 256. ~~Layout check on the phone remote and stage display~~ (suggested, asked for): six remote sizes, five stage sizes, long title and long unbroken word. Fixed: long titles could not go live (label limit 120 → 200), one long word widened the remote page so tabs could not be tapped, chat chips off screen, Bible bar covering Search sideways, small sideways picture labels over the lyrics.
 257. ~~Reconnecting banner, keeping the last picture~~ (phone remote and desk); fixed the desk staying on Reconnecting for ever after being signed out while away.

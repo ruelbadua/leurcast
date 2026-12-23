@@ -64,7 +64,7 @@ import type { CheckItem } from '@shared/selfCheck'
 import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
 import { parseAudioPlayerReport, parseAudioRequest } from '@shared/audioBin'
 import { isDestinationId, isValidStreamKey } from '@shared/stream'
-import { parseOutline } from '@shared/remote'
+import { isRemoteNavInfo, parseOutline } from '@shared/remote'
 import { isDeskDeviceId } from '@shared/desk'
 import { isSlideLook } from '@shared/slideLook'
 import { EMPTY_FEED } from '@shared/stage'
@@ -1178,6 +1178,11 @@ export function registerIpc(
     const slides = parseOutline(raw, isSlideLook)
     if (!slides) throw new Error('Invalid slide list')
     network.setOutline(slides)
+  })
+  ipcMain.handle('remote:setNav', (e, raw: unknown) => { // round 158
+    operatorOnly(e)
+    if (!isRemoteNavInfo(raw)) throw new Error('Invalid navigation')
+    network.setNav(raw)
   })
   ipcMain.handle('remote:setService', (e, raw: unknown) => {
     operatorOnly(e)

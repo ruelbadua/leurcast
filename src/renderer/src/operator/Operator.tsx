@@ -441,6 +441,7 @@ export function Operator() {
         if (s.returnTo) void returnToFlow(); else if (before) s.goLiveSlide(before); else s.cmd({ type: 'clearAll' })
         return
       }
+      if (c.type === 'back') { void returnToFlow(); return } // round 158: the technician desk's "Back to …"
       if (c.type === 'note') { toast(c.text, 'info', { key: 'phone-note' }); return } // one line, replaced by the next change
       if (c.type === 'quickVideo') {
         s.ensureAudience()
@@ -450,8 +451,9 @@ export function Operator() {
       }
       // Round 129: a clicker key caught inside an embedded web page acts exactly like the same key on LeurCast's own page.
       if ((c.type === 'next' || c.type === 'previous') && c.clicker) { s.step(c.type === 'next' ? 1 : -1); return }
-      if (c.type === 'next' && !s.live.current) s.goLive()
-      else s.step(c.type === 'next' ? 1 : -1)
+      // Round 158: a countdown or video item sent live counts as live, so Next goes on from it instead of sending it again.
+      if (c.type === 'next' && !s.navSlide()) s.goLive()
+      else s.step(c.type === 'next' ? 1 : -1, { move: c.move === true })
     })
     const stopFeed = startStageFeedSync()
     void usePresentations.getState().load()

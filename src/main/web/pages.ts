@@ -111,7 +111,17 @@ function placeholder(b,e){
   var i=el('div','font-size:2.2em;line-height:1;opacity:.9',b);i.innerHTML=e.kind==='web'?ICON_GLOBE:ICON_CAM;
   var host='';if(e.kind==='web'){try{host=new URL(e.text).host.replace(/^www\\./,'')}catch(x){}}
   var t=el('div','margin-top:.35em;font-weight:600;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',b);t.textContent=e.kind==='web'?(host||'Web page'):((e.input&&e.input.label)||'Camera');
+  // Round 158: a YouTube video shows its own picture in a thumbnail (from YouTube's picture server; the card stays if it cannot load).
+  var yt=THUMB&&e.kind==='web'?ytId(e.text):'';
+  if(yt){b.style.position=b.style.position||'absolute';var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',null);im.alt='';im.referrerPolicy='no-referrer';
+    im.onerror=function(){im.remove()};im.src='https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg';b.insertBefore(im,b.firstChild);
+    i.style.position='relative';i.style.filter='drop-shadow(0 2px 6px rgba(0,0,0,.7))';t.style.position='relative';t.style.background='rgba(0,0,0,.6)';t.style.padding='.1em .5em';t.style.borderRadius='.4em'}
 }
+function ytClean(v){return /^[A-Za-z0-9_-]{6,20}$/.test(v||'')?v:''}
+function ytId(u){try{var x=new URL(u),h=x.hostname.replace(/^(www|m)\\./,'');
+  if(h==='youtu.be')return ytClean(x.pathname.slice(1));
+  if(h==='youtube.com'||h==='youtube-nocookie.com'){if(x.searchParams.get('v'))return ytClean(x.searchParams.get('v'));var m=/^\\/(embed|shorts|live)\\/([A-Za-z0-9_-]{6,20})/.exec(x.pathname);if(m)return m[2]}
+ }catch(x2){}return ''}
 // A shape: its colour, gradient, picture or video fill, in its outline (ellipse, rounded, triangle, diamond).
 function shapeFill(b,e){
   var f=e.fill||{type:'solid',color:'#3b82f6'},fx=e.fx||{};b.style.overflow='hidden';
@@ -264,6 +274,56 @@ function hex(c){var m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c||'')
  * exactly with its picture. A slow drift between the two clocks is followed (over about a minute) and never acted on.
  * swStep(state, wallSeconds, soundSeconds, videoSeconds) returns the milliseconds to correct, or 0.
  */
+/**
+ * Round 158: slide thumbnails drawn by the same code as the browser output, at 640 × 360 and scaled to the card (written for the
+ * phone remote in round 41, shared with the technician desk). tokVar: the page's variable that holds its sign-in token.
+ * Motion loops stand still except on the live card, so a page of thumbnails costs no more than pictures.
+ */
+export const THUMB_CSS = `.th>.tc{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;pointer-events:none}
+.th>.tc *{animation-play-state:paused !important}.sl.cur .th>.tc *{animation-play-state:running !important}
+.tc .layer{position:absolute;inset:0;overflow:hidden}.tc .layer>.media{position:absolute;inset:0;width:100%;height:100%}.tc .dim{position:absolute;inset:0}.tc .text{position:absolute;inset:0;display:flex;box-sizing:border-box}.tc .box{position:absolute;display:flex;justify-content:center}.tc .t{white-space:pre-wrap;overflow-wrap:anywhere;width:100%}`
+export const thumbJs = (tokVar: string): string => `var THUMB_W=640,THUMB_H=360,DEF_FMT=${JSON.stringify(DEFAULT_FORMAT)};
+var drawThumb=(function(){
+  var MOTION=${MOTION_JSON};var parseRich=${parseRich.toString()};
+  var transparent=false,layoutA=null,altStyle=null,creditScale=100,THUMB=true;
+  function H(){return THUMB_H}function W(){return THUMB_W}
+  function mediaUrl(id){return '/media/'+id+'?t='+encodeURIComponent(${tokVar})}function thumbUrl(id){return mediaUrl(id)+'&thumb=1'}
+  ${SLIDE_JS}
+  return function(look){return build({background:look.background||'#000000',media:look.media||null,format:look.format||DEF_FMT,text:look.text||'',elements:look.elements||null,alt:look.alt||''})};
+})();`
+
+/** Round 158: double-tap full screen, written for the phone remote in round 43 and shared with the technician desk. */
+export const FULLSCREEN_JS = `// ---- Double-tap anywhere that is not a button: the whole page fills the screen; double-tap again to leave (round 43; shared with the
+// technician desk in round 158). The page defines $, mk, FS_TAP (what a double-tap ignores), fsSay(text) and fsAllowed().
+// Android and iPad browsers allow this from a page. An iPhone does not: there the remote opens full screen from its Home Screen icon.
+var lastTap=0, lastTapX=0, lastTapY=0, lastTouchToggle=0;
+var TAPPABLE=FS_TAP;
+function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+function canFull(){var d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&document.fullscreenEnabled!==false}
+function standalone(){return (window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone===true}
+function fullHint(text){var h=$('fullhint');if(!h){h=mk('div','',undefined,document.body);h.id='fullhint'}h.textContent=text;h.classList.remove('gone');clearTimeout(fullHint.t);fullHint.t=setTimeout(function(){h.classList.add('gone')},1800)}
+function toggleFull(){
+  if(standalone()&&!canFull())return;
+  if(!canFull()){fsSay('This phone cannot fill the screen from a web page. In Safari tap Share, then Add to Home Screen, and open LeurCast from that icon: it opens full screen.');return}
+  var d=document.documentElement;
+  if(isFull()){var x=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(x&&x.catch)x.catch(function(){});return}
+  var p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});
+  if(p&&p.then)p.then(function(){fullHint('Full screen · double-tap to leave')},function(){fsSay('The browser did not allow full screen just now. Try again.')});
+}
+window.cdToggleFull=toggleFull;
+document.addEventListener('touchend',function(e){
+  if(!fsAllowed())return;
+  if(e.touches&&e.touches.length)return;
+  var t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+  if(e.target.closest&&e.target.closest(TAPPABLE)){lastTap=0;return}
+  var now=Date.now();
+  if(now-lastTap<350&&Math.abs(t.clientX-lastTapX)<40&&Math.abs(t.clientY-lastTapY)<40){e.preventDefault();lastTap=0;lastTouchToggle=now;toggleFull()}
+  else{lastTap=now;lastTapX=t.clientX;lastTapY=t.clientY}
+},{passive:false});
+document.addEventListener('dblclick',function(e){if(!fsAllowed())return;if(Date.now()-lastTouchToggle<800)return;if(e.target.closest&&e.target.closest(TAPPABLE))return;toggleFull()});
+['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){document.body.classList.toggle('isfull',isFull());if(!isFull())fullHint('Full screen off')})});
+`
+
 export const SOUND_WATCH_JS = `function swStep(s,w,c,m){
   if(s.w==null||w<s.w){s.w=w;s.c=c;s.m=m;s.lag=0;s.base=0;s.hi=0;s.cool=0;return 0}
   var dw=w-s.w,dc=c-s.c,dm=m-s.m;s.w=w;s.c=c;s.m=m;
@@ -1464,8 +1524,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
 .sl.cur{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
 .sl .th{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
-.sl .th>.tc{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;pointer-events:none}
-.sl .th>.tc *{animation-play-state:paused !important}
+${THUMB_CSS}
 .sl .th .play{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.sl .th .play .ico{width:30px;height:30px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
 .sl .meta{display:flex;align-items:center;gap:6px;padding:5px 7px}.sl .n{font-size:11px;font-weight:800;color:var(--muted)}.sl .lab{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .sl .tx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;color:#fff;font-size:12px;line-height:1.25;white-space:pre-wrap;overflow:hidden}
@@ -1481,8 +1540,6 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .chips button{flex:none;min-height:32px;padding:4px 11px;border-radius:99px;font-size:12px;white-space:nowrap;background:var(--card);border:1px solid var(--border)}
 .sendrow{display:flex;gap:6px}.sendrow button{flex:none;width:44px;padding:0}#bver{width:92px;flex:none}#cname{width:32%;flex:none}
 .act.short .lw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
-.tc .layer{position:absolute;inset:0;overflow:hidden}.tc .layer>.media{position:absolute;inset:0;width:100%;height:100%}.tc .dim{position:absolute;inset:0}.tc .text{position:absolute;inset:0;display:flex;box-sizing:border-box}.tc .box{position:absolute;display:flex;justify-content:center}.tc .t{white-space:pre-wrap;overflow-wrap:anywhere;width:100%}
-.sl.cur .th>.tc *{animation-play-state:running !important}
 /* Stage */
 .snow{white-space:pre-wrap;font-size:22px;line-height:1.3;font-weight:600}.snext{white-space:pre-wrap;font-size:15px;line-height:1.3;color:var(--muted)}
 .notes{background:#3a3318;border-color:#6b5b1e;color:#fff4c2;white-space:pre-wrap;font-size:16px;line-height:1.4}
@@ -1567,15 +1624,7 @@ function mk(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.clas
 // An icon from the page's own set (constant SVG, never text from the network).
 function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';return t.firstChild||document.createTextNode('')}
 // Slide thumbnails are drawn by the same code as the browser output, at 640×360, then scaled to the card (round 41).
-var THUMB_W=640,THUMB_H=360,DEF_FMT=${JSON.stringify(DEFAULT_FORMAT)};
-var drawThumb=(function(){
-  var MOTION=${MOTION_JSON};var parseRich=${parseRich.toString()};
-  var transparent=false,layoutA=null,altStyle=null,creditScale=100,THUMB=true;
-  function H(){return THUMB_H}function W(){return THUMB_W}
-  function mediaUrl(id){return '/media/'+id+'?t='+encodeURIComponent(tok)}function thumbUrl(id){return mediaUrl(id)+'&thumb=1'}
-  ${SLIDE_JS}
-  return function(look){return build({background:look.background||'#000000',media:look.media||null,format:look.format||DEF_FMT,text:look.text||'',elements:look.elements||null,alt:look.alt||''})};
-})();
+${thumbJs('tok')}
 function api(path,body){
   if(PREVIEW){
     if(path==='/api/state')return Promise.resolve(PREVIEW.state);
@@ -1711,34 +1760,9 @@ function syncScreen(){
   var im=host.querySelector('img');if(!snapMode&&im)im.remove();
   if(!snapMode)host.querySelector('.fb').hidden=true;else if(!host.querySelector('img'))host.querySelector('.fb').hidden=false;
 }
-// ---- Double-tap anywhere that is not a button: the whole remote fills the screen; double-tap again to leave (round 43).
-// Android and iPad browsers allow this from a page. An iPhone does not: there the remote opens full screen from its Home Screen icon.
-var lastTap=0, lastTapX=0, lastTapY=0, lastTouchToggle=0;
-var TAPPABLE='button,a,input,select,textarea,label,summary,[role=button],.hold,.tile,.chip';
-function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
-function canFull(){var d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&document.fullscreenEnabled!==false}
-function standalone(){return (window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone===true}
-function fullHint(text){var h=$('fullhint');if(!h){h=mk('div','',undefined,document.body);h.id='fullhint'}h.textContent=text;h.classList.remove('gone');clearTimeout(fullHint.t);fullHint.t=setTimeout(function(){h.classList.add('gone')},1800)}
-function toggleFull(){
-  if(standalone()&&!canFull())return;
-  if(!canFull()){flash('This phone cannot fill the screen from a web page. In Safari tap Share, then Add to Home Screen, and open the remote from that icon: it opens full screen.');return}
-  var d=document.documentElement;
-  if(isFull()){var x=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(x&&x.catch)x.catch(function(){});return}
-  var p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});
-  if(p&&p.then)p.then(function(){fullHint('Full screen · double-tap to leave')},function(){flash('The browser did not allow full screen just now. Try again.')});
-}
-window.cdToggleFull=toggleFull;
-document.addEventListener('touchend',function(e){
-  if(e.touches&&e.touches.length)return;
-  var t=e.changedTouches&&e.changedTouches[0];if(!t)return;
-  if(e.target.closest&&e.target.closest(TAPPABLE)){lastTap=0;return}
-  var now=Date.now();
-  if(now-lastTap<350&&Math.abs(t.clientX-lastTapX)<40&&Math.abs(t.clientY-lastTapY)<40){e.preventDefault();lastTap=0;lastTouchToggle=now;toggleFull()}
-  else{lastTap=now;lastTapX=t.clientX;lastTapY=t.clientY}
-},{passive:false});
-document.addEventListener('dblclick',function(e){if(Date.now()-lastTouchToggle<800)return;if(e.target.closest&&e.target.closest(TAPPABLE))return;toggleFull()});
-['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){document.body.classList.toggle('isfull',isFull());if(!isFull())fullHint('Full screen off')})});
-function tickPic(){
+var FS_TAP='button,a,input,select,textarea,label,summary,[role=button],.hold,.tile,.chip';
+function fsSay(t){flash(t)}function fsAllowed(){return true}
+${FULLSCREEN_JS}function tickPic(){
   var host=$('pic');if(small||!snapMode||document.hidden||picBusy||PREVIEW||!tok)return;
   picBusy=true;var im=new Image();
   im.onload=function(){picBusy=false;if(!snapMode)return;var old=host.querySelector('img');im.alt='';if(old)host.replaceChild(im,old);else host.insertBefore(im,host.firstChild);host.querySelector('.fb').hidden=true};

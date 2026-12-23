@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 158: technician desk navigation, Back to, real previews, Bible double-tap, full screen',
+    items: [
+      'Technician desk: Next and Previous always go on to the next or previous slide, through web pages (Canva, YouTube, Vimeo), countdowns and videos. A Web page box turns a web page’s own slides.',
+      'Technician desk: Back to … returns to the service after a detour, as the operator’s own button does.',
+      'Technician desk: slide previews look like the screen (backgrounds, motion loops, pictures, video posters, YouTube pictures, countdowns).',
+      'Technician desk: double-tap a Bible verse to send it to the output; Preview reads Prev on phones; video and music times stay on one line.',
+      'Technician desk on phones and tablets: double-tap an empty part of the page (or Full screen) to fill the screen, again to leave.'
+    ]
+  },
+  {
     title: 'Round 157: Reconnecting banner, hold to confirm, desk on the Home Screen, lighter sync',
     items: [
       'Phone remote and technician desk: when the Wi-Fi drops, a Reconnecting banner shows and the last picture stays until LeurCast answers again. A desk that was signed out meanwhile goes back to the sign-in and says why.',

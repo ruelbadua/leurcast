@@ -16,7 +16,7 @@ import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput 
 import { browserMusicOf, gainOf, mixOf, musicSignature } from '@shared/streamMix'
 import type { AudioBinState as AudioBinStateR55 } from '@shared/audioBin'
 import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
-import { buildRemoteState, isPhoneAnnouncement, phoneQuickSeconds, quickOnScreen, remoteVideo, videoCommands, videoNote, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteOutline, type RemoteState } from '@shared/remote'
+import { buildRemoteState, isPhoneAnnouncement, phoneQuickSeconds, quickOnScreen, remoteVideo, videoCommands, videoNote, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteNavInfo, type RemoteOutline, type RemoteState } from '@shared/remote'
 import { buildStagePayload, stageMediaOf, type StagePayload } from '@shared/stagePayload'
 import { allLayouts, layoutById, quickLayouts, stageShortName } from '@shared/stage'
 import type { MacroAction } from '@shared/macros'
@@ -120,7 +120,7 @@ export interface NetworkDeps {
 }
 
 export type RelayCommand =
-  | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
+  | { type: 'next' | 'previous'; move?: true } | { type: 'back' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
   | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
   | { type: 'quickShow'; text: string }
   | { type: 'quickPhoto'; assetId: number; name: string }
@@ -312,12 +312,17 @@ export class NetworkManager {
 
   private baseState(): RemoteState {
     const s = this.d.settings
-    return buildRemoteState({
+    const st = buildRemoteState({
       feed: this.d.feed(), macros: s.get('macros'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), messages: s.get('messages'), props: s.get('props'),
       overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), cameraPresets: s.get('cameraPresets'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), zoom: this.d.live.get().zoom,
-      liveSlideId: this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
+      liveSlideId: this.nav.cueId ?? this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
     })
+    return this.nav.back ? { ...st, back: this.nav.back } : st
   }
+
+  private nav: RemoteNavInfo = { cueId: null, back: null }
+  /** Round 158: the countdown or video item sent live, and the operator's "Back to …", for phones and desks. */
+  setNav(v: RemoteNavInfo): void { this.nav = { cueId: v.cueId, back: v.back } }
 
   private service: Omit<RemoteService, 'serverNow'> = NO_SERVICE
   /** The operator window publishes the open service's clock; phones and the stage get it with this computer's time. */
@@ -511,7 +516,8 @@ export class NetworkManager {
       if (r.warnings.length > 0) throw new Error(r.warnings[0])
     }
     switch (cmd.type) {
-      case 'next': case 'previous': return this.d.relay({ type: cmd.type })
+      case 'next': case 'previous': return this.d.relay(cmd.move ? { type: cmd.type, move: true } : { type: cmd.type })
+      case 'back': return this.d.relay({ type: 'back' })
       case 'camera': return this.d.setCameraLayout(cmd.target, cmd.layout)
       case 'cameraSource': return this.d.setCameraSource?.(cmd.id)
       case 'cameraPreset': {

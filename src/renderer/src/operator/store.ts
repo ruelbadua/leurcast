@@ -85,6 +85,14 @@ interface OperatorState {
   returnTo: ReturnPoint | null
   /** Something outside that flow (a Bible verse, a song from the library, a quick slide…) is on screen now. */
   detour: boolean
+  /**
+   * Round 158: a countdown or a video/audio item that was sent live. It starts on screen without changing the live slide, so Next and
+   * Previous (and the technician desk) go on from it, not from the slide before it. liveId: the live slide when it was sent; once
+   * another slide goes live, the cue no longer counts.
+   */
+  cue: { slide: Slide; liveId: string | null } | null
+  /** Round 158: where Next and Previous go on from: the countdown or media item just sent, else the live slide. */
+  navSlide: () => Slide | null
   clearReturn: () => void
   setExtraSlides: (slides: Slide[]) => void
   selectedItemId: number | null
@@ -214,7 +222,8 @@ interface OperatorState {
   /** Opens the audience screen when it is closed (used by anything that puts something on screen). */
   ensureAudience: () => void // put a given slide live (used by the phone remote)
   setAudienceFullscreen: (on: boolean) => Promise<void>
-  step: (dir: 1 | -1) => void
+  /** move (round 158, the technician desk): go on in LeurCast even when a slide-show web page is live, instead of turning its slides. */
+  step: (dir: 1 | -1, opts?: { move?: boolean }) => void
   /** Round 129: puts a slide of the live presentation on air from any page (auto-advance); the page's own list when it holds the slide. */
   goLiveInLiveList: (slide: Slide) => void
   jump: (where: 'first' | 'last') => void
@@ -374,7 +383,12 @@ export const useOperator = create<OperatorState>((set, get) => {
     if (slide.music) void slideMusic(slide.music)
     if (slide.countdown) {
       // A countdown item: the countdown screen gets this timing, starts and shows. The slide underneath does not change.
+      // Round 158: from a video item straight to a countdown item (Next or Previous): the video item's video comes off, as a slide
+      // would take it off, so its sound does not carry on under the countdown.
+      const before = get().cue
+      if (before?.slide.action && before.liveId === (get().live.current?.id ?? null)) window.api.media.command({ type: 'stop' }).catch(() => undefined)
       void startCountdownCue(slide.countdown)
+      set({ cue: { slide, liveId: get().live.current?.id ?? null } })
       markActive(slide.id)
       runCue(slide)
       slideLiveHook?.(slide)
@@ -391,12 +405,14 @@ export const useOperator = create<OperatorState>((set, get) => {
       // autoplay setting now only covers picking a file in the Media library.
       window.api.media.command({ type: 'load', asset: slide.action.asset, autoplay: true })
         .catch((e: Error) => set({ notice: `Could not start the media: ${e.message}` }))
+      set({ cue: { slide, liveId: get().live.current?.id ?? null } })
       markActive(slide.id)
       runCue(slide)
       slideLiveHook?.(slide)
       return
     }
     const out = withCredit(slide)
+    if (get().cue) set({ cue: null })
     send(cut ? { type: 'goLive', slide: out, cut: true } : { type: 'goLive', slide: out })
     markActive(slide.id)
     runCue(slide)
@@ -516,6 +532,11 @@ export const useOperator = create<OperatorState>((set, get) => {
     playlist: null,
     returnTo: null,
     detour: false,
+    cue: null,
+    navSlide: () => {
+      const c = get().cue, cur = get().live.current
+      return c && (cur?.id ?? null) === c.liveId ? c.slide : cur
+    },
     clearReturn: () => set({ returnTo: null, detour: false }),
     extraSlides: [],
     liveList: [],
@@ -1099,12 +1120,14 @@ export const useOperator = create<OperatorState>((set, get) => {
       try { set({ audience: await window.api.audience.setFullscreen(on) }) }
       catch (e) { set({ notice: (e as Error).message }) }
     },
-    step: (dir) => {
+    step: (dir, opts) => {
       const live0 = get().live
-      const cur0 = live0.current
+      // Round 158: a countdown or video item just sent counts as where the service is (it does not change the live slide).
+      const cur0 = get().navSlide()
       // Round 129: a slide-show web page on air (Canva, Google Slides, PowerPoint for the web…): Next / Previous turn its own slides,
       // on every screen and the stream, from the keyboard, a clicker, the phone or the Control API. Leave it with Next item or a slide.
-      if (cur0 && !live0.black && webPresentationOf(cur0)) {
+      // Round 158: the technician desk moves on (opts.move); it turns the page's slides with its own Web page buttons.
+      if (cur0 && cur0 === live0.current && !live0.black && !opts?.move && webPresentationOf(cur0)) {
         window.api.web.control({ type: 'key', key: dir === 1 ? 'ArrowRight' : 'ArrowLeft' })
           .then((r) => { if (!r.ok && r.message) flash(r.message) })
           .catch(() => undefined)

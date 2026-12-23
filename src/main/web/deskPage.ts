@@ -1,7 +1,8 @@
 import { BRAND_ICON_URI } from '@shared/brand'
 import { CAMERA_LAYOUTS } from '../../shared/camera'
 import { STREAM_TRANSITIONS, STREAM_TRANSITION_MAX_MS, STREAM_TRANSITION_MIN_MS } from '../../shared/streamTransition'
-import { ICONS, scriptJson, svg } from './pages'
+import { FULLSCREEN_JS, ICONS, THUMB_CSS, scriptJson, svg, thumbJs } from './pages'
+import { MOTION_CSS } from '../../shared/motionLoops'
 
 /**
  * Round 154: the technician desk, a page for a laptop or desktop on the same network (see shared/desk.ts). It uses the phone
@@ -17,6 +18,8 @@ import { ICONS, scriptJson, svg } from './pages'
 /** The phone remote's icons, and a few more a desk needs (same 24 × 24 line style). */
 export const DESK_ICONS: Record<string, string> = {
   ...ICONS,
+  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), // round 158: Back to …
+  expand: svg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>'), // round 158: full screen
   logout: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'),
   refresh: svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
   home: svg('<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
@@ -41,7 +44,7 @@ export const DESK_ICONS: Record<string, string> = {
  * grey is the rest. A filled button (primary, danger, confirm) draws its icon in its own text colour, for contrast.
  */
 export const ICON_TONES: Record<string, 'blue' | 'red' | 'green' | 'amber' | 'violet' | 'cyan' | 'grey'> = {
-  left: 'blue', right: 'blue', up: 'blue', down: 'blue', skipBack: 'blue', skipFwd: 'blue', flow: 'blue', slides: 'blue', layout: 'blue', home: 'blue', grid: 'blue', pointer: 'blue', globe: 'blue',
+  left: 'blue', right: 'blue', up: 'blue', down: 'blue', skipBack: 'blue', skipFwd: 'blue', flow: 'blue', slides: 'blue', layout: 'blue', home: 'blue', grid: 'blue', pointer: 'blue', globe: 'blue', undo: 'amber', expand: 'blue',
   stream: 'red', record: 'red', blank: 'red', clear: 'red', stop: 'red', logout: 'red', scissors: 'red',
   play: 'green', send: 'green', check: 'green', login: 'green', refresh: 'green', plus: 'green', sound: 'green', showText: 'green',
   actions: 'amber', timer: 'amber', clock: 'amber', megaphone: 'amber', message: 'amber', bible: 'amber', zoomIn: 'amber', zoomOut: 'amber', notes: 'amber', sun: 'amber',
@@ -52,6 +55,17 @@ export const ICON_TONES: Record<string, 'blue' | 'red' | 'green' | 'amber' | 'vi
 /** The desk's icons, each with its colour class (the same shapes as DESK_ICONS). */
 export const TONED_ICONS: Record<string, string> = Object.fromEntries(Object.entries(DESK_ICONS).map(([k, v]) => [k, v.replace('class="ico"', `class="ico t-${ICON_TONES[k] ?? 'grey'}"`)]))
 const I = TONED_ICONS
+
+const EXTRA_CSS = `
+/* Round 158: Back to …, the web page box, full screen, Bible Prev on small screens */
+button.backb{border:2px solid var(--warn);background:rgba(245,158,11,.14);color:var(--warn);font-weight:700;width:100%;justify-content:center}
+button.backb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.webbox .row button{flex:1 1 auto}
+#fullhint{white-space:nowrap;position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:80;background:rgba(0,0,0,.78);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;pointer-events:none;transition:opacity .4s}
+#fullhint.gone{opacity:0}
+html[data-device=phone] #fsBtn span{display:none}
+.sm{display:none}html[data-device=phone] #bprev .lg{display:none}html[data-device=phone] #bprev .sm{display:inline}
+`
 
 const CSS = `
 :root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--raised:#1d2530;--line:#2a3441;--ink:#e6edf3;--muted:#8b98a7;--accent:#4f9cf9;--live:#ef4444;--ok:#22c55e;--warn:#f59e0b;--onaccent:#06101e;--pick:#2563eb;
@@ -124,7 +138,10 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 [data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
 [data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .mon .cap{position:absolute;left:8px;bottom:8px;font-size:11px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:6px;color:#ddd}
-.seek{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+.seek{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);flex-wrap:nowrap}
+/* Round 158: the time and the length stay on one line beside the bar, whatever the width */
+.seek>span{flex:none;white-space:nowrap;min-width:3.4em;text-align:center}.seek>input{flex:1 1 auto;min-width:40px;width:auto}
+html[data-device=phone] .seek{gap:6px;font-size:11px}html[data-device=phone] .seek>span{min-width:3em}
 .now{font-size:15px;white-space:pre-wrap;max-height:150px;overflow:auto}.nxt{font-size:13px;color:var(--muted);white-space:pre-wrap;max-height:90px;overflow:auto}
 .lab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px}
 .big-now{font-size:28px;line-height:1.3;white-space:pre-wrap}.big-next{font-size:19px;color:var(--muted);white-space:pre-wrap}
@@ -137,7 +154,9 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .sl{flex-direction:column;align-items:stretch;padding:0;overflow:hidden;gap:0;text-align:left}
 .sl .th{position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:8px;font-size:12px;text-align:center;white-space:pre-wrap;overflow:hidden}
-.sl .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sl .th>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sl .th .play{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.sl .th .play .ico{width:30px;height:30px;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.sl .th .tx{position:relative}
 .sl .meta{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12px;color:var(--muted)}.sl .meta .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sl.cur{border-color:var(--live);box-shadow:0 0 0 1px var(--live)}
 .shead{display:flex;align-items:center;gap:10px}.shead>div{flex:1;min-width:0;display:flex;flex-direction:column}.shead>div span{font-size:12px;color:var(--muted)}
@@ -243,7 +262,7 @@ export function deskPage(nonce: string, churchName: string): string {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LC Desk"><meta name="theme-color" content="#0b1220"><link rel="manifest" href="/desk.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">
 <title>Technician desk · ${name}</title><link rel="icon" type="image/svg+xml" href="${BRAND_ICON_URI}">
-<style nonce="${nonce}">${CSS}</style></head><body>
+<style nonce="${nonce}">${CSS}${EXTRA_CSS}${THUMB_CSS}${MOTION_CSS}</style></head><body>
 <div id="login">
   <img src="${BRAND_ICON_URI}" width="52" height="52" alt="LeurCast">
   <h1>Technician desk</h1>
@@ -266,6 +285,7 @@ export function deskPage(nonce: string, churchName: string): string {
   <span id="load" class="pill opt" title="The main computer’s processor and memory"><i></i><span>Main PC</span></span>
   <span id="conn" class="pill"><i></i><span>Connecting…</span></span>
   </div>
+  <button id="fsBtn" class="hidden" title="Fill the screen (or double-tap an empty part of the page)" aria-label="Full screen">${I.expand}<span>Full screen</span></button>
   <button id="theme" title="Light or dark" aria-label="Light or dark">${I.moon}<span>Theme</span></button>
   <button id="out" title="Sign out of the technician desk" aria-label="Sign out">${I.logout}<span>Sign out</span></button>
   </div>
@@ -277,6 +297,10 @@ export function deskPage(nonce: string, churchName: string): string {
 <section id="s-actions" data-sec="actions" aria-labelledby="h-actions"><h2 id="h-actions">${I.actions}Actions</h2>
   <div id="act-lock" class="lock hidden">Your access does not include changing slides. You can still see what is on the screen.</div>
   <div class="g2"><button id="prev" class="huge">${I.left}<span>Previous</span></button><button id="next" class="huge primary">${I.right}<span>Next</span></button></div>
+  <button id="back" class="big backb hidden" type="button">${I.undo}<span id="backL">Back</span></button>
+  <div class="box webbox hidden" id="webBox"><div class="hd">${I.globe}<span id="webName">Web page on the screen</span></div>
+    <div class="row"><button id="wPrev">${I.left}<span>Page back</span></button><button id="wNext"><span>Page on</span>${I.right}</button><button id="wPlay" class="icon" aria-label="Play the video on the page" title="Play the video on the page">${I.play}</button><button id="wPause" class="icon" aria-label="Pause the video on the page" title="Pause the video on the page">${I.pause}</button><button id="wMute" class="icon" aria-label="Sound of the page" title="Sound of the page">${I.sound}</button><button id="wReload" class="icon" aria-label="Reload the page" title="Reload the page">${I.reset}</button></div>
+    <div class="note">Next and Previous go on to the next slide in LeurCast. These buttons act on the web page on the audience screen: its own slides (Canva, Google Slides…), its video and its sound.</div></div>
   <div class="g2"><button id="itemPrev">${I.skipBack}<span id="itemPrevL">Previous item</span></button><button id="itemNext">${I.skipFwd}<span id="itemNextL">Next item</span></button></div>
   <div class="box"><div class="hd">${I.screen}Output</div><div id="out-lock" class="lock hidden">Your access does not include blanking or clearing the screen.</div>
     <div class="g3"><button id="blackBtn">${I.blank}<span>Blank output</span></button><button id="textBtn">${I.hideText}<span>Hide lyrics</span></button><button id="clearBtn">${I.clear}<span>Clear all</span></button></div></div>
@@ -317,8 +341,8 @@ export function deskPage(nonce: string, churchName: string): string {
   <div class="g3"><select id="bbook" aria-label="Book"></select><select id="bch" aria-label="Chapter"></select><select id="bvs" aria-label="Verse"></select></div>
   <div id="bnow" class="note hidden"></div>
   <div id="bres" class="verses"></div>
-  <div class="row end"><button id="bprev">${I.eye}<span>Preview</span></button><button id="bsend" class="primary">${I.send}<span>Send to output</span></button></div>
-  <div class="note">Click a verse to pick it; a click next to the picked verses adds to them. Picked verses are blue; verses on the output are red.</div>
+  <div class="row end"><button id="bprev" title="Show the passage here first">${I.eye}<span class="lg">Preview</span><span class="sm">Prev</span></button><button id="bsend" class="primary">${I.send}<span>Send to output</span></button></div>
+  <div class="note">Click a verse to pick it; a click next to the picked verses adds to them. Double-click (double-tap) a verse to send it to the output at once. Picked verses are blue; verses on the output are red.</div>
 </section>
 <section id="s-chat" data-sec="chat" aria-labelledby="h-chat"><h2 id="h-chat">${I.chat}Chat with the operator</h2>
   <div id="chatlog" class="chatlog"></div>
@@ -400,6 +424,8 @@ export function deskPage(nonce: string, churchName: string): string {
     <div id="rnow" class="now"></div>
     <div class="lab">Next</div><div id="rnext" class="nxt"></div>
     <div class="g2"><button id="rprev" class="big">${I.left}<span>Previous</span></button><button id="rnextBtn" class="big primary"><span>Next</span>${I.right}</button></div>
+    <button id="rback" class="big backb hidden" type="button">${I.undo}<span id="rbackL">Back</span></button>
+    <div class="g2 hidden" id="rweb"><button id="rwPrev" title="The web page's previous slide">${I.left}<span>Page back</span></button><button id="rwNext" title="The web page's next slide"><span>Page on</span>${I.right}</button></div>
     <div class="g2"><button id="rblack">${I.blank}<span>Blank</span></button><button id="rtext">${I.hideText}<span>Hide lyrics</span></button></div>
   </div>
 </aside>
@@ -412,6 +438,7 @@ export function deskPage(nonce: string, churchName: string): string {
 (function(){
 var LAYOUTS=${layouts}, EFFECTS=${effects}, TMIN=${STREAM_TRANSITION_MIN_MS}, TMAX=${STREAM_TRANSITION_MAX_MS}, IC=${scriptJson(TONED_ICONS)};
 var KEY='leurcast.desk';
+${thumbJs('token')}
 var $=function(id){return document.getElementById(id)};
 var store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){store={}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
@@ -459,6 +486,16 @@ function deviceOf(){var w=window.innerWidth,h=window.innerHeight,coarse=window.m
 var device='';
 function applyDevice(){var d=deviceOf(),o=window.innerWidth>window.innerHeight?'land':'port';var r=document.documentElement;r.dataset.orient=o;if(d!==device){device=d;r.dataset.device=d;arrangeNav()}}
 window.addEventListener('resize',applyDevice);window.addEventListener('orientationchange',function(){setTimeout(applyDevice,150)});
+// ----- Round 158: on a phone or tablet, double-tap an empty part of the page to fill the screen, and again to leave (the phone
+// remote's own code). Buttons, fields, the slides and the verses keep their own taps; the Full screen button does the same.
+var FS_TAP='button,a,input,select,textarea,label,summary,[role=button],iframe,[data-hold],.verse,.sl';
+function fsSay(t){toast(t)}
+function fsAllowed(){return device!=='desktop'||!!(window.matchMedia&&window.matchMedia('(any-pointer: coarse)').matches)}
+${FULLSCREEN_JS}
+$('fsBtn').addEventListener('click',toggleFull);
+function fsLabel(){$('fsBtn').classList.toggle('hidden',!fsAllowed());setLabel($('fsBtn'),isFull()?'Leave full screen':'Full screen','expand')}
+['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,fsLabel)});
+window.addEventListener('resize',fsLabel);
 // Light or dark: the computer's own setting until the person picks one here.
 function themeNow(){if(store.theme==='light'||store.theme==='dark')return store.theme;return window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}
 function applyTheme(){var t=themeNow();document.documentElement.dataset.theme=t;var b=$('theme');var old=b.querySelector('svg');var n=ic(t==='light'?'moon':'sun');if(old)b.replaceChild(n,old);b.title=t==='light'?'Dark theme':'Light theme'}
@@ -476,7 +513,7 @@ function closeSheet(){$('sheet').classList.remove('open')}
 $('more').addEventListener('click',function(){arrangeNav();$('sheet').classList.add('open')});
 $('sheet').addEventListener('click',function(e){if(e.target===this)closeSheet()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
-$('miniprev').addEventListener('click',function(){cmd({type:'previous'})});$('mininext').addEventListener('click',function(){cmd({type:'next'})});
+$('miniprev').addEventListener('click',prev);$('mininext').addEventListener('click',next);
 $('minit').addEventListener('click',function(){setTab('actions')});
 
 // ----- Sections: one shown at a time, remembered on this computer
@@ -550,7 +587,18 @@ function loadOutline(){if(!st||st.outlineRev===outRev||!can('slides'))return;out
 if(token){api('/api/state').then(function(r){if(r.status===200){show(true);apply(r.body);setTab(tab);connect();loadLib()}else{token='';store.token='';save()}},function(){$('err').textContent='The main computer did not answer.'})}
 
 // ----- Actions and the live rail
-function next(){cmd({type:'next'})}function prev(){cmd({type:'previous'})}
+// Round 158: move: Next and Previous always go on to the next or previous slide in LeurCast, whatever it shows (a slide-show web
+// page, a video, a countdown); the Web page buttons turn a web page's own slides.
+function next(){cmd({type:'next',move:true})}function prev(){cmd({type:'previous',move:true})}
+// Round 158: Back to the service after a detour, as the operator's own "Back to …" button.
+function back(){cmd({type:'back'}).then(function(ok){if(ok)toast('Back to '+(st&&st.back||'the service'),true)})}
+$('back').addEventListener('click',back);$('rback').addEventListener('click',back);
+// Round 158: the web page on the audience screen, with the phone remote's web controls (the same /api/web the phone uses).
+function webSend(c){return api('/api/web',{method:'POST',body:c}).then(function(r){if(r.status===401){signOut('Signed out. Sign in again.');return}if(r.status!==200||(r.body&&r.body.ok===false))toast((r.body&&(r.body.message||r.body.error))||'That did not reach the page.')},function(){toast('The main computer did not answer.')})}
+$('wPrev').addEventListener('click',function(){webSend({type:'key',key:'ArrowLeft'})});$('wNext').addEventListener('click',function(){webSend({type:'key',key:'ArrowRight'})});
+$('rwPrev').addEventListener('click',function(){webSend({type:'key',key:'ArrowLeft'})});$('rwNext').addEventListener('click',function(){webSend({type:'key',key:'ArrowRight'})});
+$('wPlay').addEventListener('click',function(){webSend({type:'media',action:'play'})});$('wPause').addEventListener('click',function(){webSend({type:'media',action:'pause'})});
+$('wMute').addEventListener('click',function(){webSend({type:'mute',muted:!(st&&st.web&&st.web.muted)})});$('wReload').addEventListener('click',function(){webSend({type:'reload'})});
 $('prev').addEventListener('click',prev);$('next').addEventListener('click',next);$('rprev').addEventListener('click',prev);$('rnextBtn').addEventListener('click',next);
 $('itemPrev').addEventListener('click',function(){cmd({type:'item',op:'previous'})});$('itemNext').addEventListener('click',function(){cmd({type:'item',op:'next'})});
 function black(){cmd({type:'black',state:'toggle'})}
@@ -595,14 +643,24 @@ function drawSlides(gs,gi,active){
   ids.forEach(function(id,i){
     var sl=byId[id]||{};var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.type='button';b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':''));
     var th=mk('div','th',undefined,b);
-    if(sl.look&&sl.look.poster){var im=mk('img',undefined,undefined,th);im.alt='';im.loading='lazy';im.src='/media/'+sl.look.poster+'?t='+encodeURIComponent(token)+'&thumb=1'}
-    else th.textContent=sl.text||'(no words)';
+    // Round 158: drawn like the screen (backgrounds, pictures, motion loops, designed objects, countdowns), with the phone remote's code.
+    var look=sl.look;
+    if(look&&look.poster){var im=mk('img',undefined,undefined,th);im.alt='';im.loading='lazy';im.src='/media/'+look.poster+'?t='+encodeURIComponent(token)+'&thumb=1';mk('div','play',undefined,th).appendChild(ic('play'))}
+    else if(look){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
+    else mk('div','tx',sl.text||'',th);
     var m=mk('div','meta',undefined,b);mk('b',undefined,String(i+1),m);mk('span','lb',sl.label||'Slide',m);if(id===active)mk('span','tag','LIVE',m);
     b.addEventListener('click',function(){if(toStream)cmd({type:'streamSend',slideId:id}).then(function(ok){if(ok)toast('Sent to the stream: slide '+(i+1),true)});else cmd({type:'goto',slideId:id})});
     if(id===active)activeEl=b;
   });
+  requestAnimationFrame(fitThumbs);
   if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'nearest'});lastActive=active;
 }
+var thumbW=0;
+function fitThumbs(){
+  var first=document.querySelector('#slides .th');if(!first)return;var w=first.clientWidth;if(!w)return;thumbW=w;
+  var sc='scale('+(w/THUMB_W)+')',all=document.querySelectorAll('#slides .tc');for(var i=0;i<all.length;i++)all[i].style.transform=sc;
+}
+window.addEventListener('resize',function(){if(tab==='slides')requestAnimationFrame(fitThumbs)});
 function setSendTo(on){toStream=on;$('toScreen').classList.toggle('on',!on);$('toStream').classList.toggle('on',on);slideSig='';render()}
 $('toScreen').addEventListener('click',function(){setSendTo(false)});$('toStream').addEventListener('click',function(){setSendTo(true)});
 
@@ -636,13 +694,20 @@ function preview(){
     bref=bPick?refOf(bPick):(got.book+' '+got.ch);$('bq').value=bref;drawPassage(true);
   },function(){toast('The main computer did not answer.')});
 }
+var vTap={n:0,t:0,pre:null};
 function drawPassage(scroll){
   var r=$('bres');r.textContent='';if(!bShown)return;mk('div','lab',bShown.book+' '+bShown.ch+' · '+bShown.v,r);var first=null;
   bShown.verses.forEach(function(x){
     var picked=bPick&&x.verse>=bPick.from&&x.verse<=bPick.to,live=isLiveVerse(x.verse);
     var b=mk('button','verse'+(picked?' pick':'')+(live?' live':''),undefined,r);b.type='button';
     mk('sup',undefined,String(x.verse),b);mk('span',undefined,x.text,b);if(picked)mk('span','tag pv','PREVIEW',b);if(live)mk('span','tag','LIVE',b);
-    b.addEventListener('click',function(){if(bPick&&(x.verse===bPick.to+1||x.verse===bPick.from-1))bPick={from:Math.min(bPick.from,x.verse),to:Math.max(bPick.to,x.verse)};else bPick={from:x.verse,to:x.verse};bref=refOf(bPick);$('bq').value=bref;drawPassage(false)});
+    b.addEventListener('click',function(){
+      // Round 158: a second click on the same verse soon after (a double-click or double-tap) sends it to the output at once:
+      // the verses that were picked when it is one of them, else that verse alone.
+      var now=Date.now();
+      if(vTap.n===x.verse&&now-vTap.t<450){var pre=vTap.pre;vTap={n:0,t:0,pre:null};bPick=pre&&x.verse>=pre.from&&x.verse<=pre.to?pre:{from:x.verse,to:x.verse};bref=refOf(bPick);$('bq').value=bref;drawPassage(false);sendBible();return}
+      vTap={n:x.verse,t:now,pre:bPick?{from:bPick.from,to:bPick.to}:null};
+      if(bPick&&(x.verse===bPick.to+1||x.verse===bPick.from-1))bPick={from:Math.min(bPick.from,x.verse),to:Math.max(bPick.to,x.verse)};else bPick={from:x.verse,to:x.verse};bref=refOf(bPick);$('bq').value=bref;drawPassage(false)});
     if(!first&&(picked||live))first=b;
   });
   if(scroll&&first)first.scrollIntoView({block:'nearest'});
@@ -651,7 +716,8 @@ function searchWords(q,why){
   api('/api/bible/search?v='+encodeURIComponent(ver())+'&q='+encodeURIComponent(q)).then(function(x){var j=x.body||{};var r=$('bres');r.textContent='';bShown=null;
     if(!j.hits||!j.hits.length){empty(r,why||'Nothing found.');return}
     mk('div','lab',j.hits.length+' verses found',r);
-    j.hits.forEach(function(h){var b=mk('button','verse',undefined,r);b.type='button';mk('b',undefined,h.reference,b);mk('span',undefined,h.text,b);b.addEventListener('click',function(){$('bq').value=h.reference;preview()})});
+    j.hits.forEach(function(h){var b=mk('button','verse',undefined,r);b.type='button';mk('b',undefined,h.reference,b);mk('span',undefined,h.text,b);
+      b.addEventListener('click',function(){var now=Date.now();if(vTap.n===h.reference&&now-vTap.t<450){vTap={n:0,t:0,pre:null};$('bq').value=h.reference;sendBible();return}vTap={n:h.reference,t:now,pre:null};$('bq').value=h.reference;preview()})});
   },function(){});
 }
 function sendBible(){
@@ -765,6 +831,11 @@ function render(){
   ['rblack','blackBtn','rtext','textBtn','clearBtn'].forEach(function(id){$(id).disabled=!scrOk});
   [$('rblack'),$('blackBtn')].forEach(function(b){b.classList.toggle('danger',L.black);setLabel(b,L.black?(b.id==='rblack'?'Show':'Show output'):(b.id==='rblack'?'Blank':'Blank output'),L.black?'screen':'blank')});
   [$('rtext'),$('textBtn')].forEach(function(b){b.classList.toggle('on',L.textCleared);setLabel(b,L.textCleared?'Show lyrics':'Hide lyrics',L.textCleared?'showText':'hideText')});
+  // Round 158: Back to … (only while the operator's own button shows), and the web page's own controls while one is live.
+  var bk=sOk&&st.back?st.back:'';['back','rback'].forEach(function(id){$(id).classList.toggle('hidden',!bk)});
+  if(bk){$('backL').textContent='Back to '+bk;$('rbackL').textContent='Back to '+bk;$('back').title=$('rback').title='Put the service back on screen where it was, and carry on from there'}
+  var wb=sOk&&st.web?st.web:null;$('webBox').classList.toggle('hidden',!wb);$('rweb').classList.toggle('hidden',!wb);
+  if(wb){$('webName').textContent='Web page on the screen: '+wb.label;$('wMute').classList.toggle('on',!!wb.muted);$('wMute').title=wb.muted?'Turn the page sound on':'Turn the page sound off'}
   // Actions
   if(tab==='actions'){
     $('act-lock').classList.toggle('hidden',sOk);$('out-lock').classList.toggle('hidden',scrOk);
@@ -883,7 +954,7 @@ function label(id){for(var i=0;i<LAYOUTS.length;i++)if(LAYOUTS[i].id===id)return
 var skew=0;setInterval(function(){if(!st)return;if(st.service&&st.service.serverNow)skew=st.service.serverNow-Date.now();var dd=new Date(Date.now()+skew);$('sclock').lastChild.textContent=dd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})},1000);
 // Positions move between updates (the main computer sends a change, not every second).
 setInterval(function(){if(!st)return;var t=0;if(st.audio.status==='playing'){st.audio.positionMs+=500;t=1}if(st.video&&st.video.playing){st.video.positionMs+=500;t=1}if(t)render()},500);
-applyTheme();applyDevice();setTab(tab);
+applyTheme();applyDevice();fsLabel();setTab(tab);
 })();
 </script></body></html>`
 }

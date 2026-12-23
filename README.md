@@ -705,6 +705,42 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 158: technician desk navigation, Back to, real slide previews, Bible double-tap, one-line times, double-tap full screen, microphone feasibility
+
+Asked: "LeurCast – Technician Desk Improvements, Navigation & Bug Fixes" (nine items). Everything was checked in the real app: a service with songs, a presentation with a motion loop slide, a YouTube slide, a Canva slide, a Vimeo slide and a text slide, a countdown item and a video item, with a desk signed in from a browser (desktop 1280 × 860, iPhone 13, iPad portrait and landscape).
+
+**1. Next / Previous on the desk got stuck on web slides, countdowns and videos (fixed).**
+
+- Cause 1: since Round 129, Next and Previous on a live slide-show web page (Canva, Google Slides, …) turn the page's own slides, and never leave it. From the desk that read as "stuck on the Canva slide". The desk now sends Next / Previous with `move`: they always go to the next or previous LeurCast slide, whatever it shows. The operator's own keys, clickers and the phone remote keep the Round 129 page turning.
+- Cause 2: countdown and video items start the countdown or the video without changing the slide on screen, so the next Next went on from the slide before them. The countdown or video item is now where Next and Previous carry on from, and the desk shows it as live.
+- A countdown reached from a video item takes the video off (its sound no longer plays under the countdown).
+- In the real app: 12 × Next went song → song → motion loop → YouTube → Canva → Vimeo → text → countdown → video → last song; 12 × Previous came back the same way.
+- While a web page is live the desk shows a **Web page** box (Page back, Page on, play, pause, sound, reload — the phone remote's `/api/web` controls) and Page back / Page on under the live picture.
+
+**2. Back to … on the desk.** The same as the operator's own "Back to …" button: shown on the desk only while the operator's button shows (after a detour: a Bible passage, an announcement or a slide outside the service), with the same title. It puts the service back where it was. Tested: a Bible verse sent from the desk → "Back to Mixed content" → the motion loop slide live again.
+
+**3. Slide previews on the desk.** The desk draws its slide cards with the phone remote's own thumbnail code (one copy, moved into a shared module): backgrounds, pictures, motion loops (still, moving on the live card only), designed objects and text. Videos show their poster with a play mark, YouTube slides their own picture (from i.ytimg.com, pictures only), other web pages a card with the site name, countdown items their caption and length on their own background. No extra video decoding; nothing is drawn by the main PC.
+
+**4. Bible on the desk.** Double-click (double-tap) a verse or a search hit to send it to the output; one click still picks. "Preview" reads "Prev" on phones.
+
+**5. Audio and video times** stay on one line beside the position bar on every screen size.
+
+**6. Double-tap full screen on phones and tablets**, the phone remote's own code: double-tap an empty part of the page to fill the screen, again to leave; a Full screen button in the header does the same (icon only on phones). Buttons, fields, slides and verses keep their own taps, so a Bible double-tap never toggles full screen. Where a browser has no full screen (iPhone Safari) the page says how to add it to the Home Screen instead.
+
+**7. Review of the desk (fixed):** the play mark on video cards, the header on phones, and a bug found on the way: a lost backslash in the new shared YouTube code broke the phone remote's and the desk's scripts — now a test compiles every script of both pages.
+
+**8. Microphone assignment — feasibility (not built, as asked).**
+
+- How it works now: the built-in stream's microphone is a Windows sound device chosen in Streaming settings on the main PC (`audioDevice`); the main PC lists its devices itself with ffmpeg (`-list_devices`, DirectShow) and ffmpeg captures it. Camera sound uses the camera's own microphone in the operator window. The phone remote and the desk have no microphone controls.
+- Feasible on the **main / operator PC** (where LeurCast streams): the desk asks the main PC for its list of sound devices (names only), the technician picks one, the main PC checks the name is in its own list and saves it. A browser cannot see or open the main PC's microphones itself, so all choosing happens on the main PC. ffmpeg opens the device when it starts, so a change mid-stream needs the encoder restart LeurCast already does for a microphone level change (a gap of about one to two seconds on the stream); before the stream starts it is free. Mic level and mute can be offered first (they already exist in the stream sound mixer).
+- On a **separate streaming PC** running OBS: through the OBS connection LeurCast already has (OBS WebSocket can list and change an audio input's device). vMix: not known from the API (written from memory, not checked).
+- The technician's own phone or tablet microphone sent to the main PC would need a live audio link (WebRTC over HTTPS); much more work, not recommended now.
+- Recommended: Stream sound box on the desk (mic level, mute, device list) with the device change allowed off air, or on air after a "short gap" confirmation, under the Streaming permission.
+
+**Checks:** type check, 1961 unit tests (new `tests/round158.test.ts`; Round 155/156 page rules now allow the one YouTube picture host), build, end-to-end 8/8, the real-app runs above with screenshots, the Round 157 layout check.
+
+**Honest notes:** Canva, Vimeo and YouTube pages themselves cannot load in this test machine (blocked hosts), so their slides were tested as LeurCast slides, not the pages' own content; a Vimeo slide shows the site card (no Vimeo picture). Full screen was tested in Chromium with phone and tablet emulation, not on a real iPhone or Android phone.
+
 ## Round 157: layout check on the phone remote and stage display, Reconnecting banner, hold to confirm, desk Home Screen icon, lighter sync
 
 Asked: "Do all suggested next round (157)". Honest note first: the three streaming items suggested again (per-step scene transitions, the Equal layout with a background, the Streaming layout button next to Stage layout) were **already done in Rounds 150–152**; the suggestion came from an out-of-date task list. They were re-checked in the real app this round instead of being built twice (below).

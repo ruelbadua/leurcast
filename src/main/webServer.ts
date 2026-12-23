@@ -395,10 +395,11 @@ export class WebServer {
    * `frames`: 'https' lets the stage page show a web page that is on air (https only, in a sandboxed frame); 'self' lets the phone
    * remote show its own live screen (this server's output page). `framed`: this page may be shown inside this server's own pages.
    */
-  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' | 'https-self' = false, framed = false, extraScript = ''): void {
+  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' | 'https-self' = false, framed = false, extraScript = '', ytPictures = false): void {
     res.writeHead(200, this.baseHeaders({
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'https-self' ? ' frame-src https: \'self\';' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
+      // Round 158: ytPictures: the phone remote and the desk show a YouTube slide's own picture in its thumbnail (pictures only).
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:${ytPictures ? ' https://i.ytimg.com' : ''}; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'https-self' ? ' frame-src https: \'self\';' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
     }))
     res.end(body)
   }
@@ -591,13 +592,13 @@ export class WebServer {
     if (path === '/' && method !== 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
-      return this.html(res, nonce, remotePage(nonce, this.deps.churchName(), this.deps.remoteDesign?.()), 'self')
+      return this.html(res, nonce, remotePage(nonce, this.deps.churchName(), this.deps.remoteDesign?.()), 'self', false, '', true)
     }
     // ----- Technician desk (Round 154): another computer's browser, paired once with the operator's approval.
     if (path === '/desk' && method !== 'POST') {
       if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
-      return this.html(res, nonce, deskPage(nonce, this.deps.churchName()), 'self')
+      return this.html(res, nonce, deskPage(nonce, this.deps.churchName()), 'self', false, '', true)
     }
     if (path === '/api/desk/login' && method === 'POST') {
       if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')

@@ -171,7 +171,8 @@ describe('Round 155: technician desk sections and icons', () => {
   })
   it('obeys the page policy: no inline style attributes, no outside addresses, and no backslashes in the script', () => {
     expect(html).not.toMatch(/\sstyle="/)
-    expect(html).not.toMatch(/https?:\/\//)
+    // Round 158: the one outside address is the YouTube picture host of a YouTube slide's thumbnail (pictures only, in the CSP).
+    expect(html.split('https://i.ytimg.com/vi/').join('')).not.toMatch(/https?:\/\//)
     const page = src('src/main/web/deskPage.ts')
     const script = page.slice(page.indexOf('<script nonce'), page.indexOf('</script>'))
     expect(script).not.toContain('\\')
@@ -179,7 +180,7 @@ describe('Round 155: technician desk sections and icons', () => {
   it('each new section is shown only with its permission, and uses the phone remote’s commands', () => {
     const page = src('src/main/web/deskPage.ts')
     expect(page).toMatch(/function tabOk\(t\)\{if\(t==='flow'\|\|t==='slides'\|\|t==='bible'\)return can\('slides'\);if\(t==='chat'\)return can\('chat'\);return true\}/)
-    for (const c of ["cmd({type:'next'})", "cmd({type:'previous'})", "cmd({type:'goto',slideId:id})", "cmd({type:'streamSend',slideId:id})", "cmd({type:'scripture',version:ver(),reference:q})", "cmd({type:'macro',id:m.id})", "cmd({type:'stageLayout',id:l.id})", "cmd({type:'black',state:'toggle'})"]) expect(page).toContain(c)
+    for (const c of ["cmd({type:'next',move:true})", "cmd({type:'previous',move:true})", "cmd({type:'goto',slideId:id})", "cmd({type:'streamSend',slideId:id})", "cmd({type:'scripture',version:ver(),reference:q})", "cmd({type:'macro',id:m.id})", "cmd({type:'stageLayout',id:l.id})", "cmd({type:'black',state:'toggle'})"]) expect(page).toContain(c)
     expect(html).toContain('data-need="macros"')
     expect(html).toContain('data-need="overlays"')
     expect(html).toContain('data-need="announce"')

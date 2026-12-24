@@ -31,6 +31,8 @@ export class WindowManager {
   private audience: BrowserWindow | null = null
   /** Round 81: called when the audience page crashes, just before LeurCast reloads it. */
   onAudienceCrash: (() => void) | null = null
+  /** Round 162: called when the audience window closes (by hand, Alt+F4, Windows, or a display unplugged). */
+  onAudienceClosed: (() => void) | null = null
   private mode: AudienceStatus['mode'] = 'closed'
   private warning: string | null = null
   private label: string | null = null
@@ -280,6 +282,7 @@ export class WindowManager {
     })
     win.on('closed', () => {
       this.audience = null
+      this.onAudienceClosed?.() // Round 162: the video's time carries on without the window
       this.syncWakeLock()
       this.audienceDisplayId = null
       if (this.stage) this.placeStage()

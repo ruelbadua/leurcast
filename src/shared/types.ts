@@ -523,6 +523,8 @@ export interface MediaState {
   // stage display and the operator's monitors show a still picture instead of decoding more copies (until the file is stopped or changed).
   dropRate?: number
   heavy?: boolean
+  /** Round 162: no audience screen is showing it (closed, or reloading after a crash): LeurCast keeps its time running. */
+  detached?: boolean
 }
 export type MediaCommand =
   | { type: 'load'; asset: MediaRef; autoplay: boolean }

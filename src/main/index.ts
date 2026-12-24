@@ -185,6 +185,7 @@ app.whenReady().then(async () => {
   let roomVideo = (_s: MediaState): void => {} // Round 132: set once the stream controller exists
   const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s); roomVideo(s) })
   windows.onAudienceCrash = () => media.markCrash()
+  windows.onAudienceClosed = () => media.detach()
   let feed: StageFeed = EMPTY_FEED
   let network!: NetworkManager // created below; the pieces that need each other are connected through these closures
   // While rehearsing, the audience and stage screens get overlays with no messages or props.
@@ -745,6 +746,14 @@ app.whenReady().then(async () => {
     autoBackup, cleanup,
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
     previews: { want: (ids) => previews.want(...ids) },
+    backgroundJobs: () => {
+      const jobs: string[] = []
+      const st = streamController.get().state, rec = recorder.get().state
+      if (st !== 'idle' && st !== 'error') jobs.push('ffmpeg: the stream encoder (sends the stream)')
+      if (rec === 'recording' || rec === 'starting' || rec === 'stopping') jobs.push('ffmpeg: the recording')
+      if (previews.status().making != null) jobs.push('ffmpeg: making a small preview copy of a video (lowest priority, stops when something plays)')
+      return jobs
+    },
     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },

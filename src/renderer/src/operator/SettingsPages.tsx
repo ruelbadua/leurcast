@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FLOATING_STRIPS } from './FloatingTools'
 import { ArrowDown, ArrowUp, CheckCircle2, Cpu, Eye, EyeOff, Gauge, HardDrive, Lightbulb, MemoryStick, RotateCcw, TriangleAlert } from 'lucide-react'
 import { PROFILE_INFO, profileEffects, recommendations, suggestedProfile, type PerfProfile, type RecAction } from '@shared/performance'
+import { LEVEL_TEXT } from '@shared/perfGovernor'
 import { DEFAULT_UI, SCREEN_PARTS, type ScreenPart, type StripId } from '@shared/uiPrefs'
 import { usePerf } from './perfStore'
 import { SpeedCheckCard } from './SpeedCheck'
@@ -109,7 +110,7 @@ export function PerformancePage() {
         <Row label="Reduce window animations" hint="Sidebars, pop-ups and highlights change at once instead of gliding.">
           <Toggle on={perf.reduceMotion} label="Reduce window animations" onChange={(v) => setPerf({ reduceMotion: v })} />
         </Row>
-        <Row label="Adapt by itself (Auto)" hint="When the computer stays very busy for half a minute, previews switch to still pictures, and a message says so.">
+        <Row label="Adapt by itself (Auto)" hint="When the computer stays overloaded for 20 seconds (processor above 85%, memory nearly full, or the audience screen dropping a video's frames), the operator window gets one step lighter: first still previews, then no window animations. When it has stayed calm for 2 minutes it goes back one step. Each step is kept at least a minute, and nothing changes in the seconds after a slide or video goes live. The audience screens, the stream and recordings are never changed.">
           <Toggle on={perf.autoAdapt} label="Adapt by itself" onChange={(v) => setPerf({ autoAdapt: v })} />
         </Row>
         <Row label="Meter in the top bar" hint="A small processor and memory reading; click it to come here.">
@@ -122,8 +123,31 @@ export function PerformancePage() {
           </span>
         </Row>
       </Card>
+      {perf.profile === 'auto' && perf.autoAdapt && <GovernorCard />}
       <SystemInfoSection />
     </Page>
+  )
+}
+
+/** Round 162: what the automatic governor is doing now, and what it did last. */
+function GovernorCard() {
+  const use = usePerf((s) => s.use)
+  useEffect(() => use(), [use])
+  const gov = usePerf((s) => s.gov)
+  const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return (
+    <Card title="Automatic adjustment">
+      <div data-gov-status data-gov-level={gov.level} className="space-y-1 text-sm">
+        <p className="text-ink"><span className="font-semibold">Now: </span>{LEVEL_TEXT[gov.level]}</p>
+        <p className="text-xs text-muted">Latest reading: {gov.reason}.{gov.overSince ? ` Overloaded for ${Math.round((Date.now() - gov.overSince) / 1000)} s (lightens after 20 s).` : ''}{gov.calmSince && gov.level > 0 ? ` Calm for ${Math.round((Date.now() - gov.calmSince) / 1000)} s (goes back after 2 min).` : ''}</p>
+        {gov.history.length > 0 ? (
+          <ul data-gov-history className="mt-1 space-y-0.5 text-xs text-muted">
+            {[...gov.history].reverse().map((h, i) => <li key={i}>{time(h.at)} · {h.reason}</li>)}
+          </ul>
+        ) : <p className="text-xs text-muted">No changes so far.</p>}
+        <p className="text-xs text-muted">Only the operator window changes. The audience screens, the stage display, the stream and recordings always keep full quality.</p>
+      </div>
+    </Card>
   )
 }
 

@@ -705,6 +705,29 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 162: Screens that come back where they were, countdowns that draw faster, an automatic governor, a per-window breakdown
+
+Measured first (full report with every number: `docs/performance-round162.md`).
+
+- **Closing or crashing a screen no longer stops or restarts the video (root cause).** Playback was tied to the audience window. When it closed, LeurCast's clock for the video stopped, and the next audience window started the video again from the start (a paused video came back at 0:00).
+  - Now LeurCast keeps the video's time running by itself while no audience screen shows it. The stage display and the second screen keep following it.
+  - A reopened (or crashed and reloaded) audience screen carries on at the current time, playing or paused as it was. The slide, motion background, countdown and web page come back with it.
+  - Each screen recovers on its own: closing the stage display does not touch the audience screen, and the other way round.
+  - Tested in the real app, old build 5 of 10 checks, this build 12 of 12 (video, both screens closed and reopened, paused video, slide changed while closed, loop, countdown, web slide, crash, recording running).
+- **Drawn countdowns cost less to draw, with the same picture.**
+  - The blur on moving dots (snow, bokeh, the coloured lights) is now drawn into soft gradients ahead of time, worked out to match the blur exactly, so the screen no longer blurs them every frame. Still, blurred parts (trees, clouds, glows) are drawn once into a picture.
+  - Old and new timed side by side here (software drawing, 1920×1080): Christmas 6.2 → 14.4 frames a second, Classic 8.0 → 15.3, Aurora 8.0 → 28.6, Hex 10.1 → 20.4, Liquid 8.3 → 23.3, Sunrise 3.8 → 7.2. Every design was checked pixel by pixel (average difference under half a step of 255).
+  - Live countdowns: the digit that is changing is blurred on a small canvas of its own instead of the whole picture. Nebula 11 → 14.4 (Full) and 17.6 → 22.4 (Lighter); Aurora 11.6 → 16.3 and 19.1 → 26.8. Same pixels (at most 4 of 255 apart).
+  - Operator-changeable colours and the photo colour still work.
+- **Automatic performance governor (Settings › Performance, Auto).** When the computer stays overloaded for 20 seconds (processor above 85%, memory almost full, or the audience screen dropping a video's frames), the operator window gets one step lighter: still previews, then no window animations. After 2 minutes of calm it goes back one step.
+  - Each level is kept at least a minute, it never acts in the seconds after a slide or video goes live, and it gives back exactly what it changed (a setting you changed yourself is left alone).
+  - The audience screens, the stage display, the stream and recordings are never changed. A card shows what it is doing now and its last changes.
+- **System page: "What each window uses".** Processor and memory for each window (operator, audience, stage, second screen, stream picture, web pages, graphics, core), plus which ffmpeg jobs are running, so Task Manager's single "LeurCast" line can be split.
+- **Honest limits:**
+  - measured here without a graphics card or Windows; the church PC will show its own numbers;
+  - the sound of a video stops while the audience screen is closed (its time keeps running and it carries on when the screen comes back);
+  - the built-in SVG motion loops are not changed: their blurred parts are the moving ones, and pre-rendered video loops are still open.
+
 ## Round 161: Video plays decoded once at full size, hidden slides rest, the speed check names the cause
 
 Measured first, in the real app (full report with every number: `docs/performance-round161.md`).

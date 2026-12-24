@@ -62,7 +62,7 @@ describe('Round 66: photo colour and brightness', () => {
   it('designHasPhoto matches the templates that hold photos, and only their photos are turned', () => {
     for (const d of COUNTDOWN_DESIGNS.filter((x) => !x.live)) {
       const svg = readFileSync(`resources/countdowns/${d.id}.svg`, 'utf8')
-      expect(designHasPhoto(d), d.id).toBe(svg.includes('<image'))
+      expect(designHasPhoto(d), d.id).toBe(/<image\b(?![^>]*\sdata-flat)/.test(svg)) // Round 162: pre-drawn parts (data-flat) are not photos
     }
     const svg = readFileSync('resources/countdowns/p-aurora.svg', 'utf8')
     const n = (svg.match(/<image\b/g) ?? []).length

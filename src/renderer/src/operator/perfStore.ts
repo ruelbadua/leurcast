@@ -1,17 +1,22 @@
 import { create } from 'zustand'
 import type { Hardware, PerfSample } from '@shared/performance'
+import { initialGov, type GovState } from '@shared/perfGovernor'
 
 /**
  * Live measurements for the performance engine. Measuring runs only while something needs it (the Performance page, the meter in
  * the top bar, or Auto adapting), every two seconds, and keeps the last two minutes.
  */
-interface Perf { hardware: Hardware | null; samples: PerfSample[]; users: number; refreshHardware: () => Promise<void>; use: () => () => void }
+interface Perf { hardware: Hardware | null; samples: PerfSample[]; users: number; refreshHardware: () => Promise<void>; use: () => () => void
+  /** Round 162: the automatic governor's state (shown on Settings > Performance). */
+  gov: GovState; setGov: (g: GovState) => void }
 let timer: ReturnType<typeof setInterval> | null = null
 
 export const usePerf = create<Perf>((set, get) => ({
   hardware: null,
   samples: [],
   users: 0,
+  gov: initialGov(),
+  setGov: (g) => set({ gov: g }),
   refreshHardware: async () => { try { set({ hardware: await window.api.perf.hardware() }) } catch { /* not available (browser preview) */ } },
   use: () => {
     set((s) => ({ users: s.users + 1 }))

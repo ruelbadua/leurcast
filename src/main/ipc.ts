@@ -23,7 +23,7 @@ import { chooseFolder, listFolder } from './localFiles'
 import { installCatalogBible } from './bibleCatalog'
 import { builtinDir } from './builtinFiles'
 import { isMarkers } from '@shared/markers'
-import { gpuEnabled, hardware, sample, setGpuEnabled } from './perfMonitor'
+import { gpuEnabled, hardware, processBreakdown, sample, setGpuEnabled } from './perfMonitor'
 import { normalizeUiPrefs } from '@shared/uiPrefs'
 import { createLayeredDeck, createPictureDeck, importPptx, importSlidePictures, readDeckFile } from './pptxImport'
 import { buildLayerDeck, type LayerPlan } from '@shared/pptxLayers'
@@ -106,6 +106,7 @@ export function registerIpc(
     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
     previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
+    backgroundJobs?: () => string[] // Round 162: the separate ffmpeg programs running now, by what they do
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
     pexels: { service: PexelsService; key: SecretStore }
@@ -502,6 +503,7 @@ export function registerIpc(
   // Settings > Performance: the computer's hardware, live measurements, and the graphics card switch (used after a restart).
   ipcMain.handle('perf:hardware', () => hardware())
   ipcMain.handle('perf:sample', () => sample())
+  ipcMain.handle('perf:processes', () => processBreakdown(ctx.backgroundJobs?.() ?? []))
   // Round 154: the System information page.
   ipcMain.handle('perf:system', (_e, fresh: unknown) => systemInfo(fresh === true))
   ipcMain.handle('perf:gpu', () => gpuSample())

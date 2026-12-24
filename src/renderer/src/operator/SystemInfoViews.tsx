@@ -8,6 +8,7 @@ import { Card } from './settingsUi'
 import { useOperator } from './store'
 import { useControl } from './controlStore'
 import { confirmAsk } from './confirm'
+import { biggestNote, type ProcBreakdown } from '@shared/processBreakdown'
 
 /**
  * Round 154: Settings › Performance › System information: what this computer is, how it suits each part of the work, what is
@@ -51,6 +52,49 @@ function Meter({ label, pct, text }: { label: string; pct: number | null; text: 
       <div className="flex items-baseline justify-between gap-2 text-xs"><span className="font-semibold text-ink">{label}</span><span className="tabular-nums text-muted">{text}</span></div>
       <div className="h-1.5 overflow-hidden rounded-full bg-raised"><div className={`h-full rounded-full ${tone}`} style={{ width: `${pct === null ? 0 : Math.min(100, pct)}%` }} /></div>
     </div>
+  )
+}
+
+/**
+ * Round 162: what each LeurCast window and process uses now, so a Task Manager total ("LeurCast (16) 1.7 GB") can be split by window.
+ * Read every two seconds, only while this page is open.
+ */
+export function ProcessBreakdownCard() {
+  const [b, setB] = useState<ProcBreakdown | null>(null)
+  useEffect(() => {
+    let alive = true
+    const tick = () => void window.api.perf.processes().then((x) => { if (alive) setB(x) }).catch(() => undefined)
+    tick()
+    const t = setInterval(tick, 2000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+  const note = b ? biggestNote(b) : null
+  const max = b ? Math.max(1, ...b.rows.map((r) => r.memMB)) : 1
+  return (
+    <Card title="What each window uses">
+      <div className="flex flex-col gap-2" data-sys-processes>
+        {!b ? <p className="text-sm text-muted">Measuring…</p> : (
+          <>
+            <table className="w-full table-fixed text-sm">
+              <thead><tr className="text-left text-xs text-muted"><th className="w-[58%] pb-1 font-medium">Window or part</th><th className="pb-1 text-right font-medium">Processor</th><th className="pb-1 text-right font-medium">Memory</th></tr></thead>
+              <tbody>
+                {b.rows.map((r) => (
+                  <tr key={r.role} data-proc-role={r.role} className="border-t border-line/60">
+                    <td className="truncate py-1 pr-2 text-ink" title={r.label}>{r.label}</td>
+                    <td className="py-1 text-right tabular-nums text-ink">{b.note ? '…' : `${r.cpu.toFixed(1)}%`}</td>
+                    <td className="py-1 text-right tabular-nums text-ink"><span className="mr-2 inline-block h-1.5 w-12 overflow-hidden rounded bg-line align-middle"><span className="block h-full bg-preview" style={{ width: `${Math.round((100 * r.memMB) / max)}%` }} /></span>{r.memMB >= 1024 ? `${(r.memMB / 1024).toFixed(2)} GB` : `${r.memMB} MB`}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-line font-semibold"><td className="py-1 text-ink">LeurCast in all</td><td className="py-1 text-right tabular-nums text-ink">{b.note ? '…' : `${b.totalCpu.toFixed(1)}%`}</td><td className="py-1 text-right tabular-nums text-ink">{(b.totalMemMB / 1024).toFixed(2)} GB</td></tr>
+              </tbody>
+            </table>
+            {b.jobs.length > 0 && <p className="text-xs text-ink" data-sys-jobs>Also running (listed apart in Task Manager): {b.jobs.join('; ')}.</p>}
+            {note && <p className="text-xs text-ink" data-sys-biggest>{note}</p>}
+            <p className="text-[11px] text-muted">Processor is the share of the whole computer, as Task Manager shows it. Phones, tablets and the technician desk run on their own devices and use almost nothing here. Closed windows use nothing.</p>
+          </>
+        )}
+      </div>
+    </Card>
   )
 }
 
@@ -168,6 +212,8 @@ export function SystemInfoSection() {
           </ul>
         )}
       </Card>
+
+      <ProcessBreakdownCard />
 
       <Card title="System information">
         <div className="flex flex-col gap-3" data-sys-info>

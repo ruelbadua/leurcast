@@ -86,6 +86,31 @@ export function resumeAfterCrash(s: MediaState): MediaState {
   return { ...s, status: 'loading', seek: { ms, token: (s.seek?.token ?? 0) + 1 } }
 }
 
+/**
+ * Round 162: the video's time while no audience screen plays it (closed by accident, or reloading after a crash). It moves on as
+ * if it were playing, looping or ending like the file would, so the stage display keeps moving and a reopened screen carries on
+ * where the video is now, not where it was when the window went away. Returns the state unchanged when nothing plays.
+ */
+export function advanceDetached(s: MediaState, elapsedMs: number): MediaState {
+  if (!s.asset || !s.playing || s.status === 'error' || s.status === 'ended' || !(elapsedMs > 0)) return s
+  let ms = Math.max(0, s.positionMs || 0) + elapsedMs
+  const dur = s.durationMs
+  if (dur > 0 && ms >= dur) {
+    if (s.loop) ms = ms % dur
+    else return { ...s, positionMs: dur, playing: false, status: 'ended' }
+  }
+  return { ...s, positionMs: ms, status: 'playing' }
+}
+
+/** Round 162: a screen opens while the video's time runs on its own: it opens the file at that time and plays on. */
+export function reattach(s: MediaState): MediaState {
+  const { detached: _d, ...rest } = s
+  if (!rest.asset) return rest
+  const ms = Math.max(0, rest.positionMs || 0)
+  if (!rest.playing || rest.status === 'error' || rest.status === 'ended') return { ...rest, seek: { ms, token: (rest.seek?.token ?? 0) + 1 } }
+  return { ...rest, status: 'loading', seek: { ms, token: (rest.seek?.token ?? 0) + 1 } }
+}
+
 export function parseMediaCommand(x: unknown): MediaCommand | null {
   if (typeof x !== 'object' || x === null) return null
   const c = x as Record<string, unknown>

@@ -129,6 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 162**
+283. ~~Playback survives closing, crashing or disconnecting the audience screen or the stage display; reopened screens carry on at the current time.~~ **Open**: the video's sound stops while no audience screen is open.
+284. ~~Drawn countdowns: blur on moving dots drawn ahead of time, still blurred parts drawn once; live countdown digit blur on its own small canvas.~~ **Open**: check the frame rates on the church PC.
+285. ~~Automatic performance governor with hysteresis (operator window only), with status on Settings › Performance.~~
+286. ~~Per-window processor and memory breakdown on the System page.~~
+287. Pre-rendered video for designs that stay slow (the full-screen grain layer, the SVG motion loops). **Open**: no seamless loop length for designs with mixed animation lengths; see item 281.
+
 **Round 161**
 278. ~~Video decoded at full size once (preview copies for the Live monitor, previews and stage display).~~ **Open**: measured without a graphics card; check on the church PC.
 279. ~~A covered or black slide rests (SVG loops, CSS loops, background video).~~

@@ -17,7 +17,7 @@ describe('Round 81: a video item goes live and keeps playing', () => {
     expect(src('src/renderer/src/operator/SettingsDialog.tsx')).toContain('Start a video or sound when I pick it in the Media library')
   })
   it('a crash of the audience page carries on from where the video was; Ctrl+R still pauses', () => {
-    const m = new MediaController(() => undefined)
+    const m = new MediaController(() => undefined, () => 1000)
     m.dispatch({ type: 'load', asset: clip, autoplay: true })
     m.onAudienceReady(5)
     m.report({ positionMs: 42000, durationMs: 120000, status: 'playing', error: null })

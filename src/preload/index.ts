@@ -138,6 +138,8 @@ const api = {
   perf: {
     hardware: (): Promise<Hardware> => ipcRenderer.invoke('perf:hardware'),
     sample: (): Promise<PerfSample> => ipcRenderer.invoke('perf:sample'),
+    /** Round 162: CPU and memory of each LeurCast window and process. */
+    processes: (): Promise<import('@shared/processBreakdown').ProcBreakdown> => ipcRenderer.invoke('perf:processes'),
     system: (fresh = false): Promise<SystemInfo> => ipcRenderer.invoke('perf:system', fresh),
     gpu: (): Promise<GpuSample | null> => ipcRenderer.invoke('perf:gpu'),
     setGpu: (on: boolean): Promise<boolean> => ipcRenderer.invoke('perf:setGpu', on),

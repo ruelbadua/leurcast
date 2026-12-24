@@ -1,48 +1,86 @@
-import { applyReport, initialMedia, pauseForReload, reduceMedia, resumeAfterCrash } from '@shared/mediaReducer'
+import { advanceDetached, applyReport, initialMedia, pauseForReload, reattach, reduceMedia } from '@shared/mediaReducer'
 import type { MediaCommand, MediaReport, MediaState } from '@shared/types'
 
-/** Authoritative playback state, kept in the main process so it survives audience window reloads. */
+/**
+ * Authoritative playback state, kept in the main process so it survives audience window reloads.
+ * Round 162: also when the audience screen is closed or crashes. Its clock then keeps running here (the stage display and the second
+ * screen keep following it), and the screen that opens next carries on at the current time instead of starting the video again.
+ */
 export class MediaController {
   private state: MediaState = initialMedia
   private emit: (s: MediaState) => void
-  constructor(emit: (s: MediaState) => void) { this.emit = emit }
+  private clock: ReturnType<typeof setInterval> | null = null
+  private clockAt = 0
+  constructor(emit: (s: MediaState) => void, private now: () => number = () => Date.now()) { this.emit = emit }
 
   get(): MediaState { return this.state }
   dispatch(c: MediaCommand): MediaState {
+    this.tickClock()
     this.state = reduceMedia(this.state, c)
+    if (this.clock) {
+      // Commands while no screen plays: the time runs on from the new place (a seek), stops (stop/pause) or starts again (play).
+      if (!this.state.asset) this.stopClock(false)
+      else this.state = { ...this.state, detached: true, status: this.state.playing ? 'playing' : this.state.status === 'ended' ? 'ended' : 'paused' }
+    }
     this.emit(this.state)
     return this.state
   }
   report(r: MediaReport): void {
+    if (this.clock) return // a late report from the window that has gone
     const next = applyReport(this.state, r)
     if (next === this.state) return
     this.state = next
     this.emit(this.state)
   }
+
+  /** Round 162: the audience screen went away (closed, or its page crashed) while this may be playing: keep the time running. */
+  detach(): void {
+    if (this.clock || !this.state.asset) return
+    this.clockAt = this.now()
+    this.state = { ...this.state, detached: true }
+    this.emit(this.state)
+    this.clock = setInterval(() => { this.tickClock(); this.emit(this.state) }, 250)
+    this.clock.unref?.()
+  }
+  private tickClock(): void {
+    if (!this.clock) return
+    const t = this.now()
+    this.state = { ...advanceDetached(this.state, t - this.clockAt), detached: true }
+    this.clockAt = t
+  }
+  private stopClock(reattachIt: boolean): void {
+    if (!this.clock) return
+    this.tickClock()
+    clearInterval(this.clock)
+    this.clock = null
+    this.state = reattachIt ? reattach(this.state) : (() => { const { detached: _d, ...s } = this.state; return s })()
+  }
+
   private readyPages = new Set<number>()
   /**
    * The audience screen says it is ready. A page that was ready before has reloaded (a crash or Ctrl+R): playback never restarts by
    * itself. Round 80: a page that is ready for the first time is a new window, usually opened by the Go Live that also started the
    * video; pausing then left the first video of a service paused on the projector (it played only from the second Go Live on).
+   * Round 162: a screen that opens (or comes back from a crash) while the time ran on here carries on at that time.
    */
   onAudienceReady(pageId: number): MediaState {
-    if (!this.readyPages.has(pageId)) { this.readyPages.add(pageId); this.crashed = false; return this.state }
-    if (this.crashed) {
-      // Round 81: LeurCast reloaded the screen after its page crashed: the video carries on from where it was.
-      this.crashed = false
-      this.state = resumeAfterCrash(this.state)
+    const fresh = !this.readyPages.has(pageId)
+    this.readyPages.add(pageId)
+    if (this.clock) {
+      this.stopClock(true)
       this.emit(this.state)
       return this.state
     }
+    if (fresh) return this.state
     return this.onAudienceReload()
   }
-  private crashed = false
-  /** Round 81: the audience page crashed; the reload that follows is LeurCast's, not the operator's. */
-  markCrash(): void { this.crashed = true }
+  /** Round 81: the audience page crashed; the reload that follows is LeurCast's, not the operator's. Round 162: its time runs on. */
+  markCrash(): void { this.detach() }
   /** The audience screen (re)loaded: never restart playback by itself. */
   onAudienceReload(): MediaState {
     this.state = pauseForReload(this.state)
     this.emit(this.state)
     return this.state
   }
+  dispose(): void { if (this.clock) clearInterval(this.clock); this.clock = null }
 }

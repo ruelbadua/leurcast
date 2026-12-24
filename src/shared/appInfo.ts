@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 162: screens that come back where they were, faster countdowns',
+    items: [
+      'Closing the audience screen or the stage display, or a screen crashing, no longer stops or restarts the video. The time keeps running, and the screen that opens again carries on at the same place with the same slide, background, countdown or web page.',
+      'Drawn countdowns draw two to four times faster with the same picture (Christmas scene about 7 to 20 frames a second on the test computer), and live countdowns change their digits more smoothly.',
+      'In Auto, LeurCast lightens the operator window by itself when the computer stays overloaded and gives it back when it is calm again, slowly and one step at a time. The audience screens, stream and recordings are never changed. Settings > Performance shows what it is doing.',
+      'Settings > Performance > System shows the processor and memory used by each window.'
+    ]
+  },
+  {
     title: 'Round 161: smoother video, lighter on the computer',
     items: [
       'A playing video is decoded at full size only for the audience screens. The Live monitor, previews and stage display play a small copy made in the background while nothing plays. With a video and the stage display live, LeurCast used about a third less processor time and 200 MB less memory in our test.',

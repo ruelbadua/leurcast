@@ -138,7 +138,8 @@ export function instantiateDesign(template: string, lengthSec: number, look: Des
   const pf = photoFilter(look)
   // Round 67: the drawn Scenes have no photo: the whole picture turns, except the digits and the words.
   if (pf && wholeScene) s = filterScene(s, pf)
-  else if (pf) s = s.replace(/<image\b/g, `<image style="filter:${pf}"`)
+  // Round 162: the drawn parts made into pictures ahead of time (data-flat) are not photos: they keep their colours, as before
+  else if (pf) s = s.replace(/<image\b(?![^>]*\sdata-flat)/g, `<image style="filter:${pf}"`)
   s = s.replace(/<svg\b([^>]*)>/, (_m, a) => `<svg${a.replace(/\s(width|height|preserveAspectRatio)="[^"]*"/g, '')} width="100%" height="100%" preserveAspectRatio="xMidYMid slice">`)
   return prefixIds(inertSvg(s), prefix)
 }

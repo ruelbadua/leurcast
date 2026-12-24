@@ -146,12 +146,35 @@ export function startLiveCountdown(cv: HTMLCanvasElement, TH: LiveTheme, colors:
   const E3 = (k) => 1 - Math.pow(1 - k, 3)
   const back = (k) => { const a = 1.70158, b = a + 1; return 1 + b * Math.pow(k - 1, 3) + a * Math.pow(k - 1, 2) }
   const PIV = FS * 0.36
+  // Round 162: a changing digit (blurred as it zooms, rolls or flips) is drawn on a small canvas of its own and then copied in. A blur
+  // drawn straight onto the picture made the browser blur a layer the size of the whole picture, twice a frame: most of a live
+  // countdown's drawing time. The small canvas gets the same drawing (place, size, glow, blur) and is copied with the same
+  // transparency, so the picture is the same.
+  let scratch = null, sx2 = null
   function glyph(ch, cx, by, ia, o) {
+    const alpha = Math.max(0, Math.min(1, ia * (o.a ?? 1)))
     ctx.save()
-    ctx.globalAlpha = Math.max(0, Math.min(1, ia * (o.a ?? 1)))
     ctx.translate(cx, by - PIV + (o.dy || 0)); ctx.scale(o.sx ?? 1, o.sy ?? 1)
-    if (o.b > 0.5) ctx.filter = `blur(${o.b * S}px)`
-    ctx.fillText(ch, 0, PIV)
+    if (!(o.b > 0.5) || alpha <= 0) { ctx.globalAlpha = alpha; if (alpha > 0) ctx.fillText(ch, 0, PIV); ctx.restore(); return }
+    const m = ctx.getTransform()
+    const k = 1 / Math.max(0.05, Math.min(Math.abs(o.sx ?? 1), Math.abs(o.sy ?? 1)))
+    const pad = (o.b * 3 + 110) * k, lx = -FS * 0.75 - pad, ly = PIV - FS * 1.1 - pad, lw = FS * 1.5 + 2 * pad, lh = FS * 1.6 + 2 * pad
+    const pts = [[lx, ly], [lx + lw, ly], [lx, ly + lh], [lx + lw, ly + lh]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f])
+    const bx = Math.max(0, Math.floor(Math.min(...pts.map((p) => p[0])))), byy = Math.max(0, Math.floor(Math.min(...pts.map((p) => p[1]))))
+    const ex = Math.min(cv.width, Math.ceil(Math.max(...pts.map((p) => p[0])))), ey = Math.min(cv.height, Math.ceil(Math.max(...pts.map((p) => p[1]))))
+    if (ex <= bx || ey <= byy) { ctx.restore(); return }
+    if (!scratch) { scratch = canvas(1, 1); sx2 = scratch.getContext('2d') }
+    if (scratch.width < ex - bx || scratch.height < ey - byy) { scratch.width = Math.max(scratch.width, ex - bx); scratch.height = Math.max(scratch.height, ey - byy) }
+    const x = sx2
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.filter = 'none'; x.shadowBlur = 0; x.clearRect(0, 0, ex - bx, ey - byy)
+    x.setTransform(m.a, m.b, m.c, m.d, m.e - bx, m.f - byy)
+    x.font = ctx.font; x.textAlign = ctx.textAlign; x.textBaseline = ctx.textBaseline; x.fillStyle = ctx.fillStyle
+    x.shadowColor = ctx.shadowColor; x.shadowBlur = ctx.shadowBlur; x.shadowOffsetX = 0; x.shadowOffsetY = 0
+    x.filter = `blur(${o.b * S}px)`
+    x.fillText(ch, 0, PIV)
+    x.filter = 'none'; x.shadowBlur = 0
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.filter = 'none'; ctx.globalAlpha = alpha
+    ctx.drawImage(scratch, 0, 0, ex - bx, ey - byy, bx, byy, ex - bx, ey - byy)
     ctx.restore()
   }
   function drawCell(ch, i, w, cx, by, ia) {

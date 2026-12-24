@@ -1,6 +1,7 @@
 import { BRAND_ICON_URI } from '@shared/brand'
 import { CAMERA_LAYOUTS } from '../../shared/camera'
 import { STREAM_TRANSITIONS, STREAM_TRANSITION_MAX_MS, STREAM_TRANSITION_MIN_MS } from '../../shared/streamTransition'
+import { KEEP_AWAKE_JS } from './keepAwake'
 import { FULLSCREEN_JS, ICONS, THUMB_CSS, scriptJson, svg, thumbJs } from './pages'
 import { MOTION_CSS } from '../../shared/motionLoops'
 
@@ -292,6 +293,7 @@ export function deskPage(nonce: string, churchName: string): string {
   <span id="recpill" class="pill"><i></i><span>Not recording</span></span>
   <span id="load" class="pill opt" title="The main computer’s processor and memory"><i></i><span>Main PC</span></span>
   <span id="conn" class="pill"><i></i><span>Connecting…</span></span>
+  <span id="wake" class="pill hidden" title="Keeps this phone or tablet’s screen on while the desk is open"><i></i><span>Screen</span></span>
   </div>
   <button id="fsBtn" class="hidden" title="Fill the screen (or double-tap an empty part of the page)" aria-label="Full screen">${I.expand}<span>Full screen</span></button>
   <button id="theme" title="Light or dark" aria-label="Light or dark">${I.moon}<span>Theme</span></button>
@@ -463,7 +465,7 @@ var token=store.token||'', st=null, es=null, lib={playlists:[],music:[],photos:[
 var lastPerms='',tab=store.tab||'stream', outRev=-1, outline=[], pickG=null, toStream=false, flowSig='', slideSig='', lastActive=null;
 var chatId=0, chatEpoch=null, chatRev=null, chatFirst=true, unread=0, bibleLoaded=false, bref='', bShown=null, bPick=null, bLive=null, bchap=[];
 function toast(t,ok){var el=$('toast');el.textContent=t;el.className=ok?'ok':'';clearTimeout(toastT);toastT=setTimeout(function(){el.className='hidden'},ok?2500:6000)}
-function show(app){$('login').classList.toggle('hidden',app);$('app').classList.toggle('hidden',!app)}
+function show(app){$('login').classList.toggle('hidden',app);$('app').classList.toggle('hidden',!app);wakeSync()}
 function clock(ms){var s=Math.max(0,Math.round((ms||0)/1000));var h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return(h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x}
 function pill(el,cls,text){var opt=el.classList.contains('opt');el.className='pill'+(cls?' '+cls:'')+(opt?' opt':'');el.lastChild.textContent=text}
 function api(path,opt){opt=opt||{};var h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;return fetch(path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined,cache:'no-store'}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{status:r.status,body:j}})})}
@@ -499,7 +501,7 @@ function empty(el,text){return mk('div','empty',text,el)}
 // ----- Round 156: phone, tablet or desktop, chosen from the screen (width, touch, orientation) and kept up to date.
 function deviceOf(){var w=window.innerWidth,h=window.innerHeight,coarse=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches;if(w<700||(coarse&&Math.min(w,h)<500))return 'phone';if(w<1100)return 'tablet';return 'desktop'}
 var device='';
-function applyDevice(){var d=deviceOf(),o=window.innerWidth>window.innerHeight?'land':'port';var r=document.documentElement;r.dataset.orient=o;if(d!==device){device=d;r.dataset.device=d;arrangeNav()}}
+function applyDevice(){var d=deviceOf(),o=window.innerWidth>window.innerHeight?'land':'port';var r=document.documentElement;r.dataset.orient=o;if(d!==device){device=d;r.dataset.device=d;arrangeNav();if(awake)wakeSync()}}
 window.addEventListener('resize',applyDevice);window.addEventListener('orientationchange',function(){setTimeout(applyDevice,150)});
 // ----- Round 158: on a phone or tablet, double-tap an empty part of the page to fill the screen, and again to leave (the phone
 // remote's own code). Buttons, fields, the slides and the verses keep their own taps; the Full screen button does the same.
@@ -507,6 +509,16 @@ var FS_TAP='button,a,input,select,textarea,label,summary,[role=button],iframe,[d
 function fsSay(t){toast(t)}
 function fsAllowed(){return device!=='desktop'||!!(window.matchMedia&&window.matchMedia('(any-pointer: coarse)').matches)}
 ${FULLSCREEN_JS}
+${KEEP_AWAKE_JS}
+// Round 160: keep a phone or tablet screen on while the desk is open and signed in (the Screen Wake Lock where the browser allows
+// it, else the silent video the phone remote uses); off on a computer, after signing out and when the page is left.
+function wakeWanted(){return !!token&&(device==='phone'||device==='tablet')&&!$('app').classList.contains('hidden')}
+function wakeSync(){var w=wakeWanted();$('wake').classList.toggle('hidden',!w);if(w){if(!awake.want)keepAwake()}else if(awake.want)awakeOff()}
+window.onAwake=function(k){var w=$('wake');if(!w||k==='off')return;
+  pill(w,k==='lock'||k==='video'?'ok':k==='none'?'bad':'',k==='lock'||k==='video'?'Screen stays on':k==='tap'?'Tap to keep screen on':'Screen may sleep');
+  w.title=k==='none'?'This browser does not let a page keep the screen on. Set a longer screen timeout in the phone’s display settings.':k==='tap'?'The browser waits for a first tap before it keeps the screen on.':'This phone or tablet’s screen stays on while the desk is open.'};
+window.addEventListener('pagehide',function(){if(awake.want)awakeOff()});
+window.addEventListener('pageshow',function(e){if(e.persisted)wakeSync()});
 $('fsBtn').addEventListener('click',toggleFull);
 function fsLabel(){$('fsBtn').classList.toggle('hidden',!fsAllowed());setLabel($('fsBtn'),isFull()?'Leave full screen':'Full screen','expand')}
 ['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,fsLabel)});
@@ -718,11 +730,15 @@ function drawSlides(gs,gi,active){
     if(id===active)activeEl=b;
   });
   requestAnimationFrame(fitThumbs);
-  if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'nearest'});lastActive=active;
+  if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'nearest'});
+  // Round 160: a web page that just went live: draw its card again once the main computer has its picture (it keeps it then).
+  var al=active&&byId[active]&&byId[active].look;
+  if(active!==lastActive&&al&&(al.elements||[]).some(function(e){return e.kind==='web'})){clearTimeout(webT);var was=active;webT=setTimeout(function(){if(lastActive===was){slideSig='';render()}},3500)}
+  lastActive=active;
 }
 function cdText(){var t=(st&&st.timers||[]).filter(function(x){return x.id==='cd:main'})[0];return t&&t.text?(t.running?'':'Paused · ')+t.text:''}
 function tickCountdown(){var c=$('cdLive');if(!c)return;var t=cdText();if(c.textContent!==t)c.textContent=t;c.classList.toggle('hidden',!t)}
-var thumbW=0;
+var thumbW=0,webT=0;
 function fitThumbs(){
   var first=document.querySelector('#slides .th');if(!first)return;var w=first.clientWidth;if(!w)return;thumbW=w;
   var sc='scale('+(w/THUMB_W)+')',all=document.querySelectorAll('#slides .tc');for(var i=0;i<all.length;i++)all[i].style.transform=sc;

@@ -608,7 +608,8 @@ app.whenReady().then(async () => {
     record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
     media,
     fonts: () => fonts.cached(),
-    builtinMotionPath: (f) => { const p = join(builtinDir('motion'), f); return isBuiltinFileName(f) && existsSync(p) ? p : null },
+    // Round 160: also 'thumbs/<loop>.jpg', the small still of a built-in moving picture (previews on phones use it, not the SVG).
+    builtinMotionPath: (f) => { const t = /^thumbs\/(.+\.jpg)$/.exec(f); const name = t ? t[1] : f; const p = t ? join(builtinDir('motion'), 'thumbs', name) : join(builtinDir('motion'), f); return isBuiltinFileName(name) && existsSync(p) ? p : null },
     // Round 146: the countdown frame and the built-in countdown designs it draws.
     countdownFrame: () => frameFiles() !== null,
     frameFile: (n) => frameFiles()?.get(n) ?? null,

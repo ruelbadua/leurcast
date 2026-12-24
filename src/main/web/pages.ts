@@ -111,17 +111,22 @@ function placeholder(b,e){
   var i=el('div','font-size:2.2em;line-height:1;opacity:.9',b);i.innerHTML=e.kind==='web'?ICON_GLOBE:ICON_CAM;
   var host='';if(e.kind==='web'){try{host=new URL(e.text).host.replace(/^www\\./,'')}catch(x){}}
   var t=el('div','margin-top:.35em;font-weight:600;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',b);t.textContent=e.kind==='web'?(host||'Web page'):((e.input&&e.input.label)||'Camera');
-  // Round 158: a YouTube video shows its own picture in a thumbnail (from YouTube's picture server; the card stays if it cannot load).
-  var yt=THUMB&&e.kind==='web'?ytId(e.text):'';
-  if(yt){b.style.position=b.style.position||'absolute';var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',null);im.alt='';im.referrerPolicy='no-referrer';
-    im.onerror=function(){im.remove()};im.src='https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg';b.insertBefore(im,b.firstChild);
-    i.style.position='relative';i.style.filter='drop-shadow(0 2px 6px rgba(0,0,0,.7))';t.style.position='relative';t.style.background='rgba(0,0,0,.6)';t.style.padding='.1em .5em';t.style.borderRadius='.4em'}
-  // Round 159: a Vimeo video shows its own picture too. Vimeo gives the picture's address through its public oEmbed answer
-  // (asked once per video by this browser, then kept); only a picture on Vimeo's picture server is used, else the card stays.
-  var vm=THUMB&&e.kind==='web'&&!yt?vmRef(e.text):'';
-  if(vm){b.style.position=b.style.position||'absolute';vmPic(vm).then(function(src){if(!src)return;var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',null);im.alt='';im.referrerPolicy='no-referrer';
-    im.onerror=function(){im.remove()};im.src=src;b.insertBefore(im,b.firstChild);
-    i.style.position='relative';i.style.filter='drop-shadow(0 2px 6px rgba(0,0,0,.7))';t.style.position='relative';t.style.background='rgba(0,0,0,.6)';t.style.padding='.1em .5em';t.style.borderRadius='.4em'})}
+  // Round 158–160: a web page's own picture in a thumbnail, the first that loads of: YouTube's picture of the video, the picture
+  // the main computer kept of the page when it was on screen (any site: Canva, Vimeo, Google Slides…), Vimeo's picture of the
+  // video. The card with the site's name stays when none loads (a page not yet shown, no internet on the phone).
+  if(!THUMB||e.kind!=='web')return;
+  var yt=ytId(e.text),vm=yt?'':vmRef(e.text),list=[];
+  if(yt)list.push('https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg');
+  list.push('/api/webpic?u='+encodeURIComponent(e.text)+'&'+credQ());
+  webPic(b,i,t,list,vm?function(){vmPic(vm).then(function(src){if(src)webPic(b,i,t,[src],null)})}:null);
+}
+function webPic(b,i,t,list,last){
+  if(!list.length){if(last)last();return}
+  b.style.position=b.style.position||'absolute';
+  var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',null);im.alt='';im.referrerPolicy='no-referrer';
+  im.onerror=function(){im.remove();webPic(b,i,t,list.slice(1),last)};
+  im.onload=function(){i.style.position='relative';i.style.filter='drop-shadow(0 2px 6px rgba(0,0,0,.7))';t.style.position='relative';t.style.background='rgba(0,0,0,.6)';t.style.padding='.1em .5em';t.style.borderRadius='.4em'};
+  im.src=list[0];b.insertBefore(im,b.firstChild);
 }
 // Round 159: 'id' or 'id/hash' (an unlisted video's hash), from vimeo.com/ID[/HASH], vimeo.com/channels/NAME/ID or player.vimeo.com/video/ID?h=HASH.
 function vmRef(u){try{var x=new URL(u),h=x.hostname.replace(/^www[.]/,'');if(h!=='vimeo.com'&&h!=='player.vimeo.com')return '';
@@ -218,16 +223,24 @@ function fileLoop(parent,id,svgSrc,look){
 // The sign-in part of this page's file links (key= for the stream and OBS, t= for a phone), taken from mediaUrl.
 function credQ(){var u=mediaUrl(0),i=u.indexOf('?');return i<0?'':u.slice(i+1).split('&')[0]}
 function layersInto(parent,l){var r=el('div',l.root,parent);l.layers.forEach(function(c){el('div',c,r)})}
+// Round 160: a thumbnail shows a built-in moving picture as its still (a small JPEG), not the moving SVG: some of those SVGs are
+// 2 MB with hundreds of animations and blurs, which phones drew black and which cost every phone the whole file per card.
+function stillLoop(parent,mid,look){
+  var p=el('img',FILL,lookBox(parent,look));p.className='media';p.alt='';
+  p.onerror=function(){p.onerror=null;p.src='/builtin-motion/'+mid+'.svg?'+credQ()};
+  p.src='/builtin-motion/thumbs/'+mid+'.jpg?'+credQ();return p;
+}
 function motionInto(L,mid,d){
   var ml=MOTION[mid],ma=/^a-(\\d+)$/.exec(mid);
   if(ml){layersInto(L,ml);return}
-  if(/^svg-[a-z0-9-]+$/.test(mid)){svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ());return}
+  if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB)stillLoop(L,mid,null);else svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ());return}
   if(ma){fileLoop(L,ma[1],null);return}
   // An own design (motion loop editor): the base with its colours and speed, the colour filter, mirror, slow zoom, extra layer.
   if(!d||d.id!==mid||!d.base)return;
   var box=el('div','position:absolute;inset:0;overflow:hidden',L),look={filter:d.filter,mirror:d.mirror,zoomSec:d.zoomSec};
   var b=d.base,dsrc='/motion-design/'+d.id+'.svg?'+credQ()+'&v='+encodeURIComponent(d.v||'');
   if(b.layers)layersInto(lookBox(box,look),b.layers);
+  else if(b.svg&&THUMB&&!b.changed)stillLoop(box,b.svg,look);
   else if(b.svg)svgLoop(box,b.changed?dsrc:'/builtin-motion/'+b.svg+'.svg?'+credQ(),null,look);
   else if(b.asset)fileLoop(box,String(b.asset),b.changed?dsrc:null,look);
   if(d.over&&d.over.length){var ov=el('div','position:absolute;inset:0',box);d.over.forEach(function(c){el('div',c,ov)})}
@@ -1546,6 +1559,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
 .sl.cur{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
 .sl .th{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
+.sl .th .cdl{position:absolute;right:5px;bottom:5px;z-index:2;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
 ${THUMB_CSS}
 .sl .th .play{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.sl .th .play .ico{width:30px;height:30px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
 .sl .meta{display:flex;align-items:center;gap:6px;padding:5px 7px}.sl .n{font-size:11px;font-weight:800;color:var(--muted)}.sl .lab{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
@@ -1641,7 +1655,7 @@ var toStream=false, scSig='' // round 144: Slides send to the stream only; what 
 var tab=null, picBusy=false, picN=0, slideSig='', flowSig='', lastActive=null, bibleLoaded=false, bref='', queue=Promise.resolve();
 var $=function(id){return document.getElementById(id)};
 ${KEEP_AWAKE_JS}
-window.onAwake=function(k){var w=$('wake');if(w){w.textContent=k==='lock'?'Screen stays on ✓':'Screen stays on ✓ (while LeurCast is open)';w.classList.add('on')}};
+window.onAwake=function(k){var w=$('wake');if(!w||k==='off')return;var ok=k==='lock'||k==='video';w.textContent=k==='lock'?'Screen stays on ✓':ok?'Screen stays on ✓ (while LeurCast is open)':k==='tap'?'Tap anywhere to keep the screen on':'This browser may let the screen turn off: set a longer screen timeout on the phone';w.classList.toggle('on',ok)};
 function mk(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;if(parent)parent.appendChild(e);return e}
 // An icon from the page's own set (constant SVG, never text from the network).
 function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';return t.firstChild||document.createTextNode('')}
@@ -1861,7 +1875,7 @@ function draw(s){
   }
   if(tab==='stage')drawStageView(s);
   if(tab==='flow')drawFlow(gs,gi,L.liveSlideId);
-  if(tab==='slides')drawSlides(gs,gi,L.liveSlideId);
+  if(tab==='slides'){drawSlides(gs,gi,L.liveSlideId);tickCountdown()}
   if(tab==='chat'){var cl=$('chatlive');cl.className='badge'+(L.black?' black':L.hasLive?' live':'');cl.lastChild.textContent=L.black?'Blank':L.hasLive?'Live':'Off air'}
 }
 function drawStage(st){
@@ -2091,6 +2105,8 @@ function fitThumbs(){
   var sc='scale('+(w/THUMB_W)+')',all=document.querySelectorAll('#slides .tc');for(var i=0;i<all.length;i++)all[i].style.transform=sc;
 }
 window.addEventListener('resize',function(){if(tab==='slides')requestAnimationFrame(fitThumbs)});
+function cdText(){var t=(state&&state.timers||[]).filter(function(x){return x.id==='cd:main'})[0];return t&&t.text?(t.running?'':'Paused · ')+t.text:''}
+function tickCountdown(){var c=$('cdLive');if(!c)return;var t=cdText();if(c.textContent!==t)c.textContent=t;c.style.display=t?'':'none'}
 function drawSlides(gs,gi,active){
   var pi=pickG?itemOf(gs,pickG):-1;if(pickG&&pi<0)pickG=null;
   var at=pi>=0?pi:(gi>=0?gi:0),g=gs[at];
@@ -2111,6 +2127,8 @@ function drawSlides(gs,gi,active){
     if(look&&look.poster){var pi2=mk('img',undefined,undefined,th);pi2.alt='';pi2.src='/media/'+look.poster+'?t='+encodeURIComponent(tok)+'&thumb=1';pi2.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';var pl=mk('div','play',undefined,th);pl.appendChild(ic('play'))}
     else if(look&&!PREVIEW){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
     else mk('div','tx',sl.text||'(no words)',th);
+    // Round 160: the countdown's time on its live card, as on the desk.
+    if(sl.countdown&&id===active){var cl=mk('div','cdl',cdText(),th);cl.id='cdLive';if(!cl.textContent)cl.style.display='none'}
     var m=mk('div','meta',undefined,b);mk('span','n',String(i+1),m);mk('span','lab',sl.label||'Slide',m);if(id===active)mk('span','livetag','LIVE',m);
     b.onclick=function(){if(toStream){send({type:'streamSend',slideId:id});flash('Sent to the stream: slide '+(i+1),true)}else send({type:'goto',slideId:id})};
     if(id===active)activeEl=b;

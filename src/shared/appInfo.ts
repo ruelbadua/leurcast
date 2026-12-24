@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 160: real slide previews, the desk keeps phone screens on',
+    items: [
+      'Moving backgrounds (Light Ribbon, Light Tunnel and the others) now show in desk and phone remote previews, also behind song words, instead of a black card.',
+      'Canva, Vimeo and other web pages show their own picture in previews once they have been on the audience screen.',
+      'On phones and tablets the technician desk keeps the screen on while you are signed in, and says so in its header.',
+      'The phone remote shows the countdown time on its live card.'
+    ]
+  },
+  {
     title: 'Round 159: stream sound on the technician desk, live countdown card, Vimeo pictures',
     items: [
       'Technician desk › Streaming: a Stream sound box with levels and On / Off for the sound desk / microphone, video sound, background music and camera microphone (the same settings as the Streaming page).',

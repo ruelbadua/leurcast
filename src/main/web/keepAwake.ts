@@ -8,9 +8,15 @@
  */
 export const NOSLEEP_MP4 = Buffer.from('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AAucAAALtwAAC9IAAAvxAAAAGnNncGQBAAAAcm9sbAAAAAIAAAAB//8AAAAcc2JncAAAAAByb2xsAAAAAQAAAEIAAAABAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAABEptZGF03gIATGF2YzYwLjMxLjEwMgACMEAOAAACcgYF//9u3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOi0zOi0zIGFuYWx5c2U9MHgxOjB4MTExIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0yLjAwOjAuNzAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS00IHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj01IHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj00MC4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4yMACAAAAAFWWIhAUznJigACQPJycnXXXXXXXXgAEYIAcBGCAHARggBwEYIAcBGCAHAAAAB0GaOApnONgBGCAHARggBwEYIAcBGCAHAAAAB0GaVAKZzjYBGCAHARggBwEYIAcBGCAHAAAAB0GaYBTOcbABGCAHARggBwEYIAcBGCAHARggBwAAAAdBmoAUznGwARggBwEYIAcBGCAHARggBwAAAAdBmqAUznGwARggBwEYIAcBGCAHARggBwAAAAdBmsAUznGwARggBwEYIAcBGCAHARggBwEYIAcAAAAHQZrgFM5xsAEYIAcBGCAHARggBwEYIAcAAAAHQZsAFM5xsAEYIAcBGCAHARggBwEYIAcAAAAHQZsgFM5xsAEYIAcBGCAHARggBwEYIAcBGCAHAAAAB0GbQBTOcbABGCAHARggBwEYIAcBGCAHAAAAB0GbYBTOcbABGCAHARggBwEYIAcBGCAHAAAAB0GbgBTOcbABGCAHARggBwEYIAcBGCAHAAAAB0GboBPOcbABGCAHARggBwEYIAcBGCAHARggBwAAAAdBm8ASznGwARggBwEYIAcBGCAHARggBw==', 'base64')
 
-/** Script for a page: call keepAwake() once; it does the rest. Reports its state to an optional window.onAwake(kind). */
+/**
+ * Script for a page: call keepAwake() once; it does the rest. Reports its state to an optional window.onAwake(kind): 'lock' (the
+ * browser's Screen Wake Lock), 'video' (the silent video), 'tap' (the browser waits for a first tap before it allows either),
+ * 'none' (neither is allowed here) or 'off' (awakeOff() was called). Round 160: awakeOff() lets the screen sleep again (the
+ * technician desk calls it when it signs out or leaves), and keepAwake() after it starts again.
+ */
 export const KEEP_AWAKE_JS = `
-var awake={lock:null,video:null,on:false};
+var awake={lock:null,video:null,on:false,want:false,bound:false,tried:false};
+function awakeSay(kind){awake.on=kind==='lock'||kind==='video';if(window.onAwake)window.onAwake(kind)}
 function awakeVideo(){
   if(awake.video)return awake.video;
   var v=document.createElement('video');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.muted=true;v.loop=true;
@@ -20,20 +26,32 @@ function awakeVideo(){
   v.style.position='fixed';v.style.left='0';v.style.top='0';v.style.width='100vw';v.style.height='100vh';v.style.objectFit='cover';v.style.opacity='0.01';v.style.pointerEvents='none';v.style.zIndex='-1';
   document.body.appendChild(v);awake.video=v;return v;
 }
-function awakeNow(){
-  if(document.hidden)return;
-  var done=function(kind){awake.on=true;if(window.onAwake)window.onAwake(kind)};
+function awakePlay(byTap){
+  var v=awakeVideo();if(!v.paused){awakeSay('video');return}
+  var p=v.play();if(p&&p.then)p.then(function(){awakeSay('video')},function(){awakeSay(byTap?'none':'tap')});
+}
+function awakeNow(e){
+  if(!awake.want||document.hidden)return;
+  var byTap=!!(e&&e.type&&e.type!=='visibilitychange');
   if(navigator.wakeLock&&window.isSecureContext){
     if(awake.lock)return;
-    navigator.wakeLock.request('screen').then(function(l){awake.lock=l;l.addEventListener('release',function(){awake.lock=null});done('lock')}).catch(function(){var v=awakeVideo();var p=v.play();if(p&&p.then)p.then(function(){done('video')},function(){})});
+    navigator.wakeLock.request('screen').then(function(l){awake.lock=l;l.addEventListener('release',function(){awake.lock=null});awakeSay('lock')}).catch(function(){awakePlay(byTap)});
     return;
   }
-  var v=awakeVideo();if(!v.paused)return;var p=v.play();if(p&&p.then)p.then(function(){done('video')},function(){});
+  if(awake.on&&awake.video&&!awake.video.paused)return;
+  awakePlay(byTap);
 }
 function keepAwake(){
-  ['touchend','click','keydown'].forEach(function(t){document.addEventListener(t,awakeNow,{passive:true})});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)awakeNow()});
+  awake.want=true;
+  if(!awake.bound){awake.bound=true;['touchend','click','keydown'].forEach(function(t){document.addEventListener(t,awakeNow,{passive:true})});
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)awakeNow({type:'visibilitychange'})})}
   awakeNow();
+}
+function awakeOff(){
+  awake.want=false;
+  if(awake.lock){try{awake.lock.release()}catch(x){}awake.lock=null}
+  if(awake.video){try{awake.video.pause()}catch(x){}}
+  awakeSay('off');
 }
 `
 

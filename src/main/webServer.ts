@@ -63,6 +63,8 @@ export interface WebServerDeps {
   usersAllowed?(): boolean
   bible?: PhoneBible
   snapshot?(): Promise<Buffer | null>
+  /** Round 160: the address of the web page on the live slide (null when none, or the screen is black). */
+  liveWebUrl?(): string | null
   /** Round 86: Control the audience screen from a phone: a control for the live web page, and a picture of that page. */
   web?(c: WebControlCommand): Promise<WebControlResult>
   webSnapshot?(): Promise<Buffer | null>
@@ -365,6 +367,27 @@ export class WebServer {
    * (measured: with a camera on the screen and recording, captures compete with the screen's own drawing).
    */
   static readonly SHOT_SHARE_MS = 450
+  /** Round 160: web page pictures for previews, by address (newest last; at most WEBPIC_MAX). */
+  private webPics = new Map<string, { at: number; jpg: Buffer }>()
+  private liveWebSeen: { url: string; since: number } | null = null
+  static readonly WEBPIC_MAX = 40
+  static readonly WEBPIC_SETTLE_MS = 2500 // the page has been on screen this long (loaded) before its picture is kept
+  static readonly WEBPIC_FRESH_MS = 60_000 // a kept picture of the live page is renewed when it is older than this
+  private async webPicture(u: string, now = Date.now()): Promise<Buffer | null> {
+    const live = this.deps.liveWebUrl?.() ?? null
+    if (live !== (this.liveWebSeen?.url ?? null)) this.liveWebSeen = live ? { url: live, since: now } : null
+    const kept = this.webPics.get(u)
+    if (live === u && this.liveWebSeen && now - this.liveWebSeen.since >= WebServer.WEBPIC_SETTLE_MS && (!kept || now - kept.at > WebServer.WEBPIC_FRESH_MS)) {
+      const jpg = await this.snapshot()
+      // Still the same page on screen after the picture was taken (a slide change meanwhile would label the wrong page).
+      if (jpg && jpg.length < 600_000 && (this.deps.liveWebUrl?.() ?? null) === u) {
+        this.webPics.delete(u); this.webPics.set(u, { at: Date.now(), jpg })
+        while (this.webPics.size > WebServer.WEBPIC_MAX) this.webPics.delete(this.webPics.keys().next().value as string)
+        return jpg
+      }
+    }
+    return kept?.jpg ?? null
+  }
   private snapshot(): Promise<Buffer | null> {
     const now = Date.now()
     if (this.shot && (this.shot.busy || now - this.shot.at <= WebServer.SHOT_SHARE_MS)) return this.shot.p
@@ -580,7 +603,7 @@ export class WebServer {
       return void res.end(method === 'HEAD' ? undefined : body)
     }
     if (path === '/nosleep.mp4' && method !== 'POST') {
-      if (!net.remoteEnabled && !this.deps.outputAllowed()) return this.fail(res, 404, 'Not found.')
+      if (!net.remoteEnabled && !deskOn(net) && !this.deps.outputAllowed()) return this.fail(res, 404, 'Not found.') // round 160: the desk too
       const size = NOSLEEP_MP4.length
       const range = parseRange(req.headers.range, size)
       const common = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }
@@ -694,6 +717,18 @@ export class WebServer {
       this.phones.set(res, { token, rest: JSON.stringify(rest.service ? { ...rest, service: { ...rest.service, serverNow: 0 } } : rest), tail, delta })
       req.on('close', () => this.phones.delete(res))
       return
+    }
+    if (path === '/api/webpic' && method === 'GET') {
+      // Round 160: a web page's own picture for slide previews (Canva, Vimeo, any site). It is the audience screen's picture of the
+      // page, taken (with the shared picture above) only while that page is live there and a phone or desk asks, then kept per address.
+      if (!net.remoteEnabled && !deskOn(net)) return this.fail(res, 404, 'Not found.')
+      if (!this.access(req) && !this.accessFor((url.searchParams.get('t') ?? '').slice(0, 200))) return this.fail(res, 401, 'Sign in again.')
+      const u = url.searchParams.get('u') ?? ''
+      if (!u || u.length > 2000) return this.fail(res, 400, 'Bad request.')
+      const jpg = await this.webPicture(u)
+      if (!jpg) { res.writeHead(404, this.baseHeaders({ 'Cache-Control': 'no-store' })); return void res.end() }
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length, 'Cache-Control': 'private, max-age=20' }))
+      return void res.end(jpg)
     }
     if (path === '/api/live.jpg' && method === 'GET') {
       // A picture element cannot send a header either, so the token may come in the address here too.
@@ -949,6 +984,16 @@ export class WebServer {
       const p = this.deps.countdownPath?.(cm[1])
       if (!p) return this.fail(res, 404, 'Not found.')
       res.writeHead(200, { 'Content-Type': cm[1].endsWith('.svg') ? 'image/svg+xml' : 'image/jpeg', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
+      return void createReadStream(p).on('error', () => res.destroy()).pipe(res)
+    }
+    // Round 160: the still picture of a built-in moving picture (480 × 270 JPEG, about 10 KB), for slide previews on phones and
+    // tablets. The moving SVG itself (up to 2 MB, hundreds of animations and blurs) left some phones' previews black.
+    const bt = /^\/builtin-motion\/thumbs\/(svg-[a-z0-9-]{1,60}\.jpg)$/.exec(path)
+    if (bt && method === 'GET') {
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+      const p = this.deps.builtinMotionPath?.(`thumbs/${bt[1]}`)
+      if (!p) return this.fail(res, 404, 'Not found.')
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
       return void createReadStream(p).on('error', () => res.destroy()).pipe(res)
     }
     const bm = /^\/builtin-motion\/(svg-[a-z0-9-]{1,60}\.svg)$/.exec(path)

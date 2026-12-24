@@ -179,6 +179,12 @@ export class NetworkManager {
       motionDesignSvg: (id) => this.motionDesignSvg(id),
       bible: d.bible,
       snapshot: d.snapshot ? () => d.snapshot!() : undefined,
+      liveWebUrl: () => {
+        const l = d.live.get()
+        if (l.black || !l.current?.elements) return null
+        const w = l.current.elements.find((e) => e.kind === 'web')
+        return w && typeof w.text === 'string' ? w.text : null
+      },
       web: d.web ? (c) => d.web!.control(c) : undefined,
       webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
       webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,

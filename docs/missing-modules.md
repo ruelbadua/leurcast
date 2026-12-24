@@ -129,6 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 160**
+273. ~~Built-in moving backgrounds as stills in desk and phone remote previews~~ (root cause of the black Light Ribbon card: a 1.9 MB animated SVG per card).
+274. ~~Web page pictures in previews~~ (kept by the main computer when the page is live, from the shared screen picture; Canva, Vimeo, any site). **Open**: Canva and Vimeo tested with the real pages blocked here; the kept picture was shown from the live screen.
+275. ~~Technician desk keeps phone and tablet screens on~~ (Wake Lock on https, silent video on http; status pill; let go on sign-out or leaving). **Open**: not tried on real phones or tablets.
+276. ~~Countdown time on the phone remote's live card.~~
+277. Per-channel sound meters on the desk. **Open**: needs per-source measuring in the stream's sound chain.
+
 **Round 159**
 269. ~~Stream sound box on the desk~~: levels and On / Off for microphone, video, music and camera sound (same settings as the Streaming page); the main computer's sound device from its own list, changed only off air. **Open**: try the list on Windows with real microphones.
 270. ~~Countdown time on the desk's live card.~~

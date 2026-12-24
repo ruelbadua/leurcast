@@ -1,0 +1,1107 @@
+From fe6472ee47e2482795b3653b10bc446e85b13cfb Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Wed, 23 Dec 2026 20:32:49 +0000
+Subject: [PATCH] Round 158: desk Next/Previous through every slide, Back to,
+ real previews, Bible double-tap, full screen
+
+- Technician desk Next / Previous always move to the next or previous LeurCast slide (move flag),
+  through web pages (Canva, YouTube, Vimeo), countdown items and video items; countdown and video
+  items are where navigation carries on from, and the desk shows them as live. The operator's keys,
+  clickers and the phone remote keep turning a slide-show web page's own slides.
+- A countdown reached from a video item takes the video off.
+- Web page box on the desk (page back/on, play, pause, sound, reload) using /api/web.
+- Back to ... on the desk, mirroring the operator's own button (remote:setNav from the operator).
+- Desk slide previews drawn with the phone remote's thumbnail code (shared thumbJs / THUMB_CSS):
+  backgrounds, motion loops, objects, video posters, YouTube pictures (i.ytimg.com, img-src only),
+  site cards, countdown items as their countdown.
+- Bible: double-click / double-tap a verse or search hit to send it; Prev label on phones.
+- Audio and video times stay on one line.
+- Double-tap full screen on phones and tablets (shared FULLSCREEN_JS) plus a Full screen button.
+- Fixed a lost escape in the new YouTube id code that broke both page scripts; a test now compiles
+  every script of the desk and the phone remote.
+- Microphone assignment: feasibility write-up only (README Round 158).
+- Tests: tests/round158.test.ts; Round 155/156 page rules allow the one YouTube picture host.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  36 +++++
+ docs/missing-modules.md                       |   9 ++
+ src/main/ipc.ts                               |   7 +-
+ src/main/network.ts                           |  16 +-
+ src/main/web/deskPage.ts                      |  99 ++++++++++--
+ src/main/web/pages.ts                         | 108 ++++++++-----
+ src/main/webServer.ts                         |   9 +-
+ src/preload/index.ts                          |   3 +-
+ src/renderer/src/operator/Operator.tsx        |   6 +-
+ .../src/operator/remoteOutlineSync.ts         |   5 +
+ src/renderer/src/operator/store.ts            |  31 +++-
+ src/shared/appInfo.ts                         |  10 ++
+ src/shared/remote.ts                          |  23 ++-
+ src/shared/remoteUsers.ts                     |   2 +-
+ src/shared/slideLook.ts                       |  20 +++
+ tests/round155.test.ts                        |   5 +-
+ tests/round156.test.ts                        |   3 +-
+ tests/round158.test.ts                        | 146 ++++++++++++++++++
+ 18 files changed, 459 insertions(+), 79 deletions(-)
+ create mode 100644 tests/round158.test.ts
+
+diff --git a/README.md b/README.md
+index f2afd3a..5c2a128 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,42 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 158: technician desk navigation, Back to, real slide previews, Bible double-tap, one-line times, double-tap full screen, microphone feasibility
++
++Asked: "LeurCast – Technician Desk Improvements, Navigation & Bug Fixes" (nine items). Everything was checked in the real app: a service with songs, a presentation with a motion loop slide, a YouTube slide, a Canva slide, a Vimeo slide and a text slide, a countdown item and a video item, with a desk signed in from a browser (desktop 1280 × 860, iPhone 13, iPad portrait and landscape).
++
++**1. Next / Previous on the desk got stuck on web slides, countdowns and videos (fixed).**
++
++- Cause 1: since Round 129, Next and Previous on a live slide-show web page (Canva, Google Slides, …) turn the page's own slides, and never leave it. From the desk that read as "stuck on the Canva slide". The desk now sends Next / Previous with `move`: they always go to the next or previous LeurCast slide, whatever it shows. The operator's own keys, clickers and the phone remote keep the Round 129 page turning.
++- Cause 2: countdown and video items start the countdown or the video without changing the slide on screen, so the next Next went on from the slide before them. The countdown or video item is now where Next and Previous carry on from, and the desk shows it as live.
++- A countdown reached from a video item takes the video off (its sound no longer plays under the countdown).
++- In the real app: 12 × Next went song → song → motion loop → YouTube → Canva → Vimeo → text → countdown → video → last song; 12 × Previous came back the same way.
++- While a web page is live the desk shows a **Web page** box (Page back, Page on, play, pause, sound, reload — the phone remote's `/api/web` controls) and Page back / Page on under the live picture.
++
++**2. Back to … on the desk.** The same as the operator's own "Back to …" button: shown on the desk only while the operator's button shows (after a detour: a Bible passage, an announcement or a slide outside the service), with the same title. It puts the service back where it was. Tested: a Bible verse sent from the desk → "Back to Mixed content" → the motion loop slide live again.
++
++**3. Slide previews on the desk.** The desk draws its slide cards with the phone remote's own thumbnail code (one copy, moved into a shared module): backgrounds, pictures, motion loops (still, moving on the live card only), designed objects and text. Videos show their poster with a play mark, YouTube slides their own picture (from i.ytimg.com, pictures only), other web pages a card with the site name, countdown items their caption and length on their own background. No extra video decoding; nothing is drawn by the main PC.
++
++**4. Bible on the desk.** Double-click (double-tap) a verse or a search hit to send it to the output; one click still picks. "Preview" reads "Prev" on phones.
++
++**5. Audio and video times** stay on one line beside the position bar on every screen size.
++
++**6. Double-tap full screen on phones and tablets**, the phone remote's own code: double-tap an empty part of the page to fill the screen, again to leave; a Full screen button in the header does the same (icon only on phones). Buttons, fields, slides and verses keep their own taps, so a Bible double-tap never toggles full screen. Where a browser has no full screen (iPhone Safari) the page says how to add it to the Home Screen instead.
++
++**7. Review of the desk (fixed):** the play mark on video cards, the header on phones, and a bug found on the way: a lost backslash in the new shared YouTube code broke the phone remote's and the desk's scripts — now a test compiles every script of both pages.
++
++**8. Microphone assignment — feasibility (not built, as asked).**
++
++- How it works now: the built-in stream's microphone is a Windows sound device chosen in Streaming settings on the main PC (`audioDevice`); the main PC lists its devices itself with ffmpeg (`-list_devices`, DirectShow) and ffmpeg captures it. Camera sound uses the camera's own microphone in the operator window. The phone remote and the desk have no microphone controls.
++- Feasible on the **main / operator PC** (where LeurCast streams): the desk asks the main PC for its list of sound devices (names only), the technician picks one, the main PC checks the name is in its own list and saves it. A browser cannot see or open the main PC's microphones itself, so all choosing happens on the main PC. ffmpeg opens the device when it starts, so a change mid-stream needs the encoder restart LeurCast already does for a microphone level change (a gap of about one to two seconds on the stream); before the stream starts it is free. Mic level and mute can be offered first (they already exist in the stream sound mixer).
++- On a **separate streaming PC** running OBS: through the OBS connection LeurCast already has (OBS WebSocket can list and change an audio input's device). vMix: not known from the API (written from memory, not checked).
++- The technician's own phone or tablet microphone sent to the main PC would need a live audio link (WebRTC over HTTPS); much more work, not recommended now.
++- Recommended: Stream sound box on the desk (mic level, mute, device list) with the device change allowed off air, or on air after a "short gap" confirmation, under the Streaming permission.
++
++**Checks:** type check, 1961 unit tests (new `tests/round158.test.ts`; Round 155/156 page rules now allow the one YouTube picture host), build, end-to-end 8/8, the real-app runs above with screenshots, the Round 157 layout check.
++
++**Honest notes:** Canva, Vimeo and YouTube pages themselves cannot load in this test machine (blocked hosts), so their slides were tested as LeurCast slides, not the pages' own content; a Vimeo slide shows the site card (no Vimeo picture). Full screen was tested in Chromium with phone and tablet emulation, not on a real iPhone or Android phone.
++
+ ## Round 157: layout check on the phone remote and stage display, Reconnecting banner, hold to confirm, desk Home Screen icon, lighter sync
+ 
+ Asked: "Do all suggested next round (157)". Honest note first: the three streaming items suggested again (per-step scene transitions, the Equal layout with a background, the Streaming layout button next to Stage layout) were **already done in Rounds 150–152**; the suggestion came from an out-of-date task list. They were re-checked in the real app this round instead of being built twice (below).
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 892ede9..abd26f2 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,15 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 158**
++262. ~~Desk Next / Previous stuck on web, countdown and video slides~~: the desk always moves LeurCast slides (move); countdown and video items are where Next / Previous carry on from; a Web page box turns the page's own slides.
++263. ~~Back to … on the desk~~ (the operator's own button, same title, only while it shows).
++264. ~~Desk slide previews~~ with the phone remote's thumbnail code (backgrounds, motion loops, objects, video posters, YouTube pictures, site cards, countdowns).
++265. ~~Bible double-click / double-tap to send~~; "Prev" on phones.
++266. ~~Audio and video times on one line.~~
++267. ~~Double-tap full screen on phones and tablets~~ (the phone remote's code) with a Full screen button. **Open**: try on a real iPhone and Android tablet.
++268. Microphone choice from the desk: **feasibility only** (see README Round 158): possible for the main PC's stream microphone (list on the main PC, short encoder restart on air) and for OBS on a streaming PC; not built yet.
++
+ **Round 157**
+ 256. ~~Layout check on the phone remote and stage display~~ (suggested, asked for): six remote sizes, five stage sizes, long title and long unbroken word. Fixed: long titles could not go live (label limit 120 → 200), one long word widened the remote page so tabs could not be tapped, chat chips off screen, Bible bar covering Search sideways, small sideways picture labels over the lyrics.
+ 257. ~~Reconnecting banner, keeping the last picture~~ (phone remote and desk); fixed the desk staying on Reconnecting for ever after being signed out while away.
+diff --git a/src/main/ipc.ts b/src/main/ipc.ts
+index 37eca3b..25237c5 100644
+--- a/src/main/ipc.ts
++++ b/src/main/ipc.ts
+@@ -64,7 +64,7 @@ import type { CheckItem } from '@shared/selfCheck'
+ import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
+ import { parseAudioPlayerReport, parseAudioRequest } from '@shared/audioBin'
+ import { isDestinationId, isValidStreamKey } from '@shared/stream'
+-import { parseOutline } from '@shared/remote'
++import { isRemoteNavInfo, parseOutline } from '@shared/remote'
+ import { isDeskDeviceId } from '@shared/desk'
+ import { isSlideLook } from '@shared/slideLook'
+ import { EMPTY_FEED } from '@shared/stage'
+@@ -1179,6 +1179,11 @@ export function registerIpc(
+     if (!slides) throw new Error('Invalid slide list')
+     network.setOutline(slides)
+   })
++  ipcMain.handle('remote:setNav', (e, raw: unknown) => { // round 158
++    operatorOnly(e)
++    if (!isRemoteNavInfo(raw)) throw new Error('Invalid navigation')
++    network.setNav(raw)
++  })
+   ipcMain.handle('remote:setService', (e, raw: unknown) => {
+     operatorOnly(e)
+     if (!isRemoteServiceInput(raw)) throw new Error('Invalid service clock')
+diff --git a/src/main/network.ts b/src/main/network.ts
+index 2cdc085..dab266a 100644
+--- a/src/main/network.ts
++++ b/src/main/network.ts
+@@ -16,7 +16,7 @@ import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput
+ import { browserMusicOf, gainOf, mixOf, musicSignature } from '@shared/streamMix'
+ import type { AudioBinState as AudioBinStateR55 } from '@shared/audioBin'
+ import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
+-import { buildRemoteState, isPhoneAnnouncement, phoneQuickSeconds, quickOnScreen, remoteVideo, videoCommands, videoNote, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteOutline, type RemoteState } from '@shared/remote'
++import { buildRemoteState, isPhoneAnnouncement, phoneQuickSeconds, quickOnScreen, remoteVideo, videoCommands, videoNote, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteNavInfo, type RemoteOutline, type RemoteState } from '@shared/remote'
+ import { buildStagePayload, stageMediaOf, type StagePayload } from '@shared/stagePayload'
+ import { allLayouts, layoutById, quickLayouts, stageShortName } from '@shared/stage'
+ import type { MacroAction } from '@shared/macros'
+@@ -120,7 +120,7 @@ export interface NetworkDeps {
+ }
+ 
+ export type RelayCommand =
+-  | { type: 'next' | 'previous' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
++  | { type: 'next' | 'previous'; move?: true } | { type: 'back' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' }
+   | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string }
+   | { type: 'quickShow'; text: string }
+   | { type: 'quickPhoto'; assetId: number; name: string }
+@@ -312,13 +312,18 @@ export class NetworkManager {
+ 
+   private baseState(): RemoteState {
+     const s = this.d.settings
+-    return buildRemoteState({
++    const st = buildRemoteState({
+       feed: this.d.feed(), macros: s.get('macros'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), messages: s.get('messages'), props: s.get('props'),
+       overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), cameraPresets: s.get('cameraPresets'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), zoom: this.d.live.get().zoom,
+-      liveSlideId: this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
++      liveSlideId: this.nav.cueId ?? this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
+     })
++    return this.nav.back ? { ...st, back: this.nav.back } : st
+   }
+ 
++  private nav: RemoteNavInfo = { cueId: null, back: null }
++  /** Round 158: the countdown or video item sent live, and the operator's "Back to …", for phones and desks. */
++  setNav(v: RemoteNavInfo): void { this.nav = { cueId: v.cueId, back: v.back } }
++
+   private service: Omit<RemoteService, 'serverNow'> = NO_SERVICE
+   /** The operator window publishes the open service's clock; phones and the stage get it with this computer's time. */
+   setService(v: Omit<RemoteService, 'serverNow'>): void {
+@@ -511,7 +516,8 @@ export class NetworkManager {
+       if (r.warnings.length > 0) throw new Error(r.warnings[0])
+     }
+     switch (cmd.type) {
+-      case 'next': case 'previous': return this.d.relay({ type: cmd.type })
++      case 'next': case 'previous': return this.d.relay(cmd.move ? { type: cmd.type, move: true } : { type: cmd.type })
++      case 'back': return this.d.relay({ type: 'back' })
+       case 'camera': return this.d.setCameraLayout(cmd.target, cmd.layout)
+       case 'cameraSource': return this.d.setCameraSource?.(cmd.id)
+       case 'cameraPreset': {
+diff --git a/src/main/web/deskPage.ts b/src/main/web/deskPage.ts
+index c53ebbd..a5f4bb1 100644
+--- a/src/main/web/deskPage.ts
++++ b/src/main/web/deskPage.ts
+@@ -1,7 +1,8 @@
+ import { BRAND_ICON_URI } from '@shared/brand'
+ import { CAMERA_LAYOUTS } from '../../shared/camera'
+ import { STREAM_TRANSITIONS, STREAM_TRANSITION_MAX_MS, STREAM_TRANSITION_MIN_MS } from '../../shared/streamTransition'
+-import { ICONS, scriptJson, svg } from './pages'
++import { FULLSCREEN_JS, ICONS, THUMB_CSS, scriptJson, svg, thumbJs } from './pages'
++import { MOTION_CSS } from '../../shared/motionLoops'
+ 
+ /**
+  * Round 154: the technician desk, a page for a laptop or desktop on the same network (see shared/desk.ts). It uses the phone
+@@ -17,6 +18,8 @@ import { ICONS, scriptJson, svg } from './pages'
+ /** The phone remote's icons, and a few more a desk needs (same 24 × 24 line style). */
+ export const DESK_ICONS: Record<string, string> = {
+   ...ICONS,
++  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), // round 158: Back to …
++  expand: svg('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M16 21h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>'), // round 158: full screen
+   logout: svg('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'),
+   refresh: svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
+   home: svg('<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
+@@ -41,7 +44,7 @@ export const DESK_ICONS: Record<string, string> = {
+  * grey is the rest. A filled button (primary, danger, confirm) draws its icon in its own text colour, for contrast.
+  */
+ export const ICON_TONES: Record<string, 'blue' | 'red' | 'green' | 'amber' | 'violet' | 'cyan' | 'grey'> = {
+-  left: 'blue', right: 'blue', up: 'blue', down: 'blue', skipBack: 'blue', skipFwd: 'blue', flow: 'blue', slides: 'blue', layout: 'blue', home: 'blue', grid: 'blue', pointer: 'blue', globe: 'blue',
++  left: 'blue', right: 'blue', up: 'blue', down: 'blue', skipBack: 'blue', skipFwd: 'blue', flow: 'blue', slides: 'blue', layout: 'blue', home: 'blue', grid: 'blue', pointer: 'blue', globe: 'blue', undo: 'amber', expand: 'blue',
+   stream: 'red', record: 'red', blank: 'red', clear: 'red', stop: 'red', logout: 'red', scissors: 'red',
+   play: 'green', send: 'green', check: 'green', login: 'green', refresh: 'green', plus: 'green', sound: 'green', showText: 'green',
+   actions: 'amber', timer: 'amber', clock: 'amber', megaphone: 'amber', message: 'amber', bible: 'amber', zoomIn: 'amber', zoomOut: 'amber', notes: 'amber', sun: 'amber',
+@@ -53,6 +56,17 @@ export const ICON_TONES: Record<string, 'blue' | 'red' | 'green' | 'amber' | 'vi
+ export const TONED_ICONS: Record<string, string> = Object.fromEntries(Object.entries(DESK_ICONS).map(([k, v]) => [k, v.replace('class="ico"', `class="ico t-${ICON_TONES[k] ?? 'grey'}"`)]))
+ const I = TONED_ICONS
+ 
++const EXTRA_CSS = `
++/* Round 158: Back to …, the web page box, full screen, Bible Prev on small screens */
++button.backb{border:2px solid var(--warn);background:rgba(245,158,11,.14);color:var(--warn);font-weight:700;width:100%;justify-content:center}
++button.backb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++.webbox .row button{flex:1 1 auto}
++#fullhint{white-space:nowrap;position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:80;background:rgba(0,0,0,.78);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;pointer-events:none;transition:opacity .4s}
++#fullhint.gone{opacity:0}
++html[data-device=phone] #fsBtn span{display:none}
++.sm{display:none}html[data-device=phone] #bprev .lg{display:none}html[data-device=phone] #bprev .sm{display:inline}
++`
++
+ const CSS = `
+ :root{color-scheme:dark;--bg:#0d1117;--panel:#151b23;--raised:#1d2530;--line:#2a3441;--ink:#e6edf3;--muted:#8b98a7;--accent:#4f9cf9;--live:#ef4444;--ok:#22c55e;--warn:#f59e0b;--onaccent:#06101e;--pick:#2563eb;
+ --head:rgba(13,17,23,.96);--on-ink:#cfe3ff;--live-ink:#fecaca;--bad-ink:#fca5a5;--shadow:rgba(0,0,0,.5);
+@@ -124,7 +138,10 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
+ [data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
+ [data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+ .mon .cap{position:absolute;left:8px;bottom:8px;font-size:11px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:6px;color:#ddd}
+-.seek{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
++.seek{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);flex-wrap:nowrap}
++/* Round 158: the time and the length stay on one line beside the bar, whatever the width */
++.seek>span{flex:none;white-space:nowrap;min-width:3.4em;text-align:center}.seek>input{flex:1 1 auto;min-width:40px;width:auto}
++html[data-device=phone] .seek{gap:6px;font-size:11px}html[data-device=phone] .seek>span{min-width:3em}
+ .now{font-size:15px;white-space:pre-wrap;max-height:150px;overflow:auto}.nxt{font-size:13px;color:var(--muted);white-space:pre-wrap;max-height:90px;overflow:auto}
+ .lab{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px}
+ .big-now{font-size:28px;line-height:1.3;white-space:pre-wrap}.big-next{font-size:19px;color:var(--muted);white-space:pre-wrap}
+@@ -137,7 +154,9 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
+ .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+ .sl{flex-direction:column;align-items:stretch;padding:0;overflow:hidden;gap:0;text-align:left}
+ .sl .th{position:relative;aspect-ratio:16/9;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:8px;font-size:12px;text-align:center;white-space:pre-wrap;overflow:hidden}
+-.sl .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
++.sl .th>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
++.sl .th .play{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.sl .th .play .ico{width:30px;height:30px;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
++.sl .th .tx{position:relative}
+ .sl .meta{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12px;color:var(--muted)}.sl .meta .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .sl.cur{border-color:var(--live);box-shadow:0 0 0 1px var(--live)}
+ .shead{display:flex;align-items:center;gap:10px}.shead>div{flex:1;min-width:0;display:flex;flex-direction:column}.shead>div span{font-size:12px;color:var(--muted)}
+@@ -243,7 +262,7 @@ export function deskPage(nonce: string, churchName: string): string {
+ <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+ <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="LC Desk"><meta name="theme-color" content="#0b1220"><link rel="manifest" href="/desk.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">
+ <title>Technician desk · ${name}</title><link rel="icon" type="image/svg+xml" href="${BRAND_ICON_URI}">
+-<style nonce="${nonce}">${CSS}</style></head><body>
++<style nonce="${nonce}">${CSS}${EXTRA_CSS}${THUMB_CSS}${MOTION_CSS}</style></head><body>
+ <div id="login">
+   <img src="${BRAND_ICON_URI}" width="52" height="52" alt="LeurCast">
+   <h1>Technician desk</h1>
+@@ -266,6 +285,7 @@ export function deskPage(nonce: string, churchName: string): string {
+   <span id="load" class="pill opt" title="The main computer’s processor and memory"><i></i><span>Main PC</span></span>
+   <span id="conn" class="pill"><i></i><span>Connecting…</span></span>
+   </div>
++  <button id="fsBtn" class="hidden" title="Fill the screen (or double-tap an empty part of the page)" aria-label="Full screen">${I.expand}<span>Full screen</span></button>
+   <button id="theme" title="Light or dark" aria-label="Light or dark">${I.moon}<span>Theme</span></button>
+   <button id="out" title="Sign out of the technician desk" aria-label="Sign out">${I.logout}<span>Sign out</span></button>
+   </div>
+@@ -277,6 +297,10 @@ export function deskPage(nonce: string, churchName: string): string {
+ <section id="s-actions" data-sec="actions" aria-labelledby="h-actions"><h2 id="h-actions">${I.actions}Actions</h2>
+   <div id="act-lock" class="lock hidden">Your access does not include changing slides. You can still see what is on the screen.</div>
+   <div class="g2"><button id="prev" class="huge">${I.left}<span>Previous</span></button><button id="next" class="huge primary">${I.right}<span>Next</span></button></div>
++  <button id="back" class="big backb hidden" type="button">${I.undo}<span id="backL">Back</span></button>
++  <div class="box webbox hidden" id="webBox"><div class="hd">${I.globe}<span id="webName">Web page on the screen</span></div>
++    <div class="row"><button id="wPrev">${I.left}<span>Page back</span></button><button id="wNext"><span>Page on</span>${I.right}</button><button id="wPlay" class="icon" aria-label="Play the video on the page" title="Play the video on the page">${I.play}</button><button id="wPause" class="icon" aria-label="Pause the video on the page" title="Pause the video on the page">${I.pause}</button><button id="wMute" class="icon" aria-label="Sound of the page" title="Sound of the page">${I.sound}</button><button id="wReload" class="icon" aria-label="Reload the page" title="Reload the page">${I.reset}</button></div>
++    <div class="note">Next and Previous go on to the next slide in LeurCast. These buttons act on the web page on the audience screen: its own slides (Canva, Google Slides…), its video and its sound.</div></div>
+   <div class="g2"><button id="itemPrev">${I.skipBack}<span id="itemPrevL">Previous item</span></button><button id="itemNext">${I.skipFwd}<span id="itemNextL">Next item</span></button></div>
+   <div class="box"><div class="hd">${I.screen}Output</div><div id="out-lock" class="lock hidden">Your access does not include blanking or clearing the screen.</div>
+     <div class="g3"><button id="blackBtn">${I.blank}<span>Blank output</span></button><button id="textBtn">${I.hideText}<span>Hide lyrics</span></button><button id="clearBtn">${I.clear}<span>Clear all</span></button></div></div>
+@@ -317,8 +341,8 @@ export function deskPage(nonce: string, churchName: string): string {
+   <div class="g3"><select id="bbook" aria-label="Book"></select><select id="bch" aria-label="Chapter"></select><select id="bvs" aria-label="Verse"></select></div>
+   <div id="bnow" class="note hidden"></div>
+   <div id="bres" class="verses"></div>
+-  <div class="row end"><button id="bprev">${I.eye}<span>Preview</span></button><button id="bsend" class="primary">${I.send}<span>Send to output</span></button></div>
+-  <div class="note">Click a verse to pick it; a click next to the picked verses adds to them. Picked verses are blue; verses on the output are red.</div>
++  <div class="row end"><button id="bprev" title="Show the passage here first">${I.eye}<span class="lg">Preview</span><span class="sm">Prev</span></button><button id="bsend" class="primary">${I.send}<span>Send to output</span></button></div>
++  <div class="note">Click a verse to pick it; a click next to the picked verses adds to them. Double-click (double-tap) a verse to send it to the output at once. Picked verses are blue; verses on the output are red.</div>
+ </section>
+ <section id="s-chat" data-sec="chat" aria-labelledby="h-chat"><h2 id="h-chat">${I.chat}Chat with the operator</h2>
+   <div id="chatlog" class="chatlog"></div>
+@@ -400,6 +424,8 @@ export function deskPage(nonce: string, churchName: string): string {
+     <div id="rnow" class="now"></div>
+     <div class="lab">Next</div><div id="rnext" class="nxt"></div>
+     <div class="g2"><button id="rprev" class="big">${I.left}<span>Previous</span></button><button id="rnextBtn" class="big primary"><span>Next</span>${I.right}</button></div>
++    <button id="rback" class="big backb hidden" type="button">${I.undo}<span id="rbackL">Back</span></button>
++    <div class="g2 hidden" id="rweb"><button id="rwPrev" title="The web page's previous slide">${I.left}<span>Page back</span></button><button id="rwNext" title="The web page's next slide"><span>Page on</span>${I.right}</button></div>
+     <div class="g2"><button id="rblack">${I.blank}<span>Blank</span></button><button id="rtext">${I.hideText}<span>Hide lyrics</span></button></div>
+   </div>
+ </aside>
+@@ -412,6 +438,7 @@ export function deskPage(nonce: string, churchName: string): string {
+ (function(){
+ var LAYOUTS=${layouts}, EFFECTS=${effects}, TMIN=${STREAM_TRANSITION_MIN_MS}, TMAX=${STREAM_TRANSITION_MAX_MS}, IC=${scriptJson(TONED_ICONS)};
+ var KEY='leurcast.desk';
++${thumbJs('token')}
+ var $=function(id){return document.getElementById(id)};
+ var store={};try{store=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){store={}}
+ function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+@@ -459,6 +486,16 @@ function deviceOf(){var w=window.innerWidth,h=window.innerHeight,coarse=window.m
+ var device='';
+ function applyDevice(){var d=deviceOf(),o=window.innerWidth>window.innerHeight?'land':'port';var r=document.documentElement;r.dataset.orient=o;if(d!==device){device=d;r.dataset.device=d;arrangeNav()}}
+ window.addEventListener('resize',applyDevice);window.addEventListener('orientationchange',function(){setTimeout(applyDevice,150)});
++// ----- Round 158: on a phone or tablet, double-tap an empty part of the page to fill the screen, and again to leave (the phone
++// remote's own code). Buttons, fields, the slides and the verses keep their own taps; the Full screen button does the same.
++var FS_TAP='button,a,input,select,textarea,label,summary,[role=button],iframe,[data-hold],.verse,.sl';
++function fsSay(t){toast(t)}
++function fsAllowed(){return device!=='desktop'||!!(window.matchMedia&&window.matchMedia('(any-pointer: coarse)').matches)}
++${FULLSCREEN_JS}
++$('fsBtn').addEventListener('click',toggleFull);
++function fsLabel(){$('fsBtn').classList.toggle('hidden',!fsAllowed());setLabel($('fsBtn'),isFull()?'Leave full screen':'Full screen','expand')}
++['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,fsLabel)});
++window.addEventListener('resize',fsLabel);
+ // Light or dark: the computer's own setting until the person picks one here.
+ function themeNow(){if(store.theme==='light'||store.theme==='dark')return store.theme;return window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}
+ function applyTheme(){var t=themeNow();document.documentElement.dataset.theme=t;var b=$('theme');var old=b.querySelector('svg');var n=ic(t==='light'?'moon':'sun');if(old)b.replaceChild(n,old);b.title=t==='light'?'Dark theme':'Light theme'}
+@@ -476,7 +513,7 @@ function closeSheet(){$('sheet').classList.remove('open')}
+ $('more').addEventListener('click',function(){arrangeNav();$('sheet').classList.add('open')});
+ $('sheet').addEventListener('click',function(e){if(e.target===this)closeSheet()});
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
+-$('miniprev').addEventListener('click',function(){cmd({type:'previous'})});$('mininext').addEventListener('click',function(){cmd({type:'next'})});
++$('miniprev').addEventListener('click',prev);$('mininext').addEventListener('click',next);
+ $('minit').addEventListener('click',function(){setTab('actions')});
+ 
+ // ----- Sections: one shown at a time, remembered on this computer
+@@ -550,7 +587,18 @@ function loadOutline(){if(!st||st.outlineRev===outRev||!can('slides'))return;out
+ if(token){api('/api/state').then(function(r){if(r.status===200){show(true);apply(r.body);setTab(tab);connect();loadLib()}else{token='';store.token='';save()}},function(){$('err').textContent='The main computer did not answer.'})}
+ 
+ // ----- Actions and the live rail
+-function next(){cmd({type:'next'})}function prev(){cmd({type:'previous'})}
++// Round 158: move: Next and Previous always go on to the next or previous slide in LeurCast, whatever it shows (a slide-show web
++// page, a video, a countdown); the Web page buttons turn a web page's own slides.
++function next(){cmd({type:'next',move:true})}function prev(){cmd({type:'previous',move:true})}
++// Round 158: Back to the service after a detour, as the operator's own "Back to …" button.
++function back(){cmd({type:'back'}).then(function(ok){if(ok)toast('Back to '+(st&&st.back||'the service'),true)})}
++$('back').addEventListener('click',back);$('rback').addEventListener('click',back);
++// Round 158: the web page on the audience screen, with the phone remote's web controls (the same /api/web the phone uses).
++function webSend(c){return api('/api/web',{method:'POST',body:c}).then(function(r){if(r.status===401){signOut('Signed out. Sign in again.');return}if(r.status!==200||(r.body&&r.body.ok===false))toast((r.body&&(r.body.message||r.body.error))||'That did not reach the page.')},function(){toast('The main computer did not answer.')})}
++$('wPrev').addEventListener('click',function(){webSend({type:'key',key:'ArrowLeft'})});$('wNext').addEventListener('click',function(){webSend({type:'key',key:'ArrowRight'})});
++$('rwPrev').addEventListener('click',function(){webSend({type:'key',key:'ArrowLeft'})});$('rwNext').addEventListener('click',function(){webSend({type:'key',key:'ArrowRight'})});
++$('wPlay').addEventListener('click',function(){webSend({type:'media',action:'play'})});$('wPause').addEventListener('click',function(){webSend({type:'media',action:'pause'})});
++$('wMute').addEventListener('click',function(){webSend({type:'mute',muted:!(st&&st.web&&st.web.muted)})});$('wReload').addEventListener('click',function(){webSend({type:'reload'})});
+ $('prev').addEventListener('click',prev);$('next').addEventListener('click',next);$('rprev').addEventListener('click',prev);$('rnextBtn').addEventListener('click',next);
+ $('itemPrev').addEventListener('click',function(){cmd({type:'item',op:'previous'})});$('itemNext').addEventListener('click',function(){cmd({type:'item',op:'next'})});
+ function black(){cmd({type:'black',state:'toggle'})}
+@@ -595,14 +643,24 @@ function drawSlides(gs,gi,active){
+   ids.forEach(function(id,i){
+     var sl=byId[id]||{};var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.type='button';b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':''));
+     var th=mk('div','th',undefined,b);
+-    if(sl.look&&sl.look.poster){var im=mk('img',undefined,undefined,th);im.alt='';im.loading='lazy';im.src='/media/'+sl.look.poster+'?t='+encodeURIComponent(token)+'&thumb=1'}
+-    else th.textContent=sl.text||'(no words)';
++    // Round 158: drawn like the screen (backgrounds, pictures, motion loops, designed objects, countdowns), with the phone remote's code.
++    var look=sl.look;
++    if(look&&look.poster){var im=mk('img',undefined,undefined,th);im.alt='';im.loading='lazy';im.src='/media/'+look.poster+'?t='+encodeURIComponent(token)+'&thumb=1';mk('div','play',undefined,th).appendChild(ic('play'))}
++    else if(look){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
++    else mk('div','tx',sl.text||'',th);
+     var m=mk('div','meta',undefined,b);mk('b',undefined,String(i+1),m);mk('span','lb',sl.label||'Slide',m);if(id===active)mk('span','tag','LIVE',m);
+     b.addEventListener('click',function(){if(toStream)cmd({type:'streamSend',slideId:id}).then(function(ok){if(ok)toast('Sent to the stream: slide '+(i+1),true)});else cmd({type:'goto',slideId:id})});
+     if(id===active)activeEl=b;
+   });
++  requestAnimationFrame(fitThumbs);
+   if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'nearest'});lastActive=active;
+ }
++var thumbW=0;
++function fitThumbs(){
++  var first=document.querySelector('#slides .th');if(!first)return;var w=first.clientWidth;if(!w)return;thumbW=w;
++  var sc='scale('+(w/THUMB_W)+')',all=document.querySelectorAll('#slides .tc');for(var i=0;i<all.length;i++)all[i].style.transform=sc;
++}
++window.addEventListener('resize',function(){if(tab==='slides')requestAnimationFrame(fitThumbs)});
+ function setSendTo(on){toStream=on;$('toScreen').classList.toggle('on',!on);$('toStream').classList.toggle('on',on);slideSig='';render()}
+ $('toScreen').addEventListener('click',function(){setSendTo(false)});$('toStream').addEventListener('click',function(){setSendTo(true)});
+ 
+@@ -636,13 +694,20 @@ function preview(){
+     bref=bPick?refOf(bPick):(got.book+' '+got.ch);$('bq').value=bref;drawPassage(true);
+   },function(){toast('The main computer did not answer.')});
+ }
++var vTap={n:0,t:0,pre:null};
+ function drawPassage(scroll){
+   var r=$('bres');r.textContent='';if(!bShown)return;mk('div','lab',bShown.book+' '+bShown.ch+' · '+bShown.v,r);var first=null;
+   bShown.verses.forEach(function(x){
+     var picked=bPick&&x.verse>=bPick.from&&x.verse<=bPick.to,live=isLiveVerse(x.verse);
+     var b=mk('button','verse'+(picked?' pick':'')+(live?' live':''),undefined,r);b.type='button';
+     mk('sup',undefined,String(x.verse),b);mk('span',undefined,x.text,b);if(picked)mk('span','tag pv','PREVIEW',b);if(live)mk('span','tag','LIVE',b);
+-    b.addEventListener('click',function(){if(bPick&&(x.verse===bPick.to+1||x.verse===bPick.from-1))bPick={from:Math.min(bPick.from,x.verse),to:Math.max(bPick.to,x.verse)};else bPick={from:x.verse,to:x.verse};bref=refOf(bPick);$('bq').value=bref;drawPassage(false)});
++    b.addEventListener('click',function(){
++      // Round 158: a second click on the same verse soon after (a double-click or double-tap) sends it to the output at once:
++      // the verses that were picked when it is one of them, else that verse alone.
++      var now=Date.now();
++      if(vTap.n===x.verse&&now-vTap.t<450){var pre=vTap.pre;vTap={n:0,t:0,pre:null};bPick=pre&&x.verse>=pre.from&&x.verse<=pre.to?pre:{from:x.verse,to:x.verse};bref=refOf(bPick);$('bq').value=bref;drawPassage(false);sendBible();return}
++      vTap={n:x.verse,t:now,pre:bPick?{from:bPick.from,to:bPick.to}:null};
++      if(bPick&&(x.verse===bPick.to+1||x.verse===bPick.from-1))bPick={from:Math.min(bPick.from,x.verse),to:Math.max(bPick.to,x.verse)};else bPick={from:x.verse,to:x.verse};bref=refOf(bPick);$('bq').value=bref;drawPassage(false)});
+     if(!first&&(picked||live))first=b;
+   });
+   if(scroll&&first)first.scrollIntoView({block:'nearest'});
+@@ -651,7 +716,8 @@ function searchWords(q,why){
+   api('/api/bible/search?v='+encodeURIComponent(ver())+'&q='+encodeURIComponent(q)).then(function(x){var j=x.body||{};var r=$('bres');r.textContent='';bShown=null;
+     if(!j.hits||!j.hits.length){empty(r,why||'Nothing found.');return}
+     mk('div','lab',j.hits.length+' verses found',r);
+-    j.hits.forEach(function(h){var b=mk('button','verse',undefined,r);b.type='button';mk('b',undefined,h.reference,b);mk('span',undefined,h.text,b);b.addEventListener('click',function(){$('bq').value=h.reference;preview()})});
++    j.hits.forEach(function(h){var b=mk('button','verse',undefined,r);b.type='button';mk('b',undefined,h.reference,b);mk('span',undefined,h.text,b);
++      b.addEventListener('click',function(){var now=Date.now();if(vTap.n===h.reference&&now-vTap.t<450){vTap={n:0,t:0,pre:null};$('bq').value=h.reference;sendBible();return}vTap={n:h.reference,t:now,pre:null};$('bq').value=h.reference;preview()})});
+   },function(){});
+ }
+ function sendBible(){
+@@ -765,6 +831,11 @@ function render(){
+   ['rblack','blackBtn','rtext','textBtn','clearBtn'].forEach(function(id){$(id).disabled=!scrOk});
+   [$('rblack'),$('blackBtn')].forEach(function(b){b.classList.toggle('danger',L.black);setLabel(b,L.black?(b.id==='rblack'?'Show':'Show output'):(b.id==='rblack'?'Blank':'Blank output'),L.black?'screen':'blank')});
+   [$('rtext'),$('textBtn')].forEach(function(b){b.classList.toggle('on',L.textCleared);setLabel(b,L.textCleared?'Show lyrics':'Hide lyrics',L.textCleared?'showText':'hideText')});
++  // Round 158: Back to … (only while the operator's own button shows), and the web page's own controls while one is live.
++  var bk=sOk&&st.back?st.back:'';['back','rback'].forEach(function(id){$(id).classList.toggle('hidden',!bk)});
++  if(bk){$('backL').textContent='Back to '+bk;$('rbackL').textContent='Back to '+bk;$('back').title=$('rback').title='Put the service back on screen where it was, and carry on from there'}
++  var wb=sOk&&st.web?st.web:null;$('webBox').classList.toggle('hidden',!wb);$('rweb').classList.toggle('hidden',!wb);
++  if(wb){$('webName').textContent='Web page on the screen: '+wb.label;$('wMute').classList.toggle('on',!!wb.muted);$('wMute').title=wb.muted?'Turn the page sound on':'Turn the page sound off'}
+   // Actions
+   if(tab==='actions'){
+     $('act-lock').classList.toggle('hidden',sOk);$('out-lock').classList.toggle('hidden',scrOk);
+@@ -883,7 +954,7 @@ function label(id){for(var i=0;i<LAYOUTS.length;i++)if(LAYOUTS[i].id===id)return
+ var skew=0;setInterval(function(){if(!st)return;if(st.service&&st.service.serverNow)skew=st.service.serverNow-Date.now();var dd=new Date(Date.now()+skew);$('sclock').lastChild.textContent=dd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})},1000);
+ // Positions move between updates (the main computer sends a change, not every second).
+ setInterval(function(){if(!st)return;var t=0;if(st.audio.status==='playing'){st.audio.positionMs+=500;t=1}if(st.video&&st.video.playing){st.video.positionMs+=500;t=1}if(t)render()},500);
+-applyTheme();applyDevice();setTab(tab);
++applyTheme();applyDevice();fsLabel();setTab(tab);
+ })();
+ </script></body></html>`
+ }
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index c7a26bb..bd5d461 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -111,7 +111,17 @@ function placeholder(b,e){
+   var i=el('div','font-size:2.2em;line-height:1;opacity:.9',b);i.innerHTML=e.kind==='web'?ICON_GLOBE:ICON_CAM;
+   var host='';if(e.kind==='web'){try{host=new URL(e.text).host.replace(/^www\\./,'')}catch(x){}}
+   var t=el('div','margin-top:.35em;font-weight:600;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',b);t.textContent=e.kind==='web'?(host||'Web page'):((e.input&&e.input.label)||'Camera');
+-}
++  // Round 158: a YouTube video shows its own picture in a thumbnail (from YouTube's picture server; the card stays if it cannot load).
++  var yt=THUMB&&e.kind==='web'?ytId(e.text):'';
++  if(yt){b.style.position=b.style.position||'absolute';var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',null);im.alt='';im.referrerPolicy='no-referrer';
++    im.onerror=function(){im.remove()};im.src='https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg';b.insertBefore(im,b.firstChild);
++    i.style.position='relative';i.style.filter='drop-shadow(0 2px 6px rgba(0,0,0,.7))';t.style.position='relative';t.style.background='rgba(0,0,0,.6)';t.style.padding='.1em .5em';t.style.borderRadius='.4em'}
++}
++function ytClean(v){return /^[A-Za-z0-9_-]{6,20}$/.test(v||'')?v:''}
++function ytId(u){try{var x=new URL(u),h=x.hostname.replace(/^(www|m)\\./,'');
++  if(h==='youtu.be')return ytClean(x.pathname.slice(1));
++  if(h==='youtube.com'||h==='youtube-nocookie.com'){if(x.searchParams.get('v'))return ytClean(x.searchParams.get('v'));var m=/^\\/(embed|shorts|live)\\/([A-Za-z0-9_-]{6,20})/.exec(x.pathname);if(m)return m[2]}
++ }catch(x2){}return ''}
+ // A shape: its colour, gradient, picture or video fill, in its outline (ellipse, rounded, triangle, diamond).
+ function shapeFill(b,e){
+   var f=e.fill||{type:'solid',color:'#3b82f6'},fx=e.fx||{};b.style.overflow='hidden';
+@@ -264,6 +274,56 @@ function hex(c){var m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c||'')
+  * exactly with its picture. A slow drift between the two clocks is followed (over about a minute) and never acted on.
+  * swStep(state, wallSeconds, soundSeconds, videoSeconds) returns the milliseconds to correct, or 0.
+  */
++/**
++ * Round 158: slide thumbnails drawn by the same code as the browser output, at 640 × 360 and scaled to the card (written for the
++ * phone remote in round 41, shared with the technician desk). tokVar: the page's variable that holds its sign-in token.
++ * Motion loops stand still except on the live card, so a page of thumbnails costs no more than pictures.
++ */
++export const THUMB_CSS = `.th>.tc{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;pointer-events:none}
++.th>.tc *{animation-play-state:paused !important}.sl.cur .th>.tc *{animation-play-state:running !important}
++.tc .layer{position:absolute;inset:0;overflow:hidden}.tc .layer>.media{position:absolute;inset:0;width:100%;height:100%}.tc .dim{position:absolute;inset:0}.tc .text{position:absolute;inset:0;display:flex;box-sizing:border-box}.tc .box{position:absolute;display:flex;justify-content:center}.tc .t{white-space:pre-wrap;overflow-wrap:anywhere;width:100%}`
++export const thumbJs = (tokVar: string): string => `var THUMB_W=640,THUMB_H=360,DEF_FMT=${JSON.stringify(DEFAULT_FORMAT)};
++var drawThumb=(function(){
++  var MOTION=${MOTION_JSON};var parseRich=${parseRich.toString()};
++  var transparent=false,layoutA=null,altStyle=null,creditScale=100,THUMB=true;
++  function H(){return THUMB_H}function W(){return THUMB_W}
++  function mediaUrl(id){return '/media/'+id+'?t='+encodeURIComponent(${tokVar})}function thumbUrl(id){return mediaUrl(id)+'&thumb=1'}
++  ${SLIDE_JS}
++  return function(look){return build({background:look.background||'#000000',media:look.media||null,format:look.format||DEF_FMT,text:look.text||'',elements:look.elements||null,alt:look.alt||''})};
++})();`
++
++/** Round 158: double-tap full screen, written for the phone remote in round 43 and shared with the technician desk. */
++export const FULLSCREEN_JS = `// ---- Double-tap anywhere that is not a button: the whole page fills the screen; double-tap again to leave (round 43; shared with the
++// technician desk in round 158). The page defines $, mk, FS_TAP (what a double-tap ignores), fsSay(text) and fsAllowed().
++// Android and iPad browsers allow this from a page. An iPhone does not: there the remote opens full screen from its Home Screen icon.
++var lastTap=0, lastTapX=0, lastTapY=0, lastTouchToggle=0;
++var TAPPABLE=FS_TAP;
++function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
++function canFull(){var d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&document.fullscreenEnabled!==false}
++function standalone(){return (window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone===true}
++function fullHint(text){var h=$('fullhint');if(!h){h=mk('div','',undefined,document.body);h.id='fullhint'}h.textContent=text;h.classList.remove('gone');clearTimeout(fullHint.t);fullHint.t=setTimeout(function(){h.classList.add('gone')},1800)}
++function toggleFull(){
++  if(standalone()&&!canFull())return;
++  if(!canFull()){fsSay('This phone cannot fill the screen from a web page. In Safari tap Share, then Add to Home Screen, and open LeurCast from that icon: it opens full screen.');return}
++  var d=document.documentElement;
++  if(isFull()){var x=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(x&&x.catch)x.catch(function(){});return}
++  var p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});
++  if(p&&p.then)p.then(function(){fullHint('Full screen · double-tap to leave')},function(){fsSay('The browser did not allow full screen just now. Try again.')});
++}
++window.cdToggleFull=toggleFull;
++document.addEventListener('touchend',function(e){
++  if(!fsAllowed())return;
++  if(e.touches&&e.touches.length)return;
++  var t=e.changedTouches&&e.changedTouches[0];if(!t)return;
++  if(e.target.closest&&e.target.closest(TAPPABLE)){lastTap=0;return}
++  var now=Date.now();
++  if(now-lastTap<350&&Math.abs(t.clientX-lastTapX)<40&&Math.abs(t.clientY-lastTapY)<40){e.preventDefault();lastTap=0;lastTouchToggle=now;toggleFull()}
++  else{lastTap=now;lastTapX=t.clientX;lastTapY=t.clientY}
++},{passive:false});
++document.addEventListener('dblclick',function(e){if(!fsAllowed())return;if(Date.now()-lastTouchToggle<800)return;if(e.target.closest&&e.target.closest(TAPPABLE))return;toggleFull()});
++['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){document.body.classList.toggle('isfull',isFull());if(!isFull())fullHint('Full screen off')})});
++`
++
+ export const SOUND_WATCH_JS = `function swStep(s,w,c,m){
+   if(s.w==null||w<s.w){s.w=w;s.c=c;s.m=m;s.lag=0;s.base=0;s.hi=0;s.cool=0;return 0}
+   var dw=w-s.w,dc=c-s.c,dm=m-s.m;s.w=w;s.c=c;s.m=m;
+@@ -1464,8 +1524,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+ .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
+ .sl.cur{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
+ .sl .th{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
+-.sl .th>.tc{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;pointer-events:none}
+-.sl .th>.tc *{animation-play-state:paused !important}
++${THUMB_CSS}
+ .sl .th .play{position:absolute;inset:0;display:grid;place-items:center;color:#fff}.sl .th .play .ico{width:30px;height:30px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+ .sl .meta{display:flex;align-items:center;gap:6px;padding:5px 7px}.sl .n{font-size:11px;font-weight:800;color:var(--muted)}.sl .lab{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+ .sl .tx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;color:#fff;font-size:12px;line-height:1.25;white-space:pre-wrap;overflow:hidden}
+@@ -1481,8 +1540,6 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
+ .chips button{flex:none;min-height:32px;padding:4px 11px;border-radius:99px;font-size:12px;white-space:nowrap;background:var(--card);border:1px solid var(--border)}
+ .sendrow{display:flex;gap:6px}.sendrow button{flex:none;width:44px;padding:0}#bver{width:92px;flex:none}#cname{width:32%;flex:none}
+ .act.short .lw{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+-.tc .layer{position:absolute;inset:0;overflow:hidden}.tc .layer>.media{position:absolute;inset:0;width:100%;height:100%}.tc .dim{position:absolute;inset:0}.tc .text{position:absolute;inset:0;display:flex;box-sizing:border-box}.tc .box{position:absolute;display:flex;justify-content:center}.tc .t{white-space:pre-wrap;overflow-wrap:anywhere;width:100%}
+-.sl.cur .th>.tc *{animation-play-state:running !important}
+ /* Stage */
+ .snow{white-space:pre-wrap;font-size:22px;line-height:1.3;font-weight:600}.snext{white-space:pre-wrap;font-size:15px;line-height:1.3;color:var(--muted)}
+ .notes{background:#3a3318;border-color:#6b5b1e;color:#fff4c2;white-space:pre-wrap;font-size:16px;line-height:1.4}
+@@ -1567,15 +1624,7 @@ function mk(tag,cls,text,parent){var e=document.createElement(tag);if(cls)e.clas
+ // An icon from the page's own set (constant SVG, never text from the network).
+ function ic(name){var t=document.createElement('span');t.innerHTML=IC[name]||'';return t.firstChild||document.createTextNode('')}
+ // Slide thumbnails are drawn by the same code as the browser output, at 640×360, then scaled to the card (round 41).
+-var THUMB_W=640,THUMB_H=360,DEF_FMT=${JSON.stringify(DEFAULT_FORMAT)};
+-var drawThumb=(function(){
+-  var MOTION=${MOTION_JSON};var parseRich=${parseRich.toString()};
+-  var transparent=false,layoutA=null,altStyle=null,creditScale=100,THUMB=true;
+-  function H(){return THUMB_H}function W(){return THUMB_W}
+-  function mediaUrl(id){return '/media/'+id+'?t='+encodeURIComponent(tok)}function thumbUrl(id){return mediaUrl(id)+'&thumb=1'}
+-  ${SLIDE_JS}
+-  return function(look){return build({background:look.background||'#000000',media:look.media||null,format:look.format||DEF_FMT,text:look.text||'',elements:look.elements||null,alt:look.alt||''})};
+-})();
++${thumbJs('tok')}
+ function api(path,body){
+   if(PREVIEW){
+     if(path==='/api/state')return Promise.resolve(PREVIEW.state);
+@@ -1711,34 +1760,9 @@ function syncScreen(){
+   var im=host.querySelector('img');if(!snapMode&&im)im.remove();
+   if(!snapMode)host.querySelector('.fb').hidden=true;else if(!host.querySelector('img'))host.querySelector('.fb').hidden=false;
+ }
+-// ---- Double-tap anywhere that is not a button: the whole remote fills the screen; double-tap again to leave (round 43).
+-// Android and iPad browsers allow this from a page. An iPhone does not: there the remote opens full screen from its Home Screen icon.
+-var lastTap=0, lastTapX=0, lastTapY=0, lastTouchToggle=0;
+-var TAPPABLE='button,a,input,select,textarea,label,summary,[role=button],.hold,.tile,.chip';
+-function isFull(){return !!(document.fullscreenElement||document.webkitFullscreenElement)}
+-function canFull(){var d=document.documentElement;return !!(d.requestFullscreen||d.webkitRequestFullscreen)&&document.fullscreenEnabled!==false}
+-function standalone(){return (window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)||navigator.standalone===true}
+-function fullHint(text){var h=$('fullhint');if(!h){h=mk('div','',undefined,document.body);h.id='fullhint'}h.textContent=text;h.classList.remove('gone');clearTimeout(fullHint.t);fullHint.t=setTimeout(function(){h.classList.add('gone')},1800)}
+-function toggleFull(){
+-  if(standalone()&&!canFull())return;
+-  if(!canFull()){flash('This phone cannot fill the screen from a web page. In Safari tap Share, then Add to Home Screen, and open the remote from that icon: it opens full screen.');return}
+-  var d=document.documentElement;
+-  if(isFull()){var x=(document.exitFullscreen||document.webkitExitFullscreen).call(document);if(x&&x.catch)x.catch(function(){});return}
+-  var p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'});
+-  if(p&&p.then)p.then(function(){fullHint('Full screen · double-tap to leave')},function(){flash('The browser did not allow full screen just now. Try again.')});
+-}
+-window.cdToggleFull=toggleFull;
+-document.addEventListener('touchend',function(e){
+-  if(e.touches&&e.touches.length)return;
+-  var t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+-  if(e.target.closest&&e.target.closest(TAPPABLE)){lastTap=0;return}
+-  var now=Date.now();
+-  if(now-lastTap<350&&Math.abs(t.clientX-lastTapX)<40&&Math.abs(t.clientY-lastTapY)<40){e.preventDefault();lastTap=0;lastTouchToggle=now;toggleFull()}
+-  else{lastTap=now;lastTapX=t.clientX;lastTapY=t.clientY}
+-},{passive:false});
+-document.addEventListener('dblclick',function(e){if(Date.now()-lastTouchToggle<800)return;if(e.target.closest&&e.target.closest(TAPPABLE))return;toggleFull()});
+-['fullscreenchange','webkitfullscreenchange'].forEach(function(ev){document.addEventListener(ev,function(){document.body.classList.toggle('isfull',isFull());if(!isFull())fullHint('Full screen off')})});
+-function tickPic(){
++var FS_TAP='button,a,input,select,textarea,label,summary,[role=button],.hold,.tile,.chip';
++function fsSay(t){flash(t)}function fsAllowed(){return true}
++${FULLSCREEN_JS}function tickPic(){
+   var host=$('pic');if(small||!snapMode||document.hidden||picBusy||PREVIEW||!tok)return;
+   picBusy=true;var im=new Image();
+   im.onload=function(){picBusy=false;if(!snapMode)return;var old=host.querySelector('img');im.alt='';if(old)host.replaceChild(im,old);else host.insertBefore(im,host.firstChild);host.querySelector('.fb').hidden=true};
+diff --git a/src/main/webServer.ts b/src/main/webServer.ts
+index 2b306f0..5bbea87 100644
+--- a/src/main/webServer.ts
++++ b/src/main/webServer.ts
+@@ -395,10 +395,11 @@ export class WebServer {
+    * `frames`: 'https' lets the stage page show a web page that is on air (https only, in a sandboxed frame); 'self' lets the phone
+    * remote show its own live screen (this server's output page). `framed`: this page may be shown inside this server's own pages.
+    */
+-  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' | 'https-self' = false, framed = false, extraScript = ''): void {
++  private html(res: http.ServerResponse, nonce: string, body: string, frames: false | 'https' | 'self' | 'https-self' = false, framed = false, extraScript = '', ytPictures = false): void {
+     res.writeHead(200, this.baseHeaders({
+       'Content-Type': 'text/html; charset=utf-8',
+-      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'https-self' ? ' frame-src https: \'self\';' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
++      // Round 158: ytPictures: the phone remote and the desk show a YouTube slide's own picture in its thumbnail (pictures only).
++      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:${ytPictures ? ' https://i.ytimg.com' : ''}; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'https-self' ? ' frame-src https: \'self\';' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
+     }))
+     res.end(body)
+   }
+@@ -591,13 +592,13 @@ export class WebServer {
+     if (path === '/' && method !== 'POST') {
+       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')
+       const nonce = randomBytes(16).toString('base64')
+-      return this.html(res, nonce, remotePage(nonce, this.deps.churchName(), this.deps.remoteDesign?.()), 'self')
++      return this.html(res, nonce, remotePage(nonce, this.deps.churchName(), this.deps.remoteDesign?.()), 'self', false, '', true)
+     }
+     // ----- Technician desk (Round 154): another computer's browser, paired once with the operator's approval.
+     if (path === '/desk' && method !== 'POST') {
+       if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+       const nonce = randomBytes(16).toString('base64')
+-      return this.html(res, nonce, deskPage(nonce, this.deps.churchName()), 'self')
++      return this.html(res, nonce, deskPage(nonce, this.deps.churchName()), 'self', false, '', true)
+     }
+     if (path === '/api/desk/login' && method === 'POST') {
+       if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+diff --git a/src/preload/index.ts b/src/preload/index.ts
+index 768ca29..fec73d2 100644
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -226,6 +226,7 @@ const api = {
+   remote: {
+     /** The slide list a phone can pick from (the operator window publishes it). */
+     setOutline: (slides: OutlineSlide[]): Promise<void> => ipcRenderer.invoke('remote:setOutline', slides),
++    setNav: (v: { cueId: string | null; back: string | null }): Promise<void> => ipcRenderer.invoke('remote:setNav', v), // round 158
+     /** The open service's clock and start time, for the phones and the stage display (round 40). */
+     setService: (s: { name: string; startsAt: number | null; startedAt: number | null; endedAt: number | null }): Promise<void> => ipcRenderer.invoke('remote:setService', s)
+   },
+@@ -491,5 +492,5 @@ const api = {
+ }
+ 
+ contextBridge.exposeInMainWorld('api', api)
+-type RemoteNav = { type: 'next' | 'previous' | 'black'; clicker?: boolean } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
++type RemoteNav = { type: 'next' | 'previous' | 'black'; clicker?: boolean; move?: boolean } | { type: 'back' } | { type: 'goto'; slideId: string } | { type: 'streamSend'; slideId: string } | { type: 'sermon'; op: 'next' | 'previous' } | { type: 'item'; op: 'next' | 'previous' } | { type: 'scripture'; version: string; reference: string } | { type: 'quickShow'; text: string } | { type: 'quickPhoto'; assetId: number; name: string } | { type: 'quickVideo'; assetId: number; name: string } | { type: 'note'; text: string } | { type: 'quickClear' }
+ export type Api = typeof api
+diff --git a/src/renderer/src/operator/Operator.tsx b/src/renderer/src/operator/Operator.tsx
+index 0e5422c..be2fd12 100644
+--- a/src/renderer/src/operator/Operator.tsx
++++ b/src/renderer/src/operator/Operator.tsx
+@@ -441,6 +441,7 @@ export function Operator() {
+         if (s.returnTo) void returnToFlow(); else if (before) s.goLiveSlide(before); else s.cmd({ type: 'clearAll' })
+         return
+       }
++      if (c.type === 'back') { void returnToFlow(); return } // round 158: the technician desk's "Back to …"
+       if (c.type === 'note') { toast(c.text, 'info', { key: 'phone-note' }); return } // one line, replaced by the next change
+       if (c.type === 'quickVideo') {
+         s.ensureAudience()
+@@ -450,8 +451,9 @@ export function Operator() {
+       }
+       // Round 129: a clicker key caught inside an embedded web page acts exactly like the same key on LeurCast's own page.
+       if ((c.type === 'next' || c.type === 'previous') && c.clicker) { s.step(c.type === 'next' ? 1 : -1); return }
+-      if (c.type === 'next' && !s.live.current) s.goLive()
+-      else s.step(c.type === 'next' ? 1 : -1)
++      // Round 158: a countdown or video item sent live counts as live, so Next goes on from it instead of sending it again.
++      if (c.type === 'next' && !s.navSlide()) s.goLive()
++      else s.step(c.type === 'next' ? 1 : -1, { move: c.move === true })
+     })
+     const stopFeed = startStageFeedSync()
+     void usePresentations.getState().load()
+diff --git a/src/renderer/src/operator/remoteOutlineSync.ts b/src/renderer/src/operator/remoteOutlineSync.ts
+index 45bcb21..c5f5300 100644
+--- a/src/renderer/src/operator/remoteOutlineSync.ts
++++ b/src/renderer/src/operator/remoteOutlineSync.ts
+@@ -5,6 +5,7 @@ import { lookOf } from '@shared/slideLook'
+ 
+ let lastList: Slide[] = []
+ let lastSent = ''
++let lastNav = ''
+ 
+ /** The slide a phone asked for, looked up in the list the outline was built from. */
+ export const outlineSlide = (id: string): Slide | undefined => lastList.find((s) => s.id === id)
+@@ -21,6 +22,10 @@ export function startRemoteOutlineSync(): () => void {
+     const list = computePlayable(s.mode, s.slides, s.song, s.playlist, s.extraSlides)
+     const cur = s.live.current
+     if ((cur && list.some((x) => x.id === cur.id)) || lastList.length === 0) lastList = list
++    // Round 158: the countdown or video item sent live, and the "Back to …" button, for the technician desk.
++    const nav = { cueId: s.cue && (s.live.current?.id ?? null) === s.cue.liveId ? s.cue.slide.id : null, back: s.detour && s.returnTo ? s.returnTo.title.slice(0, 120) : null }
++    const navKey = JSON.stringify(nav)
++    if (navKey !== lastNav) { lastNav = navKey; window.api.remote.setNav(nav).catch(() => { lastNav = '' }) }
+     const outline = outlineOf(lastList)
+     const key = JSON.stringify(outline)
+     if (key === lastSent) return
+diff --git a/src/renderer/src/operator/store.ts b/src/renderer/src/operator/store.ts
+index 5125929..42719a6 100644
+--- a/src/renderer/src/operator/store.ts
++++ b/src/renderer/src/operator/store.ts
+@@ -85,6 +85,14 @@ interface OperatorState {
+   returnTo: ReturnPoint | null
+   /** Something outside that flow (a Bible verse, a song from the library, a quick slide…) is on screen now. */
+   detour: boolean
++  /**
++   * Round 158: a countdown or a video/audio item that was sent live. It starts on screen without changing the live slide, so Next and
++   * Previous (and the technician desk) go on from it, not from the slide before it. liveId: the live slide when it was sent; once
++   * another slide goes live, the cue no longer counts.
++   */
++  cue: { slide: Slide; liveId: string | null } | null
++  /** Round 158: where Next and Previous go on from: the countdown or media item just sent, else the live slide. */
++  navSlide: () => Slide | null
+   clearReturn: () => void
+   setExtraSlides: (slides: Slide[]) => void
+   selectedItemId: number | null
+@@ -214,7 +222,8 @@ interface OperatorState {
+   /** Opens the audience screen when it is closed (used by anything that puts something on screen). */
+   ensureAudience: () => void // put a given slide live (used by the phone remote)
+   setAudienceFullscreen: (on: boolean) => Promise<void>
+-  step: (dir: 1 | -1) => void
++  /** move (round 158, the technician desk): go on in LeurCast even when a slide-show web page is live, instead of turning its slides. */
++  step: (dir: 1 | -1, opts?: { move?: boolean }) => void
+   /** Round 129: puts a slide of the live presentation on air from any page (auto-advance); the page's own list when it holds the slide. */
+   goLiveInLiveList: (slide: Slide) => void
+   jump: (where: 'first' | 'last') => void
+@@ -374,7 +383,12 @@ export const useOperator = create<OperatorState>((set, get) => {
+     if (slide.music) void slideMusic(slide.music)
+     if (slide.countdown) {
+       // A countdown item: the countdown screen gets this timing, starts and shows. The slide underneath does not change.
++      // Round 158: from a video item straight to a countdown item (Next or Previous): the video item's video comes off, as a slide
++      // would take it off, so its sound does not carry on under the countdown.
++      const before = get().cue
++      if (before?.slide.action && before.liveId === (get().live.current?.id ?? null)) window.api.media.command({ type: 'stop' }).catch(() => undefined)
+       void startCountdownCue(slide.countdown)
++      set({ cue: { slide, liveId: get().live.current?.id ?? null } })
+       markActive(slide.id)
+       runCue(slide)
+       slideLiveHook?.(slide)
+@@ -391,12 +405,14 @@ export const useOperator = create<OperatorState>((set, get) => {
+       // autoplay setting now only covers picking a file in the Media library.
+       window.api.media.command({ type: 'load', asset: slide.action.asset, autoplay: true })
+         .catch((e: Error) => set({ notice: `Could not start the media: ${e.message}` }))
++      set({ cue: { slide, liveId: get().live.current?.id ?? null } })
+       markActive(slide.id)
+       runCue(slide)
+       slideLiveHook?.(slide)
+       return
+     }
+     const out = withCredit(slide)
++    if (get().cue) set({ cue: null })
+     send(cut ? { type: 'goLive', slide: out, cut: true } : { type: 'goLive', slide: out })
+     markActive(slide.id)
+     runCue(slide)
+@@ -516,6 +532,11 @@ export const useOperator = create<OperatorState>((set, get) => {
+     playlist: null,
+     returnTo: null,
+     detour: false,
++    cue: null,
++    navSlide: () => {
++      const c = get().cue, cur = get().live.current
++      return c && (cur?.id ?? null) === c.liveId ? c.slide : cur
++    },
+     clearReturn: () => set({ returnTo: null, detour: false }),
+     extraSlides: [],
+     liveList: [],
+@@ -1099,12 +1120,14 @@ export const useOperator = create<OperatorState>((set, get) => {
+       try { set({ audience: await window.api.audience.setFullscreen(on) }) }
+       catch (e) { set({ notice: (e as Error).message }) }
+     },
+-    step: (dir) => {
++    step: (dir, opts) => {
+       const live0 = get().live
+-      const cur0 = live0.current
++      // Round 158: a countdown or video item just sent counts as where the service is (it does not change the live slide).
++      const cur0 = get().navSlide()
+       // Round 129: a slide-show web page on air (Canva, Google Slides, PowerPoint for the web…): Next / Previous turn its own slides,
+       // on every screen and the stream, from the keyboard, a clicker, the phone or the Control API. Leave it with Next item or a slide.
+-      if (cur0 && !live0.black && webPresentationOf(cur0)) {
++      // Round 158: the technician desk moves on (opts.move); it turns the page's slides with its own Web page buttons.
++      if (cur0 && cur0 === live0.current && !live0.black && !opts?.move && webPresentationOf(cur0)) {
+         window.api.web.control({ type: 'key', key: dir === 1 ? 'ArrowRight' : 'ArrowLeft' })
+           .then((r) => { if (!r.ok && r.message) flash(r.message) })
+           .catch(() => undefined)
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 210e5ea..350d212 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Round 158: technician desk navigation, Back to, real previews, Bible double-tap, full screen',
++    items: [
++      'Technician desk: Next and Previous always go on to the next or previous slide, through web pages (Canva, YouTube, Vimeo), countdowns and videos. A Web page box turns a web page’s own slides.',
++      'Technician desk: Back to … returns to the service after a detour, as the operator’s own button does.',
++      'Technician desk: slide previews look like the screen (backgrounds, motion loops, pictures, video posters, YouTube pictures, countdowns).',
++      'Technician desk: double-tap a Bible verse to send it to the output; Preview reads Prev on phones; video and music times stay on one line.',
++      'Technician desk on phones and tablets: double-tap an empty part of the page (or Full screen) to fill the screen, again to leave.'
++    ]
++  },
+   {
+     title: 'Round 157: Reconnecting banner, hold to confirm, desk on the Home Screen, lighter sync',
+     items: [
+diff --git a/src/shared/remote.ts b/src/shared/remote.ts
+index 085dd27..c309d90 100644
+--- a/src/shared/remote.ts
++++ b/src/shared/remote.ts
+@@ -127,7 +127,10 @@ export function parseOutline(x: unknown, lookOk?: (l: unknown) => boolean): Outl
+ // ---------- Commands a phone may send ----------
+ 
+ export type RemoteCommand =
+-  | { type: 'next' | 'previous' }
++  // Round 158: move (the technician desk): go on to the next or previous slide in LeurCast even when a slide-show web page is live
++  // (without it, Next and Previous turn that page's own slides, as they do from a clicker).
++  | { type: 'next' | 'previous'; move?: true }
++  | { type: 'back' } // round 158: Back to the service after a detour, as the operator's "Back to …" button
+   | { type: 'black' | 'freeze'; state: 'on' | 'off' | 'toggle' }
+   | { type: 'clear'; what: 'text' | 'background' | 'all' }
+   | { type: 'macro'; id: string }
+@@ -171,7 +174,8 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
+   if (typeof x !== 'object' || x === null) return null
+   const c = x as Record<string, unknown>
+   switch (c.type) {
+-    case 'next': case 'previous': case 'hideOverlays': return { type: c.type }
++    case 'next': case 'previous': return c.move === true ? { type: c.type, move: true } : { type: c.type }
++    case 'hideOverlays': case 'back': return { type: c.type }
+     case 'black': case 'freeze': return oneOf(c.state, ['on', 'off', 'toggle'] as const) ? { type: c.type, state: c.state } : null
+     case 'clear': return oneOf(c.what, ['text', 'background', 'all'] as const) ? { type: 'clear', what: c.what } : null
+     case 'macro': return idOk(c.id) ? { type: 'macro', id: c.id } : null
+@@ -240,6 +244,21 @@ export interface RemoteState {
+   web?: import('./webControl').RemoteWeb | null // round 86: the web page live on the audience screen, for the phone's web controls
+   streamContent?: RemoteStreamContent // round 144: what the stream shows (following the audience screen, or its own content)
+   desk?: import('./desk').DeskExtras // round 154: only for a technician desk
++  /** Round 158: the operator's "Back to …" (a detour from the service is on screen): what it goes back to. Missing when there is none. */
++  back?: string
++}
++
++/** Round 158: what the operator window publishes about navigation, besides the slide list. */
++export interface RemoteNavInfo {
++  cueId: string | null // a countdown or video item sent live (it does not change the live slide); null when there is none
++  back: string | null // the operator's "Back to …" title while a detour is on screen
++}
++
++export function isRemoteNavInfo(x: unknown): x is RemoteNavInfo {
++  if (typeof x !== 'object' || x === null) return false
++  const v = x as Record<string, unknown>
++  const s = (y: unknown, n: number) => y === null || (typeof y === 'string' && y.length <= n)
++  return Object.keys(v).every((k) => k === 'cueId' || k === 'back') && s(v.cueId, 200) && s(v.back, 120)
+ }
+ 
+ /** Round 144: the stream's own content as a phone and Companion see it. */
+diff --git a/src/shared/remoteUsers.ts b/src/shared/remoteUsers.ts
+index b94a8f6..64d264f 100644
+--- a/src/shared/remoteUsers.ts
++++ b/src/shared/remoteUsers.ts
+@@ -75,7 +75,7 @@ export function commandAllowed(cmd: RemoteCommand, permissions: readonly RemoteP
+ /** The permission a phone command needs. */
+ export function commandPermission(cmd: RemoteCommand): RemotePermission {
+   switch (cmd.type) {
+-    case 'next': case 'previous': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
++    case 'next': case 'previous': case 'back': case 'goto': case 'zoom': case 'sermon': case 'item': case 'scripture': return 'slides'
+     case 'black': case 'freeze': case 'clear': case 'hideOverlays': case 'video': case 'streamContent': case 'streamSend': case 'streamScene': case 'streamLayout': return 'screen' // round 144: what the stream shows is part of the screens
+     case 'timer': case 'message': case 'prop': return 'overlays'
+     case 'macro': return 'macros'
+diff --git a/src/shared/slideLook.ts b/src/shared/slideLook.ts
+index 27e7808..beb20bf 100644
+--- a/src/shared/slideLook.ts
++++ b/src/shared/slideLook.ts
+@@ -1,5 +1,6 @@
+ import type { BackgroundMedia, Slide, SlideElement, TextFormat } from './types'
+ import { isSlide } from './validate'
++import { cueText } from './countdownItem'
+ 
+ /**
+  * Just what it takes to draw a slide small: its background, words or designed objects. The phone remote draws its slide
+@@ -20,6 +21,7 @@ const LOOK_TEXT = 1200 // a thumbnail never needs more words than this
+ /** A slide's look, with long words cut (a thumbnail shows only the start anyway). */
+ export function lookOf(s: Slide): SlideLook {
+   const cut = (t: string) => (t.length > LOOK_TEXT ? t.slice(0, LOOK_TEXT) : t)
++  if (s.countdown) { const c = countdownLook(s); if (c) return c }
+   return {
+     background: s.background, media: s.media ?? null, text: cut(s.text),
+     ...(s.format ? { format: s.format } : {}),
+@@ -29,6 +31,24 @@ export function lookOf(s: Slide): SlideLook {
+   }
+ }
+ 
++/**
++ * Round 158: a countdown item draws as the countdown it starts (its caption and length, on its own background colour, motion loop
++ * or picture), not as the blank slide under it. Null when the look would not pass the checks (then the plain slide is drawn).
++ */
++function countdownLook(s: Slide): SlideLook | null {
++  const cue = s.countdown
++  if (!cue) return null
++  const l = cue.look ?? {}
++  const bg = typeof l.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(l.bgColor) ? l.bgColor : '#000000'
++  const media: BackgroundMedia | null = typeof l.bgMotion === 'string' && l.bgMotion
++    ? { assetId: 0, kind: 'motion', motion: l.bgMotion, dim: typeof l.bgDim === 'number' ? Math.max(0, Math.min(80, l.bgDim)) : 0, fit: 'cover' }
++    : typeof l.bgAssetId === 'number' && l.bgAssetId > 0 && l.bgKind !== 'video'
++      ? { assetId: l.bgAssetId, kind: 'image', dim: typeof l.bgDim === 'number' ? Math.max(0, Math.min(80, l.bgDim)) : 0, fit: 'cover' }
++      : null
++  const look: SlideLook = { background: bg, media, text: cueText(cue, 'Countdown'), ...(s.format ? { format: s.format } : {}) }
++  return isSlideLook(look) ? look : { background: bg, media: null, text: cueText(cue, 'Countdown') }
++}
++
+ /** A look as the operator window sent it: checked with the same rules as a slide, so nothing odd reaches a phone. */
+ export function isSlideLook(x: unknown): x is SlideLook {
+   if (typeof x !== 'object' || x === null) return false
+diff --git a/tests/round155.test.ts b/tests/round155.test.ts
+index c4b3394..08db59b 100644
+--- a/tests/round155.test.ts
++++ b/tests/round155.test.ts
+@@ -171,7 +171,8 @@ describe('Round 155: technician desk sections and icons', () => {
+   })
+   it('obeys the page policy: no inline style attributes, no outside addresses, and no backslashes in the script', () => {
+     expect(html).not.toMatch(/\sstyle="/)
+-    expect(html).not.toMatch(/https?:\/\//)
++    // Round 158: the one outside address is the YouTube picture host of a YouTube slide's thumbnail (pictures only, in the CSP).
++    expect(html.split('https://i.ytimg.com/vi/').join('')).not.toMatch(/https?:\/\//)
+     const page = src('src/main/web/deskPage.ts')
+     const script = page.slice(page.indexOf('<script nonce'), page.indexOf('</script>'))
+     expect(script).not.toContain('\\')
+@@ -179,7 +180,7 @@ describe('Round 155: technician desk sections and icons', () => {
+   it('each new section is shown only with its permission, and uses the phone remote’s commands', () => {
+     const page = src('src/main/web/deskPage.ts')
+     expect(page).toMatch(/function tabOk\(t\)\{if\(t==='flow'\|\|t==='slides'\|\|t==='bible'\)return can\('slides'\);if\(t==='chat'\)return can\('chat'\);return true\}/)
+-    for (const c of ["cmd({type:'next'})", "cmd({type:'previous'})", "cmd({type:'goto',slideId:id})", "cmd({type:'streamSend',slideId:id})", "cmd({type:'scripture',version:ver(),reference:q})", "cmd({type:'macro',id:m.id})", "cmd({type:'stageLayout',id:l.id})", "cmd({type:'black',state:'toggle'})"]) expect(page).toContain(c)
++    for (const c of ["cmd({type:'next',move:true})", "cmd({type:'previous',move:true})", "cmd({type:'goto',slideId:id})", "cmd({type:'streamSend',slideId:id})", "cmd({type:'scripture',version:ver(),reference:q})", "cmd({type:'macro',id:m.id})", "cmd({type:'stageLayout',id:l.id})", "cmd({type:'black',state:'toggle'})"]) expect(page).toContain(c)
+     expect(html).toContain('data-need="macros"')
+     expect(html).toContain('data-need="overlays"')
+     expect(html).toContain('data-need="announce"')
+diff --git a/tests/round156.test.ts b/tests/round156.test.ts
+index bba96f3..77e2122 100644
+--- a/tests/round156.test.ts
++++ b/tests/round156.test.ts
+@@ -46,7 +46,8 @@ describe('Round 156: technician desk on phones, tablets and computers', () => {
+   })
+   it('keeps the page rules: no inline styles, no outside addresses, no backslashes in the script', () => {
+     expect(html).not.toMatch(/\sstyle="/)
+-    expect(html).not.toMatch(/https?:\/\//)
++    // Round 158: the one outside address is the YouTube picture host of a YouTube slide's thumbnail (pictures only, in the CSP).
++    expect(html.split('https://i.ytimg.com/vi/').join('')).not.toMatch(/https?:\/\//)
+     expect(script).not.toContain('\\')
+   })
+   it('long names never push a card wider than the screen (the Audio lists in Round 156)', () => {
+diff --git a/tests/round158.test.ts b/tests/round158.test.ts
+new file mode 100644
+index 0000000..22834a1
+--- /dev/null
++++ b/tests/round158.test.ts
+@@ -0,0 +1,146 @@
++import { describe, expect, it } from 'vitest'
++import { readFileSync } from 'node:fs'
++import { join } from 'node:path'
++import vm from 'node:vm'
++import { deskPage } from '../src/main/web/deskPage'
++import { FULLSCREEN_JS, THUMB_CSS, remotePage, thumbJs } from '../src/main/web/pages'
++import { isRemoteNavInfo, parseRemoteCommand } from '../src/shared/remote'
++import { commandPermission } from '../src/shared/remoteUsers'
++import { lookOf } from '../src/shared/slideLook'
++import type { Slide } from '../src/shared/types'
++
++const src = (p: string): string => readFileSync(join(__dirname, '..', p), 'utf8')
++const scripts = (html: string): string[] => [...html.matchAll(/<script nonce="[^"]*">([\s\S]*?)<\/script>/g)].map((m) => m[1])
++const desk = deskPage('N', 'Church')
++const remote = remotePage('N', 'Church')
++
++describe('Round 158: Next / Previous from the desk go on through every kind of slide', () => {
++  it('a desk Next or Previous carries move, which the parser keeps (and nothing else)', () => {
++    expect(parseRemoteCommand({ type: 'next', move: true })).toEqual({ type: 'next', move: true })
++    expect(parseRemoteCommand({ type: 'previous', move: true })).toEqual({ type: 'previous', move: true })
++    expect(parseRemoteCommand({ type: 'next' })).toEqual({ type: 'next' })
++    expect(parseRemoteCommand({ type: 'next', move: 'yes' })).toEqual({ type: 'next' })
++    expect(parseRemoteCommand({ type: 'previous', move: 1 })).toEqual({ type: 'previous' })
++  })
++  it('the desk sends move; the operator keeps page turning for its own keys, clickers and the phone', () => {
++    expect(desk).toContain("cmd({type:'next',move:true})")
++    expect(desk).toContain("cmd({type:'previous',move:true})")
++    expect(desk).not.toContain("cmd({type:'next'})")
++    const store = src('src/renderer/src/operator/store.ts')
++    expect(store).toMatch(/cur0 === live0\.current && !live0\.black && !opts\?\.move && webPresentationOf\(cur0\)/)
++    const op = src('src/renderer/src/operator/Operator.tsx')
++    expect(op).toContain("s.step(c.type === 'next' ? 1 : -1, { move: c.move === true })")
++  })
++  it('countdown and video items are where Next and Previous carry on from (the cue), and the desk sees it', () => {
++    const store = src('src/renderer/src/operator/store.ts')
++    expect(store).toMatch(/navSlide: \(\) =>/)
++    expect(store).toContain('const cur0 = get().navSlide()')
++    expect(store.match(/set\(\{ cue: \{ slide, liveId: get\(\)\.live\.current\?\.id \?\? null \} \}\)/g)?.length).toBe(2)
++    // a countdown after a video item takes the video off
++    expect(store).toMatch(/before\?\.slide\.action && before\.liveId === [\s\S]{0,60}window\.api\.media\.command\(\{ type: 'stop' \}\)/)
++    const net = src('src/main/network.ts')
++    expect(net).toContain('liveSlideId: this.nav.cueId ?? this.d.live.get().current?.id ?? null')
++  })
++})
++
++describe('Round 158: Back to …', () => {
++  it('back is a slides command', () => {
++    expect(parseRemoteCommand({ type: 'back' })).toEqual({ type: 'back' })
++    expect(parseRemoteCommand({ type: 'back', extra: 1 })).toEqual({ type: 'back' })
++    expect(commandPermission({ type: 'back' })).toBe('slides')
++    expect(commandPermission({ type: 'next', move: true })).toBe('slides')
++  })
++  it('the operator window tells the main process what to show (checked), and the state carries it', () => {
++    expect(isRemoteNavInfo({ cueId: 's1', back: 'Sunday service' })).toBe(true)
++    expect(isRemoteNavInfo({ cueId: null, back: null })).toBe(true)
++    expect(isRemoteNavInfo({ cueId: null, back: null, x: 1 })).toBe(false)
++    expect(isRemoteNavInfo({ cueId: 'x'.repeat(201), back: null })).toBe(false)
++    expect(isRemoteNavInfo({ cueId: null, back: 'y'.repeat(121) })).toBe(false)
++    expect(isRemoteNavInfo({ cueId: 3, back: null })).toBe(false)
++    expect(isRemoteNavInfo(null)).toBe(false)
++    const ipc = src('src/main/ipc.ts')
++    expect(ipc).toMatch(/'remote:setNav'[\s\S]{0,120}operatorOnly\(e\)[\s\S]{0,120}isRemoteNavInfo\(raw\)/)
++    expect(src('src/main/network.ts')).toContain('this.nav.back ? { ...st, back: this.nav.back } : st')
++    expect(src('src/renderer/src/operator/Operator.tsx')).toContain("if (c.type === 'back') { void returnToFlow(); return }")
++  })
++  it('the desk shows Back to <title> only while the operator\'s own button shows', () => {
++    expect(desk).toContain('id="back"')
++    expect(desk).toContain('id="rback"')
++    expect(desk).toContain("cmd({type:'back'})")
++    expect(desk).toContain("$('backL').textContent='Back to '+bk")
++  })
++})
++
++describe('Round 158: previews of every kind of slide', () => {
++  it('a countdown item draws as its countdown: caption, length and its own background', () => {
++    const s: Slide = { id: 'c', text: '', background: '#123456', countdown: { mode: 'duration', durationSec: 300, toTime: '10:00', caption: 'Service starts soon', look: { bgColor: '#224466', bgMotion: 'sunset-horizon', bgDim: 30 } } } as Slide
++    const l = lookOf(s)
++    expect(l.text).toBe('Service starts soon\n5:00')
++    expect(l.background).toBe('#224466')
++    expect(l.media).toMatchObject({ kind: 'motion', motion: 'sunset-horizon', dim: 30 })
++    const plain = lookOf({ ...s, countdown: { mode: 'toTime', durationSec: 60, toTime: '09:30', caption: '', look: { bgColor: 'red' } } } as Slide)
++    expect(plain.text).toBe('Countdown\n09:30')
++    expect(plain.background).toBe('#000000')
++    expect(plain.media).toBeNull()
++  })
++  it('the desk draws thumbnails with the phone remote\'s own code and CSS (one copy)', () => {
++    for (const html of [desk, remote]) {
++      expect(html).toContain('var drawThumb=(function(){')
++      expect(html).toContain(THUMB_CSS)
++    }
++    expect(thumbJs('token')).toContain('encodeURIComponent(token)')
++    expect(src('src/main/web/pages.ts').match(/\.th>\.tc\{/g)?.length).toBe(1)
++    expect(desk).toContain("tc.appendChild(drawThumb(look))")
++    expect(desk).toContain('function fitThumbs()')
++  })
++  it('a YouTube slide shows its own picture; only i.ytimg.com pictures are let in, for the phone and the desk', () => {
++    const ws = src('src/main/webServer.ts')
++    expect(ws).toContain("img-src 'self' data:${ytPictures ? ' https://i.ytimg.com' : ''}")
++    // the YouTube id is read the same way in both pages
++    const js = scripts(remote).join('\n;\n')
++    const a = js.indexOf('function ytClean'), b = js.indexOf('function ytId'), e = js.indexOf('\n', js.indexOf('}catch', b))
++    const ytId = new Function(js.slice(a, js.indexOf('\n', a)) + '\n' + js.slice(b, e) + '\nreturn ytId')() as (u: string) => string
++    expect(ytId('https://www.youtube.com/watch?v=aqz-KE-bpKQ')).toBe('aqz-KE-bpKQ')
++    expect(ytId('https://youtu.be/aqz-KE-bpKQ?t=3')).toBe('aqz-KE-bpKQ')
++    expect(ytId('https://m.youtube.com/shorts/abcdefghijk')).toBe('abcdefghijk')
++    expect(ytId('https://www.youtube.com/embed/aqz-KE-bpKQ')).toBe('aqz-KE-bpKQ')
++    expect(ytId('https://vimeo.com/76979871')).toBe('')
++    expect(ytId('https://www.youtube.com/watch?v=%22%3E')).toBe('')
++  })
++})
++
++describe('Round 158: the pages still run', () => {
++  it('every script on the desk and the phone remote compiles (a lost backslash once broke both)', () => {
++    for (const html of [desk, remote]) for (const s of scripts(html)) expect(() => new vm.Script(s)).not.toThrow()
++  })
++  it('the desk script template has no backslashes', () => {
++    const t = src('src/main/web/deskPage.ts')
++    const body = t.slice(t.indexOf('<script nonce'), t.indexOf('</script>', t.indexOf('<script nonce')))
++    expect(body.includes('\\')).toBe(false)
++  })
++})
++
++describe('Round 158: desk Bible, web page box, times, full screen', () => {
++  it('double-clicking a verse (or a search hit) sends it; one click still picks; Prev on phones', () => {
++    expect(desk).toContain('if(vTap.n===x.verse&&now-vTap.t<450)')
++    expect(desk).toContain('if(vTap.n===h.reference&&now-vTap.t<450)')
++    expect(desk).toContain('<span class="lg">Preview</span><span class="sm">Prev</span>')
++    expect(desk).toContain('html[data-device=phone] #bprev .lg{display:none}')
++  })
++  it('the web page box uses the phone remote\'s /api/web controls', () => {
++    expect(desk).toContain("api('/api/web',{method:'POST',body:c})")
++    expect(desk).toContain("webSend({type:'key',key:'ArrowRight'})")
++    expect(desk).toContain("webSend({type:'media',action:'play'})")
++  })
++  it('audio and video times stay on one line', () => {
++    expect(desk).toContain('.seek>span{flex:none;white-space:nowrap')
++    expect(desk).toContain('.seek>input{flex:1 1 auto;min-width:40px')
++  })
++  it('double-tap full screen is the phone remote\'s code, on phones and tablets, with a button to leave', () => {
++    expect(desk).toContain(FULLSCREEN_JS)
++    expect(remote).toContain(FULLSCREEN_JS)
++    expect(desk).toContain("var FS_TAP='button,a,input,select,textarea,label,summary,[role=button],iframe,[data-hold],.verse,.sl'")
++    expect(desk).toContain("$('fsBtn').addEventListener('click',toggleFull)")
++    expect(desk).toContain('#fullhint{')
++  })
++})
+-- 
+2.43.0
+

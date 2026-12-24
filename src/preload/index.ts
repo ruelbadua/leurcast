@@ -252,6 +252,12 @@ const api = {
     audioInputs: (fresh = false): Promise<{ id: string; label: string }[]> => ipcRenderer.invoke('stream:audioInputs', fresh),
     /** Round 163: an input chosen while live could not be opened, so the previous one was put back. */
     onMicRejected: (cb: (n: { device: string; back: string }) => void): (() => void) => on<{ device: string; back: string }>('stream:micRejected', cb),
+    /** Round 164: the microphone stopped during the stream (`using` is the backup or ''), or came back (`back`). */
+    onMicLost: (cb: (n: { device: string; using: string; back: boolean }) => void): (() => void) => on<{ device: string; using: string; back: boolean }>('stream:micLost', cb),
+    /** Round 164: listens to a sound device for a few seconds without touching the stream; levels arrive with onInputLevel. */
+    testInput: (device: string): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke('stream:testInput', device),
+    stopTestInput: (): Promise<void> => ipcRenderer.invoke('stream:stopTestInput'),
+    onInputLevel: (cb: (n: { device: string; db: number | null; done?: boolean; message?: string }) => void): (() => void) => on<{ device: string; db: number | null; done?: boolean; message?: string }>('stream:inputLevel', cb),
     onStatus: (cb: (s: StreamStatus) => void) => on<StreamStatus>('stream:status', cb)
   },
   selfCheck: {
@@ -402,7 +408,7 @@ const api = {
   },
   // Round 58: Identify shows a screen's name on the screen itself for a few seconds.
   /** Round 163: built-in motion loops that have their seamless video (id → file name). */
-  loopVideos: (): Promise<Record<string, string>> => ipcRenderer.invoke('motion:loopVideos'),
+  loopVideos: (): Promise<Record<string, import('@shared/loopVideo').LoopVideoEntry>> => ipcRenderer.invoke('motion:loopVideos'),
   screens: {
     identify: (role: 'audience' | 'stage' | 'output2' | 'all'): Promise<string[]> => ipcRenderer.invoke('screens:identify', role),
     onIdentify: (cb: (role: string) => void): (() => void) => on<string>('screens:identify', cb)

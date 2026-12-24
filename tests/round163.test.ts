@@ -186,10 +186,11 @@ describe('built-in motion loops as seamless videos', () => {
     const { svgLoopPeriod } = await import('../src/shared/loopVideo')
     const got: Record<string, number | null> = {}
     for (const f of readdirSync('resources/motion').filter((x) => x.endsWith('.svg'))) got[f.replace(/\.svg$/, '')] = svgLoopPeriod(src(`resources/motion/${f}`))
-    const made = Object.entries(got).filter(([, p]) => p !== null)
+    // Round 164 raised the longest period to 240 s; with the Round 163 limit of 60 s the same 16 loops of 20 s qualify
+    const made = Object.entries(got).filter(([id]) => svgLoopPeriod(src(`resources/motion/${id}.svg`), 60) !== null)
     expect(made.length).toBe(16)
     for (const [, p] of made) expect(p).toBe(20)
-    for (const id of ['svg-dark-galaxy-vortex', 'svg-dark-light-pillars', 'svg-dark-light-tunnel', 'svg-dark-neural-network', 'svg-event-motion', 'svg-worship-sunrise']) expect(got[id]).toBeNull()
+    for (const id of ['svg-dark-galaxy-vortex', 'svg-dark-light-pillars', 'svg-dark-light-tunnel', 'svg-dark-neural-network', 'svg-event-motion', 'svg-worship-sunrise']) expect(svgLoopPeriod(src(`resources/motion/${id}.svg`), 60)).toBeNull()
     expect(svgLoopPeriod('<svg><animate dur="13.333333333333334s" repeatCount="indefinite"/><animate dur="6.666666666666667s" repeatCount="indefinite"/><animate dur="4s" repeatCount="indefinite"/></svg>')).toBe(40)
     expect(svgLoopPeriod('<svg><animate dur="1.25s" repeatCount="indefinite"/><animate dur="20s" begin="-3.5s" repeatCount="indefinite"/></svg>')).toBe(20)
     expect(svgLoopPeriod('<svg><animate dur="2s" repeatCount="3"/></svg>')).toBeNull()
@@ -237,11 +238,12 @@ describe('the loop video maker', () => {
     let times: number[] = []
     const lv = new LoopVideos({ dir, ffmpeg: () => 'ffmpeg', busy: () => false, loops: async () => [{ id: 'svg-test', svg }], spawnFn: fakeFfmpeg(written),
       draw: async (_s, t, write) => { times = t; for (const _ of t) if (!(await write(Buffer.alloc(LOOP_VIDEO_W * LOOP_VIDEO_H * 4)))) return false; return true } })
-    expect(await lv.make('ffmpeg', 'svg-test', svg)).toBe(true)
+    expect(await lv.make('ffmpeg', { key: 'svg-test', svg })).toBe(true)
     expect(times.length).toBe(60) // 2 s at 30 fps
     expect(written.n).toBe(60 * LOOP_VIDEO_W * LOOP_VIDEO_H * 4)
-    expect(readdirSync(dir).filter((f) => f.endsWith('.mp4'))).toEqual([Object.values(lv.list())[0]])
-    expect(Object.keys(lv.list())).toEqual(['svg-test'])
+    // Round 164: the made file is listed once it is planned (tests/round164.test.ts); here only the file itself
+    expect(readdirSync(dir).filter((f) => f.endsWith('.mp4'))).toHaveLength(1)
+    expect(readdirSync(dir)[0]).toMatch(/^svg-test\.[0-9a-f]{12}\.mp4$/)
   })
   it('stops at once when the live service needs the computer, and leaves nothing half made', async () => {
     const { mkdtempSync, readdirSync } = await import('node:fs')
@@ -252,15 +254,17 @@ describe('the loop video maker', () => {
     let frames = 0
     const lv = new LoopVideos({ dir, ffmpeg: () => 'ffmpeg', busy: () => frames >= 10, loops: async () => [], spawnFn: fakeFfmpeg({ n: 0 }),
       draw: async (_s, t, write) => { for (const _ of t) { frames++; if (!(await write(Buffer.alloc(LOOP_VIDEO_W * LOOP_VIDEO_H * 4)))) return false } return true } })
-    expect(await lv.make('ffmpeg', 'svg-test', svg)).toBe(false)
+    expect(await lv.make('ffmpeg', { key: 'svg-test', svg })).toBe(false)
     expect(frames).toBe(10)
     expect(readdirSync(dir)).toEqual([])
     expect(lv.list()).toEqual({})
   })
   it('the screens use the video only for plain built-in loops, and the job waits while anything is live', () => {
     const view = src('src/renderer/src/components/MotionDesignView.tsx')
-    expect(view).toContain("const ON_SCREEN = typeof location !== 'undefined' && /^#\\/(audience|stage|output2)\\b/.test(location.hash)")
-    expect(view).toContain('!still && ON_SCREEN && loopVideoUsable({ colors, speed, look }) ? loopVideoFiles[id] ?? null : null')
+    // Round 164: the screens play the full-size video, the operator window the small copy; own designs only with a matching sig
+    expect(view).toContain('const ON_SCREEN = /^(audience|stage|output2)\\b/.test(ROUTE)')
+    expect(view).toContain('const usable = !still && (design ? true : loopVideoUsable({ colors, speed, look }))')
+    expect(view).toContain('const file = onScreen ? e.file : e.small')
     expect(src('src/main/index.ts')).toContain('return previewsBusy() || (!!lv.current && !lv.black)')
     expect(src('src/main/mediaProtocol.ts')).toMatch(/url\.host === 'loop-video'[\s\S]{0,200}LOOP_VIDEO_FILE\.test\(file\)/)
   })

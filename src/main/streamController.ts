@@ -1,5 +1,5 @@
 import {
-  FrameClock, type Pacer, type VideoEncoder, type X264Preset, concreteEncoder, encoderProbeArgs, fasterX264, hardwareEncoders, ProgressBlocks, encoderBlock, senderBlock, buildEncoderArgs, buildSenderArgs, micDelayOf, initialStream, isActive, parseProgress, parseSenderProgress, reduceStream, redactKey, backoffMs, congestionBitrate,
+  FrameClock, type Pacer, type VideoEncoder, type X264Preset, concreteEncoder, encoderProbeArgs, fasterX264, hardwareEncoders, ProgressBlocks, encoderBlock, senderBlock, buildEncoderArgs, buildSenderArgs, micDelayOf, initialStream, isActive, parseProgress, parseSenderProgress, reduceStream, redactKey, backoffMs, congestionBitrate, soundDeviceFailed,
   type Platform, type StreamEvent, type StreamSettings, type StreamStatus, isSrt, isValidIngestUrl, STALL_MS, classifyFailure, noFpsMode
 } from '@shared/stream'
 import { createServer, type Server, type Socket } from 'node:net'
@@ -48,6 +48,13 @@ export interface StreamDeps {
   settings(): StreamSettings
   /** Round 163: a sound device chosen while live could not be opened; the stream went back to `back` (the settings should too). */
   deviceRejected?(device: string, back: string): void
+  /**
+   * Round 164: the sound device in use stopped during the stream (unplugged, switched off). `using` is what the stream uses now
+   * (the backup device, or '' for none); `back` is true when the device came back and is used again.
+   */
+  deviceLost?(device: string, using: string, back: boolean): void
+  /** Round 164: the sound devices that can be chosen now (their ids), to notice a stopped device coming back. */
+  listDevices?(): Promise<string[]>
   key(): string
   /** The extra destinations that are switched on, each with its key ('' when it has none). */
   extras?(): { id: string; label: string; url: string; key: string }[]
@@ -246,6 +253,14 @@ export class StreamController {
   private encStartTimer: unknown = null
   private noDevice = false // the audio device held the encoder up: it is left out for the rest of this stream
   private switchFrom: string | null = null // Round 163: the device before a live switch, until the encoder runs with the new one
+  // Round 164: a sound device that stopped during this stream (the operator's choice); the stream uses the backup or none until
+  // it is listed again and opens. `returnFrom` is set while it is being tried again (what to go back to if it still fails).
+  private lostDevice: string | null = null
+  private lostStalled = false // it held the encoder up instead of failing: not tried again by itself (it would hold it up again)
+  private returnFrom: string | null = null
+  private returnAtStart = 0
+  private lostTimer: unknown = null
+  private hadOutput = false // the encoder produced something in this stream, so a device failing now is one that stopped
   // Round 55: the level meter (what viewers hear) and a quick encoder restart when the audio device's level changes while live.
   private meter = new LevelWatch()
   private meterShownAt = 0
@@ -331,6 +346,7 @@ export class StreamController {
     this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(cfg.fps, (f) => this.writeFrame(f))
     const wantSound = this.d.appAudio === true // levels and mutes are applied in the page, so they can change while live
     this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false; this.switchFrom = null; this.diagAt = 0
+    this.lostDevice = null; this.lostStalled = false; this.returnFrom = null; this.hadOutput = false; this.cancelTimer(this.lostTimer); this.lostTimer = null
     // Everything that must be ready before the encoder starts: the sound port, the drawing process, and this function itself.
     let waiting = 1 + (wantSound ? 1 : 0)
     const ready = (): void => { if (--waiting === 0) go() }
@@ -1017,7 +1033,11 @@ export class StreamController {
    * onEncoderExit) instead of ending the stream. Several changes in a row make one restart.
    */
   deviceChanged(device: string): void {
+    // Round 164: while a stopped device waits to come back, the settings still name it (it is the operator's choice); any other
+    // change to the streaming settings (a level, say) must not try it again: the watch below does that.
+    if (this.lostDevice !== null && device === this.lostDevice) return
     if (!this.running || this.stopping || !this.cfg || device === this.cfg.audioDevice) return
+    if (this.lostDevice !== null) { this.lostDevice = null; this.lostStalled = false; this.returnFrom = null; this.cancelTimer(this.lostTimer); this.lostTimer = null } // the operator chose another
     const from = this.cfg.audioDevice
     this.cfg = { ...this.cfg, audioDevice: device }
     if (this.switchFrom === null) this.switchFrom = this.noDevice ? '' : from
@@ -1034,11 +1054,68 @@ export class StreamController {
   }
 
   /** Encoded data coming out proves the encoder is alive whatever its log says (re-armed at most twice a second). */
+  /** The backup device for `dev`, or '' (none) when there is none or it is the one that failed. */
+  private backupFor(dev: string): string {
+    const b = this.d.settings().backupAudioDevice ?? ''
+    return b && b !== dev && b !== this.lostDevice ? b : ''
+  }
+
+  /** Round 164: the device in use stopped. The stream goes on with the backup (or none) and watches for it to come back. */
+  private soundDeviceStopped(dev: string, stalled = false): void {
+    const using = this.backupFor(dev)
+    const first = this.lostDevice === null
+    if (first) { this.lostDevice = dev; this.lostStalled = stalled }
+    const lost = this.lostDevice!
+    this.cfg = { ...this.cfg!, audioDevice: using }
+    this.noDevice = false
+    const autoBack = !this.lostStalled && !!this.d.listDevices
+    this.d.log?.('warn', `The sound device "${dev}" stopped during the stream${this.lastLine(this.encTail)}; going on with ${using ? `the backup "${using}"` : 'no device'}`)
+    this.set({
+      type: 'warn',
+      message: `The microphone “${dev}” stopped (unplugged or switched off?), so the stream goes on with ${using ? `the backup microphone “${using}”` : 'no microphone (LeurCast’s own sound still goes out)'}. The stream did not stop.` +
+        (autoBack ? ` LeurCast uses “${lost}” again by itself when it is plugged back in.` : ` Choose “${lost}” again when it works.`)
+    })
+    this.d.deviceLost?.(lost, using, false)
+    this.encTail = ''
+    if (autoBack) this.watchLost(5000)
+    this.startEncoder()
+  }
+
+  /** Round 164: looks every few seconds whether the stopped device is listed again, and then tries it. */
+  private watchLost(ms: number): void {
+    this.cancelTimer(this.lostTimer)
+    if (this.lostDevice === null || this.lostStalled || !this.d.listDevices) { this.lostTimer = null; return }
+    this.lostTimer = this.later(() => {
+      this.lostTimer = null
+      const dev = this.lostDevice
+      if (dev === null || !this.running || this.stopping || !this.cfg) return
+      void this.d.listDevices!().then((ids) => {
+        if (this.lostDevice !== dev || !this.running || this.stopping || !this.cfg || this.returnFrom !== null) return
+        if (!ids.includes(dev)) { this.watchLost(5000); return }
+        if (!this.encoder || this.restarting) { this.watchLost(2000); return }
+        this.d.log?.('info', `The sound device "${dev}" is listed again; trying it`)
+        this.returnFrom = this.cfg.audioDevice
+        this.returnAtStart = this.encStarts
+        this.cfg = { ...this.cfg, audioDevice: dev }
+        this.restarting = true
+        try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
+      }, () => this.watchLost(5000))
+    }, ms)
+  }
+
   private encAliveAt = 0
   private encAlive(child: ChildLike): void {
     const t = this.now()
     if (t - this.encAliveAt < 500) return
     this.encAliveAt = t
+    this.hadOutput = true
+    if (this.returnFrom !== null && !this.restarting && this.encStarts > this.returnAtStart) {
+      const dev = this.lostDevice ?? ''
+      this.returnFrom = null; this.lostDevice = null; this.lostStalled = false; this.cancelTimer(this.lostTimer); this.lostTimer = null
+      this.d.log?.('info', `The sound device "${dev}" is back; the stream uses it again`)
+      this.set({ type: 'warn', message: `The microphone “${dev}” is back, and the stream uses it again.` })
+      this.d.deviceLost?.(dev, dev, true)
+    }
     if (this.switchFrom !== null && !this.restarting && this.encStarts > this.switchAtStart) { this.switchFrom = null; this.d.log?.('info', `The encoder runs with the sound device ${this.cfg?.audioDevice ? `"${this.cfg.audioDevice}"` : 'none'}`) }
     this.armEncoderWatchdog(child)
   }
@@ -1062,6 +1139,20 @@ export class StreamController {
   private encoderStalled(child: ChildLike, noPicture: boolean, ms: number): void {
     const device = this.cfg?.audioDevice ?? ''
     const dropDevice = !noPicture && !!device && !this.noDevice
+    // Round 164: with a backup device, the stream goes on with it instead of with no device (the stalled one is not tried again
+    // by itself: it would hold the stream up again).
+    const backup = dropDevice ? this.backupFor(device) : ''
+    if (dropDevice && backup) {
+      this.d.log?.('warn', `No output from the encoder for ${Math.round(ms / 1000)} s; the sound device "${device}" sent nothing. ${this.diag()}`)
+      this.encTail += '\nLEURCAST_ENCODER_STALLED'
+      this.restarting = true
+      if (this.lostDevice === null) { this.lostDevice = device; this.lostStalled = true }
+      this.cfg = { ...this.cfg!, audioDevice: backup }
+      this.set({ type: 'warn', message: `The microphone “${device}” sent no sound, which held the stream up, so the stream goes on with the backup microphone “${backup}”. Choose “${this.lostDevice}” again when it works. Your internet connection is not the cause.` })
+      this.d.deviceLost?.(this.lostDevice, backup, false)
+      try { child.kill('SIGKILL') } catch { this.restarting = false }
+      return
+    }
     if (dropDevice) this.noDevice = true
     const m = noPicture
       ? 'The picture for the stream stopped (the hidden page that draws it sent nothing), so LeurCast restarted the encoder. Your internet connection is not the cause.'
@@ -1108,6 +1199,16 @@ export class StreamController {
       }
       this.startEncoder(); return
     }
+    if (this.returnFrom !== null && this.cfg && this.encStarts > this.returnAtStart) {
+      // Round 164: the stopped device is listed again but still does not open: back to what the stream used, and keep watching.
+      const back = this.returnFrom
+      this.returnFrom = null
+      this.d.log?.('info', `The sound device "${this.cfg.audioDevice}" is listed again but could not be opened${this.lastLine(this.encTail)}; staying with ${back ? `"${back}"` : 'no device'}`)
+      this.cfg = { ...this.cfg, audioDevice: back }
+      this.encTail = ''
+      this.watchLost(15_000)
+      this.startEncoder(); return
+    }
     if (this.switchFrom !== null && this.cfg && this.encStarts > this.switchAtStart) {
       // Round 163: the device chosen while live did not open (unplugged, in use, or a wrong name). Rather than ending the stream
       // ("the audio device could not be opened" is fatal at a start), the previous device is put back and the operator is told.
@@ -1119,6 +1220,12 @@ export class StreamController {
       this.d.deviceRejected?.(bad, back)
       this.encTail = ''
       this.startEncoder(); return
+    }
+    if (this.cfg?.audioDevice && !this.noDevice && this.hadOutput && soundDeviceFailed(this.encTail)) {
+      // Round 164: the device worked earlier in this stream and now cannot be opened: it was unplugged or switched off. Ending
+      // the stream for that (as at a start) would take the service off the air; it goes on with the backup device or none.
+      this.soundDeviceStopped(this.cfg.audioDevice)
+      return
     }
     if (!this.legacyVsync && noFpsMode(this.encTail)) {
       this.legacyVsync = true
@@ -1460,6 +1567,7 @@ export class StreamController {
 
   private teardown(): void {
     this.cancelTimer(this.mixTimer); this.mixTimer = null
+    this.cancelTimer(this.lostTimer); this.lostTimer = null
     this.track?.stop(); this.track = null
     this.probe?.cancel()
     this.meter.reset()

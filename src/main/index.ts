@@ -71,6 +71,7 @@ import { findFfmpeg, listAudioInputs } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
 import { PreviewCopies } from './videoPreview'
 import { LoopVideos } from './loopVideos'
+import { InputTester } from './inputTest'
 import { drawSvgFrames } from './loopFrames'
 import { SVG_MOTIONS } from '@shared/motionDesigns'
 import { readFile } from 'node:fs/promises'
@@ -295,6 +296,9 @@ app.whenReady().then(async () => {
   let backup: ((was: boolean, now: boolean) => void) | null = null
   const streamController = new StreamController({
     settings: () => settings.get('stream'),
+    // Round 164: the sound device stopped mid-stream (backup or none in use until it is back); the setting keeps the operator's choice
+    deviceLost: (device, using, back) => windows.sendOperator('stream:micLost', { device, using, back }),
+    listDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? (await listAudioInputs(p)).map((x) => x.id) : [] },
     deviceRejected: (bad, back) => { const st = settings.get('stream'); if (st.audioDevice !== back) settings.set('stream', { ...st, audioDevice: back }); windows.sendOperator('stream:micRejected', { device: bad, back }) },
     key: () => secrets.get(),
     extras: () => (settings.get('stream').extras ?? []).filter((d) => d.enabled && d.url).map((d) => ({ id: d.id, label: d.label, url: d.url, key: extraKeys.get(d.id) })),
@@ -433,12 +437,22 @@ app.whenReady().then(async () => {
     dir: join(dirs.root, 'loop-videos'),
     ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''),
     busy: () => { try { const lv = engine.get(); return previewsBusy() || (!!lv.current && !lv.black) } catch { return true } },
-    loops: async () => (await Promise.all(SVG_MOTIONS.map(async (m) => ({ id: m.id, svg: await readFile(join(builtinDir('motion'), `${m.id}.svg`), 'utf8').catch(() => '') })))).filter((l) => l.svg),
+    // LEURCAST_LOOP_VIDEOS_ONLY (a comma list of ids) limits the built-in loops made, for testing; normally all are made.
+    loops: async () => (await Promise.all(SVG_MOTIONS.filter((m) => !process.env.LEURCAST_LOOP_VIDEOS_ONLY || process.env.LEURCAST_LOOP_VIDEOS_ONLY.split(',').includes(m.id))
+      .map(async (m) => ({ id: m.id, svg: await readFile(join(builtinDir('motion'), `${m.id}.svg`), 'utf8').catch(() => '') })))).filter((l) => l.svg),
+    designs: () => settings.get('motionDesigns') ?? [],
     draw: drawSvgFrames,
     log: (l, m) => log(l, m)
   })
   if (!smokeFile) { const t = setTimeout(() => { void loopVideos.start() }, Number(process.env.LEURCAST_LOOP_VIDEOS_AFTER_MS) || 90_000); t.unref?.() }
   app.on('will-quit', () => loopVideos.stop())
+  // Round 164: "hear before you switch" (a short ffmpeg listen, levels to the operator window)
+  const inputTest = new InputTester({
+    ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''),
+    platform: process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux',
+    send: (n) => windows.sendOperator('stream:inputLevel', n)
+  })
+  app.on('will-quit', () => inputTest.stop())
   let resumeProgram = false
   const startRecord = async (): Promise<void> => {
     // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
@@ -765,6 +779,7 @@ app.whenReady().then(async () => {
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
     previews: { want: (ids) => previews.want(...ids) },
     loopVideos: { list: () => loopVideos.list() },
+    inputTest,
     backgroundJobs: () => {
       const jobs: string[] = []
       const st = streamController.get().state, rec = recorder.get().state
@@ -790,6 +805,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('updates:download', (e) => { fromOperator(e); return updater.download() })
   ipcMain.handle('updates:install', (e) => { fromOperator(e); updater.install() })
   settings.onChange((key) => { if (key === 'updates') updater.apply() })
+  // Round 164: an own design added, changed or deleted: its loop video is planned again
+  settings.onChange((key) => { if (key === 'motionDesigns') void loopVideos.refresh() })
   app.on('before-quit', () => updater.dispose())
   // Round 52: close the library last, after everything that might still write to it has stopped.
   app.on('will-quit', () => closeDb(db))

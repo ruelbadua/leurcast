@@ -129,6 +129,14 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 164**
+292. ~~A sound device that stops during a stream or recording no longer ends it: the backup microphone (or none) is used, and the device is used again by itself when it is listed and opens.~~ **Open**: tested with the encoder's real error texts in unit tests and with PulseAudio here (which moves a recording to another source instead of failing); check by unplugging the USB microphone on the church PC during a test stream.
+293. ~~Listen to a sound input for 8 seconds with a level meter before choosing it, without touching the stream.~~ **Open**: on Windows, an input that only one program may use at a time cannot be listened to while the stream uses it (it is left out of the list then).
+294. ~~The video's sound while no audience screen is open (operator window plays the sound only at LeurCast's time, on the videos' output). Closes the open part of 283.~~ **Open**: checked in the real app here without speakers; listen on the church PC.
+295. ~~Motion loop videos: fade in at the same point when one becomes ready while its loop is on screen; own designs (own video, or the built-in video played faster); loops up to 4 minutes; a small copy for the operator's monitors.~~ **Open**: slower own designs whose timing is not whole frames stay drawn; the stream page still draws its loops (not done, as asked: see 296).
+296. The stream page playing loop videos (A5 in the Round 164 plan). **Not done, as asked.**
+297. A recording with its own size and quality switching microphone while it runs (B3 in the Round 164 plan). **Not done, as asked.**
+
 **Round 163**
 288. ~~Screen name popup with the LeurCast logo on the audience, stage and second screen, 2.5 seconds, fades out by itself.~~
 289. ~~Microphone / sound input picker on the main screen (Mic button) and in Settings › Audio and Streaming, one setting; inputs listed on Windows and Linux; listed again when devices change.~~ **Open**: macOS lists no inputs (the name can be typed); levels still live in Streaming › Sound mixer.
@@ -136,7 +144,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 291. ~~Built-in SVG motion loops drawn once into seamless videos for the screens (16 of 22).~~ **Open**: the 6 long or CSS-animated loops, loops with own colours/speed/look, operator previews and the stream page still draw the SVG; check the frame rate and the loop join on the church PC's graphics card. Supersedes 281 and 287 for these loops.
 
 **Round 162**
-283. ~~Playback survives closing, crashing or disconnecting the audience screen or the stage display; reopened screens carry on at the current time.~~ **Open**: the video's sound stops while no audience screen is open.
+283. ~~Playback survives closing, crashing or disconnecting the audience screen or the stage display; reopened screens carry on at the current time.~~ ~~**Open**: the video's sound stops while no audience screen is open.~~ Done in Round 164 (item 294).
 284. ~~Drawn countdowns: blur on moving dots drawn ahead of time, still blurred parts drawn once; live countdown digit blur on its own small canvas.~~ **Open**: check the frame rates on the church PC.
 285. ~~Automatic performance governor with hysteresis (operator window only), with status on Settings › Performance.~~
 286. ~~Per-window processor and memory breakdown on the System page.~~

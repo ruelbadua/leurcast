@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 164: a backup microphone, listen before you switch, video sound with no audience screen, more loops as videos',
+    items: [
+      'If the microphone stops during a stream or recording (unplugged, switched off), the stream no longer ends: it goes on with a backup microphone you choose (or without a microphone), and uses yours again by itself when it is plugged back in.',
+      'Listen to any microphone or sound input for a few seconds and see how loud it is before you choose it. Listening does not touch the stream or the recording.',
+      'A video keeps its sound while no audience screen is open (closed or crashed). When the screen comes back, the sound goes back to it, without playing twice.',
+      'Your own motion designs, the four long built-in loops and the small monitors on the main screen now use the smooth pre-made videos too. A video that becomes ready while its loop is on screen fades in at the same point, without a jump.'
+    ]
+  },
+  {
     title: 'Round 163: the LeurCast logo on screen names, choose the microphone, lighter motion loops',
     items: [
       'When the Audience Display, Stage Display or Second Screen opens, its name shows with the LeurCast logo for two and a half seconds, then fades out by itself. It stays clear over light and dark slides.',

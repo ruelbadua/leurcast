@@ -5,7 +5,7 @@ import { isLayerLoopId, motionLayers, effectLayers } from '@shared/motionLoops'
 import { designFilter, motionAssetId, retime, svgMotion, svgMotionThumbUrl, svgMotionUrl, swapColors, USER_ID, type MotionDesign } from '@shared/motionDesigns'
 import type { Settings } from '@shared/types'
 import { mapMedia } from './mediaScheme'
-import { loopVideoUsable } from '@shared/loopVideo'
+import { designVideoSig, loopVideoPhase, loopVideoUsable, type LoopVideoEntry } from '@shared/loopVideo'
 
 /**
  * Round 44: draws ANY motion loop id: the layered loops, the built-in motion designs (animated SVG), loops imported into the media
@@ -170,37 +170,117 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }:
 }
 
 /**
- * Round 163: the built-in loops that have their seamless video (drawn once while the computer was free; main/loopVideos.ts). Only
- * the screens (audience, second screen, stage) play them: there one video replaces drawing the SVG 30 times a second on the
- * processor. The list is asked for when the screen opens and again every minute; a slide uses what was known when it appeared,
- * so a loop on screen never changes from drawing to video in the middle of a song.
+ * Round 163: the built-in loops that have their seamless video (drawn once while the computer was free; main/loopVideos.ts). On the
+ * screens (audience, second screen, stage) one video replaces drawing the SVG 30 times a second on the processor.
+ *
+ * Round 164:
+ *  - A video that becomes known while its loop is already on screen (a screen opened with the loop live, before the list came)
+ *    takes over at the same place in the loop and fades in over the drawing, which then stops; nothing jumps.
+ *  - The operator's own designs built on a built-in loop have their own video (colours, speed and colour look drawn in); mirror,
+ *    the slow zoom and the extra layer are added on top as before. A faster design without other changes plays the built-in
+ *    loop's video faster. A video is used only while it still matches the design (`sig`), so an edited design is never shown
+ *    from its old video.
+ *  - The operator window's monitors play a small copy (512 × 288) instead of drawing the SVG.
+ * The list is asked for when a loop appears and every minute while one is waiting for its video.
  */
-const ON_SCREEN = typeof location !== 'undefined' && /^#\/(audience|stage|output2)\b/.test(location.hash)
-let loopVideoFiles: Record<string, string> = {}
+const ROUTE = typeof location !== 'undefined' ? location.hash.replace(/^#\/?/, '') : ''
+const ON_SCREEN = /^(audience|stage|output2)\b/.test(ROUTE)
+let loopVideoFiles: Record<string, LoopVideoEntry> = {}
 let loopVideosAt = 0
+const loopVideoListeners = new Set<() => void>()
 function refreshLoopVideos(): void {
-  if (!ON_SCREEN || typeof window === 'undefined' || Date.now() - loopVideosAt < 60_000) return
-  const api = (window as unknown as { api?: { loopVideos?: () => Promise<Record<string, string>> } }).api
+  if (typeof window === 'undefined' || Date.now() - loopVideosAt < 60_000) return
+  const api = (window as unknown as { api?: { loopVideos?: () => Promise<Record<string, LoopVideoEntry>> } }).api
   if (!api?.loopVideos) return
   loopVideosAt = Date.now()
-  void api.loopVideos().then((v) => { if (v && typeof v === 'object') loopVideoFiles = v }, () => undefined)
+  void api.loopVideos().then((v) => {
+    if (!v || typeof v !== 'object') return
+    loopVideoFiles = v
+    for (const f of loopVideoListeners) f()
+  }, () => undefined)
 }
 refreshLoopVideos()
 
-function LoopVideo({ file, style, onFail }: { file: string; style: CSSProperties; onFail: () => void }) {
-  const ref = useRef<HTMLVideoElement>(null)
-  const rest = useContext(RestContext)
-  // Covered by a playing video, or black: the loop pauses (no decoding) and carries on when it shows again.
-  useEffect(() => { const v = ref.current; if (!v) return; if (rest) v.pause(); else void v.play().catch(() => undefined) }, [rest])
-  return <video ref={ref} data-loop-video src={mapMedia(`media://loop-video/${file}`)} autoPlay muted loop playsInline disablePictureInPicture preload="auto" style={style} onError={onFail} />
+/** The made videos, kept up to date while a loop is shown (asked for at most once a minute in the whole window). */
+function useLoopVideos(active: boolean): Record<string, LoopVideoEntry> {
+  const [v, setV] = useState(loopVideoFiles)
+  useEffect(() => {
+    if (!active) return
+    const f = (): void => setV(loopVideoFiles)
+    loopVideoListeners.add(f)
+    refreshLoopVideos()
+    f()
+    const t = setInterval(refreshLoopVideos, 60_000)
+    return () => { loopVideoListeners.delete(f); clearInterval(t) }
+  }, [active])
+  return v
 }
 
-/** A built-in SVG loop: its seamless video on a screen when there is one and nothing changes its drawing, else drawn as before. */
-function BuiltinLoop({ id, still, colors, speed, look }: { id: string; still: boolean; colors?: Record<string, string>; speed: number; look?: LoopLook }) {
-  const [file] = useState(() => { refreshLoopVideos(); return !still && ON_SCREEN && loopVideoUsable({ colors, speed, look }) ? loopVideoFiles[id] ?? null : null })
-  const [failed, setFailed] = useState(false)
-  if (file && !failed) return <LoopVideo file={file} onFail={() => setFailed(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-  return <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} />
+type DesignForVideo = Pick<MotionDesign, 'id' | 'base' | 'colors' | 'speed' | 'hue' | 'saturation' | 'brightness'>
+
+/** Which video file this window plays for a loop (or an own design), and how fast; null when it is drawn. */
+export function pickLoopVideo(list: Record<string, LoopVideoEntry>, id: string, design: DesignForVideo | undefined, onScreen: boolean): { file: string; rate: number } | null {
+  const e = list[design ? design.id : id]
+  if (!e) return null
+  if (design ? e.sig !== designVideoSig(design) : e.sig !== undefined) return null
+  const file = onScreen ? e.file : e.small
+  return file && e.rate > 0 ? { file, rate: e.rate } : null
+}
+
+function LoopVideo({ file, rate, style, phase, onShown, onFail }: { file: string; rate: number; style: CSSProperties; phase?: (duration: number) => number; onShown?: () => void; onFail: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const rest = useContext(RestContext)
+  const restRef = useRef(rest)
+  restRef.current = rest
+  const [visible, setVisible] = useState(!phase)
+  // Covered by a playing video, or black: the loop pauses (no decoding) and carries on when it shows again.
+  useEffect(() => { const v = ref.current; if (!v) return; if (rest) v.pause(); else void v.play().catch(() => undefined) }, [rest])
+  useEffect(() => { const v = ref.current; if (v) { v.defaultPlaybackRate = rate; v.playbackRate = rate } }, [rate])
+  useEffect(() => {
+    const v = ref.current
+    if (!v || !phase) return
+    // Taking over from the drawing: start where the drawing is now, then fade in once the video really moves.
+    let done = false
+    const seek = (): void => { if (Number.isFinite(v.duration) && v.duration > 0) v.currentTime = phase(v.duration) }
+    const moving = (): void => { if (done || restRef.current) return; done = true; seek(); requestAnimationFrame(() => setVisible(true)) }
+    if (v.readyState >= 1) seek(); else v.addEventListener('loadedmetadata', seek, { once: true })
+    v.addEventListener('playing', moving)
+    return () => { v.removeEventListener('loadedmetadata', seek); v.removeEventListener('playing', moving) }
+  }, [phase])
+  return (
+    <video ref={ref} data-loop-video={ON_SCREEN ? 'full' : 'small'} src={mapMedia(`media://loop-video/${file}`)} autoPlay muted loop playsInline disablePictureInPicture preload="auto"
+      style={{ ...style, opacity: visible ? 1 : 0, transition: phase ? 'opacity 600ms ease-in-out' : undefined }}
+      onTransitionEnd={() => { if (visible) onShown?.() }} onError={onFail} />
+  )
+}
+
+/** A built-in SVG loop (or an own design on one): its seamless video when there is one that matches, else drawn as before. */
+function BuiltinLoop({ id, still, colors, speed, look, design }: { id: string; still: boolean; colors?: Record<string, string>; speed: number; look?: LoopLook; design?: DesignForVideo }) {
+  const mountAt = useRef(performance.now())
+  const usable = !still && (design ? true : loopVideoUsable({ colors, speed, look }))
+  const list = useLoopVideos(usable)
+  const want = usable ? pickLoopVideo(list, id, design, ON_SCREEN) : null
+  // Known when the loop appeared: the video plays from the start, nothing is drawn first.
+  const [initial] = useState(() => want?.file ?? null)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [shown, setShown] = useState<string | null>(null)
+  const video = want && failed !== want.file ? want : null
+  const fromStart = !!video && video.file === initial
+  const phase = useMemo(() => (video && !fromStart ? (d: number) => loopVideoPhase((performance.now() - mountAt.current) / 1000, video.rate, d) : undefined), [video?.file, video?.rate, fromStart]) // eslint-disable-line react-hooks/exhaustive-deps
+  const drawn = !video || (!fromStart && shown !== video.file)
+  // The video's own look: its colours are drawn in already; mirror and the slow zoom are added on top, as for a drawing.
+  const videoLook = useMemo<LoopLook | undefined>(() => (look ? { filter: '', mirror: look.mirror, zoomSec: look.zoomSec } : undefined), [look])
+  // The same two places every time (drawing, video), so neither starts again when the other comes or goes.
+  return (
+    <>
+      {drawn ? <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} /> : null}
+      {video ? (
+        <LookBox key={`v-${video.file}`} look={videoLook}>
+          <LoopVideo file={video.file} rate={video.rate} phase={phase} onShown={() => setShown(video.file)} onFail={() => setFailed(video.file)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+        </LookBox>
+      ) : null}
+    </>
+  )
 }
 
 /** The layered loops as HTML, with a design's colours and speed. Built only from the app's presets and #rrggbb colours. */
@@ -212,10 +292,10 @@ function layerHtml(id: string, still: boolean, colors?: Record<string, string>, 
 }
 
 /** The loop itself (no design): a layered loop, a built-in motion design or an imported file. */
-function BaseLoop({ id, still, colors, speed = 100, look }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number; look?: LoopLook }) {
+function BaseLoop({ id, still, colors, speed = 100, look, design }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number; look?: LoopLook; design?: DesignForVideo }) {
   const html = useMemo(() => (isLayerLoopId(id) ? layerHtml(id, still, colors, speed) : ''), [id, still, colors, speed])
   if (html) return <LookBox look={look}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} /></LookBox>
-  if (svgMotion(id)) return <BuiltinLoop id={id} still={still} colors={colors} speed={speed} look={look} />
+  if (svgMotion(id)) return <BuiltinLoop id={id} still={still} colors={colors} speed={speed} look={look} design={design} />
   const asset = motionAssetId(id)
   if (asset !== null) return <PictureLoop url={mapMedia(`media://asset/${asset}`)} still={still} colors={colors} speed={speed} look={look} />
   return null
@@ -238,7 +318,7 @@ export function DesignedLoop({ design: d, still = false }: { design: MotionDesig
   const look = useMemo<LoopLook>(() => ({ filter, mirror: d.mirror, zoomSec }), [filter, d.mirror, zoomSec])
   return (
     <div className={still ? 'ml-still' : undefined} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} data-motion-design={d.id}>
-      <BaseLoop id={d.base} still={still} colors={d.colors} speed={d.speed} look={look} />
+      <BaseLoop id={d.base} still={still} colors={d.colors} speed={d.speed} look={look} design={d} />
       {over.length > 0 && <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: over.map((x) => `<div style="${x}"></div>`).join('') }} />}
     </div>
   )

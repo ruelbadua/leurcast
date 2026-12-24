@@ -39,6 +39,14 @@ function watchDevices(): void {
     useOperator.getState().setNotice(`The microphone “${label(device)}” could not be opened, so ${back ? `“${label(back)}” is used again` : 'no microphone is used'}. The stream and recording did not stop.`)
     void useMicInputs.getState().refresh(true)
   })
+  // Round 164: the microphone stopped during the stream or recording (unplugged), and when it came back.
+  window.api.stream.onMicLost?.(({ device, using, back }) => {
+    const label = (id: string): string => useMicInputs.getState().inputs.find((i) => i.id === id)?.label ?? id
+    useOperator.getState().setNotice(back
+      ? `The microphone “${label(device)}” is back and is used again.`
+      : `The microphone “${label(device)}” stopped (unplugged?), so ${using ? `the backup “${label(using)}”` : 'no microphone'} is used for now. The stream and recording did not stop.`)
+    void useMicInputs.getState().refresh(true)
+  })
   if (!navigator.mediaDevices?.addEventListener) return
   let t: ReturnType<typeof setTimeout> | null = null
   navigator.mediaDevices.addEventListener('devicechange', () => {
@@ -103,6 +111,72 @@ export function MicPicker({ heading = true }: { heading?: boolean }) {
         </div>
       )}
       <p className="text-xs text-muted" data-mic-note>{view.note}</p>
+      {!noList && listed && <MicExtras device={device} inputs={inputs} inUse={view.use !== 'none'} onUse={choose} />}
     </div>
+  )
+}
+
+/**
+ * Round 164: a backup input the stream and recording use by themselves when the chosen one stops (unplugged, switched off), and
+ * "Listen" to hear how loud any input is before choosing it. Listening never touches the stream or a recording.
+ */
+function MicExtras({ device, inputs, inUse, onUse }: { device: string; inputs: AudioInput[]; inUse: boolean; onUse: (id: string) => void }) {
+  const st = useOperator((s) => s.settings.stream)
+  const save = useOperator((s) => s.saveSetting)
+  const backup = st.backupAudioDevice ?? ''
+  // While the stream or a recording runs, the input in use is not opened a second time (some drivers allow only one user).
+  const testable = inputs.filter((i) => !(inUse && i.id === device))
+  const [test, setTest] = useState('')
+  const [run, setRun] = useState<{ device: string; db: number | null; done: boolean; message?: string } | null>(null)
+  const label = (id: string): string => inputs.find((i) => i.id === id)?.label ?? id
+  useEffect(() => {
+    const off = window.api.stream.onInputLevel?.((n) => setRun((r) => (r && r.device === n.device ? { device: n.device, db: n.done ? r.db : n.db, done: !!n.done, message: n.message } : r)))
+    return () => { off?.(); void window.api.stream.stopTestInput?.() }
+  }, [])
+  const listen = async (): Promise<void> => {
+    const id = test || testable[0]?.id
+    if (!id) return
+    setTest(id)
+    setRun({ device: id, db: null, done: false })
+    const r = await window.api.stream.testInput(id)
+    if (!r.ok) setRun({ device: id, db: null, done: true, message: r.message })
+  }
+  const db = run?.db ?? null
+  const pct = db === null || !Number.isFinite(db) ? 0 : Math.max(0, Math.min(100, ((db + 60) / 60) * 100))
+  return (
+    <details className="rounded-md border border-line px-2 py-1 text-xs" data-mic-extras>
+      <summary className="cursor-pointer select-none text-muted">Backup microphone and listening test</summary>
+      <div className="mt-2 flex flex-col gap-2">
+        <label className="flex items-center gap-2">
+          <span className="w-24 shrink-0 text-muted">If it stops</span>
+          <select aria-label="Backup microphone" className={`${field} min-w-0 flex-1`} value={backup} data-mic-backup
+            onChange={(e) => void save('stream', { ...st, backupAudioDevice: e.target.value || undefined })}>
+            <option value="">No backup (the stream goes on without a microphone)</option>
+            {backup && !inputs.some((i) => i.id === backup) && <option value={backup}>{backup} (not plugged in)</option>}
+            {inputs.filter((i) => i.id !== device).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+          </select>
+        </label>
+        <p className="text-muted">When the microphone above stops during a stream or recording (unplugged, switched off), LeurCast switches to the backup by itself, without stopping, and back again when it is plugged in.</p>
+        <div className="flex items-center gap-2">
+          <span className="w-24 shrink-0 text-muted">Listen to</span>
+          <select aria-label="Input to listen to" className={`${field} min-w-0 flex-1`} value={test || testable[0]?.id || ''} onChange={(e) => setTest(e.target.value)} data-mic-test-select>
+            {testable.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+          </select>
+          <button className={btn} onClick={() => void listen()} disabled={!testable.length || (!!run && !run.done)} data-mic-test>{run && !run.done ? 'Listening…' : 'Listen'}</button>
+        </div>
+        {run && (
+          <div className="flex flex-col gap-1" data-mic-test-result>
+            <div className="flex items-center gap-2">
+              <span className="w-24 shrink-0 truncate text-muted" title={label(run.device)}>{label(run.device)}</span>
+              <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-raised"><div className={`h-full ${db !== null && db > -3 ? 'bg-live' : db !== null && db > -12 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${pct}%` }} data-mic-test-level /></div>
+              <span className="w-14 shrink-0 text-right tabular-nums text-muted" data-mic-test-db>{db === null ? '' : Number.isFinite(db) ? `${Math.round(db)} dB` : 'silent'}</span>
+            </div>
+            {run.message && <p className="text-warn" data-mic-test-message>{run.message}</p>}
+            {run.done && !run.message && run.device !== device && <button className={`${btn} self-start`} onClick={() => onUse(run.device)} data-mic-test-use>Use “{label(run.device)}”</button>}
+          </div>
+        )}
+        <p className="text-muted">Listening takes a few seconds and does not change what the stream or recording uses.</p>
+      </div>
+    </details>
   )
 }

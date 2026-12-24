@@ -1,3 +1,5 @@
+import { designFilter, retime, swapColors, type MotionDesign } from './motionDesigns'
+
 /**
  * Round 163: built-in SVG motion loops drawn once into a seamless video.
  *
@@ -16,15 +18,25 @@ export const LOOP_VIDEO_FPS = 30
 /** Size of the made videos: the SVG loops are soft gradients and shapes, drawn on screens at half size before (Round 161). */
 export const LOOP_VIDEO_W = 1280
 export const LOOP_VIDEO_H = 720
-/** The longest period made into a video. */
-export const LOOP_VIDEO_MAX_SEC = 60
+/** The longest period made into a video. Round 164: 240 s (was 60), so Light Pillars, Light Tunnel (120 s), Galaxy Vortex (160 s)
+ * and Neural Network (240 s) have one too; a minute of these soft loops is about 6 MB. */
+export const LOOP_VIDEO_MAX_SEC = 240
+/** Round 164: the small copy the operator window's monitors play (a monitor is a few hundred pixels wide). */
+export const LOOP_VIDEO_SMALL_W = 512
+export const LOOP_VIDEO_SMALL_H = 288
 /** Changes when the way the videos are made changes, so old files are made again. */
 export const LOOP_VIDEO_VERSION = 1
 
-/** A file name for a loop's video: the loop's id and a short hash of its SVG text and the settings above. */
-export const LOOP_VIDEO_FILE = /^(svg-[a-z0-9-]{1,60})\.([0-9a-f]{12})\.mp4$/
-export const loopVideoFile = (id: string, hash: string): string => `${id}.${hash.slice(0, 12)}.mp4`
-export const loopVideoHashInput = (svg: string): string => `${LOOP_VIDEO_VERSION}|${LOOP_VIDEO_W}x${LOOP_VIDEO_H}@${LOOP_VIDEO_FPS}|${svg}`
+/**
+ * A file name for a loop's video: the loop's id (a built-in loop, or since Round 164 an own design) and a short hash of its SVG
+ * text and the settings above; `.small` is the operator's copy.
+ */
+export const LOOP_VIDEO_FILE = /^(svg-[a-z0-9-]{1,60}|u-[a-z0-9]{4,24})\.([0-9a-f]{12})(\.small)?\.mp4$/
+export const loopVideoFile = (id: string, hash: string, small = false): string => `${id}.${hash.slice(0, 12)}${small ? '.small' : ''}.mp4`
+export const loopVideoHashInput = (svg: string, filter = ''): string => `${LOOP_VIDEO_VERSION}|${LOOP_VIDEO_W}x${LOOP_VIDEO_H}@${LOOP_VIDEO_FPS}|${filter ? `filter:${filter}|` : ''}${svg}`
+
+/** What a window is told about a made video: the files, and how fast to play it (an own design that is a faster built-in loop). */
+export interface LoopVideoEntry { file: string; small?: string; rate: number; sig?: string }
 
 const gcd = (a: number, b: number): number => { while (b) [a, b] = [b, a % b]; return a }
 
@@ -85,3 +97,48 @@ export function loopVideoEncodeArgs(out: string, w = LOOP_VIDEO_W, h = LOOP_VIDE
     '-g', String(fps), '-keyint_min', String(fps), '-movflags', '+faststart', '-f', 'mp4', out
   ]
 }
+
+/** ffmpeg arguments for the operator's small copy, made from the finished full-size video (a few seconds of work). */
+export function loopVideoSmallArgs(input: string, out: string): string[] {
+  return [
+    '-hide_banner', '-loglevel', 'error', '-y', '-i', input,
+    '-an', '-vf', `scale=${LOOP_VIDEO_SMALL_W}:${LOOP_VIDEO_SMALL_H}:flags=area`, '-c:v', 'libx264', '-threads', '1', '-preset', 'medium', '-crf', '22',
+    '-pix_fmt', 'yuv420p', '-g', String(LOOP_VIDEO_FPS), '-keyint_min', String(LOOP_VIDEO_FPS), '-movflags', '+faststart', '-f', 'mp4', out
+  ]
+}
+
+type DesignLook = Pick<MotionDesign, 'base' | 'colors' | 'speed' | 'hue' | 'saturation' | 'brightness'>
+
+/**
+ * Round 164: what an own design built on a built-in loop looks like in its video, so a window can tell whether a made video still
+ * matches the design (an edited design is not played from its old video). Mirror, zoom and the extra layer are not in it: the
+ * windows add those on top of the video, as they do on top of the drawing.
+ */
+export function designVideoSig(d: DesignLook): string {
+  const colors = Object.entries(d.colors ?? {}).filter(([a, b]) => a.toLowerCase() !== b.toLowerCase()).map(([a, b]) => `${a.toLowerCase()}>${b.toLowerCase()}`).sort().join(',')
+  return `${d.base}|${d.speed}|${designFilter(d)}|${colors}`
+}
+
+/**
+ * Round 164: how an own design built on a built-in SVG loop gets a video.
+ *  - `base`: nothing new to make; the built-in loop's own video plays at `rate` (a faster design without other changes).
+ *  - `make`: an own video is made from `svg` with `filter` drawn in, played at `rate`.
+ *  - null: it stays drawn as before (a slower design whose timing does not come out in whole frames, or a period over 4 minutes).
+ * Slowing a video down would show each frame twice or more, so a slower design is only made at its own speed; a faster one may
+ * play a video made at normal speed faster, which loses nothing.
+ */
+export type DesignVideoPlan = { kind: 'base'; rate: number } | { kind: 'make'; svg: string; filter: string; rate: number }
+export function designVideoPlan(d: DesignLook, baseSvg: string): DesignVideoPlan | null {
+  if (svgLoopPeriod(baseSvg) === null && d.speed === 100) return null
+  const filter = designFilter(d)
+  const recoloured = swapColors(baseSvg, d.colors)
+  const plain = recoloured === baseSvg && !filter
+  if (d.speed === 100) return plain ? { kind: 'base', rate: 1 } : (svgLoopPeriod(recoloured) !== null ? { kind: 'make', svg: recoloured, filter, rate: 1 } : null)
+  const exact = retime(recoloured, d.speed)
+  if (svgLoopPeriod(exact) !== null) return { kind: 'make', svg: exact, filter, rate: 1 }
+  if (d.speed > 100 && svgLoopPeriod(recoloured) !== null) return plain ? { kind: 'base', rate: d.speed / 100 } : { kind: 'make', svg: recoloured, filter, rate: d.speed / 100 }
+  return null
+}
+
+/** Where a loop's video is at `elapsedSec` after the loop started (so a video can take over from the drawing at the same place). */
+export const loopVideoPhase = (elapsedSec: number, rate: number, duration: number): number => (duration > 0 ? ((elapsedSec * rate) % duration + duration) % duration : 0)

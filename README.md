@@ -705,6 +705,26 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 164: A backup microphone, listening before switching, video sound with no audience screen, more motion loops as videos
+
+Full report with the measurements: `docs/performance-round164.md`.
+
+- **A microphone that stops during a stream or a recording of the program (unplugged, switched off).**
+  - Before: if the encoder could not open the sound device again, LeurCast treated it like a wrong choice at the start, and the stream ENDED.
+  - Now a device that worked earlier in the same stream and then fails never ends the stream. It goes on with the **backup microphone** chosen under the Mic picker ("Backup microphone and listening test"), or without a microphone when there is none (LeurCast's own sound, videos and music, still goes out). The operator sees a notice; viewers stay connected.
+  - LeurCast looks every 5 seconds whether the device is listed again and then tries it. If it opens, the stream uses it again by itself ("is back"); if not, it stays on the backup and tries again 15 seconds later.
+  - A device that stays connected but sends nothing (it held the stream up) is replaced by the backup too, but is not tried again by itself: it would hold the stream up again. Choose it again when it works.
+  - The setting keeps the operator's choice, so the next stream starts with the usual microphone. Choosing another microphone ends the waiting.
+- **Listen before switching.** In the same panel, "Listen" opens one input for 8 seconds with a short ffmpeg run and shows its level (dB) with a meter, then offers "Use …". It never touches the stream or the recording, and the input in use is not opened a second time (some drivers allow one user only). One test at a time.
+- **Video sound while no audience screen is open** (open item 283). Since Round 162 the video's time runs on when the audience screen is closed or crashes, but its sound stopped. Now the operator window plays the sound only (no picture is decoded) at LeurCast's time, on the output chosen for videos in Settings › Audio, with the operator's volume and mute; Black screen silences a video as on the audience screen. When a screen shows the video again, the operator window stops at once, so the sound never plays twice.
+- **Motion loops as videos, continued** (Round 163 made videos for 16 of the 22 built-in loops):
+  - **A video that becomes ready while its loop is on screen** now fades in over 0.6 seconds at the same point of the loop, then the drawing is removed. Before, the drawing stayed until the slide changed.
+  - **Own designs** built on a built-in loop: a design that is only faster plays the built-in video faster (nothing new to make); a design with its own colours, hue, saturation or brightness gets its own video with that look drawn in. Mirror and slow zoom are added on top, as before. A slower design gets a video only when its timing comes out in whole frames. An edited design is never shown from its old video: its old file is removed and the new one made later.
+  - **Long loops** up to 4 minutes now get videos too (Light Pillars, Light Tunnel 120 s, Galaxy Vortex 160 s, Neural Network 240 s). Short built-in loops are made first, then own designs, then the long ones. Videos are still made only while nothing is live or the screen is on Black, and making stops at once when the service needs the computer.
+  - **The operator's small monitors** play a small copy (512 × 288) instead of the full 1280 × 720 video or the drawing. When Settings › Performance keeps previews still (the automatic profile does that on a slow computer), nothing changes there.
+  - Measured here with Worship Soft live and moving previews (Quality profile): audience screen 62.7 → 13.4 % of a core, operator window 40.1 → 7.6 %, whole app 140 → 55 %. This container has no graphics card; the church PC will differ, so check it there.
+- **Not done, as asked:** the stream page still draws its loops itself (A5), and a recording with its own size and quality still keeps its microphone until it stops (B3). See the end of the round report for what each would change.
+
 ## Round 163: The LeurCast logo on the screen names, choosing the microphone from the main screen, motion loops as seamless videos
 
 Full report with every number: `docs/performance-round163.md`.

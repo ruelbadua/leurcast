@@ -46,6 +46,7 @@ export interface StreamSettings {
   videoKbps: number
   audioKbps: number
   audioDevice: string // '' = send silence (the stream still works, but the congregation online hears nothing)
+  backupAudioDevice?: string // round 164: used by itself when the audio device stops during a stream or recording (unplugged); '' or missing = none
   encoder: StreamEncoder
   ffmpegPath: string // '' = use the copy that ships with the app, then the one on PATH
   adapt?: boolean // no longer used (round 34–36: on unless switched off); see dynamicBitrate
@@ -112,6 +113,7 @@ export function isStreamSettings(x: unknown): x is StreamSettings {
     int(s.width, 320, 3840) && int(s.height, 180, 2160) && (s.width as number) % 2 === 0 && (s.height as number) % 2 === 0 &&
     int(s.fps, 10, 60) && int(s.videoKbps, 300, 20000) && int(s.audioKbps, 32, 320) &&
     typeof s.audioDevice === 'string' && s.audioDevice.length <= 200 && !/[\u0000-\u001f\u007f"]/.test(s.audioDevice) &&
+    (s.backupAudioDevice === undefined || (typeof s.backupAudioDevice === 'string' && s.backupAudioDevice.length <= 200 && !/[\u0000-\u001f\u007f"]/.test(s.backupAudioDevice))) &&
     ['auto', 'libx264', 'h264_nvenc', 'h264_qsv', 'h264_amf'].includes(s.encoder as string) &&
     typeof s.ffmpegPath === 'string' && s.ffmpegPath.length <= 400 && !/[\u0000-\u001f\u007f]/.test(s.ffmpegPath) && (s.adapt === undefined || typeof s.adapt === 'boolean') && (s.dynamicBitrate === undefined || typeof s.dynamicBitrate === 'boolean') && (s.ipv4 === undefined || typeof s.ipv4 === 'boolean') && (s.appAudio === undefined || typeof s.appAudio === 'boolean') && (s.mix === undefined || isStreamMix(s.mix)) && (s.micDelayMs === undefined || (Number.isInteger(s.micDelayMs) && (s.micDelayMs as number) >= 0 && (s.micDelayMs as number) <= MAX_MIC_DELAY_MS)) &&
     (s.extras === undefined || (Array.isArray(s.extras) && s.extras.length <= MAX_EXTRA_DESTINATIONS && s.extras.every(isStreamDestination) &&
@@ -845,3 +847,30 @@ export class FramePacer {
 
 /** Round 89: an ffmpeg older than 5.1 refusing -fps_mode (LeurCast then uses -vsync, which it knows). */
 export const noFpsMode = (stderr: string): boolean => /Unrecognized option '?fps_mode|Option '?fps_mode'? not found/i.test(stderr)
+
+/**
+ * Round 164: whether the encoder ended because its sound device could not be opened or read (unplugged, switched off, taken by
+ * another program). Only used for a device that was working earlier in the same stream: a wrong choice at the start is still
+ * reported as before.
+ */
+export const soundDeviceFailed = (tail: string): boolean =>
+  /Could not find audio (only )?device|Error opening input|Could not run graph|No such entity|No such device|Input\/output error|Device or resource busy|I\/O error/i.test(tail)
+
+/**
+ * Round 164: ffmpeg arguments that listen to a sound input for `sec` seconds and print its loudest moment every tenth of a second
+ * (lavfi.astats.Overall.Peak_level, in dB), writing nothing anywhere. `input` is audioInputArgs for the device.
+ */
+export function inputTestArgs(input: string[], sec: number): string[] {
+  return [
+    '-hide_banner', '-nostats', '-loglevel', 'info', ...input, '-t', String(sec), '-vn',
+    '-af', 'aresample=48000,asetnsamples=n=4800:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level',
+    '-f', 'null', '-'
+  ]
+}
+
+/** The peak level (dB) in one line of inputTestArgs' output; -Infinity for silence; undefined when the line has none. */
+export function parseInputPeak(line: string): number | undefined {
+  const m = /lavfi\.astats\.Overall\.Peak_level=(-?inf|-?\d+(?:\.\d+)?)/i.exec(line)
+  if (!m) return undefined
+  return /inf/i.test(m[1]) ? -Infinity : Number(m[1])
+}

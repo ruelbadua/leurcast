@@ -106,7 +106,8 @@ export function registerIpc(
     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
     previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
-    loopVideos?: { list(): Record<string, string> } // Round 163: built-in motion loops drawn once into seamless videos
+    loopVideos?: { list(): Record<string, import('@shared/loopVideo').LoopVideoEntry> } // Round 163/164: motion loops drawn once into seamless videos
+    inputTest?: { start(device: string): { ok: boolean; message?: string }; stop(): void } // Round 164: listen to a sound input before choosing it
     backgroundJobs?: () => string[] // Round 162: the separate ffmpeg programs running now, by what they do
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
@@ -1184,6 +1185,13 @@ export function registerIpc(
     operatorOnly(e)
     return network.soundInputs(fresh === true)
   })
+  // Round 164: listen to one input for a few seconds (levels come back as 'stream:inputLevel'); the stream keeps its own input.
+  ipcMain.handle('stream:testInput', (e, device: unknown) => {
+    operatorOnly(e)
+    if (typeof device !== 'string' || !device || device.length > 200 || /[\u0000-\u001f\u007f"]/.test(device)) return { ok: false, message: 'Not a sound input.' }
+    return ctx.inputTest?.start(device) ?? { ok: false, message: 'Not available.' }
+  })
+  ipcMain.handle('stream:stopTestInput', (e) => { operatorOnly(e); ctx.inputTest?.stop() })
 
   // ---- Slide list for the phone remote (published by the operator window) ----
   ipcMain.handle('remote:setOutline', (e, raw: unknown) => {

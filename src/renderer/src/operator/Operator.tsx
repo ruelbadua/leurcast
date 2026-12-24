@@ -1,4 +1,5 @@
 import { DeskPairPrompt } from './DeskViews'
+import { StandInSound } from './StandInSound'
 import { Output2Editor } from './Output2Editor'
 import { clickerAction, type KeyFocus } from '@shared/liveNav'
 import { ShrinkProgress } from './ShrinkProgress'
@@ -489,6 +490,7 @@ export function Operator() {
     <div data-shell className="app-shell grid h-full grid-rows-[52px_44px_auto_minmax(0,1fr)_auto_76px]" style={{ gridTemplateColumns: [left, 'minmax(0,1fr)', right].filter(Boolean).join(' ') }}>
       <TopBar />
       <ModuleBar />
+      <StandInSound />
       <div className="col-span-full">
         <RecoveryBanner />
         {audience.warning && (

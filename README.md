@@ -705,6 +705,29 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 161: Video plays decoded once at full size, hidden slides rest, the speed check names the cause
+
+Measured first, in the real app (full report with every number: `docs/performance-round161.md`).
+
+- **One full-size decode per video (root cause of the extra load).** With a video live, the Live monitor, the stage display and the second screen each decoded the full original file again. Each copy cost as much as the audience screen itself (~30% of a core and ~250 MB here).
+  - Now each large video gets one small preview copy (640 wide, same frame rate and timeline). ffmpeg makes it in the background at the lowest priority, and only while nothing plays and no stream or recording runs.
+  - The Live monitor, Preview monitor, slide cards and stage display play that copy. The audience screens always play the original.
+  - Full-screen video plus stage display: 131% → 81% of a core, 1278 → 1080 MB.
+- **A slide nobody sees rests.** Under a full-screen video or Black screen, an SVG motion loop kept drawing (~66–73% of a core).
+  - Now its loops, moving text and background video pause, and carry on where they would be when seen again (no restart).
+  - SVG loop under Black screen: 85% → 36%. Full-screen video over an SVG-loop slide: 137% → 94%.
+- **The speed check names the cause of dropped frames.** It now says:
+  - whether this computer decodes the tested video with the graphics card or the processor (for the file's real codec, bit depth, size and frame rate);
+  - whether a video was playing on the audience screen during the test.
+
+  Each comes with its own advice and one button.
+- **Settings › Performance:** the circled row is fixed. A long list takes at most half the row, so the label keeps its room. The options and explanation are shorter.
+- **Tried and rejected:** sending pictures of the audience screen's video to the other windows measured worse here (+520 MB, more processor time), so it was removed.
+- **Honest limits:**
+  - no Windows, graphics card, G-Presenter or EasyWorship here, so the comparison is LeurCast before and after, on the same machine and file;
+  - SVG loops are still drawn by the processor while seen;
+  - the streaming window still decodes the video once more (built-in streaming not changed).
+
 ## Round 160: Previews that show the real slide, the desk keeps phone screens on
 
 - **Moving backgrounds in previews (root cause).** Desk and phone remote previews loaded each built-in moving picture as its full animated SVG. Light Ribbon is 1.9 MB with 217 animations and two blur filters, so a phone often painted only its dark first frame: the black "Light Ribbon" card. A preview now shows the loop's still picture (480 × 270 JPEG, 8 to 19 KB), falling back to the SVG only if the still cannot load. The same applies wherever the loop is used: plain slides, song slides with a moving background, presentation slides and own designs that keep the original colours. Phones download about 100 times less per card, and neither phones nor the main computer play extra animations. The audience screen, stream and operator still show the moving loop.

@@ -95,10 +95,10 @@ export function PerformancePage() {
         <Row label="Play videos and motion loops in previews" hint="The Preview and Live monitors, and the slide card being previewed or pointed at, move like the audience screen. Off (recommended, the Balanced and Light profiles): still pictures, so the computer spends its effort on the audience screen.">
           <Toggle on={settings.livePreviews !== false} label="Play videos and motion loops in previews" onChange={(v) => void saveSetting('livePreviews', v)} />
         </Row>
-        <Row label="The playing video on the stage display and the Live monitor" hint="The audience screens always play it. Each extra copy costs the computer as much as the audience screen itself; a still picture with the time left costs nothing.">
-          <select aria-label="The playing video on the stage display and the Live monitor" data-video-copies className="rounded-lg border border-line bg-base px-2 py-1 text-sm text-ink"
+        <Row label="The playing video on the stage display and the Live monitor" hint="The audience screens always play the original file. These smaller boxes play a small preview copy of it (made once, in the background, while nothing is playing), which costs about a quarter of the original's decoding work. Play it switches to a still picture by itself if the audience screen struggles; a still picture with the time left costs nothing.">
+          <select aria-label="The playing video on the stage display and the Live monitor" data-video-copies className="w-full max-w-full rounded-lg border border-line bg-base px-2 py-1 text-sm text-ink"
             value={settings.videoCopies ?? 'auto'} onChange={(e) => void saveSetting('videoCopies', e.target.value as 'auto' | 'always' | 'still')}>
-            <option value="auto">Play it; a still picture if the audience screen struggles (recommended)</option>
+            <option value="auto">Play it (recommended)</option>
             <option value="still">Still picture with the time left</option>
             <option value="always">Always play it</option>
           </select>

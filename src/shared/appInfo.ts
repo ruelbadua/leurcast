@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 161: smoother video, lighter on the computer',
+    items: [
+      'A playing video is decoded at full size only for the audience screens. The Live monitor, previews and stage display play a small copy made in the background while nothing plays. With a video and the stage display live, LeurCast used about a third less processor time and 200 MB less memory in our test.',
+      'A slide hidden under a full-screen video or Black screen now rests: its moving background pauses and carries on where it was when it is seen again.',
+      'The speed check says whether a video is decoded by the graphics card or the processor, and whether another video was playing during the test, with advice for each.',
+      'Settings › Performance: the video row no longer squeezes its label.'
+    ]
+  },
+  {
     title: 'Round 160: real slide previews, the desk keeps phone screens on',
     items: [
       'Moving backgrounds (Light Ribbon, Light Tunnel and the others) now show in desk and phone remote previews, also behind song words, instead of a black card.',

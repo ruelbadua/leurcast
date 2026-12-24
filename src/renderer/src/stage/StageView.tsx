@@ -62,7 +62,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
   // Round 77: a still picture of the playing video instead of another copy, when chosen or when the audience screen struggles.
   const stillVideo = videoCopyStill(settings.videoCopies, media && 'heavy' in media ? media : null)
   const playingVideo = (h: number): ReactNode => media && 'playing' in media && media.asset
-    ? (stillVideo ? <VideoStill assetId={media.asset.id} title={media.asset.title} positionMs={media.positionMs} durationMs={media.durationMs} scale={Math.max(0.6, h / 1080 * 1.6)} /> : <Foreground state={media} black={false} follower />)
+    ? (stillVideo ? <VideoStill assetId={media.asset.id} title={media.asset.title} positionMs={media.positionMs} durationMs={media.durationMs} scale={Math.max(0.6, h / 1080 * 1.6)} /> : <Foreground state={media} black={false} follower preview />)
     : null
   const render = (e: StageElement) => {
     const size = base * (e.fontScale / 100)

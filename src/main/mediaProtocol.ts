@@ -25,7 +25,7 @@ const notFound = () => new Response('Not found', { status: 404 })
  * Serves media://asset/<id> and media://thumb/<id> from the managed media folder only (lookups go through the database,
  * so no path from the page is ever used). Supports Range requests so videos can seek.
  */
-export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>): void {
+export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>, preview?: (id: number) => Promise<string | null>): void {
   protocol.handle('media', async (request) => {
     try {
       const url = new URL(request.url)
@@ -54,11 +54,14 @@ export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: ()
       }
       const id = Number(url.pathname.replace(/^\//, ''))
       if (!Number.isInteger(id) || id < 1) return new Response('Bad request', { status: 400 })
-      if (url.host === 'asset') {
+      if (url.host === 'asset' || url.host === 'preview') {
         const a = getAsset(db, id)
         if (!a) return notFound()
         path = assetPath(dirs, a.fileName)
         mime = a.mime || 'application/octet-stream'
+        // Round 161: media://preview/<id> is the video's small preview copy when it has one (videoPreview.ts), else the original.
+        const copy = url.host === 'preview' && a.type === 'video' && preview ? await preview(id).catch(() => null) : null
+        if (copy) { path = copy; mime = 'video/mp4' }
       } else if (url.host === 'thumb') {
         const rel = thumbnailPath(db, id)
         path = rel ? join(dirs.thumbs, basename(rel)) : ''

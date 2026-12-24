@@ -129,6 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 161**
+278. ~~Video decoded at full size once (preview copies for the Live monitor, previews and stage display).~~ **Open**: measured without a graphics card; check on the church PC.
+279. ~~A covered or black slide rests (SVG loops, CSS loops, background video).~~
+280. ~~Speed check names the cause of dropped frames (graphics card or processor decode, a video playing at the same time).~~
+281. Pre-rendered video versions of the built-in SVG loops (decoded by the graphics card). **Open**.
+282. Side-by-side comparison with G-Presenter / EasyWorship on the church PC, and a 2-hour soak test. **Open**: needs Windows and the real hardware.
+
 **Round 160**
 273. ~~Built-in moving backgrounds as stills in desk and phone remote previews~~ (root cause of the black Light Ribbon card: a 1.9 MB animated SVG per card).
 274. ~~Web page pictures in previews~~ (kept by the main computer when the page is live, from the shared screen picture; Canva, Vimeo, any site). **Open**: Canva and Vimeo tested with the real pages blocked here; the kept picture was shown from the live screen.

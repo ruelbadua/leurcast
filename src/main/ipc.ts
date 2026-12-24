@@ -105,6 +105,7 @@ export function registerIpc(
     autoBackup?: AutoBackup; cleanup?: StorageCleanup
     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
+    previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
     pexels: { service: PexelsService; key: SecretStore }
@@ -442,7 +443,7 @@ export function registerIpc(
     return r.canceled || r.filePaths.length === 0 ? null : importMotionFiles(db, dirs, r.filePaths, MOTION_EXTENSIONS)
   })
   // Round 78: videos without a poster get one made with ffmpeg shortly after import.
-  const withPosters = (r: MediaImportResult): MediaImportResult => { if (ctx.posters) postersAfterImport(r.added, ctx.posters); return r }
+  const withPosters = (r: MediaImportResult): MediaImportResult => { if (ctx.posters) postersAfterImport(r.added, ctx.posters); ctx.previews?.want(r.added.filter((a) => a.type === 'video').map((a) => a.id)); return r }
   // MOV, MKV, AVI, WMA… are converted to MP4 / M4A on import with ffmpeg (the same one streaming uses), with progress for the operator.
   const convertTmp = join(app.getPath('temp'), 'shepherd-convert')
   const converter = (): Converter | undefined => {
@@ -559,6 +560,7 @@ export function registerIpc(
       const a = await replaceFile(db, dirs, mid, made ?? src)
       mediaRepo.setSourcePath(db, mid, src)
       if (ctx.posters && a.type === 'video') postersAfterImport([a], ctx.posters)
+      if (a.type === 'video') ctx.previews?.want([a.id])
       return mediaRepo.getAsset(db, mid) ?? a
     } finally { if (made) await fs.rm(made, { force: true }) }
   }

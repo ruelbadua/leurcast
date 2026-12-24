@@ -25,6 +25,24 @@ export interface SpeedResult {
   status: SpeedStatus
   note?: string // why it was skipped, or what was played
   assetId?: number // Round 84: video only: the library video that was played (so the advice can make it smooth)
+  /** Round 161, video only: who decoded this file, as the browser engine answers for its codec and size. */
+  decode?: { by: 'graphics' | 'processor' | 'unknown'; codec: string; width: number; height: number; fps: number | null; tenBit: boolean }
+  /** Round 161, video only: the audience screen was playing a video during the test (the check then competes with it). */
+  alsoPlaying?: string
+}
+
+/**
+ * Round 161: the MIME type the browser engine is asked about for a codec ffmpeg names (h264, hevc, vp9, av1). Profiles match what
+ * such files usually are; 10-bit asks for the 10-bit profile, which graphics cards decode less often.
+ */
+export function decodeQueryType(codec: string, tenBit: boolean): string | null {
+  switch (codec) {
+    case 'h264': return tenBit ? 'video/mp4; codecs="avc1.6E0028"' : 'video/mp4; codecs="avc1.640028"'
+    case 'hevc': case 'h265': return tenBit ? 'video/mp4; codecs="hvc1.2.4.L120.90"' : 'video/mp4; codecs="hvc1.1.6.L120.90"'
+    case 'vp9': return tenBit ? 'video/webm; codecs="vp09.02.40.10"' : 'video/webm; codecs="vp09.00.40.08"'
+    case 'av1': return tenBit ? 'video/mp4; codecs="av01.0.08M.10"' : 'video/mp4; codecs="av01.0.08M.08"'
+    default: return null
+  }
 }
 
 const round1 = (n: number): number => Math.round(n * 10) / 10
@@ -103,7 +121,13 @@ export function speedAdvice(results: SpeedResult[], c: SpeedContext): SpeedAdvic
   if (st('scene') === 'slow') out.push({ id: 'scene', level: 'tip', title: 'Animated countdown scenes are heavy here', detail: `The Christmas scene reached ${by('scene')?.fps ?? 0} frames a second. Prefer the Modern designs or the photo designs, and keep previews still while it runs.`, ...(c.livePreviews ? { action: { label: 'Use the Light profile', do: { kind: 'profile', profile: 'saver' } as SpeedAction } } : {}) })
   const v = by('video')
   const smooth = v?.assetId !== undefined ? { action: { label: 'Make this video play smoothly', do: { kind: 'smoothVideo', id: v.assetId } as SpeedAction } } : {}
-  if (v && v.status === 'slow') out.push({ id: 'video', level: 'warn', title: 'Videos drop frames', detail: `${v.droppedPct ?? 0}% of the frames were skipped. Use MP4 (H.264) videos no bigger than the screen (1920 × 1080), which the graphics card plays easily. The button makes a 1080p H.264 copy of this video in its place (everything that uses it keeps working); then run the check again.`, ...smooth })
+  // Round 161: the two causes the result itself can name: the processor decoding the file, and a second video at the same time.
+  if (v?.decode?.by === 'processor' && v.status !== 'good') {
+    const d = v.decode, what = `${d.codec.toUpperCase()}${d.tenBit ? ' 10-bit' : ''} ${d.width} × ${d.height}${d.fps ? ` at ${Math.round(d.fps)} fps` : ''}`
+    out.push({ id: 'decode', level: 'warn', title: 'This video is decoded by the processor, not the graphics card', detail: `The file is ${what}; this computer’s graphics card (or its driver) does not decode that, so the processor has to, which is what makes it stutter. A 1080p H.264 copy is decoded by almost every graphics card${c.gpuAccelerated ? '' : ' (once the graphics card helps, see above)'}.`, ...smooth })
+  }
+  if (v?.alsoPlaying && v.status !== 'good') out.push({ id: 'busy', level: 'tip', title: 'A video was playing on the audience screen during the test', detail: `“${v.alsoPlaying}” was playing at the same time, so the test video shared the computer with it (and with its copies on the stage display and the Live monitor). Run the check again with nothing playing for a fair number.` })
+  if (v && v.status === 'slow') out.push({ id: 'video', level: 'warn', title: 'Videos drop frames', detail: `${v.droppedPct ?? 0}% of the frames were skipped. Use MP4 (H.264) videos no bigger than the screen (1920 × 1080), which the graphics card plays easily. The button makes a 1080p H.264 copy of this video in its place (everything that uses it keeps working); then run the check again.`, ...(v.decode?.by === 'processor' ? {} : smooth) })
   else if (v && v.status === 'ok') out.push({ id: 'video', level: 'tip', title: 'Videos play, with a few dropped frames', detail: 'Fine for most videos. For the smoothest playback, use MP4 (H.264) at 1920 × 1080 or smaller.' })
   // Round 84: the development version (npm run dev) checks every change as it runs and is much slower than the installed app.
   if (c.devMode) out.unshift({ id: 'dev', level: 'warn', title: 'This is the development version (npm run dev)', detail: 'It runs slower than the installed LeurCast, so videos and animations stutter more here. Use the installed app (or npm run build and the built app) for services, and run the check there.' })

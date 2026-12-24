@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckCircle2, Gauge, Lightbulb, Play, TriangleAlert, X } from 'lucide-react'
-import { MIN_FRAMES, SPEED_TESTS, measureFrames, overall, parseSpeedRun, result, skipped, speedAdvice, type SpeedAction, type SpeedResult, type SpeedRun, type SpeedTestId } from '@shared/speedCheck'
+import { MIN_FRAMES, SPEED_TESTS, decodeQueryType, measureFrames, overall, parseSpeedRun, result, skipped, speedAdvice, type SpeedAction, type SpeedResult, type SpeedRun, type SpeedTestId } from '@shared/speedCheck'
 import { CountdownDesignView } from '../components/CountdownDesign'
 import { mediaUrl, SlideFrame } from '../components/OutputView'
 import { setLiveCountdownQuality } from '../components/liveCountdowns/engine'
@@ -42,6 +42,22 @@ function TestScene({ id, w, h, videoId, secLeft }: { id: SpeedTestId; w: number;
   return videoId ? <video src={mediaUrl('asset', videoId)} muted autoPlay loop playsInline data-speed-video style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} /> : null
 }
 
+/** Round 161: whether the graphics card decodes this library video, for its real codec, bit depth, size and frame rate. */
+async function videoDecoder(id: number): Promise<SpeedResult['decode']> {
+  const r = await window.api.media.videoInfo(id).catch(() => null)
+  if (!r) return undefined
+  const { codec, width, height, fps, tenBit } = r.info
+  const type = decodeQueryType(codec, tenBit)
+  let by: 'graphics' | 'processor' | 'unknown' = 'unknown'
+  if (type && navigator.mediaCapabilities?.decodingInfo) {
+    try {
+      const d = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: type, width, height, bitrate: 8_000_000, framerate: fps ?? 30 } })
+      by = d.supported ? (d.powerEfficient ? 'graphics' : 'processor') : 'unknown'
+    } catch { /* unknown */ }
+  }
+  return { by, codec, width, height, fps, tenBit }
+}
+
 /** Runs the five tests one after another over the whole window, then hands back the results. */
 function Runner({ onDone, onCancel }: { onDone: (r: SpeedResult[]) => void; onCancel: () => void }) {
   const w = useOperator((s) => s.settings.outputWidth), h = useOperator((s) => s.settings.outputHeight)
@@ -65,6 +81,11 @@ function Runner({ onDone, onCancel }: { onDone: (r: SpeedResult[]) => void; onCa
       for (let i = 0; i < SPEED_TESTS.length && !signal.stop; i++) {
         const t = SPEED_TESTS[i]
         if (t.id === 'video' && !video) { out.push(skipped('video', 'No video in the media library to play.')); continue }
+        // Round 161: who decodes this file here (its real codec and size from ffmpeg, then the browser engine's answer), and
+        // whether the audience screen plays a video meanwhile; both are told with the result, so a slow number has its cause.
+        const decode = t.id === 'video' && video ? await videoDecoder(video.id) : undefined
+        const pb = useMedia.getState().playback
+        const alsoPlaying = t.id === 'video' && pb?.asset?.kind === 'video' && pb.playing ? pb.asset.title : undefined
         setLiveCountdownQuality(t.id === 'liveLight' ? 'light' : 'full')
         setStep(i)
         await wait(WARMUP_MS)
@@ -86,7 +107,7 @@ function Runner({ onDone, onCancel }: { onDone: (r: SpeedResult[]) => void; onCa
           const total = (q1?.totalVideoFrames ?? 0) - (q0?.totalVideoFrames ?? 0)
           const dropped = (q1?.droppedVideoFrames ?? 0) - (q0?.droppedVideoFrames ?? 0)
           if (total <= 0) out.push(skipped('video', `“${video!.name}” did not play here.`))
-          else out.push(result('video', frames, { droppedPct: (100 * dropped) / total, note: `${video!.name}${video!.width ? ` (${video!.width} × ${video!.height})` : ''}`, assetId: video!.id }))
+          else out.push({ ...result('video', frames, { droppedPct: (100 * dropped) / total, note: `${video!.name}${video!.width ? ` (${video!.width} × ${video!.height})` : ''}`, assetId: video!.id }), ...(decode ? { decode } : {}), ...(alsoPlaying ? { alsoPlaying } : {}) })
         } else out.push(result(t.id, frames))
       }
       setLiveCountdownQuality(quality as 'auto')
@@ -161,7 +182,7 @@ export function SpeedCheckCard() {
               const r = run.results.find((x) => x.id === t.id)
               return (
                 <tr key={t.id} className="border-t border-line" data-speed-row={t.id} data-status={r?.status ?? 'skipped'}>
-                  <td className="py-1.5 pr-2 text-ink">{t.label}{r?.note && <span className="block text-[11px] text-muted">{r.note}</span>}</td>
+                  <td className="py-1.5 pr-2 text-ink">{t.label}{r?.note && <span className="block text-[11px] text-muted">{r.note}</span>}{r?.decode && <span className="block text-[11px] text-muted" data-speed-decode={r.decode.by}>{r.decode.codec.toUpperCase()}{r.decode.tenBit ? ' 10-bit' : ''}{r.decode.fps ? `, ${Math.round(r.decode.fps)} fps` : ''}: {r.decode.by === 'graphics' ? 'decoded by the graphics card' : r.decode.by === 'processor' ? 'decoded by the processor' : 'decoder not known'}</span>}</td>
                   <td className="tabular-nums">{r?.fps != null ? `${r.fps} of ${t.target}` : '–'}{r?.droppedPct !== undefined ? ` · ${r.droppedPct}% dropped` : ''}</td>
                   <td className="tabular-nums">{r?.worstMs ? `${r.worstMs} ms` : '–'}</td>
                   <td className={`font-semibold ${TONE[r?.status ?? 'skipped']}`}>{WORD[r?.status ?? 'skipped']}</td>

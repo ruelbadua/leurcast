@@ -5,6 +5,7 @@ import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
 import { AnyMotionLoop } from './MotionDesignView'
 import { fillBackground, fxCss, shapeCss, textFxCss } from '@shared/design'
 import { LiveInput } from './LiveInput'
+import { RestContext, REST_CSS } from './restContext'
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLayout'
 import { DEFAULT_FORMAT, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
@@ -65,7 +66,8 @@ export function Stage({ w, h, children, className = '' }: { w: number; h: number
   )
 }
 
-export const mediaUrl = (kind: 'asset' | 'thumb', id: number): string => mapMedia(`media://${kind}/${id}`)
+/** Round 161: 'preview' is a video's small preview copy (or the original until it exists): for boxes that show it small, never the audience. */
+export const mediaUrl = (kind: 'asset' | 'thumb' | 'preview', id: number): string => mapMedia(`media://${kind}/${id}`)
 
 const cover = (m: BackgroundMedia): CSSProperties => ({ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: m.fit })
 
@@ -106,11 +108,24 @@ export function Backdrop({ color, media, w, h, still = true, motion = false }: {
   return (
     <div data-transparent={color === 'transparent' || undefined} style={{ position: 'absolute', inset: 0, width: w, height: h, background: checker ? CHECKERBOARD : color, overflow: 'hidden' }}>
       {media?.kind === 'motion' && media.motion ? <MotionLoopView id={media.motion} still={still && !motion} /> : media && (media.kind === 'video' && !still
-        ? <video src={mediaUrl('asset', media.assetId)} autoPlay muted loop playsInline style={cover(media)} />
+        ? <BackdropVideo src={mediaUrl('asset', media.assetId)} style={cover(media)} />
         : <img src={mediaUrl(media.kind === 'video' ? 'thumb' : 'asset', media.assetId)} alt="" draggable={false} style={cover(media)} />)}
       {media && media.dim > 0 && <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${media.dim / 100})` }} />}
     </div>
   )
+}
+
+/** A background video. Round 161: it pauses while the slide rests (covered by a full-screen video, or black) and carries on after. */
+function BackdropVideo({ src, style }: { src: string; style: CSSProperties }) {
+  const resting = useContext(RestContext)
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (resting) el.pause()
+    else void el.play().catch(() => undefined)
+  }, [resting])
+  return <video ref={ref} src={src} autoPlay={!resting} muted loop playsInline style={style} />
 }
 
 /** Where the whole picture goes so that only the kept part fills the box. */
@@ -476,6 +491,8 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
   covered?: boolean
 }) {
   const box = camera?.slides ?? { x: 0, y: 0, w: 100, h: 100 }
+  // Round 161: nobody sees the slide (a full-screen video over it, or black): its loops and background video rest.
+  const resting = covered || frame.black
   const sw = (w * box.w) / 100 // the slides are drawn for their own box, so side by side has the words laid out for the narrower area
   const sh = (h * box.h) / 100
   const m = frame.media
@@ -501,7 +518,8 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
       {/* "Slides in a corner over the camera": the camera first, the small slides drawn over it. */}
       {camera?.backdrop}
       {camera?.slidesOnTop && camera.node}
-      <div style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
+      <RestContext.Provider value={resting}>
+      <div data-resting={resting || undefined} style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
         ...(camera?.slidesOnTop ? { borderRadius: Math.round(w * 0.008), boxShadow: '0 8px 30px rgba(0,0,0,.55)' } : {}),
         ...(camera?.slidesRounded ? { borderRadius: Math.round(w * 0.012), boxShadow: `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` } : {}),
         // Live zoom: only the slide is magnified. Messages, the logo and the camera stay where they are.
@@ -512,6 +530,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
           </div>
         ))}
         {moving && <style>{TEXT_MOTION_CSS}</style>}
+        {resting && <style>{REST_CSS}</style>}
         {text.layers.map((l, i) => {
           const play = playFor(l.value.motion, i)
           return (
@@ -522,6 +541,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
           )
         })}
       </div>
+      </RestContext.Provider>
       {!camera?.slidesOnTop && camera?.node}
       {camera?.caption}
       {foreground}

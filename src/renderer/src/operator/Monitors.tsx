@@ -95,7 +95,8 @@ function PlayingPreview({ assetId, follow, fit = 'contain', className = '', soun
     if (follow!.playing && follow!.status !== 'ended') void el.play().catch(() => undefined)
     else el.pause()
   }, [following, follow?.playing, follow?.positionMs, follow?.loop, follow?.status]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <video ref={ref} src={mediaUrl('asset', assetId)} poster={mediaUrl('thumb', assetId)} muted={!audible} playsInline autoPlay={!following} loop={!following} className={className}
+  // Round 161: the small preview copy (a quarter of the decoding work of a 1080p original), never the audience's own file.
+  return <video ref={ref} src={mediaUrl('preview', assetId)} poster={mediaUrl('thumb', assetId)} muted={!audible} playsInline autoPlay={!following} loop={!following} className={className}
     style={{ width: '100%', height: '100%', objectFit: fit, background: '#000', display: 'block' }} />
 }
 

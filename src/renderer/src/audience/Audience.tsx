@@ -27,7 +27,8 @@ import { ScreenIdentify } from '../components/ScreenIdentify'
 /** Round 81: seconds a playing file may take to open on the main screen before it counts as one the screen cannot play. */
 export const WATCH_OPEN_SECONDS = 15
 
-export function Foreground({ state, black, follower = false, sink = '', fit = 'contain' }: { state: MediaState; black: boolean; follower?: boolean; sink?: string; fit?: 'contain' | 'cover' }) {
+/** Round 161: `preview` (the stage display) plays the video's small preview copy; the audience screens always play the original. */
+export function Foreground({ state, black, follower = false, sink = '', fit = 'contain', preview = false }: { state: MediaState; black: boolean; follower?: boolean; sink?: string; fit?: 'contain' | 'cover'; preview?: boolean }) {
   const ref = useRef<HTMLVideoElement>(null)
   // The room's videos and sounds go to the chosen output (a new element for each file, so it is set again for each).
   useAudioOutput(ref, follower ? '' : sink, undefined, [state.asset?.id])
@@ -147,7 +148,7 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
   const mine = (e: SyntheticEvent<HTMLMediaElement>): boolean => e.currentTarget === ref.current
   const shared = {
     ref,
-    src: mediaUrl('asset', asset.id),
+    src: mediaUrl(preview && follower ? 'preview' : 'asset', asset.id),
     preload: 'auto' as const,
     onLoadedMetadata: (e: SyntheticEvent<HTMLMediaElement>) => {
       if (!mine(e)) return

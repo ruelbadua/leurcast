@@ -69,6 +69,7 @@ import { gainOf, mixOf } from '@shared/streamMix'
 import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
 import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
+import { PreviewCopies } from './videoPreview'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
@@ -132,7 +133,18 @@ app.whenReady().then(async () => {
   }
   const db = openDb(join(app.getPath('userData'), 'library.db'))
   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
-  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id))
+  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id))
+  // Round 161: small preview copies of large videos for the Live monitor, Preview monitor, slide cards and stage display, so they
+  // stop decoding the full original again next to the audience screen (src/main/videoPreview.ts). Made only while nothing plays.
+  let previewsBusy = (): boolean => true // set once the media, stream and recording controllers exist
+  const previews = new PreviewCopies({
+    dir: join(dirs.root, 'previews'),
+    ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''),
+    asset: (id) => { const a = mediaRepo.getAsset(db, id); return a ? { id: a.id, type: a.type, fileName: a.fileName, width: a.width, deleted: a.deleted } : null },
+    sourcePath: (a) => assetPath(dirs, a.fileName),
+    busy: () => { try { return previewsBusy() } catch { return true } },
+    log: (l, m) => log(l, m)
+  })
   // Round 71: a poster picture for a video that has none, made with ffmpeg when the phone first asks for it.
   const posters = new PosterMaker(async (id) => {
     const a = mediaRepo.getAsset(db, id)
@@ -402,6 +414,12 @@ app.whenReady().then(async () => {
     },
     log: (level, message) => log(level, message)
   })
+  previewsBusy = () => {
+    const m = media.get(), st = streamController.get().state, rec = recorder.get().state
+    return (!!m.asset && m.status !== 'ended' && m.status !== 'idle') || (st !== 'idle' && st !== 'error') || rec === 'recording' || rec === 'starting'
+  }
+  if (!smokeFile) { const t = setTimeout(() => { void previews.sweep() }, 60_000); t.unref?.() }
+  app.on('will-quit', () => previews.stop())
   let resumeProgram = false
   const startRecord = async (): Promise<void> => {
     // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
@@ -726,6 +744,7 @@ app.whenReady().then(async () => {
   registerIpc(engine, settings, windows, db, {
     autoBackup, cleanup,
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
+    previews: { want: (ids) => previews.want(...ids) },
     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },

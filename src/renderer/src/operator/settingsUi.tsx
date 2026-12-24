@@ -24,7 +24,8 @@ export const Card = ({ children, title, anchor }: { children: ReactNode; title?:
 export const Row = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
   <div className="flex items-center justify-between gap-4">
     <div className="min-w-0"><div className="text-sm font-medium text-ink">{label}</div>{hint && <div className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{hint}</div>}</div>
-    <div className="shrink-0">{children}</div>
+    {/* Round 161: a wide control (a long list) takes at most half the row, so the label keeps room instead of one word a line. */}
+    <div className="min-w-0 max-w-[50%] shrink-0">{children}</div>
   </div>
 )
 export const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => (

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { RestContext } from './restContext'
 import { create } from 'zustand'
 import { isLayerLoopId, motionLayers, effectLayers } from '@shared/motionLoops'
 import { designFilter, motionAssetId, retime, svgMotion, svgMotionThumbUrl, svgMotionUrl, swapColors, USER_ID, type MotionDesign } from '@shared/motionDesigns'
@@ -69,6 +70,9 @@ function SvgCanvasLoop({ src, style, look }: { src: string; style: CSSProperties
   const lookRef = useRef(look)
   lookRef.current = look
   const canvas = useRef<HTMLCanvasElement>(null)
+  // Round 161: while the slide rests (covered by a video, or black) no frame is copied; the picture's own clock keeps running.
+  const restRef = useRef(false)
+  restRef.current = useContext(RestContext)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     const c = canvas.current
@@ -91,7 +95,7 @@ function SvgCanvasLoop({ src, style, look }: { src: string; style: CSSProperties
     const tick = (now: number): void => {
       if (stop) return
       raf = requestAnimationFrame(tick)
-      if (now - last < 1000 / SVG_LOOP_FPS - 2 || document.hidden) return
+      if (now - last < 1000 / SVG_LOOP_FPS - 2 || document.hidden || restRef.current) return
       last = now
       try {
         // Cover: fill the canvas, cutting off what does not fit (like object-fit: cover).

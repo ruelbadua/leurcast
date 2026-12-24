@@ -705,6 +705,25 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 163: The LeurCast logo on the screen names, choosing the microphone from the main screen, motion loops as seamless videos
+
+Full report with every number: `docs/performance-round163.md`.
+
+- **Screen name popup with the LeurCast logo.** When the Audience Display, Stage Display or Second Screen opens (or with Identify), a card shows the official horizontal LeurCast logo (`logo-mark-horizontal-on-dark`), a thin orange line and the screen's name, with its role underneath when the screen has an own name ("Band monitor" / STAGE DISPLAY).
+  - It shows for 2.5 seconds (it was 5) and fades out by itself; nothing has to be clicked.
+  - The card is dark and slightly see-through with a light edge, so the logo stays clear over white slides as well as dark ones.
+  - The same component on all three screens. Checked in the real app: shown on open and on Identify on each screen, gone after 3.4 seconds on each.
+- **Microphone selection: why it was missing, and what changed.**
+  - It was not missing but hidden: the microphone was the "Audio input" in Settings › Streaming. LeurCast's windows never open a microphone (the room sound goes to the speakers through the sound desk, and a microphone in a window would feed back). Only the encoder (ffmpeg) listens to it, for the stream, recordings and the OBS / vMix feed.
+  - Three things kept it from working as a microphone picker: the list of inputs only existed on Windows; it was never listed again when something was plugged in; and it could not be changed while live (the setting was locked, and a change was ignored until the next start).
+  - Now there is one setting, shown in three places: a **Mic** button beside Black screen (it shows the chosen input and whether it is in use), a **Microphone / sound input** card at the top of Settings › Audio, and the same picker in Settings › Streaming. The list is ffmpeg's own (what the encoder can really open), on Windows (DirectShow) and Linux (PulseAudio). It is looked at again when a device is plugged in or out, when the picker opens, and with its refresh button.
+  - **Switching while live.** Choosing another input while streaming or recording restarts only the encoder's sound (about a second): viewers stay connected, the picture carries on, and a recording of the program keeps writing the same file. An input that cannot be opened (unplugged, in use) puts the previous one back instead of ending the stream, and the operator is told. A recording with its own size and quality keeps its input to the end; the new one is used from the next.
+  - **Verified with real sound.** Two virtual microphones played different tones (440 Hz and 1000 Hz). During a recording, and during a live stream received by a local RTMP server, the input was changed from the Mic panel, then to a missing device, then back. The received sound went 440 → 1000 → (missing device rejected, still 1000) → 440 Hz, in one file and over one connection.
+- **Motion loops drawn once into seamless videos.** 16 of the 22 built-in SVG motion loops repeat every 20 seconds. Each of them is now drawn once, frame by frame at exact times, into a 1280×720 H.264 video of exactly one period, which the audience, stage and second screen play in a loop instead of drawing the SVG 30 times a second.
+  - The same loop on the audience screen (software drawing here): the screen's process 59 → 12 % of a core, the whole app 94 → 47 %.
+  - Made only while nothing is live, no video plays and no stream or recording runs, one loop at a time at the lowest priority; it stops at once when that changes and nothing half made is ever played. Here a loop took 37 to 131 seconds to make.
+  - Left as they were: loops with own colours, speed or look; the 6 loops whose animations only line up after 2 to 4 minutes or use CSS animation (Galaxy Vortex, Light Pillars, Light Tunnel, Neural Network, Event Motion, Worship Sunrise); previews in the operator window; the stream page.
+
 ## Round 162: Screens that come back where they were, countdowns that draw faster, an automatic governor, a per-window breakdown
 
 Measured first (full report with every number: `docs/performance-round162.md`).

@@ -5,6 +5,7 @@ import { isLayerLoopId, motionLayers, effectLayers } from '@shared/motionLoops'
 import { designFilter, motionAssetId, retime, svgMotion, svgMotionThumbUrl, svgMotionUrl, swapColors, USER_ID, type MotionDesign } from '@shared/motionDesigns'
 import type { Settings } from '@shared/types'
 import { mapMedia } from './mediaScheme'
+import { loopVideoUsable } from '@shared/loopVideo'
 
 /**
  * Round 44: draws ANY motion loop id: the layered loops, the built-in motion designs (animated SVG), loops imported into the media
@@ -168,6 +169,40 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }:
   return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} onError={() => { if (!changed) setVideo(true) }} /></LookBox>
 }
 
+/**
+ * Round 163: the built-in loops that have their seamless video (drawn once while the computer was free; main/loopVideos.ts). Only
+ * the screens (audience, second screen, stage) play them: there one video replaces drawing the SVG 30 times a second on the
+ * processor. The list is asked for when the screen opens and again every minute; a slide uses what was known when it appeared,
+ * so a loop on screen never changes from drawing to video in the middle of a song.
+ */
+const ON_SCREEN = typeof location !== 'undefined' && /^#\/(audience|stage|output2)\b/.test(location.hash)
+let loopVideoFiles: Record<string, string> = {}
+let loopVideosAt = 0
+function refreshLoopVideos(): void {
+  if (!ON_SCREEN || typeof window === 'undefined' || Date.now() - loopVideosAt < 60_000) return
+  const api = (window as unknown as { api?: { loopVideos?: () => Promise<Record<string, string>> } }).api
+  if (!api?.loopVideos) return
+  loopVideosAt = Date.now()
+  void api.loopVideos().then((v) => { if (v && typeof v === 'object') loopVideoFiles = v }, () => undefined)
+}
+refreshLoopVideos()
+
+function LoopVideo({ file, style, onFail }: { file: string; style: CSSProperties; onFail: () => void }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const rest = useContext(RestContext)
+  // Covered by a playing video, or black: the loop pauses (no decoding) and carries on when it shows again.
+  useEffect(() => { const v = ref.current; if (!v) return; if (rest) v.pause(); else void v.play().catch(() => undefined) }, [rest])
+  return <video ref={ref} data-loop-video src={mapMedia(`media://loop-video/${file}`)} autoPlay muted loop playsInline disablePictureInPicture preload="auto" style={style} onError={onFail} />
+}
+
+/** A built-in SVG loop: its seamless video on a screen when there is one and nothing changes its drawing, else drawn as before. */
+function BuiltinLoop({ id, still, colors, speed, look }: { id: string; still: boolean; colors?: Record<string, string>; speed: number; look?: LoopLook }) {
+  const [file] = useState(() => { refreshLoopVideos(); return !still && ON_SCREEN && loopVideoUsable({ colors, speed, look }) ? loopVideoFiles[id] ?? null : null })
+  const [failed, setFailed] = useState(false)
+  if (file && !failed) return <LoopVideo file={file} onFail={() => setFailed(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+  return <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} />
+}
+
 /** The layered loops as HTML, with a design's colours and speed. Built only from the app's presets and #rrggbb colours. */
 function layerHtml(id: string, still: boolean, colors?: Record<string, string>, speed = 100): string {
   const l = motionLayers(id)
@@ -180,7 +215,7 @@ function layerHtml(id: string, still: boolean, colors?: Record<string, string>, 
 function BaseLoop({ id, still, colors, speed = 100, look }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number; look?: LoopLook }) {
   const html = useMemo(() => (isLayerLoopId(id) ? layerHtml(id, still, colors, speed) : ''), [id, still, colors, speed])
   if (html) return <LookBox look={look}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} /></LookBox>
-  if (svgMotion(id)) return <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} />
+  if (svgMotion(id)) return <BuiltinLoop id={id} still={still} colors={colors} speed={speed} look={look} />
   const asset = motionAssetId(id)
   if (asset !== null) return <PictureLoop url={mapMedia(`media://asset/${asset}`)} still={still} colors={colors} speed={speed} look={look} />
   return null

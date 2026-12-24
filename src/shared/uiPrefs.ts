@@ -49,6 +49,7 @@ export const SCREEN_PARTS = [
   { id: 'overlays', label: 'Timers, messages and props button', group: 'Buttons beside Black screen' },
   { id: 'chat', label: 'Phone chat button', group: 'Buttons beside Black screen' },
   { id: 'viewerChat', label: 'Viewer chat button', group: 'Buttons beside Black screen' },
+  { id: 'mic', label: 'Microphone button (the sound input for the stream and recordings)', group: 'Buttons beside Black screen' },
   { id: 'nav:presentation', label: 'Presentations', group: 'Navigation' },
   { id: 'nav:songs', label: 'Songs', group: 'Navigation' },
   { id: 'nav:scripture', label: 'Bible', group: 'Navigation' },

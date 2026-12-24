@@ -89,6 +89,9 @@ button, [role='tab'] { border-radius: 8px; }
 @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cd-identify-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 .cd-identify { animation: cd-identify-in .25s ease-out; }
+/* Round 163: the screen-name card fades out at the end of its 2.5 s (IDENTIFY_FADE_MS). */
+@keyframes cd-identify-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.97); } }
+.cd-identify-out { animation: cd-identify-out .4s ease-in forwards; }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ticker { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
 @keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }

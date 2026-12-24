@@ -67,9 +67,13 @@ import { withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLay
 import { startOffscreenCapture } from './streamCapture'
 import { gainOf, mixOf } from '@shared/streamMix'
 import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
-import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
+import { findFfmpeg, listAudioInputs } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
 import { PreviewCopies } from './videoPreview'
+import { LoopVideos } from './loopVideos'
+import { drawSvgFrames } from './loopFrames'
+import { SVG_MOTIONS } from '@shared/motionDesigns'
+import { readFile } from 'node:fs/promises'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
@@ -133,7 +137,7 @@ app.whenReady().then(async () => {
   }
   const db = openDb(join(app.getPath('userData'), 'library.db'))
   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
-  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id))
+  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id), join(dirs.root, 'loop-videos'))
   // Round 161: small preview copies of large videos for the Live monitor, Preview monitor, slide cards and stage display, so they
   // stop decoding the full original again next to the audience screen (src/main/videoPreview.ts). Made only while nothing plays.
   let previewsBusy = (): boolean => true // set once the media, stream and recording controllers exist
@@ -291,6 +295,7 @@ app.whenReady().then(async () => {
   let backup: ((was: boolean, now: boolean) => void) | null = null
   const streamController = new StreamController({
     settings: () => settings.get('stream'),
+    deviceRejected: (bad, back) => { const st = settings.get('stream'); if (st.audioDevice !== back) settings.set('stream', { ...st, audioDevice: back }); windows.sendOperator('stream:micRejected', { device: bad, back }) },
     key: () => secrets.get(),
     extras: () => (settings.get('stream').extras ?? []).filter((d) => d.enabled && d.url).map((d) => ({ id: d.id, label: d.label, url: d.url, key: extraKeys.get(d.id) })),
     platform: process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux',
@@ -421,6 +426,19 @@ app.whenReady().then(async () => {
   }
   if (!smokeFile) { const t = setTimeout(() => { void previews.sweep() }, 60_000); t.unref?.() }
   app.on('will-quit', () => previews.stop())
+  // Round 163: the built-in SVG motion loops drawn once into seamless videos (shared/loopVideo.ts). Stricter than the preview
+  // copies: made only while nothing is live on the screens (cleared or black), no video plays and no stream or recording runs,
+  // one at a time, stopped at once when that changes, so drawing them never competes with a service.
+  const loopVideos = new LoopVideos({
+    dir: join(dirs.root, 'loop-videos'),
+    ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''),
+    busy: () => { try { const lv = engine.get(); return previewsBusy() || (!!lv.current && !lv.black) } catch { return true } },
+    loops: async () => (await Promise.all(SVG_MOTIONS.map(async (m) => ({ id: m.id, svg: await readFile(join(builtinDir('motion'), `${m.id}.svg`), 'utf8').catch(() => '') })))).filter((l) => l.svg),
+    draw: drawSvgFrames,
+    log: (l, m) => log(l, m)
+  })
+  if (!smokeFile) { const t = setTimeout(() => { void loopVideos.start() }, Number(process.env.LEURCAST_LOOP_VIDEOS_AFTER_MS) || 90_000); t.unref?.() }
+  app.on('will-quit', () => loopVideos.stop())
   let resumeProgram = false
   const startRecord = async (): Promise<void> => {
     // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
@@ -624,7 +642,7 @@ app.whenReady().then(async () => {
     streamProgram,
     settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
-    record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
+    record: { get: () => recorder.get(), start: startRecord, stop: stopRecord, opensDevice: () => recorder.opensDevice() },
     media,
     fonts: () => fonts.cached(),
     // Round 160: also 'thumbs/<loop>.jpg', the small still of a built-in moving picture (previews on phones use it, not the SVG).
@@ -682,7 +700,7 @@ app.whenReady().then(async () => {
     deskMusic: () => (db.prepare(`SELECT id, display_name AS name FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND mime LIKE 'audio/%' ORDER BY display_name COLLATE NOCASE LIMIT 500`).all() as { id: number; name: string }[]).map((r) => ({ id: Number(r.id), title: String(r.name) })),
     deskSystem: () => deskLoad(),
     // Round 159: the stream's sound devices for the technician desk (DirectShow names; other systems give no list).
-    listSoundDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p && process.platform === 'win32' ? listAudioDevices(p) : [] },
+    listSoundDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? listAudioInputs(p) : [] },
     encoderUsed: () => streamController.encoderInUse,
     deskAsks: (waiting) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('desk:asks', waiting) }
   })
@@ -722,7 +740,7 @@ app.whenReady().then(async () => {
       for (const line of cameraChanges(lastCamera, next)) log('info', line)
       lastCamera = next
     }
-    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() } // round 55: the stream mixer
+    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
     if (key === 'streamLayout' || key === 'streamLayouts' || key === 'streamTransition') network.pushOutput() // round 147: a layout switched from anywhere shows at once
   })
@@ -746,12 +764,14 @@ app.whenReady().then(async () => {
     autoBackup, cleanup,
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
     previews: { want: (ids) => previews.want(...ids) },
+    loopVideos: { list: () => loopVideos.list() },
     backgroundJobs: () => {
       const jobs: string[] = []
       const st = streamController.get().state, rec = recorder.get().state
       if (st !== 'idle' && st !== 'error') jobs.push('ffmpeg: the stream encoder (sends the stream)')
       if (rec === 'recording' || rec === 'starting' || rec === 'stopping') jobs.push('ffmpeg: the recording')
       if (previews.status().making != null) jobs.push('ffmpeg: making a small preview copy of a video (lowest priority, stops when something plays)')
+      if (loopVideos.making()) jobs.push('ffmpeg: drawing a built-in motion loop into a video, once (lowest priority, stops when something plays)')
       return jobs
     },
     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },

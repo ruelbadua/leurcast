@@ -31,7 +31,7 @@ import { quickMessage, type QuickRequest } from '@shared/chat'
 import { deviceChoice, deviceLockOf, isDeviceName, withMix } from '@shared/deskSound'
 import { deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
 import { DeskPairing } from './deskPairing'
-import { streamHealth } from '@shared/stream'
+import { streamHealth, type AudioInput } from '@shared/stream'
 import type { ChatService } from './chatService'
 import { RemoteAuth } from './remoteAuth'
 import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
@@ -76,7 +76,7 @@ export interface NetworkDeps {
   obs?: { state(): ObsState; run(c: ObsCommand, remote: boolean): Promise<unknown> }
   audio: { get(): AudioBinState; request(r: AudioRequest): unknown }
   stream: { get(): StreamStatus; start(): Promise<void> | void; stop(): void }
-  record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void }
+  record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void; opensDevice?(): boolean }
   macros: MacroRunner
   feed(): StageFeed
   mediaFile(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null>
@@ -116,7 +116,7 @@ export interface NetworkDeps {
   deskMusic?(): { id: number; title: string }[]
   deskSystem?(): DeskSystem | null
   /** Round 159: the main computer's sound devices for the stream (ffmpeg's list). */
-  listSoundDevices?(): Promise<string[]>
+  listSoundDevices?(): Promise<AudioInput[]>
   encoderUsed?(): string | null
   /** The computers waiting for the operator's answer changed (the operator window shows them). */
   deskAsks?(waiting: DeskPairRequest[]): void
@@ -245,27 +245,29 @@ export class NetworkManager {
       },
       device: null,
       operator: { connected: true },
-      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state) }
+      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false) }
     }
   }
   /**
    * Round 159: the main computer's sound devices (ffmpeg lists them there), for the desk. Kept for 30 seconds: listing starts a
    * short ffmpeg run, so a desk opening its sound box does not start one each time.
    */
-  private devicesMemo: { at: number; list: string[] } | null = null
-  private devicesRun: Promise<string[]> | null = null
-  async soundDevices(fresh: boolean): Promise<string[]> {
+  private devicesMemo: { at: number; list: AudioInput[] } | null = null
+  private devicesRun: Promise<AudioInput[]> | null = null
+  /** Round 163: the same list with each input's own name, for the operator's microphone picker (one memo for desk and operator). */
+  async soundInputs(fresh: boolean): Promise<AudioInput[]> {
     const now = Date.now()
     if (!fresh && this.devicesMemo && now - this.devicesMemo.at < 30_000) return this.devicesMemo.list
     if (!this.d.listSoundDevices) return []
     if (!this.devicesRun) {
       this.devicesRun = this.d.listSoundDevices()
-        .then((l) => l.filter(isDeviceName).slice(0, 64), () => [] as string[])
+        .then((l) => l.filter((x) => isDeviceName(x.id)).slice(0, 64), () => [] as AudioInput[])
         .then((list) => { this.devicesMemo = { at: Date.now(), list }; return list })
         .finally(() => { this.devicesRun = null })
     }
     return this.devicesRun
   }
+  async soundDevices(fresh: boolean): Promise<string[]> { return (await this.soundInputs(fresh)).map((x) => x.id) }
   private deskLibrary(): DeskLibrary {
     const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
     return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, 500), photos: (this.d.photos?.() ?? []).slice(0, 120).map((p) => ({ id: p.id, name: p.name, kind: p.kind === 'video' ? 'video' as const : 'image' as const })) }
@@ -640,7 +642,7 @@ export class NetworkManager {
         return
       }
       case 'streamMic': {
-        const lock = deviceLockOf(this.d.stream.get().state, this.d.record.get().state)
+        const lock = deviceLockOf(this.d.stream.get().state, this.d.record.get().state, this.d.record.opensDevice?.() ?? false)
         if (lock) throw new Error(lock)
         const list = cmd.device === '' ? [] : await this.soundDevices(false)
         const ok = deviceChoice(cmd.device, list)

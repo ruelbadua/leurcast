@@ -322,6 +322,25 @@ export function videoEncoderArgs(encoder: VideoEncoder, x264Preset: X264Preset =
 /** Lists audio devices (Windows). The result is read from ffmpeg's stderr with parseDshowAudioDevices. */
 export const listAudioDevicesArgs = (): string[] => ['-hide_banner', '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy']
 
+/**
+ * Round 163: the sound inputs on Linux (PulseAudio or PipeWire's Pulse service), as ffmpeg lists them with -sources pulse:
+ *   "* alsa_input.usb-Mic.analog-stereo [USB Microphone] (none)"   (* marks the default)
+ * The id is what ffmpeg opens (-f pulse -i <id>); the part in brackets is the name people know.
+ */
+export const listPulseSourcesArgs = (): string[] => ['-hide_banner', '-sources', 'pulse']
+export interface AudioInput { id: string; label: string }
+export function parsePulseSources(out: string): AudioInput[] {
+  const list: AudioInput[] = []
+  let inList = false
+  for (const line of out.split(/\r?\n/)) {
+    if (/Auto-detected sources/i.test(line)) { inList = true; continue }
+    if (!inList) continue
+    const m = /^\s*\*?\s*(\S+)\s+\[(.*)\]/.exec(line)
+    if (m && !list.some((x) => x.id === m[1])) list.push({ id: m[1], label: m[2].trim() || m[1] })
+  }
+  return list
+}
+
 export function parseDshowAudioDevices(stderr: string): string[] {
   const out: string[] = []
   let inAudio = false

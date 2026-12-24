@@ -46,11 +46,12 @@ describe('Round 159: the stream sound box on the desk', () => {
     expect(withMix(a, 'mic', undefined, true).mic).toEqual({ db: 5, muted: true })
     expect(mixOf({ mix: withMix(DEFAULT_MIX as never, 'music', -10) }).music.db).toBe(-10)
   })
-  it('the device changes only while the stream and recording are off, and only to one the main computer has', () => {
+  it('the device changes only to one the main computer has; Round 163: also while live, except during a recording with its own encoder', () => {
     expect(deviceLockOf('idle', 'idle')).toBeNull()
     expect(deviceLockOf('error', 'error')).toBeNull()
-    for (const s of ['starting', 'live', 'reconnecting', 'stopping']) expect(deviceLockOf(s, 'idle')).toMatch(/stream is using/)
-    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r)).toMatch(/recording is using/)
+    for (const s of ['starting', 'live', 'reconnecting', 'stopping']) expect(deviceLockOf(s, 'idle')).toBeNull() // the encoder's sound restarts
+    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r)).toBeNull() // a program recording follows the encoder
+    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r, true)).toMatch(/recording with its own size and quality/)
     expect(deviceChoice('Mic A', ['Mic A', 'Mic B'])).toEqual({ ok: true })
     expect(deviceChoice('', [])).toEqual({ ok: true })
     expect(deviceChoice('Mic C', ['Mic A']).ok).toBe(false)
@@ -58,15 +59,15 @@ describe('Round 159: the stream sound box on the desk', () => {
   it('the main process changes the same stream settings as the Streaming page (no new streaming code)', () => {
     const net = src('src/main/network.ts')
     expect(net).toMatch(/case 'streamMix': \{[\s\S]{0,300}this\.d\.settings\.set\('stream', \{ \.\.\.cfg, mix: withMix\(mixOf\(cfg\), cmd\.source, cmd\.db, cmd\.muted\) \}\)/)
-    expect(net).toMatch(/case 'streamMic': \{[\s\S]{0,200}const lock = deviceLockOf\(this\.d\.stream\.get\(\)\.state, this\.d\.record\.get\(\)\.state\)\s+if \(lock\) throw new Error\(lock\)/)
+    expect(net).toMatch(/case 'streamMic': \{[\s\S]{0,200}const lock = deviceLockOf\(this\.d\.stream\.get\(\)\.state, this\.d\.record\.get\(\)\.state, this\.d\.record\.opensDevice\?\.\(\) \?\? false\)\s+if \(lock\) throw new Error\(lock\)/)
     expect(net).toMatch(/deviceChoice\(cmd\.device, list\)/)
-    expect(net).toContain('sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state) }')
+    expect(net).toContain('sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false) }')
     // the device list is ffmpeg's on the main computer, kept 30 s, one run at a time
     expect(net).toMatch(/now - this\.devicesMemo\.at < 30_000/)
     expect(net).toMatch(/if \(!this\.devicesRun\)/)
-    expect(src('src/main/index.ts')).toMatch(/listSoundDevices: async \(\) => \{ const p = findFfmpeg\(settings\.get\('stream'\)\.ffmpegPath\); return p && process\.platform === 'win32' \? listAudioDevices\(p\) : \[\] \}/)
+    expect(src('src/main/index.ts')).toMatch(/listSoundDevices: async \(\) => \{ const p = findFfmpeg\(settings\.get\('stream'\)\.ffmpegPath\); return p \? listAudioInputs\(p\) : \[\] \}/) // Round 163: Linux (PulseAudio) lists its inputs too
     // the stream engine is not touched: the existing settings hook applies the mix
-    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() }")
+    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() }")
   })
   it('the device list is a desk route for a signed-in desk with the stream permission', () => {
     const ws = src('src/main/webServer.ts')

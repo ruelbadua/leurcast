@@ -32,5 +32,7 @@ export const screenTitle = (names: Partial<ScreenNames> | undefined, role: Scree
 /** Tidies what was typed: one space between words, at most 40 characters, unknown characters dropped. */
 export const cleanScreenName = (v: string): string => v.replace(/[^\p{L}\p{N} .,'’&()/#+-]/gu, '').replace(/\s+/g, ' ').trimStart().slice(0, MAX_SCREEN_NAME)
 
-/** How long Identify shows the name on the screen. */
-export const IDENTIFY_MS = 5000
+/** How long Identify shows the name on the screen. Round 163: 2.5 s (it was 5 s), then it fades out by itself. */
+export const IDENTIFY_MS = 2500
+/** The last part of that time, in which it fades out. */
+export const IDENTIFY_FADE_MS = 400

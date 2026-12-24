@@ -46,6 +46,8 @@ export const DIRECT_READY_MS = 15_000
 
 export interface StreamDeps {
   settings(): StreamSettings
+  /** Round 163: a sound device chosen while live could not be opened; the stream went back to `back` (the settings should too). */
+  deviceRejected?(device: string, back: string): void
   key(): string
   /** The extra destinations that are switched on, each with its key ('' when it has none). */
   extras?(): { id: string; label: string; url: string; key: string }[]
@@ -243,6 +245,7 @@ export class StreamController {
   private firstFrameTimer: unknown = null
   private encStartTimer: unknown = null
   private noDevice = false // the audio device held the encoder up: it is left out for the rest of this stream
+  private switchFrom: string | null = null // Round 163: the device before a live switch, until the encoder runs with the new one
   // Round 55: the level meter (what viewers hear) and a quick encoder restart when the audio device's level changes while live.
   private meter = new LevelWatch()
   private meterShownAt = 0
@@ -327,7 +330,7 @@ export class StreamController {
     this.senders = withDestinations ? this.makeSenders(cfg, key, extras) : []
     this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(cfg.fps, (f) => this.writeFrame(f))
     const wantSound = this.d.appAudio === true // levels and mutes are applied in the page, so they can change while live
-    this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false; this.diagAt = 0
+    this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false; this.switchFrom = null; this.diagAt = 0
     // Everything that must be ready before the encoder starts: the sound port, the drawing process, and this function itself.
     let waiting = 1 + (wantSound ? 1 : 0)
     const ready = (): void => { if (--waiting === 0) go() }
@@ -897,7 +900,10 @@ export class StreamController {
 
   // ---------- the encoder
 
+  private encStarts = 0 // Round 163: encoders started in this stream (a switch is proven only by one started after it)
+  private switchAtStart = 0
   private startEncoder(): void {
+    this.encStarts++
     const cfg = { ...this.cfg!, videoKbps: this.kbps || this.cfg!.videoKbps, ...(this.noDevice ? { audioDevice: '' } : {}) }
     this.encTail = ''
     this.encBlocks = new ProgressBlocks()
@@ -1003,12 +1009,37 @@ export class StreamController {
     }, 700)
   }
 
+  /**
+   * Round 163: another sound device (microphone, sound desk) was chosen while the stream or a program recording runs. Only the
+   * encoder opens the device, so it is started again with the new one, as for a change of the microphone's level (Round 55): the
+   * sound pauses for about a second, the picture carries on from the last frame, the services and OBS/vMix stay connected and a
+   * recording of the program keeps writing the same file. A device that cannot be opened puts the previous one back (see
+   * onEncoderExit) instead of ending the stream. Several changes in a row make one restart.
+   */
+  deviceChanged(device: string): void {
+    if (!this.running || this.stopping || !this.cfg || device === this.cfg.audioDevice) return
+    const from = this.cfg.audioDevice
+    this.cfg = { ...this.cfg, audioDevice: device }
+    if (this.switchFrom === null) this.switchFrom = this.noDevice ? '' : from
+    this.switchAtStart = this.encStarts
+    this.noDevice = false
+    this.cancelTimer(this.mixTimer)
+    this.mixTimer = this.later(() => {
+      this.mixTimer = null
+      if (!this.running || this.stopping || !this.encoder || this.restarting) return
+      this.d.log?.('info', `The stream's sound device changed from ${from ? `"${from}"` : 'none'} to ${device ? `"${device}"` : 'none (silence)'}; restarting the encoder's sound`)
+      this.restarting = true
+      try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
+    }, 400)
+  }
+
   /** Encoded data coming out proves the encoder is alive whatever its log says (re-armed at most twice a second). */
   private encAliveAt = 0
   private encAlive(child: ChildLike): void {
     const t = this.now()
     if (t - this.encAliveAt < 500) return
     this.encAliveAt = t
+    if (this.switchFrom !== null && !this.restarting && this.encStarts > this.switchAtStart) { this.switchFrom = null; this.d.log?.('info', `The encoder runs with the sound device ${this.cfg?.audioDevice ? `"${this.cfg.audioDevice}"` : 'none'}`) }
     this.armEncoderWatchdog(child)
   }
 
@@ -1075,6 +1106,18 @@ export class StreamController {
         this.encEpoch = -1
         for (const x of this.senders) if (x.child) { x.quiet = true; const c = x.child; try { c.stdin.end() } catch { /* closed */ } try { c.kill('SIGTERM') } catch { /* gone */ } }
       }
+      this.startEncoder(); return
+    }
+    if (this.switchFrom !== null && this.cfg && this.encStarts > this.switchAtStart) {
+      // Round 163: the device chosen while live did not open (unplugged, in use, or a wrong name). Rather than ending the stream
+      // ("the audio device could not be opened" is fatal at a start), the previous device is put back and the operator is told.
+      const bad = this.cfg.audioDevice, back = this.switchFrom
+      this.switchFrom = null
+      this.cfg = { ...this.cfg, audioDevice: back }
+      this.d.log?.('warn', `The sound device "${bad}" could not be opened${this.lastLine(this.encTail)}; the stream goes on with ${back ? `"${back}"` : 'no device'}`)
+      this.set({ type: 'warn', message: `The sound device “${bad}” could not be opened, so the stream went back to ${back ? `“${back}”` : 'no sound device'}. The stream did not stop. Check the device and choose it again.` })
+      this.d.deviceRejected?.(bad, back)
+      this.encTail = ''
       this.startEncoder(); return
     }
     if (!this.legacyVsync && noFpsMode(this.encTail)) {

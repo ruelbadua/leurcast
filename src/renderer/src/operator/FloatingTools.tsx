@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
-import { MessageSquare, Radio, Timer, Video, X, Zap } from 'lucide-react'
+import { Mic, MicOff, MessageSquare, Radio, Timer, Video, X, Zap } from 'lucide-react'
 import { activeMessages } from '@shared/overlays'
 import { sceneUsesCamera } from '@shared/camera'
 import { OverlayBar } from './OverlayBar'
@@ -8,13 +8,14 @@ import { ChatBar } from './ChatBar'
 import { ViewerChatBar } from './ViewerChatBar'
 import { CameraStrip } from './CameraViews'
 import { QuickShow } from './QuickShow'
+import { MicPicker, useMic } from './MicPicker'
 import { useOverlays } from './overlayStore'
 import { useChat } from './chatStore'
 import { useOperator } from './store'
 import { useUi } from './uiPrefs'
 
 /** The tools that float above the control bar instead of stacking under the slides. Round 67: Quick show first. */
-export const FLOATING_STRIPS = ['quick', 'overlays', 'chat', 'viewerChat', 'camera'] as const
+export const FLOATING_STRIPS = ['quick', 'overlays', 'chat', 'viewerChat', 'camera', 'mic'] as const
 export type FloatingTool = (typeof FLOATING_STRIPS)[number]
 
 export const useFloating = create<{ open: FloatingTool | null; toggle: (t: FloatingTool) => void; close: () => void }>((set, get) => ({
@@ -23,7 +24,7 @@ export const useFloating = create<{ open: FloatingTool | null; toggle: (t: Float
   close: () => set({ open: null })
 }))
 
-const TITLE: Record<FloatingTool, string> = { quick: 'Quick show: text, photo or video', overlays: 'Timers, messages and props', chat: 'Chat', viewerChat: 'Viewer chat', camera: 'Camera on' }
+const TITLE: Record<FloatingTool, string> = { quick: 'Quick show: text, photo or video', overlays: 'Timers, messages and props', chat: 'Chat', viewerChat: 'Viewer chat', camera: 'Camera on', mic: 'Microphone for the stream and recordings' }
 
 /** Which tools are available now (set up and not hidden in Settings > Screen layout). */
 function useAvailable(): FloatingTool[] {
@@ -68,6 +69,7 @@ export function FloatingToolButtons({ compact }: { compact: boolean }) {
   const open = useFloating((s) => s.open)
   const toggle = useFloating((s) => s.toggle)
   const unread = useChat((s) => s.unread)
+  const mic = useMic() // Round 163: the chosen microphone shows on its button
   const ov = useOverlays((s) => s.state)
   const showing = activeMessages(ov, Date.now()).length + ov.props.length
   if (available.length === 0) return null
@@ -76,17 +78,18 @@ export function FloatingToolButtons({ compact }: { compact: boolean }) {
     overlays: { icon: <Timer size={16} aria-hidden />, short: 'Timers', badge: showing },
     chat: { icon: <MessageSquare size={16} aria-hidden />, short: 'Chat', badge: unread },
     viewerChat: { icon: <Radio size={16} aria-hidden />, short: 'Viewers', badge: 0 },
-    camera: { icon: <Video size={16} aria-hidden />, short: 'Camera', badge: 0 }
+    camera: { icon: <Video size={16} aria-hidden />, short: 'Camera', badge: 0 },
+    mic: { icon: mic.device ? <Mic size={16} aria-hidden className={mic.view.use !== 'none' ? 'text-live' : undefined} /> : <MicOff size={16} aria-hidden />, short: 'Mic', badge: mic.view.found === false ? 1 : 0 }
   }
   return (
     <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Floating tools" data-floating-tools>
       {available.map((t) => {
         const m = meta[t]; const on = open === t
         return (
-          <button key={t} aria-pressed={on} aria-label={TITLE[t]} title={`${TITLE[t]} (opens above the control bar)`} data-tool={t} onClick={() => toggle(t)}
+          <button key={t} aria-pressed={on} aria-label={TITLE[t]} title={t === 'mic' ? `Microphone: ${mic.device ? `${mic.view.label}${mic.view.found === false ? ' (not plugged in)' : ''}` : 'none chosen'}${mic.view.use !== 'none' ? ` · in use by the ${mic.view.use}` : ''} (click to choose)` : `${TITLE[t]} (opens above the control bar)`} data-tool={t} onClick={() => toggle(t)}
             className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-2 text-sm transition-colors ${on ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-ink hover:border-muted'}`}>
             {m.icon}{!compact && <span>{m.short}</span>}
-            {m.badge > 0 && <span className={`absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px] ${t === 'chat' ? 'bg-live text-white' : 'bg-warn text-black'}`}>{m.badge}</span>}
+            {m.badge > 0 && <span className={`absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px] ${t === 'chat' ? 'bg-live text-white' : 'bg-warn text-black'}`}>{t === 'mic' ? '!' : m.badge}</span>}
           </button>
         )
       })}
@@ -120,6 +123,7 @@ export function FloatingToolPanel() {
         {shown === 'overlays' && <OverlayBar floating />}
         {shown === 'chat' && <ChatTabs />}
         {shown === 'camera' && <CameraStrip />}
+        {shown === 'mic' && <div className="px-4 py-2"><MicPicker /></div>}
       </div>
     </div>
   )

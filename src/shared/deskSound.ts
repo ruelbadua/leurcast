@@ -5,8 +5,8 @@ import { MIX_MAX_DB, MIX_MIN_DB, MIX_SOURCES, clampDb, type FullMix, type MixSou
  * page changes (the sound mixer's levels and mutes, and the sound device), so everything behaves as it does there: the video,
  * music and camera levels change at once; the microphone level restarts the encoder for about a second while live (Round 55).
  *
- * The sound device is opened by the encoder when the stream or a recording starts, so the desk changes it only while both are
- * off: the built-in streaming itself is not changed. The device list is the main computer's own (ffmpeg lists it there); a
+ * The sound device is opened by the encoder. Round 163: changing it while live restarts the encoder's sound for about a second
+ * (viewers stay connected); a device that cannot be opened puts the previous one back. The device list is the main computer's own (ffmpeg lists it there); a
  * browser never sees or opens the main computer's microphones.
  */
 export interface DeskSound {
@@ -38,10 +38,13 @@ export function isMixChange(source: unknown, db: unknown, muted: unknown): boole
   return muted === undefined || typeof muted === 'boolean'
 }
 
-/** Why the sound device must stay as it is (the stream or a recording has it open), or null. */
-export function deviceLockOf(streamState: string, recordState: string): string | null {
-  if (streamState !== 'idle' && streamState !== 'error') return 'The stream is using the sound device. Change it when the stream is off.'
-  if (recordState === 'recording' || recordState === 'starting' || recordState === 'stopping') return 'A recording is using the sound device. Change it when the recording has stopped.'
+/**
+ * Why the sound device must stay as it is, or null. Round 163: the stream (and a recording of the program, which reads the
+ * stream's encoder) switch to a new device while live, by restarting the encoder's sound for about a second. Only a recording that
+ * runs its own encoder (the "own size and quality" choice) keeps its device to the end; the new one is used from the next.
+ */
+export function deviceLockOf(_streamState: string, recordState: string, recordOpensDevice = false): string | null {
+  if (recordOpensDevice && (recordState === 'recording' || recordState === 'starting' || recordState === 'stopping')) return 'A recording with its own size and quality is using the sound device. Change it when the recording has stopped.'
   return null
 }
 

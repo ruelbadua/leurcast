@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 163**
+288. ~~Screen name popup with the LeurCast logo on the audience, stage and second screen, 2.5 seconds, fades out by itself.~~
+289. ~~Microphone / sound input picker on the main screen (Mic button) and in Settings › Audio and Streaming, one setting; inputs listed on Windows and Linux; listed again when devices change.~~ **Open**: macOS lists no inputs (the name can be typed); levels still live in Streaming › Sound mixer.
+290. ~~Changing the microphone while streaming or recording (encoder sound restart, previous input back when the new one cannot be opened).~~ **Open**: a recording with its own size and quality keeps its input until it stops; tested with virtual microphones here, check with the church's USB/desk input.
+291. ~~Built-in SVG motion loops drawn once into seamless videos for the screens (16 of 22).~~ **Open**: the 6 long or CSS-animated loops, loops with own colours/speed/look, operator previews and the stream page still draw the SVG; check the frame rate and the loop join on the church PC's graphics card. Supersedes 281 and 287 for these loops.
+
 **Round 162**
 283. ~~Playback survives closing, crashing or disconnecting the audience screen or the stage display; reopened screens carry on at the current time.~~ **Open**: the video's sound stops while no audience screen is open.
 284. ~~Drawn countdowns: blur on moving dots drawn ahead of time, still blurred parts drawn once; live countdown digit blur on its own small canvas.~~ **Open**: check the frame rates on the church PC.

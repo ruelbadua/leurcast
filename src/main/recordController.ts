@@ -59,7 +59,10 @@ export class RecordController {
   private kind: CopyKind = 'backup'
   /** Round 138: true when the last recording ended because the program it read stopped (not because someone pressed Stop). */
   sourceEnded = false
+  private ownEncoder = false // Round 163: this recording runs its own ffmpeg, which opened the sound device itself
   constructor(private d: RecordDeps) {}
+  /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
+  opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
 
   get(): RecordStatus { return this.status }
   private set(e: RecordEvent): void {
@@ -97,7 +100,9 @@ export class RecordController {
 
   /** Starts ffmpeg and the picture feed for `file` (again with -vsync when this ffmpeg turned out to be older than 5.1). */
   private launch(ffmpeg: string, rec: RecordSettings, file: string): void {
+    this.ownEncoder = false
     if (this.source && this.launchCopy(ffmpeg, rec, file, this.source)) return
+    this.ownEncoder = true
     let child: ChildLike
     const port = this.d.appAudio?.port() ?? null
     try {

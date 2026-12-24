@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react'
+import { create } from 'zustand'
+import { Mic, MicOff, RefreshCw } from 'lucide-react'
+import { micView, sameInputs, type AudioInput } from '@shared/micInput'
+import { recordsProgram } from '@shared/record'
+import { useOperator } from './store'
+import { useControl } from './controlStore'
+import { btn, field } from './controlUi'
+
+/**
+ * Round 163: the microphone / sound input picker, on the main screen (the Mic button beside Black screen), in Settings › Audio and
+ * in the streaming settings. All three change the one setting the encoder uses (stream.audioDevice; see shared/micInput.ts), so
+ * what is chosen in one place shows in the others and on the technician desk.
+ *
+ * The list is ffmpeg's own (what the encoder can open), asked from the main process. It is listed again when Windows / Chromium
+ * says a device was plugged in or out (devicechange), when the picker opens, and with the refresh button. Nothing here opens a
+ * microphone, so the picker costs nothing while no stream or recording runs.
+ */
+interface MicStore { inputs: AudioInput[]; listed: boolean; loading: boolean; refresh: (fresh: boolean) => Promise<void> }
+export const useMicInputs = create<MicStore>((set, get) => ({
+  inputs: [], listed: false, loading: false,
+  refresh: async (fresh) => {
+    if (get().loading) return
+    set({ loading: true })
+    try {
+      const inputs = await window.api.stream.audioInputs(fresh)
+      set((s) => ({ listed: true, inputs: sameInputs(s.inputs, inputs) ? s.inputs : inputs }))
+    } catch { set({ listed: true }) } finally { set({ loading: false }) }
+  }
+}))
+
+let watching = false
+/** Lists the inputs again (once, a moment later) whenever a sound device is plugged in or out; tells the operator when an input chosen while live could not be opened. */
+function watchDevices(): void {
+  if (watching) return
+  watching = true
+  window.api.stream.onMicRejected?.(({ device, back }) => {
+    const label = (id: string): string => useMicInputs.getState().inputs.find((i) => i.id === id)?.label ?? id
+    useOperator.getState().setNotice(`The microphone “${label(device)}” could not be opened, so ${back ? `“${label(back)}” is used again` : 'no microphone is used'}. The stream and recording did not stop.`)
+    void useMicInputs.getState().refresh(true)
+  })
+  if (!navigator.mediaDevices?.addEventListener) return
+  let t: ReturnType<typeof setTimeout> | null = null
+  navigator.mediaDevices.addEventListener('devicechange', () => {
+    if (t) clearTimeout(t)
+    t = setTimeout(() => { t = null; void useMicInputs.getState().refresh(true) }, 1500) // drivers take a moment to settle
+  })
+}
+
+/** The chosen input and what it is doing, for the Mic button and its tooltip. */
+export function useMic() {
+  const st = useOperator((s) => s.settings.stream)
+  const rec = useOperator((s) => s.settings.recording)
+  const stream = useControl((s) => s.stream)
+  const record = useControl((s) => s.record)
+  const { inputs, listed } = useMicInputs()
+  useEffect(() => { watchDevices(); if (!useMicInputs.getState().listed) void useMicInputs.getState().refresh(false) }, [])
+  const view = micView({ device: st.audioDevice, inputs, listed, streamState: stream.state, recordState: record.state, recordOwnEncoder: !recordsProgram(rec) })
+  return { device: st.audioDevice, view, level: stream.level ?? null }
+}
+
+export function MicPicker({ heading = true }: { heading?: boolean }) {
+  const st = useOperator((s) => s.settings.stream)
+  const save = useOperator((s) => s.saveSetting)
+  const { inputs, listed, loading, refresh } = useMicInputs()
+  const { device, view, level } = useMic()
+  const [typed, setTyped] = useState(device)
+  useEffect(() => setTyped(device), [device])
+  useEffect(() => { void refresh(true) }, [refresh]) // opening the picker looks again
+  const choose = (id: string): void => { if (id !== device) void save('stream', { ...st, audioDevice: id }) }
+  const pct = level === null ? 0 : Math.max(0, Math.min(100, ((level + 60) / 60) * 100))
+  const noList = listed && inputs.length === 0
+  return (
+    <div className="flex flex-col gap-2 text-sm" data-mic-picker>
+      {heading && (
+        <div className="flex items-center gap-2">
+          {device ? <Mic size={16} className="text-ok" aria-hidden /> : <MicOff size={16} className="text-muted" aria-hidden />}
+          <span className="min-w-0 flex-1 truncate font-medium text-ink" data-mic-current title={device || undefined}>{device ? view.label : 'No microphone chosen'}</span>
+          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${view.use !== 'none' ? 'bg-live/15 text-live' : 'bg-raised text-muted'}`} data-mic-use={view.use}>
+            {view.use === 'stream' ? 'In use: stream' : view.use === 'recording' ? 'In use: recording' : 'Not in use'}
+          </span>
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        {noList
+          ? <input aria-label="Sound input name" className={`${field} min-w-0 flex-1`} value={typed} placeholder="Type the input's name (this computer gives no list)"
+              onChange={(e) => setTyped(e.target.value)} onBlur={() => choose(typed.trim())} onKeyDown={(e) => { if (e.key === 'Enter') choose(typed.trim()) }} />
+          : <select aria-label="Microphone or sound input" className={`${field} min-w-0 flex-1`} value={device} onChange={(e) => choose(e.target.value)} data-mic-select>
+              <option value="">No microphone (the stream sends silence)</option>
+              {device && view.found === false && <option value={device}>{view.label} (not plugged in)</option>}
+              {!listed && device && <option value={device}>{view.label}</option>}
+              {inputs.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            </select>}
+        <button className={btn} onClick={() => void refresh(true)} disabled={loading} title="Look for microphones and sound inputs again" aria-label="Refresh the list of microphones" data-mic-refresh>
+          <RefreshCw size={14} className={loading ? 'motion-safe:animate-spin' : ''} />
+        </button>
+      </div>
+      {view.found === false && <p className="text-xs text-warn" data-mic-missing>“{view.label}” is not plugged in right now. Plug it in (the list updates by itself) or choose another input.</p>}
+      {view.use === 'stream' && device && (
+        <div className="flex items-center gap-2 text-xs text-muted" title="The loudest moment of the last half second in the stream's sound">
+          <span className="w-16 shrink-0">Stream sound</span>
+          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-raised"><div className={`h-full ${level !== null && level > -3 ? 'bg-live' : level !== null && level > -12 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${pct}%` }} data-mic-level /></div>
+        </div>
+      )}
+      <p className="text-xs text-muted" data-mic-note>{view.note}</p>
+    </div>
+  )
+}

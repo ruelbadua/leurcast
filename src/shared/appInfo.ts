@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 163: the LeurCast logo on screen names, choose the microphone, lighter motion loops',
+    items: [
+      'When the Audience Display, Stage Display or Second Screen opens, its name shows with the LeurCast logo for two and a half seconds, then fades out by itself. It stays clear over light and dark slides.',
+      'A new Mic button beside Black screen, and a Microphone / sound input card in Settings > Audio: see which microphone or sound desk input the stream and recordings use, choose another, and the list updates when a device is plugged in or out.',
+      'Choosing another microphone while streaming or recording now takes effect at once (the sound pauses for about a second; viewers stay connected and the recording keeps going). If it cannot be opened, the previous one comes back.',
+      'Most built-in motion loops are drawn once into a seamless video while the computer is free, and the screens play that instead of drawing the loop all the time: much less work for the computer during a service.'
+    ]
+  },
+  {
     title: 'Round 162: screens that come back where they were, faster countdowns',
     items: [
       'Closing the audience screen or the stage display, or a screen crashing, no longer stops or restarts the video. The time keeps running, and the screen that opens again carries on at the same place with the same slide, background, countdown or web page.',

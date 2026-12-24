@@ -1,3 +1,4 @@
+import { MicPicker } from './MicPicker'
 import { useEffect, useMemo, useState } from 'react'
 import { RemoteUsersCard } from './RemoteUsers'
 import { clampDb, levelText, MIX_MAX_DB, MIX_MIN_DB, mixOf, type MixSource } from '@shared/streamMix'
@@ -245,14 +246,13 @@ export function StreamTab() {
   const stream = useControl((s) => s.stream)
   const keyInfo = useControl((s) => s.keyInfo)
   const ffmpeg = useControl((s) => s.ffmpeg)
-  const devices = useControl((s) => s.devices)
-  const { setStreamKey, refreshFfmpeg, refreshDevices } = useControl.getState()
+  const { setStreamKey, refreshFfmpeg } = useControl.getState()
   const setNotice = useOperator((s) => s.setNotice)
   const [key, setKey] = useState('')
   const active = isActive(stream)
   const update = (p: Partial<StreamSettings>): void => { void save('stream', { ...st, ...p }) }
 
-  useEffect(() => { void refreshFfmpeg(); void refreshDevices() }, [st.ffmpegPath]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void refreshFfmpeg() }, [st.ffmpegPath]) // eslint-disable-line react-hooks/exhaustive-deps
   const preset = STREAM_PRESETS.find((p) => p.id === st.preset)
   const quality = QUALITY_PRESETS.find((q) => q.width === st.width && q.height === st.height && q.fps === st.fps && q.videoKbps === st.videoKbps)
   const hasAddress = !!st.url
@@ -308,22 +308,11 @@ export function StreamTab() {
         </div>
       </fieldset>
 
-      <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3">
-        <legend className="px-1 text-xs text-muted">2. Sound for the stream</legend>
-        <label className="flex flex-col gap-1 text-xs text-muted">Audio input (the mixer, or a virtual cable carrying the service sound)
-          <div className="flex items-center gap-2">
-            {devices.length > 0
-              ? <select className={`${field} min-w-0 flex-1`} value={st.audioDevice} onChange={(e) => update({ audioDevice: e.target.value })}>
-                <option value="">No audio (silent stream)</option>
-                {st.audioDevice && !devices.includes(st.audioDevice) && <option value={st.audioDevice}>{st.audioDevice} (not found)</option>}
-                {devices.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-              : <DraftInput label="Audio input name" value={st.audioDevice} placeholder="Leave empty for a silent stream" className={`${field} min-w-0 flex-1`} onCommit={(v) => update({ audioDevice: v.trim() })} />}
-            <button className={btn} onClick={() => void refreshDevices()} title="Look for audio inputs again"><RefreshCw size={14} /></button>
-          </div>
-        </label>
+      {/* Round 163: not disabled while live: a new input is used at once (the encoder's sound restarts for about a second). */}
+      <fieldset className="flex flex-col gap-3 rounded-sm border border-line p-3" data-stream-sound>
+        <legend className="px-1 text-xs text-muted">2. Sound for the stream (the mixer, a microphone, or a virtual cable carrying the service sound)</legend>
+        <MicPicker heading={false} />
         {st.audioDevice === '' && <p className="text-xs text-warn">No audio input is chosen, so people watching will hear nothing. Choose your mixer’s input to send the room sound.</p>}
-        {st.audioDevice && !devices.includes(st.audioDevice) && devices.length > 0 && <p className="text-xs text-warn">“{st.audioDevice}” is not plugged in right now. The stream will not start until it is, or until you choose another input.</p>}
       </fieldset>
 
       <StreamMixer st={st} update={update} level={stream.level ?? null} silentSec={stream.silentSec ?? 0} live={active} />

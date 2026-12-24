@@ -61,7 +61,7 @@ import { parsePtzCommand } from '@shared/ptz'
 import type { StreamController } from './streamController'
 import type { RecordController } from './recordController'
 import type { CheckItem } from '@shared/selfCheck'
-import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
+import { findFfmpeg } from './ffmpegLocator'
 import { parseAudioPlayerReport, parseAudioRequest } from '@shared/audioBin'
 import { isDestinationId, isValidStreamKey } from '@shared/stream'
 import { isRemoteNavInfo, parseOutline } from '@shared/remote'
@@ -106,6 +106,7 @@ export function registerIpc(
     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
     previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
+    loopVideos?: { list(): Record<string, string> } // Round 163: built-in motion loops drawn once into seamless videos
     backgroundJobs?: () => string[] // Round 162: the separate ffmpeg programs running now, by what they do
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
@@ -929,6 +930,9 @@ export function registerIpc(
     if (!windows.isOutput2(e.sender)) throw new Error('Not permitted')
     return windows.setOutput2Fullscreen(false)
   })
+  // Round 163: which built-in motion loops have their seamless video (id → file name, served at media://loop-video/<file>).
+  // Asked by the screens, so not operator-only; it holds only the app's own loop ids and file names.
+  ipcMain.handle('motion:loopVideos', () => ctx.loopVideos?.list() ?? {})
   ipcMain.handle('screens:identify', (e, role: unknown) => {
     operatorOnly(e)
     if (role !== 'audience' && role !== 'stage' && role !== 'output2' && role !== 'all') throw new Error('Invalid request')
@@ -1172,8 +1176,13 @@ export function registerIpc(
   ipcMain.handle('stream:ffmpeg', () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return { found: p !== null, path: p } })
   ipcMain.handle('stream:audioDevices', async (e) => {
     operatorOnly(e)
-    const p = findFfmpeg(settings.get('stream').ffmpegPath)
-    return p ? listAudioDevices(p) : []
+    return network.soundDevices(true)
+  })
+  // Round 163: the microphones / sound inputs with their own names, for the operator's picker. `fresh` lists them again (a device
+  // was plugged in or out); otherwise a list from the last 30 seconds is reused (listing starts a short ffmpeg run).
+  ipcMain.handle('stream:audioInputs', async (e, fresh: unknown) => {
+    operatorOnly(e)
+    return network.soundInputs(fresh === true)
   })
 
   // ---- Slide list for the phone remote (published by the operator window) ----

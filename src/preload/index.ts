@@ -249,6 +249,9 @@ const api = {
     setExtraKey: (id: string, key: string | null): Promise<Record<string, boolean>> => ipcRenderer.invoke('stream:setExtraKey', id, key),
     ffmpeg: (): Promise<{ found: boolean; path: string | null }> => ipcRenderer.invoke('stream:ffmpeg'),
     audioDevices: (): Promise<string[]> => ipcRenderer.invoke('stream:audioDevices'),
+    audioInputs: (fresh = false): Promise<{ id: string; label: string }[]> => ipcRenderer.invoke('stream:audioInputs', fresh),
+    /** Round 163: an input chosen while live could not be opened, so the previous one was put back. */
+    onMicRejected: (cb: (n: { device: string; back: string }) => void): (() => void) => on<{ device: string; back: string }>('stream:micRejected', cb),
     onStatus: (cb: (s: StreamStatus) => void) => on<StreamStatus>('stream:status', cb)
   },
   selfCheck: {
@@ -398,6 +401,8 @@ const api = {
     export: (playlistId: number, o: RunSheetOptions): Promise<TransferOutcome | null> => ipcRenderer.invoke('runSheet:export', playlistId, o)
   },
   // Round 58: Identify shows a screen's name on the screen itself for a few seconds.
+  /** Round 163: built-in motion loops that have their seamless video (id → file name). */
+  loopVideos: (): Promise<Record<string, string>> => ipcRenderer.invoke('motion:loopVideos'),
   screens: {
     identify: (role: 'audience' | 'stage' | 'output2' | 'all'): Promise<string[]> => ipcRenderer.invoke('screens:identify', role),
     onIdentify: (cb: (role: string) => void): (() => void) => on<string>('screens:identify', cb)

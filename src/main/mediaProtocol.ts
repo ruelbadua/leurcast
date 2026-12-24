@@ -9,6 +9,7 @@ import { MEDIA_EXTENSIONS, parseRange } from '@shared/media'
 import { localFileFor } from './localFiles'
 import { builtinDir, isBuiltinFileName } from './builtinFiles'
 import { log } from './log'
+import { LOOP_VIDEO_FILE } from '@shared/loopVideo'
 
 /** Must run before the app is ready. */
 export function registerMediaScheme(): void {
@@ -25,7 +26,7 @@ const notFound = () => new Response('Not found', { status: 404 })
  * Serves media://asset/<id> and media://thumb/<id> from the managed media folder only (lookups go through the database,
  * so no path from the page is ever used). Supports Range requests so videos can seek.
  */
-export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>, preview?: (id: number) => Promise<string | null>): void {
+export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>, preview?: (id: number) => Promise<string | null>, loopVideoDir?: string): void {
   protocol.handle('media', async (request) => {
     try {
       const url = new URL(request.url)
@@ -43,6 +44,12 @@ export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: ()
         if (!isBuiltinFileName(file)) return new Response('Bad request', { status: 400 })
         const dir = builtinDir(url.host === 'countdown' ? 'countdowns' : 'motion')
         return serveFile(request, thumb ? join(dir, 'thumbs', file) : join(dir, file), file.endsWith('.jpg') ? 'image/jpeg' : 'image/svg+xml')
+      }
+      // Round 163: a built-in motion loop drawn into a seamless video: media://loop-video/<id>.<hash>.mp4
+      if (url.host === 'loop-video') {
+        const file = url.pathname.replace(/^\//, '')
+        if (!loopVideoDir || !LOOP_VIDEO_FILE.test(file)) return new Response('Bad request', { status: 400 })
+        return serveFile(request, join(loopVideoDir, file), 'video/mp4')
       }
       let path: string
       let mime: string

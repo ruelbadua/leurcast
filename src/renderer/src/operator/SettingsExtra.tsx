@@ -1,3 +1,4 @@
+import { MicPicker } from './MicPicker'
 import { useEffect, useRef, useState } from 'react'
 import { BookOpen, Download, FileDown, FileText, FileUp, Film, Image as ImageIcon, Music, Play, Sparkles, Square, Trash2, Upload, Volume2 } from 'lucide-react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
@@ -254,7 +255,11 @@ export function AudioPage() {
     )
   }
   return (
-    <Page title="Audio" blurb="Choose the speakers or sound card for each kind of sound, and play a test sound to check it.">
+    <Page title="Audio" blurb="Choose the microphone or sound desk input for the stream and recordings, and the speakers or sound card for each kind of sound.">
+      <Card title="Microphone / sound input">
+        <p className="mb-2 text-xs text-muted">What the stream, recordings and the OBS / vMix feed hear: a microphone, or your sound desk’s output. The same choice is on the Mic button beside Black screen and in the streaming settings. Levels, mute and the lip-sync delay are in Streaming › Sound mixer.</p>
+        <MicPicker />
+      </Card>
       <Card title="Where each sound goes">
         {SOUND_ROUTES.map(output)}
         <p>Each kind of sound can go to its own speakers: videos to the main speakers, background music to the foyer, the camera to the stream desk, the preview to the operator’s headphones. Send sound to the speakers, a USB sound card or the mixing desk. Test plays a short chime; L and R play it on one side only, to check the speakers are the right way round. If a chosen output is unplugged, the sound plays on the computer’s default output instead of going silent.</p>

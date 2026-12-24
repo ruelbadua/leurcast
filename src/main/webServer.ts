@@ -79,6 +79,8 @@ export interface WebServerDeps {
     pairing: DeskPairing
     extras(a: RemoteAccess, device: DeskDevice): DeskExtras
     library(): DeskLibrary
+    /** Round 159: the main computer's sound devices for the stream (fresh: list them again now). */
+    soundDevices?(fresh: boolean): Promise<string[]>
     /** A short line for the operator window (what a desk changed). */
     note(text: string): void
     /** A pairing request reached the operator (the server adds the person's name). */
@@ -399,7 +401,8 @@ export class WebServer {
     res.writeHead(200, this.baseHeaders({
       'Content-Type': 'text/html; charset=utf-8',
       // Round 158: ytPictures: the phone remote and the desk show a YouTube slide's own picture in its thumbnail (pictures only).
-      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:${ytPictures ? ' https://i.ytimg.com' : ''}; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self';${frames === 'https' ? ' frame-src https:;' : frames === 'https-self' ? ' frame-src https: \'self\';' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
+      // Round 159: and a Vimeo slide's (its picture address from Vimeo's public oEmbed answer, then the picture).
+      'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'${extraScript ? ` ${extraScript}` : ''}; style-src 'nonce-${nonce}'; img-src 'self' data:${ytPictures ? ' https://i.ytimg.com https://i.vimeocdn.com' : ''}; media-src 'self'; manifest-src 'self'; font-src 'self'; connect-src 'self'${ytPictures ? ' https://vimeo.com' : ''};${frames === 'https' ? ' frame-src https:;' : frames === 'https-self' ? ' frame-src https: \'self\';' : frames === 'self' ? ' frame-src \'self\';' : ''} frame-ancestors ${framed ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
     }))
     res.end(body)
   }
@@ -480,6 +483,8 @@ export class WebServer {
   private async controlRun(cmd: RemoteCommand | null): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
     if (!cmd) return { ok: false, status: 400, error: 'That command is not allowed.' }
     if ((cmd.type === 'stream' || cmd.type === 'record') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Starting the stream or a recording remotely is turned off in LeurCast → Phone, OBS and vMix.' }
+    // Round 159: the stream's sound follows the same switch (it is part of the stream).
+    if ((cmd.type === 'streamMix' || cmd.type === 'streamMic') && !this.deps.network().allowStream) return { ok: false, status: 403, error: 'Changing the stream remotely is turned off in LeurCast → Phone, OBS and vMix.' }
     try { await this.deps.execute(cmd, 'The Control API'); return { ok: true } } catch (e) { return { ok: false, status: 409, error: e instanceof Error ? e.message : 'Could not do that.' } }
   }
 
@@ -644,6 +649,16 @@ export class WebServer {
       const lib = this.deps.desk.library()
       // Only the lists this person may use.
       return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [] })
+    }
+    if (path === '/api/desk/sound' && method === 'GET') {
+      // Round 159: the stream's sound devices on the main computer (names only), for a desk that may change the stream.
+      if (!deskOn(net) || !this.deps.desk) return this.fail(res, 404, 'Not found.')
+      const a = this.access(req)
+      if (!a || !this.deps.desk.pairing.deviceOf(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'stream')) return this.fail(res, 403, 'Your access does not include the stream.')
+      const fresh = url.searchParams.get('fresh') === '1'
+      const devices = this.deps.desk.soundDevices ? await this.deps.desk.soundDevices(fresh) : []
+      return this.json(res, 200, { devices })
     }
     if (path === '/api/login' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')

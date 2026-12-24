@@ -80,6 +80,8 @@ export interface DeskExtras {
   cameras: { twoCamerasOk: boolean; streamSecond: string | null; transitions: { id: string; name: string }[]; transition: { type: string; ms: number } | null }
   device: { id: string; name: string } | null
   operator: { connected: boolean }
+  /** Round 159: the stream's sound mixer and sound device (see deskSound.ts). */
+  sound?: import('./deskSound').DeskSound
 }
 
 export interface DeskLibrary {

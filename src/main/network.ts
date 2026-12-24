@@ -28,6 +28,7 @@ import { stepZoom } from '@shared/liveReducer'
 import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, OverlayCommand, OverlayState, Settings, StageFeed } from '@shared/types'
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
+import { deviceChoice, deviceLockOf, isDeviceName, withMix } from '@shared/deskSound'
 import { deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
 import { DeskPairing } from './deskPairing'
 import { streamHealth } from '@shared/stream'
@@ -114,6 +115,8 @@ export interface NetworkDeps {
   /** Round 154: the technician desk: the music it can pick, the main computer's load, the encoder in use, and the operator's questions. */
   deskMusic?(): { id: number; title: string }[]
   deskSystem?(): DeskSystem | null
+  /** Round 159: the main computer's sound devices for the stream (ffmpeg's list). */
+  listSoundDevices?(): Promise<string[]>
   encoderUsed?(): string | null
   /** The computers waiting for the operator's answer changed (the operator window shows them). */
   deskAsks?(waiting: DeskPairRequest[]): void
@@ -185,6 +188,7 @@ export class NetworkManager {
         pairing: this.desk,
         extras: (_a, dev) => ({ ...this.deskExtras(), device: { id: dev.id, name: dev.name } }),
         library: () => this.deskLibrary(),
+        soundDevices: (fresh) => this.soundDevices(fresh),
         note: (text) => { try { d.relay({ type: 'note', text }) } catch { /* the operator window is closed */ } d.log?.('info', text) },
         asked: () => d.deskAsks?.(this.desk.waiting())
       }
@@ -234,8 +238,27 @@ export class NetworkManager {
         transition: this.d.settings.get('streamTransition') ?? null
       },
       device: null,
-      operator: { connected: true }
+      operator: { connected: true },
+      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state) }
     }
+  }
+  /**
+   * Round 159: the main computer's sound devices (ffmpeg lists them there), for the desk. Kept for 30 seconds: listing starts a
+   * short ffmpeg run, so a desk opening its sound box does not start one each time.
+   */
+  private devicesMemo: { at: number; list: string[] } | null = null
+  private devicesRun: Promise<string[]> | null = null
+  async soundDevices(fresh: boolean): Promise<string[]> {
+    const now = Date.now()
+    if (!fresh && this.devicesMemo && now - this.devicesMemo.at < 30_000) return this.devicesMemo.list
+    if (!this.d.listSoundDevices) return []
+    if (!this.devicesRun) {
+      this.devicesRun = this.d.listSoundDevices()
+        .then((l) => l.filter(isDeviceName).slice(0, 64), () => [] as string[])
+        .then((list) => { this.devicesMemo = { at: Date.now(), list }; return list })
+        .finally(() => { this.devicesRun = null })
+    }
+    return this.devicesRun
   }
   private deskLibrary(): DeskLibrary {
     const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
@@ -604,6 +627,25 @@ export class NetworkManager {
       case 'audio': this.d.audio.request(cmd.request); return
       case 'stream': if (cmd.op === 'start') await this.d.stream.start(); else this.d.stream.stop(); return
       case 'record': if (cmd.op === 'start') await this.d.record.start(); else this.d.record.stop(); return
+      case 'streamMix': {
+        // Round 159: the same stream settings the operator's Streaming page changes (the settings hook applies them).
+        const cfg = this.d.settings.get('stream')
+        this.d.settings.set('stream', { ...cfg, mix: withMix(mixOf(cfg), cmd.source, cmd.db, cmd.muted) })
+        return
+      }
+      case 'streamMic': {
+        const lock = deviceLockOf(this.d.stream.get().state, this.d.record.get().state)
+        if (lock) throw new Error(lock)
+        const list = cmd.device === '' ? [] : await this.soundDevices(false)
+        const ok = deviceChoice(cmd.device, list)
+        if (!ok.ok) throw new Error(ok.error)
+        const cfg = this.d.settings.get('stream')
+        if (cfg.audioDevice !== cmd.device) {
+          this.d.settings.set('stream', { ...cfg, audioDevice: cmd.device })
+          this.d.log?.('info', `Technician desk: the stream's sound device is now ${cmd.device ? `"${cmd.device}"` : 'none (silence)'}`)
+        }
+        return
+      }
       case 'stageLayout': {
         const s = this.d.settings
         if (!allLayouts(s.get('stageLayouts')).some((l) => l.id === cmd.id)) throw new Error('That stage layout no longer exists.')

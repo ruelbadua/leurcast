@@ -24,6 +24,7 @@ export const DESK_ICONS: Record<string, string> = {
   refresh: svg('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'),
   home: svg('<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  minus: svg('<path d="M5 12h14"/>'), // round 159: a level down
   shuffle: svg('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
   repeat: svg('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
   image: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>'),
@@ -46,7 +47,7 @@ export const DESK_ICONS: Record<string, string> = {
 export const ICON_TONES: Record<string, 'blue' | 'red' | 'green' | 'amber' | 'violet' | 'cyan' | 'grey'> = {
   left: 'blue', right: 'blue', up: 'blue', down: 'blue', skipBack: 'blue', skipFwd: 'blue', flow: 'blue', slides: 'blue', layout: 'blue', home: 'blue', grid: 'blue', pointer: 'blue', globe: 'blue', undo: 'amber', expand: 'blue',
   stream: 'red', record: 'red', blank: 'red', clear: 'red', stop: 'red', logout: 'red', scissors: 'red',
-  play: 'green', send: 'green', check: 'green', login: 'green', refresh: 'green', plus: 'green', sound: 'green', showText: 'green',
+  play: 'green', send: 'green', check: 'green', login: 'green', refresh: 'green', plus: 'green', minus: 'grey', sound: 'green', showText: 'green',
   actions: 'amber', timer: 'amber', clock: 'amber', megaphone: 'amber', message: 'amber', bible: 'amber', zoomIn: 'amber', zoomOut: 'amber', notes: 'amber', sun: 'amber',
   stage: 'violet', music: 'violet', fade: 'violet', layers: 'violet', shuffle: 'violet', repeat: 'violet', moon: 'violet',
   camera: 'cyan', screen: 'cyan', image: 'cyan', film: 'cyan', eye: 'cyan', search: 'cyan', chat: 'cyan', user: 'cyan',
@@ -64,6 +65,13 @@ button.backb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space
 #fullhint{white-space:nowrap;position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:80;background:rgba(0,0,0,.78);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;pointer-events:none;transition:opacity .4s}
 #fullhint.gone{opacity:0}
 html[data-device=phone] #fsBtn span{display:none}
+.sndrows{display:flex;flex-direction:column;gap:6px}
+.sndrow{display:grid;grid-template-columns:minmax(0,1fr) auto 4.6em auto auto;gap:6px;align-items:center}
+.sndrow .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sndrow .db{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sndrow button.off{border-color:var(--live);color:var(--live)}
+#snd-dev{flex:1 1 12em;min-width:0}
+html[data-device=phone] .sndrow{grid-template-columns:minmax(0,1fr) auto 3.8em auto auto}html[data-device=phone] .sndrow .mute span{display:none}
+.th .cdl{position:absolute;right:6px;bottom:6px;z-index:2;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px;letter-spacing:.02em}
 .sm{display:none}html[data-device=phone] #bprev .lg{display:none}html[data-device=phone] #bprev .sm{display:inline}
 `
 
@@ -363,6 +371,13 @@ export function deskPage(nonce: string, churchName: string): string {
     <div class="stat"><small>Main PC memory</small><b id="st-mem">–</b></div>
   </div>
   <div><div class="note">Stream sound</div><div class="meter"><div id="st-level"></div></div></div>
+  <div class="box" id="sndBox"><div class="hd">${I.sound}<span>Stream sound</span></div>
+    <div id="snd-rows" class="sndrows"></div>
+    <div class="note" id="snd-hint"></div>
+    <h3>${I.sound}Sound device on the main computer</h3>
+    <div class="row"><select id="snd-dev" aria-label="The stream's sound device"></select><button id="snd-find" type="button">${I.refresh}<span>Find devices</span></button><button id="snd-use" type="button" class="primary">${I.check}<span>Use</span></button></div>
+    <div class="note" id="snd-devnote"></div>
+  </div>
   <div id="st-note" class="note"></div>
   <div class="note" id="st-cfg"></div>
   <div class="box"><div class="hd">${I.layout}What the stream shows <span id="sc-mode" class="pill"><i></i><span>Follows the audience screen</span></span></div>
@@ -593,6 +608,54 @@ function next(){cmd({type:'next',move:true})}function prev(){cmd({type:'previous
 // Round 158: Back to the service after a detour, as the operator's own "Back to …" button.
 function back(){cmd({type:'back'}).then(function(ok){if(ok)toast('Back to '+(st&&st.back||'the service'),true)})}
 $('back').addEventListener('click',back);$('rback').addEventListener('click',back);
+// ----- Round 159: the stream's sound from the desk: the sound mixer (as on the operator's Streaming page) and the sound device.
+var SND=[['mic','Sound desk / microphone'],['video','Video sound'],['music','Background music'],['camera','Camera microphone']],sndUi={};
+SND.forEach(function(x){
+  var r=mk('div','sndrow',undefined,$('snd-rows'));mk('span','lb',x[1],r).title=x[1];
+  var dn=mk('button','icon',undefined,r);dn.type='button';dn.appendChild(ic('minus'));dn.setAttribute('aria-label',x[1]+' quieter');dn.title='1 dB quieter';
+  var v=mk('span','db','0 dB',r);
+  var up=mk('button','icon',undefined,r);up.type='button';up.appendChild(ic('plus'));up.setAttribute('aria-label',x[1]+' louder');up.title='1 dB louder';
+  var mu=mk('button','mute',undefined,r);mu.type='button';mu.appendChild(ic('sound'));mk('span',undefined,'On',mu);
+  function lvl(){var m=st&&st.desk&&st.desk.sound;return m?m.mix[x[0]]:null}
+  dn.addEventListener('click',function(){var l=lvl();if(l)cmd({type:'streamMix',source:x[0],db:Math.max(-30,l.db-1)})});
+  up.addEventListener('click',function(){var l=lvl();if(l)cmd({type:'streamMix',source:x[0],db:Math.min(12,l.db+1)})});
+  mu.addEventListener('click',function(){var l=lvl();if(l)cmd({type:'streamMix',source:x[0],muted:!l.muted})});
+  sndUi[x[0]]={dn:dn,up:up,v:v,mu:mu};
+});
+var sndList=null,sndAsked=false;
+function sndDevices(fresh){
+  $('snd-find').disabled=true;
+  return api('/api/desk/sound'+(fresh?'?fresh=1':''),{method:'GET'}).then(function(r){
+    $('snd-find').disabled=false;
+    if(r.status===401){signOut('Signed out. Sign in again.');return}
+    if(r.status!==200){$('snd-devnote').textContent=(r.body&&r.body.error)||'The main computer did not give its sound devices.';return}
+    sndList=r.body.devices||[];drawDevices();
+  },function(){$('snd-find').disabled=false;toast('The main computer did not answer.')});
+}
+function drawDevices(){
+  var m=st&&st.desk&&st.desk.sound,sel=$('snd-dev'),keep=sel.value,cur=m?m.device:'';
+  sel.textContent='';opt(sel,'','No device (the stream sends silence)');
+  var names=(sndList||[]).slice();if(cur&&names.indexOf(cur)<0)names.unshift(cur);
+  names.forEach(function(n){opt(sel,n,n+(n===cur?' (in use)':''))});
+  sel.value=sel.dataset.touched==='1'&&names.concat(['']).indexOf(keep)>=0?keep:cur;
+}
+$('snd-dev').addEventListener('change',function(){this.dataset.touched='1';renderSound()});
+$('snd-find').addEventListener('click',function(){sndDevices(true)});
+$('snd-use').addEventListener('click',function(){var v=$('snd-dev').value;cmd({type:'streamMic',device:v}).then(function(ok){if(ok){$('snd-dev').dataset.touched='';toast(v?'The stream now uses '+v+'.':'The stream now sends silence.',true)}})});
+function renderSound(){
+  var m=st&&st.desk&&st.desk.sound,ok=can('stream');$('sndBox').classList.toggle('hidden',!m);if(!m)return;
+  SND.forEach(function(x){var u=sndUi[x[0]],l=m.mix[x[0]];if(!l)return;
+    var t=(l.db>0?'+':'')+l.db+' dB';if(u.v.textContent!==t)u.v.textContent=t;
+    u.dn.disabled=!ok||l.db<=-30;u.up.disabled=!ok||l.db>=12;u.mu.disabled=!ok;
+    u.mu.classList.toggle('off',l.muted);setLabel(u.mu,l.muted?'Off':'On',l.muted?'soundOff':'sound');u.mu.title=l.muted?'Put it back in the stream':'Leave it out of the stream'});
+  var on=st.stream&&['live','reconnecting','starting'].indexOf(st.stream.state)>=0;
+  $('snd-hint').textContent=on?'While live, a change to the sound desk / microphone level restarts the stream’s sound for about a second (the stream stays up). The other levels change at once.':'Changes here are the same as on the main computer’s Streaming page.';
+  if(sndList===null&&!sndAsked&&ok&&tab==='stream'){sndAsked=true;sndDevices(false)}
+  if(sndList!==null&&$('snd-dev').dataset.touched!=='1')drawDevices();
+  var sel=$('snd-dev').value,changed=sel!==m.device;
+  $('snd-dev').disabled=!ok||!!m.deviceLock;$('snd-find').disabled=!ok;$('snd-use').disabled=!ok||!!m.deviceLock||!changed;
+  $('snd-devnote').textContent=!ok?'Your access does not include the stream.':m.deviceLock?m.deviceLock:sndList!==null&&sndList.length===0?'The main computer gave no list of sound devices (it lists them on Windows). In use: '+(m.device||'none'):'In use: '+(m.device||'none (silence)')+'. The stream and recordings use the new device from their next start.';
+}
 // Round 158: the web page on the audience screen, with the phone remote's web controls (the same /api/web the phone uses).
 function webSend(c){return api('/api/web',{method:'POST',body:c}).then(function(r){if(r.status===401){signOut('Signed out. Sign in again.');return}if(r.status!==200||(r.body&&r.body.ok===false))toast((r.body&&(r.body.message||r.body.error))||'That did not reach the page.')},function(){toast('The main computer did not answer.')})}
 $('wPrev').addEventListener('click',function(){webSend({type:'key',key:'ArrowLeft'})});$('wNext').addEventListener('click',function(){webSend({type:'key',key:'ArrowRight'})});
@@ -648,6 +711,8 @@ function drawSlides(gs,gi,active){
     if(look&&look.poster){var im=mk('img',undefined,undefined,th);im.alt='';im.loading='lazy';im.src='/media/'+look.poster+'?t='+encodeURIComponent(token)+'&thumb=1';mk('div','play',undefined,th).appendChild(ic('play'))}
     else if(look){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
     else mk('div','tx',sl.text||'',th);
+    // Round 159: a countdown item's live card shows the countdown as it runs (the Countdown screen's timer).
+    if(sl.countdown&&id===active){var cl=mk('div','cdl',cdText(),th);cl.id='cdLive'}
     var m=mk('div','meta',undefined,b);mk('b',undefined,String(i+1),m);mk('span','lb',sl.label||'Slide',m);if(id===active)mk('span','tag','LIVE',m);
     b.addEventListener('click',function(){if(toStream)cmd({type:'streamSend',slideId:id}).then(function(ok){if(ok)toast('Sent to the stream: slide '+(i+1),true)});else cmd({type:'goto',slideId:id})});
     if(id===active)activeEl=b;
@@ -655,6 +720,8 @@ function drawSlides(gs,gi,active){
   requestAnimationFrame(fitThumbs);
   if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'nearest'});lastActive=active;
 }
+function cdText(){var t=(st&&st.timers||[]).filter(function(x){return x.id==='cd:main'})[0];return t&&t.text?(t.running?'':'Paused · ')+t.text:''}
+function tickCountdown(){var c=$('cdLive');if(!c)return;var t=cdText();if(c.textContent!==t)c.textContent=t;c.classList.toggle('hidden',!t)}
 var thumbW=0;
 function fitThumbs(){
   var first=document.querySelector('#slides .th');if(!first)return;var w=first.clientWidth;if(!w)return;thumbW=w;
@@ -869,6 +936,7 @@ function render(){
   var rb=$('recBtn'),ron=['recording','starting'].indexOf(rec.state)>=0;
   if(rb.dataset.armed!=='1'){setLabel(rb,ron?'Stop recording':'Start recording');rb.className='big'+(ron?' danger':'')}
   rb.disabled=!can('stream')||rec.state==='stopping';
+  renderSound();tickCountdown();
   if(d){var x=d.stream,on=x.state==='live'||x.state==='reconnecting';
     $('st-fps').textContent=on?x.fps+' / '+x.targetFps:'–';$('st-fps').className=on?(x.fps<x.targetFps*0.8?'busy':'good'):'';
     $('st-kbps').textContent=on?x.bitrateKbps+' kbps':'–';$('st-kbps').className=on?(x.bitrateKbps<x.targetKbps*0.5?'busy':'good'):'';

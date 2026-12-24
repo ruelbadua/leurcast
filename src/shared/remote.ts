@@ -9,6 +9,8 @@ import { parseAudioRequest, type AudioBinState, type AudioRequest } from './audi
 import type { Macro } from './macros'
 import type { RecordStatus } from './record'
 import type { StreamStatus } from './stream'
+import type { MixSource } from './streamMix'
+import { isDeviceName, isMixChange } from './deskSound'
 import { NO_ZOOM, ZOOM_STEPS, type ZoomStep } from './liveReducer'
 import { activeMessages, timerText } from './overlays'
 import { DEFAULT_QUICK_SECONDS, QUICK_DURATIONS } from './chat'
@@ -103,7 +105,11 @@ export interface NetworkInfo {
 // ---------- The slide list a phone can pick from ----------
 /** How a slide looks, so a phone can draw its thumbnail (round 41). See shared/slideLook. */
 export type OutlineLook = import('./slideLook').SlideLook
-export interface OutlineSlide { id: string; label: string; group: string; text: string; look?: OutlineLook }
+export interface OutlineSlide {
+  id: string; label: string; group: string; text: string; look?: OutlineLook
+  /** Round 159: a countdown item (its card shows the running countdown while it is live). */
+  countdown?: true
+}
 export interface RemoteOutline { rev: number; slides: OutlineSlide[] }
 export const MAX_OUTLINE = 400
 
@@ -119,7 +125,7 @@ export function parseOutline(x: unknown, lookOk?: (l: unknown) => boolean): Outl
     const o = s as Record<string, unknown>
     if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 140) return null
     const str = (v: unknown, n: number): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '')
-    out.push({ id: o.id, label: str(o.label, 60), group: str(o.group, 80), text: str(o.text, 120), ...(lookOk && o.look !== undefined && lookOk(o.look) ? { look: o.look as OutlineLook } : {}) })
+    out.push({ id: o.id, label: str(o.label, 60), group: str(o.group, 80), text: str(o.text, 120), ...(lookOk && o.look !== undefined && lookOk(o.look) ? { look: o.look as OutlineLook } : {}), ...(o.countdown === true ? { countdown: true as const } : {}) })
   }
   return out
 }
@@ -140,6 +146,9 @@ export type RemoteCommand =
   | { type: 'hideOverlays' }
   | { type: 'audio'; request: AudioRequest }
   | { type: 'stream' | 'record'; op: 'start' | 'stop' }
+  /** Round 159: the stream's sound mixer (a level in dB and/or mute) and its sound device, from the technician desk. */
+  | { type: 'streamMix'; source: MixSource; db?: number; muted?: boolean }
+  | { type: 'streamMic'; device: string }
   | { type: 'goto'; slideId: string } // put one slide of the current list live
   | { type: 'camera'; target: CameraTarget; layout: CameraLayout }
   | { type: 'cameraSource'; id: string }
@@ -210,6 +219,9 @@ export function parseRemoteCommand(x: unknown): RemoteCommand | null {
       return c.preset === undefined && isStreamTransition(c.transition) ? { type: 'streamTransition', transition: { type: c.transition.type, ms: c.transition.ms } } : null
     case 'streamSend': return typeof c.slideId === 'string' && c.slideId.length > 0 && c.slideId.length <= 140 ? { type: 'streamSend', slideId: c.slideId } : null
     case 'stream': case 'record': return oneOf(c.op, ['start', 'stop'] as const) ? { type: c.type, op: c.op } : null
+    case 'streamMix': return isMixChange(c.source, c.db, c.muted)
+      ? { type: 'streamMix', source: c.source as MixSource, ...(c.db !== undefined ? { db: c.db as number } : {}), ...(c.muted !== undefined ? { muted: c.muted as boolean } : {}) } : null
+    case 'streamMic': return isDeviceName(c.device) ? { type: 'streamMic', device: c.device } : null
     default: return null
   }
 }

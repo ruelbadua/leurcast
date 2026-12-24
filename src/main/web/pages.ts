@@ -116,6 +116,28 @@ function placeholder(b,e){
   if(yt){b.style.position=b.style.position||'absolute';var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',null);im.alt='';im.referrerPolicy='no-referrer';
     im.onerror=function(){im.remove()};im.src='https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg';b.insertBefore(im,b.firstChild);
     i.style.position='relative';i.style.filter='drop-shadow(0 2px 6px rgba(0,0,0,.7))';t.style.position='relative';t.style.background='rgba(0,0,0,.6)';t.style.padding='.1em .5em';t.style.borderRadius='.4em'}
+  // Round 159: a Vimeo video shows its own picture too. Vimeo gives the picture's address through its public oEmbed answer
+  // (asked once per video by this browser, then kept); only a picture on Vimeo's picture server is used, else the card stays.
+  var vm=THUMB&&e.kind==='web'&&!yt?vmRef(e.text):'';
+  if(vm){b.style.position=b.style.position||'absolute';vmPic(vm).then(function(src){if(!src)return;var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',null);im.alt='';im.referrerPolicy='no-referrer';
+    im.onerror=function(){im.remove()};im.src=src;b.insertBefore(im,b.firstChild);
+    i.style.position='relative';i.style.filter='drop-shadow(0 2px 6px rgba(0,0,0,.7))';t.style.position='relative';t.style.background='rgba(0,0,0,.6)';t.style.padding='.1em .5em';t.style.borderRadius='.4em'})}
+}
+// Round 159: 'id' or 'id/hash' (an unlisted video's hash), from vimeo.com/ID[/HASH], vimeo.com/channels/NAME/ID or player.vimeo.com/video/ID?h=HASH.
+function vmRef(u){try{var x=new URL(u),h=x.hostname.replace(/^www[.]/,'');if(h!=='vimeo.com'&&h!=='player.vimeo.com')return '';
+  var p=x.pathname.split('/').filter(function(s){return s}),id='',hs='';
+  for(var k=0;k<p.length;k++){if(/^[0-9]{5,12}$/.test(p[k])){id=p[k];hs=p[k+1]||'';break}}
+  if(!id)return '';hs=x.searchParams.get('h')||hs;return /^[0-9a-f]{6,20}$/.test(hs)?id+'/'+hs:id
+ }catch(x2){}return ''}
+var VM_PICS={};
+function vmPic(ref){
+  if(VM_PICS[ref])return VM_PICS[ref];
+  var key='leurcast.vm.'+ref;try{var c=sessionStorage.getItem(key);if(c!==null){VM_PICS[ref]=Promise.resolve(c);return VM_PICS[ref]}}catch(x){}
+  var ok=function(v){return typeof v==='string'&&v.indexOf('https://i.vimeocdn.com/')===0&&v.length<400?v:''};
+  VM_PICS[ref]=(typeof fetch==='function'?fetch('https://vimeo.com/api/oembed.json?width=640&url='+encodeURIComponent('https://vimeo.com/'+ref),{credentials:'omit',referrerPolicy:'no-referrer',cache:'force-cache'})
+    .then(function(r){return r.ok?r.json():null}).then(function(j){var v=ok(j&&j.thumbnail_url);try{sessionStorage.setItem(key,v)}catch(x){}return v}):Promise.resolve(''))
+    .catch(function(){return ''});
+  return VM_PICS[ref];
 }
 function ytClean(v){return /^[A-Za-z0-9_-]{6,20}$/.test(v||'')?v:''}
 function ytId(u){try{var x=new URL(u),h=x.hostname.replace(/^(www|m)\\./,'');

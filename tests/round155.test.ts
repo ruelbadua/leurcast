@@ -172,7 +172,8 @@ describe('Round 155: technician desk sections and icons', () => {
   it('obeys the page policy: no inline style attributes, no outside addresses, and no backslashes in the script', () => {
     expect(html).not.toMatch(/\sstyle="/)
     // Round 158: the one outside address is the YouTube picture host of a YouTube slide's thumbnail (pictures only, in the CSP).
-    expect(html.split('https://i.ytimg.com/vi/').join('')).not.toMatch(/https?:\/\//)
+    // round 158/159: the only outside addresses are YouTube's and Vimeo's picture addresses (see round159.test.ts)
+    expect(['https://i.ytimg.com/vi/', 'https://vimeo.com/api/oembed.json', 'https://vimeo.com/', 'https://i.vimeocdn.com/'].reduce((h, u) => h.split(u).join(''), html)).not.toMatch(/https?:\/\//)
     const page = src('src/main/web/deskPage.ts')
     const script = page.slice(page.indexOf('<script nonce'), page.indexOf('</script>'))
     expect(script).not.toContain('\\')

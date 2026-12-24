@@ -81,7 +81,7 @@ export function commandPermission(cmd: RemoteCommand): RemotePermission {
     case 'macro': return 'macros'
     case 'audio': return 'audio'
     case 'camera': case 'cameraSource': case 'cameraPreset': case 'ptz': case 'streamTransition': return 'camera'
-    case 'stream': case 'record': return 'stream'
+    case 'stream': case 'record': case 'streamMix': case 'streamMic': return 'stream'
     case 'vmix': return isVmixStreamAction(cmd.action) ? 'stream' : 'camera' // vMix's stream/recording like LeurCast's; the rest is camera switching
     case 'obs': return isObsStreamAction(cmd.action) ? 'stream' : 'camera' // the same for OBS
     case 'stageLayout': return 'stage'

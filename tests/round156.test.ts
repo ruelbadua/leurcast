@@ -47,7 +47,8 @@ describe('Round 156: technician desk on phones, tablets and computers', () => {
   it('keeps the page rules: no inline styles, no outside addresses, no backslashes in the script', () => {
     expect(html).not.toMatch(/\sstyle="/)
     // Round 158: the one outside address is the YouTube picture host of a YouTube slide's thumbnail (pictures only, in the CSP).
-    expect(html.split('https://i.ytimg.com/vi/').join('')).not.toMatch(/https?:\/\//)
+    // round 158/159: the only outside addresses are YouTube's and Vimeo's picture addresses (see round159.test.ts)
+    expect(['https://i.ytimg.com/vi/', 'https://vimeo.com/api/oembed.json', 'https://vimeo.com/', 'https://i.vimeocdn.com/'].reduce((h, u) => h.split(u).join(''), html)).not.toMatch(/https?:\/\//)
     expect(script).not.toContain('\\')
   })
   it('long names never push a card wider than the screen (the Audio lists in Round 156)', () => {

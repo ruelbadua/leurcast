@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 159: stream sound on the technician desk, live countdown card, Vimeo pictures',
+    items: [
+      'Technician desk › Streaming: a Stream sound box with levels and On / Off for the sound desk / microphone, video sound, background music and camera microphone (the same settings as the Streaming page).',
+      'The desk can pick the stream’s sound device from the main computer’s own list while the stream and recording are off.',
+      'A live countdown item’s card on the desk shows the countdown as it runs.',
+      'Vimeo slides show the video’s own picture in the desk’s and phone remote’s previews.'
+    ]
+  },
+  {
     title: 'Round 158: technician desk navigation, Back to, real previews, Bible double-tap, full screen',
     items: [
       'Technician desk: Next and Previous always go on to the next or previous slide, through web pages (Canva, YouTube, Vimeo), countdowns and videos. A Web page box turns a web page’s own slides.',

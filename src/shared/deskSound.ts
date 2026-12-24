@@ -1,0 +1,52 @@
+import { MIX_MAX_DB, MIX_MIN_DB, MIX_SOURCES, clampDb, type FullMix, type MixSource } from './streamMix'
+
+/**
+ * Round 159: the stream's sound from the technician desk. The desk changes the same stream settings the operator's Streaming
+ * page changes (the sound mixer's levels and mutes, and the sound device), so everything behaves as it does there: the video,
+ * music and camera levels change at once; the microphone level restarts the encoder for about a second while live (Round 55).
+ *
+ * The sound device is opened by the encoder when the stream or a recording starts, so the desk changes it only while both are
+ * off: the built-in streaming itself is not changed. The device list is the main computer's own (ffmpeg lists it there); a
+ * browser never sees or opens the main computer's microphones.
+ */
+export interface DeskSound {
+  mix: FullMix
+  /** The sound device the stream and recordings use ('' = none: the stream sends silence). */
+  device: string
+  /** Why the device cannot be changed now (null: it can). */
+  deviceLock: string | null
+}
+
+export const DEVICE_NAME_MAX = 200
+
+/** A sound device name as the stream settings accept it (and '' for none). */
+export function isDeviceName(x: unknown): x is string {
+  return typeof x === 'string' && x.length <= DEVICE_NAME_MAX && !/[\u0000-\u001f\u007f"]/.test(x)
+}
+
+/** The mix with one channel's level and/or mute changed (the level kept within range). */
+export function withMix(mix: FullMix, source: MixSource, db?: number, muted?: boolean): FullMix {
+  const cur = mix[source]
+  return { ...mix, [source]: { db: db === undefined ? cur.db : clampDb(db), muted: muted === undefined ? cur.muted : muted } }
+}
+
+/** Whether a desk command's level and mute are acceptable. */
+export function isMixChange(source: unknown, db: unknown, muted: unknown): boolean {
+  if (!(MIX_SOURCES as unknown[]).includes(source)) return false
+  if (db === undefined && muted === undefined) return false
+  if (db !== undefined && !(typeof db === 'number' && Number.isInteger(db) && db >= MIX_MIN_DB && db <= MIX_MAX_DB)) return false
+  return muted === undefined || typeof muted === 'boolean'
+}
+
+/** Why the sound device must stay as it is (the stream or a recording has it open), or null. */
+export function deviceLockOf(streamState: string, recordState: string): string | null {
+  if (streamState !== 'idle' && streamState !== 'error') return 'The stream is using the sound device. Change it when the stream is off.'
+  if (recordState === 'recording' || recordState === 'starting' || recordState === 'stopping') return 'A recording is using the sound device. Change it when the recording has stopped.'
+  return null
+}
+
+/** The device a desk asked for, checked against the main computer's own list ('' is always allowed: no device). */
+export function deviceChoice(device: string, list: readonly string[]): { ok: true } | { ok: false; error: string } {
+  if (device === '' || list.includes(device)) return { ok: true }
+  return { ok: false, error: 'That sound device is not on the main computer now. Refresh the list.' }
+}

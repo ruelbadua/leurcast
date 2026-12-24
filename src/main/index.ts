@@ -67,7 +67,7 @@ import { withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLay
 import { startOffscreenCapture } from './streamCapture'
 import { gainOf, mixOf } from '@shared/streamMix'
 import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
-import { findFfmpeg } from './ffmpegLocator'
+import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
@@ -661,6 +661,8 @@ app.whenReady().then(async () => {
     // Round 154: the technician desk.
     deskMusic: () => (db.prepare(`SELECT id, display_name AS name FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND mime LIKE 'audio/%' ORDER BY display_name COLLATE NOCASE LIMIT 500`).all() as { id: number; name: string }[]).map((r) => ({ id: Number(r.id), title: String(r.name) })),
     deskSystem: () => deskLoad(),
+    // Round 159: the stream's sound devices for the technician desk (DirectShow names; other systems give no list).
+    listSoundDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p && process.platform === 'win32' ? listAudioDevices(p) : [] },
     encoderUsed: () => streamController.encoderInUse,
     deskAsks: (waiting) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('desk:asks', waiting) }
   })

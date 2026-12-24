@@ -705,6 +705,27 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 159: Stream sound on the technician desk, the countdown on its live card, Vimeo pictures
+
+Asked: "Do Round 159" (the four suggestions after Round 158). Checked in the real app with a fresh profile: a service with songs, a presentation with motion loop, YouTube, Canva and two Vimeo slides, a countdown item and a video item; the desk on a computer, an iPhone 13 and an iPad (Playwright's device emulation).
+
+**1. Stream sound box on the desk (Streaming tab).**
+- Four channels as on the main computer's Streaming page: Sound desk / microphone, Video sound, Background music, Camera microphone. Each has − / + (1 dB steps, −30 to +12 dB) and On / Off.
+- The desk changes the same stream settings as the Streaming page, so they behave the same way: video, music and camera levels change at once. A microphone level change while live restarts the stream's sound for about a second (the stream stays up; quick presses make one restart). The built-in streaming code itself is not changed.
+- Sound device on the main computer: Find devices asks the main computer for its own list (ffmpeg on the main computer, names only, kept 30 seconds). The browser never sees or opens the main computer's microphones. The main computer accepts only a name from its own list, or "No device" (the stream sends silence).
+- The device can be changed only while the stream and recording are off, because the encoder opens it when it starts. While either runs, the desk says why and the main computer refuses the change. The new device is used from the next start.
+- Needs the Streaming permission. The Control API follows the same "stream from a phone" switch for these commands.
+- In the real app: + three times on the microphone gave +3 dB in the settings; − on video gave −1 dB; music On / Off toggled. A name the main computer does not have was refused ("That sound device is not on the main computer now"); "No device" was accepted; a level of 40 dB was refused. With a recording running, the desk showed "A recording is using the sound device…", the picker was disabled and the main computer refused a change. Phone and tablet: rows fit, no sideways scrolling.
+- Here (Linux) ffmpeg gives no device list (DirectShow is Windows only), so the list was empty and the desk said so. **Not tried**: the list on a Windows PC with real microphones, and a microphone level change while really streaming.
+
+**2. The countdown on the desk's live card.** While a countdown item is live, its card shows the countdown as it runs (the Countdown screen timer, "Paused · 4:12" when paused), updated with every state update. The desk's monitor already showed the audience screen's own countdown. In the real app the card read 4:58, then 4:55 three seconds later.
+
+**3. Vimeo pictures in previews (desk and phone remote).** A Vimeo slide shows the video's own picture, like YouTube. The browser asks Vimeo's public oEmbed address once per video, keeps the answer for the session, and uses the picture only if it is on Vimeo's picture server (i.vimeocdn.com); otherwise the site card stays. The pages allow exactly vimeo.com (that answer) and i.vimeocdn.com (pictures); the output page allows neither. Unlisted videos (with their hash) work too. vimeo.com cannot be reached from the test machine, so Vimeo's answers were mocked in the browser: the good answer gave the picture, and an answer pointing elsewhere was ignored (no request went out). **Not tried**: real Vimeo answers.
+
+**4. Real iPhone and Android tablet test: not done.** There is no real phone or tablet here; only Playwright's device emulation (iPhone 13, iPad). Full screen, double-tap and Add to Home Screen still need a try on real devices.
+
+Checks: tsc, 1976 unit tests (round159.test.ts: commands, permissions, mix and device rules, the desk box, the countdown card, the Vimeo addresses, every page script compiles), build, end-to-end 8/8.
+
 ## Round 158: technician desk navigation, Back to, real slide previews, Bible double-tap, one-line times, double-tap full screen, microphone feasibility
 
 Asked: "LeurCast – Technician Desk Improvements, Navigation & Bug Fixes" (nine items). Everything was checked in the real app: a service with songs, a presentation with a motion loop slide, a YouTube slide, a Canva slide, a Vimeo slide and a text slide, a countdown item and a video item, with a desk signed in from a browser (desktop 1280 × 860, iPhone 13, iPad portrait and landscape).

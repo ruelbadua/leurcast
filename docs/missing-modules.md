@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 159**
+269. ~~Stream sound box on the desk~~: levels and On / Off for microphone, video, music and camera sound (same settings as the Streaming page); the main computer's sound device from its own list, changed only off air. **Open**: try the list on Windows with real microphones.
+270. ~~Countdown time on the desk's live card.~~
+271. ~~Vimeo pictures in desk and phone remote previews~~ (Vimeo's oEmbed answer, i.vimeocdn.com pictures only). **Open**: tested with mocked answers only.
+272. Real iPhone / Android tablet test of full screen, double-tap and Home Screen: **open** (cannot be done here).
+
 **Round 158**
 262. ~~Desk Next / Previous stuck on web, countdown and video slides~~: the desk always moves LeurCast slides (move); countdown and video items are where Next / Previous carry on from; a Web page box turns the page's own slides.
 263. ~~Back to … on the desk~~ (the operator's own button, same title, only while it shows).

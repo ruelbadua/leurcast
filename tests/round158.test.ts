@@ -95,7 +95,7 @@ describe('Round 158: previews of every kind of slide', () => {
   })
   it('a YouTube slide shows its own picture; only i.ytimg.com pictures are let in, for the phone and the desk', () => {
     const ws = src('src/main/webServer.ts')
-    expect(ws).toContain("img-src 'self' data:${ytPictures ? ' https://i.ytimg.com' : ''}")
+    expect(ws).toContain("img-src 'self' data:${ytPictures ? ' https://i.ytimg.com https://i.vimeocdn.com' : ''}") // round 159 adds Vimeo's pictures
     // the YouTube id is read the same way in both pages
     const js = scripts(remote).join('\n;\n')
     const a = js.indexOf('function ytClean'), b = js.indexOf('function ytId'), e = js.indexOf('\n', js.indexOf('}catch', b))

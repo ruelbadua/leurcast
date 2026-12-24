@@ -11,7 +11,7 @@ let lastNav = ''
 export const outlineSlide = (id: string): Slide | undefined => lastList.find((s) => s.id === id)
 
 const outlineOf = (list: Slide[]): OutlineSlide[] =>
-  list.map((s) => ({ id: s.id, label: s.label ?? '', group: s.group ?? '', text: s.text, look: lookOf(s) }))
+  list.map((s) => ({ id: s.id, label: s.label ?? '', group: s.group ?? '', text: s.text, look: lookOf(s), ...(s.countdown ? { countdown: true as const } : {}) }))
 
 /**
  * Publishes the slide list to the phone remote. Like the stage display it follows the list the live slide came from,

@@ -1,0 +1,1852 @@
+From 7f763fb76b52979405de821d99284523d82a1dfa Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Thu, 24 Dec 2026 13:31:59 +0000
+Subject: [PATCH] Round 163: logo screen-name popup, microphone picker with
+ live switch, motion loops as seamless videos
+
+- Screen name popup on the audience, stage and second screen: the official
+  horizontal LeurCast logo with the screen's name (and role), 2.5 s, fades
+  out by itself, on a dark card that stays clear over light and dark slides.
+- Microphone / sound input: one setting (stream.audioDevice), shown on a new
+  Mic button beside Black screen, in Settings > Audio and in Streaming.
+  Inputs listed by ffmpeg on Windows (DirectShow) and Linux (PulseAudio),
+  listed again on devicechange. A change while streaming or recording
+  restarts only the encoder's sound; an input that cannot be opened puts the
+  previous one back and tells the operator. The desk follows the same rule.
+  Verified with two virtual microphones (440/1000 Hz) in a recording and a
+  live RTMP stream.
+- Built-in SVG motion loops with a period of at most 60 s (16 of 22) are
+  drawn once at exact times into seamless 1280x720 H.264 videos while
+  nothing is live; the screens play them instead of drawing the SVG.
+  Audience screen process 59 -> 12 % of a core here.
+- Tests: tests/round163.test.ts (16); round159 updated to the new rule.
+- Docs: README, What's New, missing-modules 288-291, docs/performance-round163.md.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  19 ++
+ docs/missing-modules.md                       |   6 +
+ docs/performance-round163.md                  | 125 ++++++++
+ src/main/ffmpegLocator.ts                     |  20 +-
+ src/main/index.ts                             |  30 +-
+ src/main/ipc.ts                               |  15 +-
+ src/main/loopFrames.ts                        |  41 +++
+ src/main/loopVideos.ts                        | 129 +++++++++
+ src/main/mediaProtocol.ts                     |   9 +-
+ src/main/network.ts                           |  20 +-
+ src/main/recordController.ts                  |   5 +
+ src/main/streamController.ts                  |  45 ++-
+ src/preload/index.ts                          |   5 +
+ .../src/components/MotionDesignView.tsx       |  37 ++-
+ .../src/components/ScreenIdentify.tsx         |  32 ++-
+ src/renderer/src/index.css                    |   3 +
+ src/renderer/src/operator/FloatingTools.tsx   |  16 +-
+ src/renderer/src/operator/MicPicker.tsx       | 108 +++++++
+ src/renderer/src/operator/SettingsExtra.tsx   |   7 +-
+ src/renderer/src/operator/StreamViews.tsx     |  25 +-
+ src/shared/appInfo.ts                         |   9 +
+ src/shared/deskSound.ts                       |  15 +-
+ src/shared/help.ts                            |   2 +-
+ src/shared/loopVideo.ts                       |  87 ++++++
+ src/shared/micInput.ts                        |  48 ++++
+ src/shared/screenNames.ts                     |   6 +-
+ src/shared/stream.ts                          |  19 ++
+ src/shared/uiPrefs.ts                         |   1 +
+ tests/round159.test.ts                        |  15 +-
+ tests/round163.test.ts                        | 267 ++++++++++++++++++
+ 30 files changed, 1088 insertions(+), 78 deletions(-)
+ create mode 100644 docs/performance-round163.md
+ create mode 100644 src/main/loopFrames.ts
+ create mode 100644 src/main/loopVideos.ts
+ create mode 100644 src/renderer/src/operator/MicPicker.tsx
+ create mode 100644 src/shared/loopVideo.ts
+ create mode 100644 src/shared/micInput.ts
+ create mode 100644 tests/round163.test.ts
+
+diff --git a/README.md b/README.md
+index 7042ce9..95543d7 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,25 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 163: The LeurCast logo on the screen names, choosing the microphone from the main screen, motion loops as seamless videos
++
++Full report with every number: `docs/performance-round163.md`.
++
++- **Screen name popup with the LeurCast logo.** When the Audience Display, Stage Display or Second Screen opens (or with Identify), a card shows the official horizontal LeurCast logo (`logo-mark-horizontal-on-dark`), a thin orange line and the screen's name, with its role underneath when the screen has an own name ("Band monitor" / STAGE DISPLAY).
++  - It shows for 2.5 seconds (it was 5) and fades out by itself; nothing has to be clicked.
++  - The card is dark and slightly see-through with a light edge, so the logo stays clear over white slides as well as dark ones.
++  - The same component on all three screens. Checked in the real app: shown on open and on Identify on each screen, gone after 3.4 seconds on each.
++- **Microphone selection: why it was missing, and what changed.**
++  - It was not missing but hidden: the microphone was the "Audio input" in Settings › Streaming. LeurCast's windows never open a microphone (the room sound goes to the speakers through the sound desk, and a microphone in a window would feed back). Only the encoder (ffmpeg) listens to it, for the stream, recordings and the OBS / vMix feed.
++  - Three things kept it from working as a microphone picker: the list of inputs only existed on Windows; it was never listed again when something was plugged in; and it could not be changed while live (the setting was locked, and a change was ignored until the next start).
++  - Now there is one setting, shown in three places: a **Mic** button beside Black screen (it shows the chosen input and whether it is in use), a **Microphone / sound input** card at the top of Settings › Audio, and the same picker in Settings › Streaming. The list is ffmpeg's own (what the encoder can really open), on Windows (DirectShow) and Linux (PulseAudio). It is looked at again when a device is plugged in or out, when the picker opens, and with its refresh button.
++  - **Switching while live.** Choosing another input while streaming or recording restarts only the encoder's sound (about a second): viewers stay connected, the picture carries on, and a recording of the program keeps writing the same file. An input that cannot be opened (unplugged, in use) puts the previous one back instead of ending the stream, and the operator is told. A recording with its own size and quality keeps its input to the end; the new one is used from the next.
++  - **Verified with real sound.** Two virtual microphones played different tones (440 Hz and 1000 Hz). During a recording, and during a live stream received by a local RTMP server, the input was changed from the Mic panel, then to a missing device, then back. The received sound went 440 → 1000 → (missing device rejected, still 1000) → 440 Hz, in one file and over one connection.
++- **Motion loops drawn once into seamless videos.** 16 of the 22 built-in SVG motion loops repeat every 20 seconds. Each of them is now drawn once, frame by frame at exact times, into a 1280×720 H.264 video of exactly one period, which the audience, stage and second screen play in a loop instead of drawing the SVG 30 times a second.
++  - The same loop on the audience screen (software drawing here): the screen's process 59 → 12 % of a core, the whole app 94 → 47 %.
++  - Made only while nothing is live, no video plays and no stream or recording runs, one loop at a time at the lowest priority; it stops at once when that changes and nothing half made is ever played. Here a loop took 37 to 131 seconds to make.
++  - Left as they were: loops with own colours, speed or look; the 6 loops whose animations only line up after 2 to 4 minutes or use CSS animation (Galaxy Vortex, Light Pillars, Light Tunnel, Neural Network, Event Motion, Worship Sunrise); previews in the operator window; the stream page.
++
+ ## Round 162: Screens that come back where they were, countdowns that draw faster, an automatic governor, a per-window breakdown
+ 
+ Measured first (full report with every number: `docs/performance-round162.md`).
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 885fe7d..47eda14 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 163**
++288. ~~Screen name popup with the LeurCast logo on the audience, stage and second screen, 2.5 seconds, fades out by itself.~~
++289. ~~Microphone / sound input picker on the main screen (Mic button) and in Settings › Audio and Streaming, one setting; inputs listed on Windows and Linux; listed again when devices change.~~ **Open**: macOS lists no inputs (the name can be typed); levels still live in Streaming › Sound mixer.
++290. ~~Changing the microphone while streaming or recording (encoder sound restart, previous input back when the new one cannot be opened).~~ **Open**: a recording with its own size and quality keeps its input until it stops; tested with virtual microphones here, check with the church's USB/desk input.
++291. ~~Built-in SVG motion loops drawn once into seamless videos for the screens (16 of 22).~~ **Open**: the 6 long or CSS-animated loops, loops with own colours/speed/look, operator previews and the stream page still draw the SVG; check the frame rate and the loop join on the church PC's graphics card. Supersedes 281 and 287 for these loops.
++
+ **Round 162**
+ 283. ~~Playback survives closing, crashing or disconnecting the audience screen or the stage display; reopened screens carry on at the current time.~~ **Open**: the video's sound stops while no audience screen is open.
+ 284. ~~Drawn countdowns: blur on moving dots drawn ahead of time, still blurred parts drawn once; live countdown digit blur on its own small canvas.~~ **Open**: check the frame rates on the church PC.
+diff --git a/docs/performance-round163.md b/docs/performance-round163.md
+new file mode 100644
+index 0000000..7eca765
+--- /dev/null
++++ b/docs/performance-round163.md
+@@ -0,0 +1,125 @@
++# Round 163: measurements and checks
++
++Everything here was run in the real app (built with `electron-vite build`, started with a fresh profile) on the development
++container: Linux, no graphics card (all drawing and video decoding in software), Xvfb screen 1600×1000. Numbers on the church
++PC will differ; what matters is the comparison under the same conditions.
++
++## 1. Screen name popup
++
++| Check | Audience Display | Stage Display ("Band monitor") | Second Screen |
++|---|---|---|---|
++| Shown when the screen opens (logo element present at ~1.4 s) | yes | yes, with role line "Stage Display" | yes |
++| Gone by itself 5 s after opening | yes | yes | yes |
++| Shown again with Identify (at 1.0 s) | yes | yes | yes |
++| Gone 3.4 s after Identify | yes | yes | yes |
++
++- Duration: 2.5 s (`IDENTIFY_MS`), of which the last 0.4 s is the fade-out (`IDENTIFY_FADE_MS`).
++- Logo: `src/renderer/src/assets/brand/logo-mark-horizontal-on-dark.svg`, the existing official asset.
++- Readability: the card is `#0b1220` at 90 % with a light border. Screenshots were taken over a white slide and a near-black
++  slide.
++
++## 2. Microphone / sound input
++
++### Why it was not on the main screen
++
++- LeurCast's windows never open a microphone (`permissions.ts`). The only part that listens to one is the encoder (ffmpeg),
++  which opens the device named in `stream.audioDevice` for the stream, the program recording and the OBS / vMix feed.
++- What was missing:
++  1. The device list existed only on Windows (ffmpeg's DirectShow list).
++  2. It was not listed again when a device was plugged in or out.
++  3. While live, the Streaming settings' sound box was disabled, and the main process ignored a change until the next
++     start (the encoder kept the settings it started with). The technician desk refused a change while live.
++- Decision: one setting, managed centrally. The same picker is in Settings › Audio (new card at the top), in Settings ›
++  Streaming, and behind a new **Mic** button beside Black screen.
++
++### Real test: switching while live
++
++Two PulseAudio virtual microphones were set up here: "Pulpit_Mic" playing a 440 Hz tone and "Choir_Mic" playing a 1000 Hz
++tone. The app listed them through ffmpeg (`-sources pulse`).
++1. Start with Pulpit.
++2. After 8 s, choose Choir in the Mic panel (a real click on the select).
++3. After 8 s, set a device that does not exist.
++4. After 10 s, set Pulpit again.
++
++The resulting sound was analysed second by second (FFT, numpy):
++
++| Second | 0–5 | 6–20 | (missing device chosen) | 21–27 |
++|---|---|---|---|---|
++| Recording (program recording, one `.mkv`, 32.3 s) | 440 Hz | 1000 Hz | still 1000 Hz | 440 Hz |
++| Live stream received by a local RTMP server (one connection, 32.9 s) | 440 Hz | 1000 Hz | still 1000 Hz | 440 Hz |
++
++- The RTMP server was an ffmpeg listener that accepts a single connection. The whole stream arrived over that one
++  connection: viewers stay connected through a switch.
++- Each switch pauses the sound for about a second. The file's timeline carries on (`-output_ts_offset`, as for a
++  microphone level change since Round 55).
++- The missing device: the stream stayed live. The setting went back to Choir. The stream warning read "The sound device
++  “nosuch.monitor” could not be opened, so the stream went back to “micB.monitor”. The stream did not stop." The operator
++  saw the notice "The microphone “nosuch.monitor” could not be opened, so “Monitor of Choir_Mic” is used again. The stream
++  and recording did not stop."
++- Unit tests (`tests/round163.test.ts`, fake ffmpeg):
++  - one encoder restart for repeated changes;
++  - the sender is not touched;
++  - the new device is in the new encoder's arguments;
++  - a failed device puts the previous one back;
++  - choosing "none" sends silence;
++  - nothing happens while off air.
++
++## 3. Motion loops as seamless videos
++
++### Which loops
++
++Period = least common multiple of all the SMIL durations in the SVG (counted in thirds of a millisecond, so 13.333… s
++works).
++
++| Loop(s) | Period | Video |
++|---|---|---|
++| 16 loops (Worship Soft, Light Ribbon, Obsidian Waves, Particle Globe, Hexagon Pulse, the Event and Studio sets, …) | 20 s | yes |
++| Light Pillars, Light Tunnel | 120 s | no (too long) |
++| Galaxy Vortex | 160 s | no |
++| Neural Network | 240 s | no |
++| Worship Sunrise | over an hour | no |
++| Event Motion | uses CSS animation | no (not driven by the SVG clock) |
++
++### Making them
++
++- Drawn in an offscreen window: the SVG clock is paused and set to `k/30` s for each of the 600 frames, then each frame is
++  captured.
++- Encoded by ffmpeg (libx264, CRF 20, 2 threads, lowest priority, a key frame every second, `+faststart`).
++- Result: 1280×720, 30 fps, exactly 600 frames, 20.000 s.
++- Time per loop here: 131 s (the first, during app start-up) and 37 s. Sizes: 2.1 MB and 4.5 MB.
++- When it runs: only while nothing is live (cleared or black), no video plays and no stream or recording runs. In the test it
++  logged "paused: the live service needs the computer" the moment a loop went live. A half-made file is deleted; closing
++  LeurCast mid-way logs nothing and starts again next time.
++
++### Seamless join
++
++Frames of the Worship Soft video, scaled to 320×180 grey, mean absolute difference between neighbouring frames (0–255):
++
++| Step | Mean | Max |
++|---|---|---|
++| Ordinary frame to frame | 0.31 | 0.72 |
++| Into a key frame (every 30 frames) | 0.61 | 0.89 |
++| Last frame → first frame (the loop's join) | 0.93 | |
++| First frame vs the middle of the loop, for comparison | 8.0 | |
++
++The join is a step into a key frame, the same kind of step that happens every second inside the video, and less than 1 level
++of 255 on average. It is invisible.
++
++### Cost on the audience screen
++
++Same loop (Worship Soft) live on the audience screen with a text slide, measured over 20 s from `/proc` (process CPU time):
++
++| | Audience screen process | Whole app (all processes) |
++|---|---|---|
++| Drawn as SVG (before) | 59.2 % of a core | 93.9 % |
++| Played from its video (now) | 12.4 % of a core | 46.5 % |
++
++With a graphics card the video is decoded in hardware, so the difference should be larger there. That still needs checking
++on the church PC.
++
++## 4. Build checks
++
++- `npx tsc --noEmit -p .`: no errors.
++- `npx vitest run`: 224 files passed, 1 skipped; 2034 tests passed, 3 skipped.
++- `npx electron-vite build`: built.
++- `xvfb-run -a npm run e2e`: 8 of 8 passed.
+diff --git a/src/main/ffmpegLocator.ts b/src/main/ffmpegLocator.ts
+index 7a1c3d7..cd6089e 100644
+--- a/src/main/ffmpegLocator.ts
++++ b/src/main/ffmpegLocator.ts
+@@ -1,7 +1,7 @@
+ import { spawn } from 'node:child_process'
+ import { existsSync, statSync } from 'node:fs'
+ import { delimiter, dirname, join } from 'node:path'
+-import { listAudioDevicesArgs, parseDshowAudioDevices } from '@shared/stream'
++import { listAudioDevicesArgs, listPulseSourcesArgs, parseDshowAudioDevices, parsePulseSources, type AudioInput } from '@shared/stream'
+ 
+ const exe = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+ const isFile = (p: string): boolean => { try { return statSync(p).isFile() } catch { return false } }
+@@ -20,18 +20,26 @@ export function findFfmpeg(configured: string): string | null {
+   return candidates.find(isFile) ?? null
+ }
+ 
+-/** Audio inputs the encoder can listen to. Only Windows can list them; elsewhere the operator types the device name. */
+-export function listAudioDevices(ffmpegPath: string): Promise<string[]> {
+-  if (process.platform !== 'win32') return Promise.resolve([])
++/**
++ * Audio inputs the encoder can listen to: what ffmpeg itself can open, so a name in the list is one the stream and recordings can
++ * really use. Windows: DirectShow (the name is also what people see). Round 163: Linux too (PulseAudio / PipeWire), with each
++ * input's own name. Elsewhere (macOS) there is no list and the operator types the device.
++ */
++export function listAudioInputs(ffmpegPath: string): Promise<AudioInput[]> {
++  const win = process.platform === 'win32'
++  if (!win && process.platform !== 'linux') return Promise.resolve([])
+   return new Promise((resolve) => {
+     let out = ''
+-    const p = spawn(ffmpegPath, listAudioDevicesArgs(), { windowsHide: true })
+-    const done = (): void => resolve(parseDshowAudioDevices(out))
++    const p = spawn(ffmpegPath, win ? listAudioDevicesArgs() : listPulseSourcesArgs(), { windowsHide: true })
++    const done = (): void => resolve(win ? parseDshowAudioDevices(out).map((id) => ({ id, label: id })) : parsePulseSources(out))
+     const timer = setTimeout(() => { p.kill(); done() }, 8000)
+     p.stderr.on('data', (c: Buffer) => { out += c.toString('utf8') })
++    p.stdout.on('data', (c: Buffer) => { out += c.toString('utf8') }) // -sources writes its list here
+     p.on('error', () => { clearTimeout(timer); resolve([]) })
+     p.on('close', () => { clearTimeout(timer); done() })
+   })
+ }
++/** The inputs' ids only (what the stream settings store). */
++export const listAudioDevices = async (ffmpegPath: string): Promise<string[]> => (await listAudioInputs(ffmpegPath)).map((d) => d.id)
+ 
+ export const ffmpegExists = (p: string): boolean => existsSync(p)
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 28a6335..b24fa53 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -67,9 +67,13 @@ import { withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLay
+ import { startOffscreenCapture } from './streamCapture'
+ import { gainOf, mixOf } from '@shared/streamMix'
+ import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
+-import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
++import { findFfmpeg, listAudioInputs } from './ffmpegLocator'
+ import { PosterMaker, makePoster } from './videoPoster'
+ import { PreviewCopies } from './videoPreview'
++import { LoopVideos } from './loopVideos'
++import { drawSvgFrames } from './loopFrames'
++import { SVG_MOTIONS } from '@shared/motionDesigns'
++import { readFile } from 'node:fs/promises'
+ import * as mediaRepo from './mediaRepo'
+ import { assetPath } from './mediaFiles'
+ import { EMPTY_FEED } from '@shared/stage'
+@@ -133,7 +137,7 @@ app.whenReady().then(async () => {
+   }
+   const db = openDb(join(app.getPath('userData'), 'library.db'))
+   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
+-  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id))
++  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id), join(dirs.root, 'loop-videos'))
+   // Round 161: small preview copies of large videos for the Live monitor, Preview monitor, slide cards and stage display, so they
+   // stop decoding the full original again next to the audience screen (src/main/videoPreview.ts). Made only while nothing plays.
+   let previewsBusy = (): boolean => true // set once the media, stream and recording controllers exist
+@@ -291,6 +295,7 @@ app.whenReady().then(async () => {
+   let backup: ((was: boolean, now: boolean) => void) | null = null
+   const streamController = new StreamController({
+     settings: () => settings.get('stream'),
++    deviceRejected: (bad, back) => { const st = settings.get('stream'); if (st.audioDevice !== back) settings.set('stream', { ...st, audioDevice: back }); windows.sendOperator('stream:micRejected', { device: bad, back }) },
+     key: () => secrets.get(),
+     extras: () => (settings.get('stream').extras ?? []).filter((d) => d.enabled && d.url).map((d) => ({ id: d.id, label: d.label, url: d.url, key: extraKeys.get(d.id) })),
+     platform: process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux',
+@@ -421,6 +426,19 @@ app.whenReady().then(async () => {
+   }
+   if (!smokeFile) { const t = setTimeout(() => { void previews.sweep() }, 60_000); t.unref?.() }
+   app.on('will-quit', () => previews.stop())
++  // Round 163: the built-in SVG motion loops drawn once into seamless videos (shared/loopVideo.ts). Stricter than the preview
++  // copies: made only while nothing is live on the screens (cleared or black), no video plays and no stream or recording runs,
++  // one at a time, stopped at once when that changes, so drawing them never competes with a service.
++  const loopVideos = new LoopVideos({
++    dir: join(dirs.root, 'loop-videos'),
++    ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''),
++    busy: () => { try { const lv = engine.get(); return previewsBusy() || (!!lv.current && !lv.black) } catch { return true } },
++    loops: async () => (await Promise.all(SVG_MOTIONS.map(async (m) => ({ id: m.id, svg: await readFile(join(builtinDir('motion'), `${m.id}.svg`), 'utf8').catch(() => '') })))).filter((l) => l.svg),
++    draw: drawSvgFrames,
++    log: (l, m) => log(l, m)
++  })
++  if (!smokeFile) { const t = setTimeout(() => { void loopVideos.start() }, Number(process.env.LEURCAST_LOOP_VIDEOS_AFTER_MS) || 90_000); t.unref?.() }
++  app.on('will-quit', () => loopVideos.stop())
+   let resumeProgram = false
+   const startRecord = async (): Promise<void> => {
+     // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
+@@ -624,7 +642,7 @@ app.whenReady().then(async () => {
+     streamProgram,
+     settings, live: engine, overlay, chat, audio, macros, feed: () => feed, setCameraLayout, setCameraSource, ptz: (cmd) => { license.require('ptz'); return ptz.run(cmd) }, vmix: { state: () => vmix.state(), run: (a, remote) => vmix.run(a, remote) }, obs: { state: () => obs.state(), run: (c, remote) => obs.run(c, remote) }, usersAllowed: () => license.can('remoteUsers'), controlAllowed: () => license.can('controlApi'),
+     stream: { get: () => streamController.get(), start: startStream, stop: stopStream },
+-    record: { get: () => recorder.get(), start: startRecord, stop: stopRecord },
++    record: { get: () => recorder.get(), start: startRecord, stop: stopRecord, opensDevice: () => recorder.opensDevice() },
+     media,
+     fonts: () => fonts.cached(),
+     // Round 160: also 'thumbs/<loop>.jpg', the small still of a built-in moving picture (previews on phones use it, not the SVG).
+@@ -682,7 +700,7 @@ app.whenReady().then(async () => {
+     deskMusic: () => (db.prepare(`SELECT id, display_name AS name FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND mime LIKE 'audio/%' ORDER BY display_name COLLATE NOCASE LIMIT 500`).all() as { id: number; name: string }[]).map((r) => ({ id: Number(r.id), title: String(r.name) })),
+     deskSystem: () => deskLoad(),
+     // Round 159: the stream's sound devices for the technician desk (DirectShow names; other systems give no list).
+-    listSoundDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p && process.platform === 'win32' ? listAudioDevices(p) : [] },
++    listSoundDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? listAudioInputs(p) : [] },
+     encoderUsed: () => streamController.encoderInUse,
+     deskAsks: (waiting) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('desk:asks', waiting) }
+   })
+@@ -722,7 +740,7 @@ app.whenReady().then(async () => {
+       for (const line of cameraChanges(lastCamera, next)) log('info', line)
+       lastCamera = next
+     }
+-    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() } // round 55: the stream mixer
++    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device
+     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
+     if (key === 'streamLayout' || key === 'streamLayouts' || key === 'streamTransition') network.pushOutput() // round 147: a layout switched from anywhere shows at once
+   })
+@@ -746,12 +764,14 @@ app.whenReady().then(async () => {
+     autoBackup, cleanup,
+     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
+     previews: { want: (ids) => previews.want(...ids) },
++    loopVideos: { list: () => loopVideos.list() },
+     backgroundJobs: () => {
+       const jobs: string[] = []
+       const st = streamController.get().state, rec = recorder.get().state
+       if (st !== 'idle' && st !== 'error') jobs.push('ffmpeg: the stream encoder (sends the stream)')
+       if (rec === 'recording' || rec === 'starting' || rec === 'stopping') jobs.push('ffmpeg: the recording')
+       if (previews.status().making != null) jobs.push('ffmpeg: making a small preview copy of a video (lowest priority, stops when something plays)')
++      if (loopVideos.making()) jobs.push('ffmpeg: drawing a built-in motion loop into a video, once (lowest priority, stops when something plays)')
+       return jobs
+     },
+     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
+diff --git a/src/main/ipc.ts b/src/main/ipc.ts
+index d9a6b42..f1a4950 100644
+--- a/src/main/ipc.ts
++++ b/src/main/ipc.ts
+@@ -61,7 +61,7 @@ import { parsePtzCommand } from '@shared/ptz'
+ import type { StreamController } from './streamController'
+ import type { RecordController } from './recordController'
+ import type { CheckItem } from '@shared/selfCheck'
+-import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
++import { findFfmpeg } from './ffmpegLocator'
+ import { parseAudioPlayerReport, parseAudioRequest } from '@shared/audioBin'
+ import { isDestinationId, isValidStreamKey } from '@shared/stream'
+ import { isRemoteNavInfo, parseOutline } from '@shared/remote'
+@@ -106,6 +106,7 @@ export function registerIpc(
+     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
+     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
+     previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
++    loopVideos?: { list(): Record<string, string> } // Round 163: built-in motion loops drawn once into seamless videos
+     backgroundJobs?: () => string[] // Round 162: the separate ffmpeg programs running now, by what they do
+     dirs: MediaDirs; media: MediaController; overlay: OverlayController
+     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
+@@ -929,6 +930,9 @@ export function registerIpc(
+     if (!windows.isOutput2(e.sender)) throw new Error('Not permitted')
+     return windows.setOutput2Fullscreen(false)
+   })
++  // Round 163: which built-in motion loops have their seamless video (id → file name, served at media://loop-video/<file>).
++  // Asked by the screens, so not operator-only; it holds only the app's own loop ids and file names.
++  ipcMain.handle('motion:loopVideos', () => ctx.loopVideos?.list() ?? {})
+   ipcMain.handle('screens:identify', (e, role: unknown) => {
+     operatorOnly(e)
+     if (role !== 'audience' && role !== 'stage' && role !== 'output2' && role !== 'all') throw new Error('Invalid request')
+@@ -1172,8 +1176,13 @@ export function registerIpc(
+   ipcMain.handle('stream:ffmpeg', () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return { found: p !== null, path: p } })
+   ipcMain.handle('stream:audioDevices', async (e) => {
+     operatorOnly(e)
+-    const p = findFfmpeg(settings.get('stream').ffmpegPath)
+-    return p ? listAudioDevices(p) : []
++    return network.soundDevices(true)
++  })
++  // Round 163: the microphones / sound inputs with their own names, for the operator's picker. `fresh` lists them again (a device
++  // was plugged in or out); otherwise a list from the last 30 seconds is reused (listing starts a short ffmpeg run).
++  ipcMain.handle('stream:audioInputs', async (e, fresh: unknown) => {
++    operatorOnly(e)
++    return network.soundInputs(fresh === true)
+   })
+ 
+   // ---- Slide list for the phone remote (published by the operator window) ----
+diff --git a/src/main/loopFrames.ts b/src/main/loopFrames.ts
+new file mode 100644
+index 0000000..b74ab86
+--- /dev/null
++++ b/src/main/loopFrames.ts
+@@ -0,0 +1,41 @@
++import { BrowserWindow } from 'electron'
++import { LOOP_VIDEO_H, LOOP_VIDEO_W } from '@shared/loopVideo'
++
++/**
++ * Round 163: draws a built-in SVG motion loop at exact times, for its seamless video (loopVideos.ts). The SVG's own clock is
++ * paused and set to each frame's time, so every frame is exactly where the screens would have drawn it, whatever the computer's
++ * speed. The window is offscreen (never shown), has no preload and no Node, and holds only the app's own SVG text.
++ */
++export async function drawSvgFrames(svg: string, times: number[], write: (frame: Buffer) => Promise<boolean>): Promise<boolean> {
++  const win = new BrowserWindow({
++    show: false, width: LOOP_VIDEO_W, height: LOOP_VIDEO_H, useContentSize: true, frame: false, skipTaskbar: true,
++    webPreferences: { offscreen: { deviceScaleFactor: 1 }, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, webSecurity: true, spellcheck: false }
++  })
++  const wc = win.webContents
++  wc.on('will-navigate', (e) => e.preventDefault())
++  wc.setWindowOpenHandler(() => ({ action: 'deny' }))
++  try {
++    const page = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}svg{display:block;width:100vw;height:100vh}</style></head><body></body></html>'
++    await wc.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`)
++    const ok = await wc.executeJavaScript(`(() => {
++      document.body.innerHTML = ${JSON.stringify(svg)}
++      const s = document.querySelector('svg')
++      if (!s || typeof s.pauseAnimations !== 'function') return false
++      s.setAttribute('preserveAspectRatio', 'xMidYMid slice')
++      s.pauseAnimations()
++      window.__at = (t) => { s.setCurrentTime(t); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))) }
++      return true
++    })()`)
++    if (!ok) return false
++    for (const t of times) {
++      await wc.executeJavaScript(`window.__at(${t.toFixed(6)})`)
++      let img = await wc.capturePage()
++      const sz = img.getSize()
++      if (sz.width !== LOOP_VIDEO_W || sz.height !== LOOP_VIDEO_H) img = img.resize({ width: LOOP_VIDEO_W, height: LOOP_VIDEO_H, quality: 'best' })
++      if (!(await write(img.toBitmap()))) return false
++    }
++    return true
++  } finally {
++    if (!win.isDestroyed()) win.destroy()
++  }
++}
+diff --git a/src/main/loopVideos.ts b/src/main/loopVideos.ts
+new file mode 100644
+index 0000000..b64db65
+--- /dev/null
++++ b/src/main/loopVideos.ts
+@@ -0,0 +1,129 @@
++import { spawn, type ChildProcess } from 'node:child_process'
++import { createHash } from 'node:crypto'
++import { promises as fs } from 'node:fs'
++import { join } from 'node:path'
++import { constants as osConstants, setPriority } from 'node:os'
++import { LOOP_VIDEO_FILE, LOOP_VIDEO_H, LOOP_VIDEO_W, loopFrameTimes, loopVideoEncodeArgs, loopVideoFile, loopVideoHashInput, svgLoopPeriod } from '@shared/loopVideo'
++
++/**
++ * Round 163: makes the seamless videos of the built-in SVG motion loops (see shared/loopVideo.ts), one at a time, only while
++ * nothing on the live side needs the computer: no video playing, no stream, no recording (the same rule as the preview copies of
++ * Round 161). A loop being made stops at once when that changes and starts again later from its first frame; nothing half made
++ * is ever played (it is written under a temporary name and renamed when ffmpeg has finished it).
++ */
++export interface LoopVideoDeps {
++  dir: string
++  ffmpeg: () => string | null
++  busy: () => boolean
++  /** The built-in loops: id and SVG text. */
++  loops: () => Promise<{ id: string; svg: string }[]>
++  /** Draws the SVG at each time and hands over each frame (BGRA, LOOP_VIDEO_W × LOOP_VIDEO_H); stops when `write` returns false. */
++  draw: (svg: string, times: number[], write: (frame: Buffer) => Promise<boolean>) => Promise<boolean>
++  log?: (level: 'info' | 'warn', msg: string) => void
++  spawnFn?: typeof spawn
++}
++
++export const loopHash = (svg: string): string => createHash('sha256').update(loopVideoHashInput(svg)).digest('hex')
++
++export class LoopVideos {
++  private ready = new Map<string, string>() // id → file name
++  private timer: ReturnType<typeof setInterval> | null = null
++  private running = false
++  private proc: ChildProcess | null = null
++  private failed = new Set<string>()
++  private done = false
++  private quitting = false
++  constructor(private d: LoopVideoDeps) {}
++
++  /** Whether a loop is being drawn now (for the System page's list of background jobs). */
++  making(): boolean { return this.running }
++  /** The loops with a finished video, as id → file name (served at media://loop-video/<file>). */
++  list(): Record<string, string> { return Object.fromEntries(this.ready) }
++
++  /** Looks at what is already made, removes old versions, then makes the rest while the computer is free. */
++  async start(): Promise<void> {
++    await fs.mkdir(this.d.dir, { recursive: true }).catch(() => undefined)
++    const loops = await this.d.loops()
++    const want = new Map<string, string>()
++    for (const l of loops) if (svgLoopPeriod(l.svg) !== null) want.set(l.id, loopVideoFile(l.id, loopHash(l.svg)))
++    for (const n of await fs.readdir(this.d.dir).catch(() => [] as string[])) {
++      const m = LOOP_VIDEO_FILE.exec(n)
++      if (m && want.get(m[1]) === n) { const st = await fs.stat(join(this.d.dir, n)).catch(() => null); if (st && st.size > 0) { this.ready.set(m[1], n); continue } }
++      if (m || /^\.partial-.*\.mp4$/.test(n)) await fs.rm(join(this.d.dir, n), { force: true }).catch(() => undefined) // an old version, or left half made
++    }
++    if (this.timer) return
++    this.timer = setInterval(() => { void this.tick(loops) }, 15_000)
++    this.timer.unref?.()
++    void this.tick(loops)
++  }
++
++  stop(): void {
++    this.quitting = true
++    if (this.timer) clearInterval(this.timer)
++    this.timer = null
++    try { this.proc?.kill('SIGKILL') } catch { /* gone */ }
++  }
++
++  private async tick(loops: { id: string; svg: string }[]): Promise<void> {
++    if (this.running || this.done || this.quitting) return
++    if (this.d.busy()) return
++    const ff = this.d.ffmpeg()
++    if (!ff) return
++    const next = loops.find((l) => !this.ready.has(l.id) && !this.failed.has(l.id) && svgLoopPeriod(l.svg) !== null)
++    if (!next) { this.done = true; if (this.timer) { clearInterval(this.timer); this.timer = null } return }
++    this.running = true
++    try { await this.make(ff, next.id, next.svg) } finally { this.running = false }
++  }
++
++  /** Draws and encodes one loop. Returns whether it was finished. */
++  async make(ff: string, id: string, svg: string): Promise<boolean> {
++    const period = svgLoopPeriod(svg)
++    if (period === null) return false
++    const name = loopVideoFile(id, loopHash(svg))
++    const tmp = join(this.d.dir, `.partial-${name}`)
++    const t0 = Date.now()
++    const proc = (this.d.spawnFn ?? spawn)(ff, loopVideoEncodeArgs(tmp), { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true })
++    this.proc = proc
++    try { if (proc.pid) setPriority(proc.pid, osConstants.priority.PRIORITY_LOW) } catch { /* not allowed here */ }
++    let err = ''
++    proc.stderr?.on('data', (b: Buffer) => { err = (err + b.toString()).slice(-600) })
++    const exited = new Promise<number | null>((res) => { proc.on('close', (c) => res(c)); proc.on('error', () => res(-1)) })
++    let alive = true
++    void exited.then(() => { alive = false })
++    let stopped = ''
++    const write = async (frame: Buffer): Promise<boolean> => {
++      if (!alive) { stopped = 'ffmpeg ended'; return false }
++      if (this.quitting) { stopped = 'closing'; return false }
++      if (this.d.busy()) { stopped = 'the live service needs the computer'; return false }
++      if (frame.length !== LOOP_VIDEO_W * LOOP_VIDEO_H * 4) { stopped = `a frame had the wrong size (${frame.length} bytes)`; return false }
++      if (!proc.stdin!.write(frame)) await new Promise<void>((r) => { proc.stdin!.once('drain', r); exited.then(() => r()) })
++      return alive
++    }
++    let drawn = false
++    try { drawn = await this.d.draw(svg, loopFrameTimes(period), write) } catch (e) { stopped = e instanceof Error ? e.message : String(e) }
++    if (!drawn || stopped) {
++      try { proc.kill('SIGKILL') } catch { /* gone */ }
++      await exited
++      this.proc = null
++      await fs.rm(tmp, { force: true }).catch(() => undefined)
++      if (this.quitting) return false // LeurCast is closing: made again next time, nothing to report
++      if (stopped === 'the live service needs the computer') this.d.log?.('info', `Motion loop video for ${id} paused: ${stopped}; it is made again later`)
++      else { this.failed.add(id); this.d.log?.('warn', `Motion loop video for ${id} could not be made: ${stopped || 'drawing failed'}; the loop is drawn as before`) }
++      return false
++    }
++    proc.stdin!.end()
++    const code = await exited
++    this.proc = null
++    const st = await fs.stat(tmp).catch(() => null)
++    if (code !== 0 || !st || st.size === 0) {
++      this.failed.add(id)
++      await fs.rm(tmp, { force: true }).catch(() => undefined)
++      this.d.log?.('warn', `Motion loop video for ${id} could not be encoded (ffmpeg ${code}: ${err.trim().split('\n').pop() ?? ''}); the loop is drawn as before`)
++      return false
++    }
++    await fs.rename(tmp, join(this.d.dir, name))
++    this.ready.set(id, name)
++    this.d.log?.('info', `Motion loop video made for ${id}: ${period} s, ${Math.round(st.size / 1024)} KB, in ${Math.round((Date.now() - t0) / 1000)} s`)
++    return true
++  }
++}
+diff --git a/src/main/mediaProtocol.ts b/src/main/mediaProtocol.ts
+index f11c0dd..bb9282f 100644
+--- a/src/main/mediaProtocol.ts
++++ b/src/main/mediaProtocol.ts
+@@ -9,6 +9,7 @@ import { MEDIA_EXTENSIONS, parseRange } from '@shared/media'
+ import { localFileFor } from './localFiles'
+ import { builtinDir, isBuiltinFileName } from './builtinFiles'
+ import { log } from './log'
++import { LOOP_VIDEO_FILE } from '@shared/loopVideo'
+ 
+ /** Must run before the app is ready. */
+ export function registerMediaScheme(): void {
+@@ -25,7 +26,7 @@ const notFound = () => new Response('Not found', { status: 404 })
+  * Serves media://asset/<id> and media://thumb/<id> from the managed media folder only (lookups go through the database,
+  * so no path from the page is ever used). Supports Range requests so videos can seek.
+  */
+-export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>, preview?: (id: number) => Promise<string | null>): void {
++export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>, preview?: (id: number) => Promise<string | null>, loopVideoDir?: string): void {
+   protocol.handle('media', async (request) => {
+     try {
+       const url = new URL(request.url)
+@@ -44,6 +45,12 @@ export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: ()
+         const dir = builtinDir(url.host === 'countdown' ? 'countdowns' : 'motion')
+         return serveFile(request, thumb ? join(dir, 'thumbs', file) : join(dir, file), file.endsWith('.jpg') ? 'image/jpeg' : 'image/svg+xml')
+       }
++      // Round 163: a built-in motion loop drawn into a seamless video: media://loop-video/<id>.<hash>.mp4
++      if (url.host === 'loop-video') {
++        const file = url.pathname.replace(/^\//, '')
++        if (!loopVideoDir || !LOOP_VIDEO_FILE.test(file)) return new Response('Bad request', { status: 400 })
++        return serveFile(request, join(loopVideoDir, file), 'video/mp4')
++      }
+       let path: string
+       let mime: string
+       // A file in a folder on this computer that the operator added to the media library: media://local/?p=<path>
+diff --git a/src/main/network.ts b/src/main/network.ts
+index a36c95e..ed67b76 100644
+--- a/src/main/network.ts
++++ b/src/main/network.ts
+@@ -31,7 +31,7 @@ import { quickMessage, type QuickRequest } from '@shared/chat'
+ import { deviceChoice, deviceLockOf, isDeviceName, withMix } from '@shared/deskSound'
+ import { deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
+ import { DeskPairing } from './deskPairing'
+-import { streamHealth } from '@shared/stream'
++import { streamHealth, type AudioInput } from '@shared/stream'
+ import type { ChatService } from './chatService'
+ import { RemoteAuth } from './remoteAuth'
+ import { rankLanAddresses, type Ifaces } from '@shared/lanRank'
+@@ -76,7 +76,7 @@ export interface NetworkDeps {
+   obs?: { state(): ObsState; run(c: ObsCommand, remote: boolean): Promise<unknown> }
+   audio: { get(): AudioBinState; request(r: AudioRequest): unknown }
+   stream: { get(): StreamStatus; start(): Promise<void> | void; stop(): void }
+-  record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void }
++  record: { get(): RecordStatus; start(): Promise<void> | void; stop(): void; opensDevice?(): boolean }
+   macros: MacroRunner
+   feed(): StageFeed
+   mediaFile(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null>
+@@ -116,7 +116,7 @@ export interface NetworkDeps {
+   deskMusic?(): { id: number; title: string }[]
+   deskSystem?(): DeskSystem | null
+   /** Round 159: the main computer's sound devices for the stream (ffmpeg's list). */
+-  listSoundDevices?(): Promise<string[]>
++  listSoundDevices?(): Promise<AudioInput[]>
+   encoderUsed?(): string | null
+   /** The computers waiting for the operator's answer changed (the operator window shows them). */
+   deskAsks?(waiting: DeskPairRequest[]): void
+@@ -245,27 +245,29 @@ export class NetworkManager {
+       },
+       device: null,
+       operator: { connected: true },
+-      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state) }
++      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false) }
+     }
+   }
+   /**
+    * Round 159: the main computer's sound devices (ffmpeg lists them there), for the desk. Kept for 30 seconds: listing starts a
+    * short ffmpeg run, so a desk opening its sound box does not start one each time.
+    */
+-  private devicesMemo: { at: number; list: string[] } | null = null
+-  private devicesRun: Promise<string[]> | null = null
+-  async soundDevices(fresh: boolean): Promise<string[]> {
++  private devicesMemo: { at: number; list: AudioInput[] } | null = null
++  private devicesRun: Promise<AudioInput[]> | null = null
++  /** Round 163: the same list with each input's own name, for the operator's microphone picker (one memo for desk and operator). */
++  async soundInputs(fresh: boolean): Promise<AudioInput[]> {
+     const now = Date.now()
+     if (!fresh && this.devicesMemo && now - this.devicesMemo.at < 30_000) return this.devicesMemo.list
+     if (!this.d.listSoundDevices) return []
+     if (!this.devicesRun) {
+       this.devicesRun = this.d.listSoundDevices()
+-        .then((l) => l.filter(isDeviceName).slice(0, 64), () => [] as string[])
++        .then((l) => l.filter((x) => isDeviceName(x.id)).slice(0, 64), () => [] as AudioInput[])
+         .then((list) => { this.devicesMemo = { at: Date.now(), list }; return list })
+         .finally(() => { this.devicesRun = null })
+     }
+     return this.devicesRun
+   }
++  async soundDevices(fresh: boolean): Promise<string[]> { return (await this.soundInputs(fresh)).map((x) => x.id) }
+   private deskLibrary(): DeskLibrary {
+     const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
+     return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, 500), photos: (this.d.photos?.() ?? []).slice(0, 120).map((p) => ({ id: p.id, name: p.name, kind: p.kind === 'video' ? 'video' as const : 'image' as const })) }
+@@ -640,7 +642,7 @@ export class NetworkManager {
+         return
+       }
+       case 'streamMic': {
+-        const lock = deviceLockOf(this.d.stream.get().state, this.d.record.get().state)
++        const lock = deviceLockOf(this.d.stream.get().state, this.d.record.get().state, this.d.record.opensDevice?.() ?? false)
+         if (lock) throw new Error(lock)
+         const list = cmd.device === '' ? [] : await this.soundDevices(false)
+         const ok = deviceChoice(cmd.device, list)
+diff --git a/src/main/recordController.ts b/src/main/recordController.ts
+index 106fb4c..d23b357 100644
+--- a/src/main/recordController.ts
++++ b/src/main/recordController.ts
+@@ -59,7 +59,10 @@ export class RecordController {
+   private kind: CopyKind = 'backup'
+   /** Round 138: true when the last recording ended because the program it read stopped (not because someone pressed Stop). */
+   sourceEnded = false
++  private ownEncoder = false // Round 163: this recording runs its own ffmpeg, which opened the sound device itself
+   constructor(private d: RecordDeps) {}
++  /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
++  opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
+ 
+   get(): RecordStatus { return this.status }
+   private set(e: RecordEvent): void {
+@@ -97,7 +100,9 @@ export class RecordController {
+ 
+   /** Starts ffmpeg and the picture feed for `file` (again with -vsync when this ffmpeg turned out to be older than 5.1). */
+   private launch(ffmpeg: string, rec: RecordSettings, file: string): void {
++    this.ownEncoder = false
+     if (this.source && this.launchCopy(ffmpeg, rec, file, this.source)) return
++    this.ownEncoder = true
+     let child: ChildLike
+     const port = this.d.appAudio?.port() ?? null
+     try {
+diff --git a/src/main/streamController.ts b/src/main/streamController.ts
+index 92ddfaa..7c2ed99 100644
+--- a/src/main/streamController.ts
++++ b/src/main/streamController.ts
+@@ -46,6 +46,8 @@ export const DIRECT_READY_MS = 15_000
+ 
+ export interface StreamDeps {
+   settings(): StreamSettings
++  /** Round 163: a sound device chosen while live could not be opened; the stream went back to `back` (the settings should too). */
++  deviceRejected?(device: string, back: string): void
+   key(): string
+   /** The extra destinations that are switched on, each with its key ('' when it has none). */
+   extras?(): { id: string; label: string; url: string; key: string }[]
+@@ -243,6 +245,7 @@ export class StreamController {
+   private firstFrameTimer: unknown = null
+   private encStartTimer: unknown = null
+   private noDevice = false // the audio device held the encoder up: it is left out for the rest of this stream
++  private switchFrom: string | null = null // Round 163: the device before a live switch, until the encoder runs with the new one
+   // Round 55: the level meter (what viewers hear) and a quick encoder restart when the audio device's level changes while live.
+   private meter = new LevelWatch()
+   private meterShownAt = 0
+@@ -327,7 +330,7 @@ export class StreamController {
+     this.senders = withDestinations ? this.makeSenders(cfg, key, extras) : []
+     this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(cfg.fps, (f) => this.writeFrame(f))
+     const wantSound = this.d.appAudio === true // levels and mutes are applied in the page, so they can change while live
+-    this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false; this.diagAt = 0
++    this.framesIn = 0; this.framesOut = 0; this.encBytes = 0; this.noDevice = false; this.switchFrom = null; this.diagAt = 0
+     // Everything that must be ready before the encoder starts: the sound port, the drawing process, and this function itself.
+     let waiting = 1 + (wantSound ? 1 : 0)
+     const ready = (): void => { if (--waiting === 0) go() }
+@@ -897,7 +900,10 @@ export class StreamController {
+ 
+   // ---------- the encoder
+ 
++  private encStarts = 0 // Round 163: encoders started in this stream (a switch is proven only by one started after it)
++  private switchAtStart = 0
+   private startEncoder(): void {
++    this.encStarts++
+     const cfg = { ...this.cfg!, videoKbps: this.kbps || this.cfg!.videoKbps, ...(this.noDevice ? { audioDevice: '' } : {}) }
+     this.encTail = ''
+     this.encBlocks = new ProgressBlocks()
+@@ -1003,12 +1009,37 @@ export class StreamController {
+     }, 700)
+   }
+ 
++  /**
++   * Round 163: another sound device (microphone, sound desk) was chosen while the stream or a program recording runs. Only the
++   * encoder opens the device, so it is started again with the new one, as for a change of the microphone's level (Round 55): the
++   * sound pauses for about a second, the picture carries on from the last frame, the services and OBS/vMix stay connected and a
++   * recording of the program keeps writing the same file. A device that cannot be opened puts the previous one back (see
++   * onEncoderExit) instead of ending the stream. Several changes in a row make one restart.
++   */
++  deviceChanged(device: string): void {
++    if (!this.running || this.stopping || !this.cfg || device === this.cfg.audioDevice) return
++    const from = this.cfg.audioDevice
++    this.cfg = { ...this.cfg, audioDevice: device }
++    if (this.switchFrom === null) this.switchFrom = this.noDevice ? '' : from
++    this.switchAtStart = this.encStarts
++    this.noDevice = false
++    this.cancelTimer(this.mixTimer)
++    this.mixTimer = this.later(() => {
++      this.mixTimer = null
++      if (!this.running || this.stopping || !this.encoder || this.restarting) return
++      this.d.log?.('info', `The stream's sound device changed from ${from ? `"${from}"` : 'none'} to ${device ? `"${device}"` : 'none (silence)'}; restarting the encoder's sound`)
++      this.restarting = true
++      try { this.encoder.kill('SIGKILL') } catch { this.restarting = false }
++    }, 400)
++  }
++
+   /** Encoded data coming out proves the encoder is alive whatever its log says (re-armed at most twice a second). */
+   private encAliveAt = 0
+   private encAlive(child: ChildLike): void {
+     const t = this.now()
+     if (t - this.encAliveAt < 500) return
+     this.encAliveAt = t
++    if (this.switchFrom !== null && !this.restarting && this.encStarts > this.switchAtStart) { this.switchFrom = null; this.d.log?.('info', `The encoder runs with the sound device ${this.cfg?.audioDevice ? `"${this.cfg.audioDevice}"` : 'none'}`) }
+     this.armEncoderWatchdog(child)
+   }
+ 
+@@ -1077,6 +1108,18 @@ export class StreamController {
+       }
+       this.startEncoder(); return
+     }
++    if (this.switchFrom !== null && this.cfg && this.encStarts > this.switchAtStart) {
++      // Round 163: the device chosen while live did not open (unplugged, in use, or a wrong name). Rather than ending the stream
++      // ("the audio device could not be opened" is fatal at a start), the previous device is put back and the operator is told.
++      const bad = this.cfg.audioDevice, back = this.switchFrom
++      this.switchFrom = null
++      this.cfg = { ...this.cfg, audioDevice: back }
++      this.d.log?.('warn', `The sound device "${bad}" could not be opened${this.lastLine(this.encTail)}; the stream goes on with ${back ? `"${back}"` : 'no device'}`)
++      this.set({ type: 'warn', message: `The sound device “${bad}” could not be opened, so the stream went back to ${back ? `“${back}”` : 'no sound device'}. The stream did not stop. Check the device and choose it again.` })
++      this.d.deviceRejected?.(bad, back)
++      this.encTail = ''
++      this.startEncoder(); return
++    }
+     if (!this.legacyVsync && noFpsMode(this.encTail)) {
+       this.legacyVsync = true
+       this.d.log?.('info', 'This ffmpeg is older than 5.1 (no -fps_mode); starting the encoder again with -vsync')
+diff --git a/src/preload/index.ts b/src/preload/index.ts
+index c77b588..f60573f 100644
+--- a/src/preload/index.ts
++++ b/src/preload/index.ts
+@@ -249,6 +249,9 @@ const api = {
+     setExtraKey: (id: string, key: string | null): Promise<Record<string, boolean>> => ipcRenderer.invoke('stream:setExtraKey', id, key),
+     ffmpeg: (): Promise<{ found: boolean; path: string | null }> => ipcRenderer.invoke('stream:ffmpeg'),
+     audioDevices: (): Promise<string[]> => ipcRenderer.invoke('stream:audioDevices'),
++    audioInputs: (fresh = false): Promise<{ id: string; label: string }[]> => ipcRenderer.invoke('stream:audioInputs', fresh),
++    /** Round 163: an input chosen while live could not be opened, so the previous one was put back. */
++    onMicRejected: (cb: (n: { device: string; back: string }) => void): (() => void) => on<{ device: string; back: string }>('stream:micRejected', cb),
+     onStatus: (cb: (s: StreamStatus) => void) => on<StreamStatus>('stream:status', cb)
+   },
+   selfCheck: {
+@@ -398,6 +401,8 @@ const api = {
+     export: (playlistId: number, o: RunSheetOptions): Promise<TransferOutcome | null> => ipcRenderer.invoke('runSheet:export', playlistId, o)
+   },
+   // Round 58: Identify shows a screen's name on the screen itself for a few seconds.
++  /** Round 163: built-in motion loops that have their seamless video (id → file name). */
++  loopVideos: (): Promise<Record<string, string>> => ipcRenderer.invoke('motion:loopVideos'),
+   screens: {
+     identify: (role: 'audience' | 'stage' | 'output2' | 'all'): Promise<string[]> => ipcRenderer.invoke('screens:identify', role),
+     onIdentify: (cb: (role: string) => void): (() => void) => on<string>('screens:identify', cb)
+diff --git a/src/renderer/src/components/MotionDesignView.tsx b/src/renderer/src/components/MotionDesignView.tsx
+index 077fd5e..3664dec 100644
+--- a/src/renderer/src/components/MotionDesignView.tsx
++++ b/src/renderer/src/components/MotionDesignView.tsx
+@@ -5,6 +5,7 @@ import { isLayerLoopId, motionLayers, effectLayers } from '@shared/motionLoops'
+ import { designFilter, motionAssetId, retime, svgMotion, svgMotionThumbUrl, svgMotionUrl, swapColors, USER_ID, type MotionDesign } from '@shared/motionDesigns'
+ import type { Settings } from '@shared/types'
+ import { mapMedia } from './mediaScheme'
++import { loopVideoUsable } from '@shared/loopVideo'
+ 
+ /**
+  * Round 44: draws ANY motion loop id: the layered loops, the built-in motion designs (animated SVG), loops imported into the media
+@@ -168,6 +169,40 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }:
+   return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} onError={() => { if (!changed) setVideo(true) }} /></LookBox>
+ }
+ 
++/**
++ * Round 163: the built-in loops that have their seamless video (drawn once while the computer was free; main/loopVideos.ts). Only
++ * the screens (audience, second screen, stage) play them: there one video replaces drawing the SVG 30 times a second on the
++ * processor. The list is asked for when the screen opens and again every minute; a slide uses what was known when it appeared,
++ * so a loop on screen never changes from drawing to video in the middle of a song.
++ */
++const ON_SCREEN = typeof location !== 'undefined' && /^#\/(audience|stage|output2)\b/.test(location.hash)
++let loopVideoFiles: Record<string, string> = {}
++let loopVideosAt = 0
++function refreshLoopVideos(): void {
++  if (!ON_SCREEN || typeof window === 'undefined' || Date.now() - loopVideosAt < 60_000) return
++  const api = (window as unknown as { api?: { loopVideos?: () => Promise<Record<string, string>> } }).api
++  if (!api?.loopVideos) return
++  loopVideosAt = Date.now()
++  void api.loopVideos().then((v) => { if (v && typeof v === 'object') loopVideoFiles = v }, () => undefined)
++}
++refreshLoopVideos()
++
++function LoopVideo({ file, style, onFail }: { file: string; style: CSSProperties; onFail: () => void }) {
++  const ref = useRef<HTMLVideoElement>(null)
++  const rest = useContext(RestContext)
++  // Covered by a playing video, or black: the loop pauses (no decoding) and carries on when it shows again.
++  useEffect(() => { const v = ref.current; if (!v) return; if (rest) v.pause(); else void v.play().catch(() => undefined) }, [rest])
++  return <video ref={ref} data-loop-video src={mapMedia(`media://loop-video/${file}`)} autoPlay muted loop playsInline disablePictureInPicture preload="auto" style={style} onError={onFail} />
++}
++
++/** A built-in SVG loop: its seamless video on a screen when there is one and nothing changes its drawing, else drawn as before. */
++function BuiltinLoop({ id, still, colors, speed, look }: { id: string; still: boolean; colors?: Record<string, string>; speed: number; look?: LoopLook }) {
++  const [file] = useState(() => { refreshLoopVideos(); return !still && ON_SCREEN && loopVideoUsable({ colors, speed, look }) ? loopVideoFiles[id] ?? null : null })
++  const [failed, setFailed] = useState(false)
++  if (file && !failed) return <LoopVideo file={file} onFail={() => setFailed(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
++  return <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} />
++}
++
+ /** The layered loops as HTML, with a design's colours and speed. Built only from the app's presets and #rrggbb colours. */
+ function layerHtml(id: string, still: boolean, colors?: Record<string, string>, speed = 100): string {
+   const l = motionLayers(id)
+@@ -180,7 +215,7 @@ function layerHtml(id: string, still: boolean, colors?: Record<string, string>,
+ function BaseLoop({ id, still, colors, speed = 100, look }: { id: string; still: boolean; colors?: Record<string, string>; speed?: number; look?: LoopLook }) {
+   const html = useMemo(() => (isLayerLoopId(id) ? layerHtml(id, still, colors, speed) : ''), [id, still, colors, speed])
+   if (html) return <LookBox look={look}><div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: html }} /></LookBox>
+-  if (svgMotion(id)) return <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} />
++  if (svgMotion(id)) return <BuiltinLoop id={id} still={still} colors={colors} speed={speed} look={look} />
+   const asset = motionAssetId(id)
+   if (asset !== null) return <PictureLoop url={mapMedia(`media://asset/${asset}`)} still={still} colors={colors} speed={speed} look={look} />
+   return null
+diff --git a/src/renderer/src/components/ScreenIdentify.tsx b/src/renderer/src/components/ScreenIdentify.tsx
+index 2932e5a..3598d6e 100644
+--- a/src/renderer/src/components/ScreenIdentify.tsx
++++ b/src/renderer/src/components/ScreenIdentify.tsx
+@@ -1,30 +1,40 @@
+ import { useEffect, useState } from 'react'
+-import { IDENTIFY_MS, SCREEN_ROLES, screenName, type ScreenNames, type ScreenRole } from '@shared/screenNames'
++import { IDENTIFY_FADE_MS, IDENTIFY_MS, SCREEN_ROLES, screenName, type ScreenNames, type ScreenRole } from '@shared/screenNames'
++import logo from '../assets/brand/logo-mark-horizontal-on-dark.svg'
+ 
+ /**
+- * Round 58: the screen's own name, big and centred, on the physical screen. It shows for five seconds when the screen opens and
+- * whenever the operator presses Identify, so everyone knows which projector or TV is which. The window title carries the name too.
++ * Round 58: the screen's own name, big and centred, on the physical screen. It shows when the screen opens and whenever the
++ * operator presses Identify, so everyone knows which projector or TV is which. The window title carries the name too.
++ * Round 163: the LeurCast logo (brand kit, horizontal, for dark backgrounds) instead of the word, for 2.5 s, fading out by itself.
++ * The card is dark and frosted with a light edge, so it reads the same over a white slide, a black screen or a moving video.
+  */
+ export function ScreenIdentify({ role, names }: { role: ScreenRole; names: Partial<ScreenNames> | undefined }) {
+   const [until, setUntil] = useState(() => Date.now() + IDENTIFY_MS)
++  const [shown, setShown] = useState(0) // a new number restarts the entrance animation when Identify is pressed again
+   const [, tick] = useState(0)
+   const name = screenName(names, role)
+-  useEffect(() => window.api.screens?.onIdentify((r) => { if (r === role || r === 'all') setUntil(Date.now() + IDENTIFY_MS) }), [role])
++  useEffect(() => window.api.screens?.onIdentify((r) => { if (r === role || r === 'all') { setUntil(Date.now() + IDENTIFY_MS); setShown((n) => n + 1) } }), [role])
+   useEffect(() => { document.title = `LeurCast · ${name}` }, [name])
+   useEffect(() => {
+     const left = until - Date.now()
+     if (left <= 0) return
+-    const t = setTimeout(() => tick((n) => n + 1), left + 20)
+-    return () => clearTimeout(t)
++    // One wake-up when the fade-out starts, one when it is over.
++    const ts = [left - IDENTIFY_FADE_MS, left + 20].filter((ms) => ms > 0).map((ms) => setTimeout(() => tick((n) => n + 1), ms))
++    return () => ts.forEach(clearTimeout)
+   }, [until])
+-  if (Date.now() >= until) return null
++  const left = until - Date.now()
++  if (left <= 0) return null
+   const own = name !== SCREEN_ROLES[role].role
+   return (
+     <div className="pointer-events-none fixed inset-0 z-[9999] flex items-center justify-center" data-screen-identify={role}>
+-      <div className="cd-identify flex flex-col items-center gap-[1.2vh] rounded-[2vh] border-[0.4vh] border-white/80 bg-black/80 px-[5vh] py-[3vh] text-center text-white shadow-2xl">
+-        <span className="text-[2.4vh] font-semibold uppercase tracking-[0.3em] text-white/70">LeurCast</span>
+-        <span className="text-[9vh] font-bold leading-none" data-screen-name>{name}</span>
+-        {own && <span className="text-[3vh] text-white/80">{SCREEN_ROLES[role].role}</span>}
++      <div
++        key={shown}
++        className={`${left <= IDENTIFY_FADE_MS ? 'cd-identify-out' : 'cd-identify'} flex min-w-[46vh] flex-col items-center rounded-[2.2vh] border-[0.25vh] border-white/25 bg-[#0b1220]/90 px-[6vh] pb-[3.4vh] pt-[3.6vh] text-center text-white shadow-[0_2vh_6vh_rgba(0,0,0,0.55)] ring-1 ring-black/40 backdrop-blur-md`}
++      >
++        <img src={logo} alt="LeurCast" draggable={false} className="h-[5.2vh] w-auto select-none" data-screen-logo />
++        <span className="my-[2.4vh] h-[0.2vh] w-[12vh] rounded-full bg-[#f08a4b]" aria-hidden />
++        <span className="max-w-[80vw] text-[7.5vh] font-bold leading-[1.05] tracking-tight" data-screen-name>{name}</span>
++        {own && <span className="mt-[1.2vh] text-[2.8vh] font-medium uppercase tracking-[0.18em] text-white/70" data-screen-role>{SCREEN_ROLES[role].role}</span>}
+       </div>
+     </div>
+   )
+diff --git a/src/renderer/src/index.css b/src/renderer/src/index.css
+index e6e3019..fb2757d 100644
+--- a/src/renderer/src/index.css
++++ b/src/renderer/src/index.css
+@@ -89,6 +89,9 @@ button, [role='tab'] { border-radius: 8px; }
+ @keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+ @keyframes cd-identify-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+ .cd-identify { animation: cd-identify-in .25s ease-out; }
++/* Round 163: the screen-name card fades out at the end of its 2.5 s (IDENTIFY_FADE_MS). */
++@keyframes cd-identify-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.97); } }
++.cd-identify-out { animation: cd-identify-out .4s ease-in forwards; }
+ @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+ @keyframes ticker { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+ @keyframes fadeout { from { opacity: 1; } to { opacity: 0; } }
+diff --git a/src/renderer/src/operator/FloatingTools.tsx b/src/renderer/src/operator/FloatingTools.tsx
+index e208f22..4ae4992 100644
+--- a/src/renderer/src/operator/FloatingTools.tsx
++++ b/src/renderer/src/operator/FloatingTools.tsx
+@@ -1,6 +1,6 @@
+ import { useEffect, useRef, useState, type ReactNode } from 'react'
+ import { create } from 'zustand'
+-import { MessageSquare, Radio, Timer, Video, X, Zap } from 'lucide-react'
++import { Mic, MicOff, MessageSquare, Radio, Timer, Video, X, Zap } from 'lucide-react'
+ import { activeMessages } from '@shared/overlays'
+ import { sceneUsesCamera } from '@shared/camera'
+ import { OverlayBar } from './OverlayBar'
+@@ -8,13 +8,14 @@ import { ChatBar } from './ChatBar'
+ import { ViewerChatBar } from './ViewerChatBar'
+ import { CameraStrip } from './CameraViews'
+ import { QuickShow } from './QuickShow'
++import { MicPicker, useMic } from './MicPicker'
+ import { useOverlays } from './overlayStore'
+ import { useChat } from './chatStore'
+ import { useOperator } from './store'
+ import { useUi } from './uiPrefs'
+ 
+ /** The tools that float above the control bar instead of stacking under the slides. Round 67: Quick show first. */
+-export const FLOATING_STRIPS = ['quick', 'overlays', 'chat', 'viewerChat', 'camera'] as const
++export const FLOATING_STRIPS = ['quick', 'overlays', 'chat', 'viewerChat', 'camera', 'mic'] as const
+ export type FloatingTool = (typeof FLOATING_STRIPS)[number]
+ 
+ export const useFloating = create<{ open: FloatingTool | null; toggle: (t: FloatingTool) => void; close: () => void }>((set, get) => ({
+@@ -23,7 +24,7 @@ export const useFloating = create<{ open: FloatingTool | null; toggle: (t: Float
+   close: () => set({ open: null })
+ }))
+ 
+-const TITLE: Record<FloatingTool, string> = { quick: 'Quick show: text, photo or video', overlays: 'Timers, messages and props', chat: 'Chat', viewerChat: 'Viewer chat', camera: 'Camera on' }
++const TITLE: Record<FloatingTool, string> = { quick: 'Quick show: text, photo or video', overlays: 'Timers, messages and props', chat: 'Chat', viewerChat: 'Viewer chat', camera: 'Camera on', mic: 'Microphone for the stream and recordings' }
+ 
+ /** Which tools are available now (set up and not hidden in Settings > Screen layout). */
+ function useAvailable(): FloatingTool[] {
+@@ -68,6 +69,7 @@ export function FloatingToolButtons({ compact }: { compact: boolean }) {
+   const open = useFloating((s) => s.open)
+   const toggle = useFloating((s) => s.toggle)
+   const unread = useChat((s) => s.unread)
++  const mic = useMic() // Round 163: the chosen microphone shows on its button
+   const ov = useOverlays((s) => s.state)
+   const showing = activeMessages(ov, Date.now()).length + ov.props.length
+   if (available.length === 0) return null
+@@ -76,17 +78,18 @@ export function FloatingToolButtons({ compact }: { compact: boolean }) {
+     overlays: { icon: <Timer size={16} aria-hidden />, short: 'Timers', badge: showing },
+     chat: { icon: <MessageSquare size={16} aria-hidden />, short: 'Chat', badge: unread },
+     viewerChat: { icon: <Radio size={16} aria-hidden />, short: 'Viewers', badge: 0 },
+-    camera: { icon: <Video size={16} aria-hidden />, short: 'Camera', badge: 0 }
++    camera: { icon: <Video size={16} aria-hidden />, short: 'Camera', badge: 0 },
++    mic: { icon: mic.device ? <Mic size={16} aria-hidden className={mic.view.use !== 'none' ? 'text-live' : undefined} /> : <MicOff size={16} aria-hidden />, short: 'Mic', badge: mic.view.found === false ? 1 : 0 }
+   }
+   return (
+     <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Floating tools" data-floating-tools>
+       {available.map((t) => {
+         const m = meta[t]; const on = open === t
+         return (
+-          <button key={t} aria-pressed={on} aria-label={TITLE[t]} title={`${TITLE[t]} (opens above the control bar)`} data-tool={t} onClick={() => toggle(t)}
++          <button key={t} aria-pressed={on} aria-label={TITLE[t]} title={t === 'mic' ? `Microphone: ${mic.device ? `${mic.view.label}${mic.view.found === false ? ' (not plugged in)' : ''}` : 'none chosen'}${mic.view.use !== 'none' ? ` · in use by the ${mic.view.use}` : ''} (click to choose)` : `${TITLE[t]} (opens above the control bar)`} data-tool={t} onClick={() => toggle(t)}
+             className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-2 text-sm transition-colors ${on ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-ink hover:border-muted'}`}>
+             {m.icon}{!compact && <span>{m.short}</span>}
+-            {m.badge > 0 && <span className={`absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px] ${t === 'chat' ? 'bg-live text-white' : 'bg-warn text-black'}`}>{m.badge}</span>}
++            {m.badge > 0 && <span className={`absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px] ${t === 'chat' ? 'bg-live text-white' : 'bg-warn text-black'}`}>{t === 'mic' ? '!' : m.badge}</span>}
+           </button>
+         )
+       })}
+@@ -120,6 +123,7 @@ export function FloatingToolPanel() {
+         {shown === 'overlays' && <OverlayBar floating />}
+         {shown === 'chat' && <ChatTabs />}
+         {shown === 'camera' && <CameraStrip />}
++        {shown === 'mic' && <div className="px-4 py-2"><MicPicker /></div>}
+       </div>
+     </div>
+   )
+diff --git a/src/renderer/src/operator/MicPicker.tsx b/src/renderer/src/operator/MicPicker.tsx
+new file mode 100644
+index 0000000..4497eb6
+--- /dev/null
++++ b/src/renderer/src/operator/MicPicker.tsx
+@@ -0,0 +1,108 @@
++import { useEffect, useState } from 'react'
++import { create } from 'zustand'
++import { Mic, MicOff, RefreshCw } from 'lucide-react'
++import { micView, sameInputs, type AudioInput } from '@shared/micInput'
++import { recordsProgram } from '@shared/record'
++import { useOperator } from './store'
++import { useControl } from './controlStore'
++import { btn, field } from './controlUi'
++
++/**
++ * Round 163: the microphone / sound input picker, on the main screen (the Mic button beside Black screen), in Settings › Audio and
++ * in the streaming settings. All three change the one setting the encoder uses (stream.audioDevice; see shared/micInput.ts), so
++ * what is chosen in one place shows in the others and on the technician desk.
++ *
++ * The list is ffmpeg's own (what the encoder can open), asked from the main process. It is listed again when Windows / Chromium
++ * says a device was plugged in or out (devicechange), when the picker opens, and with the refresh button. Nothing here opens a
++ * microphone, so the picker costs nothing while no stream or recording runs.
++ */
++interface MicStore { inputs: AudioInput[]; listed: boolean; loading: boolean; refresh: (fresh: boolean) => Promise<void> }
++export const useMicInputs = create<MicStore>((set, get) => ({
++  inputs: [], listed: false, loading: false,
++  refresh: async (fresh) => {
++    if (get().loading) return
++    set({ loading: true })
++    try {
++      const inputs = await window.api.stream.audioInputs(fresh)
++      set((s) => ({ listed: true, inputs: sameInputs(s.inputs, inputs) ? s.inputs : inputs }))
++    } catch { set({ listed: true }) } finally { set({ loading: false }) }
++  }
++}))
++
++let watching = false
++/** Lists the inputs again (once, a moment later) whenever a sound device is plugged in or out; tells the operator when an input chosen while live could not be opened. */
++function watchDevices(): void {
++  if (watching) return
++  watching = true
++  window.api.stream.onMicRejected?.(({ device, back }) => {
++    const label = (id: string): string => useMicInputs.getState().inputs.find((i) => i.id === id)?.label ?? id
++    useOperator.getState().setNotice(`The microphone “${label(device)}” could not be opened, so ${back ? `“${label(back)}” is used again` : 'no microphone is used'}. The stream and recording did not stop.`)
++    void useMicInputs.getState().refresh(true)
++  })
++  if (!navigator.mediaDevices?.addEventListener) return
++  let t: ReturnType<typeof setTimeout> | null = null
++  navigator.mediaDevices.addEventListener('devicechange', () => {
++    if (t) clearTimeout(t)
++    t = setTimeout(() => { t = null; void useMicInputs.getState().refresh(true) }, 1500) // drivers take a moment to settle
++  })
++}
++
++/** The chosen input and what it is doing, for the Mic button and its tooltip. */
++export function useMic() {
++  const st = useOperator((s) => s.settings.stream)
++  const rec = useOperator((s) => s.settings.recording)
++  const stream = useControl((s) => s.stream)
++  const record = useControl((s) => s.record)
++  const { inputs, listed } = useMicInputs()
++  useEffect(() => { watchDevices(); if (!useMicInputs.getState().listed) void useMicInputs.getState().refresh(false) }, [])
++  const view = micView({ device: st.audioDevice, inputs, listed, streamState: stream.state, recordState: record.state, recordOwnEncoder: !recordsProgram(rec) })
++  return { device: st.audioDevice, view, level: stream.level ?? null }
++}
++
++export function MicPicker({ heading = true }: { heading?: boolean }) {
++  const st = useOperator((s) => s.settings.stream)
++  const save = useOperator((s) => s.saveSetting)
++  const { inputs, listed, loading, refresh } = useMicInputs()
++  const { device, view, level } = useMic()
++  const [typed, setTyped] = useState(device)
++  useEffect(() => setTyped(device), [device])
++  useEffect(() => { void refresh(true) }, [refresh]) // opening the picker looks again
++  const choose = (id: string): void => { if (id !== device) void save('stream', { ...st, audioDevice: id }) }
++  const pct = level === null ? 0 : Math.max(0, Math.min(100, ((level + 60) / 60) * 100))
++  const noList = listed && inputs.length === 0
++  return (
++    <div className="flex flex-col gap-2 text-sm" data-mic-picker>
++      {heading && (
++        <div className="flex items-center gap-2">
++          {device ? <Mic size={16} className="text-ok" aria-hidden /> : <MicOff size={16} className="text-muted" aria-hidden />}
++          <span className="min-w-0 flex-1 truncate font-medium text-ink" data-mic-current title={device || undefined}>{device ? view.label : 'No microphone chosen'}</span>
++          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${view.use !== 'none' ? 'bg-live/15 text-live' : 'bg-raised text-muted'}`} data-mic-use={view.use}>
++            {view.use === 'stream' ? 'In use: stream' : view.use === 'recording' ? 'In use: recording' : 'Not in use'}
++          </span>
++        </div>
++      )}
++      <div className="flex items-center gap-2">
++        {noList
++          ? <input aria-label="Sound input name" className={`${field} min-w-0 flex-1`} value={typed} placeholder="Type the input's name (this computer gives no list)"
++              onChange={(e) => setTyped(e.target.value)} onBlur={() => choose(typed.trim())} onKeyDown={(e) => { if (e.key === 'Enter') choose(typed.trim()) }} />
++          : <select aria-label="Microphone or sound input" className={`${field} min-w-0 flex-1`} value={device} onChange={(e) => choose(e.target.value)} data-mic-select>
++              <option value="">No microphone (the stream sends silence)</option>
++              {device && view.found === false && <option value={device}>{view.label} (not plugged in)</option>}
++              {!listed && device && <option value={device}>{view.label}</option>}
++              {inputs.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
++            </select>}
++        <button className={btn} onClick={() => void refresh(true)} disabled={loading} title="Look for microphones and sound inputs again" aria-label="Refresh the list of microphones" data-mic-refresh>
++          <RefreshCw size={14} className={loading ? 'motion-safe:animate-spin' : ''} />
++        </button>
++      </div>
++      {view.found === false && <p className="text-xs text-warn" data-mic-missing>“{view.label}” is not plugged in right now. Plug it in (the list updates by itself) or choose another input.</p>}
++      {view.use === 'stream' && device && (
++        <div className="flex items-center gap-2 text-xs text-muted" title="The loudest moment of the last half second in the stream's sound">
++          <span className="w-16 shrink-0">Stream sound</span>
++          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-raised"><div className={`h-full ${level !== null && level > -3 ? 'bg-live' : level !== null && level > -12 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${pct}%` }} data-mic-level /></div>
++        </div>
++      )}
++      <p className="text-xs text-muted" data-mic-note>{view.note}</p>
++    </div>
++  )
++}
+diff --git a/src/renderer/src/operator/SettingsExtra.tsx b/src/renderer/src/operator/SettingsExtra.tsx
+index 146d905..654229c 100644
+--- a/src/renderer/src/operator/SettingsExtra.tsx
++++ b/src/renderer/src/operator/SettingsExtra.tsx
+@@ -1,3 +1,4 @@
++import { MicPicker } from './MicPicker'
+ import { useEffect, useRef, useState } from 'react'
+ import { BookOpen, Download, FileDown, FileText, FileUp, Film, Image as ImageIcon, Music, Play, Sparkles, Square, Trash2, Upload, Volume2 } from 'lucide-react'
+ import { DEFAULT_SETTINGS } from '@shared/validate'
+@@ -254,7 +255,11 @@ export function AudioPage() {
+     )
+   }
+   return (
+-    <Page title="Audio" blurb="Choose the speakers or sound card for each kind of sound, and play a test sound to check it.">
++    <Page title="Audio" blurb="Choose the microphone or sound desk input for the stream and recordings, and the speakers or sound card for each kind of sound.">
++      <Card title="Microphone / sound input">
++        <p className="mb-2 text-xs text-muted">What the stream, recordings and the OBS / vMix feed hear: a microphone, or your sound desk’s output. The same choice is on the Mic button beside Black screen and in the streaming settings. Levels, mute and the lip-sync delay are in Streaming › Sound mixer.</p>
++        <MicPicker />
++      </Card>
+       <Card title="Where each sound goes">
+         {SOUND_ROUTES.map(output)}
+         <p>Each kind of sound can go to its own speakers: videos to the main speakers, background music to the foyer, the camera to the stream desk, the preview to the operator’s headphones. Send sound to the speakers, a USB sound card or the mixing desk. Test plays a short chime; L and R play it on one side only, to check the speakers are the right way round. If a chosen output is unplugged, the sound plays on the computer’s default output instead of going silent.</p>
+diff --git a/src/renderer/src/operator/StreamViews.tsx b/src/renderer/src/operator/StreamViews.tsx
+index f207b16..86b807a 100644
+--- a/src/renderer/src/operator/StreamViews.tsx
++++ b/src/renderer/src/operator/StreamViews.tsx
+@@ -1,3 +1,4 @@
++import { MicPicker } from './MicPicker'
+ import { useEffect, useMemo, useState } from 'react'
+ import { RemoteUsersCard } from './RemoteUsers'
+ import { clampDb, levelText, MIX_MAX_DB, MIX_MIN_DB, mixOf, type MixSource } from '@shared/streamMix'
+@@ -245,14 +246,13 @@ export function StreamTab() {
+   const stream = useControl((s) => s.stream)
+   const keyInfo = useControl((s) => s.keyInfo)
+   const ffmpeg = useControl((s) => s.ffmpeg)
+-  const devices = useControl((s) => s.devices)
+-  const { setStreamKey, refreshFfmpeg, refreshDevices } = useControl.getState()
++  const { setStreamKey, refreshFfmpeg } = useControl.getState()
+   const setNotice = useOperator((s) => s.setNotice)
+   const [key, setKey] = useState('')
+   const active = isActive(stream)
+   const update = (p: Partial<StreamSettings>): void => { void save('stream', { ...st, ...p }) }
+ 
+-  useEffect(() => { void refreshFfmpeg(); void refreshDevices() }, [st.ffmpegPath]) // eslint-disable-line react-hooks/exhaustive-deps
++  useEffect(() => { void refreshFfmpeg() }, [st.ffmpegPath]) // eslint-disable-line react-hooks/exhaustive-deps
+   const preset = STREAM_PRESETS.find((p) => p.id === st.preset)
+   const quality = QUALITY_PRESETS.find((q) => q.width === st.width && q.height === st.height && q.fps === st.fps && q.videoKbps === st.videoKbps)
+   const hasAddress = !!st.url
+@@ -308,22 +308,11 @@ export function StreamTab() {
+         </div>
+       </fieldset>
+ 
+-      <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3">
+-        <legend className="px-1 text-xs text-muted">2. Sound for the stream</legend>
+-        <label className="flex flex-col gap-1 text-xs text-muted">Audio input (the mixer, or a virtual cable carrying the service sound)
+-          <div className="flex items-center gap-2">
+-            {devices.length > 0
+-              ? <select className={`${field} min-w-0 flex-1`} value={st.audioDevice} onChange={(e) => update({ audioDevice: e.target.value })}>
+-                <option value="">No audio (silent stream)</option>
+-                {st.audioDevice && !devices.includes(st.audioDevice) && <option value={st.audioDevice}>{st.audioDevice} (not found)</option>}
+-                {devices.map((d) => <option key={d} value={d}>{d}</option>)}
+-              </select>
+-              : <DraftInput label="Audio input name" value={st.audioDevice} placeholder="Leave empty for a silent stream" className={`${field} min-w-0 flex-1`} onCommit={(v) => update({ audioDevice: v.trim() })} />}
+-            <button className={btn} onClick={() => void refreshDevices()} title="Look for audio inputs again"><RefreshCw size={14} /></button>
+-          </div>
+-        </label>
++      {/* Round 163: not disabled while live: a new input is used at once (the encoder's sound restarts for about a second). */}
++      <fieldset className="flex flex-col gap-3 rounded-sm border border-line p-3" data-stream-sound>
++        <legend className="px-1 text-xs text-muted">2. Sound for the stream (the mixer, a microphone, or a virtual cable carrying the service sound)</legend>
++        <MicPicker heading={false} />
+         {st.audioDevice === '' && <p className="text-xs text-warn">No audio input is chosen, so people watching will hear nothing. Choose your mixer’s input to send the room sound.</p>}
+-        {st.audioDevice && !devices.includes(st.audioDevice) && devices.length > 0 && <p className="text-xs text-warn">“{st.audioDevice}” is not plugged in right now. The stream will not start until it is, or until you choose another input.</p>}
+       </fieldset>
+ 
+       <StreamMixer st={st} update={update} level={stream.level ?? null} silentSec={stream.silentSec ?? 0} live={active} />
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 9fdca59..9a17189 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Round 163: the LeurCast logo on screen names, choose the microphone, lighter motion loops',
++    items: [
++      'When the Audience Display, Stage Display or Second Screen opens, its name shows with the LeurCast logo for two and a half seconds, then fades out by itself. It stays clear over light and dark slides.',
++      'A new Mic button beside Black screen, and a Microphone / sound input card in Settings > Audio: see which microphone or sound desk input the stream and recordings use, choose another, and the list updates when a device is plugged in or out.',
++      'Choosing another microphone while streaming or recording now takes effect at once (the sound pauses for about a second; viewers stay connected and the recording keeps going). If it cannot be opened, the previous one comes back.',
++      'Most built-in motion loops are drawn once into a seamless video while the computer is free, and the screens play that instead of drawing the loop all the time: much less work for the computer during a service.'
++    ]
++  },
+   {
+     title: 'Round 162: screens that come back where they were, faster countdowns',
+     items: [
+diff --git a/src/shared/deskSound.ts b/src/shared/deskSound.ts
+index 5c1ef82..e4f688c 100644
+--- a/src/shared/deskSound.ts
++++ b/src/shared/deskSound.ts
+@@ -5,8 +5,8 @@ import { MIX_MAX_DB, MIX_MIN_DB, MIX_SOURCES, clampDb, type FullMix, type MixSou
+  * page changes (the sound mixer's levels and mutes, and the sound device), so everything behaves as it does there: the video,
+  * music and camera levels change at once; the microphone level restarts the encoder for about a second while live (Round 55).
+  *
+- * The sound device is opened by the encoder when the stream or a recording starts, so the desk changes it only while both are
+- * off: the built-in streaming itself is not changed. The device list is the main computer's own (ffmpeg lists it there); a
++ * The sound device is opened by the encoder. Round 163: changing it while live restarts the encoder's sound for about a second
++ * (viewers stay connected); a device that cannot be opened puts the previous one back. The device list is the main computer's own (ffmpeg lists it there); a
+  * browser never sees or opens the main computer's microphones.
+  */
+ export interface DeskSound {
+@@ -38,10 +38,13 @@ export function isMixChange(source: unknown, db: unknown, muted: unknown): boole
+   return muted === undefined || typeof muted === 'boolean'
+ }
+ 
+-/** Why the sound device must stay as it is (the stream or a recording has it open), or null. */
+-export function deviceLockOf(streamState: string, recordState: string): string | null {
+-  if (streamState !== 'idle' && streamState !== 'error') return 'The stream is using the sound device. Change it when the stream is off.'
+-  if (recordState === 'recording' || recordState === 'starting' || recordState === 'stopping') return 'A recording is using the sound device. Change it when the recording has stopped.'
++/**
++ * Why the sound device must stay as it is, or null. Round 163: the stream (and a recording of the program, which reads the
++ * stream's encoder) switch to a new device while live, by restarting the encoder's sound for about a second. Only a recording that
++ * runs its own encoder (the "own size and quality" choice) keeps its device to the end; the new one is used from the next.
++ */
++export function deviceLockOf(_streamState: string, recordState: string, recordOpensDevice = false): string | null {
++  if (recordOpensDevice && (recordState === 'recording' || recordState === 'starting' || recordState === 'stopping')) return 'A recording with its own size and quality is using the sound device. Change it when the recording has stopped.'
+   return null
+ }
+ 
+diff --git a/src/shared/help.ts b/src/shared/help.ts
+index abb8e1d..21b8d18 100644
+--- a/src/shared/help.ts
++++ b/src/shared/help.ts
+@@ -426,7 +426,7 @@ export const HELP_TOPICS: HelpTopic[] = [
+   { id: 'countdown-designer', title: 'Countdown designer: make your own countdown', keywords: 'countdown designer design custom template own make new edit timer text font colour color size position layer starter pro animation animate entrance fade slide zoom pop glow pulse flip alert built-in customise customize ring add text box change message time left window export import share file another church own font file ttf otf licence shrink smaller large video',
+     body: ['Countdown editor › Countdown designer… (or New design under My designs) opens the designer. Start from a blank design or one of the starters (Classic centre, Glass card, Lower bar, Minutes and seconds, Ring), or duplicate a design you made.', 'Add text, timer, shape and progress boxes from Layers. Drag a box to move it and any of its eight handles (corners and sides) to resize it (Shift keeps the proportions, Alt resizes around the middle); a moved box snaps to the centre (hold Alt to stop snapping). Arrow keys nudge it (Shift for bigger steps), Delete removes it and Ctrl+D duplicates it.', 'Each box has its font, size, colour, bold, italic, underline, capitals, letter spacing, line height, alignment, shadow, outline, opacity, rotation, fill, corners and border. The Rotation slider clicks into 0° and every 45° while you drag it; type an exact angle in the box beside it, or press 0° to put the box straight again. A turned box resizes along its own sides. A timer box shows the time as 4:59, 04:59, 0:04:59, minutes, seconds or in words, with your own words around it using {time} (for example “Starting in {time}”). Boxes can show always, only while counting, or only at zero. Words too big for their box shrink to fit it, so make the box bigger if they look small.', 'With no box picked, the right side sets the design name, the words at zero and the background (colour, gradient, picture, motion loop or none, with dimming). The preview can count, play, or jump to zero. Use for the countdown makes it the countdown’s design; it then shows on the audience screen, the stage display and the browser sources. The designer is part of LeurCast Pro.', 'Animation: pick a box and use the Animation section. Comes in sets how it arrives when the countdown appears (fade, rise up, drop down, slide from either side, zoom, pop, come into focus or flip), after how many seconds and how fast, so boxes can come in one after another. While shown adds a movement while it is on screen: glow, breathe, float, neon or colour shift run all the time; pulse, heartbeat, tick, flip, bounce, zoom, slide, focus and swing play on every new second. A timer box can also turn a colour of your choice and beat in the last ten seconds. In the designer, Replay plays the entrances and Last seconds plays the end.', 'Built-in designs made your own: in the countdown editor, pick a built-in design (Ring, Christmas, Storm…) and press Customise in the designer, or use Start from a built-in design in the designer. The built-in design, with its animation and the colours and words you changed, becomes the background of a design of your own, so you can add as many text boxes as you like (Add text box above the preview), shapes and a progress bar, animate them, darken the design, change its colours and words, or hide its own digits and use a timer box of your own. The built-in design itself never changes.', 'Words that change during the countdown: pick a box and tick Only for part of the countdown, then write the time left it shows from and until, such as from the start until 2:00 for “Grab a coffee” and from 2:00 for “Please take your seats”. Leave a side empty for the start or zero. The layer list shows each box’s window, its entrance plays as it appears, and the Changing message starter shows the idea. Set the preview’s time to see each message.', 'Sharing a design: Export (under My designs) saves the design as a .cdcountdown file, with its background picture or video inside (up to 40 MB). Several… lets you tick designs and save them all in one file. Import… on another computer adds every design in the file and puts the pictures and loops in the media library. A motion background travels too: your own motion design (its colours, speed and effects) and a loop you imported (SVG, GIF or video, up to 40 MB).', 'Fonts: a font LeurCast added from Google Fonts (for example for an imported PowerPoint) goes inside the file, because its licence allows sharing. A font installed on your computer does not: its licence may not allow it, so install it on the other computer too. On import, a font that is still missing is looked for on Google Fonts; if it is not there, the words show in a standard font and LeurCast says so.', 'Your own font file: open any font list and choose Add a font file… at the bottom. Pick a TTF, OTF, WOFF or WOFF2 file (up to 5 MB), check the name, weight and italic (LeurCast reads them from the font file itself, and guesses from the file name only when it cannot), and add it; it then shows on every screen without installing it. A collection file (TTC or OTC, up to 40 MB) holds several fonts: tick the ones you want (Tick all takes every one) and add them in one go; each keeps the name, weight and style written in the file. Tick Its licence allows sharing only if the font’s licence says so (for example the SIL Open Font License): then it goes inside the designs you export; otherwise it stays on this computer. The same dialog lists your font files and removes them.', 'A picture or video loop over 40 MB: on export LeurCast asks whether to put a smaller copy in the file (a video becomes an MP4 up to 1920 wide without sound, a picture a JPEG). The original stays as it is, and a progress bar in the corner shows how far the copy has come; Cancel there stops it and leaves that background out of the file (a later export asks again). This needs ffmpeg (Settings › Stream finds it); without it the file goes without the background, as before.'] },
+   { id: 'screen-names', title: 'Naming the screens and Identify', keywords: 'screen name rename audience stage second screen projector monitor lobby tv identify which display label',
+-    body: ['Give each screen your own name, such as Main projector, Band monitor or Lobby TV: click the name at the top of the Audience Display, Stage Display or Second Screen editor, or use Settings › Displays & output › Screen names.', 'The name shows in the editors, on the screen cards and on the top bar buttons and their tooltips. On the screen itself it shows big for five seconds when the screen opens, and again whenever you press Identify, so you can tell which projector or TV is which. The window title carries it too.', 'An empty name uses what the screen is: Audience Display, Stage Display or Second Screen.'] },
++    body: ['Give each screen your own name, such as Main projector, Band monitor or Lobby TV: click the name at the top of the Audience Display, Stage Display or Second Screen editor, or use Settings › Displays & output › Screen names.', 'The name shows in the editors, on the screen cards and on the top bar buttons and their tooltips. On the screen itself it shows with the LeurCast logo for about two and a half seconds when the screen opens, and again whenever you press Identify, so you can tell which projector or TV is which. The window title carries it too.', 'An empty name uses what the screen is: Audience Display, Stage Display or Second Screen.'] },
+   { id: 'screen-editors', title: 'The Audience, Stage and Second Screen editors', keywords: 'audience stage second screen editor layout guides safe area preview look mirror words fill key',
+     body: ['The three editors share one layout: the screen’s name, what it is and whether it is open at the top (with Identify and Open or Close screen), what is on the screen on the left, the preview in the middle with Where it shows under it, and the details of the picked item on the right. On a narrow window the panels go above and below the preview.', 'Guides above the preview draws the safe margins and the centre lines, to line things up. They never show on the real screen.', 'The Second Screen editor (Audience workspace › Second Screen, or Settings › Displays & output › Second screen) shows each look with a preview: the same picture, slides only, big words, or fill and key for a vision mixer, with the text size and key style beside it. It is part of LeurCast Pro.'] },
+   { id: 'program-feed', title: 'Program feed: the whole stream in OBS or vMix', keywords: 'obs vmix program feed media source stream input mpegts ts camera web page video sound loops transitions full production second computer',
+diff --git a/src/shared/loopVideo.ts b/src/shared/loopVideo.ts
+new file mode 100644
+index 0000000..18fc27e
+--- /dev/null
++++ b/src/shared/loopVideo.ts
+@@ -0,0 +1,87 @@
++/**
++ * Round 163: built-in SVG motion loops drawn once into a seamless video.
++ *
++ * A built-in loop is an SVG whose animations (SMIL) all repeat for ever. The screens drew it into a canvas 30 times a second on
++ * the processor (Round 161 measured 15–25 % of one core per screen). A loop whose animations all fit into a short period is drawn
++ * once, frame by frame, into an H.264 video of exactly that period; the screens then play the video in a loop, which the graphics
++ * chip decodes. The last frame is the one just before the first, so the loop has no seam.
++ *
++ * Only plain built-in loops qualify: no own colours or speed (those change the drawing), no look (filter, mirror, zoom), a period
++ * of at most a minute (a longer one makes a large file), and SMIL only (CSS animations are not driven by the SVG clock that the
++ * frames are taken from).
++ */
++
++/** Frames per second of the made videos (the screens drew SVG loops at 30). */
++export const LOOP_VIDEO_FPS = 30
++/** Size of the made videos: the SVG loops are soft gradients and shapes, drawn on screens at half size before (Round 161). */
++export const LOOP_VIDEO_W = 1280
++export const LOOP_VIDEO_H = 720
++/** The longest period made into a video. */
++export const LOOP_VIDEO_MAX_SEC = 60
++/** Changes when the way the videos are made changes, so old files are made again. */
++export const LOOP_VIDEO_VERSION = 1
++
++/** A file name for a loop's video: the loop's id and a short hash of its SVG text and the settings above. */
++export const LOOP_VIDEO_FILE = /^(svg-[a-z0-9-]{1,60})\.([0-9a-f]{12})\.mp4$/
++export const loopVideoFile = (id: string, hash: string): string => `${id}.${hash.slice(0, 12)}.mp4`
++export const loopVideoHashInput = (svg: string): string => `${LOOP_VIDEO_VERSION}|${LOOP_VIDEO_W}x${LOOP_VIDEO_H}@${LOOP_VIDEO_FPS}|${svg}`
++
++const gcd = (a: number, b: number): number => { while (b) [a, b] = [b, a % b]; return a }
++
++/** A duration attribute in seconds ("20s", "1.25s", "500ms", "13.333333333333334s"), or null. */
++export function parseDur(v: string): number | null {
++  const m = /^\s*([0-9]*\.?[0-9]+)\s*(ms|s|min|h)?\s*$/.exec(v)
++  if (!m) return null
++  const n = Number(m[1]) * (m[2] === 'ms' ? 0.001 : m[2] === 'min' ? 60 : m[2] === 'h' ? 3600 : 1)
++  return Number.isFinite(n) && n > 0 ? n : null
++}
++
++/**
++ * The period in seconds after which every animation in the SVG is back where it started, or null when there is none to find
++ * (CSS animations, an animation that does not repeat for ever, a start tied to an event, or a period over `max`).
++ * Durations are counted in thirds of a millisecond, so 13.333… s and 6.666… s (thirds of a second) come out exact.
++ */
++export function svgLoopPeriod(svg: string, max = LOOP_VIDEO_MAX_SEC): number | null {
++  if (/@keyframes|animation\s*:|animation-name\s*:/i.test(svg)) return null
++  const tags = svg.match(/<(animate|animateTransform|animateMotion|animateColor|set)\b[^>]*>/g) ?? []
++  if (!tags.length) return null
++  let lcm = 1
++  for (const t of tags) {
++    if (/^<set\b/.test(t)) return null // a set happens once
++    if (!/repeatCount="indefinite"/.test(t) || /repeatDur=/.test(t)) return null
++    const begin = /\bbegin="([^"]*)"/.exec(t)?.[1]
++    if (begin !== undefined && !/^\s*-?[0-9]*\.?[0-9]+(ms|s)?\s*$/.test(begin)) return null // tied to an event or a list
++    const d = /\bdur="([^"]*)"/.exec(t)?.[1]
++    const sec = d === undefined ? null : parseDur(d)
++    if (sec === null) return null
++    const units = Math.round(sec * 3000)
++    if (units <= 0 || Math.abs(units - sec * 3000) > 0.02) return null // not a whole number of thirds of a millisecond
++    lcm = (lcm / gcd(lcm, units)) * units
++    if (lcm / 3000 > max) return null
++  }
++  const p = lcm / 3000
++  // the video holds whole frames: the period has to be a whole number of them
++  const frames = p * LOOP_VIDEO_FPS
++  return Math.abs(frames - Math.round(frames)) < 1e-6 ? p : null
++}
++
++/** The times (seconds) of the frames of one period: 0, 1/30, … up to just before the period, which is frame 0 again. */
++export const loopFrameTimes = (period: number, fps = LOOP_VIDEO_FPS): number[] => Array.from({ length: Math.round(period * fps) }, (_, k) => k / fps)
++
++/** Whether a loop as shown can use its video: a plain built-in loop, with no own colours, speed or look. */
++export function loopVideoUsable(o: { colors?: Record<string, string>; speed?: number; look?: { filter?: string; mirror?: boolean; zoomSec?: number } | null }): boolean {
++  if (o.colors && Object.keys(o.colors).length) return false
++  if ((o.speed ?? 100) !== 100) return false
++  const l = o.look
++  return !l || (!l.filter && !l.mirror && !l.zoomSec)
++}
++
++/** ffmpeg arguments: raw BGRA frames in, a small H.264 file out that loops (a key frame every second, the index at the front). */
++export function loopVideoEncodeArgs(out: string, w = LOOP_VIDEO_W, h = LOOP_VIDEO_H, fps = LOOP_VIDEO_FPS): string[] {
++  return [
++    '-hide_banner', '-loglevel', 'error', '-y',
++    '-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', `${w}x${h}`, '-r', String(fps), '-i', 'pipe:0',
++    '-an', '-c:v', 'libx264', '-threads', '2', '-preset', 'slow', '-crf', '20', '-tune', 'animation', '-pix_fmt', 'yuv420p',
++    '-g', String(fps), '-keyint_min', String(fps), '-movflags', '+faststart', '-f', 'mp4', out
++  ]
++}
+diff --git a/src/shared/micInput.ts b/src/shared/micInput.ts
+new file mode 100644
+index 0000000..d8fc07f
+--- /dev/null
++++ b/src/shared/micInput.ts
+@@ -0,0 +1,48 @@
++/**
++ * Round 163: the microphone / sound input, as the operator sees it.
++ *
++ * How sound input works in LeurCast (why there was no picker on the main screen): LeurCast's windows never open a microphone
++ * (permissions.ts: the room sound reaches the speakers through the sound desk, and a microphone opened in a window would feed
++ * back). The only part that listens to one is the encoder (ffmpeg) for the stream, the program recording and the feed for OBS and
++ * vMix. It opens the device named in the streaming settings (`stream.audioDevice`), by the name ffmpeg itself lists, so there is
++ * one setting and it lives with the stream. This module only describes that setting for the picker; it opens nothing.
++ */
++export interface AudioInput { id: string; label: string }
++
++export type MicUse = 'stream' | 'recording' | 'none'
++
++export interface MicView {
++  /** The name to show for the chosen input ('' = none). */
++  label: string
++  /** Whether the chosen input is in the list now (null: no list on this computer, or nothing is chosen). */
++  found: boolean | null
++  /** What uses the input right now. */
++  use: MicUse
++  /** A choice made now waits for the next recording (that recording opened the device itself). */
++  waitsForNext: boolean
++  /** One plain sentence on what a change does now. */
++  note: string
++}
++
++export const inputLabel = (device: string, inputs: readonly AudioInput[]): string =>
++  !device ? '' : (inputs.find((i) => i.id === device)?.label ?? device)
++
++const streamOn = (s: string): boolean => s !== 'idle' && s !== 'error'
++const recordOn = (r: string): boolean => r === 'recording' || r === 'starting' || r === 'stopping'
++
++export function micView(o: { device: string; inputs: readonly AudioInput[]; listed: boolean; streamState: string; recordState: string; recordOwnEncoder: boolean }): MicView {
++  const label = inputLabel(o.device, o.inputs)
++  const found = !o.device || !o.listed || o.inputs.length === 0 ? null : o.inputs.some((i) => i.id === o.device)
++  const recOwn = recordOn(o.recordState) && o.recordOwnEncoder
++  const use: MicUse = streamOn(o.streamState) ? 'stream' : recordOn(o.recordState) ? 'recording' : 'none'
++  const note = recOwn
++    ? 'This recording uses its own size and quality, so it keeps the input it started with. A new choice is used from the next recording.'
++    : use !== 'none'
++      ? 'A new choice is used at once: the sound pauses for about a second, the picture carries on, viewers stay connected and the recording keeps going. If the input cannot be opened, the previous one comes back.'
++      : 'Used by the stream, recordings and the OBS / vMix feed when they start. Nothing listens to it until then.'
++  return { label, found, use, waitsForNext: recOwn, note }
++}
++
++/** Whether two lists name the same inputs (a refresh that found nothing new changes nothing on screen). */
++export const sameInputs = (a: readonly AudioInput[], b: readonly AudioInput[]): boolean =>
++  a.length === b.length && a.every((x, i) => x.id === b[i].id && x.label === b[i].label)
+diff --git a/src/shared/screenNames.ts b/src/shared/screenNames.ts
+index 093402a..2e07130 100644
+--- a/src/shared/screenNames.ts
++++ b/src/shared/screenNames.ts
+@@ -32,5 +32,7 @@ export const screenTitle = (names: Partial<ScreenNames> | undefined, role: Scree
+ /** Tidies what was typed: one space between words, at most 40 characters, unknown characters dropped. */
+ export const cleanScreenName = (v: string): string => v.replace(/[^\p{L}\p{N} .,'’&()/#+-]/gu, '').replace(/\s+/g, ' ').trimStart().slice(0, MAX_SCREEN_NAME)
+ 
+-/** How long Identify shows the name on the screen. */
+-export const IDENTIFY_MS = 5000
++/** How long Identify shows the name on the screen. Round 163: 2.5 s (it was 5 s), then it fades out by itself. */
++export const IDENTIFY_MS = 2500
++/** The last part of that time, in which it fades out. */
++export const IDENTIFY_FADE_MS = 400
+diff --git a/src/shared/stream.ts b/src/shared/stream.ts
+index 9cbfc72..9f38e29 100644
+--- a/src/shared/stream.ts
++++ b/src/shared/stream.ts
+@@ -322,6 +322,25 @@ export function videoEncoderArgs(encoder: VideoEncoder, x264Preset: X264Preset =
+ /** Lists audio devices (Windows). The result is read from ffmpeg's stderr with parseDshowAudioDevices. */
+ export const listAudioDevicesArgs = (): string[] => ['-hide_banner', '-list_devices', 'true', '-f', 'dshow', '-i', 'dummy']
+ 
++/**
++ * Round 163: the sound inputs on Linux (PulseAudio or PipeWire's Pulse service), as ffmpeg lists them with -sources pulse:
++ *   "* alsa_input.usb-Mic.analog-stereo [USB Microphone] (none)"   (* marks the default)
++ * The id is what ffmpeg opens (-f pulse -i <id>); the part in brackets is the name people know.
++ */
++export const listPulseSourcesArgs = (): string[] => ['-hide_banner', '-sources', 'pulse']
++export interface AudioInput { id: string; label: string }
++export function parsePulseSources(out: string): AudioInput[] {
++  const list: AudioInput[] = []
++  let inList = false
++  for (const line of out.split(/\r?\n/)) {
++    if (/Auto-detected sources/i.test(line)) { inList = true; continue }
++    if (!inList) continue
++    const m = /^\s*\*?\s*(\S+)\s+\[(.*)\]/.exec(line)
++    if (m && !list.some((x) => x.id === m[1])) list.push({ id: m[1], label: m[2].trim() || m[1] })
++  }
++  return list
++}
++
+ export function parseDshowAudioDevices(stderr: string): string[] {
+   const out: string[] = []
+   let inAudio = false
+diff --git a/src/shared/uiPrefs.ts b/src/shared/uiPrefs.ts
+index 8ffab95..a3bcea0 100644
+--- a/src/shared/uiPrefs.ts
++++ b/src/shared/uiPrefs.ts
+@@ -49,6 +49,7 @@ export const SCREEN_PARTS = [
+   { id: 'overlays', label: 'Timers, messages and props button', group: 'Buttons beside Black screen' },
+   { id: 'chat', label: 'Phone chat button', group: 'Buttons beside Black screen' },
+   { id: 'viewerChat', label: 'Viewer chat button', group: 'Buttons beside Black screen' },
++  { id: 'mic', label: 'Microphone button (the sound input for the stream and recordings)', group: 'Buttons beside Black screen' },
+   { id: 'nav:presentation', label: 'Presentations', group: 'Navigation' },
+   { id: 'nav:songs', label: 'Songs', group: 'Navigation' },
+   { id: 'nav:scripture', label: 'Bible', group: 'Navigation' },
+diff --git a/tests/round159.test.ts b/tests/round159.test.ts
+index c216bd2..8737080 100644
+--- a/tests/round159.test.ts
++++ b/tests/round159.test.ts
+@@ -46,11 +46,12 @@ describe('Round 159: the stream sound box on the desk', () => {
+     expect(withMix(a, 'mic', undefined, true).mic).toEqual({ db: 5, muted: true })
+     expect(mixOf({ mix: withMix(DEFAULT_MIX as never, 'music', -10) }).music.db).toBe(-10)
+   })
+-  it('the device changes only while the stream and recording are off, and only to one the main computer has', () => {
++  it('the device changes only to one the main computer has; Round 163: also while live, except during a recording with its own encoder', () => {
+     expect(deviceLockOf('idle', 'idle')).toBeNull()
+     expect(deviceLockOf('error', 'error')).toBeNull()
+-    for (const s of ['starting', 'live', 'reconnecting', 'stopping']) expect(deviceLockOf(s, 'idle')).toMatch(/stream is using/)
+-    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r)).toMatch(/recording is using/)
++    for (const s of ['starting', 'live', 'reconnecting', 'stopping']) expect(deviceLockOf(s, 'idle')).toBeNull() // the encoder's sound restarts
++    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r)).toBeNull() // a program recording follows the encoder
++    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r, true)).toMatch(/recording with its own size and quality/)
+     expect(deviceChoice('Mic A', ['Mic A', 'Mic B'])).toEqual({ ok: true })
+     expect(deviceChoice('', [])).toEqual({ ok: true })
+     expect(deviceChoice('Mic C', ['Mic A']).ok).toBe(false)
+@@ -58,15 +59,15 @@ describe('Round 159: the stream sound box on the desk', () => {
+   it('the main process changes the same stream settings as the Streaming page (no new streaming code)', () => {
+     const net = src('src/main/network.ts')
+     expect(net).toMatch(/case 'streamMix': \{[\s\S]{0,300}this\.d\.settings\.set\('stream', \{ \.\.\.cfg, mix: withMix\(mixOf\(cfg\), cmd\.source, cmd\.db, cmd\.muted\) \}\)/)
+-    expect(net).toMatch(/case 'streamMic': \{[\s\S]{0,200}const lock = deviceLockOf\(this\.d\.stream\.get\(\)\.state, this\.d\.record\.get\(\)\.state\)\s+if \(lock\) throw new Error\(lock\)/)
++    expect(net).toMatch(/case 'streamMic': \{[\s\S]{0,200}const lock = deviceLockOf\(this\.d\.stream\.get\(\)\.state, this\.d\.record\.get\(\)\.state, this\.d\.record\.opensDevice\?\.\(\) \?\? false\)\s+if \(lock\) throw new Error\(lock\)/)
+     expect(net).toMatch(/deviceChoice\(cmd\.device, list\)/)
+-    expect(net).toContain('sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state) }')
++    expect(net).toContain('sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false) }')
+     // the device list is ffmpeg's on the main computer, kept 30 s, one run at a time
+     expect(net).toMatch(/now - this\.devicesMemo\.at < 30_000/)
+     expect(net).toMatch(/if \(!this\.devicesRun\)/)
+-    expect(src('src/main/index.ts')).toMatch(/listSoundDevices: async \(\) => \{ const p = findFfmpeg\(settings\.get\('stream'\)\.ffmpegPath\); return p && process\.platform === 'win32' \? listAudioDevices\(p\) : \[\] \}/)
++    expect(src('src/main/index.ts')).toMatch(/listSoundDevices: async \(\) => \{ const p = findFfmpeg\(settings\.get\('stream'\)\.ffmpegPath\); return p \? listAudioInputs\(p\) : \[\] \}/) // Round 163: Linux (PulseAudio) lists its inputs too
+     // the stream engine is not touched: the existing settings hook applies the mix
+-    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); network.pushOutput() }")
++    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() }")
+   })
+   it('the device list is a desk route for a signed-in desk with the stream permission', () => {
+     const ws = src('src/main/webServer.ts')
+diff --git a/tests/round163.test.ts b/tests/round163.test.ts
+new file mode 100644
+index 0000000..0107381
+--- /dev/null
++++ b/tests/round163.test.ts
+@@ -0,0 +1,267 @@
++// Round 163: the screen-name popup with the LeurCast logo, and the microphone / sound input picker with a live switch.
++import { describe, expect, it } from 'vitest'
++import { EventEmitter } from 'node:events'
++import { readFileSync } from 'node:fs'
++import { StreamController, type ChildLike, type StreamDeps } from '../src/main/streamController'
++import { DEFAULT_STREAM, audioInputArgs, listPulseSourcesArgs, parsePulseSources, type StreamStatus } from '../src/shared/stream'
++import { IDENTIFY_FADE_MS, IDENTIFY_MS } from '../src/shared/screenNames'
++import { deviceLockOf } from '../src/shared/deskSound'
++import { inputLabel, micView, sameInputs } from '../src/shared/micInput'
++import { SCREEN_PARTS } from '../src/shared/uiPrefs'
++
++const src = (p: string): string => readFileSync(p, 'utf8')
++
++describe('screen name popup', () => {
++  it('shows for 2.5 seconds and fades out by itself', () => {
++    expect(IDENTIFY_MS).toBeGreaterThanOrEqual(2000)
++    expect(IDENTIFY_MS).toBeLessThanOrEqual(3000)
++    expect(IDENTIFY_FADE_MS).toBeLessThan(IDENTIFY_MS)
++    const css = src('src/renderer/src/index.css')
++    expect(css).toMatch(/@keyframes cd-identify-out/)
++    expect(css).toMatch(/\.cd-identify-out \{ animation: cd-identify-out \.4s/)
++  })
++  it('uses the official horizontal logo on a dark card, on every screen', () => {
++    const c = src('src/renderer/src/components/ScreenIdentify.tsx')
++    expect(c).toContain("import logo from '../assets/brand/logo-mark-horizontal-on-dark.svg'")
++    expect(c).toContain('data-screen-logo')
++    expect(c).toMatch(/bg-\[#0b1220\]/) // dark backing: the on-dark logo stays readable over white slides too
++    expect(c).not.toMatch(/>\s*LeurCast\s*</) // no plain-text brand name any more
++    expect(src('src/renderer/src/audience/Audience.tsx')).toContain('<ScreenIdentify')
++    expect(src('src/renderer/src/stage/StageWindow.tsx')).toContain('<ScreenIdentify')
++  })
++})
++
++describe('sound inputs on each system', () => {
++  it('reads PulseAudio sources (Linux) with their names', () => {
++    const out = 'Auto-detected sources for pulse:\n* micA.monitor [Monitor of Pulpit_Mic] (none)\n  alsa_input.usb-Shure_MV7-00.mono-fallback [Shure MV7 Mono] (none)\n  micA.monitor [dup] (none)\n'
++    expect(parsePulseSources(out)).toEqual([
++      { id: 'micA.monitor', label: 'Monitor of Pulpit_Mic' },
++      { id: 'alsa_input.usb-Shure_MV7-00.mono-fallback', label: 'Shure MV7 Mono' }
++    ])
++    expect(parsePulseSources('')).toEqual([])
++    expect(parsePulseSources('Cannot list sources: Not implemented\n')).toEqual([])
++    expect(listPulseSourcesArgs()).toEqual(['-hide_banner', '-sources', 'pulse'])
++    expect(audioInputArgs('micA.monitor', 'linux')).toEqual(expect.arrayContaining(['pulse', 'micA.monitor']))
++  })
++  it('the main process lists inputs on Windows and Linux, and the picker asks through one memo', () => {
++    const loc = src('src/main/ffmpegLocator.ts')
++    expect(loc).toMatch(/export function listAudioInputs\(ffmpegPath: string\): Promise<AudioInput\[\]>/)
++    expect(src('src/main/index.ts')).toContain('return p ? listAudioInputs(p) : []')
++    const ipc = src('src/main/ipc.ts')
++    expect(ipc).toMatch(/'stream:audioInputs', async \(e, fresh: unknown\) => \{\s+operatorOnly\(e\)\s+return network\.soundInputs\(fresh === true\)/)
++  })
++})
++
++describe('what the picker says', () => {
++  const inputs = [{ id: 'audio=Mic (USB)', label: 'Mic (USB)' }, { id: 'micB', label: 'Choir mic' }]
++  it('shows the name, whether it is plugged in, and what uses it', () => {
++    expect(inputLabel('micB', inputs)).toBe('Choir mic')
++    expect(inputLabel('gone', inputs)).toBe('gone')
++    expect(inputLabel('', inputs)).toBe('')
++    const idle = micView({ device: 'micB', inputs, listed: true, streamState: 'idle', recordState: 'idle', recordOwnEncoder: false })
++    expect(idle).toMatchObject({ label: 'Choir mic', found: true, use: 'none', waitsForNext: false })
++    expect(micView({ device: 'gone', inputs, listed: true, streamState: 'idle', recordState: 'idle', recordOwnEncoder: false }).found).toBe(false)
++    expect(micView({ device: 'gone', inputs: [], listed: true, streamState: 'idle', recordState: 'idle', recordOwnEncoder: false }).found).toBeNull() // no list here
++    const live = micView({ device: 'micB', inputs, listed: true, streamState: 'live', recordState: 'recording', recordOwnEncoder: false })
++    expect(live.use).toBe('stream')
++    expect(live.note).toMatch(/used at once/)
++    const own = micView({ device: 'micB', inputs, listed: true, streamState: 'idle', recordState: 'recording', recordOwnEncoder: true })
++    expect(own).toMatchObject({ use: 'recording', waitsForNext: true })
++    expect(own.note).toMatch(/next recording/)
++  })
++  it('a refresh that finds the same inputs changes nothing', () => {
++    expect(sameInputs(inputs, inputs.map((x) => ({ ...x })))).toBe(true)
++    expect(sameInputs(inputs, inputs.slice(1))).toBe(false)
++  })
++  it('the desk follows the same rule', () => {
++    expect(deviceLockOf('live', 'recording')).toBeNull()
++    expect(deviceLockOf('live', 'recording', true)).toMatch(/own size and quality/)
++    expect(deviceLockOf('idle', 'idle', true)).toBeNull()
++  })
++  it('the Mic button sits beside Black screen and can be hidden like the others', () => {
++    expect(SCREEN_PARTS.find((p) => p.id === 'mic')?.group).toBe('Buttons beside Black screen')
++    const ft = src('src/renderer/src/operator/FloatingTools.tsx')
++    expect(ft).toContain("'camera', 'mic'] as const")
++    expect(ft).toContain("{shown === 'mic' && <div className=\"px-4 py-2\"><MicPicker /></div>}")
++    expect(src('src/renderer/src/operator/SettingsExtra.tsx')).toMatch(/<Card title="Microphone \/ sound input">[\s\S]{0,600}<MicPicker \/>/)
++    // the streaming page's sound box is no longer locked while live
++    expect(src('src/renderer/src/operator/StreamViews.tsx')).toMatch(/<fieldset className="flex flex-col gap-3 rounded-sm border border-line p-3" data-stream-sound>/)
++  })
++})
++
++class FakeChild extends EventEmitter {
++  killed: string[] = []
++  stderr = new EventEmitter()
++  stdout = new EventEmitter()
++  stdin = { write: () => true, end: () => {}, once: () => {}, on: () => {} }
++  kill(sig?: NodeJS.Signals) { this.killed.push(sig ?? 'SIGTERM'); return true }
++  say(text: string) { this.stderr.emit('data', Buffer.from(text)) }
++  data() { this.stdout.emit('data', Buffer.alloc(4096)) }
++}
++
++describe('stream controller: changing the sound input while live', () => {
++  function make(device = 'Pulpit') {
++    const children: FakeChild[] = []
++    const spawned: string[][] = []
++    const statuses: StreamStatus[] = []
++    const rejected: [string, string][] = []
++    const timers: { fn: () => void; ms: number; live: boolean }[] = []
++    let now = 5000
++    const cfg = { ...DEFAULT_STREAM, audioDevice: device }
++    const d: StreamDeps = {
++      settings: () => cfg, key: () => 'K', platform: 'win32', findFfmpeg: () => 'ffmpeg',
++      spawn: (_c, args) => { const c = new FakeChild(); children.push(c); spawned.push(args); return c as unknown as ChildLike },
++      startCapture: () => ({ stop: () => {} }),
++      emit: (s) => statuses.push(s), now: () => now,
++      schedule: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t as never },
++      cancel: (t) => { (t as unknown as { live: boolean }).live = false },
++      pacer: () => ({ push() {}, start() {}, stop() {}, pause() {}, running: true, sent: 0, skipped: 0 }) as never,
++      deviceRejected: (bad, back) => rejected.push([bad, back])
++    }
++    const c = new StreamController(d)
++    return {
++      c, children, spawned, statuses, rejected,
++      tick: (ms: number) => { now += ms },
++      fire: (ms: number) => timers.filter((t) => t.live && t.ms === ms).forEach((t) => { t.live = false; t.fn() })
++    }
++  }
++  const encoders = (h: ReturnType<typeof make>) => h.spawned.filter((a) => a.includes('pipe:1'))
++  const deviceOf = (args: string[]) => args.find((a) => a.startsWith('audio=')) ?? 'none'
++  const goLive = (h: ReturnType<typeof make>) => {
++    h.c.start()
++    h.children[0].say('frame=  60 fps= 30 q=28.0 size=512kB time=00:00:02.00 bitrate=4400.0kbits/s dup=0 drop=0 speed=1x\r')
++    h.children[1].say('size=     512kB time=00:00:02.00 bitrate=2000.0kbits/s speed=1x\r')
++    expect(h.c.get().state).toBe('live')
++  }
++
++  it('restarts only the encoder, once, with the new input; the connection stays', () => {
++    const h = make()
++    goLive(h)
++    expect(deviceOf(encoders(h)[0])).toBe('audio=Pulpit')
++    h.c.deviceChanged('Choir')
++    h.c.deviceChanged('Choir') // the same choice again does nothing more
++    h.fire(400)
++    expect(h.children[0].killed).toEqual(['SIGKILL'])
++    expect(h.children[1].killed).toEqual([]) // viewers stay connected
++    h.tick(1000)
++    h.children[0].emit('exit', null)
++    expect(encoders(h).length).toBe(2)
++    expect(deviceOf(encoders(h)[1])).toBe('audio=Choir')
++    expect(encoders(h)[1]).toContain('-output_ts_offset') // the same timeline: the recording tap keeps writing one file
++    expect(h.c.get().state).toBe('live')
++    expect(h.rejected).toEqual([])
++  })
++  it('an input that cannot be opened puts the previous one back instead of ending the stream', () => {
++    const h = make()
++    goLive(h)
++    h.c.deviceChanged('Unplugged mic')
++    h.fire(400)
++    h.tick(1000)
++    h.children[0].emit('exit', null)
++    const bad = h.children.at(-1)!
++    expect(deviceOf(encoders(h).at(-1)!)).toBe('audio=Unplugged mic')
++    bad.say('[dshow @ 0x1] Could not find audio only device with name [Unplugged mic] among source devices of type audio.\naudio=Unplugged mic: I/O error\n')
++    bad.emit('exit', 1)
++    expect(deviceOf(encoders(h).at(-1)!)).toBe('audio=Pulpit')
++    expect(h.rejected).toEqual([['Unplugged mic', 'Pulpit']])
++    expect(h.c.get().state).not.toBe('error')
++    expect(h.c.get().warning).toMatch(/could not be opened, so the stream went back to “Pulpit”. The stream did not stop/)
++  })
++  it('choosing no input while live sends silence; nothing happens while off air', () => {
++    const h = make()
++    h.c.deviceChanged('Choir') // not live: the next start reads the settings
++    expect(h.spawned.length).toBe(0)
++    goLive(h)
++    h.c.deviceChanged('')
++    h.fire(400)
++    h.children[0].emit('exit', null)
++    expect(deviceOf(encoders(h).at(-1)!)).toBe('none')
++    expect(encoders(h).at(-1)!.join(' ')).toContain('anullsrc')
++  })
++})
++
++describe('built-in motion loops as seamless videos', () => {
++  it('finds the period of each built-in loop, and leaves out the long ones and CSS animation', async () => {
++    const { readdirSync } = await import('node:fs')
++    const { svgLoopPeriod } = await import('../src/shared/loopVideo')
++    const got: Record<string, number | null> = {}
++    for (const f of readdirSync('resources/motion').filter((x) => x.endsWith('.svg'))) got[f.replace(/\.svg$/, '')] = svgLoopPeriod(src(`resources/motion/${f}`))
++    const made = Object.entries(got).filter(([, p]) => p !== null)
++    expect(made.length).toBe(16)
++    for (const [, p] of made) expect(p).toBe(20)
++    for (const id of ['svg-dark-galaxy-vortex', 'svg-dark-light-pillars', 'svg-dark-light-tunnel', 'svg-dark-neural-network', 'svg-event-motion', 'svg-worship-sunrise']) expect(got[id]).toBeNull()
++    expect(svgLoopPeriod('<svg><animate dur="13.333333333333334s" repeatCount="indefinite"/><animate dur="6.666666666666667s" repeatCount="indefinite"/><animate dur="4s" repeatCount="indefinite"/></svg>')).toBe(40)
++    expect(svgLoopPeriod('<svg><animate dur="1.25s" repeatCount="indefinite"/><animate dur="20s" begin="-3.5s" repeatCount="indefinite"/></svg>')).toBe(20)
++    expect(svgLoopPeriod('<svg><animate dur="2s" repeatCount="3"/></svg>')).toBeNull()
++    expect(svgLoopPeriod('<svg><animate dur="2s" begin="a.end" repeatCount="indefinite"/></svg>')).toBeNull()
++    expect(svgLoopPeriod('<svg><animate dur="0.05s" repeatCount="indefinite"/></svg>')).toBeNull() // 1.5 frames: no whole number
++  })
++  it('frame times stop just before the period; file names and usability', async () => {
++    const m = await import('../src/shared/loopVideo')
++    const t = m.loopFrameTimes(20)
++    expect(t.length).toBe(600)
++    expect(t[0]).toBe(0)
++    expect(t[599]).toBeCloseTo(20 - 1 / 30, 9)
++    expect(m.loopVideoFile('svg-light-ribbon', 'abcdef0123456789')).toBe('svg-light-ribbon.abcdef012345.mp4')
++    expect(m.LOOP_VIDEO_FILE.test('svg-light-ribbon.abcdef012345.mp4')).toBe(true)
++    expect(m.LOOP_VIDEO_FILE.test('../x.abcdef012345.mp4')).toBe(false)
++    expect(m.loopVideoUsable({})).toBe(true)
++    expect(m.loopVideoUsable({ colors: { a: '#fff' } })).toBe(false)
++    expect(m.loopVideoUsable({ speed: 80 })).toBe(false)
++    expect(m.loopVideoUsable({ look: { filter: 'blur(2px)' } })).toBe(false)
++    expect(m.loopVideoUsable({ look: { filter: '', mirror: false, zoomSec: 0 } })).toBe(true)
++    const a = m.loopVideoEncodeArgs('/o.mp4')
++    expect(a.slice(a.indexOf('-g'), a.indexOf('-g') + 2)).toEqual(['-g', '30'])
++    expect(a.at(-1)).toBe('/o.mp4')
++  })
++})
++
++describe('the loop video maker', () => {
++  const svg = '<svg viewBox="0 0 1920 1080"><circle r="5"><animate attributeName="r" values="5;9;5" dur="2s" repeatCount="indefinite"/></circle></svg>'
++  const fakeFfmpeg = (written: { n: number }) => ((_c: string, args: string[]) => {
++    const out = args.at(-1)!
++    const ch = new EventEmitter() as EventEmitter & { stdin: EventEmitter & { write: (b: Buffer) => boolean; end: () => void }; stderr: EventEmitter; pid?: number; kill: () => boolean }
++    const stdin = new EventEmitter() as EventEmitter & { write: (b: Buffer) => boolean; end: () => void }
++    stdin.write = (b) => { written.n += b.length; return true }
++    stdin.end = () => { void import('node:fs').then((fs) => { fs.writeFileSync(out, 'mp4'); ch.emit('close', 0) }) }
++    ch.stdin = stdin; ch.stderr = new EventEmitter(); ch.kill = () => { setTimeout(() => ch.emit('close', null), 1); return true }
++    return ch
++  }) as never
++  it('draws one period, encodes it, and puts the file in place only when finished', async () => {
++    const { mkdtempSync, readdirSync } = await import('node:fs')
++    const { tmpdir } = await import('node:os')
++    const { LoopVideos } = await import('../src/main/loopVideos')
++    const { LOOP_VIDEO_W, LOOP_VIDEO_H } = await import('../src/shared/loopVideo')
++    const dir = mkdtempSync(`${tmpdir()}/lv-`)
++    const written = { n: 0 }
++    let times: number[] = []
++    const lv = new LoopVideos({ dir, ffmpeg: () => 'ffmpeg', busy: () => false, loops: async () => [{ id: 'svg-test', svg }], spawnFn: fakeFfmpeg(written),
++      draw: async (_s, t, write) => { times = t; for (const _ of t) if (!(await write(Buffer.alloc(LOOP_VIDEO_W * LOOP_VIDEO_H * 4)))) return false; return true } })
++    expect(await lv.make('ffmpeg', 'svg-test', svg)).toBe(true)
++    expect(times.length).toBe(60) // 2 s at 30 fps
++    expect(written.n).toBe(60 * LOOP_VIDEO_W * LOOP_VIDEO_H * 4)
++    expect(readdirSync(dir).filter((f) => f.endsWith('.mp4'))).toEqual([Object.values(lv.list())[0]])
++    expect(Object.keys(lv.list())).toEqual(['svg-test'])
++  })
++  it('stops at once when the live service needs the computer, and leaves nothing half made', async () => {
++    const { mkdtempSync, readdirSync } = await import('node:fs')
++    const { tmpdir } = await import('node:os')
++    const { LoopVideos } = await import('../src/main/loopVideos')
++    const { LOOP_VIDEO_W, LOOP_VIDEO_H } = await import('../src/shared/loopVideo')
++    const dir = mkdtempSync(`${tmpdir()}/lv-`)
++    let frames = 0
++    const lv = new LoopVideos({ dir, ffmpeg: () => 'ffmpeg', busy: () => frames >= 10, loops: async () => [], spawnFn: fakeFfmpeg({ n: 0 }),
++      draw: async (_s, t, write) => { for (const _ of t) { frames++; if (!(await write(Buffer.alloc(LOOP_VIDEO_W * LOOP_VIDEO_H * 4)))) return false } return true } })
++    expect(await lv.make('ffmpeg', 'svg-test', svg)).toBe(false)
++    expect(frames).toBe(10)
++    expect(readdirSync(dir)).toEqual([])
++    expect(lv.list()).toEqual({})
++  })
++  it('the screens use the video only for plain built-in loops, and the job waits while anything is live', () => {
++    const view = src('src/renderer/src/components/MotionDesignView.tsx')
++    expect(view).toContain("const ON_SCREEN = typeof location !== 'undefined' && /^#\\/(audience|stage|output2)\\b/.test(location.hash)")
++    expect(view).toContain('!still && ON_SCREEN && loopVideoUsable({ colors, speed, look }) ? loopVideoFiles[id] ?? null : null')
++    expect(src('src/main/index.ts')).toContain('return previewsBusy() || (!!lv.current && !lv.black)')
++    expect(src('src/main/mediaProtocol.ts')).toMatch(/url\.host === 'loop-video'[\s\S]{0,200}LOOP_VIDEO_FILE\.test\(file\)/)
++  })
++})
+-- 
+2.43.0
+

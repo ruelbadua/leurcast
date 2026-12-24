@@ -1,0 +1,1053 @@
+From 10647fcec8b3867abc27cc7a4376163011b2486f Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Thu, 24 Dec 2026 08:20:05 +0000
+Subject: [PATCH] Round 161: one full-size video decode, resting hidden slides,
+ speed check causes
+
+Measured first in the real app (docs/performance-round161.md):
+
+- Preview copies: the Live monitor, Preview monitor, slide cards and
+  stage display play a small 640-wide copy of each large video (made
+  once by ffmpeg at the lowest priority, only while nothing plays and no
+  stream or recording runs). The audience screens keep the original.
+  Full-screen video + stage display: 131% -> 81% of a core,
+  1278 -> 1080 MB.
+- A slide covered by a full-screen video or Black screen rests: SVG
+  loops stop drawing, CSS loops and background videos pause, and carry
+  on where they would be. SVG loop under black: 85% -> 36%.
+- Speed check: says whether the tested video is decoded by the graphics
+  card or the processor (real codec, bit depth, size, frame rate), and
+  whether a video played on the audience screen during the test.
+- Settings rows: a long list takes at most half the row.
+- A frame-mirror approach was tried, measured worse and removed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  23 +++
+ docs/missing-modules.md                       |   7 +
+ docs/performance-round161.md                  | 142 +++++++++++++++
+ src/main/index.ts                             |  21 ++-
+ src/main/ipc.ts                               |   4 +-
+ src/main/mediaProtocol.ts                     |   7 +-
+ src/main/videoPreview.ts                      | 166 ++++++++++++++++++
+ src/renderer/src/audience/Audience.tsx        |   5 +-
+ .../src/components/MotionDesignView.tsx       |   8 +-
+ src/renderer/src/components/OutputView.tsx    |  26 ++-
+ src/renderer/src/components/restContext.ts    |  12 ++
+ src/renderer/src/operator/Monitors.tsx        |   3 +-
+ src/renderer/src/operator/SettingsPages.tsx   |   6 +-
+ src/renderer/src/operator/SpeedCheck.tsx      |  27 ++-
+ src/renderer/src/operator/settingsUi.tsx      |   3 +-
+ src/renderer/src/stage/StageView.tsx          |   2 +-
+ src/shared/appInfo.ts                         |   9 +
+ src/shared/speedCheck.ts                      |  26 ++-
+ tests/round161.test.ts                        | 165 +++++++++++++++++
+ 19 files changed, 641 insertions(+), 21 deletions(-)
+ create mode 100644 docs/performance-round161.md
+ create mode 100644 src/main/videoPreview.ts
+ create mode 100644 src/renderer/src/components/restContext.ts
+ create mode 100644 tests/round161.test.ts
+
+diff --git a/README.md b/README.md
+index 0236deb..dbf35d5 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,29 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 161: Video plays decoded once at full size, hidden slides rest, the speed check names the cause
++
++Measured first, in the real app (full report with every number: `docs/performance-round161.md`).
++
++- **One full-size decode per video (root cause of the extra load).** With a video live, the Live monitor, the stage display and the second screen each decoded the full original file again. Each copy cost as much as the audience screen itself (~30% of a core and ~250 MB here).
++  - Now each large video gets one small preview copy (640 wide, same frame rate and timeline). ffmpeg makes it in the background at the lowest priority, and only while nothing plays and no stream or recording runs.
++  - The Live monitor, Preview monitor, slide cards and stage display play that copy. The audience screens always play the original.
++  - Full-screen video plus stage display: 131% → 81% of a core, 1278 → 1080 MB.
++- **A slide nobody sees rests.** Under a full-screen video or Black screen, an SVG motion loop kept drawing (~66–73% of a core).
++  - Now its loops, moving text and background video pause, and carry on where they would be when seen again (no restart).
++  - SVG loop under Black screen: 85% → 36%. Full-screen video over an SVG-loop slide: 137% → 94%.
++- **The speed check names the cause of dropped frames.** It now says:
++  - whether this computer decodes the tested video with the graphics card or the processor (for the file's real codec, bit depth, size and frame rate);
++  - whether a video was playing on the audience screen during the test.
++
++  Each comes with its own advice and one button.
++- **Settings › Performance:** the circled row is fixed. A long list takes at most half the row, so the label keeps its room. The options and explanation are shorter.
++- **Tried and rejected:** sending pictures of the audience screen's video to the other windows measured worse here (+520 MB, more processor time), so it was removed.
++- **Honest limits:**
++  - no Windows, graphics card, G-Presenter or EasyWorship here, so the comparison is LeurCast before and after, on the same machine and file;
++  - SVG loops are still drawn by the processor while seen;
++  - the streaming window still decodes the video once more (built-in streaming not changed).
++
+ ## Round 160: Previews that show the real slide, the desk keeps phone screens on
+ 
+ - **Moving backgrounds in previews (root cause).** Desk and phone remote previews loaded each built-in moving picture as its full animated SVG. Light Ribbon is 1.9 MB with 217 animations and two blur filters, so a phone often painted only its dark first frame: the black "Light Ribbon" card. A preview now shows the loop's still picture (480 × 270 JPEG, 8 to 19 KB), falling back to the SVG only if the still cannot load. The same applies wherever the loop is used: plain slides, song slides with a moving background, presentation slides and own designs that keep the original colours. Phones download about 100 times less per card, and neither phones nor the main computer play extra animations. The audience screen, stream and operator still show the moving loop.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 2d42599..7788712 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,6 +129,13 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 161**
++278. ~~Video decoded at full size once (preview copies for the Live monitor, previews and stage display).~~ **Open**: measured without a graphics card; check on the church PC.
++279. ~~A covered or black slide rests (SVG loops, CSS loops, background video).~~
++280. ~~Speed check names the cause of dropped frames (graphics card or processor decode, a video playing at the same time).~~
++281. Pre-rendered video versions of the built-in SVG loops (decoded by the graphics card). **Open**.
++282. Side-by-side comparison with G-Presenter / EasyWorship on the church PC, and a 2-hour soak test. **Open**: needs Windows and the real hardware.
++
+ **Round 160**
+ 273. ~~Built-in moving backgrounds as stills in desk and phone remote previews~~ (root cause of the black Light Ribbon card: a 1.9 MB animated SVG per card).
+ 274. ~~Web page pictures in previews~~ (kept by the main computer when the page is live, from the shared screen picture; Canva, Vimeo, any site). **Open**: Canva and Vimeo tested with the real pages blocked here; the kept picture was shown from the live screen.
+diff --git a/docs/performance-round161.md b/docs/performance-round161.md
+new file mode 100644
+index 0000000..119fe60
+--- /dev/null
++++ b/docs/performance-round161.md
+@@ -0,0 +1,142 @@
++# Round 161: video playback and whole-app performance report
++
++This report covers what was measured, what was found to cost the most, what was changed, before-and-after numbers, hardware guidance, and what is still limited. Every change in this round was made after a measurement showed the cost; one idea that measured worse (described under "Tried and rejected") was removed again.
++
++## How it was measured
++
++- The real LeurCast app (the built app, not `npm run dev`), started by a script with an empty profile, imported one test video and put real content live. The content was words on a colour, a layered motion loop, two SVG motion loops, a video background, a full-screen video, plus the stage display and the second screen.
++- Each case settles for 2.5 s and is then measured for 8 s:
++  - processor time per LeurCast process (`app.getAppMetrics`, 100% = one full core);
++  - memory per process;
++  - frames drawn on the audience screen (and the longest gap between two frames);
++  - dropped video frames on the audience screen (`getVideoPlaybackQuality`).
++- Test video: 1920 × 1080, 30 fps, H.264 High, 8 Mbit/s, AAC sound, 60 s (made with ffmpeg: moving test pattern plus noise, so it is hard to compress, like real footage).
++- Machine: 4-core Linux container, 16 GB, virtual 1920 × 1080 display, **no graphics card**. Chromium draws and decodes everything with the processor here (`video_decode: disabled_software`).
++
++**What this means for the numbers.**
++- On a PC with a working graphics card, decoding and drawing are much cheaper, so the absolute percentages here are higher than on the user's computer.
++- What carries over is the *comparison*:
++  - which window or process costs what;
++  - how much each copy of a video adds;
++  - what a hidden slide still spends.
++
++The same script can be run on any computer (see "Repeating the measurement").
++
++## What was found (the actual causes)
++
++| # | Cause | Evidence (measured) |
++|---|---|---|
++| 1 | **The same video was decoded once per window that shows it.** With a full-screen video live, the Live monitor, the stage display and the second screen each opened the full 1080p file again. | The operator window rose from 4% to **32%** of a core when the video went live (the Live monitor's copy). The stage display added **30%** and about 250 MB, the second screen another **30%**. Each copy cost as much as the audience screen itself (29%). |
++| 2 | **A slide nobody sees kept drawing.** An SVG motion loop under a full-screen video, or under Black screen, kept copying 30 pictures a second into its canvas. | SVG loop under Black screen: audience screen **73%** (same as visible). Full-screen video over an SVG-loop slide: audience screen **95%** (the video's 28% plus the hidden loop's ~66%). |
++| 3 | **SVG motion loops are the heaviest backgrounds to draw.** | Light Ribbon: audience screen 67–74%; Light Tunnel: 54–57%. Layered (CSS) loops cost 6% in the audience screen, plus 66–71% in the graphics process here (software compositing; a real graphics card does this compositing in hardware). |
++| 4 | **The speed check's video test shares the computer with whatever is live.** It plays the video in the operator window while the audience screen, stage display and Live monitor keep running, so a video already live (with its copies) is counted against it. It also could not say *why* frames dropped. | The user's result: 72.7% dropped at 1920 × 1080. Typical causes are a file the graphics card does not decode (HEVC/10-bit/4K/AV1, or an old driver), or a second decode at the same time. The check now names both. |
++| 5 | **Memory.** The app uses about 770 MB idle (operator, audience screen, graphics process, utility processes). Every window decoding a 1080p video added ~90–280 MB. | With video + stage + second screen live: 1557 MB before. The streaming capture window and web pages (Canva, YouTube) add their own (not changed in this round; built-in streaming is left as it is). |
++
++Not found to be a problem:
++- Phone and desk connections (measured in Rounds 155 and 157: under 1% of a core).
++- The operator's own drawing with nothing live (about 4%).
++- Layered loops in the operator previews (they are stills by default).
++
++## What was changed
++
++1. **Preview copies (cause 1).**
++   - **What the copy is:** each video wider than 960 pixels gets one small copy: 640 wide, H.264, the same frame rate and timeline, with its sound for the operator's headphones.
++   - **When and how it is made:** ffmpeg makes it once, in the background, at the lowest system priority and with at most two threads. It is made **only while nothing plays on the audience screen and no stream or recording runs**. A copy that is being made stops at once when a video goes live, and is made again later.
++   - **What plays it:** the Live monitor, the Preview monitor, slide cards, playlist previews and the stage display.
++   - **What the audience sees:** the audience screen and the second screen always play the original file. Until a copy exists, previews play the original as before.
++   - **Where it is kept:** copies live in `media/previews/`, are swept when their video is deleted or replaced, and are re-made when the original file changes (for example after "Make this video play smoothly").
++   - Code: `src/main/videoPreview.ts`, `media://preview/<id>` in `src/main/mediaProtocol.ts`.
++2. **Resting slides (cause 2).**
++   - While a full-screen video covers the slide, or the screen is black, the slide's moving parts rest:
++     - an SVG loop stops copying frames into its canvas;
++     - CSS loops and moving text pause;
++     - a background video pauses.
++   - The SVG picture's own animation clock keeps running, so when the slide is seen again the loop carries on where it would be: no restart, no jump, no flicker (verified: two audience screenshots 0.7 s apart after Black screen differ, so the loop moves at once).
++   - Code: `src/renderer/src/components/restContext.ts`, `OutputView.tsx`, `MotionDesignView.tsx`.
++3. **The speed check names the cause (cause 4).**
++   - **Who decodes the file:** the video result now says whether this computer decodes the tested video with the graphics card or the processor. It asks ffmpeg for the file's real codec, bit depth, size and frame rate, then asks Chromium (`mediaCapabilities.decodingInfo().powerEfficient`).
++   - **What else was playing:** it also notes when a video was playing on the audience screen during the test.
++   - **Advice:** each case gets its own advice, with one button ("Make this video play smoothly": a 1080p H.264 copy that almost every graphics card decodes).
++4. **Settings › Performance.** The row the user circled is fixed. A long list now takes at most half the row, so the label keeps its room (every settings row benefits). The video row's options and explanation are shorter and say what the preview copy is.
++
++### Tried and rejected (measured worse)
++
++**The idea:** a "frame mirror" in which the audience screen sends small JPEG pictures of its playing video to the Live monitor and stage display, so the file is decoded only once.
++
++**Why it was rejected:** reading frames back from a playing video forces Chromium onto a slower path for that video. Measured here:
++- **+520 MB once**, whatever method was used: canvas, `createImageBitmap` or `VideoFrame`;
++- **+12–19% of a core** for the pictures themselves;
++- in the app, video + stage came out at **144%** of a core with the mirror against **130%** before.
++
++It was removed; the preview copy replaced it.
++
++## Before and after (same machine, same file, same steps)
++
++Processor: 100% = one core (the machine has four). Memory: all LeurCast processes together.
++
++| Case | Before CPU | After CPU | Before memory | After memory | Audience frames/s | Dropped video frames |
++|---|---|---|---|---|---|---|
++| Words on a colour | 24.6% | 19.4% | 768 MB | 767 MB | 60 | – |
++| Words on a layered loop | 83.2% | 75.9% | 781 MB | 782 MB | 60 | – |
++| Words on SVG Light Ribbon | 97.5% | 94.4% | 818 MB | 819 MB | 60 | – |
++| Words on a video background | 60.4% | 59.2% | 880 MB | 876 MB | 60 | 0% |
++| **Full-screen video** | **92.4%** | **68.7%** | **1028 MB** | **928 MB** | 60 | 0% |
++| **Full-screen video + stage display** | **130.5%** | **80.5%** | **1278 MB** | **1080 MB** | 60 | 0% |
++| **Video + stage + second screen** | **163.7%** | **116.1%** | **1557 MB** | **1339 MB** | 60 | 0% |
++| **SVG loop under Black screen** | **84.8%** | **36.3%** | 809 MB | 822 MB | 60 | – |
++| **Full-screen video over an SVG-loop slide** | **136.8%** | **93.5%** | 981 MB | 993 MB | 60 | 0% |
++
++Rows that did not change by design (words, loops on screen) move by a few percent between runs; treat ±5% as noise.
++
++Per window, for the full-screen video:
++- **Live monitor:** before 32.1%, after 10.6%.
++- **Stage display:** before 30.3% and 221 MB, after 5.6% and ~125 MB.
++- **Audience screen:** unchanged at 28–32%; it still plays the original at 1920 × 1080.
++
++The cost of the copies themselves, measured in a bare browser (two extra copies in 480 × 270 boxes over a full-screen 1080p video):
++- **Main video only:** 31% of a core, 299 MB.
++- **+ 2 full 1080p copies:** 89%, 484 MB.
++- **+ 2 preview copies:** 46%, 325 MB.
++
++That is about a quarter of the processor time and a seventh of the memory per copy. No frames were dropped in any of these runs.
++
++Making a copy of the 60 s test video took 7–10 s here (it runs only when nothing plays). The copy was 1.9 MB against the original's 62 MB; with real footage expect roughly 5–10% of the original's size.
++
++## Hardware guidance
++
++These are guidance figures from how Chromium (which LeurCast is built on) decodes and draws, and from the measurements above; they were **not** measured on each kind of computer. The deciding part for video is the graphics card's **video decoder** (it decodes H.264 1080p at almost no processor cost). The System page (Settings › Application › System) and the speed check show what a given computer actually does.
++
++| Use | Minimum | Recommended |
++|---|---|---|
++| **Basic** (songs, Bible, slides, pictures) | 4-core processor from 2016 or later (Intel Core i3 6th gen, AMD Ryzen 3), 8 GB RAM, integrated graphics (Intel HD 520 / Vega 3), SSD, Windows 10/11 64-bit | 6 cores, 16 GB, SSD |
++| **Motion loops** (layered and SVG backgrounds) | 4 cores at 3 GHz+, integrated graphics with an up-to-date driver | 6–8 cores (SVG loops are drawn by the processor), Intel Iris Xe / AMD Radeon 680M or a dedicated card |
++| **Videos** (1080p, several in a service) | Graphics card that decodes H.264 1080p (every Intel since 4th gen, every AMD/NVIDIA since 2012), 8 GB | 16 GB; for 4K or HEVC/10-bit files a card with HEVC Main10 decode (Intel 7th gen+, NVIDIA GTX 10xx+, AMD RX 400+), or let LeurCast make them 1080p H.264 on import |
++| **Cameras and overlays** | 6 cores, 16 GB, USB 3 for each camera | 8 cores, 16 GB, dedicated graphics (NVIDIA GTX 1650 / RTX 3050 or AMD RX 6500 or better) |
++| **Presentation + stream + record** | 6 cores, 16 GB, a graphics card with a hardware encoder (Intel Quick Sync, NVIDIA NVENC, AMD AMF) | 8 cores, 32 GB, NVIDIA RTX 3050 or better (NVENC), SSD for recordings |
++| **Several displays + technician desk** | Graphics card with one output per screen, 16 GB, wired network for the desk PC | Dedicated card, 32 GB, wired gigabit network; the desk and phones cost the main PC under 1% |
++
++Further guidance:
++- **Disk:** an SSD for the media library. A spinning hard disk is fine for single videos, but seeking and starting several at once is slower.
++- **Displays:** each 1920 × 1080 screen is the most practical size. A 4K audience screen draws four times the pixels: use 1920 × 1080 output unless the screen needs 4K.
++- **Files:** MP4 (H.264) at 1920 × 1080 or smaller plays best everywhere. Keep "Make heavy videos play smoothly when importing" on.
++
++The existing hardware check (Settings › Application › System, from Round 154) already reads the processor, memory, graphics cards and drivers, encoders and displays, and warns about bottlenecks. The speed check now adds a per-video answer: graphics card or processor.
++
++## Remaining limitations (honest)
++
++- **No comparison with G-Presenter or EasyWorship was possible here.** They run only on Windows, and this environment has no Windows and no graphics card. The before-and-after numbers above compare LeurCast with itself, on the same machine, file and steps. To compare on the church PC, use Windows Task Manager:
++  - the Processes tab for CPU and memory;
++  - the Performance › GPU tab, with its "Video Decode" and "3D" graphs;
++  - while each program plays the same file full screen for 2 minutes.
++
++  On LeurCast also run Settings › Performance › Speed check with nothing live.
++- **No graphics card here.** GPU and decode-engine use, and GPU memory, could not be measured. Every number is processor-drawn. On a real graphics card the remaining costs (compositing the layered loops, decoding the original) move to the card.
++- **The audience screen is still a Chromium page.** Native players such as G-Presenter hand decoded frames straight to the display. Chromium decodes in its graphics process and composites the page. That is cheap with a working graphics driver, but an outdated or missing driver puts all of it on the processor. The speed check now says when that happens.
++- **SVG motion loops are still drawn by the processor** while visible (54–74% of a core here). A next step is pre-rendered video versions of the built-in SVG loops: most repeat every 20 s, so a seamless 20 s H.264 loop would be decoded by the graphics card like a video background.
++- **Preview copies take disk space** (roughly 5–10% of each large video) and are made only when nothing plays. A video imported just before the service, and put live at once, plays its original in the previews until the next quiet moment.
++- **The streaming capture window decodes the video once more** while streaming. Built-in streaming was intentionally not changed in this round.
++- **Not tested here:** hours-long continuous playback, real cameras, a real stream to a server, A/V sync on real speakers. This round ran 8 s measurements per case and the 8 end-to-end tests. A long-run soak (2+ hours, memory sampled every minute) on the church PC is the right next test.
++
++## Repeating the measurement
++
++The script used here drives the built app (`_electron` from Playwright) with a fresh profile. It imports one video, goes through the cases above, and writes per-process CPU and memory, frames per second and dropped frames to a JSON file. On the church PC the in-app speed check (with nothing live) and Windows Task Manager give the same kind of numbers without a script.
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 0292dca..407fd8d 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -69,6 +69,7 @@ import { gainOf, mixOf } from '@shared/streamMix'
+ import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
+ import { findFfmpeg, listAudioDevices } from './ffmpegLocator'
+ import { PosterMaker, makePoster } from './videoPoster'
++import { PreviewCopies } from './videoPreview'
+ import * as mediaRepo from './mediaRepo'
+ import { assetPath } from './mediaFiles'
+ import { EMPTY_FEED } from '@shared/stage'
+@@ -132,7 +133,18 @@ app.whenReady().then(async () => {
+   }
+   const db = openDb(join(app.getPath('userData'), 'library.db'))
+   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
+-  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id))
++  handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id))
++  // Round 161: small preview copies of large videos for the Live monitor, Preview monitor, slide cards and stage display, so they
++  // stop decoding the full original again next to the audience screen (src/main/videoPreview.ts). Made only while nothing plays.
++  let previewsBusy = (): boolean => true // set once the media, stream and recording controllers exist
++  const previews = new PreviewCopies({
++    dir: join(dirs.root, 'previews'),
++    ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''),
++    asset: (id) => { const a = mediaRepo.getAsset(db, id); return a ? { id: a.id, type: a.type, fileName: a.fileName, width: a.width, deleted: a.deleted } : null },
++    sourcePath: (a) => assetPath(dirs, a.fileName),
++    busy: () => { try { return previewsBusy() } catch { return true } },
++    log: (l, m) => log(l, m)
++  })
+   // Round 71: a poster picture for a video that has none, made with ffmpeg when the phone first asks for it.
+   const posters = new PosterMaker(async (id) => {
+     const a = mediaRepo.getAsset(db, id)
+@@ -402,6 +414,12 @@ app.whenReady().then(async () => {
+     },
+     log: (level, message) => log(level, message)
+   })
++  previewsBusy = () => {
++    const m = media.get(), st = streamController.get().state, rec = recorder.get().state
++    return (!!m.asset && m.status !== 'ended' && m.status !== 'idle') || (st !== 'idle' && st !== 'error') || rec === 'recording' || rec === 'starting'
++  }
++  if (!smokeFile) { const t = setTimeout(() => { void previews.sweep() }, 60_000); t.unref?.() }
++  app.on('will-quit', () => previews.stop())
+   let resumeProgram = false
+   const startRecord = async (): Promise<void> => {
+     // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
+@@ -726,6 +744,7 @@ app.whenReady().then(async () => {
+   registerIpc(engine, settings, windows, db, {
+     autoBackup, cleanup,
+     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
++    previews: { want: (ids) => previews.want(...ids) },
+     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
+     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
+     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },
+diff --git a/src/main/ipc.ts b/src/main/ipc.ts
+index 25237c5..bd5ca54 100644
+--- a/src/main/ipc.ts
++++ b/src/main/ipc.ts
+@@ -105,6 +105,7 @@ export function registerIpc(
+     autoBackup?: AutoBackup; cleanup?: StorageCleanup
+     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
+     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
++    previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
+     dirs: MediaDirs; media: MediaController; overlay: OverlayController
+     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
+     pexels: { service: PexelsService; key: SecretStore }
+@@ -442,7 +443,7 @@ export function registerIpc(
+     return r.canceled || r.filePaths.length === 0 ? null : importMotionFiles(db, dirs, r.filePaths, MOTION_EXTENSIONS)
+   })
+   // Round 78: videos without a poster get one made with ffmpeg shortly after import.
+-  const withPosters = (r: MediaImportResult): MediaImportResult => { if (ctx.posters) postersAfterImport(r.added, ctx.posters); return r }
++  const withPosters = (r: MediaImportResult): MediaImportResult => { if (ctx.posters) postersAfterImport(r.added, ctx.posters); ctx.previews?.want(r.added.filter((a) => a.type === 'video').map((a) => a.id)); return r }
+   // MOV, MKV, AVI, WMA… are converted to MP4 / M4A on import with ffmpeg (the same one streaming uses), with progress for the operator.
+   const convertTmp = join(app.getPath('temp'), 'shepherd-convert')
+   const converter = (): Converter | undefined => {
+@@ -559,6 +560,7 @@ export function registerIpc(
+       const a = await replaceFile(db, dirs, mid, made ?? src)
+       mediaRepo.setSourcePath(db, mid, src)
+       if (ctx.posters && a.type === 'video') postersAfterImport([a], ctx.posters)
++      if (a.type === 'video') ctx.previews?.want([a.id])
+       return mediaRepo.getAsset(db, mid) ?? a
+     } finally { if (made) await fs.rm(made, { force: true }) }
+   }
+diff --git a/src/main/mediaProtocol.ts b/src/main/mediaProtocol.ts
+index a9c6e70..f11c0dd 100644
+--- a/src/main/mediaProtocol.ts
++++ b/src/main/mediaProtocol.ts
+@@ -25,7 +25,7 @@ const notFound = () => new Response('Not found', { status: 404 })
+  * Serves media://asset/<id> and media://thumb/<id> from the managed media folder only (lookups go through the database,
+  * so no path from the page is ever used). Supports Range requests so videos can seek.
+  */
+-export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>): void {
++export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: () => string[] = () => [], poster?: (id: number) => Promise<string | null>, preview?: (id: number) => Promise<string | null>): void {
+   protocol.handle('media', async (request) => {
+     try {
+       const url = new URL(request.url)
+@@ -54,11 +54,14 @@ export function handleMediaProtocol(db: SqlDb, dirs: MediaDirs, localFolders: ()
+       }
+       const id = Number(url.pathname.replace(/^\//, ''))
+       if (!Number.isInteger(id) || id < 1) return new Response('Bad request', { status: 400 })
+-      if (url.host === 'asset') {
++      if (url.host === 'asset' || url.host === 'preview') {
+         const a = getAsset(db, id)
+         if (!a) return notFound()
+         path = assetPath(dirs, a.fileName)
+         mime = a.mime || 'application/octet-stream'
++        // Round 161: media://preview/<id> is the video's small preview copy when it has one (videoPreview.ts), else the original.
++        const copy = url.host === 'preview' && a.type === 'video' && preview ? await preview(id).catch(() => null) : null
++        if (copy) { path = copy; mime = 'video/mp4' }
+       } else if (url.host === 'thumb') {
+         const rel = thumbnailPath(db, id)
+         path = rel ? join(dirs.thumbs, basename(rel)) : ''
+diff --git a/src/main/videoPreview.ts b/src/main/videoPreview.ts
+new file mode 100644
+index 0000000..1d080eb
+--- /dev/null
++++ b/src/main/videoPreview.ts
+@@ -0,0 +1,166 @@
++/**
++ * Round 161: preview copies. The audience screens always play the original video file. The Live monitor, the Preview monitor,
++ * slide cards and the stage display show the same video in small boxes; until now each of them opened and decoded the full
++ * original (a 1080p or 4K file) again. Measured here (docs/performance-round161.md): every extra 1080p copy cost about as much
++ * processor time as the audience screen itself (~30% of a core, ~90–250 MB), while a 640-wide copy of the same video costs about a
++ * quarter of that. So each large video gets one small copy (640 wide, same frame rate and timeline, with its sound for the
++ * operator's headphones), made once with ffmpeg in the background at low priority, and the preview boxes play that instead.
++ *
++ * Nothing changes for the audience: they see the original. Until a copy exists, previews play the original as before.
++ * Copies are made only while nothing is playing on the audience screen and no stream or recording runs, so making them never
++ * competes with a live service; one that is interrupted is made again later.
++ */
++import { createHash } from 'node:crypto'
++import { promises as fs } from 'node:fs'
++import { join } from 'node:path'
++import { spawn, type ChildProcess } from 'node:child_process'
++import { constants as osConstants, setPriority } from 'node:os'
++
++export const PREVIEW_WIDTH = 640
++/** A video narrower than this already plays easily in a small box: its original is used, no copy is made. */
++export const PREVIEW_MIN_SOURCE_WIDTH = 960
++
++export const previewArgs = (input: string, output: string): string[] => [
++  '-hide_banner', '-loglevel', 'error', '-nostdin', '-y', '-i', input,
++  '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn',
++  // Same frame rate and timeline as the original (no fps filter, timestamps kept), so a copy follows the audience screen exactly.
++  '-vf', `scale='min(${PREVIEW_WIDTH},iw)':-2,format=yuv420p`,
++  '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-maxrate', '1500k', '-bufsize', '3000k', '-g', '60',
++  '-threads', '2', // at most two cores, so the computer stays free for everything else
++  '-c:a', 'aac', '-b:a', '96k', '-ac', '2',
++  '-movflags', '+faststart', output
++]
++
++/** The copy's file name: the video's id and a short fingerprint of its file, so a replaced or relinked file gets a new copy. */
++export const previewName = (id: number, fileName: string): string => `${id}-${createHash('sha1').update(fileName).digest('hex').slice(0, 10)}.mp4`
++
++export interface PreviewAsset { id: number; type: string; fileName: string; width: number | null; deleted?: boolean }
++/** Whether this asset gets a preview copy: a video known to be wider than PREVIEW_MIN_SOURCE_WIDTH (or not measured yet). */
++export const wantsPreview = (a: PreviewAsset): boolean => a.type === 'video' && !a.deleted && (a.width === null || a.width > PREVIEW_MIN_SOURCE_WIDTH)
++
++export interface PreviewDeps {
++  dir: string // where copies live (media/previews; not scanned by the storage cleanup, which removes unknown thumbnails)
++  ffmpeg: () => string | null
++  asset: (id: number) => PreviewAsset | null
++  sourcePath: (a: PreviewAsset) => string
++  /** True while making a copy would compete with the live service (a video playing on the audience screen, a stream, a recording). */
++  busy: () => boolean
++  log?: (level: 'info' | 'warn', msg: string) => void
++  spawnFn?: typeof spawn
++  now?: () => number
++}
++
++export class PreviewCopies {
++  private queue: number[] = []
++  private job: { id: number; proc: ChildProcess; tmp: string } | null = null
++  private failed = new Map<number, number>()
++  private timer: ReturnType<typeof setInterval> | null = null
++  private ready = new Map<number, string>() // id → path of a copy known to be current
++  constructor(private d: PreviewDeps) {}
++
++  /** The copy to play for this video, if one is ready; otherwise null (play the original) and the video is queued. */
++  async pathFor(id: number): Promise<string | null> {
++    const a = this.d.asset(id)
++    if (!a || !wantsPreview(a)) return null
++    const p = join(this.d.dir, previewName(a.id, a.fileName))
++    const known = this.ready.get(id)
++    if (known === p) return p
++    const [copy, src] = await Promise.all([fs.stat(p).catch(() => null), fs.stat(this.d.sourcePath(a)).catch(() => null)])
++    if (copy && copy.size > 0 && (!src || copy.mtimeMs >= src.mtimeMs)) { this.ready.set(id, p); return p }
++    this.want(id)
++    return null
++  }
++
++  /** Queue videos for a copy (after an import, or when first shown). */
++  want(...ids: number[]): void {
++    for (const id of ids) if (!this.queue.includes(id) && this.job?.id !== id) this.queue.push(id)
++    if (this.queue.length > 500) this.queue.splice(0, this.queue.length - 500)
++    this.start()
++  }
++
++  /** Checks the queue every few seconds; stops a running copy at once when the live service gets busy. */
++  start(): void {
++    if (this.timer) return
++    this.timer = setInterval(() => this.tick(), 3000)
++    this.timer.unref?.()
++    this.tick()
++  }
++
++  stop(): void {
++    if (this.timer) clearInterval(this.timer)
++    this.timer = null
++    this.cancel()
++  }
++
++  /** What is happening, for the log and tests. */
++  status(): { queued: number; making: number | null } { return { queued: this.queue.length, making: this.job?.id ?? null } }
++
++  /** Removes copies of videos that are gone or whose file changed. */
++  async sweep(): Promise<number> {
++    const names = await fs.readdir(this.d.dir).catch(() => [] as string[])
++    let removed = 0
++    for (const n of names) {
++      const m = /^(\d+)-[0-9a-f]{10}\.mp4$/.exec(n)
++      const a = m ? this.d.asset(Number(m[1])) : null
++      if (m && a && wantsPreview(a) && previewName(a.id, a.fileName) === n) continue
++      if (!m && !/^\.\d+\.partial\.mp4$/.test(n)) continue // not ours
++      if (this.job && n === this.job.tmp.split(/[\\/]/).pop()) continue
++      await fs.rm(join(this.d.dir, n), { force: true }).catch(() => undefined)
++      removed++
++    }
++    return removed
++  }
++
++  private cancel(): void {
++    const j = this.job
++    if (!j) return
++    this.job = null
++    try { j.proc.kill() } catch { /* already gone */ }
++    void fs.rm(j.tmp, { force: true }).catch(() => undefined)
++    if (!this.queue.includes(j.id)) this.queue.unshift(j.id) // made again later
++  }
++
++  private tick(): void {
++    const busy = this.d.busy()
++    if (busy) { if (this.job) { this.d.log?.('info', 'Preview copy paused: the audience screen, a stream or a recording needs the computer'); this.cancel() } return }
++    if (this.job || this.queue.length === 0) { if (!this.job && this.queue.length === 0 && this.timer) { clearInterval(this.timer); this.timer = null } return }
++    const ff = this.d.ffmpeg()
++    if (!ff) { this.queue = []; return }
++    const now = (this.d.now ?? Date.now)()
++    const id = this.queue.shift()!
++    const f = this.failed.get(id)
++    if (f !== undefined && now - f < 60 * 60 * 1000) return
++    const a = this.d.asset(id)
++    if (!a || !wantsPreview(a)) return
++    void this.make(ff, a)
++  }
++
++  private async make(ff: string, a: PreviewAsset): Promise<void> {
++    const out = join(this.d.dir, previewName(a.id, a.fileName))
++    if ((await fs.stat(out).catch(() => null))?.size) { this.ready.delete(a.id); return } // made already (pathFor checks it is current)
++    await fs.mkdir(this.d.dir, { recursive: true })
++    const tmp = join(this.d.dir, `.${a.id}.partial.mp4`)
++    const proc = (this.d.spawnFn ?? spawn)(ff, previewArgs(this.d.sourcePath(a), tmp), { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
++    // The lowest priority the system offers: the copy uses only time nothing else wants.
++    try { if (proc.pid) setPriority(proc.pid, osConstants.priority.PRIORITY_LOW) } catch { /* not allowed here: two threads keep it small anyway */ }
++    const job = { id: a.id, proc, tmp }
++    this.job = job
++    let err = ''
++    proc.stderr?.on('data', (b: Buffer) => { if (err.length < 2000) err += b.toString() })
++    const t0 = (this.d.now ?? Date.now)()
++    const code = await new Promise<number | null>((res) => { proc.on('error', () => res(-1)); proc.on('close', (c) => res(c)) })
++    if (this.job !== job) return // cancelled (busy): queued again
++    this.job = null
++    const st = await fs.stat(tmp).catch(() => null)
++    if (code === 0 && st && st.size > 0) {
++      await fs.rename(tmp, out)
++      this.ready.set(a.id, out)
++      this.d.log?.('info', `Preview copy made for video ${a.id} in ${Math.round(((this.d.now ?? Date.now)() - t0) / 1000)} s (${Math.round(st.size / 1024)} KB)`)
++    } else {
++      await fs.rm(tmp, { force: true }).catch(() => undefined)
++      this.failed.set(a.id, (this.d.now ?? Date.now)())
++      this.d.log?.('warn', `Could not make a preview copy of video ${a.id}; its previews play the original. ${err.trim().split('\n').pop() ?? ''}`)
++    }
++    this.tick()
++  }
++}
+diff --git a/src/renderer/src/audience/Audience.tsx b/src/renderer/src/audience/Audience.tsx
+index 335170c..274e473 100644
+--- a/src/renderer/src/audience/Audience.tsx
++++ b/src/renderer/src/audience/Audience.tsx
+@@ -27,7 +27,8 @@ import { ScreenIdentify } from '../components/ScreenIdentify'
+ /** Round 81: seconds a playing file may take to open on the main screen before it counts as one the screen cannot play. */
+ export const WATCH_OPEN_SECONDS = 15
+ 
+-export function Foreground({ state, black, follower = false, sink = '', fit = 'contain' }: { state: MediaState; black: boolean; follower?: boolean; sink?: string; fit?: 'contain' | 'cover' }) {
++/** Round 161: `preview` (the stage display) plays the video's small preview copy; the audience screens always play the original. */
++export function Foreground({ state, black, follower = false, sink = '', fit = 'contain', preview = false }: { state: MediaState; black: boolean; follower?: boolean; sink?: string; fit?: 'contain' | 'cover'; preview?: boolean }) {
+   const ref = useRef<HTMLVideoElement>(null)
+   // The room's videos and sounds go to the chosen output (a new element for each file, so it is set again for each).
+   useAudioOutput(ref, follower ? '' : sink, undefined, [state.asset?.id])
+@@ -147,7 +148,7 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
+   const mine = (e: SyntheticEvent<HTMLMediaElement>): boolean => e.currentTarget === ref.current
+   const shared = {
+     ref,
+-    src: mediaUrl('asset', asset.id),
++    src: mediaUrl(preview && follower ? 'preview' : 'asset', asset.id),
+     preload: 'auto' as const,
+     onLoadedMetadata: (e: SyntheticEvent<HTMLMediaElement>) => {
+       if (!mine(e)) return
+diff --git a/src/renderer/src/components/MotionDesignView.tsx b/src/renderer/src/components/MotionDesignView.tsx
+index 15f0006..077fd5e 100644
+--- a/src/renderer/src/components/MotionDesignView.tsx
++++ b/src/renderer/src/components/MotionDesignView.tsx
+@@ -1,4 +1,5 @@
+-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
++import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
++import { RestContext } from './restContext'
+ import { create } from 'zustand'
+ import { isLayerLoopId, motionLayers, effectLayers } from '@shared/motionLoops'
+ import { designFilter, motionAssetId, retime, svgMotion, svgMotionThumbUrl, svgMotionUrl, swapColors, USER_ID, type MotionDesign } from '@shared/motionDesigns'
+@@ -69,6 +70,9 @@ function SvgCanvasLoop({ src, style, look }: { src: string; style: CSSProperties
+   const lookRef = useRef(look)
+   lookRef.current = look
+   const canvas = useRef<HTMLCanvasElement>(null)
++  // Round 161: while the slide rests (covered by a video, or black) no frame is copied; the picture's own clock keeps running.
++  const restRef = useRef(false)
++  restRef.current = useContext(RestContext)
+   const [failed, setFailed] = useState(false)
+   useEffect(() => {
+     const c = canvas.current
+@@ -91,7 +95,7 @@ function SvgCanvasLoop({ src, style, look }: { src: string; style: CSSProperties
+     const tick = (now: number): void => {
+       if (stop) return
+       raf = requestAnimationFrame(tick)
+-      if (now - last < 1000 / SVG_LOOP_FPS - 2 || document.hidden) return
++      if (now - last < 1000 / SVG_LOOP_FPS - 2 || document.hidden || restRef.current) return
+       last = now
+       try {
+         // Cover: fill the canvas, cutting off what does not fit (like object-fit: cover).
+diff --git a/src/renderer/src/components/OutputView.tsx b/src/renderer/src/components/OutputView.tsx
+index 350a44b..8acc842 100644
+--- a/src/renderer/src/components/OutputView.tsx
++++ b/src/renderer/src/components/OutputView.tsx
+@@ -5,6 +5,7 @@ import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
+ import { AnyMotionLoop } from './MotionDesignView'
+ import { fillBackground, fxCss, shapeCss, textFxCss } from '@shared/design'
+ import { LiveInput } from './LiveInput'
++import { RestContext, REST_CSS } from './restContext'
+ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+ import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLayout'
+ import { DEFAULT_FORMAT, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
+@@ -65,7 +66,8 @@ export function Stage({ w, h, children, className = '' }: { w: number; h: number
+   )
+ }
+ 
+-export const mediaUrl = (kind: 'asset' | 'thumb', id: number): string => mapMedia(`media://${kind}/${id}`)
++/** Round 161: 'preview' is a video's small preview copy (or the original until it exists): for boxes that show it small, never the audience. */
++export const mediaUrl = (kind: 'asset' | 'thumb' | 'preview', id: number): string => mapMedia(`media://${kind}/${id}`)
+ 
+ const cover = (m: BackgroundMedia): CSSProperties => ({ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: m.fit })
+ 
+@@ -106,13 +108,26 @@ export function Backdrop({ color, media, w, h, still = true, motion = false }: {
+   return (
+     <div data-transparent={color === 'transparent' || undefined} style={{ position: 'absolute', inset: 0, width: w, height: h, background: checker ? CHECKERBOARD : color, overflow: 'hidden' }}>
+       {media?.kind === 'motion' && media.motion ? <MotionLoopView id={media.motion} still={still && !motion} /> : media && (media.kind === 'video' && !still
+-        ? <video src={mediaUrl('asset', media.assetId)} autoPlay muted loop playsInline style={cover(media)} />
++        ? <BackdropVideo src={mediaUrl('asset', media.assetId)} style={cover(media)} />
+         : <img src={mediaUrl(media.kind === 'video' ? 'thumb' : 'asset', media.assetId)} alt="" draggable={false} style={cover(media)} />)}
+       {media && media.dim > 0 && <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${media.dim / 100})` }} />}
+     </div>
+   )
+ }
+ 
++/** A background video. Round 161: it pauses while the slide rests (covered by a full-screen video, or black) and carries on after. */
++function BackdropVideo({ src, style }: { src: string; style: CSSProperties }) {
++  const resting = useContext(RestContext)
++  const ref = useRef<HTMLVideoElement>(null)
++  useEffect(() => {
++    const el = ref.current
++    if (!el) return
++    if (resting) el.pause()
++    else void el.play().catch(() => undefined)
++  }, [resting])
++  return <video ref={ref} src={src} autoPlay={!resting} muted loop playsInline style={style} />
++}
++
+ /** Where the whole picture goes so that only the kept part fills the box. */
+ export function cropCss(c: { l: number; t: number; r: number; b: number }): CSSProperties {
+   const kw = Math.max(0.02, 1 - c.l - c.r), kh = Math.max(0.02, 1 - c.t - c.b)
+@@ -476,6 +491,8 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
+   covered?: boolean
+ }) {
+   const box = camera?.slides ?? { x: 0, y: 0, w: 100, h: 100 }
++  // Round 161: nobody sees the slide (a full-screen video over it, or black): its loops and background video rest.
++  const resting = covered || frame.black
+   const sw = (w * box.w) / 100 // the slides are drawn for their own box, so side by side has the words laid out for the narrower area
+   const sh = (h * box.h) / 100
+   const m = frame.media
+@@ -501,7 +518,8 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
+       {/* "Slides in a corner over the camera": the camera first, the small slides drawn over it. */}
+       {camera?.backdrop}
+       {camera?.slidesOnTop && camera.node}
+-      <div style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
++      <RestContext.Provider value={resting}>
++      <div data-resting={resting || undefined} style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
+         ...(camera?.slidesOnTop ? { borderRadius: Math.round(w * 0.008), boxShadow: '0 8px 30px rgba(0,0,0,.55)' } : {}),
+         ...(camera?.slidesRounded ? { borderRadius: Math.round(w * 0.012), boxShadow: `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` } : {}),
+         // Live zoom: only the slide is magnified. Messages, the logo and the camera stay where they are.
+@@ -512,6 +530,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
+           </div>
+         ))}
+         {moving && <style>{TEXT_MOTION_CSS}</style>}
++        {resting && <style>{REST_CSS}</style>}
+         {text.layers.map((l, i) => {
+           const play = playFor(l.value.motion, i)
+           return (
+@@ -522,6 +541,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
+           )
+         })}
+       </div>
++      </RestContext.Provider>
+       {!camera?.slidesOnTop && camera?.node}
+       {camera?.caption}
+       {foreground}
+diff --git a/src/renderer/src/components/restContext.ts b/src/renderer/src/components/restContext.ts
+new file mode 100644
+index 0000000..035ac38
+--- /dev/null
++++ b/src/renderer/src/components/restContext.ts
+@@ -0,0 +1,12 @@
++import { createContext } from 'react'
++
++/**
++ * Round 161: true while the slide is not seen: a full-screen video covers it, or the screen is black. Its moving parts then rest
++ * instead of drawing pictures nobody sees: an SVG motion loop stops copying frames into its canvas (its own animation clock keeps
++ * running, so it carries on exactly where it would be, with no restart), CSS loops and a background video pause. Measured in
++ * Round 161: an SVG loop under a full-screen video kept costing ~66% of a processor core on the audience screen.
++ */
++export const RestContext = createContext(false)
++
++/** CSS that pauses every animation inside the resting slide (layered motion loops, moving text), so it carries on when seen again. */
++export const REST_CSS = '[data-resting] *, [data-resting] *::before, [data-resting] *::after { animation-play-state: paused !important; }'
+diff --git a/src/renderer/src/operator/Monitors.tsx b/src/renderer/src/operator/Monitors.tsx
+index 3faf203..ff8c719 100644
+--- a/src/renderer/src/operator/Monitors.tsx
++++ b/src/renderer/src/operator/Monitors.tsx
+@@ -95,7 +95,8 @@ function PlayingPreview({ assetId, follow, fit = 'contain', className = '', soun
+     if (follow!.playing && follow!.status !== 'ended') void el.play().catch(() => undefined)
+     else el.pause()
+   }, [following, follow?.playing, follow?.positionMs, follow?.loop, follow?.status]) // eslint-disable-line react-hooks/exhaustive-deps
+-  return <video ref={ref} src={mediaUrl('asset', assetId)} poster={mediaUrl('thumb', assetId)} muted={!audible} playsInline autoPlay={!following} loop={!following} className={className}
++  // Round 161: the small preview copy (a quarter of the decoding work of a 1080p original), never the audience's own file.
++  return <video ref={ref} src={mediaUrl('preview', assetId)} poster={mediaUrl('thumb', assetId)} muted={!audible} playsInline autoPlay={!following} loop={!following} className={className}
+     style={{ width: '100%', height: '100%', objectFit: fit, background: '#000', display: 'block' }} />
+ }
+ 
+diff --git a/src/renderer/src/operator/SettingsPages.tsx b/src/renderer/src/operator/SettingsPages.tsx
+index 3f6eeec..1b305e5 100644
+--- a/src/renderer/src/operator/SettingsPages.tsx
++++ b/src/renderer/src/operator/SettingsPages.tsx
+@@ -95,10 +95,10 @@ export function PerformancePage() {
+         <Row label="Play videos and motion loops in previews" hint="The Preview and Live monitors, and the slide card being previewed or pointed at, move like the audience screen. Off (recommended, the Balanced and Light profiles): still pictures, so the computer spends its effort on the audience screen.">
+           <Toggle on={settings.livePreviews !== false} label="Play videos and motion loops in previews" onChange={(v) => void saveSetting('livePreviews', v)} />
+         </Row>
+-        <Row label="The playing video on the stage display and the Live monitor" hint="The audience screens always play it. Each extra copy costs the computer as much as the audience screen itself; a still picture with the time left costs nothing.">
+-          <select aria-label="The playing video on the stage display and the Live monitor" data-video-copies className="rounded-lg border border-line bg-base px-2 py-1 text-sm text-ink"
++        <Row label="The playing video on the stage display and the Live monitor" hint="The audience screens always play the original file. These smaller boxes play a small preview copy of it (made once, in the background, while nothing is playing), which costs about a quarter of the original's decoding work. Play it switches to a still picture by itself if the audience screen struggles; a still picture with the time left costs nothing.">
++          <select aria-label="The playing video on the stage display and the Live monitor" data-video-copies className="w-full max-w-full rounded-lg border border-line bg-base px-2 py-1 text-sm text-ink"
+             value={settings.videoCopies ?? 'auto'} onChange={(e) => void saveSetting('videoCopies', e.target.value as 'auto' | 'always' | 'still')}>
+-            <option value="auto">Play it; a still picture if the audience screen struggles (recommended)</option>
++            <option value="auto">Play it (recommended)</option>
+             <option value="still">Still picture with the time left</option>
+             <option value="always">Always play it</option>
+           </select>
+diff --git a/src/renderer/src/operator/SpeedCheck.tsx b/src/renderer/src/operator/SpeedCheck.tsx
+index 63d9dec..bcbce33 100644
+--- a/src/renderer/src/operator/SpeedCheck.tsx
++++ b/src/renderer/src/operator/SpeedCheck.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useRef, useState, type ReactNode } from 'react'
+ import { createPortal } from 'react-dom'
+ import { CheckCircle2, Gauge, Lightbulb, Play, TriangleAlert, X } from 'lucide-react'
+-import { MIN_FRAMES, SPEED_TESTS, measureFrames, overall, parseSpeedRun, result, skipped, speedAdvice, type SpeedAction, type SpeedResult, type SpeedRun, type SpeedTestId } from '@shared/speedCheck'
++import { MIN_FRAMES, SPEED_TESTS, decodeQueryType, measureFrames, overall, parseSpeedRun, result, skipped, speedAdvice, type SpeedAction, type SpeedResult, type SpeedRun, type SpeedTestId } from '@shared/speedCheck'
+ import { CountdownDesignView } from '../components/CountdownDesign'
+ import { mediaUrl, SlideFrame } from '../components/OutputView'
+ import { setLiveCountdownQuality } from '../components/liveCountdowns/engine'
+@@ -42,6 +42,22 @@ function TestScene({ id, w, h, videoId, secLeft }: { id: SpeedTestId; w: number;
+   return videoId ? <video src={mediaUrl('asset', videoId)} muted autoPlay loop playsInline data-speed-video style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000' }} /> : null
+ }
+ 
++/** Round 161: whether the graphics card decodes this library video, for its real codec, bit depth, size and frame rate. */
++async function videoDecoder(id: number): Promise<SpeedResult['decode']> {
++  const r = await window.api.media.videoInfo(id).catch(() => null)
++  if (!r) return undefined
++  const { codec, width, height, fps, tenBit } = r.info
++  const type = decodeQueryType(codec, tenBit)
++  let by: 'graphics' | 'processor' | 'unknown' = 'unknown'
++  if (type && navigator.mediaCapabilities?.decodingInfo) {
++    try {
++      const d = await navigator.mediaCapabilities.decodingInfo({ type: 'file', video: { contentType: type, width, height, bitrate: 8_000_000, framerate: fps ?? 30 } })
++      by = d.supported ? (d.powerEfficient ? 'graphics' : 'processor') : 'unknown'
++    } catch { /* unknown */ }
++  }
++  return { by, codec, width, height, fps, tenBit }
++}
++
+ /** Runs the five tests one after another over the whole window, then hands back the results. */
+ function Runner({ onDone, onCancel }: { onDone: (r: SpeedResult[]) => void; onCancel: () => void }) {
+   const w = useOperator((s) => s.settings.outputWidth), h = useOperator((s) => s.settings.outputHeight)
+@@ -65,6 +81,11 @@ function Runner({ onDone, onCancel }: { onDone: (r: SpeedResult[]) => void; onCa
+       for (let i = 0; i < SPEED_TESTS.length && !signal.stop; i++) {
+         const t = SPEED_TESTS[i]
+         if (t.id === 'video' && !video) { out.push(skipped('video', 'No video in the media library to play.')); continue }
++        // Round 161: who decodes this file here (its real codec and size from ffmpeg, then the browser engine's answer), and
++        // whether the audience screen plays a video meanwhile; both are told with the result, so a slow number has its cause.
++        const decode = t.id === 'video' && video ? await videoDecoder(video.id) : undefined
++        const pb = useMedia.getState().playback
++        const alsoPlaying = t.id === 'video' && pb?.asset?.kind === 'video' && pb.playing ? pb.asset.title : undefined
+         setLiveCountdownQuality(t.id === 'liveLight' ? 'light' : 'full')
+         setStep(i)
+         await wait(WARMUP_MS)
+@@ -86,7 +107,7 @@ function Runner({ onDone, onCancel }: { onDone: (r: SpeedResult[]) => void; onCa
+           const total = (q1?.totalVideoFrames ?? 0) - (q0?.totalVideoFrames ?? 0)
+           const dropped = (q1?.droppedVideoFrames ?? 0) - (q0?.droppedVideoFrames ?? 0)
+           if (total <= 0) out.push(skipped('video', `“${video!.name}” did not play here.`))
+-          else out.push(result('video', frames, { droppedPct: (100 * dropped) / total, note: `${video!.name}${video!.width ? ` (${video!.width} × ${video!.height})` : ''}`, assetId: video!.id }))
++          else out.push({ ...result('video', frames, { droppedPct: (100 * dropped) / total, note: `${video!.name}${video!.width ? ` (${video!.width} × ${video!.height})` : ''}`, assetId: video!.id }), ...(decode ? { decode } : {}), ...(alsoPlaying ? { alsoPlaying } : {}) })
+         } else out.push(result(t.id, frames))
+       }
+       setLiveCountdownQuality(quality as 'auto')
+@@ -161,7 +182,7 @@ export function SpeedCheckCard() {
+               const r = run.results.find((x) => x.id === t.id)
+               return (
+                 <tr key={t.id} className="border-t border-line" data-speed-row={t.id} data-status={r?.status ?? 'skipped'}>
+-                  <td className="py-1.5 pr-2 text-ink">{t.label}{r?.note && <span className="block text-[11px] text-muted">{r.note}</span>}</td>
++                  <td className="py-1.5 pr-2 text-ink">{t.label}{r?.note && <span className="block text-[11px] text-muted">{r.note}</span>}{r?.decode && <span className="block text-[11px] text-muted" data-speed-decode={r.decode.by}>{r.decode.codec.toUpperCase()}{r.decode.tenBit ? ' 10-bit' : ''}{r.decode.fps ? `, ${Math.round(r.decode.fps)} fps` : ''}: {r.decode.by === 'graphics' ? 'decoded by the graphics card' : r.decode.by === 'processor' ? 'decoded by the processor' : 'decoder not known'}</span>}</td>
+                   <td className="tabular-nums">{r?.fps != null ? `${r.fps} of ${t.target}` : '–'}{r?.droppedPct !== undefined ? ` · ${r.droppedPct}% dropped` : ''}</td>
+                   <td className="tabular-nums">{r?.worstMs ? `${r.worstMs} ms` : '–'}</td>
+                   <td className={`font-semibold ${TONE[r?.status ?? 'skipped']}`}>{WORD[r?.status ?? 'skipped']}</td>
+diff --git a/src/renderer/src/operator/settingsUi.tsx b/src/renderer/src/operator/settingsUi.tsx
+index c3de283..e424e92 100644
+--- a/src/renderer/src/operator/settingsUi.tsx
++++ b/src/renderer/src/operator/settingsUi.tsx
+@@ -24,7 +24,8 @@ export const Card = ({ children, title, anchor }: { children: ReactNode; title?:
+ export const Row = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => (
+   <div className="flex items-center justify-between gap-4">
+     <div className="min-w-0"><div className="text-sm font-medium text-ink">{label}</div>{hint && <div className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{hint}</div>}</div>
+-    <div className="shrink-0">{children}</div>
++    {/* Round 161: a wide control (a long list) takes at most half the row, so the label keeps room instead of one word a line. */}
++    <div className="min-w-0 max-w-[50%] shrink-0">{children}</div>
+   </div>
+ )
+ export const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => (
+diff --git a/src/renderer/src/stage/StageView.tsx b/src/renderer/src/stage/StageView.tsx
+index 3b538e4..8664015 100644
+--- a/src/renderer/src/stage/StageView.tsx
++++ b/src/renderer/src/stage/StageView.tsx
+@@ -62,7 +62,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
+   // Round 77: a still picture of the playing video instead of another copy, when chosen or when the audience screen struggles.
+   const stillVideo = videoCopyStill(settings.videoCopies, media && 'heavy' in media ? media : null)
+   const playingVideo = (h: number): ReactNode => media && 'playing' in media && media.asset
+-    ? (stillVideo ? <VideoStill assetId={media.asset.id} title={media.asset.title} positionMs={media.positionMs} durationMs={media.durationMs} scale={Math.max(0.6, h / 1080 * 1.6)} /> : <Foreground state={media} black={false} follower />)
++    ? (stillVideo ? <VideoStill assetId={media.asset.id} title={media.asset.title} positionMs={media.positionMs} durationMs={media.durationMs} scale={Math.max(0.6, h / 1080 * 1.6)} /> : <Foreground state={media} black={false} follower preview />)
+     : null
+   const render = (e: StageElement) => {
+     const size = base * (e.fontScale / 100)
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index c2d76ec..1f55e13 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Round 161: smoother video, lighter on the computer',
++    items: [
++      'A playing video is decoded at full size only for the audience screens. The Live monitor, previews and stage display play a small copy made in the background while nothing plays. With a video and the stage display live, LeurCast used about a third less processor time and 200 MB less memory in our test.',
++      'A slide hidden under a full-screen video or Black screen now rests: its moving background pauses and carries on where it was when it is seen again.',
++      'The speed check says whether a video is decoded by the graphics card or the processor, and whether another video was playing during the test, with advice for each.',
++      'Settings › Performance: the video row no longer squeezes its label.'
++    ]
++  },
+   {
+     title: 'Round 160: real slide previews, the desk keeps phone screens on',
+     items: [
+diff --git a/src/shared/speedCheck.ts b/src/shared/speedCheck.ts
+index de8d312..fac0107 100644
+--- a/src/shared/speedCheck.ts
++++ b/src/shared/speedCheck.ts
+@@ -25,6 +25,24 @@ export interface SpeedResult {
+   status: SpeedStatus
+   note?: string // why it was skipped, or what was played
+   assetId?: number // Round 84: video only: the library video that was played (so the advice can make it smooth)
++  /** Round 161, video only: who decoded this file, as the browser engine answers for its codec and size. */
++  decode?: { by: 'graphics' | 'processor' | 'unknown'; codec: string; width: number; height: number; fps: number | null; tenBit: boolean }
++  /** Round 161, video only: the audience screen was playing a video during the test (the check then competes with it). */
++  alsoPlaying?: string
++}
++
++/**
++ * Round 161: the MIME type the browser engine is asked about for a codec ffmpeg names (h264, hevc, vp9, av1). Profiles match what
++ * such files usually are; 10-bit asks for the 10-bit profile, which graphics cards decode less often.
++ */
++export function decodeQueryType(codec: string, tenBit: boolean): string | null {
++  switch (codec) {
++    case 'h264': return tenBit ? 'video/mp4; codecs="avc1.6E0028"' : 'video/mp4; codecs="avc1.640028"'
++    case 'hevc': case 'h265': return tenBit ? 'video/mp4; codecs="hvc1.2.4.L120.90"' : 'video/mp4; codecs="hvc1.1.6.L120.90"'
++    case 'vp9': return tenBit ? 'video/webm; codecs="vp09.02.40.10"' : 'video/webm; codecs="vp09.00.40.08"'
++    case 'av1': return tenBit ? 'video/mp4; codecs="av01.0.08M.10"' : 'video/mp4; codecs="av01.0.08M.08"'
++    default: return null
++  }
+ }
+ 
+ const round1 = (n: number): number => Math.round(n * 10) / 10
+@@ -103,7 +121,13 @@ export function speedAdvice(results: SpeedResult[], c: SpeedContext): SpeedAdvic
+   if (st('scene') === 'slow') out.push({ id: 'scene', level: 'tip', title: 'Animated countdown scenes are heavy here', detail: `The Christmas scene reached ${by('scene')?.fps ?? 0} frames a second. Prefer the Modern designs or the photo designs, and keep previews still while it runs.`, ...(c.livePreviews ? { action: { label: 'Use the Light profile', do: { kind: 'profile', profile: 'saver' } as SpeedAction } } : {}) })
+   const v = by('video')
+   const smooth = v?.assetId !== undefined ? { action: { label: 'Make this video play smoothly', do: { kind: 'smoothVideo', id: v.assetId } as SpeedAction } } : {}
+-  if (v && v.status === 'slow') out.push({ id: 'video', level: 'warn', title: 'Videos drop frames', detail: `${v.droppedPct ?? 0}% of the frames were skipped. Use MP4 (H.264) videos no bigger than the screen (1920 × 1080), which the graphics card plays easily. The button makes a 1080p H.264 copy of this video in its place (everything that uses it keeps working); then run the check again.`, ...smooth })
++  // Round 161: the two causes the result itself can name: the processor decoding the file, and a second video at the same time.
++  if (v?.decode?.by === 'processor' && v.status !== 'good') {
++    const d = v.decode, what = `${d.codec.toUpperCase()}${d.tenBit ? ' 10-bit' : ''} ${d.width} × ${d.height}${d.fps ? ` at ${Math.round(d.fps)} fps` : ''}`
++    out.push({ id: 'decode', level: 'warn', title: 'This video is decoded by the processor, not the graphics card', detail: `The file is ${what}; this computer’s graphics card (or its driver) does not decode that, so the processor has to, which is what makes it stutter. A 1080p H.264 copy is decoded by almost every graphics card${c.gpuAccelerated ? '' : ' (once the graphics card helps, see above)'}.`, ...smooth })
++  }
++  if (v?.alsoPlaying && v.status !== 'good') out.push({ id: 'busy', level: 'tip', title: 'A video was playing on the audience screen during the test', detail: `“${v.alsoPlaying}” was playing at the same time, so the test video shared the computer with it (and with its copies on the stage display and the Live monitor). Run the check again with nothing playing for a fair number.` })
++  if (v && v.status === 'slow') out.push({ id: 'video', level: 'warn', title: 'Videos drop frames', detail: `${v.droppedPct ?? 0}% of the frames were skipped. Use MP4 (H.264) videos no bigger than the screen (1920 × 1080), which the graphics card plays easily. The button makes a 1080p H.264 copy of this video in its place (everything that uses it keeps working); then run the check again.`, ...(v.decode?.by === 'processor' ? {} : smooth) })
+   else if (v && v.status === 'ok') out.push({ id: 'video', level: 'tip', title: 'Videos play, with a few dropped frames', detail: 'Fine for most videos. For the smoothest playback, use MP4 (H.264) at 1920 × 1080 or smaller.' })
+   // Round 84: the development version (npm run dev) checks every change as it runs and is much slower than the installed app.
+   if (c.devMode) out.unshift({ id: 'dev', level: 'warn', title: 'This is the development version (npm run dev)', detail: 'It runs slower than the installed LeurCast, so videos and animations stutter more here. Use the installed app (or npm run build and the built app) for services, and run the check there.' })
+diff --git a/tests/round161.test.ts b/tests/round161.test.ts
+new file mode 100644
+index 0000000..6538946
+--- /dev/null
++++ b/tests/round161.test.ts
+@@ -0,0 +1,165 @@
++import { describe, expect, it } from 'vitest'
++import { EventEmitter } from 'node:events'
++import { mkdtempSync, readFileSync, writeFileSync, existsSync, utimesSync, readdirSync, rmSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { PreviewCopies, previewArgs, previewName, wantsPreview, PREVIEW_WIDTH, type PreviewAsset } from '../src/main/videoPreview'
++import { decodeQueryType, speedAdvice, type SpeedContext, type SpeedResult } from '../src/shared/speedCheck'
++import { REST_CSS } from '../src/renderer/src/components/restContext'
++
++const src = (p: string): string => readFileSync(join(__dirname, '..', p), 'utf8')
++const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
++
++/** A stand-in for ffmpeg: writes the output file and closes with `code` (or waits until killed). */
++function fakeSpawn(opts: { code?: number; hold?: boolean; calls: string[][] }) {
++  return ((_cmd: string, args: string[]) => {
++    opts.calls.push(args)
++    const p = new EventEmitter() as EventEmitter & { stderr: EventEmitter; pid: number; kill: () => void }
++    p.stderr = new EventEmitter(); p.pid = 0
++    p.kill = () => { setTimeout(() => p.emit('close', null), 1) }
++    if (!opts.hold) setTimeout(() => { if ((opts.code ?? 0) === 0) writeFileSync(args[args.length - 1], 'mp4'); p.emit('close', opts.code ?? 0) }, 5)
++    return p
++  }) as never
++}
++
++function setup(o: { busy?: () => boolean; code?: number; hold?: boolean; width?: number | null } = {}) {
++  const root = mkdtempSync(join(tmpdir(), 'r161-'))
++  const srcFile = join(root, 'video.mp4'); writeFileSync(srcFile, 'original')
++  const asset: PreviewAsset = { id: 7, type: 'video', fileName: 'video.mp4', width: o.width === undefined ? 1920 : o.width }
++  const calls: string[][] = []
++  const pc = new PreviewCopies({ dir: join(root, 'previews'), ffmpeg: () => 'ffmpeg', asset: (id) => (id === 7 ? asset : null), sourcePath: () => srcFile, busy: o.busy ?? (() => false), spawnFn: fakeSpawn({ code: o.code, hold: o.hold, calls }) })
++  return { root, pc, calls, asset, srcFile }
++}
++
++describe('Round 161: preview copies for the Live monitor, previews and stage display', () => {
++  it('makes a 640-wide H.264 copy with the same frame rate and timeline, and its sound', () => {
++    const a = previewArgs('in.mp4', 'out.mp4')
++    expect(a.join(' ')).toContain(`scale='min(${PREVIEW_WIDTH},iw)':-2`)
++    expect(a).toContain('libx264')
++    expect(a.join(' ')).not.toMatch(/fps=|-r /) // no frame rate change: the copy follows the audience screen frame for frame
++    expect(a.join(' ')).toContain('-map 0:a:0?') // sound for the operator's headphones (Preview monitor)
++    expect(a).toContain('+faststart')
++    expect(a[a.indexOf('-threads') + 1]).toBe('2')
++    expect(a[a.length - 1]).toBe('out.mp4')
++  })
++
++  it('names copies by id and file, and only for videos wider than 960 (or not measured)', () => {
++    expect(previewName(3, 'a.mp4')).toMatch(/^3-[0-9a-f]{10}\.mp4$/)
++    expect(previewName(3, 'a.mp4')).not.toBe(previewName(3, 'b.mp4'))
++    expect(wantsPreview({ id: 1, type: 'video', fileName: 'x', width: 1920 })).toBe(true)
++    expect(wantsPreview({ id: 1, type: 'video', fileName: 'x', width: null })).toBe(true)
++    expect(wantsPreview({ id: 1, type: 'video', fileName: 'x', width: 854 })).toBe(false)
++    expect(wantsPreview({ id: 1, type: 'image', fileName: 'x', width: 4000 })).toBe(false)
++    expect(wantsPreview({ id: 1, type: 'video', fileName: 'x', width: 1920, deleted: true })).toBe(false)
++  })
++
++  it('serves the original until the copy is made, then the copy', async () => {
++    const { pc, calls, root } = setup()
++    expect(await pc.pathFor(7)).toBeNull()
++    for (let i = 0; i < 40 && !(await pc.pathFor(7)); i++) await wait(10)
++    const p = await pc.pathFor(7)
++    expect(p).toMatch(/previews[\\/]7-[0-9a-f]{10}\.mp4$/)
++    expect(calls).toHaveLength(1)
++    expect(readdirSync(join(root, 'previews')).filter((n) => n.startsWith('.'))).toEqual([]) // no half-written file left
++    pc.stop(); rmSync(root, { recursive: true, force: true })
++  })
++
++  it('never starts while the live service is busy, and stops a running copy when it gets busy', async () => {
++    let busy = true
++    const { pc, calls, root } = setup({ busy: () => busy, hold: true })
++    pc.want(7)
++    await wait(30)
++    expect(calls).toHaveLength(0) // a video plays, a stream or recording runs: nothing is made
++    busy = false
++    ;(pc as unknown as { tick(): void }).tick()
++    await wait(30)
++    expect(calls).toHaveLength(1)
++    expect(pc.status().making).toBe(7)
++    busy = true
++    ;(pc as unknown as { tick(): void }).tick()
++    await wait(30)
++    expect(pc.status()).toEqual({ queued: 1, making: null }) // stopped and queued again
++    pc.stop(); rmSync(root, { recursive: true, force: true })
++  })
++
++  it('makes a new copy when the original file changes, and sweeps copies nobody uses', async () => {
++    const { pc, root } = setup()
++    pc.want(7)
++    for (let i = 0; i < 40 && !(await pc.pathFor(7)); i++) await wait(10)
++    const p = (await pc.pathFor(7))!
++    const old = Date.now() / 1000 - 100
++    utimesSync(p, old, old) // the original is now newer than its copy (made smooth, or replaced)
++    ;(pc as unknown as { ready: Map<number, string> }).ready.clear()
++    expect(await pc.pathFor(7)).toBeNull()
++    writeFileSync(join(root, 'previews', '99-0123456789.mp4'), 'stale')
++    writeFileSync(join(root, 'previews', 'notes.txt'), 'not ours')
++    await pc.sweep()
++    expect(existsSync(join(root, 'previews', '99-0123456789.mp4'))).toBe(false)
++    expect(existsSync(join(root, 'previews', 'notes.txt'))).toBe(true)
++    pc.stop(); rmSync(root, { recursive: true, force: true })
++  })
++
++  it('a small video plays its original: no copy, no ffmpeg', async () => {
++    const { pc, calls, root } = setup({ width: 640 })
++    expect(await pc.pathFor(7)).toBeNull()
++    await wait(30)
++    expect(calls).toHaveLength(0)
++    pc.stop(); rmSync(root, { recursive: true, force: true })
++  })
++
++  it('previews and the stage display ask for media://preview, the audience screens keep the original', () => {
++    expect(src('src/renderer/src/operator/Monitors.tsx')).toContain("src={mediaUrl('preview', assetId)}")
++    const aud = src('src/renderer/src/audience/Audience.tsx')
++    expect(aud).toContain("mediaUrl(preview && follower ? 'preview' : 'asset', asset.id)")
++    expect(src('src/renderer/src/stage/StageView.tsx')).toContain('<Foreground state={media} black={false} follower preview />')
++    // The second screen is an audience screen: it is a follower without `preview`.
++    expect(aud).toMatch(/<AudienceForeground black=\{live\.black\} follower=\{second\}/)
++    expect(src('src/main/mediaProtocol.ts')).toMatch(/url\.host === 'preview' && a\.type === 'video' && preview/)
++    // Copies live outside thumbs/, which the storage cleanup empties of files the library does not know.
++    expect(src('src/main/index.ts')).toContain("dir: join(dirs.root, 'previews')")
++  })
++})
++
++describe('Round 161: a slide nobody sees rests', () => {
++  it('a covered or black slide pauses its loops and background video', () => {
++    const ov = src('src/renderer/src/components/OutputView.tsx')
++    expect(ov).toContain('const resting = covered || frame.black')
++    expect(ov).toContain('<RestContext.Provider value={resting}>')
++    expect(ov).toMatch(/if \(resting\) el\.pause\(\)/)
++    expect(REST_CSS).toContain('animation-play-state: paused')
++    expect(src('src/renderer/src/components/MotionDesignView.tsx')).toContain('document.hidden || restRef.current) return')
++  })
++})
++
++describe('Round 161: the speed check names the cause of dropped video frames', () => {
++  const ctx: SpeedContext = { liveCountdowns: 'auto', livePreviews: true, gpuEnabled: true, gpuAccelerated: true, outputWidth: 1920, outputHeight: 1080 }
++  const video = (extra: Partial<SpeedResult>): SpeedResult => ({ id: 'video', fps: 49.7, worstMs: 483, droppedPct: 72.7, status: 'slow', assetId: 4, ...extra })
++  it('asks the engine about the file’s own codec and bit depth', () => {
++    expect(decodeQueryType('h264', false)).toContain('avc1.64')
++    expect(decodeQueryType('hevc', true)).toContain('hvc1.2')
++    expect(decodeQueryType('av1', true)).toContain('.10')
++    expect(decodeQueryType('prores', false)).toBeNull()
++  })
++  it('says when the processor decodes the video, with one button to fix it', () => {
++    const a = speedAdvice([video({ decode: { by: 'processor', codec: 'hevc', width: 3840, height: 2160, fps: 59.94, tenBit: true } })], ctx)
++    const d = a.find((x) => x.id === 'decode')!
++    expect(d.title).toMatch(/decoded by the processor/)
++    expect(d.detail).toContain('HEVC 10-bit 3840 × 2160 at 60 fps')
++    expect(d.action?.do).toEqual({ kind: 'smoothVideo', id: 4 })
++    expect(a.find((x) => x.id === 'video')?.action).toBeUndefined() // one button, not two
++  })
++  it('says when the audience screen played a video during the test', () => {
++    const a = speedAdvice([video({ alsoPlaying: 'Phil Wickham - What An Awesome God' })], ctx)
++    expect(a.find((x) => x.id === 'busy')?.detail).toContain('Run the check again with nothing playing')
++  })
++  it('a smooth result needs neither note', () => {
++    const a = speedAdvice([video({ status: 'good', droppedPct: 0, decode: { by: 'graphics', codec: 'h264', width: 1920, height: 1080, fps: 30, tenBit: false }, alsoPlaying: 'x' })], ctx)
++    expect(a.some((x) => x.id === 'decode' || x.id === 'busy')).toBe(false)
++  })
++})
++
++describe('Round 161: settings row', () => {
++  it('a long list takes at most half the row, so its label keeps room', () => {
++    expect(src('src/renderer/src/operator/settingsUi.tsx')).toContain('min-w-0 max-w-[50%] shrink-0')
++  })
++})
+-- 
+2.43.0
+

@@ -44,10 +44,10 @@ describe('the encoder\'s sound', () => {
   it('mixes the audio device at its level with LeurCast\'s sound, and meters the result', () => {
     const p = audioPlan({ device: true, page: true, micGain: 0.5 })
     // Round 134: LeurCast's sound comes first in the mix (its timeline leads); the device's clock is evened out on its own branch.
-    expect(p.filter).toMatch(/^\[1:a\]volume=0\.5,aformat=channel_layouts=stereo,aresample=async=48:flags=res\[mic\];\[2:a\]\[mic\]amix=inputs=2/)
+    expect(p.filter).toMatch(/^\[1:a\]astats=[^;]*RMS_level,volume=0\.5,aformat=channel_layouts=stereo,aresample=async=48:flags=res\[mic\];\[2:a\]\[mic\]amix=inputs=2/)
     expect(p.filter).toContain('astats=metadata=1')
     expect(p.map).toBe('[aout]')
-    expect(audioPlan({ device: true, page: false, micGain: 0 }).filter).toMatch(/^\[1:a\]volume=0,/) // muted: silence, still metered
+    expect(audioPlan({ device: true, page: false, micGain: 0 }).filter).toMatch(/^\[1:a\]astats=[^;]*RMS_level,volume=0,/) // muted: silence, still metered
     expect(audioPlan({ device: false, page: true, micGain: 1 }).filter).toMatch(/^\[1:a\]alimiter=limit=0\.794:/) // Round 123: the page's sound alone is limited too
     expect(audioPlan({ device: false, page: false, micGain: 1, meter: false }).filter).toBe('[1:a]anull[aout]')
   })

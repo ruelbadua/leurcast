@@ -1,3 +1,4 @@
+import { MIC_METER } from './micWatch'
 import type { AudioBinState } from './audioBin'
 import type { MediaState } from './types'
 
@@ -118,6 +119,7 @@ export function audioPlan(o: { device: boolean; page: boolean; micGain: number; 
   // OBS's Sync Offset. Only the device's branch: LeurCast's video sound keeps its own timing.
   const wait = o.micDelayMs && o.micDelayMs > 0 ? `,adelay=${Math.round(o.micDelayMs)}:all=1` : ''
   const meter = o.meter === false ? '' : `,${METER_FILTER}`
+  const mic = o.meter === false ? '' : `${MIC_METER},` // Round 171: the device's own sound, whatever else plays (see micWatch.ts)
   // Round 101: a mix of the room sound (up to +12 dB in the mixer) and the video sound can go over full scale, which is heard as
   // harsh distortion. A fast look-ahead limiter catches only those peaks (just under full scale; auto level off, so nothing else is
   // made louder or quieter). It needs ffmpeg 4.4 or newer for "level", so it is left out for an ffmpeg older than 5.1.
@@ -127,9 +129,9 @@ export function audioPlan(o: { device: boolean; page: boolean; micGain: number; 
     // timeline (counted in samples, the same timeline as the pictures). Before, the device's timestamps ran the whole mix: a jump in
     // them as the device started (tested: 0.3 s) was filled with silence before everything, which put all of LeurCast's sound, the
     // video's included, that much behind its picture for the whole stream (the user's recordings: a steady 0.27 and 0.44 s).
-    return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}${wait}[mic];[2:a][mic]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}${meter}[aout]`, map: '[aout]' }
+    return { filter: `[1:a]${mic}volume=${o.micGain},aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}${wait}[mic];[2:a][mic]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}${meter}[aout]`, map: '[aout]' }
   }
-  if (o.device) return { filter: `[1:a]volume=${o.micGain},aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}${wait}${limit}${meter}[aout]`, map: '[aout]' }
+  if (o.device) return { filter: `[1:a]${mic}volume=${o.micGain},aformat=channel_layouts=stereo,${DEVICE_CLOCK_FILTER}${wait}${limit}${meter}[aout]`, map: '[aout]' }
   // Only LeurCast's sound, or silence: still measured, so a muted mix shows as silent. Round 123: LeurCast's sound alone (a video or
   // a song in the stream) gets the limiter too. It had none, and the 16-bit hand-over cut every peak over full scale off flat.
   return { filter: `[1:a]${o.page ? limit.slice(1) || 'anull' : 'anull'}${meter}[aout]`, map: '[aout]' }

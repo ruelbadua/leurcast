@@ -79,14 +79,14 @@ export function FloatingToolButtons({ compact }: { compact: boolean }) {
     chat: { icon: <MessageSquare size={16} aria-hidden />, short: 'Chat', badge: unread },
     viewerChat: { icon: <Radio size={16} aria-hidden />, short: 'Viewers', badge: 0 },
     camera: { icon: <Video size={16} aria-hidden />, short: 'Camera', badge: 0 },
-    mic: { icon: mic.device ? <Mic size={16} aria-hidden className={mic.view.use !== 'none' ? 'text-live' : undefined} /> : <MicOff size={16} aria-hidden />, short: 'Mic', badge: mic.view.found === false ? 1 : 0 }
+    mic: { icon: mic.device ? <Mic size={16} aria-hidden className={mic.view.use !== 'none' ? 'text-live' : undefined} /> : <MicOff size={16} aria-hidden />, short: 'Mic', badge: mic.view.found === false || mic.silent ? 1 : 0 }
   }
   return (
     <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Floating tools" data-floating-tools>
       {available.map((t) => {
         const m = meta[t]; const on = open === t
         return (
-          <button key={t} aria-pressed={on} aria-label={TITLE[t]} title={t === 'mic' ? `Microphone: ${mic.device ? `${mic.view.label}${mic.view.found === false ? ' (not plugged in)' : ''}` : 'none chosen'}${mic.view.use !== 'none' ? ` · in use by the ${mic.view.use}` : ''} (click to choose)` : `${TITLE[t]} (opens above the control bar)`} data-tool={t} onClick={() => toggle(t)}
+          <button key={t} aria-pressed={on} aria-label={TITLE[t]} title={t === 'mic' ? `Microphone: ${mic.device ? `${mic.view.label}${mic.view.found === false ? ' (not plugged in)' : ''}${mic.silent ? ' (no sound comes from it)' : ''}` : 'none chosen'}${mic.view.use !== 'none' ? ` · in use by the ${mic.view.use}` : ''} (click to choose)` : `${TITLE[t]} (opens above the control bar)`} data-tool={t} onClick={() => toggle(t)}
             className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-2 text-sm transition-colors ${on ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-ink hover:border-muted'}`}>
             {m.icon}{!compact && <span>{m.short}</span>}
             {m.badge > 0 && <span className={`absolute -right-1.5 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px] ${t === 'chat' ? 'bg-live text-white' : 'bg-warn text-black'}`}>{t === 'mic' ? '!' : m.badge}</span>}

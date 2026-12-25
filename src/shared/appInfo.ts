@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 171: a warning when the microphone is silent',
+    items: [
+      'LeurCast now warns when no sound comes from the microphone during a stream, the feed for OBS and vMix, or a recording, even while a video plays. It says so after 30 seconds, or after 3 minutes when the microphone was heard before.',
+      'The Mic button keeps a “!” until the microphone is heard again. A microphone muted in LeurCast’s own mixer gives no warning.'
+    ]
+  },
+  {
     title: 'Round 170: recording next to the feed for OBS no longer disturbs either of them',
     items: [
       'Fixed: motion loop videos were made in the background while OBS or vMix read the feed. They now wait until the feed ends.',

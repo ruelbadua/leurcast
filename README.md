@@ -705,6 +705,11 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 171: Microphone warning
+
+- The microphone's own sound is measured before the mix, so a playing video no longer hides a muted microphone. Nothing under -80 dB for 30 seconds (3 minutes when it was heard before) gives a message and a mark on the Mic button, during a stream, the feed for OBS and vMix, and both kinds of recording.
+- See `src/shared/micWatch.ts`. The measuring only reads the sound; the samples and their times are unchanged.
+
 ## Round 170: Recording next to the feed for OBS
 
 - Motion loop videos and preview copies are no longer made while OBS or vMix reads the feed.

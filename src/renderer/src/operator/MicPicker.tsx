@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { Mic, MicOff, RefreshCw } from 'lucide-react'
 import { micView, sameInputs, type AudioInput } from '@shared/micInput'
 import { recordsProgram } from '@shared/record'
+import { micSilentText } from '@shared/micWatch'
 import { useOperator } from './store'
 import { useControl } from './controlStore'
 import { btn, field } from './controlUi'
@@ -16,9 +17,9 @@ import { btn, field } from './controlUi'
  * says a device was plugged in or out (devicechange), when the picker opens, and with the refresh button. Nothing here opens a
  * microphone, so the picker costs nothing while no stream or recording runs.
  */
-interface MicStore { inputs: AudioInput[]; listed: boolean; loading: boolean; refresh: (fresh: boolean) => Promise<void> }
+interface MicStore { silent: { device: string; sec: number } | null; inputs: AudioInput[]; listed: boolean; loading: boolean; refresh: (fresh: boolean) => Promise<void> }
 export const useMicInputs = create<MicStore>((set, get) => ({
-  inputs: [], listed: false, loading: false,
+  silent: null, inputs: [], listed: false, loading: false,
   refresh: async (fresh) => {
     if (get().loading) return
     set({ loading: true })
@@ -47,6 +48,13 @@ function watchDevices(): void {
       : `The microphone “${label(device)}” stopped (unplugged?), so ${using ? `the backup “${label(using)}”` : 'no microphone'} is used for now. The stream and recording did not stop.`)
     void useMicInputs.getState().refresh(true)
   })
+  // Round 171: nothing is heard from the microphone. The message goes away; the mark on the Mic button stays until it is heard.
+  window.api.stream.onMicSilent?.(({ device, silent, sec, heard }) => {
+    const label = useMicInputs.getState().inputs.find((i) => i.id === device)?.label ?? device
+    useMicInputs.setState({ silent: silent ? { device, sec } : null })
+    if (silent) useOperator.getState().setNotice(micSilentText(label, sec))
+    else if (heard) useOperator.getState().showInfo(`The microphone “${label}” is heard again.`)
+  })
   if (!navigator.mediaDevices?.addEventListener) return
   let t: ReturnType<typeof setTimeout> | null = null
   navigator.mediaDevices.addEventListener('devicechange', () => {
@@ -61,17 +69,17 @@ export function useMic() {
   const rec = useOperator((s) => s.settings.recording)
   const stream = useControl((s) => s.stream)
   const record = useControl((s) => s.record)
-  const { inputs, listed } = useMicInputs()
+  const { inputs, listed, silent } = useMicInputs()
   useEffect(() => { watchDevices(); if (!useMicInputs.getState().listed) void useMicInputs.getState().refresh(false) }, [])
   const view = micView({ device: st.audioDevice, inputs, listed, streamState: stream.state, recordState: record.state, recordOwnEncoder: !recordsProgram(rec) })
-  return { device: st.audioDevice, view, level: stream.level ?? null }
+  return { device: st.audioDevice, view, level: stream.level ?? null, silent }
 }
 
 export function MicPicker({ heading = true }: { heading?: boolean }) {
   const st = useOperator((s) => s.settings.stream)
   const save = useOperator((s) => s.saveSetting)
   const { inputs, listed, loading, refresh } = useMicInputs()
-  const { device, view, level } = useMic()
+  const { device, view, level, silent } = useMic()
   const [typed, setTyped] = useState(device)
   useEffect(() => setTyped(device), [device])
   useEffect(() => { void refresh(true) }, [refresh]) // opening the picker looks again
@@ -104,6 +112,7 @@ export function MicPicker({ heading = true }: { heading?: boolean }) {
         </button>
       </div>
       {view.found === false && <p className="text-xs text-warn" data-mic-missing>“{view.label}” is not plugged in right now. Plug it in (the list updates by itself) or choose another input.</p>}
+      {silent && <p className="text-xs text-warn" data-mic-silent>{micSilentText(inputs.find((i) => i.id === silent.device)?.label ?? silent.device, silent.sec)}</p>}
       {view.use === 'stream' && device && (
         <div className="flex items-center gap-2 text-xs text-muted" title="The loudest moment of the last half second in the stream's sound">
           <span className="w-16 shrink-0">Stream sound</span>

@@ -10,6 +10,7 @@ import { VideoSoundTrack } from './videoSound'
 import { LipProbe } from './lipProbe'
 import { LipFix } from '@shared/lipProbe'
 import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
+import { MicWatch, parseMicLevel, type MicSilence } from '@shared/micWatch'
 import { TsRelay, type RelaySink } from '@shared/tsRelay'
 import type { WebControlCommand } from '@shared/webControl'
 
@@ -76,6 +77,8 @@ export interface StreamDeps {
   probeEncoder?: (ffmpeg: string, args: string[]) => Promise<boolean>
   /** Put LeurCast's own sound (from the page that draws the stream) into the stream, through a local port. */
   appAudio?: boolean
+  /** Round 171: no sound comes from the microphone, or it is heard again (see micWatch.ts). */
+  micSilent?(e: MicSilence): void
   emit(s: StreamStatus): void
   now?: () => number
   schedule?: (fn: () => void, ms: number) => unknown // returns a handle that cancel understands
@@ -265,6 +268,7 @@ export class StreamController {
   private hadOutput = false // the encoder produced something in this stream, so a device failing now is one that stopped
   // Round 55: the level meter (what viewers hear) and a quick encoder restart when the audio device's level changes while live.
   private meter = new LevelWatch()
+  private micWatch = new MicWatch() // Round 171: the microphone alone, also while only the feed or a program recording runs
   private meterShownAt = 0
   private mixTimer: unknown = null
 
@@ -926,6 +930,7 @@ export class StreamController {
     this.encStarts++
     const cfg = { ...this.cfg!, videoKbps: this.kbps || this.cfg!.videoKbps, ...(this.noDevice ? { audioDevice: '' } : {}) }
     this.encTail = ''
+    if (!cfg.audioDevice) this.micEnd()
     this.encBlocks = new ProgressBlocks()
     
     this.relay = new TsRelay(() => this.now())
@@ -974,6 +979,8 @@ export class StreamController {
     for (const line of lines) {
       const db = parseMeter(line)
       if (db !== null) { this.onMeter(db); continue }
+      const mic = parseMicLevel(line)
+      if (mic !== null) { this.onMicLevel(mic); continue }
       const b = this.encBlocks.feed(line)
       const p = b ? encoderBlock(b) : parseProgress(line)
       if (p) { this.enc = { frame: p.frame, fps: p.fps, dropped: p.dropped, dup: p.dup ?? 0, speed: p.speed }; this.armEncoderWatchdog(child); this.periodicDiag(); this.overload(p.frame) }
@@ -994,6 +1001,19 @@ export class StreamController {
     }
     if (r.back && roomExpected) this.d.log?.('info', 'Sound is reaching the stream again')
     if (t - this.meterShownAt >= 250) { this.meterShownAt = t; this.showLevel() }
+  }
+
+  /** Round 171: a reading of the microphone itself. Muted in the mixer on purpose is no reason for a warning. */
+  private onMicLevel(db: number): void {
+    const device = this.cfg?.audioDevice
+    if (!device || this.noDevice || mixOf(this.cfg!).mic.muted) { this.micEnd(); return }
+    for (const e of this.micWatch.feed(device, db, this.now())) this.tellMic(e)
+  }
+  private micEnd(): void { const e = this.micWatch.end(); if (e) this.tellMic(e) }
+  private tellMic(e: MicSilence): void {
+    if (e.silent) this.d.log?.('warn', `No sound has come from the microphone "${e.device}" for ${e.sec} seconds (muted?)`)
+    else if (e.heard) this.d.log?.('info', `The microphone "${e.device}" is heard again`)
+    this.d.micSilent?.(e)
   }
 
   private showLevel(): void {
@@ -1575,6 +1595,7 @@ export class StreamController {
     this.track?.stop(); this.track = null
     this.probe?.cancel()
     this.meter.reset()
+    this.micEnd()
     if (this.status.level !== undefined) { this.status = { ...this.status, level: undefined, silentSec: undefined }; this.d.emit(this.status) }
     this.cancelTimer(this.firstFrameTimer); this.firstFrameTimer = null
     this.cancelTimer(this.encStartTimer); this.encStartTimer = null

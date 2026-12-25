@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { closeDb, openDb } from './db'
 import { SettingsStore } from './settings'
 import { LiveEngine } from './liveEngine'
+import { MicAlarm } from '@shared/micWatch'
 import { hiddenFromAudience } from '@shared/overlays'
 import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
@@ -303,7 +304,10 @@ app.whenReady().then(async () => {
   let streamWasActive = false
   let backupOurs = false
   let backup: ((was: boolean, now: boolean) => void) | null = null
+  // Round 171: told once, whoever notices it first (the program's encoder or a recording with its own size).
+  const micAlarm = new MicAlarm((e) => windows.sendOperator('stream:micSilent', e))
   const streamController = new StreamController({
+    micSilent: (e) => micAlarm.report('stream', e),
     settings: () => settings.get('stream'),
     // Round 164: the sound device stopped mid-stream (backup or none in use until it is back); the setting keeps the operator's choice
     deviceLost: (device, using, back) => windows.sendOperator('stream:micLost', { device, using, back }),
@@ -436,6 +440,7 @@ app.whenReady().then(async () => {
     // Round 166: a microphone that stopped during such a recording is used again when it is plugged back in, as the stream does.
     listDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? (await listAudioInputs(p)).map((x) => x.id) : [] },
     deviceLost: (device, using, back) => windows.sendOperator('stream:micLost', { device, using, back }),
+    micSilent: (e) => micAlarm.report('recording', e),
     files: { write: (p, t) => writeFileSync(p, t, 'utf8'), remove: (p) => { if (existsSync(p)) unlinkSync(p) }, rename: (a, b) => renameSync(a, b), size: (p) => { try { return statSync(p).size } catch { return null } } },
     emit: (s) => {
       windows.broadcast('record:status', s)

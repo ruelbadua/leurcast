@@ -11,7 +11,7 @@ describe('Round 125: even sound timestamps from an audio device', () => {
     // Round 134: mixed, the device's clock is evened out on the device's own branch (LeurCast's sound leads the mix's timeline).
     expect(mixed).toContain(`stereo,${DEVICE_CLOCK_FILTER}[mic];[2:a][mic]amix=inputs=2:duration=first:dropout_transition=0,volume=2,${LIMITER_FILTER}`)
     const alone = audioPlan({ device: true, page: false, micGain: 0.5 }).filter!
-    expect(alone).toMatch(/^\[1:a\]volume=0\.5,aformat=channel_layouts=stereo,aresample=async=48:flags=res,alimiter=/)
+    expect(alone).toMatch(/^\[1:a\]astats=[^;]*RMS_level,volume=0\.5,aformat=channel_layouts=stereo,aresample=async=48:flags=res,alimiter=/)
     expect(audioPlan({ device: true, page: false, micGain: 1, limiter: false }).filter).toContain(`stereo,${DEVICE_CLOCK_FILTER},asetnsamples`)
   })
 

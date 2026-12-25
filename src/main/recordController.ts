@@ -3,6 +3,7 @@ import { KeepUpWatch, slowerFps, MIN_FREE_BYTES, concatList, parseSavedFile, par
 import type { Platform } from '@shared/stream'
 import { DIRECT_READY_MS, type CaptureHandle, type ChildLike, type DirectCaptureEvents } from './streamController'
 import type { VideoClock } from '@shared/videoClock'
+import { MicWatch, parseMicLevel, withoutMicLevels, type MicSilence } from '@shared/micWatch'
 
 export interface RecordDeps {
   settings(): RecordSettings
@@ -56,6 +57,8 @@ export interface RecordDeps {
   listDevices?(): Promise<string[]>
   /** Round 166: tells the operator a microphone stopped (`using` is the backup or '') or came back (`back`), like the stream does. */
   deviceLost?(device: string, using: string, back: boolean): void
+  /** Round 171: no sound comes from the microphone of a recording with its own encoder, or it is heard again. */
+  micSilent?(e: MicSilence): void
 }
 
 /** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
@@ -441,6 +444,7 @@ export class RecordController {
     lead = this.later(() => { lead = null; end() }, LEAD_MS)
     // What belonged to the drawing of this recording is let go; `before` ends the picture still in use.
     this.ownEncoder = false
+    this.micEnd() // the program's encoder watches it from here
     this.source = tap
     this.sourceEnded = false
     this.capture = null; this.pacer = null; this.videoInput = undefined; this.keepUp = null
@@ -549,6 +553,7 @@ export class RecordController {
     this.needDrain = false
     this.tail = ''
     this.device = device
+    if (!device) this.micEnd()
     this.parts.push(part)
     this.partOutput = false
     this.kbBefore = this.status.sizeKb || this.kbBefore
@@ -621,9 +626,19 @@ export class RecordController {
     return true
   }
 
+  private micWatch = new MicWatch()
+  private micEnd(): void { const e = this.micWatch.end(); if (e) this.tellMic(e) }
+  private tellMic(e: MicSilence): void {
+    if (e.silent) this.d.log?.('warn', `The recording has had no sound from the microphone "${e.device}" for ${e.sec} seconds (muted?)`)
+    else if (e.heard) this.d.log?.('info', `The recording hears the microphone "${e.device}" again`)
+    this.d.micSilent?.(e)
+  }
+
   private onStderr(text: string): void {
-    this.tail = (this.tail + redactKey(text, '')).slice(-TAIL)
+    this.tail = (this.tail + redactKey(withoutMicLevels(text), '')).slice(-TAIL)
     for (const line of text.split(/[\r\n]+/)) {
+      const mic = parseMicLevel(line)
+      if (mic !== null && this.ownEncoder && this.device) for (const e of this.micWatch.feed(this.device, mic, this.clock())) this.tellMic(e)
       // A copy (Round 122) prints `size= time= bitrate= speed=` with no frame count: that is progress too.
       const c = parseProgress(line) ? null : parseSenderProgress(line)
       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
@@ -744,6 +759,7 @@ export class RecordController {
   }
 
   private teardown(): void {
+    this.micEnd()
     this.before?.end()
     this.untap?.(); this.untap = null
     if (this.readyTimer !== null) { this.cancelHandle(this.readyTimer); this.readyTimer = null }

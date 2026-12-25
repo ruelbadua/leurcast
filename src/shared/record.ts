@@ -1,3 +1,4 @@
+import { MIC_METER } from './micWatch'
 import { audioInputArgs, classifyFailure, type Platform, type Progress, type VideoEncoder } from './stream'
 import { LIMITER_FILTER } from './streamMix'
 
@@ -91,8 +92,8 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
   const wait = device && o.micDelayMs && o.micDelayMs > 0 ? `,adelay=${Math.round(o.micDelayMs)}:all=1` : ''
   const limit = `,${LIMITER_FILTER}` // alimiter is in every ffmpeg LeurCast supports (4.x and later)
   const filter = device && app.length
-    ? `[0:a]${fix}${wait}[mic];[1:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
-    : `[0:a]${fix}${wait}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
+    ? `[0:a]${MIC_METER},${fix}${wait}[mic];[1:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
+    : `[0:a]${device ? `${MIC_METER},` : ''}${fix}${wait}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '2', '-y',
     // Round 168: the sound first, the picture last. ffmpeg opens its inputs one after the other, and a microphone can take a second or

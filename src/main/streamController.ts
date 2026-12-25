@@ -11,7 +11,7 @@ import { LipProbe } from './lipProbe'
 import { LipFix } from '@shared/lipProbe'
 import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
 import { MicWatch, parseMicLevel, type MicSilence } from '@shared/micWatch'
-import { TsRelay, type RelaySink } from '@shared/tsRelay'
+import { FreshStart, TsRelay, type RelaySink } from '@shared/tsRelay'
 import type { WebControlCommand } from '@shared/webControl'
 
 export interface ChildLike {
@@ -563,7 +563,7 @@ export class StreamController {
       saidAt = now
     }
     const sink: RelaySink = {
-      write: (c) => reader.write(c),
+      write: (c) => { this.startingReaders.delete(sink); return reader.write(c) },
       ...(reader.congested ? { congested: () => reader.congested!() } : {}),
       dropped: (n) => {
         reader.dropped?.(n)
@@ -575,7 +575,11 @@ export class StreamController {
     this.feedReaders.set(sink, end)
     if (http) this.httpReaders.add(sink)
     this.taps.add(sink)
-    if (now) this.relay.addFromLastKeyframe(sink); else this.relay.add(sink)
+    if (now) this.relay.addFromLastKeyframe(sink); else {
+      const fresh = http ? this.freshStart() : undefined
+      if (fresh) this.startingReaders.set(sink, fresh)
+      this.relay.add(sink, fresh)
+    }
     this.d.log?.('info', `Feed for OBS and vMix: ${who} started reading it (${this.feedReaders.size} reading)`)
     let gone = false
     const leave = (): void => {
@@ -583,6 +587,7 @@ export class StreamController {
       gone = true
       say(true)
       this.taps.delete(sink)
+      this.startingReaders.delete(sink)
       this.relay.remove(sink)
       this.httpReaders.delete(sink)
       if (!this.feedReaders.delete(sink)) return
@@ -605,6 +610,15 @@ export class StreamController {
     this.d.log?.('info', `Feed for OBS and vMix: starting (${who} asked for it)`)
     this.boot(cfg, ffmpeg, '', [], false)
     return null
+  }
+
+  private encOffsetSec = 0
+  /** Round 173: OBS or vMix readers that have had no picture yet (usually they are there before the encoder is: they start the feed). */
+  private startingReaders = new Map<RelaySink, (ptsSec: number) => boolean>()
+  /** Round 173: OBS and vMix begin at a picture that is on time (see FreshStart). Without a timeline to compare with, at the first keyframe. */
+  private freshStart(): (ptsSec: number) => boolean {
+    const f = new FreshStart()
+    return (pts) => Number.isNaN(this.sharedOrigin) || f.ok((this.now() - this.sharedOrigin) / 1000 - (pts - this.encOffsetSec))
   }
 
   /** Round 137: nothing has read the feed for FEED_LINGER_MS: the pipeline stops, unless a stream to a service still uses it. */
@@ -937,11 +951,12 @@ export class StreamController {
     this.relay.keepGop = this.keepGop
     this.encLine = ''
     for (const s of this.senders) if (s.sink) this.relay.add(s.sink) // connected senders rejoin at the new stream's first keyframe
-    for (const t of this.taps) this.relay.add(t) // Round 122: so does the backup recording
+    for (const t of this.taps) this.relay.add(t, this.startingReaders.get(t)) // Round 122: so does the backup recording
     let child: ChildLike
     try {
       const t = this.now()
       if (this.encEpoch < 0) this.encEpoch = t
+      this.encOffsetSec = (t - this.encEpoch) / 1000
       child = this.d.spawn(this.ffmpeg, buildEncoderArgs(cfg, this.d.platform, { appAudioPort: this.audioPort, tsOffsetSec: (t - this.encEpoch) / 1000, legacyVsync: this.legacyVsync, videoInput: this.direct ? this.videoInput ?? undefined : undefined, encoder: this.encoderNow, x264Preset: this.x264Preset }))
     } catch (e) {
       this.fatal(`ffmpeg could not be started: ${this.redact(e instanceof Error ? e.message : String(e))}`)

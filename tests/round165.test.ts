@@ -68,7 +68,7 @@ describe('round 165 B3: part names and the join list', () => {
 })
 
 describe('round 165 B3: a recording with its own size and quality switches its microphone while it runs', () => {
-  it('starts a new part on the new device; the pictures go over to it at once and the old part finishes by itself', () => {
+  it('starts a new part on the new device; the pictures go over to it when its device is open (Round 173) and the old part finishes by itself', () => {
     const h = make(); h.c.start()
     expect(h.spawned[0].at(-1)).toBe(FILE)
     expect(devOf(h.spawned[0])).toBe('audio=Mixer')
@@ -80,8 +80,10 @@ describe('round 165 B3: a recording with its own size and quality switches its m
     expect(h.children).toHaveLength(2)
     expect(h.spawned[1].at(-1)).toBe('D:\\Rec\\LeurCast-2026-12-25-0905.part2.mkv')
     expect(devOf(h.spawned[1])).toBe('audio=Choir')
+    h.picture(); expect(h.children[0].writes).toBe(2); expect(h.children[1].writes).toBe(0); expect(h.children[0].ended).toBe(false)
+    h.children[1].say("Input #0, dshow, from 'audio=Choir':\n")
     expect(h.children[0].ended).toBe(true) // its picture input closed: it writes the end of its file
-    h.picture(); expect(h.children[0].writes).toBe(1); expect(h.children[1].writes).toBe(1)
+    h.picture(); expect(h.children[0].writes).toBe(2); expect(h.children[1].writes).toBe(1)
     h.children[0].die(0) // the old part finishing does not end the recording
     expect(h.c.get().state).toBe('recording')
     h.children[1].say(PROGRESS.replace('2048KiB', '1024KiB'))

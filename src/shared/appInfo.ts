@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 173: a clean start in OBS, and complete recordings',
+    items: [
+      'OBS and vMix now begin with a picture that is on time. Before, the feed could start with old pictures, a jump and a short stop, and OBS then stayed 1 to 4 seconds later than needed.',
+      'Announcement loops (Timers & messages, Props) now show on the stream, the feed for OBS and vMix, and the web pages. They turn at the same moment as on the audience screen.',
+      'A recording with its own size that cannot keep up next to the feed is now one complete file from its first second. Before, its first 10 to 16 seconds were short.',
+      'Changing the microphone during a recording that LeurCast draws itself no longer leaves about 2 seconds out.'
+    ]
+  },
+  {
     title: 'Round 172: the camera keeps moving when a video starts or ends',
     items: [
       'On the stream, the feed for OBS and vMix, and the recording, the camera no longer stands still while a video loads or when it ends.',

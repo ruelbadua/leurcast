@@ -1,5 +1,5 @@
 import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, soundDeviceFailed, type Pacer } from '@shared/stream'
-import { KeepUpWatch, slowerFps, MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
+import { KeepUpWatch, slowerFps, MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, spareFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
 import { DIRECT_READY_MS, type CaptureHandle, type ChildLike, type DirectCaptureEvents } from './streamController'
 import type { VideoClock } from '@shared/videoClock'
@@ -35,6 +35,11 @@ export interface RecordDeps {
    * when no program runs.
    */
   programInstead?(why: 'slow' | 'camera'): boolean
+  /**
+   * Round 173: the running program, to save beside an own-size recording for its first two minutes (null when none runs). `leave`
+   * gives it back when it is not used.
+   */
+  spareTap?(): { tap: StreamTap; leave(): void } | null
   /** Round 170: the own-size recording that `follow` took over from is finished; its sound is not needed any more. */
   ownEnded?(): void
   /** Round 168: tells the operator something about the running recording. */
@@ -78,6 +83,10 @@ const FORCE_MS = 5_000
 const QUIT_MS = 8_000
 // Round 170: how long an own-size recording goes on at most while the program's file gets its first picture (a keyframe every 2 s).
 const LEAD_MS = 6_000
+// Round 173: how long the program is saved beside an own-size recording. One that cannot keep up shows it in its first 10 to 16 s.
+const SPARE_MS = 120_000
+// Round 173: how long the running part goes on at most while the next one opens its sound device.
+const HAND_MS = 6_000
 
 export class RecordController {
   private status: RecordStatus = initialRecord
@@ -141,6 +150,17 @@ export class RecordController {
    * two files overlap by a moment and nothing of the service is missing between them.
    */
   private before: { child: ChildLike; capture: CaptureHandle | null; end: () => void } | null = null
+  /**
+   * Round 173: the program saved from the recording's start, in case drawing its own picture does not work out. Then it is the
+   * recording, whole from its first second; before, the first file (10 to 16 s) was short and out of step. Otherwise it is deleted.
+   */
+  private spare: { child: ChildLike; untap: () => void; file: string; startedAt: number } | null = null
+  private spareTimer: unknown = null
+  private spares = 0
+  private cover: { file: string; parts: string[]; closing: Promise<void>[]; own: Promise<void> } | null = null
+  /** Round 173: the part drawn by LeurCast itself that still gets the pictures while the next part opens its sound device. */
+  private hand: { child: ChildLike; end: () => void } | null = null
+  private handTimer: unknown = null
   constructor(private d: RecordDeps) {}
   /** Round 169: ffmpegs that read their picture from a drawing process (their stdin only takes commands). */
   private apart = new WeakSet<ChildLike>()
@@ -217,6 +237,7 @@ export class RecordController {
       this.kbBefore = 0
       this.endWatch()
       this.startedAt = this.clock()
+      this.startSpare()
     }
     // Drawn by LeurCast itself, ffmpeg starts at once and a problem is thrown to the caller; otherwise when the drawing process is ready.
     if (this.d.startDirectCapture) this.openPicture(rec.fps, (use) => { try { begin(use) } catch { /* the status says why */ } })
@@ -358,6 +379,7 @@ export class RecordController {
     if (!from || !this.child || this.stopping || !this.ownEncoder) return
     const o = from(this.partAt)
     if (o !== null) {
+      this.takeOver()
       let told = false
       this.retire()
       this.origin = this.origin === null ? o : this.origin * 0.9 + o * 0.1
@@ -403,7 +425,7 @@ export class RecordController {
    * camera at a time, and on a church PC the second drawing cost the recording most of its pictures and disturbed the feed as well.
    * The size differs, so the file is a new one instead of a part joined into the first. False when nothing changed.
    */
-  follow(tap: StreamTap): boolean {
+  follow(tap: StreamTap): boolean | 'spare' {
     const old = this.child, rec = this.rec
     if (!old || !rec || !this.ownEncoder || this.stopping || this.before) return false
     const folder = this.d.folder()
@@ -419,6 +441,7 @@ export class RecordController {
       was.pacer?.stop(); was.capture?.stop()
       if (this.before?.child === old) { this.before = null; this.needDrain = false }
       if (!this.ownEncoder || !this.child) this.d.ownEnded?.()
+      if (sp) { ownDone(); return }
       const wall = ((endedAt || this.clock()) - was.startedAt) / 1000
       if (was.parts.length > 1) void this.join(was.file, was.parts, was.closing, wall); else this.checkSaved(was.file, wall)
     }
@@ -436,9 +459,18 @@ export class RecordController {
       }, QUIT_MS)
     }
     this.kind = 'program'
-    try {
-      if (!this.launchCopy(this.ffmpeg, rec, file, tap)) { this.kind = kind; return false }
-    } catch { this.kind = kind; return false }
+    const sp = this.spare
+    let ownDone = (): void => { /* no spare */ }
+    if (sp) {
+      this.spare = null
+      if (this.spareTimer !== null) { this.cancelHandle(this.spareTimer); this.spareTimer = null }
+      this.cover = { file: was.file, parts: was.parts, closing: was.closing, own: new Promise<void>((r) => { ownDone = r }) }
+      this.child = sp.child; this.untap = sp.untap; this.file = sp.file; this.startedAt = sp.startedAt
+    } else {
+      try {
+        if (!this.launchCopy(this.ffmpeg, rec, file, tap)) { this.kind = kind; return false }
+      } catch { this.kind = kind; return false }
+    }
     this.before = { child: old, capture: was.capture, end }
     old.on('exit', done); old.on('error', done)
     lead = this.later(() => { lead = null; end() }, LEAD_MS)
@@ -455,7 +487,12 @@ export class RecordController {
     if (this.paceTimer !== null) { this.cancelHandle(this.paceTimer); this.paceTimer = null }
     if (this.lineTimer !== null) { this.cancelHandle(this.lineTimer); this.lineTimer = null }
     this.endWatch()
-    this.parts = [file]; this.closing = []; this.kbBefore = 0; this.partOutput = false; this.tail = ''
+    this.parts = [this.file]; this.closing = []; this.kbBefore = 0; this.partOutput = false; this.tail = ''
+    if (sp) {
+      end() // the spare has been recording all along: nothing to wait for
+      this.d.log?.('info', `The recording goes on with the program, saved beside it since its start: ${sp.file} (it becomes ${was.file} when the recording stops)`)
+      return 'spare'
+    }
     this.set({ type: 'file', file })
     this.d.log?.('info', `The recording goes on in a new file: ${file}`)
     return true
@@ -466,36 +503,14 @@ export class RecordController {
    * recording is then drawn and encoded on its own, as before).
    */
   private launchCopy(ffmpeg: string, rec: RecordSettings, file: string, source: StreamTap): boolean {
-    let child: ChildLike
-    try {
-      child = this.d.spawn(ffmpeg, buildCopyRecordArgs(file))
-    } catch (e) {
+    let c: { child: ChildLike; untap: () => void } | null
+    try { c = this.openCopy(ffmpeg, file, source) } catch (e) {
       this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
       throw new Error(this.status.message ?? 'ffmpeg could not be started')
     }
-    this.copyFull = false
-    const what = this.kind === 'program' ? 'recording' : 'backup recording'
-    const untap = source((chunk) => {
-      if (this.child !== child) return
-      if ((child.stdin.writableLength ?? 0) > COPY_BACKLOG) {
-        if (!this.copyFull) { this.copyFull = true; this.d.log?.('warn', `The recording drive is not keeping up; part of the ${what} is left out`) }
-        return
-      }
-      child.stdin.write(chunk)
-    }, () => {
-      // Round 138: the program this recording reads stopped (its settings changed, or it failed): the file is finished properly.
-      if (this.child !== child || this.stopping) return
-      this.sourceEnded = true
-      this.d.log?.('warn', `The program the ${what} reads stopped; the file is finished and saved`)
-      this.stop()
-    })
-    if (!untap) { try { child.kill('SIGKILL') } catch { /* gone */ } return false }
-    this.child = child
-    this.untap = untap
-    child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
-    child.stderr.on('data', (c) => this.onStderr(c.toString('utf8')))
-    child.on('error', (e) => { this.tail += `\n${e.message}`; this.onExit(child, null) })
-    child.on('exit', (code) => this.onExit(child, code))
+    if (!c) return false
+    this.child = c.child
+    this.untap = c.untap
     this.file = file
     this.rec = rec
     this.ffmpeg = ffmpeg
@@ -504,6 +519,79 @@ export class RecordController {
       ? 'The recording saves the encoded program (the same picture and sound as the feed for OBS and vMix and the stream; no second drawing or encoder)'
       : 'The backup recording saves the stream itself (no second drawing or encoder)')
     return true
+  }
+  /** Starts an ffmpeg that saves `source` unchanged in `file`: the recording itself, or its spare. Null when there is nothing to read. */
+  private openCopy(ffmpeg: string, file: string, source: StreamTap): { child: ChildLike; untap: () => void } | null {
+    const child = this.d.spawn(ffmpeg, buildCopyRecordArgs(file))
+    this.copyFull = false
+    const what = this.kind === 'program' ? 'recording' : 'backup recording'
+    const untap = source((chunk) => {
+      if (this.child !== child && this.spare?.child !== child) return
+      if ((child.stdin.writableLength ?? 0) > COPY_BACKLOG) {
+        if (!this.copyFull) { this.copyFull = true; this.d.log?.('warn', `The recording drive is not keeping up; part of the ${what} is left out`) }
+        return
+      }
+      child.stdin.write(chunk)
+    }, () => {
+      // Round 138: the program this recording reads stopped (its settings changed, or it failed): the file is finished properly.
+      if (this.spare?.child === child) { this.dropSpare(); return }
+      if (this.child !== child || this.stopping) return
+      this.sourceEnded = true
+      this.d.log?.('warn', `The program the ${what} reads stopped; the file is finished and saved`)
+      this.stop()
+    })
+    if (!untap) { try { child.kill('SIGKILL') } catch { /* gone */ } return null }
+    child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
+    child.stderr.on('data', (c) => { if (this.child === child) this.onStderr(c.toString('utf8')) })
+    child.on('error', (e) => { if (this.child === child) this.tail += `\n${e.message}`; this.copyExit(child, null) })
+    child.on('exit', (code) => this.copyExit(child, code))
+    return { child, untap }
+  }
+  private copyExit(child: ChildLike, code: number | null): void {
+    if (this.spare?.child === child) this.dropSpare(); else this.onExit(child, code)
+  }
+  /** Round 173: see `spare`. Not when the drive is filling up: for these two minutes the program takes room as well. */
+  private startSpare(): void {
+    if (this.spare || !this.d.spareTap || !this.d.files) return
+    const free = this.d.freeBytes(this.d.folder())
+    if (free !== null && free < 2 * MIN_FREE_BYTES) return
+    const p = this.d.spareTap()
+    if (!p) return
+    const file = spareFileName(this.file, ++this.spares)
+    let c: { child: ChildLike; untap: () => void } | null = null
+    try { c = this.openCopy(this.ffmpeg, file, p.tap) } catch { /* the recording goes on without it */ }
+    if (!c) { p.leave(); return }
+    this.spare = { ...c, file, startedAt: this.clock() }
+    this.spareTimer = this.later(() => { this.spareTimer = null; this.dropSpare() }, SPARE_MS)
+  }
+  /** The recording keeps up, or ended: the spare is not needed. */
+  private dropSpare(): void {
+    if (this.spareTimer !== null) { this.cancelHandle(this.spareTimer); this.spareTimer = null }
+    const s = this.spare
+    if (!s) return
+    this.spare = null
+    s.untap()
+    const gone = (): void => { try { this.d.files?.remove(s.file) } catch { /* in use a moment longer */ this.later(() => { try { this.d.files?.remove(s.file) } catch { /* left there */ } }, 2_000) } }
+    s.child.on('exit', gone); s.child.on('error', gone)
+    try { s.child.kill('SIGKILL') } catch { /* gone */ }
+    gone()
+  }
+  /** Round 173: the spare was the recording from its start: it gets the recording's name, once ffmpeg can read it. */
+  private async settleCover(file: string, cv: NonNullable<RecordController['cover']>, wall: number): Promise<void> {
+    await cv.own
+    const f = this.d.files
+    const r = await this.readSaved(file)
+    if (!f || !r || r.durationSec === null) {
+      this.d.log?.('warn', `The program saved beside the recording could not be read (${file}); the recording's own picture is kept`)
+      if (cv.parts.length > 1) await this.join(cv.file, cv.parts, cv.closing, wall); else this.checkSaved(cv.file, wall)
+      return
+    }
+    await Promise.all(cv.closing)
+    try {
+      for (const p of cv.parts) f.remove(p)
+      f.rename(file, cv.file)
+    } catch (e) { this.d.log?.('warn', `The recording is ${file} (it could not be renamed to ${cv.file}: ${e instanceof Error ? e.message : String(e)})`); return }
+    this.checkSaved(cv.file, wall)
   }
   private wire(child: ChildLike): void {
     if (this.videoInput) this.apart.add(child)
@@ -558,23 +646,47 @@ export class RecordController {
     this.partOutput = false
     this.kbBefore = this.status.sizeKb || this.kbBefore
     this.wire(child)
+    // Round 173: drawn by LeurCast itself, the part before keeps getting the pictures until this one has its sound. A microphone takes a
+    // second or two to open, and that was missing from the recording. (A part that never got pictures itself just ends.)
+    const hand = !!old && !this.videoInput && !this.apart.has(old) && !this.hand
+    let letGo = (): void => { /* ends at once */ }
     // Its picture starts at frame 0 again (the drawing process does the same when the new ffmpeg connects).
-    this.pacer?.pause?.(); this.pacer?.start()
-    this.lineUp()
+    if (!hand && !this.hand) { this.pacer?.pause?.(); this.pacer?.start() }
     if (old) {
       this.closing.push(new Promise<void>((done) => {
         let over = false
-        const end = (): void => { if (!over) { over = true; this.cancelHandle(t1); done() } }
+        const end = (): void => { if (!over) { over = true; if (t1 !== null) this.cancelHandle(t1); done() } }
         old.on('exit', end)
         old.on('error', end)
         // Closing its picture input lets it finish its file properly; it is only forced if it takes too long. (The drawing process
         // closes the old ffmpeg's connection when the new one connects.)
         // Round 169: closing the stdin of such an ffmpeg ended it at once, before the next part had its sound and picture.
-        if (!this.apart.has(old)) try { old.stdin.end() } catch { end() }
-        const t1 = this.later(() => { try { old.kill('SIGKILL') } catch { /* gone */ } end() }, FINISH_MS + FORCE_MS)
+        let t1: unknown = null
+        letGo = () => {
+          if (!this.apart.has(old)) try { old.stdin.end() } catch { end() }
+          if (!over) t1 = this.later(() => { try { old.kill('SIGKILL') } catch { /* gone */ } end() }, FINISH_MS + FORCE_MS)
+        }
+        if (!hand) letGo()
       }))
+      if (hand) {
+        this.hand = { child: old, end: letGo }
+        this.handTimer = this.later(() => { this.handTimer = null; this.takeOver() }, HAND_MS)
+      }
     }
+    this.lineUp()
     return true
+  }
+
+  /** Round 173: the new part has its sound: the pictures go to it from now on, from its frame 0. */
+  private takeOver(): void {
+    const h = this.hand
+    if (!h) return
+    this.hand = null
+    if (this.handTimer !== null) { this.cancelHandle(this.handTimer); this.handTimer = null }
+    this.needDrain = false
+    h.end()
+    if (this.stopping) return
+    this.pacer?.pause?.(); this.pacer?.start()
   }
 
   /** Round 166: looks every few seconds whether the stopped microphone is listed again, then tries it in a new part. */
@@ -620,7 +732,7 @@ export class RecordController {
   private ffmpeg = ''
 
   private write(frame: Uint8Array): boolean {
-    const c = this.before?.child ?? this.child
+    const c = this.before?.child ?? this.hand?.child ?? this.child
     if (!c || this.needDrain) return false
     if (!c.stdin.write(frame)) { this.needDrain = true; c.stdin.once('drain', () => { this.needDrain = false }) }
     return true
@@ -636,6 +748,8 @@ export class RecordController {
 
   private onStderr(text: string): void {
     this.tail = (this.tail + redactKey(withoutMicLevels(text), '')).slice(-TAIL)
+    // Without LeurCast's own sound nothing tells when this part's sound began (lineTick): its first input is open now.
+    if (this.hand && !(this.d.appAudio?.origin && this.d.appAudio.port() !== null) && /Input #0/.test(this.tail)) this.takeOver()
     for (const line of text.split(/[\r\n]+/)) {
       const mic = parseMicLevel(line)
       if (mic !== null && this.ownEncoder && this.device) for (const e of this.micWatch.feed(this.device, mic, this.clock())) this.tellMic(e)
@@ -698,7 +812,8 @@ export class RecordController {
     this.set({ type: 'exit', stderr: this.tail, stopping: this.stopping })
     this.d.log?.(this.stopping ? 'info' : 'warn', `Recording ended (code ${code ?? 'none'})`)
     const wall = ((this.stopping && this.stoppedAt > this.startedAt ? this.stoppedAt : this.clock()) - this.startedAt) / 1000 // to Stop: closing the file is not recording
-    if (this.parts.length > 1) { const parts = this.parts.slice(), closing = this.closing.slice(), file = this.file; this.parts = [file]; this.closing = []; void this.join(file, parts, closing, wall) }
+    if (this.cover) { const cv = this.cover; this.cover = null; void this.settleCover(this.file, cv, wall) }
+    else if (this.parts.length > 1) { const parts = this.parts.slice(), closing = this.closing.slice(), file = this.file; this.parts = [file]; this.closing = []; void this.join(file, parts, closing, wall) }
     else this.checkSaved(this.file, wall)
   }
 
@@ -741,25 +856,32 @@ export class RecordController {
    * with a warning when it does not match the time it recorded (see savedFileProblem). Never changes the file.
    */
   private checkSaved(file: string, wallSec: number): void {
-    if (!file || !this.ffmpeg || !this.d.exists(file)) return
-    let out = ''
-    let c: ChildLike
-    try { c = this.d.spawn(this.ffmpeg, ['-hide_banner', '-nostdin', '-i', file]) } catch { return }
-    try { c.stdin.end() } catch { /* not needed */ }
-    c.stderr.on('data', (b) => { if (out.length < 20_000) out += b.toString('utf8') })
-    c.on('error', () => { /* no check then */ })
-    const kill = this.later(() => { try { c.kill('SIGKILL') } catch { /* gone */ } }, 10_000)
-    c.on('exit', () => {
-      this.cancelHandle(kill)
-      const r = parseSavedFile(out)
+    void this.readSaved(file).then((r) => {
+      if (!r) return
       const problem = savedFileProblem(r, wallSec)
       if (problem) this.d.log?.('warn', `The saved recording looks wrong: ${problem}. Please send this log and the file's details (right-click > Properties > Details)`)
       else this.d.log?.('info', `The saved recording is ${r.durationSec!.toFixed(1)} s long (recorded for ${wallSec.toFixed(1)} s; ffmpeg needs a few seconds to begin)`)
     })
   }
+  /** What ffmpeg says a saved file is; null when it is not there or ffmpeg could not be started. */
+  private readSaved(file: string): Promise<ReturnType<typeof parseSavedFile> | null> {
+    if (!file || !this.ffmpeg || !this.d.exists(file)) return Promise.resolve(null)
+    return new Promise((done) => {
+      let out = ''
+      let c: ChildLike
+      try { c = this.d.spawn(this.ffmpeg, ['-hide_banner', '-nostdin', '-i', file]) } catch { done(null); return }
+      try { c.stdin.end() } catch { /* not needed */ }
+      c.stderr.on('data', (b) => { if (out.length < 20_000) out += b.toString('utf8') })
+      c.on('error', () => done(null))
+      const kill = this.later(() => { try { c.kill('SIGKILL') } catch { /* gone */ } }, 10_000)
+      c.on('exit', () => { this.cancelHandle(kill); done(parseSavedFile(out)) })
+    })
+  }
 
   private teardown(): void {
     this.micEnd()
+    this.dropSpare()
+    this.takeOver()
     this.before?.end()
     this.untap?.(); this.untap = null
     if (this.readyTimer !== null) { this.cancelHandle(this.readyTimer); this.readyTimer = null }
@@ -781,6 +903,8 @@ export class RecordController {
     this.stopping = true
     this.stoppedAt = this.clock()
     this.before?.end()
+    this.dropSpare()
+    this.takeOver()
     if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
     this.endWatch()
     this.set({ type: 'stop' })

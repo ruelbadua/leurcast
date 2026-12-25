@@ -13,7 +13,7 @@ export const TS_PACKET = 188
  */
 export interface RelaySink { write(chunk: Uint8Array): void; congested?(): boolean; dropped?(frames: number): void }
 
-interface Slot { sink: RelaySink; waiting: boolean; waitedPackets: number; since: number; videoOn: boolean; firstPts: number; lastPts: number }
+interface Slot { fresh?: (ptsSec: number) => boolean; held?: number; sink: RelaySink; waiting: boolean; waitedPackets: number; since: number; videoOn: boolean; firstPts: number; lastPts: number }
 
 /** How many packets a joining sender waits for a keyframe before it is started anyway (about 6 s at 6 Mbit/s). */
 const MAX_WAIT_PACKETS = 25_000
@@ -25,6 +25,25 @@ const MAX_WAIT_PACKETS = 25_000
 export const MAX_WAIT_MS = 3000
 /** Round 138: the most the relay keeps since the last keyframe (keepGop). */
 const GOP_MAX = 16 * 1024 * 1024
+
+/**
+ * Round 173: whether a program that starts reading may begin at a keyframe. When the feed starts, ffmpeg opens the microphone and the
+ * encoder for one to three seconds after its first picture is due; it then gets that time's pictures in one go. OBS began with those: old
+ * pictures, a jump and a still, and it kept playing that much later than needed, because it plays from the moment its first picture came.
+ * `lateSec`: how much later than its place on the timeline a keyframe came out. On time it is a fraction of a second. An encoder that is
+ * always later than that (two keyframes alike) is not waited for.
+ */
+export class FreshStart {
+  private before = Infinity
+  ok(lateSec: number): boolean {
+    const steady = this.before - lateSec < 0.25
+    this.before = lateSec
+    return lateSec < FRESH_SEC || steady
+  }
+}
+const FRESH_SEC = 0.6
+/** The longest a reader is kept waiting for a fresh keyframe. */
+const MAX_FRESH_MS = 8_000
 
 export class TsRelay {
   private rest = new Uint8Array(0)
@@ -49,7 +68,8 @@ export class TsRelay {
 
   constructor(private now: () => number = Date.now) {}
 
-  add(sink: RelaySink): void { this.slots.push({ sink, waiting: true, waitedPackets: 0, since: this.now(), videoOn: true, firstPts: -1, lastPts: -1 }) }
+  /** `fresh` (Round 173): asked with a keyframe's time stamp (s) before the reader starts at it; false: it waits for the next one. */
+  add(sink: RelaySink, fresh?: (ptsSec: number) => boolean): void { this.slots.push({ ...(fresh ? { fresh } : {}), sink, waiting: true, waitedPackets: 0, since: this.now(), videoOn: true, firstPts: -1, lastPts: -1 }) }
   /**
    * Seconds of stream handed to this sender so far (by the stream's own timestamps). Compared with what the sender reports as
    * sent, it tells how far behind its connection is, whatever the speed of this computer's encoder.
@@ -112,6 +132,10 @@ export class TsRelay {
     for (const s of this.slots) {
       if (s.waiting) {
         s.waitedPackets += whole
+        if (firstKey >= 0 && s.fresh && firstKeyPts >= 0 && !s.fresh(firstKeyPts / 90_000)) {
+          s.held ??= this.now()
+          if (this.now() - s.held < MAX_FRESH_MS) { s.waitedPackets = 0; s.since = this.now(); continue } // the next keyframe, not the middle of these pictures
+        }
         const from = firstKey >= 0 ? firstKey : s.waitedPackets > MAX_WAIT_PACKETS || this.now() - s.since > MAX_WAIT_MS ? start : -1
         if (from < 0) continue
         s.waiting = false

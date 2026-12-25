@@ -16,7 +16,7 @@ import { StreamProgramEngine } from './streamProgramEngine'
 import { applySavedLayout } from '@shared/streamLayout'
 import { parseDuration } from './shrinkMedia'
 import { streamProgramLabel, streamOwnOf, streamSlideProblem, streamVideoMedia } from '@shared/streamProgram'
-import { getPresentation } from './presentationRepo'
+import { getPresentation, presentationRev } from './presentationRepo'
 import { liveSlideOf } from '@shared/slideElements'
 import { countdownTimer, runtimeOf, timerValue } from '@shared/overlays'
 import { registerServiceTools, trackSession } from './serviceTools'
@@ -432,6 +432,7 @@ app.whenReady().then(async () => {
     startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || streamLoops.take(m)) return; log('info', m); if (cameraBusyNotice(m) && !programInstead('camera')) recorder.shareCamera() }, true),
     sharesCamera: () => { const c = settings.get('camera'); return sceneUsesCamera(c.stream) && sceneUsesCamera(c.screen) },
     programInstead: (why) => programInstead(why),
+    spareTap: () => { if (!streamController.programRunning) return null; const p = programTap(); return typeof p === 'string' ? null : p },
     ownEnded: () => { recordSound.stop(); recordAudio.close(); if (!isRecording(recorder.get())) void network.needOutput('record', false) },
     notice: (text) => windows.sendOperator('app:message', { kind: 'notice', text }),
     appAudio: { origin: (since) => recordAudio.origin(since), port: () => recordAudio.port, push: (a) => recordAudio.push(a), lineUp: (o) => recordAudio.lineUp(o) },
@@ -511,11 +512,13 @@ app.whenReady().then(async () => {
     if (!recorder.opensDevice() || !streamController.programRunning) return false
     const p = programTap()
     if (typeof p === 'string') return false
-    if (!recorder.follow(p.tap)) { p.leave(); return false }
+    const how = recorder.follow(p.tap)
+    if (how !== true) p.leave() // refused, or the program was being saved already
+    if (!how) return false
     resumeProgram = keepProgram = true
     const because = why === 'camera' ? 'the stream or the feed for OBS uses the camera, and Windows lets only one of them have it' : 'this computer cannot draw a second picture fast enough next to the stream or the feed for OBS'
     log('warn', `The recording saves the program from now on (${programSize()}), because ${because}`)
-    windows.sendOperator('app:message', { kind: 'notice', text: `The recording goes on in a new file with the same picture and sound as the stream (${programSize()}), because ${because}.` })
+    windows.sendOperator('app:message', { kind: 'notice', text: how === 'spare' ? `This recording is saved with the same picture and sound as the stream (${programSize()}), from its beginning, because ${because}.` : `The recording goes on in a new file with the same picture and sound as the stream (${programSize()}), because ${because}.` })
     return true
   }
   const startRecord = async (): Promise<void> => {
@@ -742,6 +745,7 @@ app.whenReady().then(async () => {
     },
     fontPath: (f) => (isFontFileName(f) && fonts.cached().some((x) => x.file === f) ? join(fonts.dir, f) : null),
     // Round 70: videos too, so the phone can play one on the screen.
+    slideshow: { rev: (id) => presentationRev(db, id), slides: (id) => { const p = getPresentation(db, id); return p ? p.slides.map((x) => liveSlideOf(p, x)) : null } },
     photos: () => (db.prepare(`SELECT id, display_name AS name, mime FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND (mime LIKE 'image/%' OR mime LIKE 'video/%') ORDER BY id DESC LIMIT 120`).all() as { id: number; name: string; mime: string }[])
       .map((r) => ({ id: Number(r.id), name: String(r.name), kind: String(r.mime).startsWith('video/') ? 'video' as const : 'image' as const })),
     mediaFile: (id, thumb) => {

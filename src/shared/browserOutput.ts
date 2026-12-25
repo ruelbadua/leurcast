@@ -7,7 +7,7 @@ import { cameraRects, equalBg, sceneUsesCamera, type CameraRects, type CameraSet
 import type { StreamBackground } from './streamLayout'
 import { computeView } from './liveReducer'
 import type { AudienceLayout } from './audienceLayout'
-import type { LiveState, MediaState, OutputFrame, OverlayState, PropDef, SecondLanguageSettings, TimerDef, TransitionType, ZoomState } from './types'
+import type { LiveState, MediaState, OutputFrame, OverlayState, PlaylistSlide, PropDef, SecondLanguageSettings, TimerDef, TransitionType, ZoomState } from './types'
 import { activeMessages, clockText, timerText } from './overlays'
 import { motionCss, outDurationMs, type TextMotion } from './textMotion'
 import { streamDesignFor, type StreamDesign } from './streamDesign'
@@ -76,11 +76,14 @@ export interface BrowserProp {
   target?: 'both' | 'audience' | 'stream'
   id: string; kind: PropDef['kind']; x: number; y: number; w: number; h: number; opacity: number; color: string; fontScale: number
   text: string; text2?: string; accent?: string; assetId?: number | null; teams?: PropDef['teams']; period?: string; clock?: string
+  /** Round 173: an announcement loop. The page asks for its slides (/api/output/slideshow) once per `rev` and turns them by the clock, as the audience screen does. */
+  show?: { id: number; sec: number; rev: string }
 }
 
 export interface BrowserOutputOptions { streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[]
   /** Round 145: the countdown screen as pages draw it, and whether the audience screen shows it (else only a stream showing its own countdown uses it). */
-  countdown?: BrowserCountdown | null; countdownOnAudience?: boolean; streamLayout?: BrowserStreamLayout | null; streamTransition?: StreamTransition }
+  countdown?: BrowserCountdown | null; countdownOnAudience?: boolean; streamLayout?: BrowserStreamLayout | null; streamTransition?: StreamTransition
+  slideshowRev?: (presentationId: number) => string | null }
 
 /** Only a video has a picture to show; background music is heard, not seen. */
 export function browserMediaOf(m: MediaState | null | undefined): BrowserMedia | null {
@@ -143,7 +146,7 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     creditScale: o.creditScale ?? 100,
     altStyle: o.altStyle ?? null,
     layout: o.layout ?? null,
-    props: browserProps(overlay, o.props ?? [], o.timers ?? [], o.now ?? Date.now()),
+    props: browserProps(overlay, o.props ?? [], o.timers ?? [], o.now ?? Date.now(), o.slideshowRev),
     ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {}),
     ...(o.streamSound ? { streamSound: o.streamSound } : {}),
     ...(design ? { design } : {}),
@@ -154,13 +157,24 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
   }
 }
 
+/** Round 173: an announcement loop's slides as the pages draw them. */
+export function browserSlideshow(slides: PlaylistSlide[], designs?: MotionDesign[]): OutputFrame[] {
+  return slides.map((s) => {
+    const d = s.media?.kind === 'motion' ? streamDesignFor(s.media.motion, designs) : null
+    return {
+      text: s.text, background: s.background, format: s.format, elements: s.elements ?? null, black: false, test: false, build: 999, transition: null,
+      media: s.media ? { ...s.media, ...(d ? { design: d } : {}) } as OutputFrame['media'] : null
+    }
+  })
+}
+
 function withDesign(s: StreamOwn, designs: MotionDesign[] | undefined, cd: BrowserCountdown | null): NonNullable<BrowserOutput['streamOwn']> {
   const d = s.frame.media?.kind === 'motion' ? streamDesignFor(s.frame.media.motion, designs) : null
   const { countdown, ...rest } = s
   return { ...rest, ...(d ? { design: d } : {}), ...(countdown && cd ? { countdown: cd } : {}) }
 }
 
-export function browserProps(overlay: OverlayState, defs: PropDef[], timers: TimerDef[], now: number): BrowserProp[] {
+export function browserProps(overlay: OverlayState, defs: PropDef[], timers: TimerDef[], now: number, rev?: (presentationId: number) => string | null): BrowserProp[] {
   const timer = (id: string | null) => timerText(timers.find((t) => t.id === id), overlay, now)
   return defs.filter((p) => overlay.props.includes(p.id)).map((p) => ({
     ...(p.target && p.target !== 'both' ? { target: p.target } : {}),
@@ -168,7 +182,8 @@ export function browserProps(overlay: OverlayState, defs: PropDef[], timers: Tim
     text: p.kind === 'clock' ? clockText(now, !!p.seconds) : p.kind === 'timer' ? timer(p.timerId) : p.text.slice(0, 300),
     ...(p.kind === 'lowerThird' ? { text2: p.text2 ?? '', accent: p.accent ?? '#3aa6ff' } : {}),
     ...(p.kind === 'scoreboard' ? { teams: p.teams ?? [], period: p.period ?? '', accent: p.accent ?? '#facc15', clock: p.timerId ? timer(p.timerId) : '' } : {}),
-    ...(p.kind === 'image' ? { assetId: p.assetId } : {})
+    ...(p.kind === 'image' ? { assetId: p.assetId } : {}),
+    ...(p.kind === 'slideshow' && p.presentationId ? { show: { id: p.presentationId, sec: p.interval ?? 8, rev: rev?.(p.presentationId) ?? '' } } : {})
   }))
 }
 

@@ -8,6 +8,7 @@ import http from 'node:http'
 import { Socket, type AddressInfo } from 'node:net'
 import { transitionAnimations } from '../shared/animation'
 import type { BrowserOutput } from '../shared/browserOutput'
+import type { OutputFrame } from '../shared/types'
 import { parseQuickRequest, type ChatMessage, type QuickRequest } from '../shared/chat'
 import type { PhoneChatResult } from './chatService'
 import { parseRemoteCommand, phoneAskedSeconds, type NetworkSettings, type RemoteCommand, type RemoteOutline, type RemoteState } from '../shared/remote'
@@ -38,6 +39,8 @@ export interface WebServerDeps {
   remoteDesign?(): RemoteDesign
   state(): RemoteState
   output(): BrowserOutput
+  /** Round 173: the slides of an announcement loop that is on now. */
+  slideshow?(presentationId: number): OutputFrame[] | null
   stage(): StagePayload
   outline(): RemoteOutline
   /** `by` names who asked: the person's name (or role) on a phone, or the Control API. */
@@ -952,6 +955,13 @@ export class WebServer {
       this.stageSse.add(res)
       req.on('close', () => this.stageSse.delete(res))
       return
+    }
+    if (path === '/api/output/slideshow' && method === 'GET') {
+      if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+      const id = url.searchParams.get('id') ?? ''
+      const slides = /^\d{1,12}$/.test(id) ? this.deps.slideshow?.(Number(id)) : null
+      if (!slides) return this.fail(res, 404, 'Not found.')
+      return this.json(res, 200, { slides })
     }
     if (path === '/api/output/events' && method === 'GET') {
       const phoneToken = this.keyOk(url) ? null : (url.searchParams.get('t') ?? '').slice(0, 200)

@@ -290,7 +290,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 200. ~~Stream-only graphics.~~ Props have Show on (both, audience screen only, stream only).
 201. ~~Videos on the stream alone.~~ Round 143: a clock kept in main drives the stream page's picture and LeurCast's own decoding of the sound (the Round 132 path). Web pages on the stream alone stay **open** (they are a picture of the audience window).
 202. ~~Pre-service scenes~~ (Round 145) ~~and Send to stream / Follow audience on the phone remote and in Companion~~ (Round 144). ~~A stream background layer~~ (Round 146).
-203. Announcement loops (slideshow props) are not drawn on the stream page. **Open**: they show on the audience screen only, as before.
+203. ~~Announcement loops (slideshow props) are not drawn on the stream page.~~ Done in Round 173.
 204. ~~Log: "maxPaintGapMs" counted a still slide as a gap; a feed reader that fell behind was told to raise Network Buffering.~~ Fixed (Round 142 log review: the recording was clean; the 302 dropped frames were OBS closing its Media Source).
 
 **Round 141**
@@ -866,11 +866,14 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 ## Round 169
 314. ~~A recording with its own size has its picture ahead of its sound, most of all for videos, and drops to 10 pictures a second without need.~~ Done in Round 169; to be confirmed on the church PC.
 316. ~~A recording with its own size next to the feed for OBS has no camera, drops to 10 pictures a second and disturbs the feed; loop videos are made during the feed.~~ Done in Round 170; to be confirmed on the church PC.
-317. When an own-size recording without a camera cannot keep up next to the feed, its first file (about the first 10 to 16 seconds) is short and out of step; the second file is complete from there. Saving the program from the start as a spare would close this.
-315. When LeurCast draws such a recording itself (the same camera on the audience screen and in the stream), a change of microphone still leaves about 2 seconds out.
+317. ~~When an own-size recording cannot keep up next to the feed, its first file (about the first 10 to 16 seconds) is short and out of step.~~ Done in Round 173: the program is saved beside it from the start.
+315. ~~When LeurCast draws such a recording itself, a change of microphone still leaves about 2 seconds out.~~ Done in Round 173 (about 0.2 s of repeated picture is left here).
 
 ## Round 171
 318. ~~Nothing says that the microphone is silent while only the feed or a recording runs, or while a video plays.~~ Done in Round 171. A microphone heard before is reported after 3 minutes of silence; to be tried in a service with noise suppression on.
 
 ## Round 172
 319. ~~The camera stands still on the stream while a video loads and as it ends.~~ Done in Round 172; to be confirmed on the church PC. With two processor cores about 0.3 s is left at a video's start here (nothing with four).
+
+## Round 173
+320. ~~The first seconds of the feed for OBS are old and late pictures, and OBS stays that much later.~~ Done in Round 173; to be confirmed on the church PC. A stream to YouTube and a recording that start the pipeline themselves still begin with those pictures.

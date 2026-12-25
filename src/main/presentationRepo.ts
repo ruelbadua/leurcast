@@ -68,6 +68,10 @@ export function getPresentation(db: SqlDb, id: number): PresentationFull | null 
   }
 }
 
+/** Round 173: changes whenever the presentation does (announcement loops on the stream's page take the slides again then). */
+export const presentationRev = (db: SqlDb, id: number): string | null =>
+  (db.prepare('SELECT updated_at FROM presentations WHERE id = ?').get(id) as { updated_at: string } | undefined)?.updated_at ?? null
+
 export const isDeleted = (db: SqlDb, id: number): boolean =>
   !!(db.prepare('SELECT deleted_at FROM presentations WHERE id = ?').get(id) as { deleted_at: string | null } | undefined)?.deleted_at
 

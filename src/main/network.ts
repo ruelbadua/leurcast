@@ -12,7 +12,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { motionAssetId, svgMotion } from '@shared/motionDesigns'
 import { designSvg } from '@shared/streamDesign'
 import { activeMessages, allTimers, hiddenFromAudience } from '@shared/overlays'
-import { browserMediaOf, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
+import { browserMediaOf, browserSlideshow, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
 import { browserMusicOf, gainOf, mixOf, musicSignature } from '@shared/streamMix'
 import type { AudioBinState as AudioBinStateR55 } from '@shared/audioBin'
 import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
@@ -25,7 +25,7 @@ import type { CameraLayout, CameraSettings, CameraTarget } from '@shared/camera'
 import type { RecordStatus } from '@shared/record'
 import type { StreamStatus } from '@shared/stream'
 import { stepZoom } from '@shared/liveReducer'
-import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, OverlayCommand, OverlayState, Settings, StageFeed } from '@shared/types'
+import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, OverlayCommand, OverlayState, PlaylistSlide, Settings, StageFeed } from '@shared/types'
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
 import { deviceChoice, deviceLockOf, isDeviceName, withMix } from '@shared/deskSound'
@@ -82,6 +82,8 @@ export interface NetworkDeps {
   mediaFile(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null>
   /** Round 69: the photos in the media library (newest first), for Quick show on the phone. */
   photos?(): { id: number; name: string; kind?: 'image' | 'video' }[]
+  /** Round 173: an announcement loop's slides and when the presentation changed last, for the stream's page and browser sources. */
+  slideshow?: { rev(presentationId: number): string | null; slides(presentationId: number): PlaylistSlide[] | null }
   fonts?(): FontFile[]
   fontPath?(file: string): string | null
   builtinMotionPath?(file: string): string | null
@@ -177,6 +179,13 @@ export class NetworkManager {
       photos: d.photos ? () => d.photos!() : undefined,
       fontPath: (f) => d.fontPath?.(f) ?? null,
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
+      slideshow: (id) => {
+        // Only a loop that is on now: a page gets nothing the audience screen or the stream would not show.
+        const on = this.audienceOverlay().props
+        if (!d.settings.get('props').some((p) => p.kind === 'slideshow' && p.presentationId === id && on.includes(p.id))) return null
+        const s = d.slideshow?.slides(id)
+        return s ? browserSlideshow(s, d.settings.get('motionDesigns')) : null
+      },
       loopVideos: () => d.loopVideos?.() ?? {},
       loopVideoPath: (f) => d.loopVideoPath?.(f) ?? null,
       countdownPath: (f) => d.countdownPath?.(f) ?? null,
@@ -312,6 +321,7 @@ export class NetworkManager {
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
       streamOwn: own,
+      slideshowRev: (id) => this.d.slideshow?.rev(id) ?? null,
       ...(cd ? { countdown: cd, countdownOnAudience: onAudience } : {}),
       streamLayout: browserStreamLayout(s.get('streamLayout'), s.get('churchName') ?? '', s.get('motionDesigns')),
       streamTransition: browserStreamTransition(s.get('streamTransition')),

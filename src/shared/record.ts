@@ -114,6 +114,8 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
  * The parts are joined into the first name when the recording stops.
  */
 export const partFileName = (file: string, n: number): string => `${file.replace(/\.mkv$/i, '')}.part${n}.mkv`
+/** Round 173: the program saved beside an own-size recording for its first two minutes. */
+export const spareFileName = (file: string, n: number): string => `${file.replace(/\.mkv$/i, '')}.program${n > 1 ? n : ''}.mkv`
 /** Round 165: where the joined recording is written before it replaces the first part. */
 export const joinedFileName = (file: string): string => `${file.replace(/\.mkv$/i, '')}.joined.mkv`
 /** Round 165: ffmpeg's concat list for the parts (a ' in a folder name is written as '\'' as the concat format asks). */

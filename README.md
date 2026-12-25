@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 173: A clean start of the feed, and complete recordings
+
+- OBS and vMix join the feed at the first keyframe that is on time (`FreshStart` in `src/shared/tsRelay.ts`). While ffmpeg opens the microphone and the encoder, one to three seconds of pictures become late and arrive together; readers no longer start with those. The stream to YouTube and the recording are unchanged.
+- An own-size recording next to a running stream or feed also saves the program for its first two minutes (`<name>.program.mkv`, no second encoder). If it goes over to the program, that file becomes the recording. Otherwise it is deleted.
+- A change of microphone in a recording drawn by LeurCast itself keeps the old part running until the new microphone is open.
+- Announcement loops are drawn on the stream page and in browser sources: `/api/output/slideshow` gives the slides of a loop that is on, and the page turns them by the clock.
+- Measurements: `docs/performance-round173.md`.
+
 ## Round 172: The camera keeps moving when a video starts or ends
 
 - Under a program transition the camera stood still for as long as a new video took to load (0.9 s in a user's recording). The live camera in the copy of the old picture was laid out below its still, out of sight; it now lies over it. A video that ends goes into the copy as it is and plays on while it fades, and is let go after the transition. Measurements: `docs/performance-round172.md`.

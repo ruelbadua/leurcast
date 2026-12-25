@@ -66,6 +66,8 @@ describe('round 166 C1: the recording uses its microphone again when it is plugg
     expect(h.children).toHaveLength(3)
     expect(devOf(h.spawned[2])).toBe('audio=Mixer')
     expect(h.spawned[2].at(-1)).toBe(partFileName(FILE, 3))
+    expect(h.children[1].ended).toBe(false) // it goes on until the microphone is open (Round 173)
+    h.children[2].say("Input #0, dshow, from 'audio=Mixer':\n")
     expect(h.children[1].ended).toBe(true) // the backup part finishes its file
     h.children[2].say(PROGRESS)
     expect(h.calls.at(-1)).toEqual({ device: 'Mixer', using: 'Mixer', back: true })

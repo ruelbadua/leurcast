@@ -26,7 +26,11 @@ export function runCaptureHelper(o: CaptureOptions): void {
   app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
   app.on('window-all-closed', () => { /* the hidden window is all there is; LeurCast ends the helper */ })
   const quit = (): void => { app.exit(0) }
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
+    // Round 174: files are kept for an hour under their number (/media/2), and this profile outlives LeurCast. After a file was replaced,
+    // or another library restored, the page mixed the kept parts of the old file with the new one: the video was black on the stream
+    // while the audience screen played it. So it begins with an empty cache (they are files of this same computer).
+    await Promise.race([session.defaultSession.clearCache(), new Promise((r) => setTimeout(r, 2000))]).catch(() => {})
     // Round 97: a web page on a slide (Canva, Google Slides…) is drawn in a frame, as on the audience screen, so the sites that
     // forbid framing are let into one here too (see frameHeaders.ts).
     session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://*/*'], types: ['subFrame'] }, (details, callback) => {

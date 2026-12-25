@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { closeDb, openDb } from './db'
 import { SettingsStore } from './settings'
 import { LiveEngine } from './liveEngine'
-import { MicAlarm } from '@shared/micWatch'
+import { MicAlarm, silentFor } from '@shared/micWatch'
 import { hiddenFromAudience } from '@shared/overlays'
 import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
@@ -77,7 +77,7 @@ import { LoopVideos } from './loopVideos'
 import { LOOP_VIDEO_FILE } from '@shared/loopVideo'
 import { InputTester } from './inputTest'
 import { drawSvgFrames } from './loopFrames'
-import { SVG_MOTIONS } from '@shared/motionDesigns'
+import { motionAssetId, SVG_MOTIONS, USER_ID } from '@shared/motionDesigns'
 import { readFile } from 'node:fs/promises'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
@@ -223,6 +223,9 @@ app.whenReady().then(async () => {
     resolver: {
       slides: (id) => { const p = getPresentation(db, id); return p ? p.slides.map((x) => liveSlideOf(p, x)) : null },
       video: (id) => { const a = mediaRepo.getAsset(db, id); return a && !a.deleted && a.type === 'video' ? { title: a.name } : null },
+      // Round 174: a single picture or motion loop as a step
+      picture: (id) => { const a = mediaRepo.getAsset(db, id); return a && !a.deleted && a.type === 'image' ? { title: a.name } : null },
+      loop: (m) => { const n = motionAssetId(m); if (n !== null) { const a = mediaRepo.getAsset(db, n); return !!a && !a.deleted } return !USER_ID.test(m) || (settings.get('motionDesigns') ?? []).some((d) => d.id === m) },
       problem: streamSlideProblem
     },
     countdownLeft: () => {
@@ -790,6 +793,8 @@ app.whenReady().then(async () => {
     // Round 159: the stream's sound devices for the technician desk (DirectShow names; other systems give no list).
     listSoundDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? listAudioInputs(p) : [] },
     encoderUsed: () => streamController.encoderInUse,
+    // Round 174: the microphone itself, from whoever listens to it now (the stream's encoder, or a recording of its own size)
+    micState: () => ({ level: streamController.micLevel() ?? recorder.micLevel(), silentSec: micAlarm.since === null ? 0 : silentFor(Date.now() - micAlarm.since) }),
     deskAsks: (waiting) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('desk:asks', waiting) }
   })
   // Round 86: the page's sound button follows a phone's mute (and the phone follows the operator's, through its state).

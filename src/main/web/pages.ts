@@ -1705,6 +1705,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .shead div{min-width:0;text-align:center}.shead b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shead span{font-size:11px;color:var(--muted)}
 .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-bottom:64px}
 .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
+.sl.nost .th{opacity:.45}.nostag{flex:none;font-size:9px;font-weight:700;color:var(--warn,#e0a030);white-space:nowrap}
 .sl.cur{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
 .sl .th{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
 .sl .th .cdl{position:absolute;right:5px;bottom:5px;z-index:2;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}
@@ -2278,7 +2279,9 @@ function drawSlides(gs,gi,active){
     // Round 160: the countdown's time on its live card, as on the desk.
     if(sl.countdown&&id===active){var cl=mk('div','cdl',cdText(),th);cl.id='cdLive';if(!cl.textContent)cl.style.display='none'}
     var m=mk('div','meta',undefined,b);mk('span','n',String(i+1),m);mk('span','lab',sl.label||'Slide',m);if(id===active)mk('span','livetag','LIVE',m);
-    b.onclick=function(){if(toStream){send({type:'streamSend',slideId:id});flash('Sent to the stream: slide '+(i+1),true)}else send({type:'goto',slideId:id})};
+    // Round 174: a web page cannot go to the stream alone: say why instead of "Sent".
+    if(toStream&&sl.noStream){b.classList.add('nost');b.setAttribute('aria-label',b.getAttribute('aria-label')+' (not for the stream alone)');mk('span','nostag','Not for stream only',m)}
+    b.onclick=function(){if(toStream&&sl.noStream){flash(sl.noStream);clearTimeout(flash.t);flash.t=setTimeout(function(){$('flash').hidden=true},9000)}else if(toStream){send({type:'streamSend',slideId:id});flash('Sent to the stream: slide '+(i+1),true)}else send({type:'goto',slideId:id})};
     if(id===active)activeEl=b;
   });
   requestAnimationFrame(fitThumbs);

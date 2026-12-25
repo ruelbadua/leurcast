@@ -22,6 +22,18 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 174: the microphone on the technician desk, more for scenes, and safer media',
+    items: [
+      'The technician desk shows the level of the microphone, says for how long it has been silent, and can change to another microphone during the stream.',
+      'Pre-service scenes can show a single picture or a motion loop, and play a video a set number of times.',
+      'Saved transitions are buttons in the stream bar: one click uses one. Save keeps the present transition under a name.',
+      'The phone and the desk mark slides that cannot go to Stream only, and say why.',
+      'Fixed: the list of unused files in the Media library could include files that are used in presentations, scenes, countdowns, props or layouts. It no longer does.',
+      'Fixed: a video could be black on the stream after its file was replaced or another library was restored.',
+      'Fixed on Mac and Linux: each video played during a stream left a small helper program running until the stream ended.'
+    ]
+  },
+  {
     title: 'Round 173: a clean start in OBS, and complete recordings',
     items: [
       'OBS and vMix now begin with a picture that is on time. Before, the feed could start with old pictures, a jump and a short stop, and OBS then stayed 1 to 4 seconds later than needed.',

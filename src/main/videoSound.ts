@@ -67,7 +67,9 @@ export class VideoSoundTrack {
     const c = this.child
     this.child = null
     this.paused = false
-    if (c) { try { c.stdout.removeAllListeners('data'); c.kill() } catch { /* gone */ } }
+    // Round 174: ended by force. A decoder that is well ahead is stopped in the middle of writing to its pipe, which nobody reads any
+    // more: a plain request to stop (SIGTERM, on Mac and Linux) is then never looked at, and one ffmpeg stayed behind for every video.
+    if (c) { try { c.stdout.removeAllListeners('data'); c.stdout.destroy?.(); c.kill('SIGKILL') } catch { /* gone */ } }
   }
 
   stop(): void { this.kill() }

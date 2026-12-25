@@ -37,7 +37,7 @@ import { PEXELS_API_PAGE, isPexelsUrl, isPlausibleKey, parseSearchRequest, type 
 import { importFile } from './mediaFiles'
 import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './backup'
 import type { AutoBackup } from './autoBackup'
-import type { StorageCleanup } from './storageCleanup'
+import { usedMediaIds, type StorageCleanup } from './storageCleanup'
 import { parseBackupModules, type BackupModule } from '@shared/backup'
 import { importPlaylist, importSongsYielding } from './transferRepo'
 import { addSampleContent } from './sampleRepo'
@@ -617,10 +617,13 @@ export function registerIpc(
     mediaRepo.setMarkers(db, a.id, markers)
     return mediaRepo.getAsset(db, a.id)
   })
-  ipcMain.handle('media:unused', () => previewUnused(db))
+  // Round 174: also what presentations, scenes, countdowns, props and layouts use (the storage cleanup's own count): before, a file
+  // used only there was offered here as unused, and could be deleted for good.
+  const unusedNow = () => { const used = usedMediaIds(db); return previewUnused(db).filter((a) => !used.has(a.id)) }
+  ipcMain.handle('media:unused', () => unusedNow())
   ipcMain.handle('media:purge', (e, list: unknown) => {
     operatorOnly(e)
-    const unused = new Set(previewUnused(db).map((a) => a.id)) // only files nothing uses can be removed
+    const unused = new Set(unusedNow().map((a) => a.id)) // only files nothing uses can be removed
     return purgeAssets(db, dirs, ids(list).filter((n) => unused.has(n)))
   })
   // Importing slides: PowerPoint and PDF files, and photos shown as a slideshow. The file chosen in the dialog is the only one ever read.

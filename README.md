@@ -705,6 +705,16 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 174: The desk's microphone, more for scenes, and safer media
+
+- Technician desk: the microphone's level (measured before the mix, as for the warning), "silent for N seconds", and the choice of another microphone, which is used at once during a stream (`DeskMic` in `src/shared/deskSound.ts`).
+- Pre-service scenes: steps for one picture or one motion loop, and `times` for a video (1 to 20). See `src/shared/streamScenes.ts` and `StreamProgramEngine.videoDone`.
+- Saved transitions are one-click buttons in the stream bar, with Save beside the transition (`TransitionChips`, `SaveTransition`).
+- The outline sent to phones says which slides cannot go to the stream alone (`OutlineSlide.noStream`). A tap shows the reason; the Control API answers 409 with it.
+- Unused files (Media library) now uses the same search as the storage clean-up (`usedMediaIds`), so a file used only in a presentation, scene, countdown, prop or layout is not offered for deletion.
+- The process that draws the stream begins with an empty cache. It kept media files for an hour under their number, and mixed an old file with a new one that had the same number.
+- The sound decoder of a video is ended for certain (Mac and Linux). Memory over a long run: `docs/performance-round174.md`.
+
 ## Round 173: A clean start of the feed, and complete recordings
 
 - OBS and vMix join the feed at the first keyframe that is on time (`FreshStart` in `src/shared/tsRelay.ts`). While ffmpeg opens the microphone and the encoder, one to three seconds of pictures become late and arrive together; readers no longer start with those. The stream to YouTube and the recording are unchanged.

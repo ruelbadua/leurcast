@@ -1,5 +1,6 @@
 import type { Slide } from './types'
 import { isStreamTransition, type StreamTransition } from './streamTransition'
+import { isMotionId } from './motionLoops'
 
 /**
  * Round 145: pre-service scenes. A scene is a saved rotation the stream plays on its own while the audience screen shows something
@@ -12,11 +13,15 @@ import { isStreamTransition, type StreamTransition } from './streamTransition'
  */
 export type StreamSceneItem =
   | { kind: 'countdown'; seconds: number; transition?: StreamTransition }
-  | { kind: 'video'; assetId: number; title: string; transition?: StreamTransition }
+  | { kind: 'video'; assetId: number; title: string; times?: number; transition?: StreamTransition }
   | { kind: 'slides'; presentationId: number; title: string; seconds: number; transition?: StreamTransition }
+  | { kind: 'picture'; assetId: number; title: string; seconds: number; transition?: StreamTransition }
+  | { kind: 'loop'; motion: string; title: string; seconds: number; transition?: StreamTransition }
 /*
  * Round 150 (user: "Add configurable transitions for each individual step within a scene"): `transition` is how the stream goes
  * INTO this step (and, for slides, from one of its slides to the next). Missing: the stream's own transition (stream bar).
+ * Round 174: a single picture or motion loop is a step by itself (no presentation needed), and a video may play several times
+ * (`times`; missing: once).
  */
 
 export interface StreamScene {
@@ -45,7 +50,8 @@ export function sceneLayoutTarget(v: string | undefined): string | null | undefi
 export const MAX_STREAM_SCENES = 20
 export const MAX_SCENE_ITEMS = 30
 export const SCENE_SECONDS = { min: 3, max: 3600 } as const
-export const DEFAULT_SCENE_SECONDS = { countdown: 30, slides: 8 } as const
+export const DEFAULT_SCENE_SECONDS = { countdown: 30, slides: 8, picture: 10, loop: 30 } as const
+export const MAX_VIDEO_TIMES = 20
 
 const text = (x: unknown, max: number): x is string => typeof x === 'string' && x.length <= max && !/[\u0000-\u001f\u007f]/.test(x)
 const id = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x > 0 && x <= Number.MAX_SAFE_INTEGER
@@ -57,7 +63,12 @@ export function isStreamSceneItem(x: unknown): x is StreamSceneItem {
   if (o.transition !== undefined && !isStreamTransition(o.transition)) return false
   const n = Object.keys(o).length - (o.transition !== undefined ? 1 : 0)
   if (o.kind === 'countdown') return secs(o.seconds) && n === 2
-  if (o.kind === 'video') return id(o.assetId) && text(o.title, 200) && n === 3
+  if (o.kind === 'video') {
+    if (o.times !== undefined && !(typeof o.times === 'number' && Number.isInteger(o.times) && o.times >= 1 && o.times <= MAX_VIDEO_TIMES)) return false
+    return id(o.assetId) && text(o.title, 200) && n === (o.times !== undefined ? 4 : 3)
+  }
+  if (o.kind === 'picture') return id(o.assetId) && text(o.title, 200) && secs(o.seconds) && n === 4
+  if (o.kind === 'loop') return isMotionId(o.motion) && text(o.title, 200) && secs(o.seconds) && n === 4
   if (o.kind === 'slides') return id(o.presentationId) && text(o.title, 200) && secs(o.seconds) && n === 4
   return false
 }
@@ -77,7 +88,7 @@ export function isStreamScenes(x: unknown): x is StreamScene[] {
 /** One step of a running scene: a slide for some seconds, a video until it ends, or the countdown screen for some seconds. */
 export type SceneStep =
   | { kind: 'slide'; slide: Slide; ms: number; label: string; transition?: StreamTransition }
-  | { kind: 'video'; slide: Slide; label: string; transition?: StreamTransition }
+  | { kind: 'video'; slide: Slide; label: string; times?: number; transition?: StreamTransition }
   | { kind: 'countdown'; ms: number; label: string; transition?: StreamTransition }
 
 /** What the operator, phones, the Control API and Companion see of a running scene. */
@@ -92,11 +103,23 @@ export function videoSlide(assetId: number, title: string): Slide {
   return { id: `scene-video-${assetId}`, text: '', background: '#000000', action: { type: 'playMedia', asset: { id: assetId, kind: 'video', title } }, label: title }
 }
 
+/** Round 174: a slide that is only a picture, or only a motion loop, filling the stream (as a slide's background shows it). */
+export function pictureSlide(assetId: number, title: string): Slide {
+  return { id: `scene-picture-${assetId}`, text: '', background: '#000000', media: { assetId, kind: 'image', dim: 0, fit: 'contain' }, label: title }
+}
+export function loopSlide(motion: string, title: string): Slide {
+  return { id: `scene-loop-${motion}`, text: '', background: '#000000', media: { assetId: 0, kind: 'motion', motion, dim: 0, fit: 'cover' }, label: title }
+}
+
 export interface SceneResolver {
   /** The slides of a presentation, ready to show (null: it is gone). */
   slides(presentationId: number): Slide[] | null
   /** A video's name from the media library (null: not there any more). */
   video(assetId: number): { title: string } | null
+  /** Round 174: a picture's name from the media library (null: not there any more). */
+  picture?(assetId: number): { title: string } | null
+  /** Round 174: whether a motion loop (built in, imported or an own design) is still there. */
+  loop?(motion: string): boolean
   /** Why a slide cannot be shown on the stream alone (shared/streamProgram streamSlideProblem). */
   problem(slide: Slide): string | null
 }
@@ -114,7 +137,18 @@ export function sceneSteps(scene: StreamScene, r: SceneResolver): { steps: Scene
     if (it.kind === 'video') {
       const v = r.video(it.assetId)
       if (!v) { skipped.push(`the video "${it.title}" (not in the media library)`); continue }
-      steps.push({ kind: 'video', slide: videoSlide(it.assetId, v.title || it.title), label: v.title || it.title, ...tr })
+      steps.push({ kind: 'video', slide: videoSlide(it.assetId, v.title || it.title), label: v.title || it.title, ...(it.times && it.times > 1 ? { times: it.times } : {}), ...tr })
+      continue
+    }
+    if (it.kind === 'picture') {
+      const p = r.picture?.(it.assetId)
+      if (!p) { skipped.push(`the picture "${it.title}" (not in the media library)`); continue }
+      steps.push({ kind: 'slide', slide: pictureSlide(it.assetId, p.title || it.title), ms: it.seconds * 1000, label: p.title || it.title, ...tr })
+      continue
+    }
+    if (it.kind === 'loop') {
+      if (r.loop && !r.loop(it.motion)) { skipped.push(`the motion loop "${it.title}" (deleted)`); continue }
+      steps.push({ kind: 'slide', slide: loopSlide(it.motion, it.title), ms: it.seconds * 1000, label: it.title, ...tr })
       continue
     }
     const slides = r.slides(it.presentationId)
@@ -140,6 +174,8 @@ export function newScene(existing: readonly StreamScene[], idOf: () => string): 
 /** One line about an item, for the editor and the phone. */
 export function sceneItemLabel(it: StreamSceneItem): string {
   if (it.kind === 'countdown') return `Countdown screen, ${it.seconds} s`
-  if (it.kind === 'video') return `Video: ${it.title} (to its end)`
+  if (it.kind === 'video') return `Video: ${it.title} (${it.times && it.times > 1 ? `${it.times} times` : 'to its end'})`
+  if (it.kind === 'picture') return `Picture: ${it.title}, ${it.seconds} s`
+  if (it.kind === 'loop') return `Motion loop: ${it.title}, ${it.seconds} s`
   return `Slides: ${it.title}, ${it.seconds} s each`
 }

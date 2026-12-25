@@ -28,7 +28,7 @@ import { stepZoom } from '@shared/liveReducer'
 import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, OverlayCommand, OverlayState, PlaylistSlide, Settings, StageFeed } from '@shared/types'
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
-import { deviceChoice, deviceLockOf, isDeviceName, withMix } from '@shared/deskSound'
+import { deviceChoice, deviceLockOf, isDeviceName, withMix, type DeskMic } from '@shared/deskSound'
 import { deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
 import { DeskPairing } from './deskPairing'
 import { streamHealth, type AudioInput } from '@shared/stream'
@@ -122,6 +122,8 @@ export interface NetworkDeps {
   deskSystem?(): DeskSystem | null
   /** Round 159: the main computer's sound devices for the stream (ffmpeg's list). */
   listSoundDevices?(): Promise<AudioInput[]>
+  /** Round 174: the microphone alone, for the desk: its level now and how long nothing has been heard (see micWatch.ts). */
+  micState?(): DeskMic
   encoderUsed?(): string | null
   /** The computers waiting for the operator's answer changed (the operator window shows them). */
   deskAsks?(waiting: DeskPairRequest[]): void
@@ -209,6 +211,7 @@ export class NetworkManager {
         extras: (_a, dev) => ({ ...this.deskExtras(), device: { id: dev.id, name: dev.name } }),
         library: () => this.deskLibrary(),
         soundDevices: (fresh) => this.soundDevices(fresh),
+        soundLabels: () => this.soundLabels(),
         note: (text) => { try { d.relay({ type: 'note', text }) } catch { /* the operator window is closed */ } d.log?.('info', text) },
         asked: () => d.deskAsks?.(this.desk.waiting())
       }
@@ -259,7 +262,7 @@ export class NetworkManager {
       },
       device: null,
       operator: { connected: true },
-      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false) }
+      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false), mic: this.d.micState?.() ?? { level: null, silentSec: 0 } }
     }
   }
   /**
@@ -282,6 +285,8 @@ export class NetworkManager {
     return this.devicesRun
   }
   async soundDevices(fresh: boolean): Promise<string[]> { return (await this.soundInputs(fresh)).map((x) => x.id) }
+  /** Round 174: the names people know, for the inputs whose id is not that name. */
+  async soundLabels(): Promise<Record<string, string>> { return Object.fromEntries((await this.soundInputs(false)).filter((x) => x.label !== x.id).map((x) => [x.id, x.label.slice(0, 200)])) }
   private deskLibrary(): DeskLibrary {
     const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
     return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, 500), photos: (this.d.photos?.() ?? []).slice(0, 120).map((p) => ({ id: p.id, name: p.name, kind: p.kind === 'video' ? 'video' as const : 'image' as const })) }
@@ -578,7 +583,12 @@ export class NetworkManager {
       case 'obs': { if (!this.d.obs) throw new Error('OBS is not available.'); await this.d.obs.run({ action: cmd.action, ...(cmd.scene ? { scene: cmd.scene } : {}) }, true); return }
       case 'goto': return this.d.relay({ type: 'goto', slideId: cmd.slideId })
       // Round 144: the stream's own content. A slide is sent by the operator window (it has the slides); the rest runs here.
-      case 'streamSend': return this.d.relay({ type: 'streamSend', slideId: cmd.slideId })
+      case 'streamSend': {
+        // Round 174: a slide the stream cannot show alone is refused here, with the reason, so the phone (or Control API) reads it.
+        const why = this.outlineSlides.find((x) => x.id === cmd.slideId)?.noStream
+        if (why) throw new Error(why)
+        return this.d.relay({ type: 'streamSend', slideId: cmd.slideId })
+      }
       case 'streamContent': {
         if (!this.d.streamProgram) throw new Error('The stream program is not available.')
         const c = streamContentCommand(cmd.op, this.d.streamProgram.get())

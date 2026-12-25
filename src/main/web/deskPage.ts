@@ -69,6 +69,9 @@ html[data-device=phone] #fsBtn span{display:none}
 .sndrows{display:flex;flex-direction:column;gap:6px}
 .sndrow{display:grid;grid-template-columns:minmax(0,1fr) auto 4.6em auto auto;gap:6px;align-items:center}
 .sndrow .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sndrow .db{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.microw{display:grid;grid-template-columns:minmax(0,1fr) 4.6em;gap:8px;align-items:center}.microw b{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
+.micwarn{border:1px solid var(--warn);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.sl.nost{opacity:.55}.nostag{font-size:11px;color:var(--warn)}
 .sndrow button.off{border-color:var(--live);color:var(--live)}
 #snd-dev{flex:1 1 12em;min-width:0}
 html[data-device=phone] .sndrow{grid-template-columns:minmax(0,1fr) auto 3.8em auto auto}html[data-device=phone] .sndrow .mute span{display:none}
@@ -376,7 +379,10 @@ export function deskPage(nonce: string, churchName: string): string {
   <div class="box" id="sndBox"><div class="hd">${I.sound}<span>Stream sound</span></div>
     <div id="snd-rows" class="sndrows"></div>
     <div class="note" id="snd-hint"></div>
-    <h3>${I.sound}Sound device on the main computer</h3>
+    <h3>${I.sound}Microphone (sound device on the main computer)</h3>
+    <div class="microw"><div class="meter" id="mic-meter"><div id="mic-level"></div></div><b id="mic-db">–</b></div>
+    <div class="note" id="mic-note"></div>
+    <div class="micwarn hidden" id="mic-warn" role="alert"></div>
     <div class="row"><select id="snd-dev" aria-label="The stream's sound device"></select><button id="snd-find" type="button">${I.refresh}<span>Find devices</span></button><button id="snd-use" type="button" class="primary">${I.check}<span>Use</span></button></div>
     <div class="note" id="snd-devnote"></div>
   </div>
@@ -634,26 +640,27 @@ SND.forEach(function(x){
   mu.addEventListener('click',function(){var l=lvl();if(l)cmd({type:'streamMix',source:x[0],muted:!l.muted})});
   sndUi[x[0]]={dn:dn,up:up,v:v,mu:mu};
 });
-var sndList=null,sndAsked=false;
+var sndList=null,sndAsked=false,sndNames={};
+function micName(id){return sndNames[id]||id}
 function sndDevices(fresh){
   $('snd-find').disabled=true;
   return api('/api/desk/sound'+(fresh?'?fresh=1':''),{method:'GET'}).then(function(r){
     $('snd-find').disabled=false;
     if(r.status===401){signOut('Signed out. Sign in again.');return}
     if(r.status!==200){$('snd-devnote').textContent=(r.body&&r.body.error)||'The main computer did not give its sound devices.';return}
-    sndList=r.body.devices||[];drawDevices();
+    sndList=r.body.devices||[];sndNames=r.body.labels||{};drawDevices();
   },function(){$('snd-find').disabled=false;toast('The main computer did not answer.')});
 }
 function drawDevices(){
   var m=st&&st.desk&&st.desk.sound,sel=$('snd-dev'),keep=sel.value,cur=m?m.device:'';
   sel.textContent='';opt(sel,'','No device (the stream sends silence)');
   var names=(sndList||[]).slice();if(cur&&names.indexOf(cur)<0)names.unshift(cur);
-  names.forEach(function(n){opt(sel,n,n+(n===cur?' (in use)':''))});
+  names.forEach(function(n){opt(sel,n,micName(n)+(n===cur?' (in use)':''))});
   sel.value=sel.dataset.touched==='1'&&names.concat(['']).indexOf(keep)>=0?keep:cur;
 }
 $('snd-dev').addEventListener('change',function(){this.dataset.touched='1';renderSound()});
 $('snd-find').addEventListener('click',function(){sndDevices(true)});
-$('snd-use').addEventListener('click',function(){var v=$('snd-dev').value;cmd({type:'streamMic',device:v}).then(function(ok){if(ok){$('snd-dev').dataset.touched='';toast(v?'The stream now uses '+v+'.':'The stream now sends silence.',true)}})});
+$('snd-use').addEventListener('click',function(){var v=$('snd-dev').value;cmd({type:'streamMic',device:v}).then(function(ok){if(ok){$('snd-dev').dataset.touched='';toast(v?'The microphone is now '+micName(v)+'.':'No microphone: the stream sends silence.',true)}})});
 function renderSound(){
   var m=st&&st.desk&&st.desk.sound,ok=can('stream');$('sndBox').classList.toggle('hidden',!m);if(!m)return;
   SND.forEach(function(x){var u=sndUi[x[0]],l=m.mix[x[0]];if(!l)return;
@@ -666,7 +673,20 @@ function renderSound(){
   if(sndList!==null&&$('snd-dev').dataset.touched!=='1')drawDevices();
   var sel=$('snd-dev').value,changed=sel!==m.device;
   $('snd-dev').disabled=!ok||!!m.deviceLock;$('snd-find').disabled=!ok;$('snd-use').disabled=!ok||!!m.deviceLock||!changed;
-  $('snd-devnote').textContent=!ok?'Your access does not include the stream.':m.deviceLock?m.deviceLock:sndList!==null&&sndList.length===0?'The main computer gave no list of sound devices (it lists them on Windows). In use: '+(m.device||'none'):'In use: '+(m.device||'none (silence)')+'. The stream and recordings use the new device from their next start.';
+  $('snd-devnote').textContent=!ok?'Your access does not include the stream.':m.deviceLock?m.deviceLock:sndList!==null&&sndList.length===0?'The main computer gave no list of sound devices (it lists them on Windows). In use: '+(m.device||'none'):'In use: '+(m.device?micName(m.device):'none (silence)')+'. While a stream or recording runs, a change is used at once: the sound pauses for about a second and the picture goes on. If the new one cannot be opened, the old one is used again.';
+  renderMic(m,ok);
+}
+// Round 174: the microphone alone, before its level above: how loud it is, and that nothing at all comes from it.
+function renderMic(m,ok){
+  var c=m.mic||{level:null,silentSec:0},on=m.device&&c.level!==null,lv=on?Math.max(0,Math.min(100,(c.level+60)*100/60)):0;
+  $('mic-level').style.width=lv+'%';$('mic-level').style.background=on&&c.level>-3?'var(--live)':on&&c.level>-12?'var(--warn)':'var(--ok)';
+  var t=!on?'–':c.level<=-80?'silent':c.level+' dB';if($('mic-db').textContent!==t)$('mic-db').textContent=t;
+  var n=!m.device?'No microphone is chosen.':!on?'The level shows while a stream or a recording runs, or OBS or vMix reads the feed.':m.mix.mic.muted?'It is turned off in the levels above, so it is not heard in the stream.':'';
+  if($('mic-note').textContent!==n)$('mic-note').textContent=n;$('mic-note').classList.toggle('hidden',!n);
+  var w=c.silentSec>0&&m.device,s=c.silentSec>=120?Math.round(c.silentSec/60)+' minutes':c.silentSec+' seconds';
+  $('mic-warn').classList.toggle('hidden',!w);
+  var x=w?'No sound has come from '+micName(m.device)+' for '+s+'. It may be muted: check the switch on the microphone and the sound settings of the main computer'+(ok?', or choose another one here.':'.'):'';
+  if($('mic-warn').textContent!==x)$('mic-warn').textContent=x;
 }
 // Round 158: the web page on the audience screen, with the phone remote's web controls (the same /api/web the phone uses).
 function webSend(c){return api('/api/web',{method:'POST',body:c}).then(function(r){if(r.status===401){signOut('Signed out. Sign in again.');return}if(r.status!==200||(r.body&&r.body.ok===false))toast((r.body&&(r.body.message||r.body.error))||'That did not reach the page.')},function(){toast('The main computer did not answer.')})}
@@ -726,7 +746,8 @@ function drawSlides(gs,gi,active){
     // Round 159: a countdown item's live card shows the countdown as it runs (the Countdown screen's timer).
     if(sl.countdown&&id===active){var cl=mk('div','cdl',cdText(),th);cl.id='cdLive'}
     var m=mk('div','meta',undefined,b);mk('b',undefined,String(i+1),m);mk('span','lb',sl.label||'Slide',m);if(id===active)mk('span','tag','LIVE',m);
-    b.addEventListener('click',function(){if(toStream)cmd({type:'streamSend',slideId:id}).then(function(ok){if(ok)toast('Sent to the stream: slide '+(i+1),true)});else cmd({type:'goto',slideId:id})});
+    if(toStream&&sl.noStream){b.classList.add('nost');mk('span','nostag','Not for stream only',m)}
+    b.addEventListener('click',function(){if(toStream&&sl.noStream)toast(sl.noStream);else if(toStream)cmd({type:'streamSend',slideId:id}).then(function(ok){if(ok)toast('Sent to the stream: slide '+(i+1),true)});else cmd({type:'goto',slideId:id})});
     if(id===active)activeEl=b;
   });
   requestAnimationFrame(fitThumbs);

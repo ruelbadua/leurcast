@@ -23,7 +23,7 @@ export function usedMediaIds(db: SqlDb): Set<number> {
       .filter((c) => /^[A-Za-z0-9_]+$/.test(c.name) && (c.type === '' || /TEXT|CHAR|CLOB|JSON/i.test(c.type)))
     for (const c of cols) {
       // Only text that can hold a reference is read (bible verses and lyrics are skipped by the LIKE).
-      const rows = db.prepare(`SELECT "${c.name}" AS v FROM "${t}" WHERE "${c.name}" LIKE '%Id"%' OR "${c.name}" LIKE '%media://%'`).all() as { v: unknown }[]
+      const rows = db.prepare(`SELECT "${c.name}" AS v FROM "${t}" WHERE "${c.name}" LIKE '%Id"%' OR "${c.name}" LIKE '%media://%' OR "${c.name}" LIKE '%"a-%'`).all() as { v: unknown }[]
       for (const r of rows) if (typeof r.v === 'string') collectRefIds(r.v, used)
     }
   }

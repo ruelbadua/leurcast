@@ -36,7 +36,7 @@ export interface StreamProgramDeps {
 
 /** If a video's length is still unknown this long after it started, the scene moves on (it cannot tell when the video ends). */
 export const SCENE_VIDEO_UNKNOWN_MS = 20_000
-interface SceneRun { scene: StreamScene; steps: SceneStep[]; i: number; started: boolean; lastLeft: number | null; failures: number; note: string }
+interface SceneRun { scene: StreamScene; steps: SceneStep[]; i: number; started: boolean; lastLeft: number | null; failures: number; note: string; plays: number }
 
 /**
  * Round 142: the stream's own content (see shared/streamProgram.ts), kept in the main process next to the audience's live state and
@@ -99,7 +99,7 @@ export class StreamProgramEngine {
     }
     else if (c.type === 'videoEnded') this.armEnd() // woke a moment early: wait for the rest
     // Round 145: a scene's video ended: the scene moves on.
-    if (c.type === 'videoEnded' && this.state !== before && this.run && this.run.steps[this.run.i]?.kind === 'video') setTimeout(() => this.next(), 0)
+    if (c.type === 'videoEnded' && this.state !== before && this.run && this.run.steps[this.run.i]?.kind === 'video') setTimeout(() => this.videoDone(), 0)
     return this.state
   }
 
@@ -115,7 +115,7 @@ export class StreamProgramEngine {
     this.stopScene('scene')
     if (steps.some((s) => s.kind === 'countdown')) this.d.startCountdown?.()
     const note = skipped.length ? `Left out: ${skipped.join('; ')}.` : ''
-    this.run = { scene, steps, i: -1, started: false, lastLeft: null, failures: 0, note }
+    this.run = { scene, steps, i: -1, started: false, lastLeft: null, failures: 0, note, plays: 0 }
     this.d.log?.('info', `The stream plays the scene "${scene.name}" (${steps.length} step${steps.length === 1 ? '' : 's'}${scene.followAtZero ? ', following the audience screen when the countdown reaches zero' : ''})${note ? '. ' + note : ''}`)
     const lay = sceneLayoutTarget(scene.layout)
     if (lay !== undefined) this.layout(lay, `the scene "${scene.name}" started`)
@@ -146,7 +146,17 @@ export class StreamProgramEngine {
     const nx = r.steps.length > 1 ? r.steps[(r.i + 1) % r.steps.length] : null
     const nv = nx && nx.kind === 'video' ? slideVideo(nx.slide)?.id : undefined
     const cv = st.kind === 'video' ? slideVideo(st.slide)?.id : undefined
-    return { id: r.scene.id, name: r.scene.name, step: r.i + 1, steps: r.steps.length, label: st.label, followAtZero: r.scene.followAtZero, ...(r.note ? { note: r.note } : {}), ...(nv !== undefined && nv !== cv ? { nextVideo: nv } : {}), ...(st.transition ? { transition: st.transition } : {}) }
+    return { id: r.scene.id, name: r.scene.name, step: r.i + 1, steps: r.steps.length, label: st.kind === 'video' && st.times ? `${st.label} (${r.plays + 1} of ${st.times})` : st.label, followAtZero: r.scene.followAtZero, ...(r.note ? { note: r.note } : {}), ...(nv !== undefined && nv !== cv ? { nextVideo: nv } : {}), ...(st.transition ? { transition: st.transition } : {}) }
+  }
+
+  /** Round 174: a scene's video ended: once more when its step says so, else the next step. */
+  private videoDone(): void {
+    const r = this.run, st = r?.steps[r.i]
+    if (!r || st?.kind !== 'video') return
+    r.plays++
+    if (r.plays >= (st.times ?? 1) || !this.state.video) { this.next(); return }
+    this.apply({ type: 'video', op: 'restart' })
+    this.apply({ type: 'sceneInfo', scene: this.stepInfo(r, st) })
   }
 
   /** The scene's next step (round again after the last). */
@@ -157,6 +167,7 @@ export class StreamProgramEngine {
     const again = r.started && r.steps.length === 1
     r.i = (r.i + 1) % r.steps.length
     r.started = true
+    r.plays = 0
     const st = r.steps[r.i]
     // Round 150: the step's information (with its own transition) is set in the same change as its content, so the stream page
     // sees the transition into the step together with the new picture.

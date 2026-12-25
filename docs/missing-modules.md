@@ -181,7 +181,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 274. ~~Web page pictures in previews~~ (kept by the main computer when the page is live, from the shared screen picture; Canva, Vimeo, any site). **Open**: Canva and Vimeo tested with the real pages blocked here; the kept picture was shown from the live screen.
 275. ~~Technician desk keeps phone and tablet screens on~~ (Wake Lock on https, silent video on http; status pill; let go on sign-out or leaving). **Open**: not tried on real phones or tablets.
 276. ~~Countdown time on the phone remote's live card.~~
-277. Per-channel sound meters on the desk. **Open**: needs per-source measuring in the stream's sound chain.
+277. Per-channel sound meters on the desk. The microphone has one since Round 174. **Open** for videos, music and camera sound: needs per-source measuring in the stream's sound chain.
 
 **Round 159**
 269. ~~Stream sound box on the desk~~: levels and On / Off for microphone, video, music and camera sound (same settings as the Streaming page); the main computer's sound device from its own list, changed only off air. **Open**: try the list on Windows with real microphones.
@@ -196,7 +196,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 265. ~~Bible double-click / double-tap to send~~; "Prev" on phones.
 266. ~~Audio and video times on one line.~~
 267. ~~Double-tap full screen on phones and tablets~~ (the phone remote's code) with a Full screen button. **Open**: try on a real iPhone and Android tablet.
-268. Microphone choice from the desk: **feasibility only** (see README Round 158): possible for the main PC's stream microphone (list on the main PC, short encoder restart on air) and for OBS on a streaming PC; not built yet.
+268. ~~Microphone choice from the desk~~ Done in Round 174 for the main PC's stream microphone (**open** for OBS on a streaming PC). Before: possible for the main PC's stream microphone (list on the main PC, short encoder restart on air) and for OBS on a streaming PC; not built yet.
 
 **Round 157**
 256. ~~Layout check on the phone remote and stage display~~ (suggested, asked for): six remote sizes, five stage sizes, long title and long unbroken word. Fixed: long titles could not go live (label limit 120 → 200), one long word widened the remote page so tabs could not be tapped, chat chips off screen, Bible bar covering Search sideways, small sideways picture labels over the lyrics.
@@ -276,11 +276,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 208. ~~The countdown screen never reached the stream (the stream page, the OBS audience page and the recording drew only the slide under it).~~ Drawn there now in its plain look; checked on the feed.
 209. ~~Pre-service scenes.~~ Countdown, library videos and presentation slides in turn on the stream only; Play / Stop in the stream bar, the phone, the Control API and Companion 1.4.0; optional hand-back to the audience screen at zero. Checked on the feed with the audience window unchanged.
 210. ~~Countdown designs (built-in, premium, your own)~~ drawn on the stream page in Round 146; a camera behind the countdown is still not drawn there. **Open** for the camera.
-211. A scene item for a single picture or motion loop (today: put it on a slide in a presentation) and a promo video that loops a set number of times. **Open.**
+211. ~~A scene item for a single picture or motion loop, and a promo video that loops a set number of times.~~ Done in Round 174.
 
 **Round 144**
 206. ~~The stream's own content from the phone remote, the Control API and Companion.~~ Phone card and Stream only in Slides (Screen permission), `stream-content/*` and `stream-send/<id>`, `streamContent` in the status, Companion module 1.3.0. Checked against the running app.
-207. A phone's Stream only tap on a web page slide is refused in LeurCast with a toast; the phone itself only sees that the request was sent. **Open**: tell the phone why (the outline would need to say which slides can go to the stream).
+207. A phone's Stream only tap on a web page slide is refused in LeurCast with a toast; the phone itself only sees that the request was sent. **Done in Round 174** (the slide is marked, a tap says why). Before: tell the phone why (the outline would need to say which slides can go to the stream).
 
 **Round 143**
 205. ~~Videos on the stream alone, in step with their sound.~~ Measured flash-to-beep on the feed: the same as the audience path within one frame (median 17 ms against 22 ms in the third run). Play / pause, from the start, loop, ends by itself; length read from the file when the library has none.
@@ -310,7 +310,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 139**
 185. ~~OBS feed freezing and jumping.~~ (Taken back out in Round 140, item 192.) With the encoder's sound late (an audio device), the feed sent 110-140 repeated frames of every 150. While the feed runs alone, the frame clock moves its timeline later in 0.2 s steps (`FrameClock.forgive`, 'G' message) instead; 0 repeats measured with the sound 2 s late (76-82% before). The stream to destinations is unchanged.
 186. ~~Lip sync check competing with the audience screen.~~ While the feed runs alone its decoders run at the lowest priority, and two failed checks in a row wait 60 s.
-187. Open: memory (Round 140: the camera adds to it per output; see README). 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
+187. **Round 174**: a long run with a video, slides, a loop and the feed stays level here (`docs/performance-round174.md`); on Mac and Linux a sound decoder was left behind per video (fixed). Still open: the Windows figure (Round 140: the camera adds to it per output; see README). 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
 188. Open: the audience window itself was not changed; whether it stutters with the feed off on the same PC is not known.
 
 **Round 138**
@@ -877,3 +877,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Round 173
 320. ~~The first seconds of the feed for OBS are old and late pictures, and OBS stays that much later.~~ Done in Round 173; to be confirmed on the church PC. A stream to YouTube and a recording that start the pipeline themselves still begin with those pictures.
+
+## Round 174
+321. ~~Unused files in the Media library could list files used in presentations, scenes, countdowns, props or layouts.~~ Done in Round 174.
+322. ~~A video black on the stream when a file with the same number was kept in the stream page's cache.~~ Done in Round 174. When a file is replaced during a running stream, the old one can stay on the stream until the stream or feed is started again. **Open.**

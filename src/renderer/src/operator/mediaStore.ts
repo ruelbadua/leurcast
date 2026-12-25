@@ -224,7 +224,7 @@ export const useMedia = create<MediaStore>((set, get) => {
         const unused = await window.api.media.unused()
         if (unused.length === 0) { say(true, 'Every file in the library is in use.'); return }
         const names = unused.slice(0, 8).map((a) => `• ${a.name}`).join('\n') + (unused.length > 8 ? `\n…and ${unused.length - 8} more` : '')
-        if (!await confirmAsk(`Permanently delete ${unused.length} file${unused.length === 1 ? '' : 's'} that no song, theme or playlist uses?\n\n${names}\n\nThis cannot be undone.`)) return
+        if (!await confirmAsk(`Permanently delete ${unused.length} file${unused.length === 1 ? '' : 's'} that nothing in LeurCast uses?\n\n${names}\n\nThis cannot be undone.`)) return
         const n = await window.api.media.purge(unused.map((a) => a.id))
         set({ selectedId: null })
         say(true, `Removed ${n} unused file${n === 1 ? '' : 's'}.`)

@@ -23,9 +23,9 @@ export const isCleanupSettings = (x: unknown): x is CleanupSettings =>
  * purpose: any key ending in "assetId"/"AssetId" or named mediaId, plus media://asset/N links. A number that only looks like
  * a reference keeps a file; it never removes one.
  */
-const REF_RE = /"(?:[A-Za-z]*[aA]ssetId|mediaId|videoId|imageId|audioId|posterId)"\s*:\s*(\d+)|media:\/\/(?:asset|thumb)\/(\d+)/g
+const REF_RE = /"(?:[A-Za-z]*[aA]ssetId|mediaId|videoId|imageId|audioId|posterId)"\s*:\s*(\d+)|media:\/\/(?:asset|thumb)\/(\d+)|"a-(\d{1,12})"/g
 export function collectRefIds(text: string, into = new Set<number>()): Set<number> {
-  for (const m of text.matchAll(REF_RE)) into.add(Number(m[1] ?? m[2]))
+  for (const m of text.matchAll(REF_RE)) into.add(Number(m[1] ?? m[2] ?? m[3])) // Round 174: "a-12", an imported motion loop
   return into
 }
 

@@ -75,19 +75,42 @@ export class MicWatch {
   }
 }
 
+/** Round 174: the microphone's level for the desk: the loudest reading of the last half second (null: no reading for two seconds). */
+export class MicLevel {
+  private last: { at: number; db: number }[] = []
+  feed(db: number, now: number): void {
+    this.last = this.last.filter((x) => now - x.at < 500)
+    this.last.push({ at: now, db })
+  }
+  read(now: number): number | null {
+    const x = this.last.filter((r) => now - r.at < 2_000)
+    if (x.length === 0) return null
+    const m = Math.max(...x.map((r) => r.db))
+    return m < -99 ? -99 : Math.round(m)
+  }
+  clear(): void { this.last = [] }
+}
+
 /**
  * The stream's encoder and a recording with its own size each watch the same microphone. The operator is told once: when the first
  * reports it, and again when it is heard (or no longer watched) everywhere.
  */
 export class MicAlarm {
   private silent = new Set<string>()
-  constructor(private tell: (e: MicSilence) => void) {}
+  /** Round 174: since when nothing has been heard, while the report stands (null: heard, or not watched). */
+  since: number | null = null
+  constructor(private tell: (e: MicSilence) => void, private now: () => number = Date.now) {}
   report(from: 'stream' | 'recording', e: MicSilence): void {
     const before = this.silent.size
     if (e.silent) this.silent.add(from); else this.silent.delete(from)
+    if (this.silent.size === 0) this.since = null
+    else if (e.silent && this.since === null) this.since = this.now() - e.sec * 1000
     if ((before > 0) !== (this.silent.size > 0)) this.tell(e)
   }
 }
+
+/** Round 174: a silence for the desk in steps of 10 seconds, then of minutes, so its state is not sent again every second. */
+export const silentFor = (ms: number): number => { const s = Math.max(10, Math.floor(ms / 1000)); return s < 120 ? Math.floor(s / 10) * 10 : Math.floor(s / 60) * 60 }
 
 /** What the operator reads. */
 export function micSilentText(label: string, sec: number): string {

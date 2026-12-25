@@ -9,12 +9,21 @@ import { MIX_MAX_DB, MIX_MIN_DB, MIX_SOURCES, clampDb, type FullMix, type MixSou
  * (viewers stay connected); a device that cannot be opened puts the previous one back. The device list is the main computer's own (ffmpeg lists it there); a
  * browser never sees or opens the main computer's microphones.
  */
+/** Round 174: the microphone itself (before its level in the mixer), as the desk shows it. */
+export interface DeskMic {
+  /** dBFS, -99 for silence; null while nothing listens to it (no stream, recording or feed being read). */
+  level: number | null
+  /** How long nothing at all has been heard, once that is long enough to warn about (Round 171); 0: no warning. */
+  silentSec: number
+}
+
 export interface DeskSound {
   mix: FullMix
   /** The sound device the stream and recordings use ('' = none: the stream sends silence). */
   device: string
   /** Why the device cannot be changed now (null: it can). */
   deviceLock: string | null
+  mic?: DeskMic
 }
 
 export const DEVICE_NAME_MAX = 200

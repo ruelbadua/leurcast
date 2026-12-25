@@ -57,6 +57,50 @@ export function TransitionPresetPick({ value, onPick, className = '' }: { value:
   )
 }
 
+/** Round 174: keep the stream bar's transition under a name typed here (Enter saves, Escape leaves it). */
+export function SaveTransition({ value }: { value: StreamTransition }) {
+  const [list, setList] = useTransitionPresets()
+  const [name, setName] = useState<string | null>(null)
+  const saved = transitionPresetFor(list, value)
+  const start = (): void => {
+    if (list.length >= MAX_TRANSITION_PRESETS) { toast(`Up to ${MAX_TRANSITION_PRESETS} saved transitions. Delete one in Streaming layout first.`, 'warn'); return }
+    setName(freePresetName(trLabel(value), list))
+  }
+  const save = (): void => {
+    const n = freePresetName((name ?? '').trim().slice(0, PRESET_NAME_MAX) || trLabel(value), list)
+    setName(null)
+    void setList([...list, { id: newPresetId('tp', list), name: n, transition: { ...value } }])
+  }
+  if (name !== null) {
+    return (
+      <span className="flex min-w-0 flex-[2_1_0] items-center gap-1">
+        <input autoFocus aria-label="Name of the saved transition" className="h-6 w-full min-w-0 rounded-md border border-preview bg-base px-1 text-[10px] text-ink" value={name} maxLength={PRESET_NAME_MAX} data-transition-name
+          onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); else if (e.key === 'Escape') setName(null) }} />
+        <button type="button" className="h-6 shrink-0 rounded-md border border-preview bg-preview px-1.5 text-[10px] font-semibold text-onaccent" onClick={save} data-transition-name-save>Save</button>
+      </span>
+    )
+  }
+  return (
+    <button type="button" className="flex h-6 shrink-0 items-center gap-1 rounded-md border border-line bg-raised px-1.5 text-[10px] text-muted hover:text-ink disabled:opacity-45" disabled={!!saved}
+      title={saved ? `Saved as “${saved.name}”` : 'Save this effect and length under a name, as a button below'} aria-label="Save this transition" onClick={start} data-transition-save><Bookmark size={12} aria-hidden /> Save</button>
+  )
+}
+
+/** Round 174: the saved transitions as buttons (nothing while there are none). Rename and delete: Streaming layout. */
+export function TransitionChips({ value, onPick }: { value: StreamTransition; onPick: (t: StreamTransition) => void }) {
+  const [list] = useTransitionPresets()
+  const now = transitionPresetFor(list, value)
+  if (list.length === 0) return null
+  return (
+    <div className="flex max-h-[3.4rem] flex-wrap gap-1 overflow-y-auto" role="group" aria-label="Saved transitions" data-transition-chips>
+      {list.map((p) => (
+        <button key={p.id} type="button" aria-pressed={now?.id === p.id} data-transition-chip={p.id} title={p.name === trLabel(p.transition) ? 'Use this transition' : `Use this transition: ${trLabel(p.transition)}`} onClick={() => onPick({ ...p.transition })}
+          className={`h-6 max-w-[9rem] truncate rounded-md border px-1.5 text-[10px] font-semibold ${now?.id === p.id ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-muted hover:border-muted hover:text-ink'}`}>{p.name}</button>
+      ))}
+    </div>
+  )
+}
+
 const field = 'h-8 rounded-md border border-line bg-base px-2 text-xs text-ink'
 const btn = 'flex items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-muted disabled:opacity-45'
 

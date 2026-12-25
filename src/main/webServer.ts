@@ -91,6 +91,7 @@ export interface WebServerDeps {
     library(): DeskLibrary
     /** Round 159: the main computer's sound devices for the stream (fresh: list them again now). */
     soundDevices?(fresh: boolean): Promise<string[]>
+    soundLabels?(): Promise<Record<string, string>>
     /** A short line for the operator window (what a desk changed). */
     note(text: string): void
     /** A pairing request reached the operator (the server adds the person's name). */
@@ -689,7 +690,7 @@ export class WebServer {
       if (!WebServer.can(a, 'stream')) return this.fail(res, 403, 'Your access does not include the stream.')
       const fresh = url.searchParams.get('fresh') === '1'
       const devices = this.deps.desk.soundDevices ? await this.deps.desk.soundDevices(fresh) : []
-      return this.json(res, 200, { devices })
+      return this.json(res, 200, { devices, labels: (await this.deps.desk.soundLabels?.()) ?? {} })
     }
     if (path === '/api/login' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')

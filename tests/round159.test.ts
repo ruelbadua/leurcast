@@ -63,7 +63,7 @@ describe('Round 159: the stream sound box on the desk', () => {
     expect(net).toMatch(/case 'streamMix': \{[\s\S]{0,300}this\.d\.settings\.set\('stream', \{ \.\.\.cfg, mix: withMix\(mixOf\(cfg\), cmd\.source, cmd\.db, cmd\.muted\) \}\)/)
     expect(net).toMatch(/case 'streamMic': \{[\s\S]{0,200}const lock = deviceLockOf\(this\.d\.stream\.get\(\)\.state, this\.d\.record\.get\(\)\.state, this\.d\.record\.opensDevice\?\.\(\) \?\? false\)\s+if \(lock\) throw new Error\(lock\)/)
     expect(net).toMatch(/deviceChoice\(cmd\.device, list\)/)
-    expect(net).toContain('sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false) }')
+    expect(net).toContain('sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false), mic: ')
     // the device list is ffmpeg's on the main computer, kept 30 s, one run at a time
     expect(net).toMatch(/now - this\.devicesMemo\.at < 30_000/)
     expect(net).toMatch(/if \(!this\.devicesRun\)/)

@@ -10,7 +10,7 @@ import { VideoSoundTrack } from './videoSound'
 import { LipProbe } from './lipProbe'
 import { LipFix } from '@shared/lipProbe'
 import { LevelWatch, gainOf, mixOf, parseMeter, type StreamMix } from '@shared/streamMix'
-import { MicWatch, parseMicLevel, type MicSilence } from '@shared/micWatch'
+import { MicLevel, MicWatch, parseMicLevel, type MicSilence } from '@shared/micWatch'
 import { FreshStart, TsRelay, type RelaySink } from '@shared/tsRelay'
 import type { WebControlCommand } from '@shared/webControl'
 
@@ -268,6 +268,9 @@ export class StreamController {
   private hadOutput = false // the encoder produced something in this stream, so a device failing now is one that stopped
   // Round 55: the level meter (what viewers hear) and a quick encoder restart when the audio device's level changes while live.
   private meter = new LevelWatch()
+  private micNow = new MicLevel()
+  /** Round 174: the microphone's own level now (null: nothing listens to it), for the technician desk. */
+  micLevel(): number | null { return this.micNow.read(this.now()) }
   private micWatch = new MicWatch() // Round 171: the microphone alone, also while only the feed or a program recording runs
   private meterShownAt = 0
   private mixTimer: unknown = null
@@ -1021,6 +1024,7 @@ export class StreamController {
   /** Round 171: a reading of the microphone itself. Muted in the mixer on purpose is no reason for a warning. */
   private onMicLevel(db: number): void {
     const device = this.cfg?.audioDevice
+    if (device && !this.noDevice) this.micNow.feed(db, this.now())
     if (!device || this.noDevice || mixOf(this.cfg!).mic.muted) { this.micEnd(); return }
     for (const e of this.micWatch.feed(device, db, this.now())) this.tellMic(e)
   }

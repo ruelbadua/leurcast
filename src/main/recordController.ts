@@ -3,7 +3,7 @@ import { KeepUpWatch, slowerFps, MIN_FREE_BYTES, concatList, parseSavedFile, par
 import type { Platform } from '@shared/stream'
 import { DIRECT_READY_MS, type CaptureHandle, type ChildLike, type DirectCaptureEvents } from './streamController'
 import type { VideoClock } from '@shared/videoClock'
-import { MicWatch, parseMicLevel, withoutMicLevels, type MicSilence } from '@shared/micWatch'
+import { MicLevel, MicWatch, parseMicLevel, withoutMicLevels, type MicSilence } from '@shared/micWatch'
 
 export interface RecordDeps {
   settings(): RecordSettings
@@ -738,6 +738,9 @@ export class RecordController {
     return true
   }
 
+  private micNow = new MicLevel()
+  /** Round 174: the microphone's own level now, from a recording that opens it itself (null: it does not). */
+  micLevel(): number | null { return this.micNow.read(this.clock()) }
   private micWatch = new MicWatch()
   private micEnd(): void { const e = this.micWatch.end(); if (e) this.tellMic(e) }
   private tellMic(e: MicSilence): void {
@@ -752,7 +755,7 @@ export class RecordController {
     if (this.hand && !(this.d.appAudio?.origin && this.d.appAudio.port() !== null) && /Input #0/.test(this.tail)) this.takeOver()
     for (const line of text.split(/[\r\n]+/)) {
       const mic = parseMicLevel(line)
-      if (mic !== null && this.ownEncoder && this.device) for (const e of this.micWatch.feed(this.device, mic, this.clock())) this.tellMic(e)
+      if (mic !== null && this.ownEncoder && this.device) { this.micNow.feed(mic, this.clock()); for (const e of this.micWatch.feed(this.device, mic, this.clock())) this.tellMic(e) }
       // A copy (Round 122) prints `size= time= bitrate= speed=` with no frame count: that is progress too.
       const c = parseProgress(line) ? null : parseSenderProgress(line)
       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)

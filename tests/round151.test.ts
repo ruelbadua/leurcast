@@ -42,7 +42,7 @@ describe('Round 151: saved transitions', () => {
     expect(id).toMatch(/^tp-[a-z0-9]+$/)
   })
   it('is offered in the stream bar, the scene steps and the Streaming layout workspace (as a copy)', () => {
-    expect(src('renderer/src/operator/StreamProgramBar.tsx')).toContain('<TransitionPresetPick value={tr} onPick={setTransition}')
+    expect(src('renderer/src/operator/StreamProgramBar.tsx')).toContain('<TransitionChips value={tr} onPick={setTransition} />')
     expect(src('renderer/src/operator/StreamScenes.tsx')).toContain('<TransitionPresetPick value={value} onPick={onChange} />')
     expect(src('renderer/src/operator/StreamingWorkspace.tsx')).toContain('<TransitionPresetsCard')
     expect(src('renderer/src/operator/Presets.tsx')).toContain('onPick({ ...p.transition })')

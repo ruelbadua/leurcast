@@ -131,6 +131,7 @@ export function deskNote(cmd: RemoteCommand, by: string): string | null {
     case 'streamContent': return cmd.op === 'follow' ? `${who} made the stream follow the audience screen again.` : null
     case 'streamScene': return `${who} started a scene on the stream.`
     case 'streamLayout': return `${who} ${cmd.id === null ? 'turned the stream layout off' : 'changed the stream layout'}.`
+    case 'streamMic': return cmd.device ? `${who} changed the microphone to “${cmd.device}”.` : `${who} turned the microphone off for the stream and recordings.`
     case 'streamTransition': return null
     default: return null
   }

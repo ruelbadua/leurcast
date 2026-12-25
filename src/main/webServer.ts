@@ -1,4 +1,5 @@
 import { MIRROR_END_JPEG } from './webMirror'
+import { LOOP_VIDEO_FILE, type LoopVideoEntry } from '../shared/loopVideo'
 import { fontMime } from '@shared/fonts'
 import type { RemoteDesign } from '../shared/remoteDesign'
 import { randomBytes } from 'node:crypto'
@@ -58,6 +59,10 @@ export interface WebServerDeps {
   frameFile?(name: string): { path: string; mime: string } | null
   /** Round 124: an own motion design's moving picture with its colours and speed (SVG text), null when it has none. */
   motionDesignSvg?(id: string): Promise<string | null>
+  /** Round 165: the motion loops drawn once into seamless videos (loop id → files, speed, design look), for the stream page. */
+  loopVideos?(): Record<string, LoopVideoEntry>
+  /** Round 165: where a made loop video is (null for anything else). */
+  loopVideoPath?(file: string): string | null
   auth: RemoteAuth
   /** Round 47: false when the licence does not include remote users (then only the shared PIN signs in). */
   usersAllowed?(): boolean
@@ -1011,6 +1016,29 @@ export class WebServer {
       if (!svg) return this.fail(res, 404, 'Not found.')
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
       return void res.end(svg)
+    }
+    // Round 165: the motion loops drawn once into seamless videos, for the stream page and the OBS / vMix pages (key= only). Those
+    // pages drew a built-in moving picture into a canvas 30 times a second on the processor, next to the encoder; the video is
+    // decoded by the graphics chip. A phone (t=) never gets them: it shows the loop's still picture, as before (Round 160).
+    if (path === '/loop-videos' && method === 'GET') {
+      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
+      return void res.end(JSON.stringify(this.deps.loopVideos?.() ?? {}))
+    }
+    const lv = /^\/loop-video\/([a-z0-9.-]{1,100}\.mp4)$/.exec(path)
+    if (lv && (method === 'GET' || method === 'HEAD')) {
+      if (!this.keyOk(url) || !LOOP_VIDEO_FILE.test(lv[1])) return this.fail(res, 404, 'Not found.')
+      const p = this.deps.loopVideoPath?.(lv[1])
+      let size: number
+      try { if (!p) throw new Error('none'); size = statSync(p).size } catch { return this.fail(res, 404, 'Not found.') }
+      const range = parseRange(req.headers.range, size)
+      // A made file never changes (its name holds the hash of what it shows), so it may be kept for a day.
+      const common = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }
+      if (range === null) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return void res.end() }
+      const r = range === 'none' ? { start: 0, end: size - 1 } : range
+      res.writeHead(range === 'none' ? 200 : 206, { ...common, 'Content-Length': r.end - r.start + 1, ...(range === 'none' ? {} : { 'Content-Range': `bytes ${r.start}-${r.end}/${size}` }) })
+      if (method === 'HEAD' || size === 0) return void res.end()
+      return void createReadStream(p as string, { start: r.start, end: r.end }).on('error', () => res.destroy()).pipe(res)
     }
     const fm = /^\/fonts\/([a-z0-9-]{1,80}\.(?:woff2|woff|ttf|otf))$/.exec(path)
     if (fm && method === 'GET') {

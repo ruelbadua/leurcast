@@ -212,6 +212,65 @@ function svgLoop(parent,src,onFail,look){
   document.body.appendChild(img);img.src=src;
   return c;
 }
+// Round 165: a built-in moving picture (or an own design on one) that LeurCast has drawn once into a seamless video plays that
+// video here too (the stream page, the feed for OBS and vMix, and the OBS / vMix pages; key= only, never a phone). Drawing it into
+// the canvas above cost the stream page's process a large part of a core next to the encoder; the video is decoded by the graphics
+// chip, at 1280 × 720 (the drawing was half size). The loop is drawn as before until the video really plays, then the video fades
+// in over it and the drawing stops; a video that fails is removed and the loop is drawn again, so a loop never goes blank.
+var LOOPV={},LOOPW=[];
+function loadLoopVideos(){
+  if(THUMB||typeof fetch!=='function')return;
+  fetch('/loop-videos?'+credQ(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&typeof j==='object'){LOOPV=j;upgradeLoops()}}).catch(function(){});
+}
+// The made video for loop or design id, or null. A built-in loop's video has no sig; a design's video only while its sig is the
+// design's look now (vs), so an edited design is never shown from its old video.
+function loopVideoFor(id,vs){
+  if(THUMB||!window.requestAnimationFrame)return null;
+  var e=LOOPV[id];if(!e||typeof e.file!=='string'||!(e.rate>0))return null;
+  if(vs===undefined?e.sig!==undefined:e.sig!==vs)return null;
+  return e;
+}
+// A loop to draw: its video when there is one; else it is drawn and remembered, so that a video known later (the list arrives a
+// moment after the page opens; a pre-service loop can stay up for half an hour) takes over at the same place in the loop.
+function drawOrPlay(parent,id,vs,look,draw){
+  if(THUMB){draw();return}
+  var e=loopVideoFor(id,vs),born=performance.now();
+  if(e){videoLoop(parent,e,look,draw,null,born);return}
+  var w={parent:parent,id:id,vs:vs,look:look,draw:draw,el:draw(),born:born};
+  LOOPW=LOOPW.filter(function(x){return x.el&&x.el.isConnected});LOOPW.push(w);
+}
+function upgradeLoops(){
+  LOOPW=LOOPW.filter(function(x){return x.el&&x.el.isConnected});
+  LOOPW.slice().forEach(function(w){var e=loopVideoFor(w.id,w.vs);if(!e)return;LOOPW.splice(LOOPW.indexOf(w),1);videoLoop(w.parent,e,w.look,w.draw,w.el,w.born)});
+}
+function videoLoop(parent,e,look,draw,drawn,born){
+  if(!drawn)drawn=draw();
+  var shown=false,failed=false;
+  // The video's own colours are drawn in; only mirror and the slow zoom go on top (as on the audience screen).
+  var vl=look?{filter:'',mirror:look.mirror,zoomSec:look.zoomSec}:null;
+  var before=parent.lastChild,vb=lookBox(parent,vl),v=el('video',FILL+';opacity:0;transition:opacity .6s ease-in-out',vb);
+  // The slow zoom at the same point as the drawing's (which follows the page's clock, zoomAt).
+  if(vl&&vl.zoomSec>0)vb.style.animationDelay=(-((performance.now()/1000)%vl.zoomSec)).toFixed(3)+'s';
+  // Straight above the drawing, so a design's extra layer (stars, rays…) stays on top of the video.
+  var top=before?before.nextSibling:parent.firstChild,at=drawn;while(at&&at.parentNode!==parent)at=at.parentNode;
+  if(top&&at&&at.nextSibling!==top)parent.insertBefore(top,at.nextSibling);
+  v.className='media';v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.preload='auto';v.setAttribute('muted','');v.setAttribute('data-loop-video','stream');
+  v.disablePictureInPicture=true;v.defaultPlaybackRate=e.rate;v.playbackRate=e.rate;
+  // Start where the loop is now (the drawing started at born), so taking over shows no jump.
+  v.addEventListener('loadedmetadata',function(){var d=v.duration;if(isFinite(d)&&d>0){var t=((performance.now()-born)/1000*e.rate)%d;if(t>0.05)try{v.currentTime=t}catch(x){}}},{once:true});
+  v.addEventListener('playing',function(){
+    if(shown||failed)return;shown=true;v.style.opacity='1';
+    // The drawing goes once the video covers it (its canvas stops by itself when it leaves the page).
+    setTimeout(function(){if(!failed&&drawn&&drawn.parentNode)drawn.parentNode.removeChild(drawn);drawn=null},700);
+  });
+  v.addEventListener('error',function(){
+    if(failed)return;failed=true;if(v.parentNode)v.parentNode.removeChild(v);
+    if(!drawn&&parent.isConnected)drawn=draw();
+  });
+  v.src='/loop-video/'+e.file+'?'+credQ();
+  var pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(function(){});
+  return v;
+}
 // An imported loop: a picture (GIF, WebP, SVG…) or, when the file is not a picture, a video. The kind comes from the server.
 function fileLoop(parent,id,svgSrc,look){
   // A design's changed picture only exists for an SVG; anything else is shown as it is (like the audience screen).
@@ -233,7 +292,7 @@ function stillLoop(parent,mid,look){
 function motionInto(L,mid,d){
   var ml=MOTION[mid],ma=/^a-(\\d+)$/.exec(mid);
   if(ml){layersInto(L,ml);return}
-  if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB)stillLoop(L,mid,null);else svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ());return}
+  if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB){stillLoop(L,mid,null);return}drawOrPlay(L,mid,undefined,null,function(){return svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ())});return}
   if(ma){fileLoop(L,ma[1],null);return}
   // An own design (motion loop editor): the base with its colours and speed, the colour filter, mirror, slow zoom, extra layer.
   if(!d||d.id!==mid||!d.base)return;
@@ -241,7 +300,7 @@ function motionInto(L,mid,d){
   var b=d.base,dsrc='/motion-design/'+d.id+'.svg?'+credQ()+'&v='+encodeURIComponent(d.v||'');
   if(b.layers)layersInto(lookBox(box,look),b.layers);
   else if(b.svg&&THUMB&&!b.changed)stillLoop(box,b.svg,look);
-  else if(b.svg)svgLoop(box,b.changed?dsrc:'/builtin-motion/'+b.svg+'.svg?'+credQ(),null,look);
+  else if(b.svg){var dd=function(){return svgLoop(box,b.changed?dsrc:'/builtin-motion/'+b.svg+'.svg?'+credQ(),null,look)};if(d.vs)drawOrPlay(box,d.id,d.vs,look,dd);else dd()}
   else if(b.asset)fileLoop(box,String(b.asset),b.changed?dsrc:null,look);
   if(d.over&&d.over.length){var ov=el('div','position:absolute;inset:0',box);d.over.forEach(function(c){el('div',c,ov)})}
 }
@@ -509,6 +568,8 @@ function syncWeb(list){
   Object.keys(webNodes).forEach(function(id){if(!keep[id]){var n=webNodes[id];clearTimeout(n.retry);clearInterval(n.watch);if(n.im)n.im.src='';n.remove();delete webNodes[id]}});
 }
 ${SLIDE_JS}
+// Round 165: which motion loops have their seamless video (asked at the start and once a minute; nothing for a phone).
+loadLoopVideos();setInterval(loadLoopVideos,60000);
 // Round 149: the next video of a scene, loaded (not played) while the current step runs, so the change from one video to the next
 // shows the new video's first picture at once instead of waiting for the file to open and the decoder to start.
 var fgNext=null,fgNextId=null;

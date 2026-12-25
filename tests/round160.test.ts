@@ -20,7 +20,8 @@ describe('Round 160: built-in moving pictures in previews are their stills', () 
   })
   it('thumbnails use the still (the SVG only if the still fails); screens keep the moving SVG', () => {
     for (const page of [desk, remote]) {
-      expect(page).toContain("if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB)stillLoop(L,mid,null);else svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ());return}")
+      // Round 165: the shared slide code (phone, stream page) plays the loop's video on screens when LeurCast has made one, else draws as before
+      expect(page).toContain("if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB){stillLoop(L,mid,null);return}drawOrPlay(L,mid,undefined,null,function(){return svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ())});return}")
       expect(page).toContain("p.src='/builtin-motion/thumbs/'+mid+'.jpg?'+credQ()")
       expect(page).toContain("p.onerror=function(){p.onerror=null;p.src='/builtin-motion/'+mid+'.svg?'+credQ()}")
       expect(page).toContain('else if(b.svg&&THUMB&&!b.changed)stillLoop(box,b.svg,look);')

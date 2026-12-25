@@ -1,3 +1,4 @@
+import { LOOP_VIDEO_FILE } from './loopVideo'
 /**
  * Round 146: addresses for the countdown frame (renderer streamCountdown/main.tsx). The app's drawing code asks for media://…
  * files; inside the stream page they come from LeurCast's web server with the page's key (or a phone's token).
@@ -12,6 +13,8 @@ export function frameMediaUrl(u: string, cred: string): string {
   if (host === 'countdown') return `/countdown/${rest}${q}`
   if (host === 'builtin-motion') return `/builtin-motion/${rest}${q}`
   if (host === 'font') return `/fonts/${rest}${q}`
+  // Round 165: a motion loop's seamless video (the countdown frame plays it as the room's screens do)
+  if (host === 'loop-video' && LOOP_VIDEO_FILE.test(rest)) return `/loop-video/${rest}${q}`
   return u
 }
 

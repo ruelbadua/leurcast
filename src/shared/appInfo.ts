@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 165: smoother, lighter motion loops on the stream, and change the microphone during any recording',
+    items: [
+      'The built-in stream (and OBS / vMix) now plays the smooth pre-made videos of the motion loops instead of drawing them, which takes about half as much of the computer while streaming. The loop looks the same and never goes blank.',
+      'A recording with its own size and quality now changes microphone straight away. It goes on in a new part, and the parts are joined into one file when you stop.',
+      'If the microphone stops during such a recording, the recording goes on with the backup microphone instead of ending.'
+    ]
+  },
+  {
     title: 'Round 164: a backup microphone, listen before you switch, video sound with no audience screen, more loops as videos',
     items: [
       'If the microphone stops during a stream or recording (unplugged, switched off), the stream no longer ends: it goes on with a backup microphone you choose (or without a microphone), and uses yours again by itself when it is plugged back in.',

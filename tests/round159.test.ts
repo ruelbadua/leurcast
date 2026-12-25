@@ -51,7 +51,9 @@ describe('Round 159: the stream sound box on the desk', () => {
     expect(deviceLockOf('error', 'error')).toBeNull()
     for (const s of ['starting', 'live', 'reconnecting', 'stopping']) expect(deviceLockOf(s, 'idle')).toBeNull() // the encoder's sound restarts
     for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r)).toBeNull() // a program recording follows the encoder
-    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r, true)).toMatch(/recording with its own size and quality/)
+    // Round 165: a recording with its own size and quality switches too (in a new part); only its last seconds lock the choice
+    for (const r of ['starting', 'recording']) expect(deviceLockOf('idle', r, true)).toBeNull()
+    expect(deviceLockOf('idle', 'stopping', true)).toMatch(/being finished/)
     expect(deviceChoice('Mic A', ['Mic A', 'Mic B'])).toEqual({ ok: true })
     expect(deviceChoice('', [])).toEqual({ ok: true })
     expect(deviceChoice('Mic C', ['Mic A']).ok).toBe(false)
@@ -67,7 +69,7 @@ describe('Round 159: the stream sound box on the desk', () => {
     expect(net).toMatch(/if \(!this\.devicesRun\)/)
     expect(src('src/main/index.ts')).toMatch(/listSoundDevices: async \(\) => \{ const p = findFfmpeg\(settings\.get\('stream'\)\.ffmpegPath\); return p \? listAudioInputs\(p\) : \[\] \}/) // Round 163: Linux (PulseAudio) lists its inputs too
     // the stream engine is not touched: the existing settings hook applies the mix
-    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() }")
+    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); recorder.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() }")
   })
   it('the device list is a desk route for a signed-in desk with the stream permission', () => {
     const ws = src('src/main/webServer.ts')

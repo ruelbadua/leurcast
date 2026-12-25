@@ -129,13 +129,19 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 165**
+298. ~~The stream page (built-in stream, OBS / vMix page) plays the made loop videos: built-in loops and own designs with a video of their current look; drawn until the video plays, then a 0.6 s fade at the same point; drawing again if the video fails.~~ **Open**: measured here (Linux, software drawing); check the CPU on the church PC under Settings › System while streaming a loop.
+299. ~~A recording with its own size and quality switches microphone while it runs (a new part, joined at stop without re-encoding); a lost microphone goes on with the backup.~~ **Open**: tested here with PulseAudio; on Windows (dshow) try a switch during a short own-size recording on the church PC. The joined file is written after Stop, so a very long recording needs a few seconds more to finish.
+300. ~~Countdown designs on the stream page (their own frame) ask for the loop videos the same way.~~ **Open**: covered by unit tests only; not yet watched in a live stream with a countdown on a motion loop.
+301. A recording's microphone does not come back by itself when an unplugged device is plugged in again (the stream does, since Round 164). Choosing it again starts a new part with it.
+
 **Round 164**
 292. ~~A sound device that stops during a stream or recording no longer ends it: the backup microphone (or none) is used, and the device is used again by itself when it is listed and opens.~~ **Open**: tested with the encoder's real error texts in unit tests and with PulseAudio here (which moves a recording to another source instead of failing); check by unplugging the USB microphone on the church PC during a test stream.
 293. ~~Listen to a sound input for 8 seconds with a level meter before choosing it, without touching the stream.~~ **Open**: on Windows, an input that only one program may use at a time cannot be listened to while the stream uses it (it is left out of the list then).
 294. ~~The video's sound while no audience screen is open (operator window plays the sound only at LeurCast's time, on the videos' output). Closes the open part of 283.~~ **Open**: checked in the real app here without speakers; listen on the church PC.
 295. ~~Motion loop videos: fade in at the same point when one becomes ready while its loop is on screen; own designs (own video, or the built-in video played faster); loops up to 4 minutes; a small copy for the operator's monitors.~~ **Open**: slower own designs whose timing is not whole frames stay drawn; the stream page still draws its loops (not done, as asked: see 296).
-296. The stream page playing loop videos (A5 in the Round 164 plan). **Not done, as asked.**
-297. A recording with its own size and quality switching microphone while it runs (B3 in the Round 164 plan). **Not done, as asked.**
+296. ~~The stream page playing loop videos (A5 in the Round 164 plan).~~ Done in Round 165.
+297. ~~A recording with its own size and quality switching microphone while it runs (B3 in the Round 164 plan).~~ Done in Round 165.
 
 **Round 163**
 288. ~~Screen name popup with the LeurCast logo on the audience, stage and second screen, 2.5 seconds, fades out by itself.~~

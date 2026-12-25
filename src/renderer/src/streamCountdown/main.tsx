@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import { CountdownView } from '../components/CountdownView'
 import { setMediaMap } from '../components/mediaScheme'
-import { useMotionDesigns } from '../components/MotionDesignView'
+import { setLoopVideoSource, useMotionDesigns } from '../components/MotionDesignView'
 import { frameMediaUrl, isFrameFont, type FrameFont } from '@shared/streamCountdownFrame'
 import type { StreamCountdownDesign } from '@shared/streamCountdown'
 import type { OverlayState } from '@shared/types'
@@ -16,6 +16,8 @@ import type { OverlayState } from '@shared/types'
  */
 const cred = location.search.replace(/^\?/, '').split('&')[0] ?? ''
 setMediaMap((u) => frameMediaUrl(u, cred))
+// Round 165: loops LeurCast has drawn into seamless videos play here too, full size (the server answers only the stream page's key).
+setLoopVideoSource(() => fetch(`/loop-videos?${cred}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})), true)
 
 interface Shown { d: StreamCountdownDesign; offset: number }
 

@@ -44,7 +44,9 @@ export function isMixChange(source: unknown, db: unknown, muted: unknown): boole
  * runs its own encoder (the "own size and quality" choice) keeps its device to the end; the new one is used from the next.
  */
 export function deviceLockOf(_streamState: string, recordState: string, recordOpensDevice = false): string | null {
-  if (recordOpensDevice && (recordState === 'recording' || recordState === 'starting' || recordState === 'stopping')) return 'A recording with its own size and quality is using the sound device. Change it when the recording has stopped.'
+  // Round 165: a recording with its own size and quality switches too (in a new part of its file), so nothing locks the choice
+  // any more, except while that recording is stopping (its last part is being finished and joined).
+  if (recordOpensDevice && recordState === 'stopping') return 'The recording is being finished. Change the sound device in a moment.'
   return null
 }
 

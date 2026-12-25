@@ -705,6 +705,22 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 165: The stream page plays the motion loop videos, and a recording with its own size switches microphone while it runs
+
+Full report with the measurements: `docs/performance-round165.md`.
+
+- **The stream page plays the loop videos** (A5 from the Round 164 plan). Since Round 163 LeurCast draws the built-in SVG motion loops once into seamless 1280 × 720 videos for the audience screens; the page that makes the built-in stream (and the OBS / vMix page, the address with key=) still drew the SVG itself, which kept its painter busy.
+  - Now it plays the same video when one exists: built-in loops, and own designs whose video was made for their current look (an edited design is drawn until its new video exists).
+  - The loop is drawn as before until the video really plays, then the video fades in over 0.6 seconds at the same point of the loop and the drawing stops. A video that fails brings the drawing back, so the background is never blank. Mirror, slow zoom and the design's extra layer stay as they were.
+  - Measured here with a 1280 × 720, 30 fps, 4500 kbps stream to a local receiver: the stream page process used **130 % of a core while drawing and 59 % while playing the video** (71 % for an own design); the whole app went from 227 % to 161 %. The stream stayed at 30 fps with no gaps in both cases; the picture is the same, slightly sharper.
+  - Phone remotes and the technician desk never ask for the videos (they show stills). The videos are served only to the stream page key, with the file name checked.
+- **A recording with its own size and quality switches microphone while it runs** (B3). Before, it kept its input until it stopped.
+  - Now a new choice starts a new part of the file with the new input at once; the pictures go to the new part straight away and the old part finishes its file by itself. When the recording stops, LeurCast joins the parts into the recording's own name without re-encoding (`-c copy`, seconds even for long recordings) and removes the parts.
+  - A microphone that stops during such a recording (unplugged) no longer ends it either: the next part uses the backup microphone, or none (LeurCast's own sound still goes in). A choice that cannot be opened is dropped and the recording goes on without a microphone.
+  - If joining ever fails, every part is kept next to the recording and the log names them; nothing is lost.
+  - Tested in the real app with two virtual microphones (440 Hz and 880 Hz): the joined 18.7 s file changes tone at the switch, with no gap in the picture (none over 50 ms) or in the sound (none over 100 ms).
+  - A program recording (the default, the same encoder as the stream) already followed the stream's input; it is unchanged.
+
 ## Round 164: A backup microphone, listening before switching, video sound with no audience screen, more motion loops as videos
 
 Full report with the measurements: `docs/performance-round164.md`.

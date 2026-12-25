@@ -36,11 +36,11 @@ export function micView(o: { device: string; inputs: readonly AudioInput[]; list
   const recOwn = recordOn(o.recordState) && o.recordOwnEncoder
   const use: MicUse = streamOn(o.streamState) ? 'stream' : recordOn(o.recordState) ? 'recording' : 'none'
   const note = recOwn
-    ? 'This recording uses its own size and quality, so it keeps the input it started with. A new choice is used from the next recording.'
+    ? 'A new choice is used at once: this recording (its own size and quality) goes on in a new part with the new input. The picture does not stop, the sound pauses for about a second, and the parts are joined into one file when the recording stops.'
     : use !== 'none'
       ? 'A new choice is used at once: the sound pauses for about a second, the picture carries on, viewers stay connected and the recording keeps going. If the input cannot be opened, the previous one comes back.'
       : 'Used by the stream, recordings and the OBS / vMix feed when they start. Nothing listens to it until then.'
-  return { label, found, use, waitsForNext: recOwn, note }
+  return { label, found, use, waitsForNext: false, note } // Round 165: an own-size recording switches too (a new part)
 }
 
 /** Whether two lists name the same inputs (a refresh that found nothing new changes nothing on screen). */

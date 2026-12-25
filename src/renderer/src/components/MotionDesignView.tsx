@@ -184,16 +184,29 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }:
  * The list is asked for when a loop appears and every minute while one is waiting for its video.
  */
 const ROUTE = typeof location !== 'undefined' ? location.hash.replace(/^#\/?/, '') : ''
-const ON_SCREEN = /^(audience|stage|output2)\b/.test(ROUTE)
+let ON_SCREEN = /^(audience|stage|output2)\b/.test(ROUTE)
+/** Round 165: where a window without LeurCast's api (the stream page's countdown frame) asks for the list instead. */
+let loopVideoSource: (() => Promise<Record<string, LoopVideoEntry>>) | null = null
+/**
+ * Round 165: the stream page's countdown frame plays the full-size videos too (it is the stream's picture); it asks LeurCast's web
+ * server with its own key. Called once when the frame starts.
+ */
+export function setLoopVideoSource(f: () => Promise<Record<string, LoopVideoEntry>>, fullSize: boolean): void {
+  loopVideoSource = f
+  ON_SCREEN = fullSize
+  loopVideosAt = 0
+  refreshLoopVideos()
+}
 let loopVideoFiles: Record<string, LoopVideoEntry> = {}
 let loopVideosAt = 0
 const loopVideoListeners = new Set<() => void>()
 function refreshLoopVideos(): void {
   if (typeof window === 'undefined' || Date.now() - loopVideosAt < 60_000) return
   const api = (window as unknown as { api?: { loopVideos?: () => Promise<Record<string, LoopVideoEntry>> } }).api
-  if (!api?.loopVideos) return
+  const ask = api?.loopVideos ?? loopVideoSource
+  if (!ask) return
   loopVideosAt = Date.now()
-  void api.loopVideos().then((v) => {
+  void ask().then((v) => {
     if (!v || typeof v !== 'object') return
     loopVideoFiles = v
     for (const f of loopVideoListeners) f()

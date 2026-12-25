@@ -56,7 +56,7 @@ import { RecordController, type StreamTap } from './recordController'
 import { SrtOutput, type SrtConfig } from './srtOutput'
 import { builtinDir, isBuiltinFileName } from './builtinFiles'
 import { countdownFrameFiles, type FrameFiles } from './countdownFrame'
-import { accessSync, constants, existsSync, mkdirSync, statfsSync } from 'node:fs'
+import { accessSync, constants, existsSync, mkdirSync, renameSync, statfsSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { release, type as osType } from 'node:os'
 import { canResolve, portIsFree, runProcess } from './runProcess'
 import { runSelfCheck } from './selfCheck'
@@ -71,6 +71,7 @@ import { findFfmpeg, listAudioInputs } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
 import { PreviewCopies } from './videoPreview'
 import { LoopVideos } from './loopVideos'
+import { LOOP_VIDEO_FILE } from '@shared/loopVideo'
 import { InputTester } from './inputTest'
 import { drawSvgFrames } from './loopFrames'
 import { SVG_MOTIONS } from '@shared/motionDesigns'
@@ -406,6 +407,9 @@ app.whenReady().then(async () => {
     spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio) }),
     appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
+    // Round 165: a recording with its own size switches microphone in a new part; the parts are joined when it stops.
+    backupAudioDevice: () => settings.get('stream').backupAudioDevice ?? '',
+    files: { write: (p, t) => writeFileSync(p, t, 'utf8'), remove: (p) => { if (existsSync(p)) unlinkSync(p) }, rename: (a, b) => renameSync(a, b), size: (p) => { try { return statSync(p).size } catch { return null } } },
     emit: (s) => {
       windows.broadcast('record:status', s)
       if (!isRecording(s)) {
@@ -661,6 +665,9 @@ app.whenReady().then(async () => {
     fonts: () => fonts.cached(),
     // Round 160: also 'thumbs/<loop>.jpg', the small still of a built-in moving picture (previews on phones use it, not the SVG).
     builtinMotionPath: (f) => { const t = /^thumbs\/(.+\.jpg)$/.exec(f); const name = t ? t[1] : f; const p = t ? join(builtinDir('motion'), 'thumbs', name) : join(builtinDir('motion'), f); return isBuiltinFileName(name) && existsSync(p) ? p : null },
+    // Round 165: the made motion loop videos, for the stream page and the OBS / vMix pages.
+    loopVideos: () => loopVideos.list(),
+    loopVideoPath: (f) => { if (!LOOP_VIDEO_FILE.test(f)) return null; const p = join(dirs.root, 'loop-videos', f); return existsSync(p) ? p : null },
     // Round 146: the countdown frame and the built-in countdown designs it draws.
     countdownFrame: () => frameFiles() !== null,
     frameFile: (n) => frameFiles()?.get(n) ?? null,
@@ -754,7 +761,7 @@ app.whenReady().then(async () => {
       for (const line of cameraChanges(lastCamera, next)) log('info', line)
       lastCamera = next
     }
-    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device
+    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); recorder.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
     if (key === 'streamLayout' || key === 'streamLayouts' || key === 'streamTransition') network.pushOutput() // round 147: a layout switched from anywhere shows at once
   })

@@ -85,6 +85,9 @@ export interface NetworkDeps {
   fonts?(): FontFile[]
   fontPath?(file: string): string | null
   builtinMotionPath?(file: string): string | null
+  /** Round 165: the made motion loop videos and where their files are (stream page, OBS / vMix pages). */
+  loopVideos?(): Record<string, import('../shared/loopVideo').LoopVideoEntry>
+  loopVideoPath?(file: string): string | null
   /** Round 146: whether the countdown frame (/stream-countdown) can be served: the app was built (not a bare development run). */
   countdownFrame?(): boolean
   /** Round 146: a built-in countdown design's file (resources/countdowns), by name. */
@@ -174,6 +177,8 @@ export class NetworkManager {
       photos: d.photos ? () => d.photos!() : undefined,
       fontPath: (f) => d.fontPath?.(f) ?? null,
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
+      loopVideos: () => d.loopVideos?.() ?? {},
+      loopVideoPath: (f) => d.loopVideoPath?.(f) ?? null,
       countdownPath: (f) => d.countdownPath?.(f) ?? null,
       frameFile: (n) => d.frameFile?.(n) ?? null,
       motionDesignSvg: (id) => this.motionDesignSvg(id),

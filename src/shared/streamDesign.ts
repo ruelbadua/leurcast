@@ -1,4 +1,5 @@
 import { effectLayers, motionLayers } from './motionLoops'
+import { designVideoSig } from './loopVideo'
 import { designFilter, motionAssetId, retime, svgMotion, swapColors, USER_ID, type MotionDesign } from './motionDesigns'
 
 /**
@@ -24,6 +25,11 @@ export interface StreamDesign {
    * id. `changed` means the picture needs the design's colours or speed, which the page fetches from /motion-design/<id>.svg.
    */
   base: { layers: { root: string; layers: string[] } } | { svg: string; changed: boolean } | { asset: number; changed: boolean } | null
+  /**
+   * Round 165: what the design looks like in a made loop video (designVideoSig), for a design on a built-in moving picture. The page
+   * plays the design's video only while the video's own `sig` is this, so an edited design is never shown from its old video.
+   */
+  vs?: string
 }
 
 export function streamDesign(d: MotionDesign): StreamDesign {
@@ -38,7 +44,8 @@ export function streamDesign(d: MotionDesign): StreamDesign {
     mirror: d.mirror,
     zoomSec: d.zoom ? Math.round((24 * 100) / d.speed) : 0,
     over: effectLayers(d.overlay, d.overlayColor, d.overlayColor2).map((x) => retime(x, d.speed)),
-    base: l ? { layers: { root: f(l.root), layers: l.layers.map(f) } } : svgMotion(d.base) ? { svg: d.base, changed } : asset !== null ? { asset, changed } : null
+    base: l ? { layers: { root: f(l.root), layers: l.layers.map(f) } } : svgMotion(d.base) ? { svg: d.base, changed } : asset !== null ? { asset, changed } : null,
+    ...(svgMotion(d.base) ? { vs: designVideoSig(d) } : {})
   }
 }
 

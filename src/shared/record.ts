@@ -99,6 +99,16 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
 }
 
 /**
+ * Round 165: the next part of a recording whose sound device changed while it ran (LeurCast-…-1030.mkv → LeurCast-…-1030.part2.mkv).
+ * The parts are joined into the first name when the recording stops.
+ */
+export const partFileName = (file: string, n: number): string => `${file.replace(/\.mkv$/i, '')}.part${n}.mkv`
+/** Round 165: where the joined recording is written before it replaces the first part. */
+export const joinedFileName = (file: string): string => `${file.replace(/\.mkv$/i, '')}.joined.mkv`
+/** Round 165: ffmpeg's concat list for the parts (a ' in a folder name is written as '\'' as the concat format asks). */
+export const concatList = (parts: readonly string[]): string => parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n') + '\n'
+
+/**
  * Round 122: the backup recording during a stream saves the stream's own encoded picture and sound (MPEG-TS from LeurCast's
  * stream encoder) into the file unchanged (-c copy), as OBS does when it records with the stream's encoder. Nothing is drawn or
  * encoded a second time, so the computer does the work of one stream, not of a stream and a recording.

@@ -66,8 +66,9 @@ describe('what the picker says', () => {
     expect(live.use).toBe('stream')
     expect(live.note).toMatch(/used at once/)
     const own = micView({ device: 'micB', inputs, listed: true, streamState: 'idle', recordState: 'recording', recordOwnEncoder: true })
-    expect(own).toMatchObject({ use: 'recording', waitsForNext: true })
-    expect(own.note).toMatch(/next recording/)
+    // Round 165: a recording with its own size and quality switches too (a new part of its file)
+    expect(own).toMatchObject({ use: 'recording', waitsForNext: false })
+    expect(own.note).toMatch(/new part/)
   })
   it('a refresh that finds the same inputs changes nothing', () => {
     expect(sameInputs(inputs, inputs.map((x) => ({ ...x })))).toBe(true)
@@ -75,7 +76,8 @@ describe('what the picker says', () => {
   })
   it('the desk follows the same rule', () => {
     expect(deviceLockOf('live', 'recording')).toBeNull()
-    expect(deviceLockOf('live', 'recording', true)).toMatch(/own size and quality/)
+    expect(deviceLockOf('live', 'recording', true)).toBeNull() // Round 165: it switches in a new part
+    expect(deviceLockOf('live', 'stopping', true)).toMatch(/being finished/)
     expect(deviceLockOf('idle', 'idle', true)).toBeNull()
   })
   it('the Mic button sits beside Black screen and can be hidden like the others', () => {
@@ -262,7 +264,7 @@ describe('the loop video maker', () => {
   it('the screens use the video only for plain built-in loops, and the job waits while anything is live', () => {
     const view = src('src/renderer/src/components/MotionDesignView.tsx')
     // Round 164: the screens play the full-size video, the operator window the small copy; own designs only with a matching sig
-    expect(view).toContain('const ON_SCREEN = /^(audience|stage|output2)\\b/.test(ROUTE)')
+    expect(view).toContain('let ON_SCREEN = /^(audience|stage|output2)\\b/.test(ROUTE)')
     expect(view).toContain('const usable = !still && (design ? true : loopVideoUsable({ colors, speed, look }))')
     expect(view).toContain('const file = onScreen ? e.file : e.small')
     expect(src('src/main/index.ts')).toContain('return previewsBusy() || (!!lv.current && !lv.black)')

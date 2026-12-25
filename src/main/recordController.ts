@@ -1,5 +1,5 @@
-import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, type Pacer } from '@shared/stream'
-import { MIN_FREE_BYTES, parseSavedFile, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
+import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, soundDeviceFailed, type Pacer } from '@shared/stream'
+import { MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
 import type { CaptureHandle, ChildLike } from './streamController'
 
@@ -26,6 +26,10 @@ export interface RecordDeps {
   cancel?: (handle: unknown) => void
   log?: (level: 'info' | 'warn' | 'error', message: string) => void
   pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
+  /** Round 165: the backup sound device chosen under the Mic picker ('' or absent: none). */
+  backupAudioDevice?(): string
+  /** Round 165: file work for joining the parts of a recording whose microphone changed (absent: the parts are kept as they are). */
+  files?: { write(path: string, text: string): void; remove(path: string): void; rename(from: string, to: string): void; size(path: string): number | null }
 }
 
 /** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
@@ -60,6 +64,20 @@ export class RecordController {
   /** Round 138: true when the last recording ended because the program it read stopped (not because someone pressed Stop). */
   sourceEnded = false
   private ownEncoder = false // Round 163: this recording runs its own ffmpeg, which opened the sound device itself
+  /**
+   * Round 165: a recording with its own size and quality switches its sound device while it runs. Its ffmpeg opened the device
+   * itself, so a new ffmpeg is started on the new device writing the next part of the recording; the picture feed goes over to it
+   * from one frame to the next (the picture never stops), the previous part finishes by itself, and when the recording stops the
+   * parts are joined into the one file the recording was named (-c copy: nothing is encoded again). The same happens when the
+   * device stops during the recording (unplugged): the next part uses the backup device, or none, instead of the recording ending.
+   */
+  private parts: string[] = []
+  private closing: Promise<void>[] = []
+  private device = ''
+  private partOutput = false
+  private switchTimer: unknown = null
+  private wantDevice: string | null = null
+  private kbBefore = 0 // the size of the finished parts, so the size shown keeps growing
   constructor(private d: RecordDeps) {}
   /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
   opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
@@ -105,8 +123,9 @@ export class RecordController {
     this.ownEncoder = true
     let child: ChildLike
     const port = this.d.appAudio?.port() ?? null
+    const device = this.d.audioDevice()
     try {
-      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, this.d.audioDevice(), this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
+      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, device, this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
     } catch (e) {
       this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
       throw new Error(this.status.message ?? 'ffmpeg could not be started')
@@ -117,11 +136,13 @@ export class RecordController {
     this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(rec.fps, (f) => this.write(f))
     const audio = port !== null ? this.d.appAudio : undefined
     this.capture = this.d.startCapture(rec.width, rec.height, rec.fps, (f) => this.pacer?.push(f), audio ? (a) => audio.push(a) : undefined)
-    child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
-    child.stderr.on('data', (c) => this.onStderr(c.toString('utf8')))
-    child.on('error', (e) => { this.tail += `\n${e.message}`; this.onExit(child, null) })
-    child.on('exit', (code) => this.onExit(child, code))
+    this.wire(child)
     this.pacer.start()
+    this.device = device
+    this.parts = [file]
+    this.closing = []
+    this.partOutput = false
+    this.kbBefore = 0
     this.file = file
     this.rec = rec
     this.ffmpeg = ffmpeg
@@ -171,6 +192,69 @@ export class RecordController {
       : 'The backup recording saves the stream itself (no second drawing or encoder)')
     return true
   }
+  private wire(child: ChildLike): void {
+    child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
+    child.stderr.on('data', (c) => { if (this.child === child) this.onStderr(c.toString('utf8')) })
+    child.on('error', (e) => { if (this.child === child) this.tail += `\n${e.message}`; this.onExit(child, null) })
+    child.on('exit', (code) => this.onExit(child, code))
+  }
+
+  /**
+   * Round 165: another sound device was chosen while this recording runs. Only a recording with its own encoder needs this (a
+   * recording of the program follows the stream's encoder, Round 163). Several changes in a row make one new part.
+   */
+  deviceChanged(device: string): void {
+    if (!this.opensDevice() || this.stopping) return
+    this.wantDevice = device
+    if (this.switchTimer !== null) return
+    this.switchTimer = this.later(() => {
+      this.switchTimer = null
+      const want = this.wantDevice
+      this.wantDevice = null
+      if (want === null || want === this.device || !this.opensDevice() || this.stopping) return
+      this.d.log?.('info', `The recording's sound device changed from ${this.device ? `"${this.device}"` : 'none'} to ${want ? `"${want}"` : 'none (silence)'}; the recording goes on in a new part with it`)
+      this.newPart(want)
+    }, 400)
+  }
+
+  /**
+   * Round 165: starts the next part of this recording on `device`. The running part (if `old` is given) gets no more pictures and
+   * finishes by itself; the picture feed and LeurCast's own sound go over to the new part at once. False when it could not start.
+   */
+  private newPart(device: string, old: ChildLike | null = this.child): boolean {
+    const rec = this.rec
+    if (!rec || !this.ffmpeg) return false
+    const part = partFileName(this.file, this.parts.length + 1)
+    const port = this.d.appAudio?.port() ?? null
+    let child: ChildLike
+    try {
+      child = this.d.spawn(this.ffmpeg, buildRecordArgs(rec, device, this.d.platform, part, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
+    } catch (e) {
+      this.d.log?.('warn', `The next part of the recording could not be started (${e instanceof Error ? e.message : String(e)}); it goes on as it was`)
+      return false
+    }
+    this.child = child
+    this.needDrain = false
+    this.tail = ''
+    this.device = device
+    this.parts.push(part)
+    this.partOutput = false
+    this.kbBefore = this.status.sizeKb || this.kbBefore
+    this.wire(child)
+    if (old) {
+      this.closing.push(new Promise<void>((done) => {
+        let over = false
+        const end = (): void => { if (!over) { over = true; this.cancelHandle(t1); done() } }
+        old.on('exit', end)
+        old.on('error', end)
+        // Closing its picture input lets it finish its file properly; it is only forced if it takes too long.
+        try { old.stdin.end() } catch { end() }
+        const t1 = this.later(() => { try { old.kill('SIGKILL') } catch { /* gone */ } end() }, FINISH_MS + FORCE_MS)
+      }))
+    }
+    return true
+  }
+
   private file = ''
   private startedAt = 0
   private clock(): number { return this.d.now?.() ?? Date.now() }
@@ -190,12 +274,22 @@ export class RecordController {
       // A copy (Round 122) prints `size= time= bitrate= speed=` with no frame count: that is progress too.
       const c = parseProgress(line) ? null : parseSenderProgress(line)
       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
-      if (p) this.set({ type: 'progress', progress: p, now: (this.d.now ?? Date.now)() })
+      if (p) { this.partOutput = true; this.set({ type: 'progress', progress: p.sizeKb ? { ...p, sizeKb: p.sizeKb + this.kbBefore } : p, now: (this.d.now ?? Date.now)() }) }
     }
   }
 
   private onExit(child: ChildLike, code: number | null): void {
     if (this.child !== child) return
+    // Round 165: the sound device stopped (unplugged) during a recording with its own encoder: the recording goes on in a new part
+    // with the backup device, or none, instead of ending. A new part whose device would not open at all is dropped the same way.
+    if (!this.stopping && this.ownEncoder && this.device && this.capture && soundDeviceFailed(this.tail) && (this.partOutput || this.parts.length > 1)) {
+      const dev = this.device, b = this.d.backupAudioDevice?.() ?? ''
+      const next = b && b !== dev ? b : ''
+      if (!this.partOutput) { const dead = this.parts.pop(); if (dead) try { this.d.files?.remove(dead) } catch { /* nothing there */ } }
+      this.d.log?.('warn', `The recording's sound device "${dev}" ${this.partOutput ? 'stopped' : 'could not be opened'}; the recording goes on with ${next ? `the backup "${next}"` : 'no device'}`)
+      this.child = null
+      if (this.newPart(next, null)) return
+    }
     this.cancelTimer()
     this.child = null
     this.teardown()
@@ -207,7 +301,43 @@ export class RecordController {
     }
     this.set({ type: 'exit', stderr: this.tail, stopping: this.stopping })
     this.d.log?.(this.stopping ? 'info' : 'warn', `Recording ended (code ${code ?? 'none'})`)
-    this.checkSaved(this.file, (this.clock() - this.startedAt) / 1000)
+    const wall = (this.clock() - this.startedAt) / 1000
+    if (this.parts.length > 1) { const parts = this.parts.slice(), closing = this.closing.slice(), file = this.file; this.parts = [file]; this.closing = []; void this.join(file, parts, closing, wall) }
+    else this.checkSaved(this.file, wall)
+  }
+
+  /**
+   * Round 165: joins the parts of a recording whose sound device changed into the file it was named (ffmpeg's concat, -c copy:
+   * nothing is encoded again, an hour takes seconds). Until the joined file is complete nothing is removed; if joining fails, the
+   * parts stay next to each other in the recordings folder and the log says so.
+   */
+  private async join(file: string, parts: string[], closing: Promise<void>[], wall: number): Promise<void> {
+    await Promise.all(closing)
+    const f = this.d.files
+    const keep = (why: string): void => this.d.log?.('warn', `The recording is saved in ${parts.length} parts (${why}): ${parts.join(', ')}`)
+    if (!f || !this.ffmpeg) return keep('they could not be joined here')
+    const have = parts.filter((p) => (f.size(p) ?? 0) > 0)
+    const list = `${file}.parts.txt`
+    const out = joinedFileName(file)
+    try { f.write(list, concatList(have)) } catch (e) { return keep(`the list could not be written: ${e instanceof Error ? e.message : String(e)}`) }
+    this.d.log?.('info', `Joining the ${have.length} parts of the recording (its sound device changed while it ran)`)
+    let c: ChildLike
+    try { c = this.d.spawn(this.ffmpeg, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-map', '0', '-c', 'copy', '-f', 'matroska', out]) } catch (e) {
+      try { f.remove(list) } catch { /* gone */ }
+      return keep(`ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    try { c.stdin.end() } catch { /* not needed */ }
+    let err = ''
+    c.stderr.on('data', (b) => { if (err.length < 4000) err += b.toString('utf8') })
+    const code = await new Promise<number | null>((done) => { c.on('exit', (x) => done(x)); c.on('error', () => done(null)) })
+    try { f.remove(list) } catch { /* gone */ }
+    if (code !== 0 || (f.size(out) ?? 0) === 0) { try { f.remove(out) } catch { /* none */ } return keep(`joining failed${err ? `: ${err.trim().split('\n').pop()}` : ''}`) }
+    try {
+      for (const p of parts) { try { f.remove(p) } catch { /* already gone */ } }
+      f.rename(out, file)
+    } catch (e) { return keep(`the joined file could not replace the first part: ${e instanceof Error ? e.message : String(e)}; it is ${out}`) }
+    this.d.log?.('info', `The ${have.length} parts of the recording were joined into ${file}`)
+    this.checkSaved(file, wall)
   }
 
   /**
@@ -242,6 +372,7 @@ export class RecordController {
   stop(): void {
     if (!isRecording(this.status)) { if (this.status.state === 'error') this.set({ type: 'stop' }); return }
     this.stopping = true
+    if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
     this.set({ type: 'stop' })
     const c = this.child
     if (!c) { this.teardown(); this.set({ type: 'exit', stderr: '', stopping: true }); return }

@@ -1,0 +1,1196 @@
+From fd03a5a326caefc5c391e3d68ef14386713d230c Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Fri, 25 Dec 2026 05:20:47 +0000
+Subject: [PATCH] Round 165: loop videos on the stream page, live microphone
+ switch for own-size recordings
+
+- A5: the stream page (built-in stream and the OBS / vMix page, key= only) plays
+  the made loop videos for built-in loops and own designs with a video of their
+  current look. Drawn until the video plays, then a 0.6 s fade at the same point;
+  drawn again if the video fails. New keyed routes /loop-videos and
+  /loop-video/<file> (name checked, byte ranges). Phones never fetch them.
+- B3: a recording with its own size and quality switches its microphone while it
+  runs by starting a new part; the parts are joined at stop with -c copy (kept if
+  joining fails). A lost microphone goes on with the backup instead of ending it.
+- Tests: round165 (19); round159/160/163 updated to the new behaviour.
+- Docs: README, What's New, missing-modules 298-301, performance-round165.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  16 +
+ docs/missing-modules.md                       |  10 +-
+ docs/performance-round165.md                  | 103 +++++++
+ src/main/index.ts                             |  11 +-
+ src/main/network.ts                           |   5 +
+ src/main/recordController.ts                  | 149 ++++++++-
+ src/main/web/pages.ts                         |  65 +++-
+ src/main/webServer.ts                         |  28 ++
+ .../src/components/MotionDesignView.tsx       |  19 +-
+ src/renderer/src/streamCountdown/main.tsx     |   4 +-
+ src/shared/appInfo.ts                         |   8 +
+ src/shared/deskSound.ts                       |   4 +-
+ src/shared/micInput.ts                        |   4 +-
+ src/shared/record.ts                          |  10 +
+ src/shared/streamCountdownFrame.ts            |   3 +
+ src/shared/streamDesign.ts                    |   9 +-
+ tests/round159.test.ts                        |   6 +-
+ tests/round160.test.ts                        |   3 +-
+ tests/round163.test.ts                        |  10 +-
+ tests/round165.test.ts                        | 285 ++++++++++++++++++
+ 20 files changed, 722 insertions(+), 30 deletions(-)
+ create mode 100644 docs/performance-round165.md
+ create mode 100644 tests/round165.test.ts
+
+diff --git a/README.md b/README.md
+index 11bca5b..c0d0bbf 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,22 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 165: The stream page plays the motion loop videos, and a recording with its own size switches microphone while it runs
++
++Full report with the measurements: `docs/performance-round165.md`.
++
++- **The stream page plays the loop videos** (A5 from the Round 164 plan). Since Round 163 LeurCast draws the built-in SVG motion loops once into seamless 1280 × 720 videos for the audience screens; the page that makes the built-in stream (and the OBS / vMix page, the address with key=) still drew the SVG itself, which kept its painter busy.
++  - Now it plays the same video when one exists: built-in loops, and own designs whose video was made for their current look (an edited design is drawn until its new video exists).
++  - The loop is drawn as before until the video really plays, then the video fades in over 0.6 seconds at the same point of the loop and the drawing stops. A video that fails brings the drawing back, so the background is never blank. Mirror, slow zoom and the design's extra layer stay as they were.
++  - Measured here with a 1280 × 720, 30 fps, 4500 kbps stream to a local receiver: the stream page process used **130 % of a core while drawing and 59 % while playing the video** (71 % for an own design); the whole app went from 227 % to 161 %. The stream stayed at 30 fps with no gaps in both cases; the picture is the same, slightly sharper.
++  - Phone remotes and the technician desk never ask for the videos (they show stills). The videos are served only to the stream page key, with the file name checked.
++- **A recording with its own size and quality switches microphone while it runs** (B3). Before, it kept its input until it stopped.
++  - Now a new choice starts a new part of the file with the new input at once; the pictures go to the new part straight away and the old part finishes its file by itself. When the recording stops, LeurCast joins the parts into the recording's own name without re-encoding (`-c copy`, seconds even for long recordings) and removes the parts.
++  - A microphone that stops during such a recording (unplugged) no longer ends it either: the next part uses the backup microphone, or none (LeurCast's own sound still goes in). A choice that cannot be opened is dropped and the recording goes on without a microphone.
++  - If joining ever fails, every part is kept next to the recording and the log names them; nothing is lost.
++  - Tested in the real app with two virtual microphones (440 Hz and 880 Hz): the joined 18.7 s file changes tone at the switch, with no gap in the picture (none over 50 ms) or in the sound (none over 100 ms).
++  - A program recording (the default, the same encoder as the stream) already followed the stream's input; it is unchanged.
++
+ ## Round 164: A backup microphone, listening before switching, video sound with no audience screen, more motion loops as videos
+ 
+ Full report with the measurements: `docs/performance-round164.md`.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index 6ac69ad..d32aa95 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,13 +129,19 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
++**Round 165**
++298. ~~The stream page (built-in stream, OBS / vMix page) plays the made loop videos: built-in loops and own designs with a video of their current look; drawn until the video plays, then a 0.6 s fade at the same point; drawing again if the video fails.~~ **Open**: measured here (Linux, software drawing); check the CPU on the church PC under Settings › System while streaming a loop.
++299. ~~A recording with its own size and quality switches microphone while it runs (a new part, joined at stop without re-encoding); a lost microphone goes on with the backup.~~ **Open**: tested here with PulseAudio; on Windows (dshow) try a switch during a short own-size recording on the church PC. The joined file is written after Stop, so a very long recording needs a few seconds more to finish.
++300. ~~Countdown designs on the stream page (their own frame) ask for the loop videos the same way.~~ **Open**: covered by unit tests only; not yet watched in a live stream with a countdown on a motion loop.
++301. A recording's microphone does not come back by itself when an unplugged device is plugged in again (the stream does, since Round 164). Choosing it again starts a new part with it.
++
+ **Round 164**
+ 292. ~~A sound device that stops during a stream or recording no longer ends it: the backup microphone (or none) is used, and the device is used again by itself when it is listed and opens.~~ **Open**: tested with the encoder's real error texts in unit tests and with PulseAudio here (which moves a recording to another source instead of failing); check by unplugging the USB microphone on the church PC during a test stream.
+ 293. ~~Listen to a sound input for 8 seconds with a level meter before choosing it, without touching the stream.~~ **Open**: on Windows, an input that only one program may use at a time cannot be listened to while the stream uses it (it is left out of the list then).
+ 294. ~~The video's sound while no audience screen is open (operator window plays the sound only at LeurCast's time, on the videos' output). Closes the open part of 283.~~ **Open**: checked in the real app here without speakers; listen on the church PC.
+ 295. ~~Motion loop videos: fade in at the same point when one becomes ready while its loop is on screen; own designs (own video, or the built-in video played faster); loops up to 4 minutes; a small copy for the operator's monitors.~~ **Open**: slower own designs whose timing is not whole frames stay drawn; the stream page still draws its loops (not done, as asked: see 296).
+-296. The stream page playing loop videos (A5 in the Round 164 plan). **Not done, as asked.**
+-297. A recording with its own size and quality switching microphone while it runs (B3 in the Round 164 plan). **Not done, as asked.**
++296. ~~The stream page playing loop videos (A5 in the Round 164 plan).~~ Done in Round 165.
++297. ~~A recording with its own size and quality switching microphone while it runs (B3 in the Round 164 plan).~~ Done in Round 165.
+ 
+ **Round 163**
+ 288. ~~Screen name popup with the LeurCast logo on the audience, stage and second screen, 2.5 seconds, fades out by itself.~~
+diff --git a/docs/performance-round165.md b/docs/performance-round165.md
+new file mode 100644
+index 0000000..30910af
+--- /dev/null
++++ b/docs/performance-round165.md
+@@ -0,0 +1,103 @@
++# Round 165: loop videos on the stream page (A5) and a live microphone switch for own-size recordings (B3)
++
++Asked: "Plan for Round 165, and apply A5 and B3. Make sure nothing will break, specially the Streaming and video quality."
++
++All measurements here were taken on this Linux test machine (software drawing, no graphics card, xvfb) with the system ffmpeg 6.1.1.
++They show the direction and size of the change, not the numbers a church PC will show.
++
++## A5: the stream page plays the made loop videos
++
++### What changed
++
++- The web server answers two new addresses, for the stream page key only (`key=`; phones and the desk get 404):
++  - `/loop-videos` gives the list of made videos (`no-store`);
++  - `/loop-video/<file>.mp4` serves one video, with the name checked against the loop video pattern and byte ranges (206) so the
++    page's video element can read it like any video.
++- The stream page (the same script for the built-in stream window and the OBS / vMix page) asks for the list when it opens and
++  once a minute after that. Phones never ask.
++- A built-in SVG loop is drawn exactly as before. When a video for it exists, the video is put just above the drawing, hidden.
++  - It seeks to the point the drawing has reached and plays at the loop's speed.
++  - When it really plays, it fades in over 0.6 seconds, and the drawing is removed 0.7 seconds later.
++  - If the video fails, it is removed and the loop is drawn again.
++  - Mirror and slow zoom wrap the video as they wrapped the drawing. The zoom runs in step with the drawing's.
++- An own design uses a video only when the video was made for its current look: the design carries `vs`, the same signature the
++  loop video maker writes. An edited design is drawn until its new video exists. A design's extra layer stays on top.
++- The countdown frame inside the stream page gets the same list through its own media address mapping (`frameMediaUrl`).
++- Nothing else in the streaming path changed: the same capture window, size, frame pacing, encoder and sound.
++
++### Measured: a 1280 × 720, 30 fps, 4500 kbps, x264 stream to a local RTMP receiver, a slide on "Worship Soft"
++
++Each run: 10 s to settle, then 30 s measured. "Stream page process" is the capture helper that loads the stream page, with its
++renderer and GPU process.
++
++| | drawn (before) | loop video (now) | own design u-test1a (now) |
++|---|---|---|---|
++| Stream page process | 130.3 % of a core | **59.2 %** | 70.9 % |
++| Encoder (ffmpeg) | 64.3 % | 68.0 % | 73.3 % |
++| Whole app | 226.6 % | **160.8 %** | 254.1 % (15 s run; see below) |
++| Stream state | live, no warning | live, no warning | live, no warning |
++| Received: frames, gaps > 50 ms | 1526, 0 | 1524, 0 | — |
++| Received: still frames in 15 s | 2 | 1 | — |
++| Picture detail (Laplacian variance) | 158.7 | 190.4 | — |
++
++- The own-design run's whole-app number is not comparable with the other two: its slide is a different design on the audience
++  screen and operator monitors too, and it was measured over 15 s. Its stream page process (71 %) is the comparable number.
++- The stream page's drawing log ("Stream drawing, last 5 s") showed 0 lost frames and 0 waits in both runs.
++- The encoder's share moves a little with what it is given (more detail costs a little more to encode); it is not slower.
++- The OBS / vMix page, opened in a hidden window with the same address, showed `canvas 0, video 1 playing 1280 × 720` with the
++  video, and `canvas 1, video 0` without it.
++- `r165-stream-compare.png` shows the same frame from both received streams: the same picture, the video slightly crisper.
++
++### What does not change
++
++- Phone remotes and the technician desk keep showing stills (they never fetch the videos).
++- Loops that have no video yet (not made, or a new design) are drawn as before.
++- Videos are still made only while nothing is live (Round 163/164 rules), never during a stream.
++
++## B3: a recording with its own size and quality switches microphone while it runs
++
++### What changed
++
++- A new choice in the Mic picker (or Settings) during such a recording waits 400 ms (several quick changes make one switch) and
++  then starts a new ffmpeg with the new input, writing `<name>.part2.mkv` (then part3, …).
++- The pictures go to the new part at once. The old part's picture input is closed, so it writes the end of its file by itself (it
++  is stopped by force only if it has not finished after the usual finishing time).
++- When the recording stops, LeurCast waits for every part to finish, writes a list, and joins them with ffmpeg's concat
++  demuxer without re-encoding (`-f concat -safe 0 -i list -map 0 -c copy -f matroska <name>.joined.mkv`).
++  - On success the parts are removed and the joined file takes the recording's own name, then the usual check of the saved file runs.
++  - On failure every part is kept and the log lists them.
++- A microphone that stops during such a recording, after it recorded something, no longer ends it: the next part uses the backup
++  microphone (Round 164), or none. A new choice that cannot be opened has its empty part removed, and the recording goes on without
++  a microphone. A device that cannot be opened at the very start still fails as before (nothing was recorded).
++- The size shown adds up all parts.
++- A program recording (the default) is unchanged: it records the stream encoder's output and follows the stream's input.
++- The Mic picker no longer says the change waits for the next recording; the choice is locked only while the recording is being
++  finished.
++
++### Measured: the real app, two PulseAudio null sinks with 440 Hz and 880 Hz tones
++
++1280 × 720, 30 fps, standard quality, x264, own size, a motion loop live; 10 s on the 440 Hz input, then a switch to 880 Hz, 10 s, Stop.
++
++- 3 s after the switch both files existed (`….mkv`, `….part2.mkv`); the recording state stayed "recording" without a message.
++- At Stop the log said "Joining the 2 parts…", then "The 2 parts of the recording were joined into …" 0.12 s later; only one file
++  remained.
++- The joined file: 18.67 s, H.264 1280 × 720 and AAC 48 kHz stereo; 559 video frames with no gap over 50 ms; 874 sound packets with no
++  gap over 100 ms.
++- The tone in each half second: 440 Hz from 0.0 to 8.5 s, 880 Hz from 9.0 s to the end, at the same level (−21.1 dB).
++- The file is 1.8 s shorter than the time recorded: most of that is ffmpeg starting (the usual note in the log). The switch itself
++  keeps the file continuous; a moment of real time around it can be missing from the file, because the new part's sound starts when
++  its input opens.
++
++### What was not tested here
++
++- Windows (dshow) and the church PC: the switch uses the same code as Round 163's live switch for the stream, with the same input
++  arguments, but it has not been run on Windows.
++- A real unplug during an own-size recording (covered by unit tests with the encoder's real error texts).
++- Two encoders run together for a moment at the switch (the old part finishing); on a slow computer that is a short extra load.
++
++## Checks
++
++- `npx tsc --noEmit -p .`: OK.
++- `npx vitest run`: all pass except round87 "ping" (this container has no ping). New: `tests/round165.test.ts` (19 tests).
++  Updated to the new behaviour: round159 (device lock), round160 (shared slide code), round163 (Mic picker note).
++- `npx electron-vite build`: OK. `xvfb-run npm run e2e`: 8 / 8.
+diff --git a/src/main/index.ts b/src/main/index.ts
+index 3ee6969..f3653a1 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -56,7 +56,7 @@ import { RecordController, type StreamTap } from './recordController'
+ import { SrtOutput, type SrtConfig } from './srtOutput'
+ import { builtinDir, isBuiltinFileName } from './builtinFiles'
+ import { countdownFrameFiles, type FrameFiles } from './countdownFrame'
+-import { accessSync, constants, existsSync, mkdirSync, statfsSync } from 'node:fs'
++import { accessSync, constants, existsSync, mkdirSync, renameSync, statfsSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
+ import { release, type as osType } from 'node:os'
+ import { canResolve, portIsFree, runProcess } from './runProcess'
+ import { runSelfCheck } from './selfCheck'
+@@ -71,6 +71,7 @@ import { findFfmpeg, listAudioInputs } from './ffmpegLocator'
+ import { PosterMaker, makePoster } from './videoPoster'
+ import { PreviewCopies } from './videoPreview'
+ import { LoopVideos } from './loopVideos'
++import { LOOP_VIDEO_FILE } from '@shared/loopVideo'
+ import { InputTester } from './inputTest'
+ import { drawSvgFrames } from './loopFrames'
+ import { SVG_MOTIONS } from '@shared/motionDesigns'
+@@ -406,6 +407,9 @@ app.whenReady().then(async () => {
+     spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
+     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio) }),
+     appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
++    // Round 165: a recording with its own size switches microphone in a new part; the parts are joined when it stops.
++    backupAudioDevice: () => settings.get('stream').backupAudioDevice ?? '',
++    files: { write: (p, t) => writeFileSync(p, t, 'utf8'), remove: (p) => { if (existsSync(p)) unlinkSync(p) }, rename: (a, b) => renameSync(a, b), size: (p) => { try { return statSync(p).size } catch { return null } } },
+     emit: (s) => {
+       windows.broadcast('record:status', s)
+       if (!isRecording(s)) {
+@@ -661,6 +665,9 @@ app.whenReady().then(async () => {
+     fonts: () => fonts.cached(),
+     // Round 160: also 'thumbs/<loop>.jpg', the small still of a built-in moving picture (previews on phones use it, not the SVG).
+     builtinMotionPath: (f) => { const t = /^thumbs\/(.+\.jpg)$/.exec(f); const name = t ? t[1] : f; const p = t ? join(builtinDir('motion'), 'thumbs', name) : join(builtinDir('motion'), f); return isBuiltinFileName(name) && existsSync(p) ? p : null },
++    // Round 165: the made motion loop videos, for the stream page and the OBS / vMix pages.
++    loopVideos: () => loopVideos.list(),
++    loopVideoPath: (f) => { if (!LOOP_VIDEO_FILE.test(f)) return null; const p = join(dirs.root, 'loop-videos', f); return existsSync(p) ? p : null },
+     // Round 146: the countdown frame and the built-in countdown designs it draws.
+     countdownFrame: () => frameFiles() !== null,
+     frameFile: (n) => frameFiles()?.get(n) ?? null,
+@@ -754,7 +761,7 @@ app.whenReady().then(async () => {
+       for (const line of cameraChanges(lastCamera, next)) log('info', line)
+       lastCamera = next
+     }
+-    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device
++    if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); recorder.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device
+     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
+     if (key === 'streamLayout' || key === 'streamLayouts' || key === 'streamTransition') network.pushOutput() // round 147: a layout switched from anywhere shows at once
+   })
+diff --git a/src/main/network.ts b/src/main/network.ts
+index ed67b76..5884906 100644
+--- a/src/main/network.ts
++++ b/src/main/network.ts
+@@ -85,6 +85,9 @@ export interface NetworkDeps {
+   fonts?(): FontFile[]
+   fontPath?(file: string): string | null
+   builtinMotionPath?(file: string): string | null
++  /** Round 165: the made motion loop videos and where their files are (stream page, OBS / vMix pages). */
++  loopVideos?(): Record<string, import('../shared/loopVideo').LoopVideoEntry>
++  loopVideoPath?(file: string): string | null
+   /** Round 146: whether the countdown frame (/stream-countdown) can be served: the app was built (not a bare development run). */
+   countdownFrame?(): boolean
+   /** Round 146: a built-in countdown design's file (resources/countdowns), by name. */
+@@ -174,6 +177,8 @@ export class NetworkManager {
+       photos: d.photos ? () => d.photos!() : undefined,
+       fontPath: (f) => d.fontPath?.(f) ?? null,
+       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
++      loopVideos: () => d.loopVideos?.() ?? {},
++      loopVideoPath: (f) => d.loopVideoPath?.(f) ?? null,
+       countdownPath: (f) => d.countdownPath?.(f) ?? null,
+       frameFile: (n) => d.frameFile?.(n) ?? null,
+       motionDesignSvg: (id) => this.motionDesignSvg(id),
+diff --git a/src/main/recordController.ts b/src/main/recordController.ts
+index d23b357..664c327 100644
+--- a/src/main/recordController.ts
++++ b/src/main/recordController.ts
+@@ -1,5 +1,5 @@
+-import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, type Pacer } from '@shared/stream'
+-import { MIN_FREE_BYTES, parseSavedFile, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
++import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, soundDeviceFailed, type Pacer } from '@shared/stream'
++import { MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
+ import type { Platform } from '@shared/stream'
+ import type { CaptureHandle, ChildLike } from './streamController'
+ 
+@@ -26,6 +26,10 @@ export interface RecordDeps {
+   cancel?: (handle: unknown) => void
+   log?: (level: 'info' | 'warn' | 'error', message: string) => void
+   pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
++  /** Round 165: the backup sound device chosen under the Mic picker ('' or absent: none). */
++  backupAudioDevice?(): string
++  /** Round 165: file work for joining the parts of a recording whose microphone changed (absent: the parts are kept as they are). */
++  files?: { write(path: string, text: string): void; remove(path: string): void; rename(from: string, to: string): void; size(path: string): number | null }
+ }
+ 
+ /** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
+@@ -60,6 +64,20 @@ export class RecordController {
+   /** Round 138: true when the last recording ended because the program it read stopped (not because someone pressed Stop). */
+   sourceEnded = false
+   private ownEncoder = false // Round 163: this recording runs its own ffmpeg, which opened the sound device itself
++  /**
++   * Round 165: a recording with its own size and quality switches its sound device while it runs. Its ffmpeg opened the device
++   * itself, so a new ffmpeg is started on the new device writing the next part of the recording; the picture feed goes over to it
++   * from one frame to the next (the picture never stops), the previous part finishes by itself, and when the recording stops the
++   * parts are joined into the one file the recording was named (-c copy: nothing is encoded again). The same happens when the
++   * device stops during the recording (unplugged): the next part uses the backup device, or none, instead of the recording ending.
++   */
++  private parts: string[] = []
++  private closing: Promise<void>[] = []
++  private device = ''
++  private partOutput = false
++  private switchTimer: unknown = null
++  private wantDevice: string | null = null
++  private kbBefore = 0 // the size of the finished parts, so the size shown keeps growing
+   constructor(private d: RecordDeps) {}
+   /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
+   opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
+@@ -105,8 +123,9 @@ export class RecordController {
+     this.ownEncoder = true
+     let child: ChildLike
+     const port = this.d.appAudio?.port() ?? null
++    const device = this.d.audioDevice()
+     try {
+-      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, this.d.audioDevice(), this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
++      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, device, this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
+     } catch (e) {
+       this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
+       throw new Error(this.status.message ?? 'ffmpeg could not be started')
+@@ -117,11 +136,13 @@ export class RecordController {
+     this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(rec.fps, (f) => this.write(f))
+     const audio = port !== null ? this.d.appAudio : undefined
+     this.capture = this.d.startCapture(rec.width, rec.height, rec.fps, (f) => this.pacer?.push(f), audio ? (a) => audio.push(a) : undefined)
+-    child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
+-    child.stderr.on('data', (c) => this.onStderr(c.toString('utf8')))
+-    child.on('error', (e) => { this.tail += `\n${e.message}`; this.onExit(child, null) })
+-    child.on('exit', (code) => this.onExit(child, code))
++    this.wire(child)
+     this.pacer.start()
++    this.device = device
++    this.parts = [file]
++    this.closing = []
++    this.partOutput = false
++    this.kbBefore = 0
+     this.file = file
+     this.rec = rec
+     this.ffmpeg = ffmpeg
+@@ -171,6 +192,69 @@ export class RecordController {
+       : 'The backup recording saves the stream itself (no second drawing or encoder)')
+     return true
+   }
++  private wire(child: ChildLike): void {
++    child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
++    child.stderr.on('data', (c) => { if (this.child === child) this.onStderr(c.toString('utf8')) })
++    child.on('error', (e) => { if (this.child === child) this.tail += `\n${e.message}`; this.onExit(child, null) })
++    child.on('exit', (code) => this.onExit(child, code))
++  }
++
++  /**
++   * Round 165: another sound device was chosen while this recording runs. Only a recording with its own encoder needs this (a
++   * recording of the program follows the stream's encoder, Round 163). Several changes in a row make one new part.
++   */
++  deviceChanged(device: string): void {
++    if (!this.opensDevice() || this.stopping) return
++    this.wantDevice = device
++    if (this.switchTimer !== null) return
++    this.switchTimer = this.later(() => {
++      this.switchTimer = null
++      const want = this.wantDevice
++      this.wantDevice = null
++      if (want === null || want === this.device || !this.opensDevice() || this.stopping) return
++      this.d.log?.('info', `The recording's sound device changed from ${this.device ? `"${this.device}"` : 'none'} to ${want ? `"${want}"` : 'none (silence)'}; the recording goes on in a new part with it`)
++      this.newPart(want)
++    }, 400)
++  }
++
++  /**
++   * Round 165: starts the next part of this recording on `device`. The running part (if `old` is given) gets no more pictures and
++   * finishes by itself; the picture feed and LeurCast's own sound go over to the new part at once. False when it could not start.
++   */
++  private newPart(device: string, old: ChildLike | null = this.child): boolean {
++    const rec = this.rec
++    if (!rec || !this.ffmpeg) return false
++    const part = partFileName(this.file, this.parts.length + 1)
++    const port = this.d.appAudio?.port() ?? null
++    let child: ChildLike
++    try {
++      child = this.d.spawn(this.ffmpeg, buildRecordArgs(rec, device, this.d.platform, part, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
++    } catch (e) {
++      this.d.log?.('warn', `The next part of the recording could not be started (${e instanceof Error ? e.message : String(e)}); it goes on as it was`)
++      return false
++    }
++    this.child = child
++    this.needDrain = false
++    this.tail = ''
++    this.device = device
++    this.parts.push(part)
++    this.partOutput = false
++    this.kbBefore = this.status.sizeKb || this.kbBefore
++    this.wire(child)
++    if (old) {
++      this.closing.push(new Promise<void>((done) => {
++        let over = false
++        const end = (): void => { if (!over) { over = true; this.cancelHandle(t1); done() } }
++        old.on('exit', end)
++        old.on('error', end)
++        // Closing its picture input lets it finish its file properly; it is only forced if it takes too long.
++        try { old.stdin.end() } catch { end() }
++        const t1 = this.later(() => { try { old.kill('SIGKILL') } catch { /* gone */ } end() }, FINISH_MS + FORCE_MS)
++      }))
++    }
++    return true
++  }
++
+   private file = ''
+   private startedAt = 0
+   private clock(): number { return this.d.now?.() ?? Date.now() }
+@@ -190,12 +274,22 @@ export class RecordController {
+       // A copy (Round 122) prints `size= time= bitrate= speed=` with no frame count: that is progress too.
+       const c = parseProgress(line) ? null : parseSenderProgress(line)
+       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
+-      if (p) this.set({ type: 'progress', progress: p, now: (this.d.now ?? Date.now)() })
++      if (p) { this.partOutput = true; this.set({ type: 'progress', progress: p.sizeKb ? { ...p, sizeKb: p.sizeKb + this.kbBefore } : p, now: (this.d.now ?? Date.now)() }) }
+     }
+   }
+ 
+   private onExit(child: ChildLike, code: number | null): void {
+     if (this.child !== child) return
++    // Round 165: the sound device stopped (unplugged) during a recording with its own encoder: the recording goes on in a new part
++    // with the backup device, or none, instead of ending. A new part whose device would not open at all is dropped the same way.
++    if (!this.stopping && this.ownEncoder && this.device && this.capture && soundDeviceFailed(this.tail) && (this.partOutput || this.parts.length > 1)) {
++      const dev = this.device, b = this.d.backupAudioDevice?.() ?? ''
++      const next = b && b !== dev ? b : ''
++      if (!this.partOutput) { const dead = this.parts.pop(); if (dead) try { this.d.files?.remove(dead) } catch { /* nothing there */ } }
++      this.d.log?.('warn', `The recording's sound device "${dev}" ${this.partOutput ? 'stopped' : 'could not be opened'}; the recording goes on with ${next ? `the backup "${next}"` : 'no device'}`)
++      this.child = null
++      if (this.newPart(next, null)) return
++    }
+     this.cancelTimer()
+     this.child = null
+     this.teardown()
+@@ -207,7 +301,43 @@ export class RecordController {
+     }
+     this.set({ type: 'exit', stderr: this.tail, stopping: this.stopping })
+     this.d.log?.(this.stopping ? 'info' : 'warn', `Recording ended (code ${code ?? 'none'})`)
+-    this.checkSaved(this.file, (this.clock() - this.startedAt) / 1000)
++    const wall = (this.clock() - this.startedAt) / 1000
++    if (this.parts.length > 1) { const parts = this.parts.slice(), closing = this.closing.slice(), file = this.file; this.parts = [file]; this.closing = []; void this.join(file, parts, closing, wall) }
++    else this.checkSaved(this.file, wall)
++  }
++
++  /**
++   * Round 165: joins the parts of a recording whose sound device changed into the file it was named (ffmpeg's concat, -c copy:
++   * nothing is encoded again, an hour takes seconds). Until the joined file is complete nothing is removed; if joining fails, the
++   * parts stay next to each other in the recordings folder and the log says so.
++   */
++  private async join(file: string, parts: string[], closing: Promise<void>[], wall: number): Promise<void> {
++    await Promise.all(closing)
++    const f = this.d.files
++    const keep = (why: string): void => this.d.log?.('warn', `The recording is saved in ${parts.length} parts (${why}): ${parts.join(', ')}`)
++    if (!f || !this.ffmpeg) return keep('they could not be joined here')
++    const have = parts.filter((p) => (f.size(p) ?? 0) > 0)
++    const list = `${file}.parts.txt`
++    const out = joinedFileName(file)
++    try { f.write(list, concatList(have)) } catch (e) { return keep(`the list could not be written: ${e instanceof Error ? e.message : String(e)}`) }
++    this.d.log?.('info', `Joining the ${have.length} parts of the recording (its sound device changed while it ran)`)
++    let c: ChildLike
++    try { c = this.d.spawn(this.ffmpeg, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-map', '0', '-c', 'copy', '-f', 'matroska', out]) } catch (e) {
++      try { f.remove(list) } catch { /* gone */ }
++      return keep(`ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}`)
++    }
++    try { c.stdin.end() } catch { /* not needed */ }
++    let err = ''
++    c.stderr.on('data', (b) => { if (err.length < 4000) err += b.toString('utf8') })
++    const code = await new Promise<number | null>((done) => { c.on('exit', (x) => done(x)); c.on('error', () => done(null)) })
++    try { f.remove(list) } catch { /* gone */ }
++    if (code !== 0 || (f.size(out) ?? 0) === 0) { try { f.remove(out) } catch { /* none */ } return keep(`joining failed${err ? `: ${err.trim().split('\n').pop()}` : ''}`) }
++    try {
++      for (const p of parts) { try { f.remove(p) } catch { /* already gone */ } }
++      f.rename(out, file)
++    } catch (e) { return keep(`the joined file could not replace the first part: ${e instanceof Error ? e.message : String(e)}; it is ${out}`) }
++    this.d.log?.('info', `The ${have.length} parts of the recording were joined into ${file}`)
++    this.checkSaved(file, wall)
+   }
+ 
+   /**
+@@ -242,6 +372,7 @@ export class RecordController {
+   stop(): void {
+     if (!isRecording(this.status)) { if (this.status.state === 'error') this.set({ type: 'stop' }); return }
+     this.stopping = true
++    if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
+     this.set({ type: 'stop' })
+     const c = this.child
+     if (!c) { this.teardown(); this.set({ type: 'exit', stderr: '', stopping: true }); return }
+diff --git a/src/main/web/pages.ts b/src/main/web/pages.ts
+index 149b0d5..af50b23 100644
+--- a/src/main/web/pages.ts
++++ b/src/main/web/pages.ts
+@@ -212,6 +212,65 @@ function svgLoop(parent,src,onFail,look){
+   document.body.appendChild(img);img.src=src;
+   return c;
+ }
++// Round 165: a built-in moving picture (or an own design on one) that LeurCast has drawn once into a seamless video plays that
++// video here too (the stream page, the feed for OBS and vMix, and the OBS / vMix pages; key= only, never a phone). Drawing it into
++// the canvas above cost the stream page's process a large part of a core next to the encoder; the video is decoded by the graphics
++// chip, at 1280 × 720 (the drawing was half size). The loop is drawn as before until the video really plays, then the video fades
++// in over it and the drawing stops; a video that fails is removed and the loop is drawn again, so a loop never goes blank.
++var LOOPV={},LOOPW=[];
++function loadLoopVideos(){
++  if(THUMB||typeof fetch!=='function')return;
++  fetch('/loop-videos?'+credQ(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&typeof j==='object'){LOOPV=j;upgradeLoops()}}).catch(function(){});
++}
++// The made video for loop or design id, or null. A built-in loop's video has no sig; a design's video only while its sig is the
++// design's look now (vs), so an edited design is never shown from its old video.
++function loopVideoFor(id,vs){
++  if(THUMB||!window.requestAnimationFrame)return null;
++  var e=LOOPV[id];if(!e||typeof e.file!=='string'||!(e.rate>0))return null;
++  if(vs===undefined?e.sig!==undefined:e.sig!==vs)return null;
++  return e;
++}
++// A loop to draw: its video when there is one; else it is drawn and remembered, so that a video known later (the list arrives a
++// moment after the page opens; a pre-service loop can stay up for half an hour) takes over at the same place in the loop.
++function drawOrPlay(parent,id,vs,look,draw){
++  if(THUMB){draw();return}
++  var e=loopVideoFor(id,vs),born=performance.now();
++  if(e){videoLoop(parent,e,look,draw,null,born);return}
++  var w={parent:parent,id:id,vs:vs,look:look,draw:draw,el:draw(),born:born};
++  LOOPW=LOOPW.filter(function(x){return x.el&&x.el.isConnected});LOOPW.push(w);
++}
++function upgradeLoops(){
++  LOOPW=LOOPW.filter(function(x){return x.el&&x.el.isConnected});
++  LOOPW.slice().forEach(function(w){var e=loopVideoFor(w.id,w.vs);if(!e)return;LOOPW.splice(LOOPW.indexOf(w),1);videoLoop(w.parent,e,w.look,w.draw,w.el,w.born)});
++}
++function videoLoop(parent,e,look,draw,drawn,born){
++  if(!drawn)drawn=draw();
++  var shown=false,failed=false;
++  // The video's own colours are drawn in; only mirror and the slow zoom go on top (as on the audience screen).
++  var vl=look?{filter:'',mirror:look.mirror,zoomSec:look.zoomSec}:null;
++  var before=parent.lastChild,vb=lookBox(parent,vl),v=el('video',FILL+';opacity:0;transition:opacity .6s ease-in-out',vb);
++  // The slow zoom at the same point as the drawing's (which follows the page's clock, zoomAt).
++  if(vl&&vl.zoomSec>0)vb.style.animationDelay=(-((performance.now()/1000)%vl.zoomSec)).toFixed(3)+'s';
++  // Straight above the drawing, so a design's extra layer (stars, rays…) stays on top of the video.
++  var top=before?before.nextSibling:parent.firstChild,at=drawn;while(at&&at.parentNode!==parent)at=at.parentNode;
++  if(top&&at&&at.nextSibling!==top)parent.insertBefore(top,at.nextSibling);
++  v.className='media';v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.preload='auto';v.setAttribute('muted','');v.setAttribute('data-loop-video','stream');
++  v.disablePictureInPicture=true;v.defaultPlaybackRate=e.rate;v.playbackRate=e.rate;
++  // Start where the loop is now (the drawing started at born), so taking over shows no jump.
++  v.addEventListener('loadedmetadata',function(){var d=v.duration;if(isFinite(d)&&d>0){var t=((performance.now()-born)/1000*e.rate)%d;if(t>0.05)try{v.currentTime=t}catch(x){}}},{once:true});
++  v.addEventListener('playing',function(){
++    if(shown||failed)return;shown=true;v.style.opacity='1';
++    // The drawing goes once the video covers it (its canvas stops by itself when it leaves the page).
++    setTimeout(function(){if(!failed&&drawn&&drawn.parentNode)drawn.parentNode.removeChild(drawn);drawn=null},700);
++  });
++  v.addEventListener('error',function(){
++    if(failed)return;failed=true;if(v.parentNode)v.parentNode.removeChild(v);
++    if(!drawn&&parent.isConnected)drawn=draw();
++  });
++  v.src='/loop-video/'+e.file+'?'+credQ();
++  var pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(function(){});
++  return v;
++}
+ // An imported loop: a picture (GIF, WebP, SVG…) or, when the file is not a picture, a video. The kind comes from the server.
+ function fileLoop(parent,id,svgSrc,look){
+   // A design's changed picture only exists for an SVG; anything else is shown as it is (like the audience screen).
+@@ -233,7 +292,7 @@ function stillLoop(parent,mid,look){
+ function motionInto(L,mid,d){
+   var ml=MOTION[mid],ma=/^a-(\\d+)$/.exec(mid);
+   if(ml){layersInto(L,ml);return}
+-  if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB)stillLoop(L,mid,null);else svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ());return}
++  if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB){stillLoop(L,mid,null);return}drawOrPlay(L,mid,undefined,null,function(){return svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ())});return}
+   if(ma){fileLoop(L,ma[1],null);return}
+   // An own design (motion loop editor): the base with its colours and speed, the colour filter, mirror, slow zoom, extra layer.
+   if(!d||d.id!==mid||!d.base)return;
+@@ -241,7 +300,7 @@ function motionInto(L,mid,d){
+   var b=d.base,dsrc='/motion-design/'+d.id+'.svg?'+credQ()+'&v='+encodeURIComponent(d.v||'');
+   if(b.layers)layersInto(lookBox(box,look),b.layers);
+   else if(b.svg&&THUMB&&!b.changed)stillLoop(box,b.svg,look);
+-  else if(b.svg)svgLoop(box,b.changed?dsrc:'/builtin-motion/'+b.svg+'.svg?'+credQ(),null,look);
++  else if(b.svg){var dd=function(){return svgLoop(box,b.changed?dsrc:'/builtin-motion/'+b.svg+'.svg?'+credQ(),null,look)};if(d.vs)drawOrPlay(box,d.id,d.vs,look,dd);else dd()}
+   else if(b.asset)fileLoop(box,String(b.asset),b.changed?dsrc:null,look);
+   if(d.over&&d.over.length){var ov=el('div','position:absolute;inset:0',box);d.over.forEach(function(c){el('div',c,ov)})}
+ }
+@@ -509,6 +568,8 @@ function syncWeb(list){
+   Object.keys(webNodes).forEach(function(id){if(!keep[id]){var n=webNodes[id];clearTimeout(n.retry);clearInterval(n.watch);if(n.im)n.im.src='';n.remove();delete webNodes[id]}});
+ }
+ ${SLIDE_JS}
++// Round 165: which motion loops have their seamless video (asked at the start and once a minute; nothing for a phone).
++loadLoopVideos();setInterval(loadLoopVideos,60000);
+ // Round 149: the next video of a scene, loaded (not played) while the current step runs, so the change from one video to the next
+ // shows the new video's first picture at once instead of waiting for the file to open and the decoder to start.
+ var fgNext=null,fgNextId=null;
+diff --git a/src/main/webServer.ts b/src/main/webServer.ts
+index 44ac926..faf395d 100644
+--- a/src/main/webServer.ts
++++ b/src/main/webServer.ts
+@@ -1,4 +1,5 @@
+ import { MIRROR_END_JPEG } from './webMirror'
++import { LOOP_VIDEO_FILE, type LoopVideoEntry } from '../shared/loopVideo'
+ import { fontMime } from '@shared/fonts'
+ import type { RemoteDesign } from '../shared/remoteDesign'
+ import { randomBytes } from 'node:crypto'
+@@ -58,6 +59,10 @@ export interface WebServerDeps {
+   frameFile?(name: string): { path: string; mime: string } | null
+   /** Round 124: an own motion design's moving picture with its colours and speed (SVG text), null when it has none. */
+   motionDesignSvg?(id: string): Promise<string | null>
++  /** Round 165: the motion loops drawn once into seamless videos (loop id → files, speed, design look), for the stream page. */
++  loopVideos?(): Record<string, LoopVideoEntry>
++  /** Round 165: where a made loop video is (null for anything else). */
++  loopVideoPath?(file: string): string | null
+   auth: RemoteAuth
+   /** Round 47: false when the licence does not include remote users (then only the shared PIN signs in). */
+   usersAllowed?(): boolean
+@@ -1012,6 +1017,29 @@ export class WebServer {
+       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src data:; style-src 'unsafe-inline'" })
+       return void res.end(svg)
+     }
++    // Round 165: the motion loops drawn once into seamless videos, for the stream page and the OBS / vMix pages (key= only). Those
++    // pages drew a built-in moving picture into a canvas 30 times a second on the processor, next to the encoder; the video is
++    // decoded by the graphics chip. A phone (t=) never gets them: it shows the loop's still picture, as before (Round 160).
++    if (path === '/loop-videos' && method === 'GET') {
++      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
++      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
++      return void res.end(JSON.stringify(this.deps.loopVideos?.() ?? {}))
++    }
++    const lv = /^\/loop-video\/([a-z0-9.-]{1,100}\.mp4)$/.exec(path)
++    if (lv && (method === 'GET' || method === 'HEAD')) {
++      if (!this.keyOk(url) || !LOOP_VIDEO_FILE.test(lv[1])) return this.fail(res, 404, 'Not found.')
++      const p = this.deps.loopVideoPath?.(lv[1])
++      let size: number
++      try { if (!p) throw new Error('none'); size = statSync(p).size } catch { return this.fail(res, 404, 'Not found.') }
++      const range = parseRange(req.headers.range, size)
++      // A made file never changes (its name holds the hash of what it shows), so it may be kept for a day.
++      const common = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' }
++      if (range === null) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return void res.end() }
++      const r = range === 'none' ? { start: 0, end: size - 1 } : range
++      res.writeHead(range === 'none' ? 200 : 206, { ...common, 'Content-Length': r.end - r.start + 1, ...(range === 'none' ? {} : { 'Content-Range': `bytes ${r.start}-${r.end}/${size}` }) })
++      if (method === 'HEAD' || size === 0) return void res.end()
++      return void createReadStream(p as string, { start: r.start, end: r.end }).on('error', () => res.destroy()).pipe(res)
++    }
+     const fm = /^\/fonts\/([a-z0-9-]{1,80}\.(?:woff2|woff|ttf|otf))$/.exec(path)
+     if (fm && method === 'GET') {
+       if (!this.keyOrPhone(url)) return this.fail(res, 404, 'Not found.')
+diff --git a/src/renderer/src/components/MotionDesignView.tsx b/src/renderer/src/components/MotionDesignView.tsx
+index efccbcf..4f5cb43 100644
+--- a/src/renderer/src/components/MotionDesignView.tsx
++++ b/src/renderer/src/components/MotionDesignView.tsx
+@@ -184,16 +184,29 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }:
+  * The list is asked for when a loop appears and every minute while one is waiting for its video.
+  */
+ const ROUTE = typeof location !== 'undefined' ? location.hash.replace(/^#\/?/, '') : ''
+-const ON_SCREEN = /^(audience|stage|output2)\b/.test(ROUTE)
++let ON_SCREEN = /^(audience|stage|output2)\b/.test(ROUTE)
++/** Round 165: where a window without LeurCast's api (the stream page's countdown frame) asks for the list instead. */
++let loopVideoSource: (() => Promise<Record<string, LoopVideoEntry>>) | null = null
++/**
++ * Round 165: the stream page's countdown frame plays the full-size videos too (it is the stream's picture); it asks LeurCast's web
++ * server with its own key. Called once when the frame starts.
++ */
++export function setLoopVideoSource(f: () => Promise<Record<string, LoopVideoEntry>>, fullSize: boolean): void {
++  loopVideoSource = f
++  ON_SCREEN = fullSize
++  loopVideosAt = 0
++  refreshLoopVideos()
++}
+ let loopVideoFiles: Record<string, LoopVideoEntry> = {}
+ let loopVideosAt = 0
+ const loopVideoListeners = new Set<() => void>()
+ function refreshLoopVideos(): void {
+   if (typeof window === 'undefined' || Date.now() - loopVideosAt < 60_000) return
+   const api = (window as unknown as { api?: { loopVideos?: () => Promise<Record<string, LoopVideoEntry>> } }).api
+-  if (!api?.loopVideos) return
++  const ask = api?.loopVideos ?? loopVideoSource
++  if (!ask) return
+   loopVideosAt = Date.now()
+-  void api.loopVideos().then((v) => {
++  void ask().then((v) => {
+     if (!v || typeof v !== 'object') return
+     loopVideoFiles = v
+     for (const f of loopVideoListeners) f()
+diff --git a/src/renderer/src/streamCountdown/main.tsx b/src/renderer/src/streamCountdown/main.tsx
+index 6c56d06..05637fd 100644
+--- a/src/renderer/src/streamCountdown/main.tsx
++++ b/src/renderer/src/streamCountdown/main.tsx
+@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
+ import '@fontsource-variable/inter'
+ import { CountdownView } from '../components/CountdownView'
+ import { setMediaMap } from '../components/mediaScheme'
+-import { useMotionDesigns } from '../components/MotionDesignView'
++import { setLoopVideoSource, useMotionDesigns } from '../components/MotionDesignView'
+ import { frameMediaUrl, isFrameFont, type FrameFont } from '@shared/streamCountdownFrame'
+ import type { StreamCountdownDesign } from '@shared/streamCountdown'
+ import type { OverlayState } from '@shared/types'
+@@ -16,6 +16,8 @@ import type { OverlayState } from '@shared/types'
+  */
+ const cred = location.search.replace(/^\?/, '').split('&')[0] ?? ''
+ setMediaMap((u) => frameMediaUrl(u, cred))
++// Round 165: loops LeurCast has drawn into seamless videos play here too, full size (the server answers only the stream page's key).
++setLoopVideoSource(() => fetch(`/loop-videos?${cred}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})), true)
+ 
+ interface Shown { d: StreamCountdownDesign; offset: number }
+ 
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 69b6425..8bae02c 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Round 165: smoother, lighter motion loops on the stream, and change the microphone during any recording',
++    items: [
++      'The built-in stream (and OBS / vMix) now plays the smooth pre-made videos of the motion loops instead of drawing them, which takes about half as much of the computer while streaming. The loop looks the same and never goes blank.',
++      'A recording with its own size and quality now changes microphone straight away. It goes on in a new part, and the parts are joined into one file when you stop.',
++      'If the microphone stops during such a recording, the recording goes on with the backup microphone instead of ending.'
++    ]
++  },
+   {
+     title: 'Round 164: a backup microphone, listen before you switch, video sound with no audience screen, more loops as videos',
+     items: [
+diff --git a/src/shared/deskSound.ts b/src/shared/deskSound.ts
+index e4f688c..7ca7ca3 100644
+--- a/src/shared/deskSound.ts
++++ b/src/shared/deskSound.ts
+@@ -44,7 +44,9 @@ export function isMixChange(source: unknown, db: unknown, muted: unknown): boole
+  * runs its own encoder (the "own size and quality" choice) keeps its device to the end; the new one is used from the next.
+  */
+ export function deviceLockOf(_streamState: string, recordState: string, recordOpensDevice = false): string | null {
+-  if (recordOpensDevice && (recordState === 'recording' || recordState === 'starting' || recordState === 'stopping')) return 'A recording with its own size and quality is using the sound device. Change it when the recording has stopped.'
++  // Round 165: a recording with its own size and quality switches too (in a new part of its file), so nothing locks the choice
++  // any more, except while that recording is stopping (its last part is being finished and joined).
++  if (recordOpensDevice && recordState === 'stopping') return 'The recording is being finished. Change the sound device in a moment.'
+   return null
+ }
+ 
+diff --git a/src/shared/micInput.ts b/src/shared/micInput.ts
+index d8fc07f..02d75f4 100644
+--- a/src/shared/micInput.ts
++++ b/src/shared/micInput.ts
+@@ -36,11 +36,11 @@ export function micView(o: { device: string; inputs: readonly AudioInput[]; list
+   const recOwn = recordOn(o.recordState) && o.recordOwnEncoder
+   const use: MicUse = streamOn(o.streamState) ? 'stream' : recordOn(o.recordState) ? 'recording' : 'none'
+   const note = recOwn
+-    ? 'This recording uses its own size and quality, so it keeps the input it started with. A new choice is used from the next recording.'
++    ? 'A new choice is used at once: this recording (its own size and quality) goes on in a new part with the new input. The picture does not stop, the sound pauses for about a second, and the parts are joined into one file when the recording stops.'
+     : use !== 'none'
+       ? 'A new choice is used at once: the sound pauses for about a second, the picture carries on, viewers stay connected and the recording keeps going. If the input cannot be opened, the previous one comes back.'
+       : 'Used by the stream, recordings and the OBS / vMix feed when they start. Nothing listens to it until then.'
+-  return { label, found, use, waitsForNext: recOwn, note }
++  return { label, found, use, waitsForNext: false, note } // Round 165: an own-size recording switches too (a new part)
+ }
+ 
+ /** Whether two lists name the same inputs (a refresh that found nothing new changes nothing on screen). */
+diff --git a/src/shared/record.ts b/src/shared/record.ts
+index e3261ad..9764098 100644
+--- a/src/shared/record.ts
++++ b/src/shared/record.ts
+@@ -98,6 +98,16 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
+   ]
+ }
+ 
++/**
++ * Round 165: the next part of a recording whose sound device changed while it ran (LeurCast-…-1030.mkv → LeurCast-…-1030.part2.mkv).
++ * The parts are joined into the first name when the recording stops.
++ */
++export const partFileName = (file: string, n: number): string => `${file.replace(/\.mkv$/i, '')}.part${n}.mkv`
++/** Round 165: where the joined recording is written before it replaces the first part. */
++export const joinedFileName = (file: string): string => `${file.replace(/\.mkv$/i, '')}.joined.mkv`
++/** Round 165: ffmpeg's concat list for the parts (a ' in a folder name is written as '\'' as the concat format asks). */
++export const concatList = (parts: readonly string[]): string => parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n') + '\n'
++
+ /**
+  * Round 122: the backup recording during a stream saves the stream's own encoded picture and sound (MPEG-TS from LeurCast's
+  * stream encoder) into the file unchanged (-c copy), as OBS does when it records with the stream's encoder. Nothing is drawn or
+diff --git a/src/shared/streamCountdownFrame.ts b/src/shared/streamCountdownFrame.ts
+index 68738d3..ff0f684 100644
+--- a/src/shared/streamCountdownFrame.ts
++++ b/src/shared/streamCountdownFrame.ts
+@@ -1,3 +1,4 @@
++import { LOOP_VIDEO_FILE } from './loopVideo'
+ /**
+  * Round 146: addresses for the countdown frame (renderer streamCountdown/main.tsx). The app's drawing code asks for media://…
+  * files; inside the stream page they come from LeurCast's web server with the page's key (or a phone's token).
+@@ -12,6 +13,8 @@ export function frameMediaUrl(u: string, cred: string): string {
+   if (host === 'countdown') return `/countdown/${rest}${q}`
+   if (host === 'builtin-motion') return `/builtin-motion/${rest}${q}`
+   if (host === 'font') return `/fonts/${rest}${q}`
++  // Round 165: a motion loop's seamless video (the countdown frame plays it as the room's screens do)
++  if (host === 'loop-video' && LOOP_VIDEO_FILE.test(rest)) return `/loop-video/${rest}${q}`
+   return u
+ }
+ 
+diff --git a/src/shared/streamDesign.ts b/src/shared/streamDesign.ts
+index 0441cdf..459d500 100644
+--- a/src/shared/streamDesign.ts
++++ b/src/shared/streamDesign.ts
+@@ -1,4 +1,5 @@
+ import { effectLayers, motionLayers } from './motionLoops'
++import { designVideoSig } from './loopVideo'
+ import { designFilter, motionAssetId, retime, svgMotion, swapColors, USER_ID, type MotionDesign } from './motionDesigns'
+ 
+ /**
+@@ -24,6 +25,11 @@ export interface StreamDesign {
+    * id. `changed` means the picture needs the design's colours or speed, which the page fetches from /motion-design/<id>.svg.
+    */
+   base: { layers: { root: string; layers: string[] } } | { svg: string; changed: boolean } | { asset: number; changed: boolean } | null
++  /**
++   * Round 165: what the design looks like in a made loop video (designVideoSig), for a design on a built-in moving picture. The page
++   * plays the design's video only while the video's own `sig` is this, so an edited design is never shown from its old video.
++   */
++  vs?: string
+ }
+ 
+ export function streamDesign(d: MotionDesign): StreamDesign {
+@@ -38,7 +44,8 @@ export function streamDesign(d: MotionDesign): StreamDesign {
+     mirror: d.mirror,
+     zoomSec: d.zoom ? Math.round((24 * 100) / d.speed) : 0,
+     over: effectLayers(d.overlay, d.overlayColor, d.overlayColor2).map((x) => retime(x, d.speed)),
+-    base: l ? { layers: { root: f(l.root), layers: l.layers.map(f) } } : svgMotion(d.base) ? { svg: d.base, changed } : asset !== null ? { asset, changed } : null
++    base: l ? { layers: { root: f(l.root), layers: l.layers.map(f) } } : svgMotion(d.base) ? { svg: d.base, changed } : asset !== null ? { asset, changed } : null,
++    ...(svgMotion(d.base) ? { vs: designVideoSig(d) } : {})
+   }
+ }
+ 
+diff --git a/tests/round159.test.ts b/tests/round159.test.ts
+index 8737080..1a7598b 100644
+--- a/tests/round159.test.ts
++++ b/tests/round159.test.ts
+@@ -51,7 +51,9 @@ describe('Round 159: the stream sound box on the desk', () => {
+     expect(deviceLockOf('error', 'error')).toBeNull()
+     for (const s of ['starting', 'live', 'reconnecting', 'stopping']) expect(deviceLockOf(s, 'idle')).toBeNull() // the encoder's sound restarts
+     for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r)).toBeNull() // a program recording follows the encoder
+-    for (const r of ['starting', 'recording', 'stopping']) expect(deviceLockOf('idle', r, true)).toMatch(/recording with its own size and quality/)
++    // Round 165: a recording with its own size and quality switches too (in a new part); only its last seconds lock the choice
++    for (const r of ['starting', 'recording']) expect(deviceLockOf('idle', r, true)).toBeNull()
++    expect(deviceLockOf('idle', 'stopping', true)).toMatch(/being finished/)
+     expect(deviceChoice('Mic A', ['Mic A', 'Mic B'])).toEqual({ ok: true })
+     expect(deviceChoice('', [])).toEqual({ ok: true })
+     expect(deviceChoice('Mic C', ['Mic A']).ok).toBe(false)
+@@ -67,7 +69,7 @@ describe('Round 159: the stream sound box on the desk', () => {
+     expect(net).toMatch(/if \(!this\.devicesRun\)/)
+     expect(src('src/main/index.ts')).toMatch(/listSoundDevices: async \(\) => \{ const p = findFfmpeg\(settings\.get\('stream'\)\.ffmpegPath\); return p \? listAudioInputs\(p\) : \[\] \}/) // Round 163: Linux (PulseAudio) lists its inputs too
+     // the stream engine is not touched: the existing settings hook applies the mix
+-    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() }")
++    expect(src('src/main/index.ts')).toContain("if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); recorder.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() }")
+   })
+   it('the device list is a desk route for a signed-in desk with the stream permission', () => {
+     const ws = src('src/main/webServer.ts')
+diff --git a/tests/round160.test.ts b/tests/round160.test.ts
+index 65875cf..abcd53a 100644
+--- a/tests/round160.test.ts
++++ b/tests/round160.test.ts
+@@ -20,7 +20,8 @@ describe('Round 160: built-in moving pictures in previews are their stills', ()
+   })
+   it('thumbnails use the still (the SVG only if the still fails); screens keep the moving SVG', () => {
+     for (const page of [desk, remote]) {
+-      expect(page).toContain("if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB)stillLoop(L,mid,null);else svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ());return}")
++      // Round 165: the shared slide code (phone, stream page) plays the loop's video on screens when LeurCast has made one, else draws as before
++      expect(page).toContain("if(/^svg-[a-z0-9-]+$/.test(mid)){if(THUMB){stillLoop(L,mid,null);return}drawOrPlay(L,mid,undefined,null,function(){return svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ())});return}")
+       expect(page).toContain("p.src='/builtin-motion/thumbs/'+mid+'.jpg?'+credQ()")
+       expect(page).toContain("p.onerror=function(){p.onerror=null;p.src='/builtin-motion/'+mid+'.svg?'+credQ()}")
+       expect(page).toContain('else if(b.svg&&THUMB&&!b.changed)stillLoop(box,b.svg,look);')
+diff --git a/tests/round163.test.ts b/tests/round163.test.ts
+index 401e0fb..1799744 100644
+--- a/tests/round163.test.ts
++++ b/tests/round163.test.ts
+@@ -66,8 +66,9 @@ describe('what the picker says', () => {
+     expect(live.use).toBe('stream')
+     expect(live.note).toMatch(/used at once/)
+     const own = micView({ device: 'micB', inputs, listed: true, streamState: 'idle', recordState: 'recording', recordOwnEncoder: true })
+-    expect(own).toMatchObject({ use: 'recording', waitsForNext: true })
+-    expect(own.note).toMatch(/next recording/)
++    // Round 165: a recording with its own size and quality switches too (a new part of its file)
++    expect(own).toMatchObject({ use: 'recording', waitsForNext: false })
++    expect(own.note).toMatch(/new part/)
+   })
+   it('a refresh that finds the same inputs changes nothing', () => {
+     expect(sameInputs(inputs, inputs.map((x) => ({ ...x })))).toBe(true)
+@@ -75,7 +76,8 @@ describe('what the picker says', () => {
+   })
+   it('the desk follows the same rule', () => {
+     expect(deviceLockOf('live', 'recording')).toBeNull()
+-    expect(deviceLockOf('live', 'recording', true)).toMatch(/own size and quality/)
++    expect(deviceLockOf('live', 'recording', true)).toBeNull() // Round 165: it switches in a new part
++    expect(deviceLockOf('live', 'stopping', true)).toMatch(/being finished/)
+     expect(deviceLockOf('idle', 'idle', true)).toBeNull()
+   })
+   it('the Mic button sits beside Black screen and can be hidden like the others', () => {
+@@ -262,7 +264,7 @@ describe('the loop video maker', () => {
+   it('the screens use the video only for plain built-in loops, and the job waits while anything is live', () => {
+     const view = src('src/renderer/src/components/MotionDesignView.tsx')
+     // Round 164: the screens play the full-size video, the operator window the small copy; own designs only with a matching sig
+-    expect(view).toContain('const ON_SCREEN = /^(audience|stage|output2)\\b/.test(ROUTE)')
++    expect(view).toContain('let ON_SCREEN = /^(audience|stage|output2)\\b/.test(ROUTE)')
+     expect(view).toContain('const usable = !still && (design ? true : loopVideoUsable({ colors, speed, look }))')
+     expect(view).toContain('const file = onScreen ? e.file : e.small')
+     expect(src('src/main/index.ts')).toContain('return previewsBusy() || (!!lv.current && !lv.black)')
+diff --git a/tests/round165.test.ts b/tests/round165.test.ts
+new file mode 100644
+index 0000000..a07e29b
+--- /dev/null
++++ b/tests/round165.test.ts
+@@ -0,0 +1,285 @@
++import { afterAll, beforeAll, describe, expect, it } from 'vitest'
++import { EventEmitter } from 'node:events'
++import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import vm from 'node:vm'
++import { RecordController, type RecordDeps } from '../src/main/recordController'
++import type { ChildLike } from '../src/main/streamController'
++import { concatList, DEFAULT_RECORD, joinedFileName, partFileName, type RecordStatus } from '../src/shared/record'
++import { outputPage } from '../src/main/web/pages'
++import { streamDesign } from '../src/shared/streamDesign'
++import { designVideoSig } from '../src/shared/loopVideo'
++import { frameMediaUrl } from '../src/shared/streamCountdownFrame'
++import type { MotionDesign } from '../src/shared/motionDesigns'
++import { RemoteAuth } from '../src/main/remoteAuth'
++import { WebServer } from '../src/main/webServer'
++import { DEFAULT_NETWORK, type NetworkSettings } from '../src/shared/remote'
++import { micView } from '../src/shared/micInput'
++
++/**
++ * Round 165 (user: "apply A5 and B3. Make sure nothing will break, specially the streaming and video quality"):
++ *  - A5: the stream page (and the OBS / vMix pages) play the motion loops LeurCast drew once into seamless videos.
++ *  - B3: a recording with its own size and quality switches its microphone while it runs, in a new part of its file.
++ */
++
++class FakeChild extends EventEmitter {
++  ended = false; killed: string[] = []; stdinEvents = new EventEmitter(); stderr = new EventEmitter(); writes = 0
++  stdin = { write: () => { this.writes++; return true }, end: () => { this.ended = true }, once: (e: string, cb: () => void) => this.stdinEvents.once(e, cb), on: (e: string, cb: () => void) => this.stdinEvents.on(e, cb) }
++  kill(sig?: NodeJS.Signals) { this.killed.push(sig ?? 'SIGTERM'); return true }
++  say(t: string) { this.stderr.emit('data', Buffer.from(t)) }
++  die(code = 0) { this.emit('exit', code) }
++}
++const PROGRESS = 'frame=  60 fps= 30 q=23.0 size=   2048KiB time=00:00:02.00 bitrate=5000.0kbits/s speed=1x\r'
++const flush = () => new Promise((r) => setTimeout(r, 0))
++
++function make(over: Partial<RecordDeps> = {}, device = { now: 'Mixer', backup: '' }) {
++  const children: FakeChild[] = []; const spawned: string[][] = []; const statuses: RecordStatus[] = []; const logs: string[] = []
++  const timers: { fn: () => void; ms: number; live: boolean }[] = []
++  const fs = { written: new Map<string, string>(), removed: [] as string[], renamed: [] as string[][], sizes: new Map<string, number>() }
++  let frame: ((f: Uint8Array) => void) | null = null
++  const d: RecordDeps = {
++    settings: () => ({ ...DEFAULT_RECORD, source: 'own' }), audioDevice: () => device.now, ffmpegPath: () => '', platform: 'win32', findFfmpeg: () => 'ffmpeg',
++    folder: () => 'D:\\Rec', ensureFolder: () => {}, freeBytes: () => 50 * 1024 ** 3, exists: () => false, joinPath: (f, n) => `${f}\\${n}`,
++    spawn: (_c, a) => { const c = new FakeChild(); children.push(c); spawned.push(a); return c as unknown as ChildLike },
++    startCapture: (_w, _h, _f, on) => { frame = on; return { stop: () => { frame = null } } },
++    emit: (s) => statuses.push(s), now: () => new Date(2026, 11, 25, 9, 5).getTime(),
++    schedule: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t }, cancel: (t) => { (t as { live: boolean }).live = false },
++    // a pacer that passes every frame straight on, so the test sees which ffmpeg gets the pictures
++    pacer: (_fps, write) => ({ push: (f: Uint8Array) => { write(f) }, start() {}, stop() {}, running: true, sent: 0, skipped: 0 }) as never,
++    log: (_l, m) => logs.push(m),
++    backupAudioDevice: () => device.backup,
++    files: { write: (p, t) => { fs.written.set(p, t) }, remove: (p) => { fs.removed.push(p) }, rename: (a, b) => { fs.renamed.push([a, b]) }, size: (p) => fs.sizes.get(p) ?? 1000 },
++    ...over
++  }
++  const fire = (ms?: number) => timers.filter((t) => t.live && (ms === undefined || t.ms === ms)).forEach((t) => { t.live = false; t.fn() })
++  const picture = () => frame?.(new Uint8Array(4))
++  return { c: new RecordController(d), children, spawned, statuses, timers, fire, fs, logs, picture, device }
++}
++const FILE = 'D:\\Rec\\LeurCast-2026-12-25-0905.mkv'
++const devOf = (args: string[]) => args[args.indexOf('dshow') + 2] ?? ''
++
++describe('round 165 B3: part names and the join list', () => {
++  it('names the parts after the recording and quotes paths for ffmpeg', () => {
++    expect(partFileName(FILE, 2)).toBe('D:\\Rec\\LeurCast-2026-12-25-0905.part2.mkv')
++    expect(joinedFileName(FILE)).toBe('D:\\Rec\\LeurCast-2026-12-25-0905.joined.mkv')
++    expect(concatList(['D:\\Rec\\a.mkv', "D:\\Ruel's\\b.mkv"])).toBe("file 'D:\\Rec\\a.mkv'\nfile 'D:\\Ruel'\\''s\\b.mkv'\n")
++  })
++})
++
++describe('round 165 B3: a recording with its own size and quality switches its microphone while it runs', () => {
++  it('starts a new part on the new device; the pictures go over to it at once and the old part finishes by itself', () => {
++    const h = make(); h.c.start()
++    expect(h.spawned[0].at(-1)).toBe(FILE)
++    expect(devOf(h.spawned[0])).toBe('audio=Mixer')
++    h.children[0].say(PROGRESS)
++    h.picture(); expect(h.children[0].writes).toBe(1)
++    h.device.now = 'Choir'; h.c.deviceChanged('Choir'); h.c.deviceChanged('Choir') // several changes make one part
++    expect(h.children).toHaveLength(1)
++    h.fire(400)
++    expect(h.children).toHaveLength(2)
++    expect(h.spawned[1].at(-1)).toBe('D:\\Rec\\LeurCast-2026-12-25-0905.part2.mkv')
++    expect(devOf(h.spawned[1])).toBe('audio=Choir')
++    expect(h.children[0].ended).toBe(true) // its picture input closed: it writes the end of its file
++    h.picture(); expect(h.children[0].writes).toBe(1); expect(h.children[1].writes).toBe(1)
++    h.children[0].die(0) // the old part finishing does not end the recording
++    expect(h.c.get().state).toBe('recording')
++    h.children[1].say(PROGRESS.replace('2048KiB', '1024KiB'))
++    expect(h.c.get().sizeKb).toBe(2048 + 1024) // the size keeps growing across parts
++    expect(h.logs.some((l) => /changed from "Mixer" to "Choir"; the recording goes on in a new part/.test(l))).toBe(true)
++  })
++  it('the same device, a program recording, or a stopping recording start no part', () => {
++    const same = make(); same.c.start(); same.children[0].say(PROGRESS); same.c.deviceChanged('Mixer'); same.fire(400)
++    expect(same.children).toHaveLength(1)
++    const program = make({ settings: () => DEFAULT_RECORD }); program.c.start({ fromStream: () => () => {}, kind: 'program' }); program.c.deviceChanged('Choir'); program.fire(400)
++    expect(program.children).toHaveLength(1)
++    const stopping = make(); stopping.c.start(); stopping.children[0].say(PROGRESS); stopping.c.deviceChanged('Choir'); stopping.c.stop(); stopping.fire(400)
++    expect(stopping.children).toHaveLength(1)
++  })
++  it('stopping joins the parts into the recording\'s own name with -c copy, then removes the parts', async () => {
++    const h = make(); h.c.start(); h.children[0].say(PROGRESS)
++    h.c.deviceChanged('Choir'); h.fire(400)
++    h.children[0].die(0)
++    h.children[1].say(PROGRESS)
++    h.c.stop()
++    expect(h.children[1].ended).toBe(true)
++    h.children[1].die(0)
++    expect(h.c.get().state).toBe('idle')
++    await flush(); await flush()
++    const join = h.spawned[2]
++    expect(join).toEqual(['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', `${FILE}.parts.txt`, '-map', '0', '-c', 'copy', '-f', 'matroska', joinedFileName(FILE)])
++    expect(h.fs.written.get(`${FILE}.parts.txt`)).toBe(concatList([FILE, partFileName(FILE, 2)]))
++    expect(h.fs.removed).toEqual([])
++    h.children[2].die(0)
++    await flush(); await flush()
++    expect(h.fs.removed).toEqual([`${FILE}.parts.txt`, FILE, partFileName(FILE, 2)])
++    expect(h.fs.renamed).toEqual([[joinedFileName(FILE), FILE]])
++    expect(h.logs.some((l) => l === `The 2 parts of the recording were joined into ${FILE}`)).toBe(true)
++  })
++  it('a failed join keeps every part and says where they are', async () => {
++    const h = make(); h.c.start(); h.children[0].say(PROGRESS)
++    h.c.deviceChanged('Choir'); h.fire(400); h.children[0].die(0); h.children[1].say(PROGRESS)
++    h.c.stop(); h.children[1].die(0)
++    await flush(); await flush()
++    h.children[2].say('Invalid data found'); h.children[2].die(1)
++    await flush(); await flush()
++    expect(h.fs.renamed).toEqual([])
++    expect(h.fs.removed).not.toContain(FILE)
++    expect(h.logs.some((l) => /saved in 2 parts \(joining failed: Invalid data found\)/.test(l))).toBe(true)
++  })
++  it('the join waits for the previous part to finish its file', async () => {
++    const h = make(); h.c.start(); h.children[0].say(PROGRESS)
++    h.c.deviceChanged('Choir'); h.fire(400); h.children[1].say(PROGRESS)
++    h.c.stop(); h.children[1].die(0)
++    await flush(); await flush()
++    expect(h.spawned).toHaveLength(2) // part 1 is still writing its end
++    h.children[0].die(0)
++    await flush(); await flush()
++    expect(h.spawned[2]).toContain('concat')
++  })
++  it('a microphone that stops (unplugged) no longer ends the recording: the next part uses the backup', () => {
++    const h = make({}, { now: 'Mixer', backup: 'Laptop mic' }); h.c.start(); h.children[0].say(PROGRESS)
++    h.children[0].say('[dshow] Error opening input: I/O error\n'); h.children[0].die(1)
++    expect(h.c.get().state).toBe('recording')
++    expect(devOf(h.spawned[1])).toBe('audio=Laptop mic')
++    expect(h.spawned[1].at(-1)).toBe(partFileName(FILE, 2))
++    h.picture(); expect(h.children[1].writes).toBe(1)
++    expect(h.logs.some((l) => /"Mixer" stopped; the recording goes on with the backup "Laptop mic"/.test(l))).toBe(true)
++  })
++  it('without a backup it goes on with LeurCast\'s own sound only', () => {
++    const h = make(); h.c.start(); h.children[0].say(PROGRESS)
++    h.children[0].say('Could not run graph\n'); h.children[0].die(1)
++    expect(h.c.get().state).toBe('recording')
++    expect(h.spawned[1]).not.toContain('dshow')
++  })
++  it('a chosen device that will not open is dropped (its empty part removed) and the next part has none', () => {
++    const h = make(); h.c.start(); h.children[0].say(PROGRESS)
++    h.c.deviceChanged('Busy'); h.fire(400)
++    h.children[1].say('Could not find audio only device with name [Busy]\n'); h.children[1].die(1)
++    expect(h.c.get().state).toBe('recording')
++    expect(h.fs.removed).toEqual([partFileName(FILE, 2)])
++    expect(h.spawned[2].at(-1)).toBe(partFileName(FILE, 2))
++    expect(h.spawned[2]).not.toContain('dshow')
++  })
++  it('a device that cannot be opened at the start still fails as before (nothing was recorded)', () => {
++    const h = make(); h.c.start()
++    h.children[0].say('Could not find audio only device with name [Mixer]\n'); h.children[0].die(1)
++    expect(h.c.get().state).toBe('error')
++    expect(h.children).toHaveLength(1)
++  })
++  it('other failures still end the recording with advice', () => {
++    const h = make(); h.c.start(); h.children[0].say(PROGRESS)
++    h.children[0].say('av_interleaved_write_frame(): No space left on device'); h.children[0].die(1)
++    expect(h.c.get().state).toBe('error')
++  })
++  it('the Mic picker says the change is used at once', () => {
++    const v = micView({ device: 'x', inputs: [], listed: true, streamState: 'idle', recordState: 'recording', recordOwnEncoder: true })
++    expect(v.waitsForNext).toBe(false)
++    expect(v.note).toMatch(/new part/)
++  })
++})
++
++const design = (over: Partial<MotionDesign> = {}): MotionDesign => ({ id: 'u-abcd1234', name: 'Mine', mood: 'Custom', base: 'svg-worship-soft', speed: 100, hue: 0, saturation: 100, brightness: 100, mirror: false, zoom: false, overlay: 'none', ...over })
++
++describe('round 165 A5: the stream page plays the made loop videos', () => {
++  const page = outputPage('n')
++  it('asks for the list (never on a phone) and plays a built-in loop or an own design from it, drawing until the video plays', () => {
++    expect(page).toContain("fetch('/loop-videos?'+credQ(),{cache:'no-store'})")
++    expect(page).toContain('loadLoopVideos();setInterval(loadLoopVideos,60000);')
++    expect(page).toContain("drawOrPlay(L,mid,undefined,null,function(){return svgLoop(L,'/builtin-motion/'+mid+'.svg?'+credQ())})")
++    expect(page).toContain('if(d.vs)drawOrPlay(box,d.id,d.vs,look,dd)')
++    expect(page).toContain("v.src='/loop-video/'+e.file+'?'+credQ();")
++  })
++  it('the page script still parses', () => {
++    const scripts = [...page.matchAll(/<script nonce="n">([\s\S]*?)<\/script>/g)].map((m) => m[1])
++    expect(scripts.length).toBeGreaterThan(0)
++    for (const s of scripts) expect(() => new vm.Script(s)).not.toThrow()
++  })
++  it('a design carries its video look, so an edited design never plays its old video', () => {
++    expect(streamDesign(design({ speed: 200, hue: 40 })).vs).toBe(designVideoSig(design({ speed: 200, hue: 40 })))
++    expect(streamDesign(design({ base: 'sunset-horizon' })).vs).toBeUndefined()
++  })
++  it('the countdown frame inside the stream page maps loop videos to the web server', () => {
++    expect(frameMediaUrl('media://loop-video/svg-worship-soft.f539e9e487b0.mp4', 'key=k')).toBe('/loop-video/svg-worship-soft.f539e9e487b0.mp4?key=k')
++    expect(frameMediaUrl('media://loop-video/../x.mp4', 'key=k')).toBe('media://loop-video/../x.mp4')
++  })
++  // the page logic itself, run on a tiny fake page
++  it('draws first, fades the video in once it plays, then stops the drawing; a failing video brings the drawing back', () => {
++    const start = page.indexOf('var LOOPV={}'), end = page.indexOf('// An imported loop: a picture')
++    const code = page.slice(start, end)
++    type N = { parentNode: N | null; children: N[]; style: Record<string, string>; isConnected: boolean; nextSibling: N | null; lastChild: N | null; firstChild: N | null; tag: string; listeners: Record<string, ((...a: unknown[]) => void)[]>; [k: string]: unknown }
++    const node = (tag: string): N => {
++      const n: N = { tag, parentNode: null, children: [], style: {}, listeners: {}, get isConnected() { return true }, get nextSibling() { const p = n.parentNode; return p ? p.children[p.children.indexOf(n) + 1] ?? null : null }, get lastChild() { return n.children.at(-1) ?? null }, get firstChild() { return n.children[0] ?? null } } as N
++      n.addEventListener = (e: string, f: () => void) => { (n.listeners[e] ??= []).push(f) }
++      n.setAttribute = () => {}
++      n.removeChild = (c: N) => { n.children.splice(n.children.indexOf(c), 1); c.parentNode = null }
++      n.insertBefore = (c: N, ref: N | null) => { if (c.parentNode) (c.parentNode.removeChild as (x: N) => void)(c); const i = ref ? n.children.indexOf(ref) : n.children.length; n.children.splice(i, 0, c); c.parentNode = n }
++      n.play = () => Promise.resolve()
++      return n
++    }
++    const timeouts: (() => void)[] = []
++    const ctx: Record<string, unknown> = {
++      THUMB: false, window: { requestAnimationFrame: () => 0 }, performance: { now: () => 1000 }, setTimeout: (f: () => void) => { timeouts.push(f); return 0 },
++      credQ: () => 'key=k', FILL: '', lookBox: (p: N) => p, fetch: undefined,
++      el: (tag: string, _css: string, parent: N | null) => { const n = node(tag); if (parent) (parent.insertBefore as (c: N, r: N | null) => void)(n, null); return n }
++    }
++    vm.runInNewContext(code + ';this.drawOrPlay=drawOrPlay;this.setList=function(j){LOOPV=j;upgradeLoops()}', ctx)
++    const parent = node('div')
++    const draw = () => (ctx.el as (t: string, c: string, p: N) => N)('canvas', '', parent)
++    // no video yet: drawn
++    ;(ctx.drawOrPlay as (...a: unknown[]) => void)(parent, 'svg-a', undefined, null, draw)
++    expect(parent.children.map((c) => c.tag)).toEqual(['canvas'])
++    // the list arrives: the video is put over the drawing, hidden until it plays
++    ;(ctx.setList as (j: unknown) => void)({ 'svg-a': { file: 'svg-a.0123456789ab.mp4', rate: 1 }, 'svg-b': { file: 'svg-b.0123456789ab.mp4', rate: 1, sig: 'x' } })
++    expect(parent.children.map((c) => c.tag)).toEqual(['canvas', 'video'])
++    const v = parent.children[1]
++    expect(v.src).toBe('/loop-video/svg-a.0123456789ab.mp4?key=k')
++    expect(v.style.opacity).toBeUndefined()
++    v.listeners.playing[0]()
++    expect(v.style.opacity).toBe('1')
++    timeouts.forEach((f) => f())
++    expect(parent.children.map((c) => c.tag)).toEqual(['video']) // the drawing stopped
++    v.listeners.error[0]()
++    expect(parent.children.map((c) => c.tag)).toEqual(['canvas']) // never blank
++    // a built-in loop's entry with a sig (a design's file under that id) is not used
++    const p2 = node('div')
++    ;(ctx.drawOrPlay as (...a: unknown[]) => void)(p2, 'svg-b', undefined, null, () => (ctx.el as (t: string, c: string, p: N) => N)('canvas', '', p2))
++    expect(p2.children.map((c) => c.tag)).toEqual(['canvas'])
++  })
++})
++
++describe('round 165 A5: the loop videos on the web server', () => {
++  const KEY = 'c'.repeat(32)
++  const net: NetworkSettings = { ...DEFAULT_NETWORK, remoteEnabled: true, outputEnabled: true, pin: '4821' }
++  const dir = mkdtempSync(join(tmpdir(), 'lc165-'))
++  const name = 'svg-worship-soft.f539e9e487b0.mp4'
++  writeFileSync(join(dir, name), Buffer.alloc(1000, 7))
++  const server = new WebServer({
++    network: () => net, outputKey: () => KEY, outputAllowed: () => true, churchName: () => 'X', auth: new RemoteAuth(),
++    loopVideos: () => ({ 'svg-worship-soft': { file: name, small: 'x.small.mp4', rate: 1 } }),
++    loopVideoPath: (f: string) => (f === name ? join(dir, f) : null)
++  } as unknown as ConstructorParameters<typeof WebServer>[0])
++  let base = ''
++  beforeAll(async () => { const s = await server.start('127.0.0.1', 0); base = `http://127.0.0.1:${s.port}` })
++  afterAll(async () => { await server.stop(); rmSync(dir, { recursive: true, force: true }) })
++  it('the list and the files need the stream page key (a phone gets nothing)', async () => {
++    expect((await fetch(`${base}/loop-videos?key=nope`)).status).toBe(404)
++    expect((await fetch(`${base}/loop-videos?t=phone`)).status).toBe(404)
++    const r = await fetch(`${base}/loop-videos?key=${KEY}`)
++    expect(r.status).toBe(200)
++    expect(await r.json()).toEqual({ 'svg-worship-soft': { file: name, small: 'x.small.mp4', rate: 1 } })
++    expect((await fetch(`${base}/loop-video/${name}?t=phone`)).status).toBe(404)
++    expect((await fetch(`${base}/loop-video/other.mp4?key=${KEY}`)).status).toBe(404)
++    expect((await fetch(`${base}/loop-video/..%2F${name}?key=${KEY}`)).status).toBe(404)
++  })
++  it('serves the file with ranges (a video element asks for parts of it)', async () => {
++    const all = await fetch(`${base}/loop-video/${name}?key=${KEY}`)
++    expect(all.status).toBe(200)
++    expect(all.headers.get('content-type')).toBe('video/mp4')
++    expect((await all.arrayBuffer()).byteLength).toBe(1000)
++    const part = await fetch(`${base}/loop-video/${name}?key=${KEY}`, { headers: { Range: 'bytes=100-199' } })
++    expect(part.status).toBe(206)
++    expect(part.headers.get('content-range')).toBe('bytes 100-199/1000')
++    expect((await part.arrayBuffer()).byteLength).toBe(100)
++  })
++})
+-- 
+2.43.0
+

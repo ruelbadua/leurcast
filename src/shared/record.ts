@@ -54,6 +54,10 @@ export interface RecordOptions {
   legacyVsync?: boolean
   /** Round 141: the audio device's delay for lip sync (StreamSettings.micDelayMs). */
   micDelayMs?: number
+  /** Round 168: where the recording reads its pictures (its drawing process, tcp://127.0.0.1:port); stdin when absent. */
+  videoInput?: string
+  /** Round 168: pictures a second that are drawn, when fewer than the file has (a computer that cannot keep up): this part of the file has that many. */
+  drawnFps?: number
 }
 
 /**
@@ -84,15 +88,18 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
   const wait = device && o.micDelayMs && o.micDelayMs > 0 ? `,adelay=${Math.round(o.micDelayMs)}:all=1` : ''
   const limit = `,${LIMITER_FILTER}` // alimiter is in every ffmpeg LeurCast supports (4.x and later)
   const filter = device && app.length
-    ? `[1:a]${fix}${wait}[mic];[2:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
-    : `[1:a]${fix}${wait}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
+    ? `[0:a]${fix}${wait}[mic];[1:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
+    : `[0:a]${fix}${wait}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '2', '-y',
-    '-thread_queue_size', '64',
-    '-f', 'rawvideo', '-pix_fmt', 'bgra', '-video_size', `${rec.width}x${rec.height}`, '-framerate', String(rec.fps), '-i', 'pipe:0',
+    // Round 168: the sound first, the picture last. ffmpeg opens its inputs one after the other, and a microphone can take a second or
+    // two: opened after the picture, the picture's time began that much before the sound's (measured: 1.7 s ahead of it).
     ...inputs,
-    '-filter_complex', filter, '-map', '0:v:0', '-map', '[aout]',
-    ...video, '-pix_fmt', 'yuv420p', '-r', String(rec.fps), o.legacyVsync ? '-vsync' : '-fps_mode', 'cfr',
+    // 16 pictures may wait in ffmpeg, as for the stream (64 before: 500 MB at 1080p, and seconds to work through when it is slow).
+    '-thread_queue_size', '16',
+    '-f', 'rawvideo', '-pix_fmt', 'bgra', '-video_size', `${rec.width}x${rec.height}`, '-framerate', String(o.drawnFps ?? rec.fps), '-i', o.videoInput ?? 'pipe:0',
+    '-filter_complex', filter, '-map', `${device && app.length ? 2 : 1}:v:0`, '-map', '[aout]',
+    ...video, '-pix_fmt', 'yuv420p', '-r', String(o.drawnFps ?? rec.fps), o.legacyVsync ? '-vsync' : '-fps_mode', 'cfr',
     '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2',
     '-shortest', '-f', 'matroska', outFile
   ]
@@ -140,10 +147,40 @@ export function parseSavedFile(stderr: string): { durationSec: number | null; st
 export function savedFileProblem(o: { durationSec: number | null; startSec: number | null }, wallSec: number): string | null {
   if (o.durationSec === null) return 'ffmpeg could not read the saved file'
   if (o.durationSec > wallSec * 1.5 + 30) return `it says it is ${fmtLen(o.durationSec)} long, but it recorded for ${fmtLen(wallSec)}`
+  // Round 168: a church PC saved 319.6 s of a 662.2 s recording, and the log called it normal.
+  if (o.durationSec < wallSec * 0.95 - 10) return `it is only ${fmtLen(o.durationSec)} long, but it recorded for ${fmtLen(wallSec)}: this computer could not keep up`
   if (o.startSec !== null && Math.abs(o.startSec) > 30) return `its timestamps start at ${fmtLen(o.startSec)} instead of 0`
   return null
 }
 const fmtLen = (s: number): string => (Math.abs(s) >= 3600 ? `${(s / 3600).toFixed(1)} h` : Math.abs(s) >= 120 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(1)} s`)
+
+/**
+ * Round 168: notices a recording whose encoder gets fewer pictures than time passes. The picture clock then leaves pictures out, and
+ * since frame n has the time n / fps the file comes out shorter than the recording (and plays too fast). Told how many pictures the
+ * file has at each progress line; true once it is well behind and fell further behind twice in a row. Pictures only waiting
+ * their turn (up to QUEUED between the drawing and the file) are not counted as behind: they are late, not lost.
+ */
+const QUEUED = 45
+export class KeepUpWatch {
+  private t0 = -1
+  private f0 = 0
+  private last = Infinity
+  private worse = 0
+  constructor(private fps: number) {}
+  progress(frame: number, nowMs: number): boolean {
+    if (frame < 1) return false
+    if (this.t0 < 0) { this.t0 = nowMs; this.f0 = frame; return false }
+    const behind = (nowMs - this.t0) / 1000 - (frame - this.f0) / this.fps
+    this.worse = behind > 1 + QUEUED / this.fps && behind > this.last + 0.1 ? this.worse + 1 : 0
+    this.last = behind
+    return this.worse >= 2
+  }
+}
+/** Round 168: the next lower number of drawn pictures a second (half, then a third of the recording's), or null when there is none. */
+export function slowerFps(fps: number, drawn: number): number | null {
+  const next = [Math.floor(fps / 2), Math.floor(fps / 3)].find((n) => n < drawn && n >= 5)
+  return next ?? null
+}
 
 /** A rough size for the warning before a long recording, in megabytes per minute. */
 export function megabytesPerMinute(rec: RecordSettings): number {

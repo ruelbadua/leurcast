@@ -73,7 +73,7 @@ describe('Round 141: the microphone delay in a recording drawn on its own', () =
     const { buildRecordArgs } = await import('../src/shared/record')
     const rec = { width: 1280, height: 720, fps: 30, quality: 'standard', encoder: 'libx264' } as never
     const f = (o: object) => { const a = buildRecordArgs(rec, 'Mic', 'win32', 'x.mkv', o); return a[a.indexOf('-filter_complex') + 1] }
-    expect(f({ appAudioPort: 5000, micDelayMs: 160 })).toMatch(/^\[1:a\][^;]*adelay=160:all=1\[mic\];\[2:a\][^;]*\[app\]/)
+    expect(f({ appAudioPort: 5000, micDelayMs: 160 })).toMatch(/^\[0:a\][^;]*adelay=160:all=1\[mic\];\[1:a\][^;]*\[app\]/)
     expect(f({ appAudioPort: 5000 })).not.toContain('adelay')
     const noMic = buildRecordArgs(rec, '', 'win32', 'x.mkv', { appAudioPort: 5000, micDelayMs: 160 })
     expect(noMic[noMic.indexOf('-filter_complex') + 1]).not.toContain('adelay')

@@ -858,3 +858,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 - Decide whether viewer chat and viewer counts stay in Free (the code has never gated them; the website list follows the code).
 - Elvanto import once its API can be checked against a real account.
 - NDI output (needs the proprietary NDI SDK, excluded for now).
+
+## Round 168
+312. ~~A recording with its own size loses length on a busy PC, and its picture runs ahead of its sound.~~ Done in Round 168; to be confirmed on the church PC.
+313. A video put live while no audience screen has been opened stays on "loading", and the stream page starts it again about every 10 seconds (found while testing Round 168; with an audience screen open it plays normally).

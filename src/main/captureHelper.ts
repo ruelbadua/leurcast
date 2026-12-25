@@ -18,7 +18,7 @@ import { cleanClock } from '@shared/videoClock'
  * audience screens smooth; a lower priority starved the stream.
  */
 export function runCaptureHelper(o: CaptureOptions): void {
-  app.setPath('userData', join(app.getPath('temp'), 'leurcast-capture-profile'))
+  app.setPath('userData', join(app.getPath('temp'), o.recording ? 'leurcast-record-profile' : 'leurcast-capture-profile'))
   app.commandLine.appendSwitch('disable-renderer-backgrounding')
   // The window is never shown: without these, Chromium may treat it as hidden and slow its timers and drawing down.
   app.commandLine.appendSwitch('disable-background-timer-throttling')
@@ -57,7 +57,9 @@ export function runCaptureHelper(o: CaptureOptions): void {
     // in step with the sound, which reaches it a few hundred ms after it was heard (user log: the clock 333 ms ahead of the encoder
     // with 6 frames). Each frame is written on time with its own picture and waits here, instead of the clock being held up and
     // then filling the encoder's next batch with copies of one picture.
-    const DEPTH = Math.max(6, Math.round(o.fps * 0.8))
+    // Round 168: a recording has no shared sound timeline (align), so few pictures wait, as when LeurCast drew it itself: the first
+    // picture in the file is then the one shown when its sound begins.
+    const DEPTH = o.recording ? 3 : Math.max(6, Math.round(o.fps * 0.8))
     let painted = 0
     // The stream's video clock (round 92): exactly fps frames a second, so the encoder's timeline has no holes. Up to 0.8 s of frames
     // (round 95; three, then six before) may wait in the connection; beyond that the encoder is behind and the clock sends the owed frames
@@ -130,6 +132,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
       else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
       else if (type === 'r') capture?.refresh?.()
+      // Round 168: a recording stops: no more pictures, and those waiting still reach ffmpeg before the connection closes.
+      else if (type === 'E') { pacer.stop(); capture?.stop(); if (stats) clearInterval(stats); stats = null; sock?.end() }
       // Round 132: the clock the stream page's video picture follows (the video's sound is made by it in LeurCast).
       else if (type === 'K') { let c = null; try { c = cleanClock(JSON.parse(body.toString('utf8'))) } catch { c = null } capture?.videoClock?.(c) }
       else if (type === 'W') { let c = null; try { c = parseWebControl(JSON.parse(body.toString('utf8'))) } catch { c = null } if (c) capture?.web?.(c) }

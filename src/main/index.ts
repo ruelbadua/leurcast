@@ -63,7 +63,7 @@ import { runSelfCheck } from './selfCheck'
 import { formatReport } from '@shared/selfCheck'
 import { lanAddresses } from './network'
 import { installPermissionHandlers } from './permissions'
-import { withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLayout, type CameraSettings, type CameraTarget } from '@shared/camera'
+import { sceneUsesCamera, withLayout, withSource, cameraChanges, cameraBusyNotice, type CameraLayout, type CameraSettings, type CameraTarget } from '@shared/camera'
 import { startOffscreenCapture } from './streamCapture'
 import { gainOf, mixOf } from '@shared/streamMix'
 import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
@@ -409,7 +409,11 @@ app.whenReady().then(async () => {
     joinPath: (f, n) => join(f, n),
     spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio) }),
-    appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
+    // Round 168: drawn by its own process, as the stream is (LEURCAST_STREAM_IN_PROCESS=1: inside LeurCast, for comparison).
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || streamLoops.take(m)) return; log('info', m); if (cameraBusyNotice(m)) recorder.shareCamera() }, true),
+    sharesCamera: () => { const c = settings.get('camera'); return sceneUsesCamera(c.stream) && sceneUsesCamera(c.screen) },
+    notice: (text) => windows.sendOperator('app:message', { kind: 'notice', text }),
+    appAudio: { origin: (since) => recordAudio.origin(since), port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
     // Round 165: a recording with its own size switches microphone in a new part; the parts are joined when it stops.
     backupAudioDevice: () => settings.get('stream').backupAudioDevice ?? '',
     // Round 166: a microphone that stopped during such a recording is used again when it is plugged back in, as the stream does.
@@ -766,6 +770,7 @@ app.whenReady().then(async () => {
       // Round 140: which output shows the camera, in the log (the user's audience screen kept a camera the Camera on bar did not show).
       const next = settings.get('camera')
       for (const line of cameraChanges(lastCamera, next)) log('info', line)
+      if (sceneUsesCamera(next.stream) && sceneUsesCamera(next.screen)) recorder.shareCamera()
       lastCamera = next
     }
     if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); recorder.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device

@@ -49,8 +49,9 @@ export function sample(): PerfSample {
   const systemCpu = lastTimes && now.total > lastTimes.total ? 100 * (1 - (now.idle - lastTimes.idle) / (now.total - lastTimes.total)) : 0
   lastTimes = now
   const metrics = app.getAppMetrics()
-  const cores = cpus().length || 1
-  const appCpu = metrics.reduce((a, m) => a + (m.cpu?.percentCPUUsage ?? 0), 0) / cores
+  // Electron already gives the share of the whole computer (Round 168: it was divided by the number of cores once more, so a church
+  // PC read "LeurCast 2%" next to a table saying 22.7%).
+  const appCpu = metrics.reduce((a, m) => a + (m.cpu?.percentCPUUsage ?? 0), 0)
   const appMemMB = metrics.reduce((a, m) => a + (m.memory?.workingSetSize ?? 0), 0) / 1024
   const total = totalmem() / 1048576
   return {

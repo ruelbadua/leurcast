@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 168: recordings with their own size keep their full length, and picture and sound stay together',
+    items: [
+      'Fixed: a recording with its own size could come out much shorter than the service (and play too fast) when the computer was busy.',
+      'Fixed: in such a recording with a microphone, the picture could run more than a second ahead of the sound.',
+      'If the computer cannot keep up with the chosen size, the recording goes on with fewer pictures a second and tells you, and a file that is too short is reported in the log.',
+      'Settings › Performance shows the right processor share for LeurCast (before, it was far too low).'
+    ]
+  },
+  {
     title: 'Round 167: every motion loop as a video, no flash at the loop start, and Loop on stream',
     items: [
       'Event Motion and Worship Sunrise now get their smooth video too. Worship Sunrise repeats every 4 minutes: six slow layers move a little faster or slower than before.',

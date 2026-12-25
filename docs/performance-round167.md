@@ -121,7 +121,7 @@ Pictures: `loopline-video.png` and `loopline-drawn.png`, sent with this round.
 | Parts | 2, joined after Stop in 1.3 s without re-encoding |
 | Loop on stream during the recording | "Video: Worship Soft", in all 120 readings |
 | Processor (whole computer, 4 cores, software drawing) | 47 % on average, 60 % at most |
-| Processor (LeurCast's share as the System card shows it) | 8 % on average, 11 % at most |
+| Processor (LeurCast's share as the System card shows it) | 8 % on average, 11 % at most (too low by a factor of 4, see the note) |
 | LeurCast memory | 987 MB at the start, 952 MB at the end, 1052 MB at most. It did not keep growing. |
 
 The whole-computer figure here includes the virtual screen and the two tone generators, so only LeurCast's share compares with the
@@ -144,7 +144,10 @@ church PC.
    - the loop shows no dark flash when it repeats.
 8. Send the readings and, if anything was wrong, LeurCast's log (Settings › Application › diagnostics).
 
-What to compare with this baseline: LeurCast's share (here 8 % on average) and whether memory stays flat over the 10 minutes.
+What to compare with this baseline: whether memory stays flat over the 10 minutes.
+
+**Correction (Round 168):** LeurCast's share above was divided by the number of cores twice, so it is 4 times too low here, and it is
+not a figure to compare another computer with. Fixed in Round 168.
 
 ## Tests and checks
 

@@ -705,6 +705,18 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 168: Recordings with their own size keep their full length, and their picture and sound stay together
+
+Full report: `docs/performance-round168.md`.
+
+- **Fixed: a recording with its own size could lose much of its length.** A church PC saved 319.6 s of a 662.2 s recording. Every picture (8 MB at 1920 × 1080) went through LeurCast's main process; when that could not pass on 30 a second, pictures were left out, and since a file's time is its number of pictures, the file came out short, with its sound cut to match. Now such a recording is drawn by its own process, which hands the pictures straight to ffmpeg, as the stream has done since Round 90. If that process cannot start or ends, LeurCast draws the recording itself, as before.
+- **Fixed: its picture could run ahead of its sound** (1.7 s, measured here with a microphone). ffmpeg opened the picture first and then waited for the microphone. It now opens the sound first, and the picture is lined up with it, as on the stream.
+- **A computer that still cannot keep up** goes on with half, then a third of the pictures a second, in a new part (joined at the end), and the operator is told.
+- **A file much shorter than the recording is reported** in the log. Before, it was logged as normal.
+- **LeurCast's processor share was shown far too low** (2 % for a real 22.7 %): it was divided by the number of cores twice.
+- **Cameras stay shared.** Windows lets one program use a USB camera at a time, so while the audience screen shows the camera too, the recording is drawn inside LeurCast as before (also when the camera comes on during the recording, or turns out to be busy). On a busy PC such a recording may still go down to fewer pictures a second.
+- The stream, the "program" recording and the camera settings are unchanged.
+
 ## Round 167: Every built-in motion loop has its video, no more dark flash at the loop's start, and "Loop on stream" on the System card
 
 Full report: `docs/performance-round167.md`.

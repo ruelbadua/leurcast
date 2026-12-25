@@ -10,7 +10,8 @@ import type { CaptureHandle, DirectCaptureEvents } from './streamController'
  * Round 90: starts the helper process that draws the stream (see shared/captureLink.ts and captureHelper.ts) and listens to it.
  * `url` is the output page (with its key); it is sent over the local connection, never put on the command line.
  */
-export function startCaptureProcess(url: string, width: number, height: number, fps: number, sound: boolean, ev: DirectCaptureEvents, log?: (m: string) => void): CaptureHandle {
+export function startCaptureProcess(url: string, width: number, height: number, fps: number, sound: boolean, ev: DirectCaptureEvents, log?: (m: string) => void, recording = false): CaptureHandle {
+  const what = recording ? 'Recording' : 'Stream'
   const token = randomBytes(18).toString('base64url')
   let child: ChildProcess | null = null
   let ctl: Socket | null = null
@@ -43,7 +44,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       else if (type === 'C' && body.length <= 1200) log?.(body.toString('utf8').replace(/[\u0000-\u001f]/g, ' ').slice(0, 400))
       else if (type === 'S' && body.length < 1000) {
         // Round 92: the drawing process's figures for the last 5 s (pictures painted, frames sent, repeats, waits for the encoder).
-        try { const st = JSON.parse(body.toString('utf8')) as Record<string, number>; log?.(`Stream drawing, last 5 s: ${Object.entries(st).map(([k, v]) => `${k} ${Number(v)}`).join(', ')}`) } catch { /* not ours */ }
+        try { const st = JSON.parse(body.toString('utf8')) as Record<string, number>; log?.(`${what} drawing, last 5 s: ${Object.entries(st).map(([k, v]) => `${k} ${Number(v)}`).join(', ')}`) } catch { /* not ours */ }
       }
     })
     s.setNoDelay(true)
@@ -56,7 +57,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
     if (stopped) return
     const port = (server.address() as { port: number }).port
     // A packaged LeurCast is started again as it is; `electron .` (development, tests) needs the app folder first.
-    const args = [...(app.isPackaged ? [] : [app.getAppPath()]), captureArg({ port, token, width, height, fps, sound })]
+    const args = [...(app.isPackaged ? [] : [app.getAppPath()]), captureArg({ port, token, width, height, fps, sound, recording })]
     // Switches LeurCast itself was started with apply to the drawing process too (development and tests).
     for (const sw of ['--no-sandbox', '--ignore-certificate-errors', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']) for (const a of process.argv) if (a === sw || a.startsWith(`${sw}=`)) args.push(a) // Round 141: with its value (tests: several fake cameras)
     try {
@@ -66,7 +67,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
     } catch (e) { end(`the stream drawing process could not be started (${(e as Error).message})`); return }
     child.on('error', (e) => end(`the stream drawing process could not be started (${e.message})`))
     child.on('exit', (code, signal) => end(`the stream drawing process ended (${signal ?? `code ${code}`})`))
-    log?.(`Stream drawing process started (${width}x${height} @ ${fps} fps)`)
+    log?.(`${what} drawing process started (${width}x${height} @ ${fps} fps)`)
   })
   function stop(): void {
     if (stopped) return
@@ -78,6 +79,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   }
   return {
     stop,
+    end: () => { if (ctl && !ctl.destroyed) ctl.write(message('E')) },
     refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
     web: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('W', Buffer.from(JSON.stringify(c), 'utf8'))) },
     videoClock: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('K', Buffer.from(JSON.stringify(c), 'utf8'))) },

@@ -24,6 +24,8 @@ export interface ChildLike {
 /** `refresh`: draw the picture again now (after a restart, so the encoder gets a frame even on a still slide). */
 export interface CaptureHandle {
   stop(): void
+  /** Round 168: ends the picture after the pictures already waiting (a recording finishing its file). */
+  end?(): void
   refresh?(): void
   /**
    * Round 96: the wall-clock moment (Date.now) whose page picture belongs at the start of the stream's sound timeline: when the

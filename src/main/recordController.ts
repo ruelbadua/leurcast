@@ -1,7 +1,7 @@
 import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, soundDeviceFailed, type Pacer } from '@shared/stream'
-import { MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
+import { KeepUpWatch, slowerFps, MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
-import type { CaptureHandle, ChildLike } from './streamController'
+import { DIRECT_READY_MS, type CaptureHandle, type ChildLike, type DirectCaptureEvents } from './streamController'
 
 export interface RecordDeps {
   settings(): RecordSettings
@@ -18,8 +18,20 @@ export interface RecordDeps {
   joinPath(folder: string, name: string): string
   spawn(command: string, args: string[]): ChildLike
   startCapture(width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void): CaptureHandle
+  /**
+   * Round 168: draws the recording in its own process, which hands the pictures straight to ffmpeg, as the stream does since Round 90.
+   * Absent, not ready or ended: LeurCast draws it itself (startCapture), as before.
+   */
+  startDirectCapture?(width: number, height: number, fps: number, sound: boolean, ev: DirectCaptureEvents): CaptureHandle
+  /**
+   * Round 168: true while LeurCast's own screen shows the camera the recording shows too: Windows lets one program use a camera at a
+   * time, so the recording is then drawn inside LeurCast, where the two share it, as before.
+   */
+  sharesCamera?(): boolean
+  /** Round 168: tells the operator something about the running recording. */
+  notice?(text: string): void
   /** Round 101: LeurCast's own sound (the videos it plays) for the recording: its local port (null: none) and where its samples go. */
-  appAudio?: { port(): number | null; push(samples: Float32Array): void }
+  appAudio?: { port(): number | null; push(samples: Float32Array): void; /** Round 168: see AppAudioFeed.origin. */ origin?(since: number): number | null }
   emit(s: RecordStatus): void
   now?: () => number
   schedule?: (fn: () => void, ms: number) => unknown
@@ -86,6 +98,23 @@ export class RecordController {
   private lostDevice: string | null = null
   private lostTimer: unknown = null
   private trying = false // the part now running tries the stopped microphone again
+  // Round 168: where ffmpeg reads the pictures from (the drawing process; undefined: from LeurCast), how many are drawn a second,
+  // what waits for a drawing process to be ready, and the picture of the part before while the next one starts.
+  private videoInput: string | undefined
+  private drawnFps = 0
+  private keepUp: KeepUpWatch | null = null
+  private here = false // this recording is drawn by LeurCast itself from now on
+  private giveUp: (why: string) => void = () => { /* nothing is being prepared */ }
+  private retired: CaptureHandle | null = null
+  private leaving: CaptureHandle[] = []
+  private preparing: CaptureHandle | null = null
+  private quitTimer: unknown = null
+  private readyTimer: unknown = null
+  // Round 168: when the running part began, and where its picture was last lined up with its sound.
+  private partAt = 0
+  private origin: number | null = null
+  private sharedOrigin: number | null = null
+  private lineTimer: unknown = null
   constructor(private d: RecordDeps) {}
   /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
   opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
@@ -121,7 +150,7 @@ export class RecordController {
     this.set({ type: 'start', file })
     this.retried = false
     this.launch(ffmpeg, rec, file)
-    this.d.log?.('info', `Recording started: ${file}`)
+    this.d.log?.('info', `Recording started: ${file}${this.ownEncoder ? ` (own size ${rec.width}x${rec.height} @ ${rec.fps}, ${rec.encoder}, ${rec.quality})` : ''}`)
   }
 
   /** Starts ffmpeg and the picture feed for `file` (again with -vsync when this ffmpeg turned out to be older than 5.1). */
@@ -129,34 +158,190 @@ export class RecordController {
     this.ownEncoder = false
     if (this.source && this.launchCopy(ffmpeg, rec, file, this.source)) return
     this.ownEncoder = true
-    let child: ChildLike
-    const port = this.d.appAudio?.port() ?? null
-    const device = this.d.audioDevice()
-    try {
-      child = this.d.spawn(ffmpeg, buildRecordArgs(rec, device, this.d.platform, file, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
-    } catch (e) {
-      this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
-      throw new Error(this.status.message ?? 'ffmpeg could not be started')
-    }
-    this.child = child
-    this.needDrain = false
-    // Round 101: the stream's video clock (round 92): exactly fps frames a second, each the newest picture, frame n at n / fps.
-    this.pacer = (this.d.pacer ?? ((fps, write) => new FrameClock(fps, write)))(rec.fps, (f) => this.write(f))
-    const audio = port !== null ? this.d.appAudio : undefined
-    this.capture = this.d.startCapture(rec.width, rec.height, rec.fps, (f) => this.pacer?.push(f), audio ? (a) => audio.push(a) : undefined)
-    this.wire(child)
-    this.pacer.start()
-    this.device = device
-    this.parts = [file]
-    this.closing = []
-    this.partOutput = false
-    this.kbBefore = 0
-    this.endWatch()
-    this.file = file
     this.rec = rec
     this.ffmpeg = ffmpeg
-    this.startedAt = this.clock()
+    this.file = file
+    this.drawnFps = rec.fps
+    this.here = false
+    const begin = (use: () => void): void => {
+      use()
+      const device = this.d.audioDevice()
+      let child: ChildLike
+      try { child = this.d.spawn(ffmpeg, this.args(rec, device, file)) } catch (e) {
+        this.teardown()
+        this.set({ type: 'fail', message: `ffmpeg could not be started: ${e instanceof Error ? e.message : String(e)}` })
+        throw new Error(this.status.message ?? 'ffmpeg could not be started')
+      }
+      this.child = child
+      this.needDrain = false
+      this.keepUp = new KeepUpWatch(this.drawnFps)
+      this.wire(child)
+      this.pacer?.start()
+      this.lineUp()
+      this.device = device
+      this.parts = [file]
+      this.closing = []
+      this.partOutput = false
+      this.kbBefore = 0
+      this.endWatch()
+      this.startedAt = this.clock()
+    }
+    // Drawn by LeurCast itself, ffmpeg starts at once and a problem is thrown to the caller; otherwise when the drawing process is ready.
+    if (this.d.startDirectCapture) this.openPicture(rec.fps, (use) => { try { begin(use) } catch { /* the status says why */ } })
+    else begin(this.pictureHere(rec.fps))
   }
+
+  private args(rec: RecordSettings, device: string, file: string): string[] {
+    return buildRecordArgs(rec, device, this.d.platform, file, {
+      appAudioPort: this.d.appAudio?.port() ?? null, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0,
+      ...(this.videoInput ? { videoInput: this.videoInput } : {}), ...(this.drawnFps !== rec.fps ? { drawnFps: this.drawnFps } : {})
+    })
+  }
+
+  /** The picture drawn by LeurCast itself and written to ffmpeg's stdin (before Round 168 the only way). */
+  private pictureHere(fps: number): () => void {
+    return () => {
+      const rec = this.rec!
+      this.pacer?.stop(); this.capture?.stop()
+      this.videoInput = undefined
+      this.drawnFps = fps
+      // Round 101: the stream's video clock (round 92): exactly fps frames a second, each the newest picture, frame n at n / fps.
+      this.pacer = (this.d.pacer ?? ((n, write) => new FrameClock(n, write)))(fps, (f) => this.write(f))
+      const audio = (this.d.appAudio?.port() ?? null) !== null ? this.d.appAudio : undefined
+      this.capture = this.d.startCapture(rec.width, rec.height, fps, (f) => this.pacer?.push(f), audio ? (a) => audio.push(a) : undefined)
+    }
+  }
+
+  /**
+   * Round 168: prepares the picture at `fps` and calls `ready` once with what puts it in use (which ends the picture before it). At
+   * 1920x1080 a second of pictures is 250 MB; passing them through LeurCast's main process filled one processor core on a church PC
+   * and only about 15 of 30 pictures a second reached ffmpeg.
+   */
+  private openPicture(fps: number, ready: (use: () => void) => void): void {
+    const rec = this.rec
+    if (!rec) return
+    if (!this.d.startDirectCapture || this.here || this.d.sharesCamera?.()) { this.here = true; ready(this.pictureHere(fps)); return }
+    let done = false
+    const audio = (this.d.appAudio?.port() ?? null) !== null ? this.d.appAudio : undefined
+    const settle = (use: () => void): void => {
+      if (done) return
+      done = true
+      if (this.readyTimer !== null) { this.cancelHandle(this.readyTimer); this.readyTimer = null }
+      this.preparing = null
+      ready(use)
+    }
+    const notUsable = (why: string): void => {
+      this.here = true
+      this.d.log?.('warn', `The recording's drawing process: ${why}; LeurCast draws the recording itself`)
+      settle(() => { handle.stop(); this.pictureHere(fps)() })
+    }
+    const handle: CaptureHandle = this.d.startDirectCapture(rec.width, rec.height, fps, !!audio, {
+      ready: (input) => {
+        if (done || this.preparing !== handle) return
+        settle(() => {
+          const before = this.capture
+          const direct = !!this.videoInput
+          this.pacer?.stop(); this.pacer = null
+          this.capture = handle
+          this.videoInput = input
+          this.drawnFps = fps
+          // The drawing process that feeds the running part goes on until the next part is being recorded.
+          if (before && direct && this.child) { this.retired?.stop(); this.retired = before } else before?.stop()
+        })
+      },
+      frames: () => { /* counted in its own log lines */ },
+      audio: audio ? (a) => { if (this.capture === handle) audio.push(a) } : undefined,
+      gone: (why) => {
+        if (!done) { if (this.preparing === handle) notUsable(why); return }
+        if (this.capture !== handle || this.stopping || !this.rec) return
+        // It ended during the recording: the part it fed ends by itself, and the recording goes on in a new part drawn here.
+        this.d.log?.('warn', `The recording's drawing process: ${why}; LeurCast goes on drawing the recording itself`)
+        this.here = true
+        if (this.child) this.nextPicture(this.pictureHere(fps))
+      }
+    })
+    this.preparing = handle
+    this.giveUp = notUsable
+    this.readyTimer = this.later(() => { this.readyTimer = null; if (this.preparing === handle) notUsable(`not ready after ${DIRECT_READY_MS / 1000} s`) }, DIRECT_READY_MS)
+  }
+
+  /**
+   * Round 168: goes on with another picture source in a new part. As with a change of microphone, the running part goes on until the
+   * next ffmpeg has opened the sound and takes pictures (see retire), so next to nothing is left out.
+   */
+  private nextPicture(use: () => void): void {
+    if (!this.child || this.stopping) return
+    use()
+    this.newPart(this.device)
+  }
+  /** Round 168: the recording's drawing process and LeurCast's own screen need the same camera: LeurCast draws the recording itself. */
+  shareCamera(): void {
+    if (!this.ownEncoder || !this.rec || this.stopping || this.here || !this.d.startDirectCapture) return
+    if (this.preparing) { this.giveUp('LeurCast\u2019s own screen uses the same camera'); return }
+    if (!this.child || !this.videoInput) return
+    this.here = true
+    this.d.log?.('info', 'The recording shows a camera LeurCast\u2019s own screen uses too; LeurCast goes on drawing the recording itself, in a new part')
+    this.nextPicture(this.pictureHere(this.drawnFps))
+  }
+  /** Ends the picture of the part before, now that the new part is being recorded. */
+  private retire(): void {
+    const h = this.retired
+    this.retired = null
+    if (!h) return
+    h.end?.()
+    this.leaving.push(h)
+    this.later(() => { h.stop(); this.leaving = this.leaving.filter((x) => x !== h) }, FINISH_MS)
+  }
+
+  /**
+   * Round 168: tells the picture's clock when the sound of this part began, so frame n shows the picture of that moment plus n / fps,
+   * as the stream does since Round 96. Looked at twice a second (the waiting sound is averaged) and sent again when it moved by
+   * more than 15 ms. Without LeurCast's own sound in the recording the clock keeps its own start.
+   */
+  private lineUp(): void {
+    this.partAt = this.clock()
+    this.origin = this.sharedOrigin = null
+    this.lineTick()
+  }
+  private lineTick(): void {
+    if (this.lineTimer !== null) this.cancelHandle(this.lineTimer)
+    this.lineTimer = null
+    const from = this.d.appAudio?.origin
+    if (!from || !this.child || this.stopping || !this.ownEncoder) return
+    const o = from(this.partAt)
+    if (o !== null) {
+      this.retire()
+      this.origin = this.origin === null ? o : this.origin * 0.9 + o * 0.1
+      if (this.sharedOrigin === null || Math.abs(this.origin - this.sharedOrigin) > 15) {
+        this.sharedOrigin = Math.round(this.origin)
+        if (this.videoInput) this.capture?.timeline?.(this.sharedOrigin)
+        else this.pacer?.align?.(performance.now() - (Date.now() - this.sharedOrigin))
+      }
+    }
+    this.lineTimer = this.later(() => { this.lineTimer = null; this.lineTick() }, o === null ? 50 : 500)
+  }
+
+  /**
+   * Asks ffmpeg to finish its file by ending its picture, so the pictures already waiting are still recorded. Should the drawing
+   * process not manage that in 3 s, ffmpeg is told to stop ('q').
+   */
+  private finish(c: ChildLike): void {
+    if (!this.videoInput) { try { c.stdin.end() } catch { /* already closed */ } return }
+    this.capture?.end?.()
+    this.quitTimer = this.later(() => { this.quitTimer = null; if (this.child === c) try { c.stdin.write(Buffer.from('q')); c.stdin.end() } catch { /* already closed */ } }, 3_000)
+  }
+
+  /** Round 168: the computer cannot take this many pictures a second: the recording goes on with half (then a third) of them. */
+  private tooSlow(): void {
+    const rec = this.rec
+    if (!rec || this.stopping || this.preparing || !this.child) return
+    const next = slowerFps(rec.fps, this.drawnFps)
+    if (next === null) return
+    this.d.log?.('warn', `This computer cannot record ${this.drawnFps} pictures a second at ${rec.width}x${rec.height}; the recording goes on in a new part with ${next}, so it keeps its full length`)
+    this.d.notice?.(`This computer cannot keep up with a ${rec.width}×${rec.height} recording. It goes on with ${next} pictures a second. For a smoother recording, record the program or choose a smaller size.`)
+    this.openPicture(next, (use) => { if (this.stopping || !this.child) { use(); this.teardown(); return } this.nextPicture(use) })
+  }
+
   /**
    * Round 122: records the stream's own encoded output (see buildCopyRecordArgs). False when there is no stream to read (the
    * recording is then drawn and encoded on its own, as before).
@@ -235,15 +420,15 @@ export class RecordController {
     const rec = this.rec
     if (!rec || !this.ffmpeg) return false
     const part = partFileName(this.file, this.parts.length + 1)
-    const port = this.d.appAudio?.port() ?? null
     let child: ChildLike
     try {
-      child = this.d.spawn(this.ffmpeg, buildRecordArgs(rec, device, this.d.platform, part, { appAudioPort: port, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0 }))
+      child = this.d.spawn(this.ffmpeg, this.args(rec, device, part))
     } catch (e) {
       this.d.log?.('warn', `The next part of the recording could not be started (${e instanceof Error ? e.message : String(e)}); it goes on as it was`)
       return false
     }
     this.child = child
+    this.keepUp = new KeepUpWatch(this.drawnFps)
     this.needDrain = false
     this.tail = ''
     this.device = device
@@ -251,13 +436,17 @@ export class RecordController {
     this.partOutput = false
     this.kbBefore = this.status.sizeKb || this.kbBefore
     this.wire(child)
+    // Its picture starts at frame 0 again (the drawing process does the same when the new ffmpeg connects).
+    this.pacer?.pause?.(); this.pacer?.start()
+    this.lineUp()
     if (old) {
       this.closing.push(new Promise<void>((done) => {
         let over = false
         const end = (): void => { if (!over) { over = true; this.cancelHandle(t1); done() } }
         old.on('exit', end)
         old.on('error', end)
-        // Closing its picture input lets it finish its file properly; it is only forced if it takes too long.
+        // Closing its picture input lets it finish its file properly; it is only forced if it takes too long. (The drawing process
+        // closes the old ffmpeg's connection when the new one connects.)
         try { old.stdin.end() } catch { end() }
         const t1 = this.later(() => { try { old.kill('SIGKILL') } catch { /* gone */ } end() }, FINISH_MS + FORCE_MS)
       }))
@@ -321,6 +510,8 @@ export class RecordController {
       const c = parseProgress(line) ? null : parseSenderProgress(line)
       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
       if (p && !this.partOutput && this.trying) this.cameBack()
+      if (p && this.ownEncoder && this.keepUp?.progress(p.frame, this.clock())) this.tooSlow()
+      if (p && p.frame > 0) this.retire()
       if (p) { this.partOutput = true; this.set({ type: 'progress', progress: p.sizeKb ? { ...p, sizeKb: p.sizeKb + this.kbBefore } : p, now: (this.d.now ?? Date.now)() }) }
     }
   }
@@ -379,7 +570,7 @@ export class RecordController {
     const list = `${file}.parts.txt`
     const out = joinedFileName(file)
     try { f.write(list, concatList(have)) } catch (e) { return keep(`the list could not be written: ${e instanceof Error ? e.message : String(e)}`) }
-    this.d.log?.('info', `Joining the ${have.length} parts of the recording (its sound device changed while it ran)`)
+    this.d.log?.('info', `Joining the ${have.length} parts of the recording`)
     let c: ChildLike
     try { c = this.d.spawn(this.ffmpeg, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-map', '0', '-c', 'copy', '-f', 'matroska', out]) } catch (e) {
       try { f.remove(list) } catch { /* gone */ }
@@ -423,6 +614,14 @@ export class RecordController {
 
   private teardown(): void {
     this.untap?.(); this.untap = null
+    if (this.readyTimer !== null) { this.cancelHandle(this.readyTimer); this.readyTimer = null }
+    this.preparing?.stop(); this.preparing = null
+    if (this.quitTimer !== null) { this.cancelHandle(this.quitTimer); this.quitTimer = null }
+    this.retired?.stop(); this.retired = null
+    for (const h of this.leaving) h.stop()
+    this.leaving = []
+    this.keepUp = null
+    if (this.lineTimer !== null) { this.cancelHandle(this.lineTimer); this.lineTimer = null }
     this.pacer?.stop(); this.pacer = null
     this.capture?.stop(); this.capture = null
   }
@@ -438,7 +637,8 @@ export class RecordController {
     if (!c) { this.teardown(); this.set({ type: 'exit', stderr: '', stopping: true }); return }
     this.pacer?.stop()
     this.untap?.(); this.untap = null
-    try { c.stdin.end() } catch { /* already closed */ }
+    this.cancelTimer()
+    this.finish(c)
     this.timer = this.later(() => {
       try { c.kill('SIGTERM') } catch { /* gone */ }
       this.timer = this.later(() => { try { c.kill('SIGKILL') } catch { /* gone */ } }, FORCE_MS)

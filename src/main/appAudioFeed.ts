@@ -1,5 +1,6 @@
 import { createServer, type Server, type Socket } from 'node:net'
 import { PcmPump } from '@shared/appAudio'
+import { PAGE_SOUND_DELAY_MS, WORKLET_PIECE, WORKLET_SOUND_DELAY_MS } from './streamController'
 
 /**
  * Round 101: LeurCast's own sound for an ffmpeg that reads it from a local port (the recorder). ffmpeg connects to the port; a
@@ -39,7 +40,20 @@ export class AppAudioFeed {
     })
   }
 
-  push(samples: Float32Array): void { if (this.sock) this.pump.push(samples) }
+  private pageDelayMs = PAGE_SOUND_DELAY_MS
+  push(samples: Float32Array): void {
+    this.pageDelayMs = samples.length === WORKLET_PIECE * 2 ? WORKLET_SOUND_DELAY_MS : PAGE_SOUND_DELAY_MS
+    if (this.sock) this.pump.push(samples)
+  }
+
+  /**
+   * Round 168: the moment (Date.now) whose page picture belongs at the start of this ffmpeg's sound, as the stream works it out
+   * (StreamController.shareTimeline); null until an ffmpeg that connected after `since` has had its first sound.
+   */
+  origin(since: number): number | null {
+    const start = this.pump.startedAt
+    return !this.sock || start < 0 || start < since ? null : start + this.pump.skippedMs - this.pump.bufferedMs - this.pageDelayMs
+  }
 
   close(): void {
     if (this.timer) clearInterval(this.timer)

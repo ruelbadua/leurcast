@@ -57,9 +57,9 @@ export function runCaptureHelper(o: CaptureOptions): void {
     // in step with the sound, which reaches it a few hundred ms after it was heard (user log: the clock 333 ms ahead of the encoder
     // with 6 frames). Each frame is written on time with its own picture and waits here, instead of the clock being held up and
     // then filling the encoder's next batch with copies of one picture.
-    // Round 168: a recording has no shared sound timeline (align), so few pictures wait, as when LeurCast drew it itself: the first
-    // picture in the file is then the one shown when its sound begins.
-    const DEPTH = o.recording ? 3 : Math.max(6, Math.round(o.fps * 0.8))
+    // Round 169: a recording holds up to 1.2 s (at most 300 MB). With 3 pictures, every one ffmpeg took late carried a newer picture than
+    // its place in the file: on the user's PC about 1.1 s ahead of the sound. Now each waits here with its own picture, as in the stream.
+    const DEPTH = o.recording ? Math.max(3, Math.min(Math.round(o.fps * 1.2), Math.floor(300_000_000 / (o.width * o.height * 4)))) : Math.max(6, Math.round(o.fps * 0.8))
     let painted = 0
     // The stream's video clock (round 92): exactly fps frames a second, so the encoder's timeline has no holes. Up to 0.8 s of frames
     // (round 95; three, then six before) may wait in the connection; beyond that the encoder is behind and the clock sends the owed frames
@@ -70,16 +70,25 @@ export function runCaptureHelper(o: CaptureOptions): void {
       if (!s || s.destroyed || s.writableLength >= frameBytes * DEPTH) return false
       s.write(f)
       return true
-    }, undefined, undefined, undefined, 5, DEPTH, undefined, undefined, () => {
+    }, undefined, undefined, undefined, o.recording ? 30 : 5, DEPTH, // Round 169: a picture given up moves all later ones in a file; the recording goes on with fewer pictures long before 30 s
+    undefined, undefined, () => {
       const s = sock
       return !!s && !s.destroyed && s.writableLength < frameBytes * DEPTH
     })
     pacer.keepOne = true // Round 127: two paints between two ticks both reach the stream (see FrameClock.keepOne)
+    let connectedAt = 0
+    let toldOrigin = 0
+    const align = (origin: number): void => pacer.align(performance.now() - (Date.now() - origin))
     const video = createServer((s) => {
-      sock?.destroy()
+      if (o.recording) sock?.end(); else sock?.destroy() // Round 169: the pictures waiting for the part before still reach it
       sock = s
       // A new encoder starts its own timeline at frame 0.
       pacer.pause(); pacer.start()
+      // Round 169: LeurCast can say when this encoder's sound began before the encoder connects here for its picture (a recording's next
+      // part: 40 ms before). Starting the clock forgot it, and the whole part had its picture 0.2 s ahead of its sound.
+      const prev = connectedAt
+      connectedAt = Date.now()
+      if (o.recording && prev > 0 && toldOrigin > prev + 1000) align(toldOrigin)
       s.setNoDelay(true)
       s.on('error', () => { /* the encoder closed it */ })
       s.on('close', () => { if (sock === s) sock = null })
@@ -130,7 +139,7 @@ export function runCaptureHelper(o: CaptureOptions): void {
     const reader = new MessageReader((type, body) => {
       if (type === 'U') begin(body.toString('utf8'))
       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
-      else if (type === 'T' && body.length === 8) pacer.align(performance.now() - (Date.now() - body.readDoubleLE(0)))
+      else if (type === 'T' && body.length === 8) { toldOrigin = body.readDoubleLE(0); align(toldOrigin) }
       else if (type === 'r') capture?.refresh?.()
       // Round 168: a recording stops: no more pictures, and those waiting still reach ffmpeg before the connection closes.
       else if (type === 'E') { pacer.stop(); capture?.stop(); if (stats) clearInterval(stats); stats = null; sock?.end() }

@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { VideoSoundReader, VS_RATE } from '@shared/videoClock'
+import { RoomFollower, VideoSoundReader, VS_RATE, clockAt, type RoomVideo, type VideoClock } from '@shared/videoClock'
 
 /**
  * Round 132: the sound of the video playing in the room, decoded by ffmpeg for the stream (see shared/videoClock.ts). One decoder
@@ -71,4 +71,105 @@ export class VideoSoundTrack {
   }
 
   stop(): void { this.kill() }
+}
+
+const SETTLE_PART_MS = 4000
+
+export interface ClockedSoundDeps {
+  ffmpeg(): string | null
+  /** The file of a video in the library, or null. */
+  videoFile(id: number): string | null
+  gain?(): number
+  /** Tells the recording's own output page which moment of the video its picture shows. */
+  tell(c: VideoClock | null): void
+  now?: () => number
+  log?(message: string): void
+  spawnIt?: DecoderSpawn
+}
+
+/**
+ * Round 169: the video's sound for an own-size recording, made as the stream makes it since Round 132 (StreamController.addVideoSound):
+ * the page's muted picture and the sound decoded from the file follow one clock. Until now such a recording still took the sound from the
+ * page's browser player, which reached the stream 1.7-3 s after its picture on the user's Windows PC, by an amount that kept changing.
+ * The stream's own copy is left untouched; this one serves the recording only.
+ */
+export class ClockedVideoSound {
+  private follower = new RoomFollower()
+  private clock: VideoClock | null = null
+  private prev: VideoClock | null = null // the clock before the last change, for sound still due from before it
+  private track: VideoSoundTrack | null = null
+  private triedAt = 0
+  private toldAt = 0
+  private failLogged = ''
+  private active = false
+  private offsetMs = 0
+  private offsetKnown = false
+  private partAt = 0
+  constructor(private d: ClockedSoundDeps) {}
+  private now(): number { return (this.d.now ?? Date.now)() }
+
+  /** The room's video, from its reports (several times a second), whether or not a recording runs. */
+  room(m: RoomVideo | null, durSec: number): void {
+    const had = this.follower.clock
+    const c = this.follower.update(m, durSec, this.now())
+    if (c) this.set(c)
+    else if (had && !this.follower.clock) this.set(null)
+  }
+  private set(c: VideoClock | null): void {
+    this.prev = this.clock
+    this.clock = c
+    if (!c || c.id !== this.track?.id) this.closeTrack()
+    if (this.active) this.tellNow()
+  }
+  private closeTrack(): void { this.track?.stop(); this.track = null; this.triedAt = 0 }
+  private tellNow(): void { this.toldAt = this.now(); this.d.tell(this.clock) }
+
+  /** A recording begins (its pages are told the clock) or ends (nothing is decoded any more). */
+  start(): void { this.active = true; this.offsetMs = 0; this.offsetKnown = false; this.tellNow() }
+  stop(): void { this.active = false; this.closeTrack() }
+
+  /** How much later than their place in the file the pictures go out: the video's sound is put that much later too (FrameClock.pictureOffset). */
+  pictureOffset(ms: number): void {
+    if (!Number.isFinite(ms)) return
+    const m = Math.max(-500, Math.min(3000, ms))
+    this.offsetMs = this.offsetKnown ? this.offsetMs + (m - this.offsetMs) * 0.3 : m
+    this.offsetKnown = true
+  }
+
+  /** Adds the video's sound to `pcm` (f32le stereo); its first frame belongs with the picture of the wall-clock moment `wallMs`. */
+  add(pcm: Buffer, wallMs: number, first = false): Buffer {
+    if (!this.active) return pcm
+    const t = this.now()
+    if (first) { this.partAt = t; this.offsetMs = 0; this.offsetKnown = false } // a new file: its pictures begin on time again
+    if (t - this.toldAt >= 2000) this.tellNow() // a page that (re)loaded meanwhile has it too
+    const cur = this.clock, prev = this.prev
+    if (!cur) return pcm
+    if (!this.track && t - this.triedAt > 1000) {
+      this.triedAt = t
+      const file = this.d.videoFile(cur.id), ff = this.d.ffmpeg()
+      if (file && ff) this.track = new VideoSoundTrack(ff, file, cur.id, this.d.spawnIt)
+    }
+    const tr = this.track
+    if (!tr) return pcm
+    const n = Math.floor(pcm.length / 8)
+    const posAt = (i: number): number | null => {
+      const w = wallMs + this.offsetMs + (i * 1000) / VS_RATE
+      const c = w < cur.w && prev && prev.id === cur.id ? prev : cur
+      return c.on ? clockAt(c, w) : null
+    }
+    const from = posAt(0)
+    if (from !== null) {
+      tr.prepare(from)
+      // In a file's first seconds the sound goes straight to its place; afterwards small differences are evened out unheard (5 ms a second).
+      const at = tr.reader.position
+      if (t - this.partAt < SETTLE_PART_MS && at >= 0 && Math.abs(from - at) > 0.03) tr.reader.read(new Float32Array(2), 1, () => null, 0)
+    }
+    const out = new Float32Array(n * 2)
+    for (let i = 0; i < out.length; i++) out[i] = pcm.readFloatLE(i * 4)
+    tr.reader.read(out, n, posAt, this.d.gain?.() ?? 1)
+    const res = Buffer.alloc(n * 8)
+    for (let i = 0; i < out.length; i++) res.writeFloatLE(Math.max(-1, Math.min(1, out[i])), i * 4)
+    if (tr.failed && this.failLogged !== tr.file) { this.failLogged = tr.file; this.d.log?.(`Recording: the video's sound could not be read from its file (${tr.failed})`) }
+    return res
+  }
 }

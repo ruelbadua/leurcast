@@ -78,7 +78,10 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
     : rec.encoder === 'h264_nvenc' ? ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', String(crf + 3)]
       : rec.encoder === 'h264_qsv' ? ['-c:v', 'h264_qsv', '-global_quality', String(crf)]
         : ['-c:v', 'h264_amf', '-quality', 'balanced', '-rc', 'cqp', '-qp_i', String(crf), '-qp_p', String(crf)]
-  const app = o.appAudioPort ? ['-thread_queue_size', '512', '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
+  // Round 169: LeurCast's own sound and picture are raw, their format is given here: nothing to find out. ffmpeg still listened to the
+  // sound for over a second before it opened the picture (measured: 1.08 s, now 0.04 s): every part began with its picture that far ahead.
+  const known = ['-probesize', '32', '-analyzeduration', '0']
+  const app = o.appAudioPort ? ['-thread_queue_size', '512', ...known, '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
   const device = !!audioDevice
   const inputs = device ? [...audioInputArgs(audioDevice, platform), ...app] : app.length ? app : audioInputArgs('', platform)
   // The sound card's own timestamps are replaced by one continuous timeline from 0; small drift is evened out by stretching the
@@ -96,7 +99,7 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
     // two: opened after the picture, the picture's time began that much before the sound's (measured: 1.7 s ahead of it).
     ...inputs,
     // 16 pictures may wait in ffmpeg, as for the stream (64 before: 500 MB at 1080p, and seconds to work through when it is slow).
-    '-thread_queue_size', '16',
+    '-thread_queue_size', '16', ...known,
     '-f', 'rawvideo', '-pix_fmt', 'bgra', '-video_size', `${rec.width}x${rec.height}`, '-framerate', String(o.drawnFps ?? rec.fps), '-i', o.videoInput ?? 'pipe:0',
     '-filter_complex', filter, '-map', `${device && app.length ? 2 : 1}:v:0`, '-map', '[aout]',
     ...video, '-pix_fmt', 'yuv420p', '-r', String(o.drawnFps ?? rec.fps), o.legacyVsync ? '-vsync' : '-fps_mode', 'cfr',
@@ -155,25 +158,19 @@ export function savedFileProblem(o: { durationSec: number | null; startSec: numb
 const fmtLen = (s: number): string => (Math.abs(s) >= 3600 ? `${(s / 3600).toFixed(1)} h` : Math.abs(s) >= 120 ? `${(s / 60).toFixed(1)} min` : `${s.toFixed(1)} s`)
 
 /**
- * Round 168: notices a recording whose encoder gets fewer pictures than time passes. The picture clock then leaves pictures out, and
- * since frame n has the time n / fps the file comes out shorter than the recording (and plays too fast). Told how many pictures the
- * file has at each progress line; true once it is well behind and fell further behind twice in a row. Pictures only waiting
- * their turn (up to QUEUED between the drawing and the file) are not counted as behind: they are late, not lost.
+ * Notices a recording whose encoder really cannot take the pictures: told every 5 s how late the latest picture went out and how many
+ * were given up (FrameClock). True when they were LATE_MS late or more twice in a row without getting better. A hold-up that is made
+ * up again (a microphone opening) is not that.
+ * Round 169: Round 168 looked at the number of pictures ffmpeg reported in the file instead. On a church PC that number ran behind
+ * although every picture was taken on time (waits 0, lost 0), and a healthy recording went from 30 to 10 pictures a second.
  */
-const QUEUED = 45
+export const LATE_MS = 1500
 export class KeepUpWatch {
-  private t0 = -1
-  private f0 = 0
-  private last = Infinity
-  private worse = 0
-  constructor(private fps: number) {}
-  progress(frame: number, nowMs: number): boolean {
-    if (frame < 1) return false
-    if (this.t0 < 0) { this.t0 = nowMs; this.f0 = frame; return false }
-    const behind = (nowMs - this.t0) / 1000 - (frame - this.f0) / this.fps
-    this.worse = behind > 1 + QUEUED / this.fps && behind > this.last + 0.1 ? this.worse + 1 : 0
-    this.last = behind
-    return this.worse >= 2
+  private before = Infinity
+  window(lateMs: number, lost: number): boolean {
+    const slow = lateMs >= LATE_MS && (lost > 0 || lateMs >= this.before - 300) && this.before !== Infinity && this.before >= LATE_MS
+    this.before = lateMs
+    return slow
   }
 }
 /** Round 168: the next lower number of drawn pictures a second (half, then a third of the recording's), or null when there is none. */

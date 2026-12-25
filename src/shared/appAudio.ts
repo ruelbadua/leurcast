@@ -26,7 +26,7 @@
  *    means the computer was asleep or frozen, and the rest is counted as sent.
  */
 export const APP_AUDIO_RATE = 48_000
-const TARGET_MS = 200 // sound kept waiting: bridges a hold-up of about a fifth of a second (a busy computer) without a gap
+export const TARGET_MS = 200 // sound kept waiting: bridges a hold-up of about a fifth of a second (a busy computer) without a gap
 const MAX_MS = 600 // more than this waiting: drop down to TARGET_MS (only after the computer froze for a moment)
 // After running dry, wait for this much before playing again. Round 123: the full TARGET_MS (it was 120 ms): starting short meant
 // the next 15–20 s were spent playing 0.5% slow to fill up, and the sound drifted 50–70 ms behind the picture meanwhile.

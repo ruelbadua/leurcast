@@ -44,7 +44,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       else if (type === 'C' && body.length <= 1200) log?.(body.toString('utf8').replace(/[\u0000-\u001f]/g, ' ').slice(0, 400))
       else if (type === 'S' && body.length < 1000) {
         // Round 92: the drawing process's figures for the last 5 s (pictures painted, frames sent, repeats, waits for the encoder).
-        try { const st = JSON.parse(body.toString('utf8')) as Record<string, number>; log?.(`${what} drawing, last 5 s: ${Object.entries(st).map(([k, v]) => `${k} ${Number(v)}`).join(', ')}`) } catch { /* not ours */ }
+        try { const st = JSON.parse(body.toString('utf8')) as Record<string, number>; log?.(`${what} drawing, last 5 s: ${Object.entries(st).map(([k, v]) => `${k} ${Number(v)}`).join(', ')}`); ev.pace?.(Number(st.maxLateMs) || 0, Number(st.lost) || 0) } catch { /* not ours */ }
       }
     })
     s.setNoDelay(true)

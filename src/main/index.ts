@@ -52,6 +52,8 @@ import { PexelsService } from './pexels'
 import { StreamController } from './streamController'
 import { CaptureHub } from './captureHub'
 import { AppAudioFeed } from './appAudioFeed'
+import { ClockedVideoSound } from './videoSound'
+import type { RoomVideo } from '@shared/videoClock'
 import { RecordController, type StreamTap } from './recordController'
 import { SrtOutput, type SrtConfig } from './srtOutput'
 import { builtinDir, isBuiltinFileName } from './builtinFiles'
@@ -293,6 +295,8 @@ app.whenReady().then(async () => {
   // Round 167: what the stream window does with its moving pictures (video or drawn), for the System page.
   const streamLoops = new LoopReportStore()
   const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !streamLoops.take(t)) log('info', t) }))
+  // Round 169: a recording LeurCast draws itself has its own hidden window: its page plays no video sound (the recording makes it).
+  const recordHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(false), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !streamLoops.take(t)) log('info', t) }))
   let streamAwake: number | null = null
   // Round 52 (Studio): a backup recording that follows the stream. `backupOurs` marks a recording the stream started.
   let streamWasActive = false
@@ -347,7 +351,7 @@ app.whenReady().then(async () => {
     lookup: (host) => dnsPromises.lookup(host, { family: 4 }).then((r) => r.address, () => dnsPromises.lookup(host).then(() => undefined))
   })
   // Round 97: the stream (and a recording) draw their own copy of a live web page; it follows the same controls as the audience's.
-  webMirrors.add((c) => { streamController.webControl(c); captureHub.web(c) })
+  webMirrors.add((c) => { streamController.webControl(c); captureHub.web(c); recordHub.web(c) })
   ipcMain.handle('stream:testConnection', (e) => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted'); const st = settings.get('stream'); return checkStreamConnection(st.url, st.preset) })
   youtubeEnded = () => { if (streamController.get().state === 'live' && settings.get('stream').preset === 'youtube') streamController.notice('YouTube says the broadcast has ended, although LeurCast is still sending. In YouTube Studio turn Auto-stop off, then go live again there.') }
   const startStream = async (): Promise<void> => {
@@ -388,13 +392,22 @@ app.whenReady().then(async () => {
   // Round 133: the stream's clock runs only once the audience screen really plays (not while it is still loading the video): it
   // ran from the moment Play was pressed and then jumped back twice to meet the room (user's recording, 0:17-0:19).
   roomVideo = (st) => {
+    const toBoth = (m: RoomVideo | null, dur: number): void => { streamController.roomVideo(m, dur); recordSound.room(m, dur) }
     // Round 143: while the stream shows its own content, its video sound follows the stream's own video (or there is none), never
     // the audience screen's; otherwise the audience screen's video, as before.
     const sp = streamProgram.get()
-    if (sp.mode === 'own') { streamController.roomVideo(streamVideoMedia(sp.video, Date.now()), (sp.video?.durMs ?? 0) / 1000); return }
-    const m = browserMediaOf(st); streamController.roomVideo(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000)
+    if (sp.mode === 'own') { toBoth(streamVideoMedia(sp.video, Date.now()), (sp.video?.durMs ?? 0) / 1000); return }
+    const m = browserMediaOf(st); toBoth(m && { ...m, playing: m.playing && st.status === 'playing' }, (st.durationMs || 0) / 1000)
   }
-  const recordAudio = new AppAudioFeed()
+  // Round 169: an own-size recording makes the video's sound from its file by one clock with the picture, as the stream does.
+  const recordSound = new ClockedVideoSound({
+    ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath),
+    videoFile: (id) => { const a = mediaRepo.getAsset(db, id); return a && !a.deleted && a.type === 'video' ? assetPath(dirs, a.fileName) : null },
+    gain: () => gainOf(mixOf(settings.get('stream')).video),
+    tell: (c) => { recorder.videoClock(c); recordHub.videoClock(c) },
+    log: (m) => log('warn', m)
+  })
+  const recordAudio = new AppAudioFeed((pcm, wall, first) => recordSound.add(pcm, wall, first))
   const recorder = new RecordController({
     settings: () => settings.get('recording'),
     audioDevice: () => settings.get('stream').audioDevice,
@@ -408,12 +421,13 @@ app.whenReady().then(async () => {
     exists: (p) => existsSync(p),
     joinPath: (f, n) => join(f, n),
     spawn: (cmd, args) => spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'] }) as never,
-    startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio) }),
+    startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: recordHub.subscribe(w, h, fps, onFrame, onAudio) }),
+    pictureOffset: (ms) => recordSound.pictureOffset(ms),
     // Round 168: drawn by its own process, as the stream is (LEURCAST_STREAM_IN_PROCESS=1: inside LeurCast, for comparison).
-    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || streamLoops.take(m)) return; log('info', m); if (cameraBusyNotice(m)) recorder.shareCamera() }, true),
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || streamLoops.take(m)) return; log('info', m); if (cameraBusyNotice(m)) recorder.shareCamera() }, true),
     sharesCamera: () => { const c = settings.get('camera'); return sceneUsesCamera(c.stream) && sceneUsesCamera(c.screen) },
     notice: (text) => windows.sendOperator('app:message', { kind: 'notice', text }),
-    appAudio: { origin: (since) => recordAudio.origin(since), port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
+    appAudio: { origin: (since) => recordAudio.origin(since), port: () => recordAudio.port, push: (a) => recordAudio.push(a), lineUp: (o) => recordAudio.lineUp(o) },
     // Round 165: a recording with its own size switches microphone in a new part; the parts are joined when it stops.
     backupAudioDevice: () => settings.get('stream').backupAudioDevice ?? '',
     // Round 166: a microphone that stopped during such a recording is used again when it is plugged back in, as the stream does.
@@ -423,7 +437,7 @@ app.whenReady().then(async () => {
     emit: (s) => {
       windows.broadcast('record:status', s)
       if (!isRecording(s)) {
-        backupOurs = false; recordAudio.close(); void network.needOutput('record', false)
+        backupOurs = false; recordSound.stop(); recordAudio.close(); void network.needOutput('record', false)
         // Round 138: the program an offline recording read was started again (new streaming settings, or after a failure):
         // recording carries on in a new file instead of stopping for good.
         if (s.state === 'idle' && recorder.sourceEnded && resumeProgram) {
@@ -489,6 +503,7 @@ app.whenReady().then(async () => {
     }
     await network.needOutput('record', true)
     if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m))
+    if (!isRecording(recorder.get())) recordSound.start()
     try { recorder.start() } catch (e) { await network.needOutput('record', false); throw e }
   }
   /**
@@ -804,7 +819,7 @@ app.whenReady().then(async () => {
       const jobs: string[] = []
       const st = streamController.get().state, rec = recorder.get().state
       if (st !== 'idle' && st !== 'error') jobs.push('ffmpeg: the stream encoder (sends the stream)')
-      if (rec === 'recording' || rec === 'starting' || rec === 'stopping') jobs.push('ffmpeg: the recording')
+      if (rec === 'recording' || rec === 'starting' || rec === 'stopping') { jobs.push('ffmpeg: the recording'); if (recorder.drawnApart) jobs.push('LeurCast: drawing the recording (its own process, not in the total above)') }
       if (previews.status().making != null) jobs.push('ffmpeg: making a small preview copy of a video (lowest priority, stops when something plays)')
       if (loopVideos.making()) jobs.push('ffmpeg: drawing a built-in motion loop into a video, once (lowest priority, stops when something plays)')
       return jobs

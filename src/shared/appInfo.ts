@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 169: picture and sound stay together in recordings with their own size',
+    items: [
+      'Fixed: in a recording with its own size, a video’s sound came after its picture. The recording now makes that sound from the video file itself, as the stream does.',
+      'Fixed: the picture ran ahead of the sound at the start and after every change of microphone.',
+      'Fixed: such a recording could drop to 10 pictures a second on a computer that kept up well.',
+      'Changing the microphone during a recording no longer leaves a gap in it.'
+    ]
+  },
+  {
     title: 'Round 168: recordings with their own size keep their full length, and picture and sound stay together',
     items: [
       'Fixed: a recording with its own size could come out much shorter than the service (and play too fast) when the computer was busy.',

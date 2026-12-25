@@ -42,7 +42,7 @@ export interface CaptureHandle {
  * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
  * `frames` the pictures painted and the pictures offered to the encoder so far; `gone` that the process ended or could not start.
  */
-export interface DirectCaptureEvents { ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void; /** Round 131: what the stream page's video picture showed when (round 132: checks the picture keeps to its clock). */ picture?(r: PictureReport): void; /** Round 133: how much later than their place on the timeline the pictures went out (ms, middle of the last second). */ pictureOffset?(ms: number): void }
+export interface DirectCaptureEvents { /** Round 169: every 5 s, how late the latest picture went to ffmpeg (ms) and how many were given up. */ pace?(lateMs: number, lost: number): void; ready(input: string): void; frames(painted: number, offered: number): void; audio?(samples: Float32Array): void; gone(why: string): void; /** Round 131: what the stream page's video picture showed when (round 132: checks the picture keeps to its clock). */ picture?(r: PictureReport): void; /** Round 133: how much later than their place on the timeline the pictures went out (ms, middle of the last second). */ pictureOffset?(ms: number): void }
 /** Round 90: how long the drawing process may take to be ready before LeurCast draws the stream itself, as before. */
 export const DIRECT_READY_MS = 15_000
 

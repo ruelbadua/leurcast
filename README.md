@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 169: Picture and sound stay together in recordings with their own size
+- A video's sound is made from its file by one clock with the picture, as in the stream since Round 132, instead of coming from the page's browser player.
+- The picture no longer starts ahead of the sound, at the start and after a change of microphone, and such a change no longer leaves a gap (about 2 seconds still when LeurCast draws the recording itself, see item 315).
+- A computer that keeps up is no longer taken for a slow one: the recording stays at 30 pictures a second.
+- The recording's drawing process is listed in Settings > Performance.
+- Nothing in the stream, the OBS and vMix feed or the camera code was changed. Measurements and what is still to be confirmed: `docs/performance-round169.md`.
+
 ## Round 168: Recordings with their own size keep their full length, and their picture and sound stay together
 
 Full report: `docs/performance-round168.md`.

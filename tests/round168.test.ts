@@ -67,12 +67,12 @@ describe('round 168: a recording with its own size is drawn by its own process',
     h.children[0].emit('exit', 0)
     expect(h.statuses.at(-1)?.state).not.toBe('error')
   })
-  it('stop ends the picture so the waiting pictures are recorded; ffmpeg is told to quit only after 3 s', () => {
+  it('stop ends the picture so the waiting pictures are recorded; ffmpeg is told to quit only after 8 s', () => {
     const h = rig(); h.c.start(); h.drawings[0].ev.ready('tcp://127.0.0.1:5001'); h.children[0].frames(30)
     h.c.stop()
     expect(h.drawings[0].ended).toBe(1)
     expect(h.children[0].wrote).toEqual([])
-    h.fire(3_000)
+    h.fire(8_000)
     expect(h.children[0].wrote).toEqual(['q'])
   })
   it('stop before the drawing process is ready starts nothing', () => {
@@ -120,32 +120,37 @@ describe('round 168: picture and sound of the recording start together', () => {
     const one = buildRecordArgs(rec, '', 'win32', 'x.mkv', { appAudioPort: 4000 })
     expect(one[one.indexOf('-map') + 1]).toBe('1:v:0')
   })
-  it('tells the drawing process when the sound began, and again only when that moved by more than 15 ms', () => {
+  it('tells the drawing process when the sound began, and after its first 3 s only when that moved by more than 15 ms', () => {
     const h = rig(); h.c.start(); h.drawings[0].ev.ready('tcp://127.0.0.1:5001')
     expect(h.drawings[0].timelines).toEqual([])
     h.setOrigin(h.at() + 700); h.fire(50)
     expect(h.drawings[0].timelines).toEqual([h.at() + 700])
-    h.setOrigin(h.at() + 705); h.fire(500); h.fire(500)
-    expect(h.drawings[0].timelines).toHaveLength(1)
+    const first = h.at() + 700
+    h.fire(500) // Round 169: said again, the drawing process may have started its clock just after it was told
+    expect(h.drawings[0].timelines).toEqual([first, first])
+    h.pass(3_100); h.setOrigin(first + 5); h.fire(500); h.fire(500)
+    expect(h.drawings[0].timelines).toHaveLength(2)
+    h.setOrigin(first + 400); h.fire(500)
+    expect(h.drawings[0].timelines).toHaveLength(3)
   })
 })
 
 describe('round 168: a computer that cannot keep up', () => {
-  it('is noticed only when the file falls further and further behind', () => {
-    const steady = new KeepUpWatch(30); const late = new KeepUpWatch(30); const slow = new KeepUpWatch(30)
-    const a: boolean[] = [], b: boolean[] = [], c: boolean[] = []
-    for (let i = 0; i < 20; i++) { a.push(steady.progress(1 + i * 60, i * 2000)); b.push(late.progress(1 + Math.max(0, i * 60 - 100), i * 2000)); c.push(slow.progress(1 + i * 29, i * 2000)) }
-    expect(a).not.toContain(true)
-    expect(b).not.toContain(true) // a hold-up at the start that stays the same is late, not lost
-    expect(c.indexOf(true)).toBeGreaterThan(1)
-    expect(c.indexOf(true)).toBeLessThan(6)
+  it('is noticed only when pictures stay late, never from a hold-up that is made up again', () => {
+    const run = (w: [number, number][]) => { const k = new KeepUpWatch(); return w.map(([l, n]) => k.window(l, n)) }
+    // Round 169: the church PC's own figures at 15:21:40, :45, :51 and :56 (healthy, yet Round 168 went down to 10 a second)
+    expect(run([[1767, 0], [33, 0], [1133, 0], [0, 0]])).not.toContain(true)
+    expect(run([[4900, 0], [3000, 0], [500, 0]])).not.toContain(true)
+    expect(run([[2000, 0], [467, 0], [4300, 0], [4933, 12]])).toEqual([false, false, false, true])
   })
   it('goes from 30 to 15 to 10 pictures a second, never lower than 5', () => {
     expect([slowerFps(30, 30), slowerFps(30, 15), slowerFps(30, 10), slowerFps(60, 60), slowerFps(12, 6)]).toEqual([15, 10, null, 30, null])
   })
   it('records on with half the pictures; the old part ends only once the new one has its sound', () => {
     const h = rig(); h.c.start(); h.drawings[0].ev.ready('tcp://127.0.0.1:5001')
-    for (let i = 0; i < 9 && h.drawings.length < 2; i++) { h.children[0].frames(1 + i * 28); h.pass(2000) }
+    h.children[0].frames(1); h.pass(10_000); h.children[0].frames(5) // ffmpeg's own count alone changes nothing
+    expect(h.drawings).toHaveLength(1)
+    h.drawings[0].ev.pace!(4300, 0); h.drawings[0].ev.pace!(4933, 12)
     expect(h.drawings).toHaveLength(2)
     expect(h.drawings[1].fps).toBe(15)
     expect(h.notices).toHaveLength(1)

@@ -862,3 +862,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 ## Round 168
 312. ~~A recording with its own size loses length on a busy PC, and its picture runs ahead of its sound.~~ Done in Round 168; to be confirmed on the church PC.
 313. A video put live while no audience screen has been opened stays on "loading", and the stream page starts it again about every 10 seconds (found while testing Round 168; with an audience screen open it plays normally).
+
+## Round 169
+314. ~~A recording with its own size has its picture ahead of its sound, most of all for videos, and drops to 10 pictures a second without need.~~ Done in Round 169; to be confirmed on the church PC.
+315. When LeurCast draws such a recording itself (the same camera on the audience screen and in the stream), a change of microphone still leaves about 2 seconds out.

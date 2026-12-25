@@ -2,6 +2,7 @@ import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, s
 import { KeepUpWatch, slowerFps, MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
 import { DIRECT_READY_MS, type CaptureHandle, type ChildLike, type DirectCaptureEvents } from './streamController'
+import type { VideoClock } from '@shared/videoClock'
 
 export interface RecordDeps {
   settings(): RecordSettings
@@ -31,7 +32,9 @@ export interface RecordDeps {
   /** Round 168: tells the operator something about the running recording. */
   notice?(text: string): void
   /** Round 101: LeurCast's own sound (the videos it plays) for the recording: its local port (null: none) and where its samples go. */
-  appAudio?: { port(): number | null; push(samples: Float32Array): void; /** Round 168: see AppAudioFeed.origin. */ origin?(since: number): number | null }
+  appAudio?: { port(): number | null; push(samples: Float32Array): void; /** Round 168: see AppAudioFeed.origin. */ origin?(since: number): number | null; /** Round 169 */ lineUp?(originMs: number): void }
+  /** Round 169: how much later than their place in the file the pictures go out (ms), for the video's sound (ClockedVideoSound). */
+  pictureOffset?(ms: number): void
   emit(s: RecordStatus): void
   now?: () => number
   schedule?: (fn: () => void, ms: number) => unknown
@@ -61,6 +64,8 @@ const TAIL = 4000
 const COPY_BACKLOG = 64 * 1024 * 1024 // the disk not keeping up: beyond this much waiting, data is left out rather than held in memory
 const FINISH_MS = 15_000 // how long ffmpeg gets to close the file properly (it ends by itself once the picture input closes)
 const FORCE_MS = 5_000
+// Round 169: 3 s before; up to 1.2 s of pictures can wait now, and a slow computer needs longer to record them.
+const QUIT_MS = 8_000
 
 export class RecordController {
   private status: RecordStatus = initialRecord
@@ -115,7 +120,17 @@ export class RecordController {
   private origin: number | null = null
   private sharedOrigin: number | null = null
   private lineTimer: unknown = null
+  // Round 169: drawn by LeurCast itself, its clock is asked every 5 s (the drawing process reports by itself).
+  private paceTimer: unknown = null
+  private lostBefore = 0
+  private stoppedAt = 0
   constructor(private d: RecordDeps) {}
+  /** Round 169: ffmpegs that read their picture from a drawing process (their stdin only takes commands). */
+  private apart = new WeakSet<ChildLike>()
+  /** Round 169: whether the running recording is drawn by its own process (for the list of what is running). */
+  get drawnApart(): boolean { return this.ownEncoder && !!this.child && !!this.videoInput }
+  /** Round 169: the clock the recording page's muted video picture follows, for the page in use and those starting or ending. */
+  videoClock(c: VideoClock | null): void { for (const h of [this.capture, this.preparing, this.retired]) h?.videoClock?.(c) }
   /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
   opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
 
@@ -174,7 +189,7 @@ export class RecordController {
       }
       this.child = child
       this.needDrain = false
-      this.keepUp = new KeepUpWatch(this.drawnFps)
+      this.keepUp = new KeepUpWatch()
       this.wire(child)
       this.pacer?.start()
       this.lineUp()
@@ -206,7 +221,7 @@ export class RecordController {
       this.videoInput = undefined
       this.drawnFps = fps
       // Round 101: the stream's video clock (round 92): exactly fps frames a second, each the newest picture, frame n at n / fps.
-      this.pacer = (this.d.pacer ?? ((n, write) => new FrameClock(n, write)))(fps, (f) => this.write(f))
+      this.pacer = (this.d.pacer ?? ((n, write) => new FrameClock(n, write, undefined, undefined, undefined, 30)))(fps, (f) => this.write(f))
       const audio = (this.d.appAudio?.port() ?? null) !== null ? this.d.appAudio : undefined
       this.capture = this.d.startCapture(rec.width, rec.height, fps, (f) => this.pacer?.push(f), audio ? (a) => audio.push(a) : undefined)
     }
@@ -250,6 +265,8 @@ export class RecordController {
         })
       },
       frames: () => { /* counted in its own log lines */ },
+      pictureOffset: (ms) => { if (this.capture === handle) this.d.pictureOffset?.(ms) },
+      pace: (late, lost) => { if (this.capture === handle && this.keepUp?.window(late, lost)) this.tooSlow() },
       audio: audio ? (a) => { if (this.capture === handle) audio.push(a) } : undefined,
       gone: (why) => {
         if (!done) { if (this.preparing === handle) notUsable(why); return }
@@ -302,6 +319,20 @@ export class RecordController {
     this.partAt = this.clock()
     this.origin = this.sharedOrigin = null
     this.lineTick()
+    if (this.pacer instanceof FrameClock) { this.lostBefore = this.pacer.takeStats().lost; this.paceLater() }
+  }
+  private paceTick(): void {
+    this.paceTimer = null
+    if (!this.child || this.stopping || this.videoInput || !(this.pacer instanceof FrameClock)) return
+    const st = this.pacer.takeStats()
+    const lost = st.lost - this.lostBefore
+    this.lostBefore = st.lost
+    if (this.keepUp?.window(st.maxLateMs, lost)) this.tooSlow()
+    this.paceLater()
+  }
+  private paceLater(): void {
+    if (this.paceTimer !== null) this.cancelHandle(this.paceTimer)
+    this.paceTimer = this.later(() => this.paceTick(), 5_000)
   }
   private lineTick(): void {
     if (this.lineTimer !== null) this.cancelHandle(this.lineTimer)
@@ -310,25 +341,30 @@ export class RecordController {
     if (!from || !this.child || this.stopping || !this.ownEncoder) return
     const o = from(this.partAt)
     if (o !== null) {
+      let told = false
       this.retire()
       this.origin = this.origin === null ? o : this.origin * 0.9 + o * 0.1
-      if (this.sharedOrigin === null || Math.abs(this.origin - this.sharedOrigin) > 15) {
-        this.sharedOrigin = Math.round(this.origin)
+      // Round 169: told again in a part's first 3 s, should the drawing process have started its clock after hearing it.
+      if (this.sharedOrigin === null || Math.abs(this.origin - this.sharedOrigin) > 15) this.sharedOrigin = Math.round(this.origin)
+      else if (this.clock() - this.partAt > 3000) told = true
+      if (!told) {
+        this.d.appAudio?.lineUp?.(this.sharedOrigin)
         if (this.videoInput) this.capture?.timeline?.(this.sharedOrigin)
         else this.pacer?.align?.(performance.now() - (Date.now() - this.sharedOrigin))
       }
     }
+    if (!this.videoInput && this.pacer instanceof FrameClock) { const ms = this.pacer.pictureOffset(); if (ms !== null) this.d.pictureOffset?.(ms) }
     this.lineTimer = this.later(() => { this.lineTimer = null; this.lineTick() }, o === null ? 50 : 500)
   }
 
   /**
    * Asks ffmpeg to finish its file by ending its picture, so the pictures already waiting are still recorded. Should the drawing
-   * process not manage that in 3 s, ffmpeg is told to stop ('q').
+   * process not manage that in QUIT_MS, ffmpeg is told to stop ('q').
    */
   private finish(c: ChildLike): void {
     if (!this.videoInput) { try { c.stdin.end() } catch { /* already closed */ } return }
     this.capture?.end?.()
-    this.quitTimer = this.later(() => { this.quitTimer = null; if (this.child === c) try { c.stdin.write(Buffer.from('q')); c.stdin.end() } catch { /* already closed */ } }, 3_000)
+    this.quitTimer = this.later(() => { this.quitTimer = null; if (this.child === c) this.d.log?.('info', `The recording is still being finished ${QUIT_MS / 1000} s after Stop; ffmpeg is told to end it`); if (this.child === c) try { c.stdin.write(Buffer.from('q')); c.stdin.end() } catch { /* already closed */ } }, QUIT_MS)
   }
 
   /** Round 168: the computer cannot take this many pictures a second: the recording goes on with half (then a third) of them. */
@@ -387,6 +423,8 @@ export class RecordController {
     return true
   }
   private wire(child: ChildLike): void {
+    if (this.videoInput) this.apart.add(child)
+    if (this.ownEncoder) this.notePart(child)
     child.stdin.on('error', () => { /* the exit handler reports the real reason */ })
     child.stderr.on('data', (c) => { if (this.child === child) this.onStderr(c.toString('utf8')) })
     child.on('error', (e) => { if (this.child === child) this.tail += `\n${e.message}`; this.onExit(child, null) })
@@ -428,7 +466,7 @@ export class RecordController {
       return false
     }
     this.child = child
-    this.keepUp = new KeepUpWatch(this.drawnFps)
+    this.keepUp = new KeepUpWatch()
     this.needDrain = false
     this.tail = ''
     this.device = device
@@ -447,7 +485,8 @@ export class RecordController {
         old.on('error', end)
         // Closing its picture input lets it finish its file properly; it is only forced if it takes too long. (The drawing process
         // closes the old ffmpeg's connection when the new one connects.)
-        try { old.stdin.end() } catch { end() }
+        // Round 169: closing the stdin of such an ffmpeg ended it at once, before the next part had its sound and picture.
+        if (!this.apart.has(old)) try { old.stdin.end() } catch { end() }
         const t1 = this.later(() => { try { old.kill('SIGKILL') } catch { /* gone */ } end() }, FINISH_MS + FORCE_MS)
       }))
     }
@@ -510,12 +549,25 @@ export class RecordController {
       const c = parseProgress(line) ? null : parseSenderProgress(line)
       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
       if (p && !this.partOutput && this.trying) this.cameBack()
-      if (p && this.ownEncoder && this.keepUp?.progress(p.frame, this.clock())) this.tooSlow()
       if (p && p.frame > 0) this.retire()
       if (p) { this.partOutput = true; this.set({ type: 'progress', progress: p.sizeKb ? { ...p, sizeKb: p.sizeKb + this.kbBefore } : p, now: (this.d.now ?? Date.now)() }) }
     }
   }
 
+  /** Round 169: how long each part became against how long it was the one being recorded, so a log shows where time is missing. */
+  private notePart(child: ChildLike): void {
+    const from = this.clock()
+    let until = 0, first = 0, sec = 0
+    child.stderr.on('data', (c) => {
+      for (const l of c.toString('utf8').split(/[\r\n]+/)) { const p = parseSenderProgress(l); if (p && p.timeSec > 0) { sec = p.timeSec; if (!first) first = this.clock() - p.timeSec * 1000 } }
+      if (this.child !== child && !until) until = this.clock()
+    })
+    child.on('exit', () => {
+      const now = this.clock()
+      const end = until || (this.stopping && this.stoppedAt > from ? this.stoppedAt : now)
+      if (sec > 0) this.d.log?.('info', `Recording part: ${sec.toFixed(1)} s long; its first picture was in the file about ${((first - from) / 1000).toFixed(1)} s after its ffmpeg was started; in use for ${((end - from) / 1000).toFixed(1)} s; closing took ${((now - end) / 1000).toFixed(1)} s`)
+    })
+  }
   private onExit(child: ChildLike, code: number | null): void {
     if (this.child !== child) return
     // Round 165: the sound device stopped (unplugged) during a recording with its own encoder: the recording goes on in a new part
@@ -551,7 +603,7 @@ export class RecordController {
     }
     this.set({ type: 'exit', stderr: this.tail, stopping: this.stopping })
     this.d.log?.(this.stopping ? 'info' : 'warn', `Recording ended (code ${code ?? 'none'})`)
-    const wall = (this.clock() - this.startedAt) / 1000
+    const wall = ((this.stopping && this.stoppedAt > this.startedAt ? this.stoppedAt : this.clock()) - this.startedAt) / 1000 // to Stop: closing the file is not recording
     if (this.parts.length > 1) { const parts = this.parts.slice(), closing = this.closing.slice(), file = this.file; this.parts = [file]; this.closing = []; void this.join(file, parts, closing, wall) }
     else this.checkSaved(this.file, wall)
   }
@@ -621,6 +673,7 @@ export class RecordController {
     for (const h of this.leaving) h.stop()
     this.leaving = []
     this.keepUp = null
+    if (this.paceTimer !== null) { this.cancelHandle(this.paceTimer); this.paceTimer = null }
     if (this.lineTimer !== null) { this.cancelHandle(this.lineTimer); this.lineTimer = null }
     this.pacer?.stop(); this.pacer = null
     this.capture?.stop(); this.capture = null
@@ -630,6 +683,7 @@ export class RecordController {
   stop(): void {
     if (!isRecording(this.status)) { if (this.status.state === 'error') this.set({ type: 'stop' }); return }
     this.stopping = true
+    this.stoppedAt = this.clock()
     if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
     this.endWatch()
     this.set({ type: 'stop' })

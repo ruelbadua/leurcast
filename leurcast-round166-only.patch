@@ -1,0 +1,1046 @@
+From 021743e3aad893a8231e231cab98d76fd9ff1ca4 Mon Sep 17 00:00:00 2001
+From: Ruel Badua <noreply@cuedeck.invalid>
+Date: Fri, 25 Dec 2026 06:09:23 +0000
+Subject: [PATCH] Round 166: recording microphone comes back, countdown loop
+ videos on the stream, Settings/tour/Help/Songs fixes
+
+- C1: a recording with its own size watches a stopped microphone and starts a
+  new part with it when it is listed and opens again (5 s polling, 15 s after
+  a failed try); a choice, stop or a new recording ends the waiting.
+- C2: checked countdowns on a motion loop in a live stream; found that made
+  loop videos were only listed 90 s after launch, so screens and the stream
+  drew the loops. The made videos are now listed at launch (LoopVideos.scan).
+- Settings: the page list rows share the dialog height, no scroll bar.
+- Tour: the card is measured and always placed inside the window.
+- Help & Shortcuts: the angel picture, dark and light versions by window style.
+- Songs > Background...: offers to cover slides with their own background
+  (the cause of "nothing happens"), starts on the current background, saves
+  waiting edits first, honest note after Apply.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_017QtPpAbYsRtwSrjxLMFfep
+---
+ README.md                                     |  13 ++
+ docs/missing-modules.md                       |  13 +-
+ docs/performance-round166.md                  | 127 ++++++++++
+ src/main/index.ts                             |   4 +
+ src/main/loopVideos.ts                        |   9 +
+ src/main/recordController.ts                  |  66 +++++-
+ .../src/assets/help/angel-help-dark.svg       |  28 +++
+ .../src/assets/help/angel-help-light.svg      |  28 +++
+ src/renderer/src/operator/SettingsDialog.tsx  |  13 +-
+ src/renderer/src/operator/TopBar.tsx          |  20 +-
+ src/renderer/src/operator/Tour.tsx            |  32 ++-
+ src/renderer/src/operator/bulkBackground.tsx  |  69 ++++--
+ src/renderer/src/operator/store.ts            |   3 +
+ src/shared/appInfo.ts                         |  10 +
+ src/shared/songBackground.ts                  |   8 +
+ src/shared/tourPlace.ts                       |  20 ++
+ tests/round166.test.ts                        | 219 ++++++++++++++++++
+ 17 files changed, 645 insertions(+), 37 deletions(-)
+ create mode 100644 docs/performance-round166.md
+ create mode 100644 src/renderer/src/assets/help/angel-help-dark.svg
+ create mode 100644 src/renderer/src/assets/help/angel-help-light.svg
+ create mode 100644 src/shared/songBackground.ts
+ create mode 100644 src/shared/tourPlace.ts
+ create mode 100644 tests/round166.test.ts
+
+diff --git a/README.md b/README.md
+index c0d0bbf..4105c73 100644
+--- a/README.md
++++ b/README.md
+@@ -705,6 +705,19 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
+ 
+ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
+ 
++## Round 166: A recording's microphone comes back by itself, countdowns play the loop videos on the stream, and four fixes (Settings, tour, Help picture, song backgrounds)
++
++Full report: `docs/performance-round166.md`.
++
++- **C1: a recording with its own size gets its microphone back by itself.** Since Round 165 such a recording goes on with the backup microphone when the chosen one stops (unplugged). Now, like the stream (Round 164), it looks every 5 seconds whether the stopped microphone is listed again; when it is, the recording starts a new part with it, and the operator sees "The microphone … is back and is used again". If it is listed but still does not open, that try is dropped (no empty part is kept), the backup goes on, and it tries again 15 seconds later. Choosing another microphone, or stopping the recording, ends the waiting. The parts are joined at the end as in Round 165.
++  - Tested with unit tests using the Windows (dshow) error texts. A real unplug cannot be shown on this Linux test machine: PulseAudio lets ffmpeg end without an error when a source goes away.
++- **C2: countdowns on a motion loop during a live stream, checked for real.** A 1280 × 720, 30 fps stream to a local receiver, with a plain countdown on a motion loop and then an own countdown design with a motion loop background. This found a real gap: for the first minute and a half after LeurCast opened, every screen (and the stream page) drew the loops although their videos were already made, because the list of made videos was only read when the video maker started (90 s after launch). Now the made videos are listed at once when LeurCast opens; making new ones still waits.
++  - With that, the stream page played the loop video for the plain countdown, and the countdown design's own frame played it too, while the countdown ran (4:48 … on the stream). Pictures in the report.
++- **Settings: no scroll bar on the page list.** Its 12 rows were 48 px each (620 px), so on a window under about 760 px tall, or with a larger Interface scale, the list got its own scroll bar. Now the rows share the height (46 px at most, 30 px at least); checked at 1920 × 1040, 1366 × 768 and 1280 × 720 in the dark and light styles: no scroll bar, all 12 pages visible. The page itself still scrolls when its content is longer than the window, as before.
++- **The tour card is never cut off.** The step “Preview before anyone sees it” points at the tall preview column under the top bar; there was no room below it, so the card was put "above" it, where there was no room either, and only its last line and buttons showed at the top of the window. The card is now measured and placed below, above, beside or over the highlighted area, always inside the window (narrower on a small window, scrolling inside itself on a very short one). All 7 steps checked at 1366 × 768 in both styles; Back, Next, Finish, Skip tour and Escape work.
++- **The Help & Shortcuts button shows the angel robot picture** (the two attached files): the dark version on the dark window styles, the light one on Daylight, changing with the style at once. Shown as a picture (no script can run in it); it floats and flaps its wings and holds still when Windows is set to show fewer animations. 20 px tall (22 wide, its own proportions), so the button keeps its size; drawn from the vector file, sharp at any scale. The files are used as they came (their content-credentials metadata included).
++- **Songs › Background… in the selected bar works on every song.** The cause: a slide with its own background covers the song's, so on a song whose slides all have their own (the song editor's "All slides…", or an import) Apply changed nothing that could be seen, and the button looked dead. Now the dialog says how many slides have their own background and offers to put the new one on them too (ticked when every slide has one); it starts on the song's current background; the open song's waiting edits are saved first so they cannot overwrite it; and the note after Apply says what changed. Choose, change and remove checked in the real app.
++
+ ## Round 165: The stream page plays the motion loop videos, and a recording with its own size switches microphone while it runs
+ 
+ Full report with the measurements: `docs/performance-round165.md`.
+diff --git a/docs/missing-modules.md b/docs/missing-modules.md
+index d32aa95..1d81a5c 100644
+--- a/docs/missing-modules.md
++++ b/docs/missing-modules.md
+@@ -129,11 +129,18 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
+ 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
+ 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
+ 
+-**Round 165**
++**Round 166**
++302. ~~A recording with its own size uses the stopped microphone again by itself when it is listed and opens (every 5 s; 15 s after a failed try; ended by choosing another or stopping).~~ **Open**: unit-tested with the Windows (dshow) error texts; a real unplug cannot be shown with PulseAudio here. Unplug and replug a USB microphone during a short own-size recording on the church PC.
++303. ~~Made motion loop videos are listed when LeurCast opens (before: only when the maker started, 90 s later), so screens and the stream play them at once.~~
++304. ~~Settings page list fits the dialog's height (rows share it, 30–46 px).~~ **Open**: on a window shorter than about 560 px the list scrolls again (12 rows of 30 px).
++305. ~~Tour card always inside the window (measured; below, above, beside or over the highlighted area).~~
++306. ~~Help & Shortcuts button: the angel picture, dark and light versions following the window style; holds still with reduced motion.~~
++307. ~~Songs › Background… (selected bar): offers to cover slides with their own background, starts on the current background, saves waiting edits first, honest note after Apply.~~ The service order's Background… (for one service) already covers every slide of the song and is unchanged.
++
+ 298. ~~The stream page (built-in stream, OBS / vMix page) plays the made loop videos: built-in loops and own designs with a video of their current look; drawn until the video plays, then a 0.6 s fade at the same point; drawing again if the video fails.~~ **Open**: measured here (Linux, software drawing); check the CPU on the church PC under Settings › System while streaming a loop.
+ 299. ~~A recording with its own size and quality switches microphone while it runs (a new part, joined at stop without re-encoding); a lost microphone goes on with the backup.~~ **Open**: tested here with PulseAudio; on Windows (dshow) try a switch during a short own-size recording on the church PC. The joined file is written after Stop, so a very long recording needs a few seconds more to finish.
+-300. ~~Countdown designs on the stream page (their own frame) ask for the loop videos the same way.~~ **Open**: covered by unit tests only; not yet watched in a live stream with a countdown on a motion loop.
+-301. A recording's microphone does not come back by itself when an unplugged device is plugged in again (the stream does, since Round 164). Choosing it again starts a new part with it.
++300. ~~Countdown designs on the stream page (their own frame) ask for the loop videos the same way.~~ Checked in a live stream in Round 166 (plain countdown and an own design on a motion loop both play the video).
++301. ~~A recording's microphone does not come back by itself when an unplugged device is plugged in again.~~ Done in Round 166 (C1).
+ 
+ **Round 164**
+ 292. ~~A sound device that stops during a stream or recording no longer ends it: the backup microphone (or none) is used, and the device is used again by itself when it is listed and opens.~~ **Open**: tested with the encoder's real error texts in unit tests and with PulseAudio here (which moves a recording to another source instead of failing); check by unplugging the USB microphone on the church PC during a test stream.
+diff --git a/docs/performance-round166.md b/docs/performance-round166.md
+new file mode 100644
+index 0000000..b95c900
+--- /dev/null
++++ b/docs/performance-round166.md
+@@ -0,0 +1,127 @@
++# Round 166 report: C1, C2 and four UI fixes
++
++## C1: a recording with its own size gets its microphone back by itself
++
++**Before:** since Round 165, when the microphone stopped during a recording with its own size and quality (unplugged), the recording went on with the backup microphone. It stayed on the backup until the operator chose the microphone again. The stream already came back by itself (Round 164).
++
++**Now** (`src/main/recordController.ts`):
++- **Watching.** After the recording moves to the backup, LeurCast asks every 5 s which sound inputs are listed (the same list as the Mic picker).
++- **Trying it again.** When the stopped microphone is listed again, a new part of the recording starts with it.
++  - The part writes output: the microphone is back. The operator gets "The microphone … is back and is used again", the log says so, and the waiting ends.
++  - The part ends before writing anything: the device is listed but does not open yet. The empty part is dropped (no file is kept), the recording goes on in a new part with the backup, and LeurCast tries again 15 s later. No second "stopped" notice is shown.
++- **What ends the waiting:** choosing another microphone, stopping the recording, or starting a new recording.
++- **Joining.** The parts are joined at the end as in Round 165, without re-encoding.
++
++**Tests:** `tests/round166.test.ts`, 6 tests. They use the Windows (dshow) error texts, a fake encoder and a fake device list.
++- comes back after polling;
++- listed but still not opening (dead part removed, 15 s retry);
++- a choice ends the waiting;
++- stop ends it;
++- a choice that never opened is not watched;
++- without a device list there is no watching.
++
++**Not shown on real hardware here:** with PulseAudio (this Linux test machine), ffmpeg ends without any error when its source is removed. So an unplug looks like a normal end and cannot be simulated. Try it on the church PC: unplug and replug a USB microphone during a short own-size recording.
++
++## C2: countdowns on a motion loop during a live stream
++
++**Setup:**
++- a real 1280 × 720, 30 fps, 4500 kbps stream to a local RTMP receiver;
++- a copy of a profile whose loop videos were already made;
++- the countdown started the way a countdown item does it: countdown settings, timer reset and start, show.
++
++**Checked:**
++1. a plain countdown with the motion background `svg-worship-soft`;
++2. an own countdown design whose background is the same motion loop (it is drawn in its own frame on the stream page).
++
++**First run:** both countdowns showed and counted down, but **neither played the loop video**; both drew the loop. The stream page's list of made videos was empty.
++- **Cause:** the main process filled that list only when the video maker started, 90 s after launch (`LoopVideos.start`, so the maker does not compete with the start-up). Until then every screen, the operator previews and the stream page drew the loops, although the videos were on disk.
++- **Fix:** `LoopVideos.scan()` reads the made videos at launch without making anything; making still waits the 90 s.
++
++**After the fix:**
++
++| | page videos | frame videos | drawn loops |
++|---|---|---|---|
++| plain countdown | `svg-worship-soft.….mp4`, playing, 1280 wide | – | 0 |
++| own design | – | `svg-worship-soft.….mp4`, playing, 1280 wide | 0 |
++
++The stream stayed live (`state: live`) and the countdown read 4:47 to 4:48 in both pictures. Unit tests: `scan()` lists a made video and draws nothing; the main process scans before the maker starts.
++
++## UI fixes
++
++All of these were checked in the real app (fresh profile, 1366 × 768 unless noted), in the dark style (LeurCast Night) and the light style (Daylight).
++
++### 1. Settings: no scroll bar on the page list
++
++- **Cause:** 12 rows of 48 px (a 32 px icon plus 8 px padding above and below) add up to about 620 px, but the dialog is `min(620 px, 100vh − 9rem)` tall. On a window under about 760 px tall, or with a larger Interface scale, the list overflowed and got its own scroll bar.
++- **Fix:**
++  - The rows take an equal share of the height: `flex: 0 1 46px`, at least 30 px. The icon circle follows the row height.
++  - The dialog may be a little taller: `min(640 px, 100vh − 8rem)`.
++  - The list still scrolls on a window too short for 12 rows of 30 px (under about 560 px).
++  - The page content on the right scrolls as before when it is longer than the window.
++
++**Measured** (scrollHeight against clientHeight, all 12 rows inside the list):
++
++| window | list height | scroll bar | all rows visible |
++|---|---|---|---|
++| 1920 × 1040 | 640 | no | yes |
++| 1366 × 768 | 640 | no | yes |
++| 1280 × 720 | 592 | no | yes |
++
++### 2. The tour card is cut off at the top
++
++- **Cause:** the step “Preview before anyone sees it” (step 3 of 7) points at the tall preview column under the top bar. The old rule put the card below the area when there were 200 px free, or else *above* it (`bottom: vh − top + 14`). With the column starting about 96 px down, that put the card's top near 96 − 14 − 210 = −128 px, so only the last line ("…check it first.") and the buttons showed at the top of the window.
++- **Fix** (`src/shared/tourPlace.ts`): the card is measured (it changes with the text, the logo on step 1 and the Interface scale) and placed below, above, right of, left of, or over the area, always inside the window. On a small window it is narrower; on a very short one it scrolls inside itself.
++
++**Measured:** all 7 steps were inside the window in both styles (top 54–471 px, bottom 241–678 px of 768).
++- Back went from step 3 to step 2.
++- Finish, Skip tour and Escape each closed the tour.
++- Unit tests cover the old clipped case, the five placements and a tiny window.
++
++### 3. Help & Shortcuts button: the angel picture
++
++**The files:**
++- the two attached SVGs, copied unchanged to `src/renderer/src/assets/help/angel-help-dark.svg` and `angel-help-light.svg`;
++- read as text first: no scripts, no event attributes, no outside links;
++- their content-credentials (c2pa) metadata block is kept as it came.
++
++**How it shows:**
++- as `<img>`, so nothing in the file can run;
++- the dark version on the dark window styles, the light one on Daylight, following the window style at once;
++- its own CSS animation (float, wing flap) runs, and its `prefers-reduced-motion` rule holds it still;
++- 20 px tall and 22 px wide (its 512:464 shape), with the button padding reduced from 8 to 6 px, so the button is 34 × 32 px and the top bar keeps its height;
++- drawn from the vector file, so it is sharp at every Interface scale.
++
++**Checked:** loaded (natural size > 0) in both styles, and the right file for each.
++
++### 4. Songs › Background… in the selected bar
++
++**First check:** a fresh song with no slide backgrounds worked: the dialog opened, and choose, change and remove all saved. So the button itself was not dead.
++
++**Cause:**
++- A slide with its own background covers the song's (`resolveMedia(slide.media, song.backgroundMedia)`). A song whose slides all have one (the song editor's "All slides…", or an import) kept showing the old backgrounds after Apply, with the note "Background set on 1 song".
++- Shown in the real app: after Apply the song background changed, and both slides still showed their own loop.
++
++**Also found:**
++- The dialog always started on "None", even for a song that had a background.
++- An edit to the open song that was waiting to be saved (0.6 s) could overwrite the new background when the song was opened again.
++
++**Fix** (`src/renderer/src/operator/bulkBackground.tsx`):
++- **Own slide backgrounds.** The dialog counts the slides with their own background and offers "Also on all 2 slides (they all have a background of their own)". It is ticked when every slide has one, with the note "Without this the change would not show…". When only some slides have one, it is not ticked ("Leave it off to keep those slides' own pictures").
++- **Current background.** For one song, the dialog starts on the song's current background.
++- **Waiting edits.** The open song's waiting edits are saved first.
++- **Honest note.** The note says what changed: "Background set on 1 song, also on 2 slides", or "…; 3 slides keep their own".
++
++**Checked in the real app,** for a song with its own slide backgrounds:
++1. Choose a motion loop, Apply: the song and both slides changed.
++2. Change it to another loop: changed.
++3. Remove background: removed.
++
++A song without slide backgrounds was also checked.
++
++## Checks
++
++- `tsc --noEmit`: clean.
++- `vitest`: 2084 passed. The only failure is the known `round87` "ping" test: this test machine has no `ping`.
++- `electron-vite build`: OK.
++- e2e: `# pass 8`, `# fail 0`.
++- deskPage script backslash check: 0.
+diff --git a/src/main/index.ts b/src/main/index.ts
+index f3653a1..e7ad64d 100644
+--- a/src/main/index.ts
++++ b/src/main/index.ts
+@@ -409,6 +409,9 @@ app.whenReady().then(async () => {
+     appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
+     // Round 165: a recording with its own size switches microphone in a new part; the parts are joined when it stops.
+     backupAudioDevice: () => settings.get('stream').backupAudioDevice ?? '',
++    // Round 166: a microphone that stopped during such a recording is used again when it is plugged back in, as the stream does.
++    listDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? (await listAudioInputs(p)).map((x) => x.id) : [] },
++    deviceLost: (device, using, back) => windows.sendOperator('stream:micLost', { device, using, back }),
+     files: { write: (p, t) => writeFileSync(p, t, 'utf8'), remove: (p) => { if (existsSync(p)) unlinkSync(p) }, rename: (a, b) => renameSync(a, b), size: (p) => { try { return statSync(p).size } catch { return null } } },
+     emit: (s) => {
+       windows.broadcast('record:status', s)
+@@ -448,6 +451,7 @@ app.whenReady().then(async () => {
+     draw: drawSvgFrames,
+     log: (l, m) => log(l, m)
+   })
++  if (!smokeFile) void loopVideos.scan() // Round 166: the videos already made are played from the start; new ones are still made later
+   if (!smokeFile) { const t = setTimeout(() => { void loopVideos.start() }, Number(process.env.LEURCAST_LOOP_VIDEOS_AFTER_MS) || 90_000); t.unref?.() }
+   app.on('will-quit', () => loopVideos.stop())
+   // Round 164: "hear before you switch" (a short ffmpeg listen, levels to the operator window)
+diff --git a/src/main/loopVideos.ts b/src/main/loopVideos.ts
+index c3620e1..90ece55 100644
+--- a/src/main/loopVideos.ts
++++ b/src/main/loopVideos.ts
+@@ -81,6 +81,15 @@ export class LoopVideos {
+     this.wake()
+   }
+ 
++  /**
++   * Round 166: looks at the videos already made, at launch, without making anything. Before, the list stayed empty until the
++   * maker started (90 s after launch), so for the first minute and a half every screen drew its loops although the videos existed.
++   */
++  async scan(): Promise<void> {
++    if (this.quitting) return
++    await this.plan()
++  }
++
+   /** Round 164: the designs changed: plan again (a changed design's old video is removed, its new one made later). */
+   async refresh(): Promise<void> {
+     if (!this.started || this.quitting) return
+diff --git a/src/main/recordController.ts b/src/main/recordController.ts
+index 664c327..cb7d2de 100644
+--- a/src/main/recordController.ts
++++ b/src/main/recordController.ts
+@@ -30,6 +30,10 @@ export interface RecordDeps {
+   backupAudioDevice?(): string
+   /** Round 165: file work for joining the parts of a recording whose microphone changed (absent: the parts are kept as they are). */
+   files?: { write(path: string, text: string): void; remove(path: string): void; rename(from: string, to: string): void; size(path: string): number | null }
++  /** Round 166: the sound inputs listed now (ids), to notice a stopped microphone plugged back in (absent: it is not watched). */
++  listDevices?(): Promise<string[]>
++  /** Round 166: tells the operator a microphone stopped (`using` is the backup or '') or came back (`back`), like the stream does. */
++  deviceLost?(device: string, using: string, back: boolean): void
+ }
+ 
+ /** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
+@@ -78,6 +82,10 @@ export class RecordController {
+   private switchTimer: unknown = null
+   private wantDevice: string | null = null
+   private kbBefore = 0 // the size of the finished parts, so the size shown keeps growing
++  // Round 166: a microphone that stopped during this recording (unplugged); it is used again, in a new part, when it is listed again
++  private lostDevice: string | null = null
++  private lostTimer: unknown = null
++  private trying = false // the part now running tries the stopped microphone again
+   constructor(private d: RecordDeps) {}
+   /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
+   opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
+@@ -143,6 +151,7 @@ export class RecordController {
+     this.closing = []
+     this.partOutput = false
+     this.kbBefore = 0
++    this.endWatch()
+     this.file = file
+     this.rec = rec
+     this.ffmpeg = ffmpeg
+@@ -205,6 +214,7 @@ export class RecordController {
+    */
+   deviceChanged(device: string): void {
+     if (!this.opensDevice() || this.stopping) return
++    if (this.lostDevice !== null && device !== this.device) this.endWatch() // choosing another microphone ends the waiting
+     this.wantDevice = device
+     if (this.switchTimer !== null) return
+     this.switchTimer = this.later(() => {
+@@ -255,6 +265,42 @@ export class RecordController {
+     return true
+   }
+ 
++  /** Round 166: looks every few seconds whether the stopped microphone is listed again, then tries it in a new part. */
++  private watchLost(ms: number): void {
++    if (this.lostTimer !== null) this.cancelHandle(this.lostTimer)
++    this.lostTimer = null
++    if (this.lostDevice === null || !this.d.listDevices) return
++    this.lostTimer = this.later(() => {
++      this.lostTimer = null
++      const dev = this.lostDevice
++      if (dev === null || this.stopping || !this.opensDevice()) return
++      void this.d.listDevices!().then((ids) => {
++        if (this.lostDevice !== dev || this.stopping || !this.opensDevice() || this.lostTimer !== null) return
++        if (!ids.includes(dev)) { this.watchLost(5_000); return }
++        if (this.switchTimer !== null || !this.child) { this.watchLost(2_000); return }
++        this.d.log?.('info', `The recording's sound device "${dev}" is listed again; trying it in a new part`)
++        this.trying = true
++        if (!this.newPart(dev)) { this.trying = false; this.watchLost(15_000) }
++      }, () => this.watchLost(5_000))
++    }, ms)
++  }
++
++  /** Round 166: the part trying the stopped microphone is recording with it: it is back. */
++  private cameBack(): void {
++    const dev = this.lostDevice ?? this.device
++    this.trying = false
++    this.endWatch()
++    this.d.log?.('info', `The recording's sound device "${dev}" is back; the recording uses it again`)
++    this.d.deviceLost?.(dev, dev, true)
++  }
++
++  private endWatch(): void {
++    if (this.lostTimer !== null) this.cancelHandle(this.lostTimer)
++    this.lostTimer = null
++    this.lostDevice = null
++    this.trying = false
++  }
++
+   private file = ''
+   private startedAt = 0
+   private clock(): number { return this.d.now?.() ?? Date.now() }
+@@ -274,6 +320,7 @@ export class RecordController {
+       // A copy (Round 122) prints `size= time= bitrate= speed=` with no frame count: that is progress too.
+       const c = parseProgress(line) ? null : parseSenderProgress(line)
+       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
++      if (p && !this.partOutput && this.trying) this.cameBack()
+       if (p) { this.partOutput = true; this.set({ type: 'progress', progress: p.sizeKb ? { ...p, sizeKb: p.sizeKb + this.kbBefore } : p, now: (this.d.now ?? Date.now)() }) }
+     }
+   }
+@@ -284,11 +331,23 @@ export class RecordController {
+     // with the backup device, or none, instead of ending. A new part whose device would not open at all is dropped the same way.
+     if (!this.stopping && this.ownEncoder && this.device && this.capture && soundDeviceFailed(this.tail) && (this.partOutput || this.parts.length > 1)) {
+       const dev = this.device, b = this.d.backupAudioDevice?.() ?? ''
+-      const next = b && b !== dev ? b : ''
++      const retry = this.trying && !this.partOutput // the stopped microphone is listed again but still does not open
++      const next = b && b !== dev && b !== this.lostDevice ? b : ''
+       if (!this.partOutput) { const dead = this.parts.pop(); if (dead) try { this.d.files?.remove(dead) } catch { /* nothing there */ } }
+-      this.d.log?.('warn', `The recording's sound device "${dev}" ${this.partOutput ? 'stopped' : 'could not be opened'}; the recording goes on with ${next ? `the backup "${next}"` : 'no device'}`)
++      this.trying = false
++      if (retry) this.d.log?.('info', `The recording's sound device "${dev}" is listed again but did not open; going on with ${next ? `the backup "${next}"` : 'no device'} and trying again later`)
++      else this.d.log?.('warn', `The recording's sound device "${dev}" ${this.partOutput ? 'stopped' : 'could not be opened'}; the recording goes on with ${next ? `the backup "${next}"` : 'no device'}`)
++      // Round 166: a microphone that worked in this recording and stopped is watched, and used again when it is plugged back in.
++      // One that never opened (a wrong choice) is not.
++      const worked = this.partOutput
++      const watch = worked || retry
++      if (worked && this.lostDevice === null) this.lostDevice = dev
+       this.child = null
+-      if (this.newPart(next, null)) return
++      if (this.newPart(next, null)) {
++        if (worked) this.d.deviceLost?.(this.lostDevice ?? dev, next, false)
++        if (watch && this.lostDevice !== null) this.watchLost(retry ? 15_000 : 5_000)
++        return
++      }
+     }
+     this.cancelTimer()
+     this.child = null
+@@ -373,6 +432,7 @@ export class RecordController {
+     if (!isRecording(this.status)) { if (this.status.state === 'error') this.set({ type: 'stop' }); return }
+     this.stopping = true
+     if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
++    this.endWatch()
+     this.set({ type: 'stop' })
+     const c = this.child
+     if (!c) { this.teardown(); this.set({ type: 'exit', stderr: '', stopping: true }); return }
+diff --git a/src/renderer/src/assets/help/angel-help-dark.svg b/src/renderer/src/assets/help/angel-help-dark.svg
+new file mode 100644
+index 0000000..5876bd3
+--- /dev/null
++++ b/src/renderer/src/assets/help/angel-help-dark.svg
+@@ -0,0 +1,28 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 24 512 464" role="img" aria-label="Help" xmlns:c2pa="http://c2pa.org/manifest"><style>
++.bot{animation:float 3s ease-in-out infinite}
++.l,.r{animation:flapl 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:100% 80%}
++.r{animation-name:flapr;transform-origin:0 80%}
++@keyframes float{50%{transform:translateY(-18px)}}
++@keyframes flapl{50%{transform:rotate(14deg)}}
++@keyframes flapr{50%{transform:rotate(-14deg)}}
++@media (prefers-reduced-motion: reduce){.bot,.l,.r{animation:none}}</style>
++<defs>
++<radialGradient id="b" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#e4e9f5"/><stop offset="1" stop-color="#8f9bbd"/></radialGradient>
++<radialGradient id="v" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#3d4a6e"/><stop offset="1" stop-color="#090c18"/></radialGradient>
++<radialGradient id="s"><stop offset="0" stop-color="#1f2a44" stop-opacity=".3"/><stop offset="1" stop-color="#1f2a44" stop-opacity="0"/></radialGradient>
++</defs>
++<g class="bot">
++<g class="l" fill="#fff" stroke="#8f9bbd" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M140 236C106 176 46 164 10 194Q2 234 40 248Q14 282 60 296Q44 332 94 334Q96 368 146 350Z"/><path d="M40 248q34 8 62-4M60 296q28 4 50-12M94 334q20-2 34-16" fill="none"/></g>
++<g class="r" fill="#fff" stroke="#8f9bbd" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M372 236C406 176 466 164 502 194Q510 234 472 248Q498 282 452 296Q468 332 418 334Q416 368 366 350Z"/><path d="M472 248q-34 8-62-4M452 296q-28 4-50-12M418 334q-20-2-34-16" fill="none"/></g>
++<circle cx="256" cy="278" r="156" fill="url(#b)"/>
++<rect x="140" y="214" width="232" height="138" rx="69" fill="url(#v)"/>
++<g fill="#7ff5d2"><ellipse cx="208" cy="276" rx="25" ry="33"/><ellipse cx="304" cy="276" rx="25" ry="33"/></g>
++<path d="M234 316q22 20 44 0" fill="none" stroke="#7ff5d2" stroke-width="16" stroke-linecap="round"/>
++<ellipse cx="200" cy="164" rx="44" ry="17" fill="#fff" transform="rotate(-28 200 164)"/>
++<linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3a6"/><stop offset=".5" stop-color="#ffc414"/><stop offset="1" stop-color="#e08a00"/></linearGradient>
++<ellipse cx="256" rx="100" ry="28" fill="none" cy="89" stroke="#a96200" stroke-width="26"/>
++<ellipse cx="256" rx="100" ry="28" fill="none" cy="80" stroke="url(#h2)" stroke-width="26"/>
++<path d="M156 80A100 28 0 0 0 356 80" fill="none" stroke="#fff6b8" stroke-width="7" stroke-linecap="round"/>
++<path d="M186 60Q256 46 326 60" fill="none" stroke="#fffbe0" stroke-width="5" stroke-linecap="round"/>
++</g>
++<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo5ODljODhlMC1kZDIxLTRiOTctYjU3Zi00MDVhOTdmZTc0YzUAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaN0Ntl6fSLTQfappZkX5Q5UAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo0MjY5YzlmMC01NTMxLTRhNjctOTc1Yi1jODI2NDYwNGY4YWZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoi3HR0A+O2y711qXqoTZ6zAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggGDm51FLwD7+9KcQ90m2K9aZJlWeSmisfTYNawmR6lUOkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaE8lkbKmwhhmTTe961G9rq8AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIAGd5m3SJj94C1GfpB8OOGONm55CZ6PizNRjL+s4rcm8ZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQqbZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjk4OWM4OGUwLWRkMjEtNGI5Ny1iNTdmLTQwNWE5N2ZlNzRjNS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjNhMTkwMWZmLTc3OGItNGFmZS04NjQ0LTMzNmMxNTJjYWI3MHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAYObnUUvAPv70pxD3SbYr1pkmVZ5KaKx9Ng1rCZHqVQ6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggG+JF+MrpnKYbJl1HpC8FcBg1jJtg83q3BNpJiv+ZXRyiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggI9Z/rFjWNj9YxdJ7pf0YRQvfTLrnRda3mfu7VZtZZuJ0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQBt5g/5jPDh5f3QLlQtx2aB2Xk8HO/Q4nAqfw4YpTk7wW39gZ+s9HeU4REpzZXr48fZsfcP7+AMriv4qsFRuX0M=</c2pa:manifest></metadata></svg>
+\ No newline at end of file
+diff --git a/src/renderer/src/assets/help/angel-help-light.svg b/src/renderer/src/assets/help/angel-help-light.svg
+new file mode 100644
+index 0000000..70199ea
+--- /dev/null
++++ b/src/renderer/src/assets/help/angel-help-light.svg
+@@ -0,0 +1,28 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 24 512 464" role="img" aria-label="Help" xmlns:c2pa="http://c2pa.org/manifest"><style>
++.bot{animation:float 3s ease-in-out infinite}
++.l,.r{animation:flapl 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:100% 80%}
++.r{animation-name:flapr;transform-origin:0 80%}
++@keyframes float{50%{transform:translateY(-18px)}}
++@keyframes flapl{50%{transform:rotate(14deg)}}
++@keyframes flapr{50%{transform:rotate(-14deg)}}
++@media (prefers-reduced-motion: reduce){.bot,.l,.r{animation:none}}</style>
++<defs>
++<radialGradient id="b" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#e4e9f5"/><stop offset="1" stop-color="#46557d"/></radialGradient>
++<radialGradient id="v" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#3d4a6e"/><stop offset="1" stop-color="#090c18"/></radialGradient>
++<radialGradient id="s"><stop offset="0" stop-color="#1f2a44" stop-opacity=".3"/><stop offset="1" stop-color="#1f2a44" stop-opacity="0"/></radialGradient>
++</defs>
++<g class="bot">
++<g class="l" fill="#fff" stroke="#46557d" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"><path d="M140 236C106 176 46 164 10 194Q2 234 40 248Q14 282 60 296Q44 332 94 334Q96 368 146 350Z"/><path d="M40 248q34 8 62-4M60 296q28 4 50-12M94 334q20-2 34-16" fill="none"/></g>
++<g class="r" fill="#fff" stroke="#46557d" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"><path d="M372 236C406 176 466 164 502 194Q510 234 472 248Q498 282 452 296Q468 332 418 334Q416 368 366 350Z"/><path d="M472 248q-34 8-62-4M452 296q-28 4-50-12M418 334q-20-2-34-16" fill="none"/></g>
++<circle cx="256" cy="278" r="156" fill="url(#b)" stroke="#46557d" stroke-width="12"/>
++<rect x="140" y="214" width="232" height="138" rx="69" fill="url(#v)"/>
++<g fill="#7ff5d2"><ellipse cx="208" cy="276" rx="25" ry="33"/><ellipse cx="304" cy="276" rx="25" ry="33"/></g>
++<path d="M234 316q22 20 44 0" fill="none" stroke="#7ff5d2" stroke-width="16" stroke-linecap="round"/>
++<ellipse cx="200" cy="164" rx="44" ry="17" fill="#fff" transform="rotate(-28 200 164)"/>
++<linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset=".5" stop-color="#eaa200"/><stop offset="1" stop-color="#b86e00"/></linearGradient>
++<ellipse cx="256" rx="100" ry="28" fill="none" cy="89" stroke="#6e3f00" stroke-width="26"/>
++<ellipse cx="256" rx="100" ry="28" fill="none" cy="80" stroke="url(#h2)" stroke-width="26"/>
++<path d="M156 80A100 28 0 0 0 356 80" fill="none" stroke="#fff6b8" stroke-width="7" stroke-linecap="round"/>
++<path d="M186 60Q256 46 326 60" fill="none" stroke="#fffbe0" stroke-width="5" stroke-linecap="round"/>
++</g>
++<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToxM2M0MjQwOC05NzdmLTRlNGEtYTRjMy03ZGI1NjQ5YzI0ZjQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaAqfR8UbJ2rOWfBhvbhBh90AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo1ODYzMGJhNi0xNjhhLTQ4YTgtYTcwMC01MDA2ZWVhMDAyMjVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoQFab8qifwJ3Yc+od6QKp8AAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggzHf1rltA1lCovuhunqXZcQiOsEDBWD2qcYuLh8YreuqkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaPq0lHoRqqwIhviH7icA//oAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIA8s0RAx/ybVwAlmumQ7j7dSu9tEyHl9sElNCiCxOTPIZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQrAZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjEzYzQyNDA4LTk3N2YtNGU0YS1hNGMzLTdkYjU2NDljMjRmNC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmU0NjU3YWI3LTFkYjgtNDc2ZC04ODlkLWZlMDMwZDgzYzQ0NHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDMd/WuW0DWUKi+6G6epdlxCI6wQMFYPapxi4uHxit66qJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggb26WGOawSh3sdKySsZS7UpldqAG4K8Rqy38gQhk6XBKiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgghDkfvz9aNRNsMzFWbYIIRaMpWYnNno8qnxDLuD2T0VR0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQDjerrSbMMuJGfsWMP7/D9+HfX7UlPyuEnjYLNd61iU/1M+P88KuADGN1+T4wi/ejQw5j4fN+wXhCMrSBw1B9qA=</c2pa:manifest></metadata></svg>
+\ No newline at end of file
+diff --git a/src/renderer/src/operator/SettingsDialog.tsx b/src/renderer/src/operator/SettingsDialog.tsx
+index 3642272..9b1c28a 100644
+--- a/src/renderer/src/operator/SettingsDialog.tsx
++++ b/src/renderer/src/operator/SettingsDialog.tsx
+@@ -402,12 +402,15 @@ export function SettingsDialog() {
+   const setSize = (w: number, h: number) => void saveSetting('outputWidth', w).then(() => saveSetting('outputHeight', h))
+   return (
+     <Modal title={t('settings.title')} width={900}>
+-      <div className="-mx-5 -my-4 grid h-[min(620px,calc(100vh-9rem))] grid-cols-[210px_1fr]">
+-        <nav role="tablist" aria-orientation="vertical" aria-label={t('settings.title')} className="flex flex-col gap-0.5 overflow-auto border-r border-line bg-base/40 p-2.5">
++      {/* Round 166: the page list fits the dialog's height. Its 12 rows were 48 px each (620 px), so on a window under about 760 px
++          tall, or with a larger Interface scale, the list got its own scroll bar. Now each row takes an equal share of the height
++          (at most 46 px, at least 30 px), so the list only scrolls on a window too short for 12 rows of 30 px. */}
++      <div className="-mx-5 -my-4 grid h-[min(640px,calc(100vh-8rem))] grid-cols-[210px_1fr]">
++        <nav role="tablist" aria-orientation="vertical" aria-label={t('settings.title')} data-settings-nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-r border-line bg-base/40 p-2">
+           {SECTIONS.map((s) => (
+-            <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => setSection(s.id)}
+-              className={`flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm ${section === s.id ? 'bg-preview/15 font-semibold text-preview ring-1 ring-preview/40' : 'text-muted hover:translate-x-0.5 hover:bg-raised hover:text-ink'}`}>
+-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, var(--ic-${s.hue}) 16%, transparent)`, color: `var(--ic-${s.hue})` }}><s.icon size={16} aria-hidden /></span> {s.key ? t(s.key) : s.label}
++            <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => setSection(s.id)} style={{ flex: '0 1 46px', minHeight: 30 }}
++              className={`flex items-center gap-2.5 rounded-lg px-2 text-left text-sm leading-tight ${section === s.id ? 'bg-preview/15 font-semibold text-preview ring-1 ring-inset ring-preview/40' : 'text-muted hover:translate-x-0.5 hover:bg-raised hover:text-ink'}`}>
++              <span className="grid aspect-square h-[min(2rem,calc(100%-6px))] shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, var(--ic-${s.hue}) 16%, transparent)`, color: `var(--ic-${s.hue})` }}><s.icon size={16} aria-hidden /></span> {s.key ? t(s.key) : s.label}
+             </button>
+           ))}
+         </nav>
+diff --git a/src/renderer/src/operator/TopBar.tsx b/src/renderer/src/operator/TopBar.tsx
+index 1749998..629be22 100644
+--- a/src/renderer/src/operator/TopBar.tsx
++++ b/src/renderer/src/operator/TopBar.tsx
+@@ -18,6 +18,9 @@ import { PerfMeter } from './PerfMeter'
+ import { useUi } from './uiPrefs'
+ import { openMode, openPlaylistView } from './navigation'
+ import { rowOverflows, useFit } from './useFit'
++import { APPEARANCES } from '@shared/appearance'
++import angelHelpDark from '../assets/help/angel-help-dark.svg'
++import angelHelpLight from '../assets/help/angel-help-light.svg'
+ import { usePresentations } from './presentationStore'
+ import { BrandIcon, BrandLockup } from '../components/Brand'
+ import { useAppInfo } from './ApplicationPages'
+@@ -77,6 +80,19 @@ function AppMenu({ className, label }: { className: string; label: string }) {
+   )
+ }
+ 
++/**
++ * Round 166: the Help & Shortcuts button's picture, the animated angel robot. A version drawn for dark window styles and one for
++ * Daylight; it changes with the window style at once. Shown as a picture (no script can run in it); it floats and flaps its wings,
++ * and holds still when Windows is set to show fewer animations (its own prefers-reduced-motion rule). 20 px tall (22 wide, its
++ * own 512:464 shape), so the button stays the size of the others; it is drawn from the vector file, sharp at every scale.
++ */
++export function HelpAngel({ size = 20 }: { size?: number }) {
++  const look = useOperator((s) => s.settings.appearance)
++  const dark = APPEARANCES.find((a) => a.id === look)?.dark ?? true
++  return <img src={dark ? angelHelpDark : angelHelpLight} alt="" aria-hidden draggable={false} data-help-angel={dark ? 'dark' : 'light'}
++    width={Math.round(size * 512 / 464)} height={size} className="pointer-events-none block select-none" style={{ width: Math.round(size * 512 / 464), height: size }} />
++}
++
+ /** The one place for help: Help topics, Keyboard shortcuts, the tour, the setup checklist and what is new. */
+ function HelpMenu({ className, label }: { className: string; label: string }) {
+   const setDialog = useOperator((s) => s.setDialog)
+@@ -87,7 +103,7 @@ function HelpMenu({ className, label }: { className: string; label: string }) {
+   return (
+     <>
+       <button data-tour="help" data-help-menu aria-label={label} title={`${label} (?)`} aria-haspopup="menu" aria-expanded={!!anchor} className={className}
+-        onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><HelpCircle size={16} /></button>
++        onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><HelpAngel /></button>
+       {anchor && (
+         <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Help" width={260}>
+           {item('Help topics', BookOpen, () => setDialog('help'), 'Search every topic (?)')}
+@@ -395,7 +411,7 @@ export function TopBar() {
+         {!serviceMode && <button aria-label={t('top.redo')} title={`${t('top.redo')} (Ctrl+Shift+Z)`} disabled={!editing || !redoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().redo() : redoSong())} className={icon}><Redo2 size={16} /></button>}
+         <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />
+         <AppMenu className={icon} label={t('top.settings')} />
+-        <HelpMenu className={icon} label={t('top.help')} />
++        <HelpMenu className={icon.replace('p-2', 'p-1.5')} label={t('top.help')} />
+       </div>
+     </header>
+   )
+diff --git a/src/renderer/src/operator/Tour.tsx b/src/renderer/src/operator/Tour.tsx
+index f901424..86a1a7e 100644
+--- a/src/renderer/src/operator/Tour.tsx
++++ b/src/renderer/src/operator/Tour.tsx
+@@ -1,19 +1,20 @@
+-import { useEffect, useLayoutEffect, useState } from 'react'
++import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import { TOUR_STEPS } from '@shared/help'
+ import { BrandLockup } from '../components/Brand'
+ import { useOperator } from './store'
++import { tourCardPlace, type TourBox as Box } from '@shared/tourPlace'
+ 
+ export const TOUR_SEEN_KEY = 'shepherd.tourSeen'
+ export const markTourSeen = (): void => { try { localStorage.setItem(TOUR_SEEN_KEY, '1') } catch { /* private mode: it just shows again */ } }
+ export const tourSeen = (): boolean => { try { return localStorage.getItem(TOUR_SEEN_KEY) === '1' } catch { return true } }
+ 
+-interface Box { top: number; left: number; width: number; height: number }
+-
+ /** A short walk through the main workflow. Each step points at the part of the screen it talks about. */
+ export function Tour() {
+   const setDialog = useOperator((s) => s.setDialog)
+   const [i, setI] = useState(0)
+   const [box, setBox] = useState<Box | null>(null)
++  const card = useRef<HTMLDivElement>(null)
++  const [size, setSize] = useState({ w: 380, h: 220, vw: window.innerWidth, vh: window.innerHeight })
+   const step = TOUR_STEPS[i]
+   const last = i === TOUR_STEPS.length - 1
+   const close = () => { markTourSeen(); setDialog(null) }
+@@ -30,6 +31,19 @@ export function Tour() {
+     return () => window.removeEventListener('resize', measure)
+   }, [step])
+ 
++  // The card's own size (it changes with the step's text, the logo on step 1 and the interface scale), measured before it is painted.
++  useLayoutEffect(() => {
++    const fit = () => {
++      const r = card.current?.getBoundingClientRect()
++      if (r) setSize((o) => (o.w === r.width && o.h === r.height && o.vw === window.innerWidth && o.vh === window.innerHeight ? o : { w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight }))
++    }
++    fit()
++    const ro = typeof ResizeObserver !== 'undefined' && card.current ? new ResizeObserver(fit) : null
++    if (ro && card.current) ro.observe(card.current)
++    window.addEventListener('resize', fit)
++    return () => { ro?.disconnect(); window.removeEventListener('resize', fit) }
++  }, [i])
++
+   useEffect(() => {
+     const onKey = (e: KeyboardEvent) => {
+       if (e.key === 'Escape') { e.preventDefault(); close() }
+@@ -41,18 +55,16 @@ export function Tour() {
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [last])
+ 
+-  // The card sits below the highlighted area when there is room, above it otherwise, and in the middle when nothing is highlighted.
+-  const W = 380
+-  const vw = window.innerWidth, vh = window.innerHeight
+-  const cardStyle = box
+-    ? { width: W, left: Math.min(Math.max(12, box.left + box.width / 2 - W / 2), vw - W - 12), ...(box.top + box.height + 200 < vh ? { top: box.top + box.height + 14 } : { bottom: vh - box.top + 14 }) }
+-    : { width: W, left: (vw - W) / 2, top: Math.max(40, vh / 2 - 120) }
++  // The card never leaves the window: narrower than 380 px on a small window, scrolling inside itself if the window is very short.
++  const W = Math.min(380, size.vw - 24)
++  const at = tourCardPlace(box, W, size.h, size.vw, size.vh)
++  const cardStyle = { width: W, left: at.left, top: at.top, maxHeight: size.vh - 24 }
+ 
+   return (
+     <div className="fixed inset-0 z-60" role="dialog" aria-modal="true" aria-label="Getting started tour">
+       <div className="absolute inset-0 bg-black/55" onMouseDown={close} />
+       {box && <div aria-hidden className="pointer-events-none absolute rounded-md border-2 border-preview" style={{ top: box.top - 4, left: box.left - 4, width: box.width + 8, height: box.height + 8, boxShadow: '0 0 0 9999px rgba(0,0,0,0.45)' }} />}
+-      <div className="absolute rounded-lg border border-line bg-panel p-4 shadow-xl" style={cardStyle}>
++      <div ref={card} data-tour-card className="absolute overflow-y-auto rounded-lg border border-line bg-panel p-4 shadow-xl" style={cardStyle}>
+         {i === 0 && <div className="mb-3 flex justify-center border-b border-line pb-3"><BrandLockup height={36} /></div>}
+         <p className="mb-1 text-[11px] uppercase tracking-wide text-muted">Step {i + 1} of {TOUR_STEPS.length}</p>
+         <h2 className="mb-1 text-[15px] font-semibold">{step.title}</h2>
+diff --git a/src/renderer/src/operator/bulkBackground.tsx b/src/renderer/src/operator/bulkBackground.tsx
+index d877a09..0e17032 100644
+--- a/src/renderer/src/operator/bulkBackground.tsx
++++ b/src/renderer/src/operator/bulkBackground.tsx
+@@ -5,8 +5,11 @@ import type { BackgroundMedia, SongFull, SongInput } from '@shared/types'
+ import { BackgroundPicker } from './BackgroundPicker'
+ import { Modal } from './Panels'
+ import { useOperator } from './store'
++import { ownBackgroundSlides } from '@shared/songBackground'
+ 
+-interface Ask { title: string; what: string; initial: BackgroundMedia | null; resolve: (m: BackgroundMedia | null | undefined) => void }
++/** Round 166: an extra choice under the picker (a tick box), such as "also on the slides that have their own background". */
++interface Extra { label: string; on: boolean; note?: string }
++interface Ask { title: string; what: string; initial: BackgroundMedia | null; extra?: Extra; resolve: (r: { media: BackgroundMedia | null; extra: boolean } | undefined) => void }
+ const useAsk = create<{ ask: Ask | null }>(() => ({ ask: null }))
+ 
+ /**
+@@ -14,23 +17,35 @@ const useAsk = create<{ ask: Ask | null }>(() => ({ ask: null }))
+  * Resolves the background, null for "no background", or undefined when cancelled.
+  */
+ export function askBackground(o: { title: string; what: string; initial?: BackgroundMedia | null }): Promise<BackgroundMedia | null | undefined> {
++  return askBackgroundWith(o).then((r) => (r ? r.media : undefined))
++}
++
++/** The same, with an extra tick box; resolves the background and whether the box was ticked. */
++export function askBackgroundWith(o: { title: string; what: string; initial?: BackgroundMedia | null; extra?: Extra }): Promise<{ media: BackgroundMedia | null; extra: boolean } | undefined> {
+   return new Promise((resolve) => {
+     useAsk.getState().ask?.resolve(undefined)
+-    useAsk.setState({ ask: { title: o.title, what: o.what, initial: o.initial ?? null, resolve } })
++    useAsk.setState({ ask: { title: o.title, what: o.what, initial: o.initial ?? null, extra: o.extra, resolve } })
+   })
+ }
+ 
+ export function BulkBackgroundHost() {
+   const ask = useAsk((s) => s.ask)
+   const [media, setMedia] = useState<BackgroundMedia | null>(null)
+-  useEffect(() => { if (ask) setMedia(ask.initial) }, [ask])
++  const [extra, setExtra] = useState(false)
++  useEffect(() => { if (ask) { setMedia(ask.initial); setExtra(ask.extra?.on ?? false) } }, [ask])
+   if (!ask) return null
+-  const done = (v: BackgroundMedia | null | undefined) => { useAsk.setState({ ask: null }); ask.resolve(v) }
++  const done = (v: BackgroundMedia | null | undefined) => { useAsk.setState({ ask: null }); ask.resolve(v === undefined ? undefined : { media: v, extra }) }
+   return (
+     <Modal title={ask.title} width={560} onClose={() => done(undefined)}>
+       <div className="flex flex-col gap-4">
+         <p className="flex items-start gap-2 text-sm text-muted"><ImageIcon size={16} aria-hidden className="mt-0.5 shrink-0 text-preview" /><span>{ask.what}</span></p>
+         <BackgroundPicker value={media} onChange={setMedia} />
++        {ask.extra && (
++          <label className="flex items-start gap-2 rounded-lg border border-line bg-base/40 p-2.5 text-sm text-ink">
++            <input type="checkbox" data-bg-all-slides className="mt-0.5" checked={extra} onChange={(e) => setExtra(e.target.checked)} />
++            <span>{ask.extra.label}{ask.extra.note && <span className="mt-0.5 block text-xs text-muted">{ask.extra.note}</span>}</span>
++          </label>
++        )}
+         <div className="flex flex-wrap justify-end gap-2">
+           <button className="mr-auto rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink hover:border-muted" onClick={() => done(null)} title="Take the background away again">Remove background</button>
+           <button className="rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink hover:border-muted" onClick={() => done(undefined)}>Cancel</button>
+@@ -47,24 +62,50 @@ const inputOf = (s: SongFull): SongInput => {
+   return rest as unknown as SongInput
+ }
+ 
+-/** Gives several songs in the library the same background (every slide without its own picture shows it). */
++/**
++ * Gives several songs in the library the same background (Songs › the selected bar › Background…).
++ * Round 166: a slide with its own background covers the song's, so on a song whose slides all have one (the song editor's
++ * "All slides…", or an import) Apply changed nothing that could be seen, and the button looked dead. The dialog now says how many
++ * slides have their own background and offers to put this one on them too (ticked when every slide has one); it starts on the
++ * song's current background; and the open song's waiting edits are saved first, so they cannot overwrite the new background.
++ */
+ export async function setSongsBackground(ids: number[]): Promise<void> {
+-  const m = await askBackground({ title: `Background for ${ids.length} song${ids.length === 1 ? '' : 's'}`, what: 'Every slide of these songs shows this background, wherever the songs are used. A slide that has its own picture keeps it.' })
+-  if (m === undefined) return
+   const s = useOperator.getState()
+-  let done = 0
+-  for (const id of ids) {
++  await s.saveSongNow()
++  const songs: SongFull[] = []
++  for (const id of ids) { try { const f = await window.api.songs.get(id); if (f) songs.push(f) } catch { /* left out; reported below if it cannot be saved */ } }
++  if (songs.length === 0) { s.setNotice('Those songs could not be read. Try again, or open the song and use Background in its editor.'); return }
++  const { own, total } = ownBackgroundSlides(songs)
++  const many = songs.length > 1
++  const extra = own > 0 ? {
++    label: own === total ? `Also on ${own === 1 ? 'its slide' : `all ${own} slides`} (${many ? 'every slide has' : own === 1 ? 'it has' : 'they all have'} a background of ${own === 1 ? 'its' : 'their'} own)` : `Also on the ${own} of ${total} slides that have a background of their own`,
++    note: own === total ? 'Without this the change would not show: a slide’s own background covers the song’s.' : 'Leave it off to keep those slides’ own pictures.',
++    on: own === total
++  } : undefined
++  const r = await askBackgroundWith({
++    title: `Background for ${songs.length} song${many ? 's' : ''}${many ? '' : `: ${songs[0].title}`}`,
++    what: 'Every slide of these songs shows this background, wherever the songs are used.' + (own > 0 ? '' : ' A slide that gets its own picture later keeps it.'),
++    initial: many ? null : songs[0].backgroundMedia,
++    extra
++  })
++  if (r === undefined) return
++  const { media: m, extra: all } = r
++  let done = 0, cleared = 0
++  for (const full of songs) {
+     try {
+-      const full = await window.api.songs.get(id)
+-      if (!full) continue
+-      await window.api.songs.save(id, { ...inputOf(full), backgroundMedia: m })
++      const input = inputOf(full)
++      if (all) input.sections = input.sections.map((sec) => ({ ...sec, slides: sec.slides.map((sl) => { if (sl.media === undefined || sl.media === null) return sl; cleared++; return { ...sl, media: null } }) }))
++      await window.api.songs.save(full.id, { ...input, backgroundMedia: m })
+       done++
+-    } catch (e) { s.setNotice(`Could not change “${id}”: ${(e as Error).message}`) }
++    } catch (e) { s.setNotice(`Could not change “${full.title}”: ${(e as Error).message}`) }
+   }
+   await s.loadSongs()
+   const open = useOperator.getState().song
+   if (open && ids.includes(open.id)) await useOperator.getState().openSong(open.id)
+-  if (done) s.showInfo(m ? `Background set on ${done} song${done === 1 ? '' : 's'}` : `Background removed from ${done} song${done === 1 ? '' : 's'}`)
++  if (!done) return
++  const songsTxt = `${done} song${done === 1 ? '' : 's'}`
++  const kept = all ? 0 : own
++  s.showInfo((m ? `Background set on ${songsTxt}` : `Background removed from ${songsTxt}`) + (cleared ? `, also on ${cleared} slide${cleared === 1 ? '' : 's'}` : '') + (kept ? `; ${kept} slide${kept === 1 ? '' : 's'} keep${kept === 1 ? 's' : ''} ${kept === 1 ? 'its' : 'their'} own` : ''))
+ }
+ 
+ /** Gives several service items the same background, for this service only. */
+diff --git a/src/renderer/src/operator/store.ts b/src/renderer/src/operator/store.ts
+index 42719a6..cfdeaa9 100644
+--- a/src/renderer/src/operator/store.ts
++++ b/src/renderer/src/operator/store.ts
+@@ -136,6 +136,8 @@ interface OperatorState {
+   setSongQuery: (q: string) => void
+   setTrash: (t: boolean) => void
+   openSong: (id: number) => Promise<void>
++  /** Round 166: saves the open song's waiting edits now (before something else saves the same song). */
++  saveSongNow: () => Promise<void>
+   createSong: (v: { title: string; author: string; lyrics: string; maxLines: number }) => Promise<void>
+   duplicateSong: () => Promise<void>
+   deleteSong: () => Promise<void>
+@@ -669,6 +671,7 @@ export const useOperator = create<OperatorState>((set, get) => {
+       queryTimer = setTimeout(() => void get().loadSongs(), 120)
+     },
+     setTrash: (trash) => { set({ trash }); void get().loadSongs() },
++    saveSongNow: () => flushSong(),
+     openSong: async (id) => {
+       await flushSong()
+       try {
+diff --git a/src/shared/appInfo.ts b/src/shared/appInfo.ts
+index 8bae02c..7f4f02f 100644
+--- a/src/shared/appInfo.ts
++++ b/src/shared/appInfo.ts
+@@ -21,6 +21,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
+ 
+ /** The newest changes first; each line says what it means for the operator. */
+ export const WHATS_NEW: { title: string; items: string[] }[] = [
++  {
++    title: 'Round 166: the recording gets its microphone back, smoother countdowns on the stream, and four fixes',
++    items: [
++      'A recording with its own size now uses the microphone again by itself when it is plugged back in, as the stream does.',
++      'Motion loop videos are used from the moment LeurCast opens (before, only after a minute and a half), also behind countdowns on the stream.',
++      'Settings fits the window without a scroll bar on its page list, and the tour card is never cut off at the top of the window.',
++      'The Help & Shortcuts button shows the angel picture, in a dark and a light version that follow the window style.',
++      'Songs › Background… now changes what you see, also on songs whose slides have their own backgrounds.'
++    ]
++  },
+   {
+     title: 'Round 165: smoother, lighter motion loops on the stream, and change the microphone during any recording',
+     items: [
+diff --git a/src/shared/songBackground.ts b/src/shared/songBackground.ts
+new file mode 100644
+index 0000000..579efa4
+--- /dev/null
++++ b/src/shared/songBackground.ts
+@@ -0,0 +1,8 @@
++import type { SongFull } from './types'
++
++/** Round 166: how many slides of these songs show their own background (a picture of their own, or "no background"), which covers the song's. */
++export const ownBackgroundSlides = (songs: Pick<SongFull, 'sections'>[]): { own: number; total: number } => {
++  let own = 0, total = 0
++  for (const s of songs) for (const sec of s.sections) for (const sl of sec.slides) { total++; if (sl.media !== undefined && sl.media !== null) own++ }
++  return { own, total }
++}
+diff --git a/src/shared/tourPlace.ts b/src/shared/tourPlace.ts
+new file mode 100644
+index 0000000..c9e7234
+--- /dev/null
++++ b/src/shared/tourPlace.ts
+@@ -0,0 +1,20 @@
++/** The highlighted area of a tour step, in window pixels. */
++export interface TourBox { top: number; left: number; width: number; height: number }
++
++/**
++ * Round 166: where the card goes, kept wholly inside the window. Below the highlighted area when it fits, else above it, else
++ * beside it (right, then left), else over it near its top. Before, a tall area (the preview column) put the card "above" it with
++ * nowhere to go, so it ran off the top of the window and only its last line and buttons showed.
++ */
++export function tourCardPlace(box: TourBox | null, cw: number, ch: number, vw: number, vh: number, gap = 14, m = 12): { left: number; top: number } {
++  const clampX = (x: number): number => Math.min(Math.max(m, x), Math.max(m, vw - cw - m))
++  const clampY = (y: number): number => Math.min(Math.max(m, y), Math.max(m, vh - ch - m))
++  if (!box) return { left: clampX((vw - cw) / 2), top: clampY((vh - ch) / 2) }
++  const midX = clampX(box.left + box.width / 2 - cw / 2)
++  if (box.top + box.height + gap + ch + m <= vh) return { left: midX, top: box.top + box.height + gap }
++  if (box.top - gap - ch >= m) return { left: midX, top: box.top - gap - ch }
++  const midY = clampY(box.top + box.height / 2 - ch / 2)
++  if (box.left + box.width + gap + cw + m <= vw) return { left: box.left + box.width + gap, top: midY }
++  if (box.left - gap - cw >= m) return { left: box.left - gap - cw, top: midY }
++  return { left: midX, top: clampY(box.top + gap) }
++}
+diff --git a/tests/round166.test.ts b/tests/round166.test.ts
+new file mode 100644
+index 0000000..090122a
+--- /dev/null
++++ b/tests/round166.test.ts
+@@ -0,0 +1,219 @@
++import { describe, expect, it } from 'vitest'
++import { EventEmitter } from 'node:events'
++import { readFileSync } from 'node:fs'
++import { RecordController, type RecordDeps } from '../src/main/recordController'
++import type { ChildLike } from '../src/main/streamController'
++import { DEFAULT_RECORD, partFileName, type RecordStatus } from '../src/shared/record'
++
++/** Round 166 C1: a microphone that stopped during a recording with its own size comes back by itself when it is plugged in again. */
++
++class FakeChild extends EventEmitter {
++  ended = false; killed: string[] = []; stdinEvents = new EventEmitter(); stderr = new EventEmitter(); writes = 0
++  stdin = { write: () => { this.writes++; return true }, end: () => { this.ended = true }, once: (e: string, cb: () => void) => this.stdinEvents.once(e, cb), on: (e: string, cb: () => void) => this.stdinEvents.on(e, cb) }
++  kill(sig?: NodeJS.Signals) { this.killed.push(sig ?? 'SIGTERM'); return true }
++  say(t: string) { this.stderr.emit('data', Buffer.from(t)) }
++  die(code = 0) { this.emit('exit', code) }
++}
++const PROGRESS = 'frame=  60 fps= 30 q=23.0 size=   2048KiB time=00:00:02.00 bitrate=5000.0kbits/s speed=1x\r'
++const flush = () => new Promise((r) => setTimeout(r, 0))
++
++function make(over: Partial<RecordDeps> = {}, device = { now: 'Mixer', backup: '' }) {
++  const children: FakeChild[] = []; const spawned: string[][] = []; const statuses: RecordStatus[] = []; const logs: string[] = []
++  const timers: { fn: () => void; ms: number; live: boolean }[] = []
++  const fs = { written: new Map<string, string>(), removed: [] as string[], renamed: [] as string[][], sizes: new Map<string, number>() }
++  let frame: ((f: Uint8Array) => void) | null = null
++  const d: RecordDeps = {
++    settings: () => ({ ...DEFAULT_RECORD, source: 'own' }), audioDevice: () => device.now, ffmpegPath: () => '', platform: 'win32', findFfmpeg: () => 'ffmpeg',
++    folder: () => 'D:\\Rec', ensureFolder: () => {}, freeBytes: () => 50 * 1024 ** 3, exists: () => false, joinPath: (f, n) => `${f}\\${n}`,
++    spawn: (_c, a) => { const c = new FakeChild(); children.push(c); spawned.push(a); return c as unknown as ChildLike },
++    startCapture: (_w, _h, _f, on) => { frame = on; return { stop: () => { frame = null } } },
++    emit: (s) => statuses.push(s), now: () => new Date(2026, 11, 25, 9, 5).getTime(),
++    schedule: (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t }, cancel: (t) => { (t as { live: boolean }).live = false },
++    // a pacer that passes every frame straight on, so the test sees which ffmpeg gets the pictures
++    pacer: (_fps, write) => ({ push: (f: Uint8Array) => { write(f) }, start() {}, stop() {}, running: true, sent: 0, skipped: 0 }) as never,
++    log: (_l, m) => logs.push(m),
++    backupAudioDevice: () => device.backup,
++    files: { write: (p, t) => { fs.written.set(p, t) }, remove: (p) => { fs.removed.push(p) }, rename: (a, b) => { fs.renamed.push([a, b]) }, size: (p) => fs.sizes.get(p) ?? 1000 },
++    ...over
++  }
++  const fire = (ms?: number) => timers.filter((t) => t.live && (ms === undefined || t.ms === ms)).forEach((t) => { t.live = false; t.fn() })
++  const picture = () => frame?.(new Uint8Array(4))
++  return { c: new RecordController(d), children, spawned, statuses, timers, fire, fs, logs, picture, device }
++}
++const FILE = 'D:\\Rec\\LeurCast-2026-12-25-0905.mkv'
++const devOf = (args: string[]) => args[args.indexOf('dshow') + 2] ?? ''
++
++
++const LOST = '[dshow] Error opening input: I/O error\n'
++function lostRig(listed: string[][], backup = 'Laptop mic') {
++  const calls: { device: string; using: string; back: boolean }[] = []
++  let n = 0
++  const h = make({ listDevices: async () => listed[Math.min(n++, listed.length - 1)], deviceLost: (device, using, back) => calls.push({ device, using, back }) }, { now: 'Mixer', backup })
++  h.c.start(); h.children[0].say(PROGRESS)
++  h.children[0].say(LOST); h.children[0].die(1)
++  return { ...h, calls }
++}
++
++describe('round 166 C1: the recording uses its microphone again when it is plugged back in', () => {
++  it('tells the operator, looks every 5 s, and tries the microphone in a new part when it is listed again', async () => {
++    const h = lostRig([['Laptop mic'], ['Laptop mic', 'Mixer']])
++    expect(devOf(h.spawned[1])).toBe('audio=Laptop mic')
++    expect(h.calls).toEqual([{ device: 'Mixer', using: 'Laptop mic', back: false }])
++    h.children[1].say(PROGRESS)
++    h.fire(5000); await flush()
++    expect(h.children).toHaveLength(2) // not listed yet
++    h.fire(5000); await flush()
++    expect(h.children).toHaveLength(3)
++    expect(devOf(h.spawned[2])).toBe('audio=Mixer')
++    expect(h.spawned[2].at(-1)).toBe(partFileName(FILE, 3))
++    expect(h.children[1].ended).toBe(true) // the backup part finishes its file
++    h.children[2].say(PROGRESS)
++    expect(h.calls.at(-1)).toEqual({ device: 'Mixer', using: 'Mixer', back: true })
++    expect(h.logs.some((l) => /"Mixer" is back; the recording uses it again/.test(l))).toBe(true)
++    expect(h.timers.filter((t) => t.live && t.ms === 5000)).toHaveLength(0) // no more watching
++    expect(h.c.get().state).toBe('recording')
++  })
++  it('a microphone listed again that still does not open is dropped; the backup goes on and it is tried 15 s later', async () => {
++    const h = lostRig([['Laptop mic', 'Mixer']])
++    h.children[1].say(PROGRESS)
++    h.fire(5000); await flush()
++    h.children[2].say('Could not run graph\n'); h.children[2].die(1)
++    expect(h.c.get().state).toBe('recording')
++    expect(h.fs.removed).toContain(partFileName(FILE, 3))
++    expect(devOf(h.spawned[3])).toBe('audio=Laptop mic')
++    expect(h.calls).toHaveLength(1) // no second "stopped" notice for a try
++    expect(h.timers.some((t) => t.live && t.ms === 15000)).toBe(true)
++  })
++  it('choosing another microphone ends the waiting', async () => {
++    const h = lostRig([['Laptop mic', 'Mixer']])
++    h.children[1].say(PROGRESS)
++    h.c.deviceChanged('Choir'); h.fire(400)
++    expect(devOf(h.spawned[2])).toBe('audio=Choir')
++    h.fire(5000); await flush()
++    expect(h.children).toHaveLength(3)
++  })
++  it('stopping ends the waiting', async () => {
++    const h = lostRig([['Laptop mic', 'Mixer']])
++    h.children[1].say(PROGRESS)
++    h.c.stop()
++    h.fire(5000); await flush()
++    expect(h.children).toHaveLength(2)
++  })
++  it('a choice that never opened is not watched (it was a wrong choice, not an unplugged microphone)', async () => {
++    const calls: unknown[] = []
++    const h = make({ listDevices: async () => ['Busy'], deviceLost: (...a) => calls.push(a) })
++    h.c.start(); h.children[0].say(PROGRESS)
++    h.c.deviceChanged('Busy'); h.fire(400)
++    h.children[1].say('Could not find audio only device with name [Busy]\n'); h.children[1].die(1)
++    expect(h.c.get().state).toBe('recording')
++    expect(h.timers.some((t) => t.live && t.ms === 5000)).toBe(false)
++    expect(calls).toEqual([])
++  })
++  it('without a device list (no ffmpeg listing) the recording goes on with the backup and waits for a choice, as in Round 165', async () => {
++    const h = make({}, { now: 'Mixer', backup: 'Laptop mic' }); h.c.start(); h.children[0].say(PROGRESS)
++    h.children[0].say(LOST); h.children[0].die(1)
++    expect(devOf(h.spawned[1])).toBe('audio=Laptop mic')
++    expect(h.timers.some((t) => t.live && t.ms === 5000)).toBe(false)
++  })
++})
++
++describe('round 166 C2: the videos already made are used from the moment LeurCast opens', () => {
++  it('scan() lists the made videos at once without making anything; making still waits for start()', async () => {
++    const { mkdtempSync, writeFileSync, readdirSync } = await import('node:fs')
++    const { tmpdir } = await import('node:os')
++    const { join } = await import('node:path')
++    const { LoopVideos, loopHash } = await import('../src/main/loopVideos')
++    const { loopVideoFile } = await import('../src/shared/loopVideo')
++    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle r="1"><animate attributeName="r" values="1;2;1" dur="2s" repeatCount="indefinite"/></circle></svg>'
++    const dir = mkdtempSync(join(tmpdir(), 'lv166-'))
++    const file = loopVideoFile('svg-test', loopHash(svg))
++    writeFileSync(join(dir, file), Buffer.alloc(100, 1))
++    let drew = 0
++    const lv = new LoopVideos({ dir, ffmpeg: () => 'ffmpeg', busy: () => false, loops: async () => [{ id: 'svg-test', svg }], draw: async () => { drew++; return true } })
++    expect(lv.list()).toEqual({})
++    await lv.scan()
++    expect(lv.list()['svg-test']?.file).toBe(file)
++    expect(drew).toBe(0)
++    expect(readdirSync(dir)).toContain(file)
++  })
++  it('the main process scans at launch, before the maker starts', () => {
++    const main = readFileSync('src/main/index.ts', 'utf8')
++    const scan = main.indexOf('void loopVideos.scan()'), start = main.indexOf('void loopVideos.start()')
++    expect(scan).toBeGreaterThan(0)
++    expect(scan).toBeLessThan(start)
++  })
++})
++
++describe('round 166 UI: the tour card stays inside the window', () => {
++  const W = 380, H = 210, vw = 1366, vh = 768
++  const inside = (p: { left: number; top: number }) => p.left >= 0 && p.top >= 0 && p.left + W <= vw && p.top + H <= vh
++  it('a tall area under the top bar (the old clipped case) no longer puts the card above the window', async () => {
++    const { tourCardPlace } = await import('../src/shared/tourPlace')
++    // the preview column: from just under the top bar to the bottom bar; no room above or below
++    const box = { top: 96, left: 300, width: 760, height: 640 }
++    const p = tourCardPlace(box, W, H, vw, vh)
++    expect(inside(p)).toBe(true)
++    // the old rule: bottom = vh - box.top + 14 → the card's top was at 96 - 14 - 210 = -128 (cut off)
++    expect(box.top - 14 - H).toBeLessThan(0)
++  })
++  it('below when there is room, above when not, beside when neither, centred with nothing to point at', async () => {
++    const { tourCardPlace } = await import('../src/shared/tourPlace')
++    expect(tourCardPlace({ top: 10, left: 600, width: 40, height: 30 }, W, H, vw, vh).top).toBe(10 + 30 + 14)
++    expect(tourCardPlace({ top: 700, left: 600, width: 300, height: 50 }, W, H, vw, vh).top).toBe(700 - 14 - H)
++    const side = tourCardPlace({ top: 50, left: 10, width: 300, height: 700 }, W, H, vw, vh)
++    expect(side.left).toBe(10 + 300 + 14)
++    expect(inside(side)).toBe(true)
++    const mid = tourCardPlace(null, W, H, vw, vh)
++    expect(mid).toEqual({ left: (vw - W) / 2, top: (vh - H) / 2 })
++    // a window too small for anything: still kept on screen from the top-left margin
++    expect(tourCardPlace({ top: 0, left: 0, width: 400, height: 300 }, W, H, 420, 320).top).toBeGreaterThanOrEqual(12)
++  })
++  it('the tour measures its card and uses the placement', () => {
++    const t = readFileSync('src/renderer/src/operator/Tour.tsx', 'utf8')
++    expect(t).toContain("import { tourCardPlace, type TourBox as Box } from '@shared/tourPlace'")
++    expect(t).toContain('const at = tourCardPlace(box, W, size.h, size.vw, size.vh)')
++    expect(t).toContain('ref={card} data-tour-card')
++    expect(t).not.toContain('bottom: vh - box.top + 14')
++  })
++})
++
++describe('round 166 UI: Settings page list fits, help picture, Songs background', () => {
++  it('the page list rows share the height instead of overflowing', () => {
++    const s = readFileSync('src/renderer/src/operator/SettingsDialog.tsx', 'utf8')
++    expect(s).toContain("style={{ flex: '0 1 46px', minHeight: 30 }}")
++    expect(s).toContain('h-[min(640px,calc(100vh-8rem))]')
++    expect(s).not.toContain('px-2 py-2 text-left text-sm')
++    // 12 rows of the smallest size (30 px) and the gaps fit a 1280×720 window's dialog (720 - 8rem = 592 px)
++    expect(12 * 30 + 11 * 2 + 16).toBeLessThan(592)
++  })
++  it('the help button shows the angel picture for dark and light window styles', () => {
++    const t = readFileSync('src/renderer/src/operator/TopBar.tsx', 'utf8')
++    expect(t).toContain("import angelHelpDark from '../assets/help/angel-help-dark.svg'")
++    expect(t).toContain("import angelHelpLight from '../assets/help/angel-help-light.svg'")
++    expect(t).toContain('src={dark ? angelHelpDark : angelHelpLight}')
++    expect(t).toContain('onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><HelpAngel /></button>')
++    for (const f of ['dark', 'light']) {
++      const svg = readFileSync(`src/renderer/src/assets/help/angel-help-${f}.svg`, 'utf8')
++      expect(svg).toContain('viewBox="0 24 512 464"')
++      expect(svg).toContain('@media (prefers-reduced-motion: reduce)')
++      expect(svg).not.toMatch(/<script|\son[a-z]+=|href="http/i)
++    }
++  })
++  it('counts the slides whose own background covers the song background', async () => {
++    const { ownBackgroundSlides } = await import('../src/shared/songBackground')
++    const m = { assetId: 0, kind: 'motion', motion: 'svg-worship-soft', dim: 0, fit: 'cover' }
++    const song = (media: unknown[]) => ({ sections: [{ slides: media.map((x) => ({ media: x })) }] }) as never
++    expect(ownBackgroundSlides([song([null, null])])).toEqual({ own: 0, total: 2 })
++    expect(ownBackgroundSlides([song([m, m])])).toEqual({ own: 2, total: 2 })
++    expect(ownBackgroundSlides([song([m, 'none', null]), song([undefined])])).toEqual({ own: 2, total: 4 })
++  })
++  it('Songs › Background… saves waiting edits first, starts on the current background and can cover the slides too', () => {
++    const b = readFileSync('src/renderer/src/operator/bulkBackground.tsx', 'utf8')
++    expect(b).toContain('await s.saveSongNow()')
++    expect(b).toContain('initial: many ? null : songs[0].backgroundMedia')
++    expect(b).toContain('on: own === total')
++    expect(b).toContain('cleared++; return { ...sl, media: null }')
++    expect(b).toContain('data-bg-all-slides')
++    expect(readFileSync('src/renderer/src/operator/store.ts', 'utf8')).toContain('saveSongNow: () => flushSong(),')
++  })
++})
+-- 
+2.43.0
+

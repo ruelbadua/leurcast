@@ -21,6 +21,9 @@ export class CaptureHub {
   /** Round 169: the clock the pages' muted video picture follows (pages opened without their own video sound). */
   videoClock(c: Parameters<NonNullable<CaptureHandle['videoClock']>>[0]): void { for (const f of this.feeds.values()) f.handle.videoClock?.(c) }
 
+  /** Round 175: a small picture of what the first window drew last. */
+  picture(): Promise<Buffer | null> { for (const f of this.feeds.values()) return f.handle.picture?.() ?? Promise.resolve(null); return Promise.resolve(null) }
+
   /** Returns a function that stops this subscription. */
   subscribe(width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void): () => void {
     const key = `${width}x${height}@${fps}`

@@ -70,6 +70,14 @@ let lastProcs: Map<number, { cum: number; at: number }> | null = null
  */
 export function processBreakdown(jobs: string[] = []): ProcBreakdown {
   const at = Date.now()
+  const { readings, pageRole } = readProcesses()
+  const out = breakdown(lastProcs, readings, pageRole, cpus().length || 1, at, jobs)
+  lastProcs = new Map(readings.map((r) => [r.pid, { cum: r.cumulativeCpuSec, at }]))
+  return out
+}
+
+/** Round 175: the processes as they are now, also for the readings in the log (which count from their own last reading). */
+export function readProcesses(): { readings: ProcReading[]; pageRole: Map<number, ProcRole> } {
   const metrics = app.getAppMetrics()
   const pageRole = new Map<number, ProcRole>()
   for (const wc of webContents.getAllWebContents()) {
@@ -84,7 +92,5 @@ export function processBreakdown(jobs: string[] = []): ProcBreakdown {
     const mem = m.memory as { workingSetSize: number; privateBytes?: number }
     return { pid: m.pid, type: m.type, serviceName: m.serviceName, cumulativeCpuSec: m.cpu.cumulativeCPUUsage ?? 0, memKB: process.platform === 'win32' && mem.privateBytes ? mem.privateBytes : mem.workingSetSize }
   })
-  const out = breakdown(lastProcs, readings, pageRole, cpus().length || 1, at, jobs)
-  lastProcs = new Map(readings.map((r) => [r.pid, { cum: r.cumulativeCpuSec, at }]))
-  return out
+  return { readings, pageRole }
 }

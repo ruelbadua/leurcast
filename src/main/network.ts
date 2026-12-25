@@ -1,3 +1,4 @@
+import { NO_LEVELS, type SourceLevels } from '@shared/streamLevels'
 import { remoteStreamContent, streamContentCommand, type StreamOwn, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
 import { srtCallerUrl, type SrtConfig } from './srtOutput'
 import type { SrtStatus } from '../shared/remote'
@@ -124,6 +125,9 @@ export interface NetworkDeps {
   listSoundDevices?(): Promise<AudioInput[]>
   /** Round 174: the microphone alone, for the desk: its level now and how long nothing has been heard (see micWatch.ts). */
   micState?(): DeskMic
+  /** Round 175: a small JPEG of what the stream shows (null: nothing runs), and how loud its other sources are. */
+  streamPicture?(): Promise<Buffer | null>
+  sourceLevels?(): SourceLevels
   encoderUsed?(): string | null
   /** The computers waiting for the operator's answer changed (the operator window shows them). */
   deskAsks?(waiting: DeskPairRequest[]): void
@@ -195,6 +199,7 @@ export class NetworkManager {
       motionDesignSvg: (id) => this.motionDesignSvg(id),
       bible: d.bible,
       snapshot: d.snapshot ? () => d.snapshot!() : undefined,
+      streamPicture: d.streamPicture ? () => d.streamPicture!() : undefined,
       liveWebUrl: () => {
         const l = d.live.get()
         if (l.black || !l.current?.elements) return null
@@ -262,7 +267,7 @@ export class NetworkManager {
       },
       device: null,
       operator: { connected: true },
-      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false), mic: this.d.micState?.() ?? { level: null, silentSec: 0 } }
+      sound: { mix: mixOf(cfg), device: cfg.audioDevice, deviceLock: deviceLockOf(s.state, r.state, this.d.record.opensDevice?.() ?? false), mic: this.d.micState?.() ?? { level: null, silentSec: 0 }, levels: this.d.sourceLevels?.() ?? NO_LEVELS }
     }
   }
   /**
@@ -325,7 +330,7 @@ export class NetworkManager {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
-      streamOwn: own,
+      streamOwn: own, replaced: this.replaced,
       slideshowRev: (id) => this.d.slideshow?.rev(id) ?? null,
       ...(cd ? { countdown: cd, countdownOnAudience: onAudience } : {}),
       streamLayout: browserStreamLayout(s.get('streamLayout'), s.get('churchName') ?? '', s.get('motionDesigns')),
@@ -398,6 +403,10 @@ export class NetworkManager {
     return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), s.get('stageLayoutId')), this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now(),
       stageMediaOf(computeView(this.d.live.get()), this.d.media.get()))
   }
+
+  private replaced: Record<number, number> = {}
+  /** Round 175: another file is behind this number now; the stream page and browser sources use it the next time they show it. */
+  mediaReplaced(id: number): void { this.replaced[id] = (this.replaced[id] ?? 0) + 1; this.pushOutput() }
 
   pushOutput(): void { this.server.pushOutput(); this.server.pushStage() }
 

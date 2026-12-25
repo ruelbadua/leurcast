@@ -45,7 +45,9 @@ export function startOffscreenCapture(url: string, width: number, height: number
   let lastAt = 0
   let pending: Electron.NativeImage | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
+  let latest: Electron.NativeImage | null = null // Round 175: only kept, for a small picture when the technician desk asks
   const deliver = (image: Electron.NativeImage, same = false) => {
+    latest = image
     if (!same) lastAt = Date.now()
     // A high-density display can paint more pixels than asked for; the encoder needs exactly width x height.
     const s = image.getSize()
@@ -96,8 +98,9 @@ export function startOffscreenCapture(url: string, width: number, height: number
   })
   void win.loadURL(url)
   return {
+    picture: () => Promise.resolve(latest && !latest.isEmpty() ? latest.resize({ width: 480, quality: 'good' }).toJPEG(65) : null),
     web: (c) => { if (c.type !== 'mute' && !win.isDestroyed()) void controlWeb([win], c).catch(() => undefined) },
-    stop: () => { if (timer) clearTimeout(timer); timer = null; pending = null; if (!win.isDestroyed()) win.destroy() },
+    stop: () => { if (timer) clearTimeout(timer); timer = null; pending = null; latest = null; if (!win.isDestroyed()) win.destroy() },
     refresh: () => { if (!win.isDestroyed()) wc.invalidate() },
     videoClock: (c) => { if (!win.isDestroyed()) void wc.executeJavaScript(clockScript(cleanClock(c))).catch(() => undefined) }
   }

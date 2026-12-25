@@ -68,7 +68,7 @@ button.backb span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space
 html[data-device=phone] #fsBtn span{display:none}
 .sndrows{display:flex;flex-direction:column;gap:6px}
 .sndrow{display:grid;grid-template-columns:minmax(0,1fr) auto 4.6em auto auto;gap:6px;align-items:center}
-.sndrow .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sndrow .db{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sndrow .meter{grid-column:1/-1;height:5px}.sndrow .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sndrow .db{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 .microw{display:grid;grid-template-columns:minmax(0,1fr) 4.6em;gap:8px;align-items:center}.microw b{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
 .micwarn{border:1px solid var(--warn);border-radius:8px;padding:8px 10px;color:var(--ink)}
 .sl.nost{opacity:.55}.nostag{font-size:11px;color:var(--warn)}
@@ -146,6 +146,7 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .list>div span{flex:1;min-width:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}.list>div button{padding:4px 10px;min-height:28px;font-size:12px}
 .empty{padding:10px;color:var(--muted);font-size:12px}
 .mon{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.strmon{max-width:480px}.strmon img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 [data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
 [data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -374,6 +375,10 @@ export function deskPage(nonce: string, churchName: string): string {
     <div class="stat"><small>Destinations</small><b id="st-dest">–</b></div>
     <div class="stat"><small>Main PC processor</small><b id="st-cpu">–</b></div>
     <div class="stat"><small>Main PC memory</small><b id="st-mem">–</b></div>
+  </div>
+  <div class="box"><div class="hd">${I.stream}<span>What the stream shows now</span></div>
+    <div class="mon strmon hidden" id="strMon"><img id="strImg" alt="The stream’s picture"></div>
+    <div class="note" id="strNote">The picture shows while a stream runs, or OBS or vMix reads the feed.</div>
   </div>
   <div><div class="note">Stream sound</div><div class="meter"><div id="st-level"></div></div></div>
   <div class="box" id="sndBox"><div class="hd">${I.sound}<span>Stream sound</span></div>
@@ -638,8 +643,19 @@ SND.forEach(function(x){
   dn.addEventListener('click',function(){var l=lvl();if(l)cmd({type:'streamMix',source:x[0],db:Math.max(-30,l.db-1)})});
   up.addEventListener('click',function(){var l=lvl();if(l)cmd({type:'streamMix',source:x[0],db:Math.min(12,l.db+1)})});
   mu.addEventListener('click',function(){var l=lvl();if(l)cmd({type:'streamMix',source:x[0],muted:!l.muted})});
-  sndUi[x[0]]={dn:dn,up:up,v:v,mu:mu};
+  var mt=null;if(x[0]!=='mic'){var mb=mk('div','meter',undefined,r);mt=mk('div','',undefined,mb)} // Round 175 (the microphone has its own below)
+  sndUi[x[0]]={dn:dn,up:up,v:v,mu:mu,mt:mt,mb:mb};
 });
+// Round 175: the stream's own picture, every 2 seconds, only while this section is open and in view.
+var strBusy=false,strAt=0;
+function strTick(){
+  if(tab!=='stream'||document.hidden||!token||!st||strBusy)return;
+  strBusy=true;strAt=Date.now();var im=new Image();
+  im.onload=function(){strBusy=false;$('strImg').src=im.src;$('strMon').classList.remove('hidden');$('strNote').textContent='A small picture, about every 2 seconds.'};
+  im.onerror=function(){strBusy=false;$('strMon').classList.add('hidden');$('strNote').textContent='The picture shows while a stream runs, or OBS or vMix reads the feed.'};
+  im.src='/api/desk/stream.jpg?t='+encodeURIComponent(token)+'&n='+strAt;
+}
+setInterval(function(){if(strBusy&&Date.now()-strAt>8000)strBusy=false;strTick()},2000);
 var sndList=null,sndAsked=false,sndNames={};
 function micName(id){return sndNames[id]||id}
 function sndDevices(fresh){
@@ -666,7 +682,8 @@ function renderSound(){
   SND.forEach(function(x){var u=sndUi[x[0]],l=m.mix[x[0]];if(!l)return;
     var t=(l.db>0?'+':'')+l.db+' dB';if(u.v.textContent!==t)u.v.textContent=t;
     u.dn.disabled=!ok||l.db<=-30;u.up.disabled=!ok||l.db>=12;u.mu.disabled=!ok;
-    u.mu.classList.toggle('off',l.muted);setLabel(u.mu,l.muted?'Off':'On',l.muted?'soundOff':'sound');u.mu.title=l.muted?'Put it back in the stream':'Leave it out of the stream'});
+    u.mu.classList.toggle('off',l.muted);setLabel(u.mu,l.muted?'Off':'On',l.muted?'soundOff':'sound');u.mu.title=l.muted?'Put it back in the stream':'Leave it out of the stream';
+    if(u.mt){var d=m.levels?m.levels[x[0]]:null,w=d===null||d===undefined||l.muted?0:Math.max(0,Math.min(100,(d+60)*100/60));u.mt.style.width=w+'%';u.mt.style.background=d>-3?'var(--live)':d>-12?'var(--warn)':'var(--ok)';u.mb.title=d===null||d===undefined?'The level shows while the stream runs':l.muted?'Off':d<=-80?'Silent now':'Now '+d+' dB in the stream'}});
   var on=st.stream&&['live','reconnecting','starting'].indexOf(st.stream.state)>=0;
   $('snd-hint').textContent=on?'While live, a change to the sound desk / microphone level restarts the stream’s sound for about a second (the stream stays up). The other levels change at once.':'Changes here are the same as on the main computer’s Streaming page.';
   if(sndList===null&&!sndAsked&&ok&&tab==='stream'){sndAsked=true;sndDevices(false)}

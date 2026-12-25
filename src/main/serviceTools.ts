@@ -1,6 +1,6 @@
 import { BrowserWindow, app, clipboard, dialog, ipcMain, screen, shell } from 'electron'
 import { promises as fs } from 'fs'
-import { dirname } from 'path'
+import { dirname, join } from 'path'
 import type { SqlDb } from './migrate'
 import type { LiveEngine } from './liveEngine'
 import type { SettingsStore } from './settings'
@@ -16,6 +16,8 @@ import { isDay, localDay, usageCsv } from '@shared/ccli'
 import { parseRunSheetOptions, runSheetHtml } from '@shared/runSheet'
 import { safeFileName } from '@shared/nativeFormat'
 import { ReportLimiter, rendererErrorLine, type ErrorWindow } from '@shared/rendererError'
+import { recentLog, reportFileName, reportText } from '@shared/serviceReport'
+import { MIX_SOURCES, levelText, mixOf } from '@shared/streamMix'
 import { formatDiagnostics, recentLogProblems, recoveryOffer, type DiagnosticsInfo, type RecoveryOffer } from '@shared/session'
 
 /** Remembers whether the app closed normally, so a crash or power cut can be told apart from a normal quit. */
@@ -171,6 +173,27 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
     return formatDiagnostics(info)
   }
   ipcMain.handle('diagnostics:get', (e) => { operatorOnly(e); return diagnostics() })
+  // Round 175: one file with all a church computer test needs (see shared/serviceReport.ts). Nothing is sent anywhere.
+  ipcMain.handle('diagnostics:save', async (e) => {
+    operatorOnly(e)
+    const now = new Date()
+    const r = await dialog.showSaveDialog(win(), { title: 'Save the report', defaultPath: join(app.getPath('documents'), reportFileName(now)), filters: [{ name: 'Text', extensions: ['txt'] }] })
+    if (r.canceled || !r.filePath) return null
+    let logText = ''
+    for (const f of [logFile().replace(/\.log$/, '.old.log'), logFile()]) { try { logText += `${await fs.readFile(f, 'utf8')}\n` } catch { /* none yet */ } }
+    const s = settings.get('stream'), c = settings.get('camera'), rec = settings.get('recording'), mix = mixOf(s)
+    const cam = (x: typeof c.stream): string => `${x.layout}${x.second ? ', with a second camera' : ''}`
+    const lines = [
+      `Stream: ${s.preset}, ${s.width}x${s.height} at ${s.fps}, ${s.videoKbps} + ${s.audioKbps} kbps, encoder ${s.encoder}, ${(s.extras ?? []).filter((x) => x.enabled).length} more destinations`,
+      `Microphone: ${s.audioDevice || 'none'}; backup: ${s.backupAudioDevice || 'none'}; delay ${s.micDelayMs ?? 0} ms`,
+      `Mixer: ${MIX_SOURCES.map((k) => `${k} ${levelText(mix[k])}`).join(', ')}`,
+      `Recording: ${JSON.stringify({ ...rec, folder: undefined })}`,
+      `Camera: ${c.width}x${c.height} at ${c.fps}, ${c.sources?.length ?? 0} named; stream: ${cam(c.stream)}; audience screen: ${cam(c.screen)}`
+    ]
+    await fs.writeFile(r.filePath, reportText({ diagnostics: await diagnostics(), settings: lines, log: recentLog(logText, now.getTime()), home: app.getPath('home') }), 'utf8')
+    shell.showItemInFolder(r.filePath)
+    return r.filePath
+  })
   ipcMain.handle('diagnostics:copy', async (e) => { operatorOnly(e); clipboard.writeText(await diagnostics()) })
   // Round 52: errors in LeurCast's own windows are written to the log (rate-limited, one tidy line each).
   const reports = new ReportLimiter()

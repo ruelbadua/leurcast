@@ -71,6 +71,8 @@ export interface WebServerDeps {
   usersAllowed?(): boolean
   bible?: PhoneBible
   snapshot?(): Promise<Buffer | null>
+  /** Round 175: a small picture of what the stream shows now, for the technician desk. */
+  streamPicture?(): Promise<Buffer | null>
   /** Round 160: the address of the web page on the live slide (null when none, or the screen is black). */
   liveWebUrl?(): string | null
   /** Round 86: Control the audience screen from a phone: a control for the live web page, and a picture of that page. */
@@ -406,6 +408,16 @@ export class WebServer {
     return shot.p
   }
 
+  // Round 175: one picture for all desks, at most every 1.5 s, and only while a desk asks.
+  private strPic: { at: number; p: Promise<Buffer | null> } | null = null
+  private streamPicture(): Promise<Buffer | null> {
+    const now = Date.now()
+    if (this.strPic && now - this.strPic.at < 1500) return this.strPic.p
+    const p = this.deps.streamPicture ? this.deps.streamPicture().catch(() => null) : Promise.resolve(null)
+    this.strPic = { at: now, p }
+    return p
+  }
+
   private outputJson(): string {
     const o = this.deps.output()
     return JSON.stringify({ ...o, anim: o.transition.cut ? {} : transitionAnimations(o.transition.type, o.transition.ms) })
@@ -681,6 +693,15 @@ export class WebServer {
       const lib = this.deps.desk.library()
       // Only the lists this person may use.
       return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [] })
+    }
+    if (path === '/api/desk/stream.jpg' && method === 'GET') {
+      // Round 175: an <img> sends no header, so the token may come in the address (as for /api/live.jpg).
+      if (!deskOn(net)) return this.fail(res, 404, 'Not found.')
+      if (!this.access(req) && !this.accessFor((url.searchParams.get('t') ?? '').slice(0, 200))) return this.fail(res, 401, 'Sign in again.')
+      const jpg = await this.streamPicture()
+      if (!jpg) { res.writeHead(404, this.baseHeaders()); return void res.end() }
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length }))
+      return void res.end(jpg)
     }
     if (path === '/api/desk/sound' && method === 'GET') {
       // Round 159: the stream's sound devices on the main computer (names only), for a desk that may change the stream.
@@ -1069,11 +1090,14 @@ export class WebServer {
       // Streaming whole videos to phones over Wi-Fi came out of the process that also feeds the audience screen its video, and
       // made the room's video stutter while a phone was connected. OBS, vMix and the stream page (key=) still get the video.
       if (file && !keyed && !thumb && file.mime.startsWith('video/')) file = await this.deps.media(Number(mm[1]), true)
-      if (!file) return this.fail(res, 404, 'Not found.')
-      let size: number
-      try { size = statSync(file.path).size } catch { return this.fail(res, 404, 'Not found.') }
-      const range = parseRange(req.headers.range, size)
-      const common = { 'Content-Type': file.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' }
+      if (!file || (!keyed && file.mime.startsWith('audio/'))) return this.fail(res, 404, 'Not found.') // music is only for the stream page
+      let size: number, etag: string
+      try { const st = statSync(file.path); size = st.size; etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"` } catch { return this.fail(res, 404, 'Not found.') }
+      // Round 175: the stream page and browser sources ask each time whether the file is still the same (a file can be replaced under its
+      // number during a stream), and get its content only when it is not. Phones keep a picture for an hour, as before.
+      if (keyed && req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, no-cache' }); return void res.end() }
+      const range = parseRange(keyed && req.headers['if-range'] !== undefined && req.headers['if-range'] !== etag ? undefined : req.headers.range, size)
+      const common = { 'Content-Type': file.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': keyed ? 'private, no-cache' : 'private, max-age=3600', ...(keyed ? { ETag: etag } : {}), 'X-Content-Type-Options': 'nosniff' }
       if (range === null) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return void res.end() }
       if (range === 'none') {
         res.writeHead(200, { ...common, 'Content-Length': size })

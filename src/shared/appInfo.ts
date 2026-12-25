@@ -22,6 +22,17 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 175: one report file, and the stream’s picture and sound on the technician desk',
+    items: [
+      'While a stream, the feed for OBS and vMix, or a recording runs, the log notes LeurCast’s memory and processor use after a minute and then every 5 minutes.',
+      'Settings › Application › Diagnostics › Report for support has Save with the log: the report, the stream’s settings and the log of the last 24 hours in one file, without stream keys.',
+      'The technician desk shows a small picture of what the stream shows.',
+      'The technician desk has sound meters for video sound, background music and the camera microphone.',
+      'A picture or video file you replace during a stream is used the next time it is shown. The stream does not have to be restarted.',
+      'Fixed: background music that was switched on in the stream mixer was not heard on the stream.'
+    ]
+  },
+  {
     title: 'Round 174: the microphone on the technician desk, more for scenes, and safer media',
     items: [
       'The technician desk shows the level of the microphone, says for how long it has been silent, and can change to another microphone during the stream.',

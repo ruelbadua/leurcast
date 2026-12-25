@@ -3,6 +3,7 @@ import { connect, createServer, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { FrameClock } from '@shared/stream'
 import { MessageReader, message, u16, u32, type CaptureOptions } from '@shared/captureLink'
+import { ownUsage } from './usageLog'
 import { startOffscreenCapture } from './streamCapture'
 import { EMBED_URLS, YOUTUBE_PAGE_URLS, relaxFraming, withEmbedReferer, youtubePlayerFor } from './frameHeaders'
 import { parseWebControl } from '@shared/webControl'
@@ -145,6 +146,9 @@ export function runCaptureHelper(o: CaptureOptions): void {
       // Round 96: when the stream's sound timeline began (Date.now), so each frame shows the picture of its own moment on it.
       else if (type === 'T' && body.length === 8) { toldOrigin = body.readDoubleLE(0); align(toldOrigin) }
       else if (type === 'r') capture?.refresh?.()
+      // Round 175: a small picture for the technician desk, and what this process uses, for LeurCast's log.
+      else if (type === 'p') void (capture?.picture?.() ?? Promise.resolve(null)).catch(() => null).then((j) => send('J', j ?? undefined))
+      else if (type === 'm') send('M', Buffer.from(JSON.stringify(ownUsage()), 'utf8'))
       // Round 168: a recording stops: no more pictures, and those waiting still reach ffmpeg before the connection closes.
       else if (type === 'E') { pacer.stop(); capture?.stop(); if (stats) clearInterval(stats); stats = null; sock?.end() }
       // Round 132: the clock the stream page's video picture follows (the video's sound is made by it in LeurCast).

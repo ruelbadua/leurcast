@@ -82,6 +82,8 @@ export interface ClockedSoundDeps {
   /** The file of a video in the library, or null. */
   videoFile(id: number): string | null
   gain?(): number
+  /** Round 175: as StreamDeps.videoPeak. */
+  peak?(peak: number): void
   /** Tells the recording's own output page which moment of the video its picture shows. */
   tell(c: VideoClock | null): void
   now?: () => number
@@ -169,6 +171,11 @@ export class ClockedVideoSound {
     const out = new Float32Array(n * 2)
     for (let i = 0; i < out.length; i++) out[i] = pcm.readFloatLE(i * 4)
     tr.reader.read(out, n, posAt, this.d.gain?.() ?? 1)
+    if (this.d.peak) {
+      let peak = 0
+      for (let i = 0; i < out.length; i++) { const a = Math.abs(out[i] - pcm.readFloatLE(i * 4)); if (a > peak) peak = a }
+      this.d.peak(peak)
+    }
     const res = Buffer.alloc(n * 8)
     for (let i = 0; i < out.length; i++) res.writeFloatLE(Math.max(-1, Math.min(1, out[i])), i * 4)
     if (tr.failed && this.failLogged !== tr.file) { this.failLogged = tr.file; this.d.log?.(`Recording: the video's sound could not be read from its file (${tr.failed})`) }

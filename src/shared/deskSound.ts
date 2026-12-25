@@ -1,3 +1,4 @@
+import type { SourceLevels } from './streamLevels'
 import { MIX_MAX_DB, MIX_MIN_DB, MIX_SOURCES, clampDb, type FullMix, type MixSource } from './streamMix'
 
 /**
@@ -24,6 +25,8 @@ export interface DeskSound {
   /** Why the device cannot be changed now (null: it can). */
   deviceLock: string | null
   mic?: DeskMic
+  /** Round 175: how loud the other sources go into the stream (dBFS after their level above); null while nothing runs. */
+  levels?: SourceLevels
 }
 
 export const DEVICE_NAME_MAX = 200

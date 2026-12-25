@@ -8,6 +8,7 @@
  * 'F' pictures drawn so far (4 bytes), 'A' sound (32-bit float stereo samples).
  * From LeurCast: 'U' the page to draw (its address), 'r' draw again now, 'E' the last picture was
  * sent (a recording stops; Round 168).
+ * Round 175: 'p' asks for a small picture (answered with 'J', a JPEG, or nothing in it) and 'm' for what the helper uses ('M', JSON).
  */
 export const CAPTURE_FLAG = '--leurcast-capture'
 

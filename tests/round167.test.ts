@@ -135,8 +135,9 @@ describe('C4: which loop the stream window plays or draws', () => {
     expect(src('src/main/captureProcess.ts')).toMatch(/startsWith\('LCLOOP '\)\) log\?\.\(body\.toString\('utf8'\)\)/)
     expect(src('src/main/streamCapture.ts')).toContain("text.startsWith('LCLOOP ') ? 1200 : 400")
     const i = src('src/main/index.ts')
-    expect(i).toContain("!t.startsWith('LCSYNC ') && !streamLoops.take(t)")
-    expect(i).toContain('if (streamLoops.take(m)) return;')
+    expect(i).toContain('streamLoops.take(t) || sourceLevels.take(t)') // Round 175: pageNote takes both kinds of report
+    expect(i).toContain("!t.startsWith('LCSYNC ') && !pageNote(t)")
+    expect(i).toContain('if (pageNote(m)) return;')
     expect(src('src/main/ipc.ts')).toContain("ipcMain.handle('perf:streamLoops'")
     expect(src('src/renderer/src/operator/SystemInfoViews.tsx')).toContain('<StreamLoopLine />')
   })

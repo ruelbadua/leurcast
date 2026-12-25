@@ -548,7 +548,9 @@ function fgWant(m){if(!m)return 0;var age=m.at?Date.now()-m.at:0;return m.positi
 var slidesEl=document.getElementById('slides'), camEl=document.getElementById('cam'), camVid=null, camStream=null, camKey='', camState='off', camTimer=null, lastO=null, areaSig='', camCanvas=null, camKeyStop=null, camChroma=null;
 var stage=document.getElementById('stage'), blackEl=document.getElementById('black'), msgs=document.getElementById('msgs'), propsEl=document.getElementById('props'), cap=document.getElementById('cap'), capLine=cap.querySelector('.line');
 var prevTextAnim=null, creditScale=100, altStyle=null, layoutA=null, lastSig='', layer=null, H=function(){return slidesEl.clientHeight||window.innerHeight}, W=function(){return slidesEl.clientWidth||window.innerWidth}, SH=function(){return window.innerHeight};
-function mediaUrl(id){return '/media/'+id+'?'+cred}
+// Round 175: a file replaced while this page is open gets another address: the browser keeps a video by its address for minutes.
+var mrev={};function mediaUrl(id){return '/media/'+id+'?'+cred+(mrev[id]?'&r='+mrev[id]:'')}
+function noteReplaced(r){if(!r)return;if(fgNextId!==null&&(r[fgNextId]||0)!==(mrev[fgNextId]||0))fgPreload(null);mrev=r}
 function thumbUrl(id){return '/media/'+id+'?'+cred+'&thumb=1'}
 // Round 97: in LeurCast's own stream window (it has the leurcastCapture bridge) a web page on the slide is shown for real, in a
 // sandboxed frame; LeurCast lets the sites that forbid framing into it there. Round 98: that copy followed LeurCast's controls but
@@ -697,6 +699,7 @@ function soundOn(){
       // Round 55: the stream mixer. Video sound and background music each pass their own level on the way in.
       vgain=actx.createGain();mgain=actx.createGain();vgain.gain.value=soundLv.video;mgain.gain.value=soundLv.music;vgain.connect(amix);mgain.connect(amix);
       cgain=actx.createGain();cgain.gain.value=soundLv.camera;cgain.connect(amix); // Round 56: the camera's own microphone
+      levels([vgain,mgain,cgain]);
       // Round 123: the sound is taken on the audio thread itself (an AudioWorklet), 1024 samples (21 ms) at a time, and handed over
       // without waiting for this page's busy main thread. The ScriptProcessor used before ran its code on the main thread (which also
       // draws every frame of the stream); whenever that thread was still busy, Chromium left a 128-sample piece of the sound out and
@@ -728,6 +731,18 @@ function soundOn(){
   }
   if(actx.state==='suspended')actx.resume();
   return true;
+}
+// Round 175: how loud each source goes into the stream, for the technician desk: read beside the sound's path, never in it.
+function levels(list){
+  var cap=window.leurcastCapture,last='',quiet='-99,-99,-99';if(!cap||!cap.status)return;
+  try{
+    var an=list.map(function(g){var a=actx.createAnalyser();a.fftSize=8192;g.connect(a);return a}),buf=new Float32Array(8192);
+    setInterval(function(){
+      var t=an.map(function(a){a.getFloatTimeDomainData(buf);var m=0,i,x;for(i=0;i<8192;i++){x=buf[i];if(x<0)x=-x;if(x>m)m=x}return m>0.00002?Math.max(-99,Math.round(20*Math.log10(m))):-99}).join(',');
+      if(t===quiet&&last===quiet)return;
+      last=t;cap.status('LCLEVEL '+t);
+    },200);
+  }catch(e){}
 }
 function tapSound(v){
   try{
@@ -1201,6 +1216,7 @@ function render(o){
   var ownNow=!!(o.streamOwn&&streamPage());
   var nextVid=ownNow&&o.streamOwn.nextVideo!==undefined?o.streamOwn.nextVideo:null;
   if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:so.media||null,design:so.design,textAnim:undefined,zoom:undefined,countdown:so.countdown||null})}
+  noteReplaced(o.replaced);
   loadFonts(o.fonts);
   creditScale=o.creditScale||100;altStyle=o.altStyle||null;layoutA=o.layout||null;
   if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;

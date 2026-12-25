@@ -488,6 +488,8 @@ const api = {
   diagnostics: {
     get: (): Promise<string> => ipcRenderer.invoke('diagnostics:get'),
     copy: (): Promise<void> => ipcRenderer.invoke('diagnostics:copy'),
+    /** Round 175: the report, the settings for the stream and the log of the last day in one file; its path, or null. */
+    save: (): Promise<string | null> => ipcRenderer.invoke('diagnostics:save'),
     openLogs: (): Promise<void> => ipcRenderer.invoke('diagnostics:openLogs'),
     /** Round 52: writes an error from this window to the log file (fire and forget). */
     report: (r: { where: string; message: string; stack?: string }): void => ipcRenderer.send('diagnostics:report', r)

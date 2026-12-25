@@ -60,6 +60,8 @@ export interface BrowserOutput {
    * as multipliers), and the music it plays. Pages in OBS or vMix have no way to hand sound over and ignore this.
    */
   streamSound?: { video: number; music: number; tracks: BrowserMusic[]; camera?: number }
+  /** Round 175: library files replaced since LeurCast started, with how many times: they get another address on the page. */
+  replaced?: Record<number, number>
   /**
    * Round 142: the stream's own content ("Send to stream"). Only LeurCast's stream page (and the stream page in OBS or vMix) draws
    * it, in place of `frame`; the audience page, the lyrics page and phones ignore it. Absent while the stream follows the audience.
@@ -80,7 +82,7 @@ export interface BrowserProp {
   show?: { id: number; sec: number; rev: string }
 }
 
-export interface BrowserOutputOptions { streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[]
+export interface BrowserOutputOptions { replaced?: Record<number, number>; streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[]
   /** Round 145: the countdown screen as pages draw it, and whether the audience screen shows it (else only a stream showing its own countdown uses it). */
   countdown?: BrowserCountdown | null; countdownOnAudience?: boolean; streamLayout?: BrowserStreamLayout | null; streamTransition?: StreamTransition
   slideshowRev?: (presentationId: number) => string | null }
@@ -149,6 +151,7 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     props: browserProps(overlay, o.props ?? [], o.timers ?? [], o.now ?? Date.now(), o.slideshowRev),
     ...(frame.motion && !live.cut ? { textAnim: blockAnim(frame.motion) } : {}),
     ...(o.streamSound ? { streamSound: o.streamSound } : {}),
+    ...(o.replaced && Object.keys(o.replaced).length > 0 ? { replaced: o.replaced } : {}),
     ...(design ? { design } : {}),
     ...(o.countdown && o.countdownOnAudience ? { countdown: o.countdown } : {}),
     ...(o.streamOwn ? { streamOwn: withDesign(o.streamOwn, o.motionDesigns, o.countdown ?? null) } : {}),

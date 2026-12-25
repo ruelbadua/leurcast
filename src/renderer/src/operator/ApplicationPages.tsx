@@ -98,7 +98,7 @@ export function ApplicationPage() {
           <div className="flex flex-wrap justify-end gap-2">
             <button className={btn} onClick={() => act(window.api.about?.openLog())}><ScrollText size={14} aria-hidden /> Open log</button>
             <button className={btn} onClick={() => act(window.api.diagnostics.openLogs())}><FolderOpen size={14} aria-hidden /> Log folder</button>
-            <button className={btn} onClick={() => setDialog('diagnostics')}><FileText size={14} aria-hidden /> System report</button>
+            <button className={btn} onClick={() => setDialog('diagnostics')}><FileText size={14} aria-hidden /> Report for support</button>
           </div>
         </Row>
       </Card>

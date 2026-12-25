@@ -23,6 +23,9 @@ export interface ChildLike {
   kill(signal?: NodeJS.Signals): boolean
 }
 /** `refresh`: draw the picture again now (after a restart, so the encoder gets a frame even on a still slide). */
+/** Round 175: what the process that draws a stream or recording uses, with its own helpers. */
+export interface HelperUsage { memMB: number; /** Processor time since it started, all cores together. */ cpuSec: number }
+
 export interface CaptureHandle {
   stop(): void
   /** Round 168: ends the picture after the pictures already waiting (a recording finishing its file). */
@@ -38,6 +41,9 @@ export interface CaptureHandle {
   web?(c: WebControlCommand): void
   /** Round 132: the clock the stream page's video picture follows (the same one the video's sound is made by), or null. */
   videoClock?(c: VideoClock | null): void
+  /** Round 175: a small JPEG of the picture drawn last (for the technician desk), or null. Made only when asked for. */
+  picture?(): Promise<Buffer | null>
+  usage?(): Promise<HelperUsage | null>
 }
 /**
  * Round 90: what the stream's own drawing process reports. `ready` gives the address the encoder reads the pictures from;
@@ -91,6 +97,8 @@ export interface StreamDeps {
   videoFile?: (id: number) => string | null
   /** Round 132: the stream mixer's level for video sound (a multiplier, 0 when muted). */
   videoGain?: () => number
+  /** Round 175: the loudest sample (0..1) of the video sound just added, for the desk's meter. */
+  videoPeak?: (peak: number) => void
   pacer?: (fps: number, write: (f: Uint8Array) => boolean) => Pacer
   /** Looks up a host name before a sender connects; rejects when it cannot be found (the internet or DNS is down for a moment). */
   /** Resolves `host` (rejects when it cannot be found). The IPv4 address, when there is one, lets classic RTMP avoid IPv6. */
@@ -288,6 +296,8 @@ export class StreamController {
   /** True while the pipeline runs: for a stream to a service, or for the program feed alone. */
   private get running(): boolean { return isActive(this.status) || this.feedOn }
   /** Round 170: the same for others: whether the program is being drawn and encoded now, for a stream, the feed for OBS, or both. */
+  /** Round 175: a small JPEG of what the stream shows now; null when nothing runs. */
+  picture(): Promise<Buffer | null> { return this.programRunning ? this.capture?.picture?.() ?? Promise.resolve(null) : Promise.resolve(null) }
   get programRunning(): boolean { return this.running && !this.stopping }
   /** Round 137: how many programs (OBS, vMix…) read the program feed now. */
   /**
@@ -841,6 +851,11 @@ export class StreamController {
     for (let i = 0; i < out.length; i++) out[i] = pcm.readFloatLE(i * 4)
     const g = this.d.videoGain ? this.d.videoGain() : 1
     tr.reader.read(out, n, posAt, g)
+    if (this.d.videoPeak) {
+      let peak = 0
+      for (let i = 0; i < out.length; i++) { const a = Math.abs(out[i] - pcm.readFloatLE(i * 4)); if (a > peak) peak = a }
+      this.d.videoPeak(peak)
+    }
     const res = Buffer.alloc(pcm.length)
     for (let i = 0; i < out.length; i++) { const v = out[i]; res.writeFloatLE(v > 1 ? 1 : v < -1 ? -1 : v, i * 4) }
     if (tr.failed && this.trackFailedLogged !== tr.file) {

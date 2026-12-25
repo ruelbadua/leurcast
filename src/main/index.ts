@@ -19,6 +19,8 @@ import { streamProgramLabel, streamOwnOf, streamSlideProblem, streamVideoMedia }
 import { getPresentation, presentationRev } from './presentationRepo'
 import { liveSlideOf } from '@shared/slideElements'
 import { countdownTimer, runtimeOf, timerValue } from '@shared/overlays'
+import { UsageLog } from './usageLog'
+import { SourceLevelStore } from '@shared/streamLevels'
 import { registerServiceTools, trackSession } from './serviceTools'
 import { ensureDirs } from './mediaFiles'
 import { MediaController } from './mediaController'
@@ -50,7 +52,7 @@ import { ObsLink } from './obs'
 import { DmxOutput } from './dmxOutput'
 import { scheduleActions } from '@shared/streamSchedule'
 import { PexelsService } from './pexels'
-import { StreamController } from './streamController'
+import { StreamController, type CaptureHandle } from './streamController'
 import { CaptureHub } from './captureHub'
 import { AppAudioFeed } from './appAudioFeed'
 import { ClockedVideoSound } from './videoSound'
@@ -298,9 +300,14 @@ app.whenReady().then(async () => {
   // One hidden window draws the output for the stream and the recorder when they want the same size.
   // Round 167: what the stream window does with its moving pictures (video or drawn), for the System page.
   const streamLoops = new LoopReportStore()
-  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !streamLoops.take(t)) log('info', t) }))
+  // Round 175: how loud the stream's sources are, and the processes that draw a stream or recording now.
+  const sourceLevels = new SourceLevelStore()
+  const pageNote = (t: string): boolean => streamLoops.take(t) || sourceLevels.take(t)
+  const drawers = new Set<CaptureHandle>()
+  const drawer = (h: CaptureHandle): CaptureHandle => { const stop = h.stop; drawers.add(h); h.stop = () => { drawers.delete(h); stop() }; return h }
+  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !pageNote(t)) log('info', t) }))
   // Round 169: a recording LeurCast draws itself has its own hidden window: its page plays no video sound (the recording makes it).
-  const recordHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(false), w, h, fps, onFrame, onAudio, undefined, (t) => { if (t.startsWith('LCSYNC ') || streamLoops.take(t)) return; log('info', t); if (cameraBusyNotice(t)) programInstead('camera') }))
+  const recordHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(false), w, h, fps, onFrame, onAudio, undefined, (t) => { if (t.startsWith('LCSYNC ') || pageNote(t)) return; log('info', t); if (cameraBusyNotice(t)) programInstead('camera') }))
   let programInstead = (_why: 'slow' | 'camera'): boolean => false // Round 170: set with the recorder
   let streamAwake: number | null = null
   // Round 52 (Studio): a backup recording that follows the stream. `backupOurs` marks a recording the stream started.
@@ -334,9 +341,9 @@ app.whenReady().then(async () => {
         c.on('exit', (code) => { clearTimeout(t); done(code === 0) })
       } catch { done(false) }
     }),
-    startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
+    startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh(), picture: () => captureHub.picture() }),
     // LEURCAST_STREAM_IN_PROCESS=1 (or the older CUEDECK_STREAM_IN_PROCESS=1) draws the stream inside LeurCast as before round 90 (for comparison and support).
-    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (streamLoops.take(m)) return; log('info', m); if (!(cameraBusyNotice(m) && programInstead('camera'))) cameraBusy(m) }),
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => drawer(startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (pageNote(m)) return; log('info', m); if (!(cameraBusyNotice(m) && programInstead('camera'))) cameraBusy(m) })),
     appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)
@@ -354,6 +361,7 @@ app.whenReady().then(async () => {
       return a && !a.deleted && a.type === 'video' ? assetPath(dirs, a.fileName) : null
     },
     videoGain: () => gainOf(mixOf(settings.get('stream')).video),
+    videoPeak: (p) => sourceLevels.video(p),
     // The IPv4 address when the name has one (classic RTMP connects to it: half-working IPv6 resets connections on many home
     // networks); otherwise whatever the system finds. Fails when the name cannot be looked up at all.
     lookup: (host) => dnsPromises.lookup(host, { family: 4 }).then((r) => r.address, () => dnsPromises.lookup(host).then(() => undefined))
@@ -412,6 +420,7 @@ app.whenReady().then(async () => {
     ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath),
     videoFile: (id) => { const a = mediaRepo.getAsset(db, id); return a && !a.deleted && a.type === 'video' ? assetPath(dirs, a.fileName) : null },
     gain: () => gainOf(mixOf(settings.get('stream')).video),
+    peak: (p) => { if (!streamController.programRunning) sourceLevels.video(p) },
     tell: (c) => { recorder.videoClock(c); recordHub.videoClock(c) },
     log: (m) => log('warn', m)
   })
@@ -432,7 +441,7 @@ app.whenReady().then(async () => {
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: recordHub.subscribe(w, h, fps, onFrame, onAudio) }),
     pictureOffset: (ms) => recordSound.pictureOffset(ms),
     // Round 168: drawn by its own process, as the stream is (LEURCAST_STREAM_IN_PROCESS=1: inside LeurCast, for comparison).
-    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || streamLoops.take(m)) return; log('info', m); if (cameraBusyNotice(m) && !programInstead('camera')) recorder.shareCamera() }, true),
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => drawer(startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || pageNote(m)) return; log('info', m); if (cameraBusyNotice(m) && !programInstead('camera')) recorder.shareCamera() }, true)),
     sharesCamera: () => { const c = settings.get('camera'); return sceneUsesCamera(c.stream) && sceneUsesCamera(c.screen) },
     programInstead: (why) => programInstead(why),
     spareTap: () => { if (!streamController.programRunning) return null; const p = programTap(); return typeof p === 'string' ? null : p },
@@ -753,7 +762,8 @@ app.whenReady().then(async () => {
       .map((r) => ({ id: Number(r.id), name: String(r.name), kind: String(r.mime).startsWith('video/') ? 'video' as const : 'image' as const })),
     mediaFile: (id, thumb) => {
       const a = mediaRepo.getAsset(db, id)
-      if (!a || a.deleted || !['image', 'video'].includes(a.type)) return null
+      // Round 175: music too. The stream page plays the background music into the stream from here; it was refused, so none was heard.
+      if (!a || a.deleted || !['image', 'video', 'audio'].includes(a.type)) return null
       if (thumb && a.type === 'video') {
         // A video's poster picture (made when it was imported), for the phone's slide thumbnails.
         const t = mediaRepo.thumbnailPath(db, id)
@@ -795,6 +805,9 @@ app.whenReady().then(async () => {
     encoderUsed: () => streamController.encoderInUse,
     // Round 174: the microphone itself, from whoever listens to it now (the stream's encoder, or a recording of its own size)
     micState: () => ({ level: streamController.micLevel() ?? recorder.micLevel(), silentSec: micAlarm.since === null ? 0 : silentFor(Date.now() - micAlarm.since) }),
+    // Round 175: what the stream shows, and its other sources' levels
+    streamPicture: () => streamController.picture(),
+    sourceLevels: () => sourceLevels.read(streamController.programRunning || isRecording(recorder.get())),
     deskAsks: (waiting) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('desk:asks', waiting) }
   })
   // Round 86: the page's sound button follows a phone's mute (and the phone follows the operator's, through its state).
@@ -858,6 +871,7 @@ app.whenReady().then(async () => {
     autoBackup, cleanup,
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
     previews: { want: (ids) => previews.want(...ids) },
+    onReplaced: (id) => network.mediaReplaced(id),
     loopVideos: { list: () => loopVideos.list() },
     inputTest,
     streamLoops: () => streamLoops.get(),
@@ -876,6 +890,19 @@ app.whenReady().then(async () => {
     streamProgram
   })
   registerServiceTools(db, settings, windows, engine, recovery)
+  // Round 175: memory and processor use in the log while something is sent or recorded.
+  const usageLog = new UsageLog({
+    running: () => {
+      const out: string[] = []
+      if (isActive(streamController.get())) out.push('stream')
+      if (streamController.feedReaderCount > 0) out.push('feed for OBS and vMix')
+      if (isRecording(recorder.get())) out.push('recording')
+      return out
+    },
+    handles: () => [...drawers],
+    log: (line) => log('info', line)
+  })
+  app.on('will-quit', () => usageLog.dispose())
   // Automatic updates from GitHub Releases: downloaded in the background, installed when LeurCast closes (or on Restart now).
   const updater = new Updater(() => settings.get('updates') ?? DEFAULT_UPDATES, (st) => windows.sendOperator('updates:state', st), () => windows.allowQuit())
   const fromOperator = (e: Electron.IpcMainInvokeEvent): void => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted') }

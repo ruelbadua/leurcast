@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { openSettingsAt } from './SettingsDialog'
-import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCopy, Download, FolderOpen, History, Printer, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, ClipboardCopy, Download, FileDown, FolderOpen, History, Printer, X } from 'lucide-react'
 import { localDay, periodBack, type UsageReport } from '@shared/ccli'
 import { DEFAULT_RUN_SHEET, playedKey, type RunSheetOptions } from '@shared/runSheet'
 import type { RecoveryOffer } from '@shared/session'
@@ -178,11 +178,12 @@ export function DiagnosticsDialog() {
   return (
     <Modal title="Diagnostics" width={700}>
       <div className="flex flex-col gap-3">
-        <p className="text-xs text-muted">Send this when asking for help. It lists versions, screens, folders and the latest warnings, never your songs, stream key or PINs.</p>
+        <p className="text-xs text-muted">Send this when asking for help. It lists versions, screens, folders and the latest warnings, never your songs, stream key or PINs. After a test on the church computer, use Save with the log: it puts this, the stream’s settings, and the log of the last 24 hours with LeurCast’s memory and processor use in one file. The log can name slides, files and devices.</p>
         <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-lg border border-line bg-base p-3 font-mono text-xs text-ink">{text}</pre>
         <div className="flex flex-wrap justify-end gap-2">
           <button className={secondary} onClick={() => void window.api.diagnostics.openLogs().catch((e: Error) => setNotice(e.message))}><FolderOpen size={15} aria-hidden /> Open log folder</button>
-          <button className={primary} onClick={() => void window.api.diagnostics.copy().then(() => showInfo('Diagnostics copied. Paste them into your message.')).catch((e: Error) => setNotice(e.message))}><ClipboardCopy size={15} aria-hidden /> Copy</button>
+          <button className={secondary} onClick={() => void window.api.diagnostics.copy().then(() => showInfo('Diagnostics copied. Paste them into your message.')).catch((e: Error) => setNotice(e.message))}><ClipboardCopy size={15} aria-hidden /> Copy</button>
+          <button className={primary} data-save-report title="This report, the settings for the stream and the log of the last 24 hours in one file" onClick={() => void window.api.diagnostics.save().then((p) => { if (p) showInfo('Report saved. Send this one file.') }).catch((e: Error) => setNotice(e.message))}><FileDown size={15} aria-hidden /> Save with the log…</button>
         </div>
       </div>
     </Modal>

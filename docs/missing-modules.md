@@ -181,7 +181,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 274. ~~Web page pictures in previews~~ (kept by the main computer when the page is live, from the shared screen picture; Canva, Vimeo, any site). **Open**: Canva and Vimeo tested with the real pages blocked here; the kept picture was shown from the live screen.
 275. ~~Technician desk keeps phone and tablet screens on~~ (Wake Lock on https, silent video on http; status pill; let go on sign-out or leaving). **Open**: not tried on real phones or tablets.
 276. ~~Countdown time on the phone remote's live card.~~
-277. Per-channel sound meters on the desk. The microphone has one since Round 174. **Open** for videos, music and camera sound: needs per-source measuring in the stream's sound chain.
+277. ~~Per-channel sound meters on the desk.~~ Done: the microphone in Round 174; video, music and camera sound in Round 175.
 
 **Round 159**
 269. ~~Stream sound box on the desk~~: levels and On / Off for microphone, video, music and camera sound (same settings as the Streaming page); the main computer's sound device from its own list, changed only off air. **Open**: try the list on Windows with real microphones.
@@ -222,7 +222,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 244. ~~Remote media technician desk~~ (user request): a browser page on the phone remote's server (`/desk`), operator approval per computer (only a hash of each computer's secret is kept), removal and off sign out at once, the phone remote's roles and lock-out, no slide controls, operator notes for desk changes. Tested with a desk browser and the operator at once (pairing, wrong code, camera and layout switch, transition, sync in 110–160 ms, remove, refuse, off).
 245. ~~Hardware detection and recommendation~~ (user request): background detection after start, profiles from measurement (High only after the speed check), bottlenecks with fixes, a System information dashboard; applying never changes the cameras and waits while live. Checked in the real app here (no graphics card: shown as not available; nvenc and qsv tested and failed).
 246. **Open**: Windows-only parts (PowerShell CIM query, typeperf graphics counters, nvidia-smi, registry graphics memory) are tested on sample output only. Check them on the church PC and the Windows CI.
-247. **Open**: the desk's live picture is the audience screen, not the stream program; a library motion loop cannot yet be put on a screen from the desk (the stream's own loop and the scenes can be controlled).
+247. The desk shows the stream's own picture since Round 175 (a still about every 2 seconds). **Open**: a library motion loop cannot yet be put on a screen from the desk (the stream's own loop and the scenes can be controlled).
 
 **Round 153**
 242. ~~Stream bar transition row off the screen~~ (user screenshot): the label is gone, the effect list carries the name, and the length list is narrow. Checked at three window widths.
@@ -310,7 +310,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 139**
 185. ~~OBS feed freezing and jumping.~~ (Taken back out in Round 140, item 192.) With the encoder's sound late (an audio device), the feed sent 110-140 repeated frames of every 150. While the feed runs alone, the frame clock moves its timeline later in 0.2 s steps (`FrameClock.forgive`, 'G' message) instead; 0 repeats measured with the sound 2 s late (76-82% before). The stream to destinations is unchanged.
 186. ~~Lip sync check competing with the audience screen.~~ While the feed runs alone its decoders run at the lowest priority, and two failed checks in a row wait 60 s.
-187. **Round 174**: a long run with a video, slides, a loop and the feed stays level here (`docs/performance-round174.md`); on Mac and Linux a sound decoder was left behind per video (fixed). Still open: the Windows figure (Round 140: the camera adds to it per output; see README). 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
+187. **Round 175**: LeurCast now logs its own memory and processor use per window during a stream, feed or recording, so a report from the church PC says what Task Manager was needed for. **Round 174**: a long run with a video, slides, a loop and the feed stays level here (`docs/performance-round174.md`); on Mac and Linux a sound decoder was left behind per video (fixed). Still open: the Windows figure (Round 140: the camera adds to it per output; see README). 1.6-1.8 GB measured here with the feed read (steady over 6 minutes); the user's 2.3 GB on Windows with QSV and a camera is not explained process by process. Needs Task Manager's per-process numbers to say more.
 188. Open: the audience window itself was not changed; whether it stutters with the feed off on the same PC is not known.
 
 **Round 138**
@@ -880,4 +880,8 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Round 174
 321. ~~Unused files in the Media library could list files used in presentations, scenes, countdowns, props or layouts.~~ Done in Round 174.
-322. ~~A video black on the stream when a file with the same number was kept in the stream page's cache.~~ Done in Round 174. When a file is replaced during a running stream, the old one can stay on the stream until the stream or feed is started again. **Open.**
+322. ~~A video black on the stream when a file with the same number was kept in the stream page's cache.~~ Done in Round 174. ~~A file replaced during a running stream stays the old one until the stream is started again.~~ Done in Round 175.
+
+## Round 175
+323. ~~Background music switched on in the stream mixer was not heard on the stream (the stream page was refused the sound file).~~ Done in Round 175.
+324. The log's memory lines have no processor figure for ffmpeg, only its memory. **Open**; the whole computer's processor use is in the same line.

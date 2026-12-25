@@ -105,6 +105,7 @@ export function registerIpc(
     autoBackup?: AutoBackup; cleanup?: StorageCleanup
     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
+    onReplaced?: (id: number) => void // Round 175: another file is behind this library number now
     previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
     loopVideos?: { list(): Record<string, import('@shared/loopVideo').LoopVideoEntry> } // Round 163/164: motion loops drawn once into seamless videos
     inputTest?: { start(device: string): { ok: boolean; message?: string }; stop(): void } // Round 164: listen to a sound input before choosing it
@@ -565,6 +566,7 @@ export function registerIpc(
       else if (MEDIA_EXTENSIONS[extOf(src)]?.type === 'video') { const sm = smoother(); made = sm ? await sm(src).catch(() => null) : null }
       const a = await replaceFile(db, dirs, mid, made ?? src)
       mediaRepo.setSourcePath(db, mid, src)
+      ctx.onReplaced?.(mid)
       if (ctx.posters && a.type === 'video') postersAfterImport([a], ctx.posters)
       if (a.type === 'video') ctx.previews?.want([a.id])
       return mediaRepo.getAsset(db, mid) ?? a

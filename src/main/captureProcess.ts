@@ -17,6 +17,18 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   let ctl: Socket | null = null
   let stopped = false
   let gone = false
+  // Round 175: questions to the process ('p' a small picture, 'm' what it uses); no answer in 2 s, or a process that ended, is null.
+  const waiting = new Map<string, { p: Promise<Buffer | null>; done: (b: Buffer | null) => void }>()
+  const ask = (type: 'p' | 'm'): Promise<Buffer | null> => {
+    const w = waiting.get(type)
+    if (w) return w.p
+    if (!ctl || ctl.destroyed || stopped) return Promise.resolve(null)
+    let done: (b: Buffer | null) => void = () => undefined
+    const p = new Promise<Buffer | null>((ok) => { const t = setTimeout(() => done(null), 2000); done = (b) => { clearTimeout(t); waiting.delete(type); ok(b) } })
+    waiting.set(type, { p, done: (b) => done(b) })
+    ctl.write(message(type))
+    return p
+  }
   const end = (why: string): void => {
     if (gone) return
     gone = true
@@ -34,6 +46,8 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       }
       if (type === 'R' && body.length === 2) ev.ready(`tcp://127.0.0.1:${body.readUInt16LE(0)}`)
       else if (type === 'F' && body.length === 8) ev.frames(body.readUInt32LE(0), body.readUInt32LE(4))
+      else if (type === 'J') waiting.get('p')?.done(body.length > 0 ? Buffer.from(body) : null)
+      else if (type === 'M' && body.length < 1000) waiting.get('m')?.done(Buffer.from(body))
       else if (type === 'P' && body.length === 8) ev.pictureOffset?.(body.readDoubleLE(0))
       else if (type === 'A' && ev.audio) { const f = floats(body); if (f) ev.audio(f) }
       // Round 123: notes from the stream page (its camera opened or why not; which sound tap it uses), word for word.
@@ -72,6 +86,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   function stop(): void {
     if (stopped) return
     stopped = true
+    for (const w of [...waiting.values()]) w.done(null)
     server.close()
     ctl?.destroy(); ctl = null
     if (child && child.exitCode === null && !child.killed) child.kill()
@@ -79,6 +94,11 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   }
   return {
     stop,
+    picture: () => ask('p'),
+    usage: async () => {
+      const b = await ask('m')
+      try { const u = b && (JSON.parse(b.toString('utf8')) as { memMB?: unknown; cpuSec?: unknown }); return u && typeof u.memMB === 'number' && typeof u.cpuSec === 'number' ? { memMB: u.memMB, cpuSec: u.cpuSec } : null } catch { return null }
+    },
     end: () => { if (ctl && !ctl.destroyed) ctl.write(message('E')) },
     refresh: () => { if (ctl && !ctl.destroyed) ctl.write(message('r')) },
     web: (c) => { if (ctl && !ctl.destroyed) ctl.write(message('W', Buffer.from(JSON.stringify(c), 'utf8'))) },

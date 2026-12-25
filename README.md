@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 175: One report file, and the stream on the technician desk
+
+- Memory and processor use in the log while a stream, the feed or a recording runs (`src/main/usageLog.ts`): after a minute, then every 5 minutes, per window, with the process that draws the stream (it answers over the capture link) and ffmpeg (memory only).
+- Report for support › Save with the log (`src/shared/serviceReport.ts`): diagnostics, stream settings and the log of 24 hours in one file. Keys, passphrases, stream addresses after the server name, and the home folder are taken out.
+- Technician desk: the stream's own picture (`/api/desk/stream.jpg`, made only when a desk asks, at most every 1.5 s) and a level for video, music and camera sound (`src/shared/streamLevels.ts`). Both are read beside the stream's picture and sound, not in their path.
+- A media file replaced during a stream gets a new address on the stream page (`replaced` in `browserOutput.ts`), because the browser keeps a video by its address. Browser sources also check with an ETag.
+- Fixed: `/media/<id>` refused sound files, so background music switched on in the stream mixer was never heard on the stream. Phones still cannot fetch them.
+
 ## Round 174: The desk's microphone, more for scenes, and safer media
 
 - Technician desk: the microphone's level (measured before the mix, as for the warning), "silent for N seconds", and the choice of another microphone, which is used at once during a stream (`DeskMic` in `src/shared/deskSound.ts`).

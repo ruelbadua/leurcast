@@ -280,6 +280,8 @@ export class StreamController {
 
   /** True while the pipeline runs: for a stream to a service, or for the program feed alone. */
   private get running(): boolean { return isActive(this.status) || this.feedOn }
+  /** Round 170: the same for others: whether the program is being drawn and encoded now, for a stream, the feed for OBS, or both. */
+  get programRunning(): boolean { return this.running && !this.stopping }
   /** Round 137: how many programs (OBS, vMix…) read the program feed now. */
   /**
    * Round 138: the relay keeps the packets since the last keyframe, so a reader can start at once (feedTap with now = true). On

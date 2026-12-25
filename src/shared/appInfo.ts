@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 170: recording next to the feed for OBS no longer disturbs either of them',
+    items: [
+      'Fixed: motion loop videos were made in the background while OBS or vMix read the feed. They now wait until the feed ends.',
+      'Fixed: a recording with its own size had no camera and dropped to 10 pictures a second while the feed used the camera, and it disturbed the feed. It now saves the same picture and sound as the feed, and a message says so.',
+      'If the computer cannot keep up with such a recording next to a stream or the feed, it goes on in a new file with the program instead of with fewer pictures.'
+    ]
+  },
+  {
     title: 'Round 169: picture and sound stay together in recordings with their own size',
     items: [
       'Fixed: in a recording with its own size, a video’s sound came after its picture. The recording now makes that sound from the video file itself, as the stream does.',

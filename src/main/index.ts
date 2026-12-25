@@ -296,7 +296,8 @@ app.whenReady().then(async () => {
   const streamLoops = new LoopReportStore()
   const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !streamLoops.take(t)) log('info', t) }))
   // Round 169: a recording LeurCast draws itself has its own hidden window: its page plays no video sound (the recording makes it).
-  const recordHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(false), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !streamLoops.take(t)) log('info', t) }))
+  const recordHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(false), w, h, fps, onFrame, onAudio, undefined, (t) => { if (t.startsWith('LCSYNC ') || streamLoops.take(t)) return; log('info', t); if (cameraBusyNotice(t)) programInstead('camera') }))
+  let programInstead = (_why: 'slow' | 'camera'): boolean => false // Round 170: set with the recorder
   let streamAwake: number | null = null
   // Round 52 (Studio): a backup recording that follows the stream. `backupOurs` marks a recording the stream started.
   let streamWasActive = false
@@ -328,7 +329,7 @@ app.whenReady().then(async () => {
     }),
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
     // LEURCAST_STREAM_IN_PROCESS=1 (or the older CUEDECK_STREAM_IN_PROCESS=1) draws the stream inside LeurCast as before round 90 (for comparison and support).
-    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (streamLoops.take(m)) return; log('info', m); cameraBusy(m) }),
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (streamLoops.take(m)) return; log('info', m); if (!(cameraBusyNotice(m) && programInstead('camera'))) cameraBusy(m) }),
     appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)
@@ -424,8 +425,10 @@ app.whenReady().then(async () => {
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: recordHub.subscribe(w, h, fps, onFrame, onAudio) }),
     pictureOffset: (ms) => recordSound.pictureOffset(ms),
     // Round 168: drawn by its own process, as the stream is (LEURCAST_STREAM_IN_PROCESS=1: inside LeurCast, for comparison).
-    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || streamLoops.take(m)) return; log('info', m); if (cameraBusyNotice(m)) recorder.shareCamera() }, true),
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (m.startsWith('LCSYNC ') || streamLoops.take(m)) return; log('info', m); if (cameraBusyNotice(m) && !programInstead('camera')) recorder.shareCamera() }, true),
     sharesCamera: () => { const c = settings.get('camera'); return sceneUsesCamera(c.stream) && sceneUsesCamera(c.screen) },
+    programInstead: (why) => programInstead(why),
+    ownEnded: () => { recordSound.stop(); recordAudio.close(); if (!isRecording(recorder.get())) void network.needOutput('record', false) },
     notice: (text) => windows.sendOperator('app:message', { kind: 'notice', text }),
     appAudio: { origin: (since) => recordAudio.origin(since), port: () => recordAudio.port, push: (a) => recordAudio.push(a), lineUp: (o) => recordAudio.lineUp(o) },
     // Round 165: a recording with its own size switches microphone in a new part; the parts are joined when it stops.
@@ -447,14 +450,14 @@ app.whenReady().then(async () => {
             log('info', 'Recording again in a new file, from the restarted program')
             startRecord().catch((e: Error) => windows.sendOperator('app:message', { kind: 'notice', text: `Recording stopped and could not start again: ${e.message}` }))
           }, 3000)
-        }
+        } else keepProgram = false
       }
     },
     log: (level, message) => log(level, message)
   })
   previewsBusy = () => {
     const m = media.get(), st = streamController.get().state, rec = recorder.get().state
-    return (!!m.asset && m.status !== 'ended' && m.status !== 'idle') || (st !== 'idle' && st !== 'error') || rec === 'recording' || rec === 'starting'
+    return (!!m.asset && m.status !== 'ended' && m.status !== 'idle') || (st !== 'idle' && st !== 'error') || streamController.programRunning || rec === 'recording' || rec === 'starting'
   }
   if (!smokeFile) { const t = setTimeout(() => { void previews.sweep() }, 60_000); t.unref?.() }
   app.on('will-quit', () => previews.stop())
@@ -483,23 +486,52 @@ app.whenReady().then(async () => {
   })
   app.on('will-quit', () => inputTest.stop())
   let resumeProgram = false
+  let keepProgram = false // Round 170: this recording went over to the program; it stays with it should the program start again
+  /** The program's encoded output for a recording (starting the program if needed), or why it cannot be read. */
+  const programTap = (): { tap: StreamTap; leave: () => void } | string => {
+    // The recording joins the program first (which starts it if needed); the recorder then takes the joined reader over. Nothing
+    // is lost in between: the program's data arrives later, from ffmpeg, never during this call.
+    let write: ((c: Uint8Array) => void) | null = null
+    let end: (() => void) | null = null
+    const joined = streamController.feedTap({ write: (c) => write?.(c) }, () => end?.(), 'the recording', false)
+    return typeof joined === 'string' ? joined : { tap: (w, e) => { write = w; end = e; return joined }, leave: joined }
+  }
+  const programSize = (): string => { const s = settings.get('stream'); return `${s.width}×${s.height}` }
+  /**
+   * Round 170: a recording with its own size next to a running stream or feed for OBS. Windows lets one process use the camera at a
+   * time, so either the recording or the feed had none, and on a church PC the second drawing left the recording with 10 pictures
+   * a second and disturbed the feed. The recording then goes on with the program's own picture and sound, in a new file.
+   */
+  programInstead = (why) => {
+    if (!recorder.opensDevice() || !streamController.programRunning) return false
+    const p = programTap()
+    if (typeof p === 'string') return false
+    if (!recorder.follow(p.tap)) { p.leave(); return false }
+    resumeProgram = keepProgram = true
+    const because = why === 'camera' ? 'the stream or the feed for OBS uses the camera, and Windows lets only one of them have it' : 'this computer cannot draw a second picture fast enough next to the stream or the feed for OBS'
+    log('warn', `The recording saves the program from now on (${programSize()}), because ${because}`)
+    windows.sendOperator('app:message', { kind: 'notice', text: `The recording goes on in a new file with the same picture and sound as the stream (${programSize()}), because ${because}.` })
+    return true
+  }
   const startRecord = async (): Promise<void> => {
+    // Round 170: with the camera in the stream's picture and the program running, an own-size recording could not show the camera.
+    const withCamera = !recordsProgram(settings.get('recording')) && streamController.programRunning && sceneUsesCamera(settings.get('camera').stream)
     // Round 138: the offline recording saves the encoded program (what OBS, vMix and the stream get), starting it when nothing else
     // uses it. Only if it cannot be started is the recording drawn and encoded on its own (as with the "own size and quality" choice).
-    if (recordsProgram(settings.get('recording')) && !isRecording(recorder.get())) {
-      // The recording joins the program first (which starts it if needed); the recorder then takes the joined reader over. Nothing
-      // is lost in between: the program's data arrives later, from ffmpeg, never during this call.
-      let write: ((c: Uint8Array) => void) | null = null
-      let end: (() => void) | null = null
-      const joined = streamController.feedTap({ write: (c) => write?.(c) }, () => end?.(), 'the recording', false)
-      if (typeof joined !== 'string') {
-        const tap: StreamTap = (w, e) => { write = w; end = e; return joined }
-        try { recorder.start({ fromStream: tap, kind: 'program' }) } catch (e) { joined(); throw e }
+    if ((recordsProgram(settings.get('recording')) || keepProgram || withCamera) && !isRecording(recorder.get())) {
+      const p = programTap()
+      if (typeof p !== 'string') {
+        try { recorder.start({ fromStream: p.tap, kind: 'program' }) } catch (e) { p.leave(); throw e }
         if (isRecording(recorder.get())) resumeProgram = true
-        else joined()
+        else p.leave()
+        if (withCamera && resumeProgram) {
+          keepProgram = true
+          log('info', `The recording saves the program (${programSize()}) instead of its own size, because the stream or the feed for OBS uses the camera and Windows lets only one of them have it`)
+          windows.sendOperator('app:message', { kind: 'notice', text: `Recording the same picture and sound as the stream (${programSize()}): the stream or the feed for OBS is using the camera, so a recording with its own size could not show it.` })
+        }
         return
       }
-      log('warn', `The recording could not read the program (${joined}); it is drawn and encoded on its own instead`)
+      log('warn', `The recording could not read the program (${p}); it is drawn and encoded on its own instead`)
     }
     await network.needOutput('record', true)
     if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m))
@@ -515,7 +547,7 @@ app.whenReady().then(async () => {
     if (isRecording(recorder.get())) return
     recorder.start({ fromStream: (write) => streamController.tap(write) })
   }
-  const stopRecord = (): void => { backupOurs = false; resumeProgram = false; recorder.stop() }
+  const stopRecord = (): void => { backupOurs = false; resumeProgram = keepProgram = false; recorder.stop() }
   backup = (was, now) => {
     const step = backupStep(was, now, { enabled: settings.get('recording').withStream === true, licensed: license.can('streamBackup'), recording: isRecording(recorder.get()), ours: backupOurs })
     if (step === 'start') {

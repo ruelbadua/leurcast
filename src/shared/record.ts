@@ -200,6 +200,7 @@ export const isRecording = (s: RecordStatus): boolean => s.state === 'starting' 
 
 export type RecordEvent =
   | { type: 'start'; file: string }
+  | { type: 'file'; file: string }
   | { type: 'progress'; progress: Progress; now: number }
   | { type: 'stop' }
   | { type: 'exit'; stderr: string; stopping: boolean }
@@ -208,6 +209,8 @@ export type RecordEvent =
 export function reduceRecord(s: RecordStatus, e: RecordEvent): RecordStatus {
   switch (e.type) {
     case 'start': return isRecording(s) ? s : { ...initialRecord, state: 'starting', file: e.file }
+    // Round 170: the recording goes on in another file (its timer goes on too)
+    case 'file': return isRecording(s) ? { ...s, file: e.file } : s
     case 'progress':
       if (s.state !== 'starting' && s.state !== 'recording') return s
       if (e.progress.frame < 1) return s

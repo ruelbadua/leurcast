@@ -29,6 +29,13 @@ export interface RecordDeps {
    * time, so the recording is then drawn inside LeurCast, where the two share it, as before.
    */
   sharesCamera?(): boolean
+  /**
+   * Round 170: this recording cannot be drawn well next to a running stream or feed: go on with the program instead (follow). False
+   * when no program runs.
+   */
+  programInstead?(why: 'slow' | 'camera'): boolean
+  /** Round 170: the own-size recording that `follow` took over from is finished; its sound is not needed any more. */
+  ownEnded?(): void
   /** Round 168: tells the operator something about the running recording. */
   notice?(text: string): void
   /** Round 101: LeurCast's own sound (the videos it plays) for the recording: its local port (null: none) and where its samples go. */
@@ -66,6 +73,8 @@ const FINISH_MS = 15_000 // how long ffmpeg gets to close the file properly (it 
 const FORCE_MS = 5_000
 // Round 169: 3 s before; up to 1.2 s of pictures can wait now, and a slow computer needs longer to record them.
 const QUIT_MS = 8_000
+// Round 170: how long an own-size recording goes on at most while the program's file gets its first picture (a keyframe every 2 s).
+const LEAD_MS = 6_000
 
 export class RecordController {
   private status: RecordStatus = initialRecord
@@ -124,6 +133,11 @@ export class RecordController {
   private paceTimer: unknown = null
   private lostBefore = 0
   private stoppedAt = 0
+  /**
+   * Round 170: the own-size recording this one takes over from (follow). It goes on until the new file has its first picture, so the
+   * two files overlap by a moment and nothing of the service is missing between them.
+   */
+  private before: { child: ChildLike; capture: CaptureHandle | null; end: () => void } | null = null
   constructor(private d: RecordDeps) {}
   /** Round 169: ffmpegs that read their picture from a drawing process (their stdin only takes commands). */
   private apart = new WeakSet<ChildLike>()
@@ -267,7 +281,7 @@ export class RecordController {
       frames: () => { /* counted in its own log lines */ },
       pictureOffset: (ms) => { if (this.capture === handle) this.d.pictureOffset?.(ms) },
       pace: (late, lost) => { if (this.capture === handle && this.keepUp?.window(late, lost)) this.tooSlow() },
-      audio: audio ? (a) => { if (this.capture === handle) audio.push(a) } : undefined,
+      audio: audio ? (a) => { if (this.capture === handle || this.before?.capture === handle) audio.push(a) } : undefined,
       gone: (why) => {
         if (!done) { if (this.preparing === handle) notUsable(why); return }
         if (this.capture !== handle || this.stopping || !this.rec) return
@@ -371,11 +385,76 @@ export class RecordController {
   private tooSlow(): void {
     const rec = this.rec
     if (!rec || this.stopping || this.preparing || !this.child) return
+    // Round 170: while the stream or the feed for OBS runs, its finished picture is there already: recording that costs next to nothing.
+    if (this.d.programInstead?.('slow')) return
     const next = slowerFps(rec.fps, this.drawnFps)
     if (next === null) return
     this.d.log?.('warn', `This computer cannot record ${this.drawnFps} pictures a second at ${rec.width}x${rec.height}; the recording goes on in a new part with ${next}, so it keeps its full length`)
     this.d.notice?.(`This computer cannot keep up with a ${rec.width}×${rec.height} recording. It goes on with ${next} pictures a second. For a smoother recording, record the program or choose a smaller size.`)
     this.openPicture(next, (use) => { if (this.stopping || !this.child) { use(); this.teardown(); return } this.nextPicture(use) })
+  }
+
+  /**
+   * Round 170: a running recording with its own size goes on, in a new file, with the program's encoded picture and sound (`tap`).
+   * Used while the stream or the feed for OBS runs and drawing a second picture does not work out: Windows lets one process use a
+   * camera at a time, and on a church PC the second drawing cost the recording most of its pictures and disturbed the feed as well.
+   * The size differs, so the file is a new one instead of a part joined into the first. False when nothing changed.
+   */
+  follow(tap: StreamTap): boolean {
+    const old = this.child, rec = this.rec
+    if (!old || !rec || !this.ownEncoder || this.stopping || this.before) return false
+    const folder = this.d.folder()
+    const file = this.d.joinPath(folder, recordFileName(new Date(this.clock()), (n) => this.d.exists(this.d.joinPath(folder, n)) || this.d.joinPath(folder, n) === this.file))
+    const was = { file: this.file, parts: this.parts.slice(), closing: this.closing.slice(), startedAt: this.startedAt, direct: !!this.videoInput, capture: this.capture, pacer: this.pacer }
+    const kind = this.kind
+    let force: unknown = null, lead: unknown = null, over = false, endedAt = 0
+    const done = (): void => {
+      if (over) return
+      over = true
+      if (force !== null) this.cancelHandle(force)
+      if (lead !== null) this.cancelHandle(lead)
+      was.pacer?.stop(); was.capture?.stop()
+      if (this.before?.child === old) { this.before = null; this.needDrain = false }
+      if (!this.ownEncoder || !this.child) this.d.ownEnded?.()
+      const wall = ((endedAt || this.clock()) - was.startedAt) / 1000
+      if (was.parts.length > 1) void this.join(was.file, was.parts, was.closing, wall); else this.checkSaved(was.file, wall)
+    }
+    const end = (): void => {
+      if (endedAt || over) return
+      endedAt = this.clock()
+      if (lead !== null) { this.cancelHandle(lead); lead = null }
+      was.pacer?.stop()
+      if (was.direct) was.capture?.end?.(); else { try { old.stdin.end() } catch { /* closed */ } was.capture?.stop() }
+      if (this.before?.child === old) this.before = null
+      this.needDrain = false
+      force = this.later(() => {
+        try { old.stdin.write(Buffer.from('q')); old.stdin.end() } catch { /* closed */ }
+        force = this.later(() => { try { old.kill('SIGKILL') } catch { /* gone */ } }, FORCE_MS)
+      }, QUIT_MS)
+    }
+    this.kind = 'program'
+    try {
+      if (!this.launchCopy(this.ffmpeg, rec, file, tap)) { this.kind = kind; return false }
+    } catch { this.kind = kind; return false }
+    this.before = { child: old, capture: was.capture, end }
+    old.on('exit', done); old.on('error', done)
+    lead = this.later(() => { lead = null; end() }, LEAD_MS)
+    // What belonged to the drawing of this recording is let go; `before` ends the picture still in use.
+    this.ownEncoder = false
+    this.source = tap
+    this.sourceEnded = false
+    this.capture = null; this.pacer = null; this.videoInput = undefined; this.keepUp = null
+    if (this.readyTimer !== null) { this.cancelHandle(this.readyTimer); this.readyTimer = null }
+    this.preparing?.stop(); this.preparing = null
+    this.retired?.stop(); this.retired = null
+    if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
+    if (this.paceTimer !== null) { this.cancelHandle(this.paceTimer); this.paceTimer = null }
+    if (this.lineTimer !== null) { this.cancelHandle(this.lineTimer); this.lineTimer = null }
+    this.endWatch()
+    this.parts = [file]; this.closing = []; this.kbBefore = 0; this.partOutput = false; this.tail = ''
+    this.set({ type: 'file', file })
+    this.d.log?.('info', `The recording goes on in a new file: ${file}`)
+    return true
   }
 
   /**
@@ -536,7 +615,7 @@ export class RecordController {
   private ffmpeg = ''
 
   private write(frame: Uint8Array): boolean {
-    const c = this.child
+    const c = this.before?.child ?? this.child
     if (!c || this.needDrain) return false
     if (!c.stdin.write(frame)) { this.needDrain = true; c.stdin.once('drain', () => { this.needDrain = false }) }
     return true
@@ -549,7 +628,7 @@ export class RecordController {
       const c = parseProgress(line) ? null : parseSenderProgress(line)
       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
       if (p && !this.partOutput && this.trying) this.cameBack()
-      if (p && p.frame > 0) this.retire()
+      if (p && p.frame > 0) { this.retire(); this.before?.end() }
       if (p) { this.partOutput = true; this.set({ type: 'progress', progress: p.sizeKb ? { ...p, sizeKb: p.sizeKb + this.kbBefore } : p, now: (this.d.now ?? Date.now)() }) }
     }
   }
@@ -665,6 +744,7 @@ export class RecordController {
   }
 
   private teardown(): void {
+    this.before?.end()
     this.untap?.(); this.untap = null
     if (this.readyTimer !== null) { this.cancelHandle(this.readyTimer); this.readyTimer = null }
     this.preparing?.stop(); this.preparing = null
@@ -684,6 +764,7 @@ export class RecordController {
     if (!isRecording(this.status)) { if (this.status.state === 'error') this.set({ type: 'stop' }); return }
     this.stopping = true
     this.stoppedAt = this.clock()
+    this.before?.end()
     if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
     this.endWatch()
     this.set({ type: 'stop' })

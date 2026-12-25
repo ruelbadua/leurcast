@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 170: Recording next to the feed for OBS
+
+- Motion loop videos and preview copies are no longer made while OBS or vMix reads the feed.
+- Windows lets one program use a camera at a time. When the stream or the feed shows the camera, a recording with its own size saves the program (the same picture, sound and size as the feed) instead, and a message says so.
+- When such a recording cannot keep up next to the stream or the feed, it goes on in a new file with the program.
+- See [docs/performance-round170.md](docs/performance-round170.md).
+
 ## Round 169: Picture and sound stay together in recordings with their own size
 - A video's sound is made from its file by one clock with the picture, as in the stream since Round 132, instead of coming from the page's browser player.
 - The picture no longer starts ahead of the sound, at the start and after a change of microphone, and such a change no longer leaves a gap (about 2 seconds still when LeurCast draws the recording itself, see item 315).

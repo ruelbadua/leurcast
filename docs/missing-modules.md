@@ -865,4 +865,6 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Round 169
 314. ~~A recording with its own size has its picture ahead of its sound, most of all for videos, and drops to 10 pictures a second without need.~~ Done in Round 169; to be confirmed on the church PC.
+316. ~~A recording with its own size next to the feed for OBS has no camera, drops to 10 pictures a second and disturbs the feed; loop videos are made during the feed.~~ Done in Round 170; to be confirmed on the church PC.
+317. When an own-size recording without a camera cannot keep up next to the feed, its first file (about the first 10 to 16 seconds) is short and out of step; the second file is complete from there. Saving the program from the start as a spare would close this.
 315. When LeurCast draws such a recording itself (the same camera on the audience screen and in the stream), a change of microphone still leaves about 2 seconds out.

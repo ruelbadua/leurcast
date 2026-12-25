@@ -127,7 +127,7 @@ function RecordCard() {
         <label className="flex items-start gap-2"><input type="radio" className="mt-1" name="record-source" checked={program} onChange={() => update({ source: 'program' })} />
           <span><span className="text-ink">The program</span> <span className="text-xs text-muted">(recommended) Exactly what the stream and the feed for OBS and vMix carry: the same picture, sound and lip sync, at the streaming settings' size and quality ({stream.height}p, {stream.fps} fps). Works with no stream and while OBS or vMix reads the feed, and adds almost no work for the computer.</span></span></label>
         <label className="flex items-start gap-2"><input type="radio" className="mt-1" name="record-source" checked={!program} onChange={() => update({ source: 'own' })} />
-          <span><span className="text-ink">Its own size and quality</span> <span className="text-xs text-muted">Drawn and encoded a second time, so it can be sharper than the stream. This doubles the work for the computer while the stream or the feed runs.</span></span></label>
+          <span><span className="text-ink">Its own size and quality</span> <span className="text-xs text-muted">Drawn and encoded a second time, so it can be sharper than the stream. This doubles the work for the computer while the stream or the feed runs. When the stream or the feed is on and shows the camera, or the computer cannot keep up, LeurCast records the program instead, because only one of them can use the camera.</span></span></label>
       </fieldset>
       <fieldset disabled={active} className="grid grid-cols-4 gap-3">
         <div className="col-span-4 flex flex-col gap-1 text-xs text-muted">

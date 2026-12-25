@@ -142,6 +142,8 @@ const api = {
     processes: (): Promise<import('@shared/processBreakdown').ProcBreakdown> => ipcRenderer.invoke('perf:processes'),
     system: (fresh = false): Promise<SystemInfo> => ipcRenderer.invoke('perf:system', fresh),
     gpu: (): Promise<GpuSample | null> => ipcRenderer.invoke('perf:gpu'),
+    /** Round 167: the moving pictures on LeurCast's own stream window, and whether each plays its video or is drawn. */
+    streamLoops: (): Promise<import('@shared/loopReport').LoopReport | null> => ipcRenderer.invoke('perf:streamLoops'),
     setGpu: (on: boolean): Promise<boolean> => ipcRenderer.invoke('perf:setGpu', on),
     restart: (): Promise<void> => ipcRenderer.invoke('perf:restart')
   },

@@ -38,6 +38,8 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       // Round 123: notes from the stream page (its camera opened or why not; which sound tap it uses), word for word.
       // Round 131: the page's lip-sync reports (which moment of the video its picture showed when) go to the stream, not the log.
       else if (type === 'C' && body.length <= 1200 && body.toString('utf8').startsWith('LCSYNC ')) { const r = parsePictureReport(body.toString('utf8')); if (r) ev.picture?.(r) }
+      // Round 167: which moving pictures the page plays as video or draws (for the System page), whole.
+      else if (type === 'C' && body.length <= 1200 && body.toString('utf8').startsWith('LCLOOP ')) log?.(body.toString('utf8'))
       else if (type === 'C' && body.length <= 1200) log?.(body.toString('utf8').replace(/[\u0000-\u001f]/g, ' ').slice(0, 400))
       else if (type === 'S' && body.length < 1000) {
         // Round 92: the drawing process's figures for the last 5 s (pictures painted, frames sent, repeats, waits for the encoder).

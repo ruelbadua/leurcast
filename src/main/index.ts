@@ -105,6 +105,7 @@ import { osCrypto, osStoreName } from './osCrypto'
 import { parseCaptureArg } from '@shared/captureLink'
 import { runCaptureHelper } from './captureHelper'
 import { startCaptureProcess } from './captureProcess'
+import { LoopReportStore } from '@shared/loopReport'
 
 // Round 90: started with --leurcast-capture=…, this process only draws the stream for the LeurCast that started it (see
 // shared/captureLink.ts): no library, no windows, no single-instance lock.
@@ -289,7 +290,9 @@ app.whenReady().then(async () => {
   else log('warn', `Key store: ${osStoreName()} does not protect saved keys, so stream and API keys are kept until LeurCast closes`)
   const pexels = new PexelsService(pexelsKey, join(app.getPath('temp'), 'shepherd-pexels'))
   // One hidden window draws the output for the stream and the recorder when they want the same size.
-  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ')) log('info', t) }))
+  // Round 167: what the stream window does with its moving pictures (video or drawn), for the System page.
+  const streamLoops = new LoopReportStore()
+  const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !streamLoops.take(t)) log('info', t) }))
   let streamAwake: number | null = null
   // Round 52 (Studio): a backup recording that follows the stream. `backupOurs` marks a recording the stream started.
   let streamWasActive = false
@@ -321,7 +324,7 @@ app.whenReady().then(async () => {
     }),
     startCapture: (w, h, fps, onFrame, onAudio) => ({ stop: captureHub.subscribe(w, h, fps, onFrame, onAudio), refresh: () => captureHub.refresh() }),
     // LEURCAST_STREAM_IN_PROCESS=1 (or the older CUEDECK_STREAM_IN_PROCESS=1) draws the stream inside LeurCast as before round 90 (for comparison and support).
-    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { log('info', m); cameraBusy(m) }),
+    startDirectCapture: (process.env.LEURCAST_STREAM_IN_PROCESS ?? process.env.CUEDECK_STREAM_IN_PROCESS) === '1' ? undefined : (w, h, fps, sound, ev) => startCaptureProcess(network.internalOutputUrl(false), w, h, fps, sound, ev, (m) => { if (streamLoops.take(m)) return; log('info', m); cameraBusy(m) }),
     appAudio: true,
     emit: (s) => {
       windows.broadcast('stream:status', s)
@@ -791,6 +794,7 @@ app.whenReady().then(async () => {
     previews: { want: (ids) => previews.want(...ids) },
     loopVideos: { list: () => loopVideos.list() },
     inputTest,
+    streamLoops: () => streamLoops.get(),
     backgroundJobs: () => {
       const jobs: string[] = []
       const st = streamController.get().state, rec = recorder.get().state

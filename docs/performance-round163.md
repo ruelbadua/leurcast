@@ -80,6 +80,10 @@ works).
 | Worship Sunrise | over an hour | no |
 | Event Motion | uses CSS animation | no (not driven by the SVG clock) |
 
+(Later rounds: Round 164 made the 120–240 s loops; Round 167 made Event Motion (64 s, its CSS animation set per frame) and
+Worship Sunrise (retimed to 240 s), and fixed a dark first frame in every video made by this round's maker. See
+`docs/performance-round167.md`.)
+
 ### Making them
 
 - Drawn in an offscreen window: the SVG clock is paused and set to `k/30` s for each of the 600 frames, then each frame is

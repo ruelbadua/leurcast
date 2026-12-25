@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 167: Every built-in motion loop has its video, no more dark flash at the loop's start, and "Loop on stream" on the System card
+
+Full report: `docs/performance-round167.md`.
+
+- **C3: the last two built-in loops get their video.** Event Motion uses CSS animation, which the video maker could not stop and set frame by frame; it now can, and LeurCast reads CSS animation timings (only plain, endlessly repeating ones; anything else stays drawn). Its loop is 64 s (8 MB, made in 88 s here). Worship Sunrise had six very slow layers whose timings only lined up after 143 hours; they were retimed to 120 s and 240 s so the whole picture repeats every 4 minutes (25 MB, made in 350 s). **This changes how fast those six layers move**: the cloud band 25 % slower, the light rays 17 % slower and 8 % faster, the wave lines 17 % and 8 % slower and 8 % faster. Everything else, and the first picture, is unchanged. Say so if you want the old timings back (the loop is then drawn, as before).
+- **Found while checking C3: every loop video made since Round 163 started with a dark frame.** The first picture was taken before the loop's embedded pictures had finished decoding, so screens, previews and the stream showed a one-frame dark flash every time a loop came round (every 20 s for most). The video maker now decodes them first, takes the first moment until two pictures in a row agree, and refuses a video whose first frame differs from the loop's start. The videos are made again by themselves (new names); until then the loops are drawn, as before. Measured: the step at the loop's start went from 47–84 to 1.0–1.1 (an ordinary frame step is 0.1–0.5).
+- **C4: "Loop on stream" on Settings › Performance (System card, under "What slows it down right now").** While the stream or an own-size recording runs, the stream window reports every 2 s which loops it plays from their video and which it draws; the line says "Video: Event Motion" (green) or "Drawn: Obsidian Waves" (amber, with the reason), and "No stream or recording is running" when it stops (after up to 25 s). Checked in a real 1280 × 720 stream in the dark and light window styles.
+- **C5: the church PC check.** A 10-minute own-size recording was run here with a microphone switch at 5:00, reading CPU as the System card does, as the baseline; the steps to repeat it on the church PC are in the report.
+
 ## Round 166: A recording's microphone comes back by itself, countdowns play the loop videos on the stream, and four fixes (Settings, tour, Help picture, song backgrounds)
 
 Full report: `docs/performance-round166.md`.

@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 167: every motion loop as a video, no flash at the loop start, and Loop on stream',
+    items: [
+      'Event Motion and Worship Sunrise now get their smooth video too. Worship Sunrise repeats every 4 minutes: six slow layers move a little faster or slower than before.',
+      'Fixed: motion loop videos showed a short dark flash each time the loop started again. They are made again by themselves.',
+      'Settings › Performance shows whether the loop on the stream plays from its video or is drawn by the processor.'
+    ]
+  },
+  {
     title: 'Round 166: the recording gets its microphone back, smoother countdowns on the stream, and four fixes',
     items: [
       'A recording with its own size now uses the microphone again by itself when it is plugged back in, as the stream does.',

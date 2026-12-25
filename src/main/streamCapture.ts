@@ -33,7 +33,7 @@ export function startOffscreenCapture(url: string, width: number, height: number
     const f = new Float32Array(bytes.byteLength / 4); new Uint8Array(f.buffer).set(bytes)
     onAudio(f)
   })
-  wc.ipc.on('capture:status', (_e, text: unknown) => { if (onStatus && typeof text === 'string') onStatus(text.slice(0, 400)) })
+  wc.ipc.on('capture:status', (_e, text: unknown) => { if (onStatus && typeof text === 'string') onStatus(text.slice(0, text.startsWith('LCLOOP ') ? 1200 : 400)) })
   wc.setAudioMuted(false)
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.on('will-navigate', (e) => e.preventDefault())

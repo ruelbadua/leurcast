@@ -129,6 +129,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
+**Round 167**
+308. ~~Loop videos for the CSS-animated loop (Event Motion, 64 s) and the long one (Worship Sunrise, retimed to 240 s).~~ All 22 built-in loops can now have a video. **Open**: the Sunrise retiming changes six layers' speed (−25 % to +8 %); kept unless you want the old timings (then it is drawn again).
+309. ~~Loop videos started with a dark frame (a flash once per loop on screens and the stream) since Round 163.~~ Fixed; the videos are made again by themselves.
+310. ~~"Loop on stream: video / drawn" on Settings › Performance.~~ Checked in a live stream here. **Open**: an own design with own colours or speed on a slide and no matching video stays drawn (the line says so).
+311. ~~A 10-minute own-size recording with a microphone switch, measured here.~~ **Open**: repeat on the church PC (Windows, dshow) with the checklist in `docs/performance-round167.md`.
+
 **Round 166**
 302. ~~A recording with its own size uses the stopped microphone again by itself when it is listed and opens (every 5 s; 15 s after a failed try; ended by choosing another or stopping).~~ **Open**: unit-tested with the Windows (dshow) error texts; a real unplug cannot be shown with PulseAudio here. Unplug and replug a USB microphone during a short own-size recording on the church PC.
 303. ~~Made motion loop videos are listed when LeurCast opens (before: only when the maker started, 90 s later), so screens and the stream play them at once.~~

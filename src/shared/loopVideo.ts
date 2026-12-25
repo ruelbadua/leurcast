@@ -25,7 +25,7 @@ export const LOOP_VIDEO_MAX_SEC = 240
 export const LOOP_VIDEO_SMALL_W = 512
 export const LOOP_VIDEO_SMALL_H = 288
 /** Changes when the way the videos are made changes, so old files are made again. */
-export const LOOP_VIDEO_VERSION = 1
+export const LOOP_VIDEO_VERSION = 2 // Round 167: 2, the videos made before started with a dark frame (they are made again)
 
 /**
  * A file name for a loop's video: the loop's id (a built-in loop, or since Round 164 an own design) and a short hash of its SVG
@@ -48,16 +48,64 @@ export function parseDur(v: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+/** Splits a CSS list at its top-level commas (not those inside cubic-bezier(…) or steps(…)). */
+function splitTop(v: string): string[] {
+  const out: string[] = []
+  let depth = 0, cur = ''
+  for (const ch of v) {
+    if (ch === '(') depth++
+    else if (ch === ')') depth = Math.max(0, depth - 1)
+    if (ch === ',' && depth === 0) { out.push(cur); cur = '' } else cur += ch
+  }
+  out.push(cur)
+  return out.map((x) => x.trim()).filter(Boolean)
+}
+
+/**
+ * Round 167: how long each CSS animation in the SVG takes to come back to where it started: [] when there are none, null when
+ * one cannot be worked out. Only the `animation:` shorthand is read, and each animation must repeat for ever and start at once
+ * (no delay, or a negative one, which only moves where it starts); `alternate` comes back after two runs. Longhand properties
+ * other than the timing function (`animation-duration:` …) are not read, so a file that uses them stays drawn.
+ */
+export function cssAnimationDurations(svg: string): number[] | null {
+  if (!/@keyframes|animation[a-z-]*\s*:/i.test(svg)) return []
+  if (/animation-(?!timing-function)[a-z-]+\s*:/i.test(svg)) return null
+  const out: number[] = []
+  const decl = /(?:^|[;{\s"'])animation\s*:\s*([^;}"']+)/gi
+  let m: RegExpExecArray | null
+  while ((m = decl.exec(svg))) {
+    for (const one of splitTop(m[1])) {
+      if (/^none$/i.test(one)) continue
+      const words = one.replace(/\([^)]*\)/g, '()').split(/\s+/).filter(Boolean)
+      const times = words.map((w) => /^(-?[0-9]*\.?[0-9]+)(ms|s)$/i.exec(w)).filter((x): x is RegExpExecArray => !!x).map((x) => Number(x[1]) * (x[2].toLowerCase() === 'ms' ? 0.001 : 1))
+      if (!times.length || !(times[0] > 0)) return null
+      if (times.length > 1 && times[1] > 0) return null // waits before it starts: not a loop from the beginning
+      if (!words.some((w) => /^infinite$/i.test(w))) return null
+      out.push(words.some((w) => /^alternate(-reverse)?$/i.test(w)) ? times[0] * 2 : times[0])
+    }
+  }
+  // Keyframes that nothing runs are harmless; animations written some other way are not read.
+  return out
+}
+
 /**
  * The period in seconds after which every animation in the SVG is back where it started, or null when there is none to find
- * (CSS animations, an animation that does not repeat for ever, a start tied to an event, or a period over `max`).
+ * (an animation that does not repeat for ever, a start tied to an event, CSS written in a way not read here, or a period over
+ * `max`). Round 167: plain CSS animations count as well (Event Motion), see cssAnimationDurations.
  * Durations are counted in thirds of a millisecond, so 13.333… s and 6.666… s (thirds of a second) come out exact.
  */
 export function svgLoopPeriod(svg: string, max = LOOP_VIDEO_MAX_SEC): number | null {
-  if (/@keyframes|animation\s*:|animation-name\s*:/i.test(svg)) return null
+  const css = cssAnimationDurations(svg)
+  if (css === null) return null
   const tags = svg.match(/<(animate|animateTransform|animateMotion|animateColor|set)\b[^>]*>/g) ?? []
-  if (!tags.length) return null
+  if (!tags.length && !css.length) return null
   let lcm = 1
+  for (const sec of css) {
+    const units = Math.round(sec * 3000)
+    if (units <= 0 || Math.abs(units - sec * 3000) > 0.02) return null
+    lcm = (lcm / gcd(lcm, units)) * units
+    if (lcm / 3000 > max) return null
+  }
   for (const t of tags) {
     if (/^<set\b/.test(t)) return null // a set happens once
     if (!/repeatCount="indefinite"/.test(t) || /repeatDur=/.test(t)) return null

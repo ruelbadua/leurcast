@@ -67,7 +67,7 @@ function LookBox({ look, children }: { look?: LoopLook; children: React.ReactNod
   )
 }
 
-function SvgCanvasLoop({ src, style, look }: { src: string; style: CSSProperties; look?: LoopLook }) {
+function SvgCanvasLoop({ src, style, look, tag }: { src: string; style: CSSProperties; look?: LoopLook; tag?: string }) {
   const lookRef = useRef(look)
   lookRef.current = look
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -132,12 +132,12 @@ function SvgCanvasLoop({ src, style, look }: { src: string; style: CSSProperties
     ro?.observe(c)
     return () => { stop = true; cancelAnimationFrame(raf); ro?.disconnect(); img.onload = null; img.onerror = null; img.remove() }
   }, [src])
-  if (failed) return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} /></LookBox>
-  return <canvas ref={canvas} data-svg-loop style={{ ...style, objectFit: undefined, display: 'block' }} />
+  if (failed) return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} data-loop-drawn={tag} /></LookBox>
+  return <canvas ref={canvas} data-svg-loop data-loop-drawn={tag} style={{ ...style, objectFit: undefined, display: 'block' }} />
 }
 
 /** An SVG (or picture) with a design's colours and speed. Only an SVG can change; anything else is shown as it is. */
-function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }: { url: string; still: boolean; stillUrl?: string; colors?: Record<string, string>; speed: number; svg?: boolean; look?: LoopLook }) {
+function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look, tag }: { url: string; still: boolean; stillUrl?: string; colors?: Record<string, string>; speed: number; svg?: boolean; look?: LoopLook; tag?: string }) {
   const changed = !!(colors && Object.keys(colors).length) || speed !== 100
   const [src, setSrc] = useState<string | null>(changed ? null : url)
   const [video, setVideo] = useState(false)
@@ -165,8 +165,8 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look }:
   // An imported background video has the same kind of id; when the file is not a picture, it plays as a video instead.
   if (video) return <LookBox look={look}><video src={url} autoPlay={!still} muted loop playsInline style={style} /></LookBox>
   if (!src) return null
-  if (!still && (isSvg || changed)) return <SvgCanvasLoop key={src} src={src} style={style} look={look} />
-  return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} onError={() => { if (!changed) setVideo(true) }} /></LookBox>
+  if (!still && (isSvg || changed)) return <SvgCanvasLoop key={src} src={src} style={style} look={look} tag={tag} />
+  return <LookBox look={look}><img src={src} alt="" draggable={false} style={style} data-loop-drawn={still ? undefined : tag} onError={() => { if (!changed) setVideo(true) }} /></LookBox>
 }
 
 /**
@@ -286,7 +286,7 @@ function BuiltinLoop({ id, still, colors, speed, look, design }: { id: string; s
   // The same two places every time (drawing, video), so neither starts again when the other comes or goes.
   return (
     <>
-      {drawn ? <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} /> : null}
+      {drawn ? <PictureLoop url={mapMedia(svgMotionUrl(id))} stillUrl={mapMedia(svgMotionThumbUrl(id))} still={still} colors={colors} speed={speed} svg look={look} tag={design?.id ?? id} /> : null}
       {video ? (
         <LookBox key={`v-${video.file}`} look={videoLook}>
           <LoopVideo file={video.file} rate={video.rate} phase={phase} onShown={() => setShown(video.file)} onFail={() => setFailed(video.file)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />

@@ -109,6 +109,7 @@ export function registerIpc(
     loopVideos?: { list(): Record<string, import('@shared/loopVideo').LoopVideoEntry> } // Round 163/164: motion loops drawn once into seamless videos
     inputTest?: { start(device: string): { ok: boolean; message?: string }; stop(): void } // Round 164: listen to a sound input before choosing it
     backgroundJobs?: () => string[] // Round 162: the separate ffmpeg programs running now, by what they do
+    streamLoops?: () => import('@shared/loopReport').LoopReport | null // Round 167: loops on the stream window, video or drawn
     dirs: MediaDirs; media: MediaController; overlay: OverlayController
     audio: AudioController; chat: ChatService; macros: MacroRunner; dmx?: DmxOutput; vmix?: { link: VmixLink; password: SecretStore }; obs?: { link: ObsLink; password: SecretStore }; network: NetworkManager; secrets: SecretStore; extraKeys: SecretMap; ptz: PtzController; fonts: FontLibrary; viewerChat: { chat: ViewerChat; key: SecretStore; facebook?: SecretStore; twitch?: SecretStore }
     pexels: { service: PexelsService; key: SecretStore }
@@ -509,6 +510,7 @@ export function registerIpc(
   // Round 154: the System information page.
   ipcMain.handle('perf:system', (_e, fresh: unknown) => systemInfo(fresh === true))
   ipcMain.handle('perf:gpu', () => gpuSample())
+  ipcMain.handle('perf:streamLoops', () => ctx.streamLoops?.() ?? null)
   ipcMain.handle('perf:setGpu', (e, on: unknown) => { operatorOnly(e); if (typeof on !== 'boolean') throw new Error('Invalid request'); setGpuEnabled(on); return gpuEnabled() })
   ipcMain.handle('perf:restart', (e) => { operatorOnly(e); windows.allowQuit(); app.relaunch(); app.quit() }) // the restart was asked for: no 'Quit LeurCast?'
   ipcMain.handle('local:addFolder', (e) => { operatorOnly(e); return chooseFolder(win()) })

@@ -9,6 +9,8 @@ import { useOperator } from './store'
 import { useControl } from './controlStore'
 import { confirmAsk } from './confirm'
 import { biggestNote, type ProcBreakdown } from '@shared/processBreakdown'
+import { loopReportLine, type LoopReport } from '@shared/loopReport'
+import { svgMotion } from '@shared/motionDesigns'
 
 /**
  * Round 154: Settings › Performance › System information: what this computer is, how it suits each part of the work, what is
@@ -95,6 +97,35 @@ export function ProcessBreakdownCard() {
         )}
       </div>
     </Card>
+  )
+}
+
+/**
+ * Round 167: whether the moving picture on the stream (and an own-size recording, drawn by the same window) plays its made video
+ * (the graphics chip decodes it) or is drawn by the processor 30 times a second. Asked every 3 s while this page is open.
+ */
+export function StreamLoopLine() {
+  const designs = useOperator((s) => s.settings.motionDesigns)
+  const [r, setR] = useState<LoopReport | null>(null)
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    let alive = true
+    const tick = () => void window.api.perf.streamLoops().then((x) => { if (alive) { setR(x); setAsked(true) } }).catch(() => setAsked(true))
+    tick()
+    const t = setInterval(tick, 3000)
+    return () => { alive = false; clearInterval(t) }
+  }, [])
+  const name = (id: string): string => svgMotion(id)?.name ?? designs?.find((d) => d.id === id)?.name ?? 'own design'
+  const line = loopReportLine(r, name)
+  const level: Level | null = line.state === 'video' ? 'good' : line.state === 'drawn' || line.state === 'mixed' ? 'warn' : null
+  return (
+    <div className="mt-3 flex items-start gap-2 rounded-lg border border-line bg-panel p-2.5 text-sm" data-sys-stream-loop={asked ? line.state : 'asking'}>
+      {level ? <LevelIcon level={level} /> : <MonitorCog size={15} className="mt-0.5 shrink-0 text-muted" aria-hidden />}
+      <span><span className="block font-semibold text-ink">Loop on stream: <span data-sys-stream-loop-text>{asked ? line.text : '…'}</span></span>
+        <span className="block text-xs text-muted">{line.state === 'video' ? 'Played from its made video: the graphics chip decodes it, the processor stays free for the encoder.'
+          : line.state === 'drawn' || line.state === 'mixed' ? 'Drawn by the processor: its video is not made yet (made only while nothing is live) or it cannot have one (own colours or speed set on a slide).'
+            : 'Shown while the stream or an own-size recording runs.'}</span></span>
+    </div>
   )
 }
 
@@ -204,6 +235,7 @@ export function SystemInfoSection() {
           ))}
           {info && !issues.length && <li className="flex items-center gap-2 text-sm text-ink"><CheckCircle2 size={15} className="text-ok" aria-hidden /> Nothing: the processor, memory{gpu ? ', graphics card' : ''}{live ? ' and stream' : ''} have room to spare.</li>}
         </ul>
+        <StreamLoopLine />
         {a && (
           <ul className="mt-3 grid grid-cols-2 gap-2" data-sys-suitability>
             {a.suitability.map((x) => (

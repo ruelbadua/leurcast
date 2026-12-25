@@ -232,8 +232,10 @@ function loopVideoFor(id,vs){
 }
 // A loop to draw: its video when there is one; else it is drawn and remembered, so that a video known later (the list arrives a
 // moment after the page opens; a pre-service loop can stay up for half an hour) takes over at the same place in the loop.
-function drawOrPlay(parent,id,vs,look,draw){
-  if(THUMB){draw();return}
+function drawOrPlay(parent,id,vs,look,draw0){
+  if(THUMB){draw0();return}
+  // Round 167: the drawing is marked with the loop's id, so the stream window can tell LeurCast whether it draws or plays it.
+  var draw=function(){var x=draw0();try{if(x&&x.setAttribute)x.setAttribute('data-loop-drawn',id)}catch(e){}return x};
   var e=loopVideoFor(id,vs),born=performance.now();
   if(e){videoLoop(parent,e,look,draw,null,born);return}
   var w={parent:parent,id:id,vs:vs,look:look,draw:draw,el:draw(),born:born};
@@ -270,6 +272,29 @@ function videoLoop(parent,e,look,draw,drawn,born){
   v.src='/loop-video/'+e.file+'?'+credQ();
   var pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(function(){});
   return v;
+}
+// Round 167: in LeurCast's own stream window only (it has the leurcastCapture bridge), which moving pictures are on the page and
+// whether each plays its made video or is drawn, for the System page. Looked up every 2 s (a few elements), told when it changes
+// and every 10 s; the designed countdown's frame (same site) is looked into as well.
+function loopIdOf(v){var s=v.getAttribute('src')||'',i=s.indexOf('loop-video/');if(i<0)return null;s=s.slice(i+11);var j=s.indexOf('.');return j>0?s.slice(0,j):null}
+function loopReport(){
+  var docs=[document],vid={},drw={};
+  try{var fs=document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++){try{var dd=fs[i].contentDocument;if(dd&&dd.body)docs.push(dd)}catch(e){}}}catch(e){}
+  docs.forEach(function(d){
+    var vs=d.querySelectorAll('video[data-loop-video]');
+    for(var k=0;k<vs.length;k++){var v=vs[k],id=loopIdOf(v);if(id&&!v.paused&&v.readyState>=2&&v.style.opacity!=='0')vid[id]=1}
+    var ds=d.querySelectorAll('[data-loop-drawn]');
+    for(var m=0;m<ds.length;m++){var x=ds[m].getAttribute('data-loop-drawn');if(x)drw[x]=1}
+  });
+  var vl=Object.keys(vid).sort().slice(0,8),dl=Object.keys(drw).filter(function(x){return !vid[x]}).sort().slice(0,8);
+  return {v:vl,d:dl};
+}
+var LREP='',LREPAT=0;
+function sendLoopReport(){
+  var cq=window.leurcastCapture;if(!cq||!cq.status)return;
+  var r;try{r=JSON.stringify(loopReport())}catch(e){return}
+  var t=Date.now();if(r===LREP&&t-LREPAT<10000)return;LREP=r;LREPAT=t;
+  try{cq.status('LCLOOP '+r)}catch(e){}
 }
 // An imported loop: a picture (GIF, WebP, SVG…) or, when the file is not a picture, a video. The kind comes from the server.
 function fileLoop(parent,id,svgSrc,look){
@@ -569,7 +594,7 @@ function syncWeb(list){
 }
 ${SLIDE_JS}
 // Round 165: which motion loops have their seamless video (asked at the start and once a minute; nothing for a phone).
-loadLoopVideos();setInterval(loadLoopVideos,60000);
+loadLoopVideos();setInterval(loadLoopVideos,60000);if(!THUMB&&window.leurcastCapture)setInterval(sendLoopReport,2000);
 // Round 149: the next video of a scene, loaded (not played) while the current step runs, so the change from one video to the next
 // shows the new video's first picture at once instead of waiting for the file to open and the decoder to start.
 var fgNext=null,fgNextId=null;

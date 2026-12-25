@@ -18,6 +18,9 @@ import { PerfMeter } from './PerfMeter'
 import { useUi } from './uiPrefs'
 import { openMode, openPlaylistView } from './navigation'
 import { rowOverflows, useFit } from './useFit'
+import { APPEARANCES } from '@shared/appearance'
+import angelHelpDark from '../assets/help/angel-help-dark.svg'
+import angelHelpLight from '../assets/help/angel-help-light.svg'
 import { usePresentations } from './presentationStore'
 import { BrandIcon, BrandLockup } from '../components/Brand'
 import { useAppInfo } from './ApplicationPages'
@@ -77,6 +80,19 @@ function AppMenu({ className, label }: { className: string; label: string }) {
   )
 }
 
+/**
+ * Round 166: the Help & Shortcuts button's picture, the animated angel robot. A version drawn for dark window styles and one for
+ * Daylight; it changes with the window style at once. Shown as a picture (no script can run in it); it floats and flaps its wings,
+ * and holds still when Windows is set to show fewer animations (its own prefers-reduced-motion rule). 20 px tall (22 wide, its
+ * own 512:464 shape), so the button stays the size of the others; it is drawn from the vector file, sharp at every scale.
+ */
+export function HelpAngel({ size = 20 }: { size?: number }) {
+  const look = useOperator((s) => s.settings.appearance)
+  const dark = APPEARANCES.find((a) => a.id === look)?.dark ?? true
+  return <img src={dark ? angelHelpDark : angelHelpLight} alt="" aria-hidden draggable={false} data-help-angel={dark ? 'dark' : 'light'}
+    width={Math.round(size * 512 / 464)} height={size} className="pointer-events-none block select-none" style={{ width: Math.round(size * 512 / 464), height: size }} />
+}
+
 /** The one place for help: Help topics, Keyboard shortcuts, the tour, the setup checklist and what is new. */
 function HelpMenu({ className, label }: { className: string; label: string }) {
   const setDialog = useOperator((s) => s.setDialog)
@@ -87,7 +103,7 @@ function HelpMenu({ className, label }: { className: string; label: string }) {
   return (
     <>
       <button data-tour="help" data-help-menu aria-label={label} title={`${label} (?)`} aria-haspopup="menu" aria-expanded={!!anchor} className={className}
-        onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><HelpCircle size={16} /></button>
+        onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><HelpAngel /></button>
       {anchor && (
         <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Help" width={260}>
           {item('Help topics', BookOpen, () => setDialog('help'), 'Search every topic (?)')}
@@ -395,7 +411,7 @@ export function TopBar() {
         {!serviceMode && <button aria-label={t('top.redo')} title={`${t('top.redo')} (Ctrl+Shift+Z)`} disabled={!editing || !redoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().redo() : redoSong())} className={icon}><Redo2 size={16} /></button>}
         <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />
         <AppMenu className={icon} label={t('top.settings')} />
-        <HelpMenu className={icon} label={t('top.help')} />
+        <HelpMenu className={icon.replace('p-2', 'p-1.5')} label={t('top.help')} />
       </div>
     </header>
   )

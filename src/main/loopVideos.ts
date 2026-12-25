@@ -81,6 +81,15 @@ export class LoopVideos {
     this.wake()
   }
 
+  /**
+   * Round 166: looks at the videos already made, at launch, without making anything. Before, the list stayed empty until the
+   * maker started (90 s after launch), so for the first minute and a half every screen drew its loops although the videos existed.
+   */
+  async scan(): Promise<void> {
+    if (this.quitting) return
+    await this.plan()
+  }
+
   /** Round 164: the designs changed: plan again (a changed design's old video is removed, its new one made later). */
   async refresh(): Promise<void> {
     if (!this.started || this.quitting) return

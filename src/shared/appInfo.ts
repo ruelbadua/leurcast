@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 166: the recording gets its microphone back, smoother countdowns on the stream, and four fixes',
+    items: [
+      'A recording with its own size now uses the microphone again by itself when it is plugged back in, as the stream does.',
+      'Motion loop videos are used from the moment LeurCast opens (before, only after a minute and a half), also behind countdowns on the stream.',
+      'Settings fits the window without a scroll bar on its page list, and the tour card is never cut off at the top of the window.',
+      'The Help & Shortcuts button shows the angel picture, in a dark and a light version that follow the window style.',
+      'Songs › Background… now changes what you see, also on songs whose slides have their own backgrounds.'
+    ]
+  },
+  {
     title: 'Round 165: smoother, lighter motion loops on the stream, and change the microphone during any recording',
     items: [
       'The built-in stream (and OBS / vMix) now plays the smooth pre-made videos of the motion loops instead of drawing them, which takes about half as much of the computer while streaming. The loop looks the same and never goes blank.',

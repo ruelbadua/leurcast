@@ -30,6 +30,10 @@ export interface RecordDeps {
   backupAudioDevice?(): string
   /** Round 165: file work for joining the parts of a recording whose microphone changed (absent: the parts are kept as they are). */
   files?: { write(path: string, text: string): void; remove(path: string): void; rename(from: string, to: string): void; size(path: string): number | null }
+  /** Round 166: the sound inputs listed now (ids), to notice a stopped microphone plugged back in (absent: it is not watched). */
+  listDevices?(): Promise<string[]>
+  /** Round 166: tells the operator a microphone stopped (`using` is the backup or '') or came back (`back`), like the stream does. */
+  deviceLost?(device: string, using: string, back: boolean): void
 }
 
 /** Round 122: where a recording can read the stream's encoded output (StreamController.tap). */
@@ -78,6 +82,10 @@ export class RecordController {
   private switchTimer: unknown = null
   private wantDevice: string | null = null
   private kbBefore = 0 // the size of the finished parts, so the size shown keeps growing
+  // Round 166: a microphone that stopped during this recording (unplugged); it is used again, in a new part, when it is listed again
+  private lostDevice: string | null = null
+  private lostTimer: unknown = null
+  private trying = false // the part now running tries the stopped microphone again
   constructor(private d: RecordDeps) {}
   /** Round 163: whether the running recording holds the sound device itself (a change of device then waits for the next one). */
   opensDevice(): boolean { return isRecording(this.status) && this.ownEncoder && this.child !== null }
@@ -143,6 +151,7 @@ export class RecordController {
     this.closing = []
     this.partOutput = false
     this.kbBefore = 0
+    this.endWatch()
     this.file = file
     this.rec = rec
     this.ffmpeg = ffmpeg
@@ -205,6 +214,7 @@ export class RecordController {
    */
   deviceChanged(device: string): void {
     if (!this.opensDevice() || this.stopping) return
+    if (this.lostDevice !== null && device !== this.device) this.endWatch() // choosing another microphone ends the waiting
     this.wantDevice = device
     if (this.switchTimer !== null) return
     this.switchTimer = this.later(() => {
@@ -255,6 +265,42 @@ export class RecordController {
     return true
   }
 
+  /** Round 166: looks every few seconds whether the stopped microphone is listed again, then tries it in a new part. */
+  private watchLost(ms: number): void {
+    if (this.lostTimer !== null) this.cancelHandle(this.lostTimer)
+    this.lostTimer = null
+    if (this.lostDevice === null || !this.d.listDevices) return
+    this.lostTimer = this.later(() => {
+      this.lostTimer = null
+      const dev = this.lostDevice
+      if (dev === null || this.stopping || !this.opensDevice()) return
+      void this.d.listDevices!().then((ids) => {
+        if (this.lostDevice !== dev || this.stopping || !this.opensDevice() || this.lostTimer !== null) return
+        if (!ids.includes(dev)) { this.watchLost(5_000); return }
+        if (this.switchTimer !== null || !this.child) { this.watchLost(2_000); return }
+        this.d.log?.('info', `The recording's sound device "${dev}" is listed again; trying it in a new part`)
+        this.trying = true
+        if (!this.newPart(dev)) { this.trying = false; this.watchLost(15_000) }
+      }, () => this.watchLost(5_000))
+    }, ms)
+  }
+
+  /** Round 166: the part trying the stopped microphone is recording with it: it is back. */
+  private cameBack(): void {
+    const dev = this.lostDevice ?? this.device
+    this.trying = false
+    this.endWatch()
+    this.d.log?.('info', `The recording's sound device "${dev}" is back; the recording uses it again`)
+    this.d.deviceLost?.(dev, dev, true)
+  }
+
+  private endWatch(): void {
+    if (this.lostTimer !== null) this.cancelHandle(this.lostTimer)
+    this.lostTimer = null
+    this.lostDevice = null
+    this.trying = false
+  }
+
   private file = ''
   private startedAt = 0
   private clock(): number { return this.d.now?.() ?? Date.now() }
@@ -274,6 +320,7 @@ export class RecordController {
       // A copy (Round 122) prints `size= time= bitrate= speed=` with no frame count: that is progress too.
       const c = parseProgress(line) ? null : parseSenderProgress(line)
       const p = c && c.timeSec > 0 ? { frame: 1, fps: 0, bitrateKbps: 0, speed: c.speed, dropped: 0, sizeKb: c.sizeKb } : parseProgress(line)
+      if (p && !this.partOutput && this.trying) this.cameBack()
       if (p) { this.partOutput = true; this.set({ type: 'progress', progress: p.sizeKb ? { ...p, sizeKb: p.sizeKb + this.kbBefore } : p, now: (this.d.now ?? Date.now)() }) }
     }
   }
@@ -284,11 +331,23 @@ export class RecordController {
     // with the backup device, or none, instead of ending. A new part whose device would not open at all is dropped the same way.
     if (!this.stopping && this.ownEncoder && this.device && this.capture && soundDeviceFailed(this.tail) && (this.partOutput || this.parts.length > 1)) {
       const dev = this.device, b = this.d.backupAudioDevice?.() ?? ''
-      const next = b && b !== dev ? b : ''
+      const retry = this.trying && !this.partOutput // the stopped microphone is listed again but still does not open
+      const next = b && b !== dev && b !== this.lostDevice ? b : ''
       if (!this.partOutput) { const dead = this.parts.pop(); if (dead) try { this.d.files?.remove(dead) } catch { /* nothing there */ } }
-      this.d.log?.('warn', `The recording's sound device "${dev}" ${this.partOutput ? 'stopped' : 'could not be opened'}; the recording goes on with ${next ? `the backup "${next}"` : 'no device'}`)
+      this.trying = false
+      if (retry) this.d.log?.('info', `The recording's sound device "${dev}" is listed again but did not open; going on with ${next ? `the backup "${next}"` : 'no device'} and trying again later`)
+      else this.d.log?.('warn', `The recording's sound device "${dev}" ${this.partOutput ? 'stopped' : 'could not be opened'}; the recording goes on with ${next ? `the backup "${next}"` : 'no device'}`)
+      // Round 166: a microphone that worked in this recording and stopped is watched, and used again when it is plugged back in.
+      // One that never opened (a wrong choice) is not.
+      const worked = this.partOutput
+      const watch = worked || retry
+      if (worked && this.lostDevice === null) this.lostDevice = dev
       this.child = null
-      if (this.newPart(next, null)) return
+      if (this.newPart(next, null)) {
+        if (worked) this.d.deviceLost?.(this.lostDevice ?? dev, next, false)
+        if (watch && this.lostDevice !== null) this.watchLost(retry ? 15_000 : 5_000)
+        return
+      }
     }
     this.cancelTimer()
     this.child = null
@@ -373,6 +432,7 @@ export class RecordController {
     if (!isRecording(this.status)) { if (this.status.state === 'error') this.set({ type: 'stop' }); return }
     this.stopping = true
     if (this.switchTimer !== null) { this.cancelHandle(this.switchTimer); this.switchTimer = null; this.wantDevice = null }
+    this.endWatch()
     this.set({ type: 'stop' })
     const c = this.child
     if (!c) { this.teardown(); this.set({ type: 'exit', stderr: '', stopping: true }); return }

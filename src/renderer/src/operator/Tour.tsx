@@ -1,19 +1,20 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TOUR_STEPS } from '@shared/help'
 import { BrandLockup } from '../components/Brand'
 import { useOperator } from './store'
+import { tourCardPlace, type TourBox as Box } from '@shared/tourPlace'
 
 export const TOUR_SEEN_KEY = 'shepherd.tourSeen'
 export const markTourSeen = (): void => { try { localStorage.setItem(TOUR_SEEN_KEY, '1') } catch { /* private mode: it just shows again */ } }
 export const tourSeen = (): boolean => { try { return localStorage.getItem(TOUR_SEEN_KEY) === '1' } catch { return true } }
-
-interface Box { top: number; left: number; width: number; height: number }
 
 /** A short walk through the main workflow. Each step points at the part of the screen it talks about. */
 export function Tour() {
   const setDialog = useOperator((s) => s.setDialog)
   const [i, setI] = useState(0)
   const [box, setBox] = useState<Box | null>(null)
+  const card = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 380, h: 220, vw: window.innerWidth, vh: window.innerHeight })
   const step = TOUR_STEPS[i]
   const last = i === TOUR_STEPS.length - 1
   const close = () => { markTourSeen(); setDialog(null) }
@@ -30,6 +31,19 @@ export function Tour() {
     return () => window.removeEventListener('resize', measure)
   }, [step])
 
+  // The card's own size (it changes with the step's text, the logo on step 1 and the interface scale), measured before it is painted.
+  useLayoutEffect(() => {
+    const fit = () => {
+      const r = card.current?.getBoundingClientRect()
+      if (r) setSize((o) => (o.w === r.width && o.h === r.height && o.vw === window.innerWidth && o.vh === window.innerHeight ? o : { w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight }))
+    }
+    fit()
+    const ro = typeof ResizeObserver !== 'undefined' && card.current ? new ResizeObserver(fit) : null
+    if (ro && card.current) ro.observe(card.current)
+    window.addEventListener('resize', fit)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', fit) }
+  }, [i])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); close() }
@@ -41,18 +55,16 @@ export function Tour() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last])
 
-  // The card sits below the highlighted area when there is room, above it otherwise, and in the middle when nothing is highlighted.
-  const W = 380
-  const vw = window.innerWidth, vh = window.innerHeight
-  const cardStyle = box
-    ? { width: W, left: Math.min(Math.max(12, box.left + box.width / 2 - W / 2), vw - W - 12), ...(box.top + box.height + 200 < vh ? { top: box.top + box.height + 14 } : { bottom: vh - box.top + 14 }) }
-    : { width: W, left: (vw - W) / 2, top: Math.max(40, vh / 2 - 120) }
+  // The card never leaves the window: narrower than 380 px on a small window, scrolling inside itself if the window is very short.
+  const W = Math.min(380, size.vw - 24)
+  const at = tourCardPlace(box, W, size.h, size.vw, size.vh)
+  const cardStyle = { width: W, left: at.left, top: at.top, maxHeight: size.vh - 24 }
 
   return (
     <div className="fixed inset-0 z-60" role="dialog" aria-modal="true" aria-label="Getting started tour">
       <div className="absolute inset-0 bg-black/55" onMouseDown={close} />
       {box && <div aria-hidden className="pointer-events-none absolute rounded-md border-2 border-preview" style={{ top: box.top - 4, left: box.left - 4, width: box.width + 8, height: box.height + 8, boxShadow: '0 0 0 9999px rgba(0,0,0,0.45)' }} />}
-      <div className="absolute rounded-lg border border-line bg-panel p-4 shadow-xl" style={cardStyle}>
+      <div ref={card} data-tour-card className="absolute overflow-y-auto rounded-lg border border-line bg-panel p-4 shadow-xl" style={cardStyle}>
         {i === 0 && <div className="mb-3 flex justify-center border-b border-line pb-3"><BrandLockup height={36} /></div>}
         <p className="mb-1 text-[11px] uppercase tracking-wide text-muted">Step {i + 1} of {TOUR_STEPS.length}</p>
         <h2 className="mb-1 text-[15px] font-semibold">{step.title}</h2>

@@ -136,6 +136,8 @@ interface OperatorState {
   setSongQuery: (q: string) => void
   setTrash: (t: boolean) => void
   openSong: (id: number) => Promise<void>
+  /** Round 166: saves the open song's waiting edits now (before something else saves the same song). */
+  saveSongNow: () => Promise<void>
   createSong: (v: { title: string; author: string; lyrics: string; maxLines: number }) => Promise<void>
   duplicateSong: () => Promise<void>
   deleteSong: () => Promise<void>
@@ -669,6 +671,7 @@ export const useOperator = create<OperatorState>((set, get) => {
       queryTimer = setTimeout(() => void get().loadSongs(), 120)
     },
     setTrash: (trash) => { set({ trash }); void get().loadSongs() },
+    saveSongNow: () => flushSong(),
     openSong: async (id) => {
       await flushSong()
       try {

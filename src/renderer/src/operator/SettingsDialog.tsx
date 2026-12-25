@@ -402,12 +402,15 @@ export function SettingsDialog() {
   const setSize = (w: number, h: number) => void saveSetting('outputWidth', w).then(() => saveSetting('outputHeight', h))
   return (
     <Modal title={t('settings.title')} width={900}>
-      <div className="-mx-5 -my-4 grid h-[min(620px,calc(100vh-9rem))] grid-cols-[210px_1fr]">
-        <nav role="tablist" aria-orientation="vertical" aria-label={t('settings.title')} className="flex flex-col gap-0.5 overflow-auto border-r border-line bg-base/40 p-2.5">
+      {/* Round 166: the page list fits the dialog's height. Its 12 rows were 48 px each (620 px), so on a window under about 760 px
+          tall, or with a larger Interface scale, the list got its own scroll bar. Now each row takes an equal share of the height
+          (at most 46 px, at least 30 px), so the list only scrolls on a window too short for 12 rows of 30 px. */}
+      <div className="-mx-5 -my-4 grid h-[min(640px,calc(100vh-8rem))] grid-cols-[210px_1fr]">
+        <nav role="tablist" aria-orientation="vertical" aria-label={t('settings.title')} data-settings-nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto border-r border-line bg-base/40 p-2">
           {SECTIONS.map((s) => (
-            <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => setSection(s.id)}
-              className={`flex items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm ${section === s.id ? 'bg-preview/15 font-semibold text-preview ring-1 ring-preview/40' : 'text-muted hover:translate-x-0.5 hover:bg-raised hover:text-ink'}`}>
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, var(--ic-${s.hue}) 16%, transparent)`, color: `var(--ic-${s.hue})` }}><s.icon size={16} aria-hidden /></span> {s.key ? t(s.key) : s.label}
+            <button key={s.id} role="tab" aria-selected={section === s.id} onClick={() => setSection(s.id)} style={{ flex: '0 1 46px', minHeight: 30 }}
+              className={`flex items-center gap-2.5 rounded-lg px-2 text-left text-sm leading-tight ${section === s.id ? 'bg-preview/15 font-semibold text-preview ring-1 ring-inset ring-preview/40' : 'text-muted hover:translate-x-0.5 hover:bg-raised hover:text-ink'}`}>
+              <span className="grid aspect-square h-[min(2rem,calc(100%-6px))] shrink-0 place-items-center rounded-full" style={{ background: `color-mix(in srgb, var(--ic-${s.hue}) 16%, transparent)`, color: `var(--ic-${s.hue})` }}><s.icon size={16} aria-hidden /></span> {s.key ? t(s.key) : s.label}
             </button>
           ))}
         </nav>

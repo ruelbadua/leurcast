@@ -409,6 +409,9 @@ app.whenReady().then(async () => {
     appAudio: { port: () => recordAudio.port, push: (a) => recordAudio.push(a) },
     // Round 165: a recording with its own size switches microphone in a new part; the parts are joined when it stops.
     backupAudioDevice: () => settings.get('stream').backupAudioDevice ?? '',
+    // Round 166: a microphone that stopped during such a recording is used again when it is plugged back in, as the stream does.
+    listDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? (await listAudioInputs(p)).map((x) => x.id) : [] },
+    deviceLost: (device, using, back) => windows.sendOperator('stream:micLost', { device, using, back }),
     files: { write: (p, t) => writeFileSync(p, t, 'utf8'), remove: (p) => { if (existsSync(p)) unlinkSync(p) }, rename: (a, b) => renameSync(a, b), size: (p) => { try { return statSync(p).size } catch { return null } } },
     emit: (s) => {
       windows.broadcast('record:status', s)
@@ -448,6 +451,7 @@ app.whenReady().then(async () => {
     draw: drawSvgFrames,
     log: (l, m) => log(l, m)
   })
+  if (!smokeFile) void loopVideos.scan() // Round 166: the videos already made are played from the start; new ones are still made later
   if (!smokeFile) { const t = setTimeout(() => { void loopVideos.start() }, Number(process.env.LEURCAST_LOOP_VIDEOS_AFTER_MS) || 90_000); t.unref?.() }
   app.on('will-quit', () => loopVideos.stop())
   // Round 164: "hear before you switch" (a short ffmpeg listen, levels to the operator window)

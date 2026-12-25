@@ -129,11 +129,18 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 72. ~~Take down what Announce on screen put up.~~ Done (Take it down on the phone, Announce permission).
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
-**Round 165**
+**Round 166**
+302. ~~A recording with its own size uses the stopped microphone again by itself when it is listed and opens (every 5 s; 15 s after a failed try; ended by choosing another or stopping).~~ **Open**: unit-tested with the Windows (dshow) error texts; a real unplug cannot be shown with PulseAudio here. Unplug and replug a USB microphone during a short own-size recording on the church PC.
+303. ~~Made motion loop videos are listed when LeurCast opens (before: only when the maker started, 90 s later), so screens and the stream play them at once.~~
+304. ~~Settings page list fits the dialog's height (rows share it, 30–46 px).~~ **Open**: on a window shorter than about 560 px the list scrolls again (12 rows of 30 px).
+305. ~~Tour card always inside the window (measured; below, above, beside or over the highlighted area).~~
+306. ~~Help & Shortcuts button: the angel picture, dark and light versions following the window style; holds still with reduced motion.~~
+307. ~~Songs › Background… (selected bar): offers to cover slides with their own background, starts on the current background, saves waiting edits first, honest note after Apply.~~ The service order's Background… (for one service) already covers every slide of the song and is unchanged.
+
 298. ~~The stream page (built-in stream, OBS / vMix page) plays the made loop videos: built-in loops and own designs with a video of their current look; drawn until the video plays, then a 0.6 s fade at the same point; drawing again if the video fails.~~ **Open**: measured here (Linux, software drawing); check the CPU on the church PC under Settings › System while streaming a loop.
 299. ~~A recording with its own size and quality switches microphone while it runs (a new part, joined at stop without re-encoding); a lost microphone goes on with the backup.~~ **Open**: tested here with PulseAudio; on Windows (dshow) try a switch during a short own-size recording on the church PC. The joined file is written after Stop, so a very long recording needs a few seconds more to finish.
-300. ~~Countdown designs on the stream page (their own frame) ask for the loop videos the same way.~~ **Open**: covered by unit tests only; not yet watched in a live stream with a countdown on a motion loop.
-301. A recording's microphone does not come back by itself when an unplugged device is plugged in again (the stream does, since Round 164). Choosing it again starts a new part with it.
+300. ~~Countdown designs on the stream page (their own frame) ask for the loop videos the same way.~~ Checked in a live stream in Round 166 (plain countdown and an own design on a motion loop both play the video).
+301. ~~A recording's microphone does not come back by itself when an unplugged device is plugged in again.~~ Done in Round 166 (C1).
 
 **Round 164**
 292. ~~A sound device that stops during a stream or recording no longer ends it: the backup microphone (or none) is used, and the device is used again by itself when it is listed and opens.~~ **Open**: tested with the encoder's real error texts in unit tests and with PulseAudio here (which moves a recording to another source instead of failing); check by unplugging the USB microphone on the church PC during a test stream.

@@ -193,7 +193,7 @@ app.whenReady().then(async () => {
   const licenseTimer = setInterval(() => license.refresh(), 60 * 60 * 1000)
   licenseTimer.unref?.()
   let roomVideo = (_s: MediaState): void => {} // Round 132: set once the stream controller exists
-  const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s); roomVideo(s) })
+  const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s); roomVideo(s) }, undefined, { screenOpen: () => windows.status().open, durationOf: (id) => mediaRepo.getAsset(db, id)?.durationMs ?? null })
   windows.onAudienceCrash = () => media.markCrash()
   windows.onAudienceClosed = () => media.detach()
   let feed: StageFeed = EMPTY_FEED

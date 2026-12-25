@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 172: the camera keeps moving when a video starts or ends',
+    items: [
+      'On the stream, the feed for OBS and vMix, and the recording, the camera no longer stands still while a video loads or when it ends.',
+      'A video put live before any audience screen is open now plays on the stream. Before, it stayed on “loading”.',
+      'With the OBS connection turned on, the log says where OBS loses frames: the network, the encoder or the graphics.',
+      'The log blames low light for a slow camera only when the camera itself sends too few pictures, not when the computer is busy.'
+    ]
+  },
+  {
     title: 'Round 171: a warning when the microphone is silent',
     items: [
       'LeurCast now warns when no sound comes from the microphone during a stream, the feed for OBS and vMix, or a recording, even while a video plays. It says so after 30 seconds, or after 3 minutes when the microphone was heard before.',

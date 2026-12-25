@@ -192,8 +192,7 @@ describe('Round 149: the stream’s camera on other computers', () => {
     expect(page).toContain("(after '+camFails+' tries)")
   })
   it('the camera’s real picture rate goes to the log', () => {
-    expect(page).toContain("camSay('Stream camera: '")
-    expect(page).toContain("camera\\'s low-light setting")
+    expect(page).toContain("camSay(camText('Stream camera'")
   })
 })
 
@@ -244,6 +243,6 @@ describe('Round 149: phone remote on 2.4 and 5 GHz Wi-Fi', () => {
 describe('round 149: the copy of a live camera is never an empty box', () => {
   it('lays the still of the last picture under the live copy', () => {
     const s = readFileSync(join(__dirname, '../src/main/web/pages.ts'), 'utf8')
-    expect(s).toContain('if(liveCam&&o.srcObject){k.parentNode.insertBefore(n,k);')
+    expect(s).toContain("if(liveCam&&o.srcObject){n.style.position=k.style.position='absolute';n.style.inset=k.style.inset='0';k.parentNode.insertBefore(n,k);")
   })
 })

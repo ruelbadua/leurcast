@@ -47,6 +47,7 @@ export async function startObsStandIn({ password = '', scenes = ['Camera', 'Slid
       case 'GetSceneList': return ok({ currentProgramSceneName: obs.program, currentPreviewSceneName: obs.studioMode ? obs.preview : null, scenes: obs.scenes.map((s, i) => ({ sceneName: s.name, sceneIndex: i })) })
       case 'GetStudioModeEnabled': return ok({ studioModeEnabled: obs.studioMode })
       case 'GetStreamStatus': return ok({ outputActive: obs.streaming })
+      case 'GetStats': return ok(obs.stats ?? {})
       case 'GetRecordStatus': return ok({ outputActive: obs.recording })
       case 'GetInputList': return ok({ inputs: obs.inputs.map((i) => ({ ...i })) })
       case 'GetSceneItemId': { const s = scene(d.sceneName); const it = s?.items.find((i) => i.source === d.sourceName); return it ? ok({ sceneItemId: it.id }) : fail(600, 'No scene items were found in the specified scene by that name or offset.') }

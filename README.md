@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 172: The camera keeps moving when a video starts or ends
+
+- Under a program transition the camera stood still for as long as a new video took to load (0.9 s in a user's recording). The live camera in the copy of the old picture was laid out below its still, out of sight; it now lies over it. A video that ends goes into the copy as it is and plays on while it fades, and is let go after the transition. Measurements: `docs/performance-round172.md`.
+- A video put live while no audience screen is open runs by LeurCast's own time (`MediaController`), so the stream plays it. A screen opened within 5 seconds shows it from the beginning; one opened later joins it.
+- With the OBS connection on, frames OBS loses while it streams or records go to the log once a minute with their place (network, encoder, graphics), and a total at the end (`src/shared/obsDrops.ts`).
+- The log line about the camera's speed separates a slow camera from a busy computer (`src/shared/camRate.ts`).
+
 ## Round 171: Microphone warning
 
 - The microphone's own sound is measured before the mix, so a playing video no longer hides a muted microphone. Nothing under -80 dB for 30 seconds (3 minutes when it was heard before) gives a message and a mark on the Mic button, during a stream, the feed for OBS and vMix, and both kinds of recording.

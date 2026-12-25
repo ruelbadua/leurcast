@@ -1,3 +1,4 @@
+import { ObsDropWatch, readObsCounts } from '@shared/obsDrops'
 import { createHash } from 'node:crypto'
 import { legacySourceToRename } from '@shared/legacyName'
 import {
@@ -179,6 +180,7 @@ export class ObsLink {
   }
 
   private fail(message: string): void {
+    for (const l of this.drops.end(Date.now())) this.d.log?.('info', l)
     this.status = null
     this.error = message
     if (message !== this.lastErrorLogged) { this.lastErrorLogged = message; this.d.log?.('warn', `OBS: ${message}`) }
@@ -221,6 +223,15 @@ export class ObsLink {
     this.retry = setTimeout(() => { this.retry = null; void this.ensure() }, this.d.retryMs ?? 3000)
   }
 
+  // Round 172: where OBS loses frames (network, encoder or graphics) goes to LeurCast's log while OBS streams or records.
+  private drops = new ObsDropWatch()
+  private async watchDrops(session: ObsSession, stream: Record<string, unknown>, recording: boolean): Promise<void> {
+    try {
+      const c = readObsCounts(await session.request('GetStats'), stream, recording)
+      for (const l of this.drops.add(c, Date.now())) this.d.log?.('info', l)
+    } catch { /* only information: OBS's status is read without it */ }
+  }
+
   private renamedLegacy = false
   private async read(session: ObsSession): Promise<ObsStatus> {
     const s = this.d.settings()
@@ -229,6 +240,7 @@ export class ObsLink {
       session.request('GetSceneList'), session.request('GetStudioModeEnabled'), session.request('GetStreamStatus'), session.request('GetRecordStatus'),
       session.request('GetInputList')
     ])
+    void this.watchDrops(session, stream, record.outputActive === true)
     const scenes = readSceneList(list)
     let names = Array.isArray(inputs.inputs) ? (inputs.inputs as { inputName?: unknown }[]).map((i) => i.inputName) : []
     // Round 136: a source added before the app was renamed is still called CueDeck in OBS; it becomes LeurCast.

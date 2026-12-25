@@ -11,6 +11,7 @@ import { KEEP_AWAKE_JS } from './keepAwake'
 import { QUICK_DURATIONS } from '../../shared/chat'
 import { COUNTDOWN_CSS, PER_SECOND } from '../../shared/countdownFx'
 import { effectFor } from '../../shared/streamTransition'
+import { camRateText } from '@shared/camRate'
 
 /** Built-in motion loops as style strings, applied through the CSSOM (inline style attributes are blocked by the page's policy). */
 const MOTION_JSON = JSON.stringify(Object.fromEntries(MOTION_LOOPS.map((m) => [m.id, motionLayers(m.id)])))
@@ -606,10 +607,17 @@ function fgPreload(id){
   var v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=mediaUrl(id);
   fgNext=v;fgNextId=id;
 }
+// Round 172: a video leaving the program is stopped and let go only after the transition: under the copy it is not seen, and stopping
+// a player takes up to 0.1 s, which held the whole picture still just as the transition began.
+function fgRelease(v){
+  if(!v)return;
+  var end=function(){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}};
+  if(ptEl)setTimeout(end,ptFadeMs+250);else end();
+}
 function syncMedia(m){
   // The full-screen video the operator plays from the media bar. Muted: browser sources carry no sound.
   if(transparent||!m){
-    if(fgVid){fgVid.pause();fgVid.removeAttribute('src');fgVid.load();fgVid=null}
+    if(fgVid){fgRelease(fgVid);fgVid=null}
     fgStopAud();
     if(fgId!==null){fgEl.textContent='';fgId=null}
     return;
@@ -621,7 +629,7 @@ function syncMedia(m){
   }
   fgLast=m;
   if(!fgVid||fgId!==m.assetId){
-    fgEl.textContent='';fgStopAud();
+    fgRelease(fgVid);fgEl.textContent='';fgStopAud();
     // Round 149: a scene's next video was loaded in advance (fgPreload): it is used as it is, with its first picture ready.
     if(fgNext&&fgNextId===m.assetId){fgVid=fgNext;fgNext=null;fgNextId=null;fgVid.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000';fgEl.appendChild(fgVid)}
     else{fgVid=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);fgVid.src=mediaUrl(m.assetId)}
@@ -907,12 +915,15 @@ function openCam2(c){
     if(cam2Fails===1||cam2Fails%12===0)camSay('The stream could not open the second camera '+(c.deviceLabel||'')+': '+((e&&(e.name+' '+(e.message||'')))||'unknown')+' (the slides stay in that picture; trying again every 5 s)');
     setTimeout(function(){if(lastO)render(lastO)},5100)}});
 }
+// Round 172: how many pictures the camera itself has delivered (null when Chromium does not say), next to how many the page showed.
+var camText=${camRateText.toString()};
+function camSent(tr){try{var x=tr&&tr.stats,n=x&&x.totalFrames;return typeof n==='number'?n:null}catch(e){return null}}
 function camRate(s,c){
   if(camRateT)clearTimeout(camRateT);
-  var tr=s.getVideoTracks()[0],st=tr&&tr.getSettings?tr.getSettings():{},f0=camFrames;
+  var tr=s.getVideoTracks()[0],st=tr&&tr.getSettings?tr.getSettings():{},f0=camFrames,n0=camSent(tr);
   camRateT=setTimeout(function(){camRateT=null;if(camStream!==s)return;
-    var got=Math.round((camFrames-f0)/10),want=Math.round(st.frameRate||c.fps||30);
-    camSay('Stream camera: '+(st.width||'?')+'x'+(st.height||'?')+' at '+want+' pictures a second asked; it sent '+got+' a second'+(got>0&&got<want*0.8?' (fewer than asked: usually the camera\\'s low-light setting in a dim room; more light, or turning off low-light compensation in the camera\\'s own settings, gives the full rate)':''));
+    var got=Math.round((camFrames-f0)/10),want=Math.round(st.frameRate||c.fps||30),n1=camSent(tr);
+    camSay(camText('Stream camera',(st.width||'?')+'x'+(st.height||'?'),want,got,n0===null||n1===null?null:Math.round((n1-n0)/10)));
   },10000);
 }
 function openCam(c){
@@ -1070,7 +1081,7 @@ function streamPage(){return mode==='frame'&&!transparent&&!phone&&!AUDIENCE}
 // two pictures. The sound is mixed apart from the picture and is not touched.
 var ptEffect=${effectFor.toString()};
 var ptKey=null,ptEl=null,ptAnim=null,ptHoldT=null,ptPre=false,ptMoveT=null,ptMoveMs=0,ptFadeMs=0,ptAt=0;var ptStepKey=null;
-function ptCopy(node,liveCam){
+function ptCopy(node,liveCam,takeVid){
   var c=node.cloneNode(true);
   c.querySelectorAll('iframe').forEach(function(f){f.parentNode.removeChild(f)});
   var oc=node.querySelectorAll('canvas'),cc=c.querySelectorAll('canvas');
@@ -1078,11 +1089,20 @@ function ptCopy(node,liveCam){
   var ov=node.querySelectorAll('video'),cv=c.querySelectorAll('video');
   for(var i=0;i<cv.length&&i<ov.length;i++){
     var o=ov[i],k=cv[i];k.removeAttribute('src');k.removeAttribute('autoplay');
+    // Round 172: a video leaving the program goes into the copy itself and plays on while it fades. Taking a picture of it stopped the
+    // page for up to 0.2 s, and with it the camera, just as the transition began.
+    if(takeVid&&o===fgVid){k.parentNode.replaceChild(o,k);continue}
     var n=document.createElement('canvas');n.style.cssText=o.style.cssText;n.className=o.className;
-    if(o.readyState>=2&&o.videoWidth){n.width=o.videoWidth;n.height=o.videoHeight;try{n.getContext('2d').drawImage(o,0,0)}catch(e){}}
-    else{n.width=2;n.height=2;n.style.visibility='hidden'}
+    if(o.readyState>=2&&o.videoWidth){
+      // Round 172: no larger than it is shown. A 1080p camera shown in half the picture needs a quarter of the copying.
+      var q=Math.min(1,Math.max((o.clientWidth||o.videoWidth)/o.videoWidth,(o.clientHeight||o.videoHeight)/o.videoHeight));
+      n.width=Math.max(2,Math.round(o.videoWidth*q));n.height=Math.max(2,Math.round(o.videoHeight*q));
+      try{n.getContext('2d').drawImage(o,0,0,n.width,n.height)}catch(e){}
+    }else{n.width=2;n.height=2;n.style.visibility='hidden'}
     // The same camera stays live in the copy; its still lies under it until the copy shows its own first picture (no black box).
-    if(liveCam&&o.srcObject){k.parentNode.insertBefore(n,k);k.srcObject=o.srcObject;k.muted=true;var p=k.play();if(p&&p.catch)p.catch(function(){});continue}
+    // Round 172: both fill the box, one over the other. They were laid out one after the other, so the live one was below the box,
+    // out of sight, and the camera stood still for as long as a new video took to load (0.9 s in a user's recording).
+    if(liveCam&&o.srcObject){n.style.position=k.style.position='absolute';n.style.inset=k.style.inset='0';k.parentNode.insertBefore(n,k);k.srcObject=o.srcObject;k.muted=true;var p=k.play();if(p&&p.catch)p.catch(function(){});continue}
     k.parentNode.replaceChild(n,k);
   }
   return c;
@@ -1091,18 +1111,18 @@ function ptSync(o,c){try{var a=o.getAnimations({subtree:true}),b=c.getAnimations
 function ptDrop(){
   if(ptHoldT){clearTimeout(ptHoldT);ptHoldT=null}
   if(ptAnim){try{ptAnim.cancel()}catch(e){}ptAnim=null}
-  if(ptEl){ptEl.querySelectorAll('video').forEach(function(v){try{v.pause();v.srcObject=null}catch(e){}});if(ptEl.parentNode)ptEl.parentNode.removeChild(ptEl);ptEl=null}
+  if(ptEl){ptEl.querySelectorAll('video').forEach(function(v){if(v.srcObject)try{v.pause();v.srcObject=null}catch(e){}});if(ptEl.parentNode)ptEl.parentNode.removeChild(ptEl);ptEl=null}
   ptFadeMs=0;
 }
 // A copy of the parts named (the background, the program, the layout's layers), over them and under props, messages and black.
-function ptSnap(parts,liveCam){
+function ptSnap(parts,liveCam,takeVid){
   ptDrop();
   var r=document.createElement('div');r.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';
   var pairs=[];
   // A designed countdown is drawn in a frame, which cannot be copied: the frame stays and fades out by itself (frameCountdown),
   // and the copy leaves its place open (nothing of the old program under it shows in the copy).
   var frameOn=!!(cdFrame&&cdFrameReady&&cdFrame.style.display==='block');
-  parts.forEach(function(p){if(!p||getComputedStyle(p).display==='none')return;var c=ptCopy(p,liveCam);
+  parts.forEach(function(p){if(!p||getComputedStyle(p).display==='none')return;var c=ptCopy(p,liveCam,takeVid);
     if(frameOn&&p===progEl){var s=c.querySelector('#stage'),d=c.querySelector('#cd');if(s)s.style.visibility='hidden';if(d)d.style.visibility='hidden'}
     r.appendChild(c);pairs.push([p,c])});
   propsEl.parentNode.insertBefore(r,propsEl);
@@ -1170,7 +1190,7 @@ function progTransition(o,own){
     if(k.layout!==prev.layout){ptSnap([bglEl,layEl],true);ptRun('crossfade',T.ms,null)}
     return true;
   }
-  if(!ptPre)ptSnap([bglEl,progEl,layEl],k.camStream===prev.camStream);
+  if(!ptPre)ptSnap([bglEl,progEl,layEl],k.camStream===prev.camStream,!!prev.video&&k.video!==prev.video);
   ptPre=false;
   // A new video or a camera that is not showing pictures yet: the copy stays until it shows one (a cut too).
   ptRun(eff,T.ms,newVid?'fg':camNew?'cam':null);

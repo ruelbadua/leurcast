@@ -861,7 +861,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Round 168
 312. ~~A recording with its own size loses length on a busy PC, and its picture runs ahead of its sound.~~ Done in Round 168; to be confirmed on the church PC.
-313. A video put live while no audience screen has been opened stays on "loading", and the stream page starts it again about every 10 seconds (found while testing Round 168; with an audience screen open it plays normally).
+313. ~~A video put live while no audience screen has been opened stays on "loading", and the stream page starts it again about every 10 seconds (found while testing Round 168; with an audience screen open it plays normally).~~ Done in Round 172.
 
 ## Round 169
 314. ~~A recording with its own size has its picture ahead of its sound, most of all for videos, and drops to 10 pictures a second without need.~~ Done in Round 169; to be confirmed on the church PC.
@@ -871,3 +871,6 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Round 171
 318. ~~Nothing says that the microphone is silent while only the feed or a recording runs, or while a video plays.~~ Done in Round 171. A microphone heard before is reported after 3 minutes of silence; to be tried in a service with noise suppression on.
+
+## Round 172
+319. ~~The camera stands still on the stream while a video loads and as it ends.~~ Done in Round 172; to be confirmed on the church PC. With two processor cores about 0.3 s is left at a video's start here (nothing with four).

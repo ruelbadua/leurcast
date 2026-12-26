@@ -71,6 +71,9 @@ export function cleanLyrics(raw: string): { text: string; author: string; copyri
     if (NOISE.test(l)) return []
     const c = seen > full - 4 || seen <= 3 ? CREDIT.exec(l) : null
     if (c) { author ||= c[1].replace(/\s*\/\s*/g, ', ').trim(); return [] }
+    // "Chorus x2": the name of a part, with how often it is sung
+    const times = /^[[({]?((?:pre[\s-]?chorus|chorus|refrain|verse|bridge|tag|ending|outro)(?:\s*\d+)?)\s*[([]?(x\s?\d+|\d+\s?x)[)\]]?[)\]}]?:?$/i.exec(l)
+    if (times && parseHeader(times[1])) return ['', `[${parseHeader(times[1])!.label} ${times[2].replace(/\s/g, '')}]`]
     const inner = /^[[({](.{1,60})[\])}]:?$/.exec(l)?.[1] ?? l, h = parseHeader(inner.split(/\s*[:–—|-]\s+/)[0].replace(/:$/, ''))
     return h && (inner !== l || !/\s[:–—|-]\s/.test(l)) && h.kind !== 'custom' ? ['', `[${h.label}]`] : [l]
   })
@@ -117,15 +120,15 @@ export const READ_SELECTION = `(() => {
       if (n === r.startContainer) t = t.slice(r.startOffset);
       const css = getComputedStyle(n.parentElement);
       if (css.userSelect === 'none' || css.visibility === 'hidden') continue;
-      if (!css.whiteSpace.startsWith('pre')) t = t.replace(/\\s+/g, ' ');
-      if (!t.trim() && !/\\n/.test(t)) { if (out.length && breaks === 0 && t) out.push(' '); continue; }
+      const pre = css.whiteSpace.startsWith('pre'); if (!pre) t = t.replace(/[ \\t\\r\\n\\f]+/g, ' ');
+      if (!t.trim() && !/\\n/.test(t)) { if (out.length && breaks === 0 && t) out.push(pre ? t : ' '); continue; }
       const q = document.createRange(); q.selectNodeContents(n); const rects = q.getClientRects(); if (!rects.length) continue;
       const b = block(n), a = rects[0], z = rects[rects.length - 1];
       if (prev) {
         if (b !== prev.b) breaks = Math.max(1, breaks);
         if (breaks) out.push(breaks > 1 || a.top - prev.bottom > a.height * 0.75 ? '\\n\\n' : '\\n');
       }
-      out.push(breaks || !prev ? t.replace(/^ +/, '') : t); prev = { b, bottom: z.bottom }; breaks = 0;
+      out.push(!pre && (breaks || !prev) ? t.replace(/^ +/, '') : t); prev = { b, bottom: z.bottom }; breaks = 0;
     }
   }
   return out.join('').slice(0, ${MAX_PICKED});

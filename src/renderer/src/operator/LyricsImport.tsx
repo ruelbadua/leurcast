@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlignCenter, AlignLeft, AlignRight, ExternalLink, TriangleAlert } from 'lucide-react'
+import { hasChordLines, joinChords, repeatsIn, wordsOnly, writeRepeats } from '@shared/chordLines'
+import { guessKey, hasAnyChords, stripChords } from '@shared/chords'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { buildSections } from '@shared/lyrics'
 import { nothingLost, presentationSlides, sizeForSong, slidesFromLyrics } from '@shared/lyricsImport'
@@ -28,6 +30,12 @@ function Choice<T extends string | number>({ label, value, of, on }: { label: st
   )
 }
 
+const names = (all: string[]): string => { const l = [...new Set(all)]; return l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : l[0] }
+/** Something about the words that one press puts right. */
+export function Hint({ id, text, button, on }: { id: string; text: string; button: string; on: () => void }) {
+  return <div role="status" data-hint={id} className="flex flex-wrap items-center gap-2 rounded-xl border border-warn bg-warn/15 px-3 py-2 text-xs text-warn"><span className="min-w-[180px] flex-1">{text}</span><button type="button" onClick={on} className="rounded-lg border border-line bg-raised px-3 py-1.5 text-ink hover:border-muted">{button}</button></div>
+}
+
 /**
  * Round 182: the words found on a web page (or selected, or pasted), before they become slides. Left the words, right the slides as they
  * will look; nothing is saved before the button at the bottom, and nothing that exists is replaced without a question.
@@ -48,11 +56,16 @@ export function LyricsImportDialog() {
   const [mayUse, setMayUse] = useState(!draft?.from), [dupes, setDupes] = useState<DuplicateMatch[] | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null)
   useEffect(() => { window.api.presentations.list({ query: '', templates: false, trashed: false }).then((l) => { const mine = l.filter((p) => !p.builtin && !p.isTemplate); setList(mine); setTarget((t) => t ?? mine[0]?.id ?? null) }).catch(() => undefined) }, [])
 
-  const sections = useMemo(() => (lyrics.trim() ? slidesFromLyrics(lyrics, max, join) : []), [lyrics, max, join])
-  const whole = useMemo(() => nothingLost(lyrics, sections), [lyrics, sections])
+  // Chords go into a song, where only the musicians see them; the words of a presentation are what everybody sees.
+  const [chords, setChords] = useState(true), found = useMemo(() => hasAnyChords(lyrics), [lyrics]), forSong = dest === 'song' || dest === 'open', words = useMemo(() => (found && !(chords && forSong) ? wordsOnly(lyrics) : lyrics), [lyrics, found, chords, forSong])
+  const above = useMemo(() => hasChordLines(lyrics), [lyrics]), again = useMemo(() => repeatsIn(lyrics), [lyrics])
+  const sections = useMemo(() => (words.trim() ? slidesFromLyrics(words, max, join) : []), [words, max, join])
+  const whole = useMemo(() => nothingLost(words, sections), [words, sections])
+  const changed = lyrics.trim() !== (draft?.lyrics ?? '').trim()
+  const leave = async (): Promise<void> => { if (!changed || !lyrics.trim() || await confirmAsk('The words you typed or corrected in this window are not saved yet.', { title: 'Close without importing?', ok: 'Close', cancel: 'Keep editing', danger: true })) setDialog(null) }
   const shaped: TextFormat = { ...base, ...own }, auto = useMemo(() => Math.min(sizeForSong(sections, { lineHeight: shaped.lineHeight, margin: shaped.margin }), Math.max(100, base.fontScale)), [sections, shaped.lineHeight, shaped.margin, base.fontScale])
   const format: TextFormat = { ...shaped, fontScale: size ?? auto }
-  const count = sections.reduce((n, s) => n + s.slides.length, 0), first = sections[0]?.slides[0] ?? '', from = draft?.from ? `${hostOf(draft.from)} (${draft.from})` : ''
+  const count = sections.reduce((n, s) => n + s.slides.length, 0), first = stripChords(sections[0]?.slides[0] ?? ''), from = draft?.from ? `${hostOf(draft.from)} (${draft.from})` : ''
   const background = theme?.background ?? 'transparent', media = theme?.media ?? null
   const change = (fn: () => void): void => { fn(); setDupes(null); setError(null) }
 
@@ -67,7 +80,7 @@ export function LyricsImportDialog() {
         if (!dupes) { const d = await window.api.songs.duplicates({ title, firstSlide: first }); if (d.length) { setDupes(d); return } }
         const input: SongInput = {
           title: title.trim(), author: author.trim(), copyright: (draft?.copyright ?? '').slice(0, 500), licenseInfo: from ? `Words from ${from}`.slice(0, 500) : '', ccliNumber: draft?.ccli ?? '', language: 'en', tags: '',
-          background, backgroundMedia: media, format, originalImport: lyrics, sections: buildSections(sections, uid)
+          background, backgroundMedia: media, format, ...(chords && found ? { key: guessKey(lyrics) ?? '' } : {}), originalImport: lyrics, sections: buildSections(sections, uid)
         }
         await importSong(input)
         setDialog('songStudio')
@@ -92,7 +105,7 @@ export function LyricsImportDialog() {
   const plan = count ? `${count} slide${count === 1 ? '' : 's'} in ${sections.length} part${sections.length === 1 ? '' : 's'}` : 'No words yet'
 
   return (
-    <Modal title="Import this song" width={1120}>
+    <Modal title="Import this song" width={1120} onClose={() => void leave()}>
       <div data-import-song className="grid gap-x-5 gap-y-4 text-xs text-muted min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="flex min-w-0 flex-col gap-3">
           {draft?.from && <p data-import-source className="flex items-center gap-1.5">Words from <b className="truncate text-ink" title={draft.from}>{hostOf(draft.from)}</b><button type="button" aria-label="Open the page in your own browser" title="Open the page in your own browser" className="rounded p-1 hover:text-ink" onClick={() => void window.api.lyrics.outside()}><ExternalLink size={13} aria-hidden /></button></p>}
@@ -104,6 +117,9 @@ export function LyricsImportDialog() {
           <label className="flex flex-1 flex-col gap-1">Words
             <textarea value={lyrics} rows={14} spellCheck={false} onChange={(e) => change(() => setLyrics(e.target.value))} placeholder={'Paste or type the words here.\nAn empty line starts a new verse.\nName a part with a line like [Chorus].'} className={`${field} min-h-[220px] flex-1 resize-y leading-relaxed`} />
           </label>
+          {above && <Hint id="chords" text="There are chords in lines of their own. As they are, the audience would see them." button="Put the chords into the words" on={() => change(() => setLyrics(joinChords(lyrics).text))} />}
+          {!!again.fill.length && <Hint id="repeats" text={`${names(again.fill)} come${new Set(again.fill).size === 1 ? 's' : ''} again without the words written out.`} button="Write them out" on={() => change(() => setLyrics(writeRepeats(lyrics)))} />}
+          {!!again.empty.length && <p role="status" data-hint="empty" className="rounded-xl border border-warn bg-warn/15 px-3 py-2 text-warn">{names(again.empty)} {new Set(again.empty).size === 1 ? 'has' : 'have'} no words and get{new Set(again.empty).size === 1 ? 's' : ''} no slide. Type them if they are sung.</p>}
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex-1">An empty line starts a new verse; [Chorus] names a part.</span>
             {lyrics.trim() && !hasHeadings(lyrics) && <button type="button" data-mark-sections className="rounded-lg border border-line bg-raised px-3 py-1.5 text-ink hover:border-muted" title="The part that comes back becomes the chorus, the others Verse 1, 2…" onClick={() => change(() => setLyrics(markSections(lyrics)))}>Name verses and chorus</button>}
@@ -119,11 +135,11 @@ export function LyricsImportDialog() {
               <span className="flex items-center gap-2"><input type="range" aria-label="Text size" min={40} max={160} step={5} value={size ?? auto} onChange={(e) => setSize(Number(e.target.value))} className="min-w-0 flex-1" />{size !== null && <button type="button" className="rounded-lg border border-line bg-raised px-2 py-1 text-ink" onClick={() => setSize(null)}>Fit</button>}</span></label>
             {(dest === 'song' || dest === 'pres') && <label className="flex min-w-[150px] flex-1 flex-col gap-1">Look<select value={look ?? ''} onChange={(e) => { setLook(e.target.value ? Number(e.target.value) : null); setOwn({}); setSize(null) }} className={field}><option value="">Plain (no background)</option>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
           </div>
-          <div className="flex items-center justify-between gap-3"><b data-import-count className="text-sm text-ink">{plan}</b><label className="flex items-center gap-1.5"><input type="checkbox" checked={join} onChange={(e) => change(() => setJoin(e.target.checked))} />Put short verses together</label></div>
+          <div className="flex items-center justify-between gap-3"><b data-import-count className="text-sm text-ink">{plan}</b>{found && (forSong ? <label className="ml-auto flex items-center gap-1.5" title="Musicians see them on the stage screen; the audience never does"><input type="checkbox" data-keep-chords checked={chords} onChange={(e) => change(() => setChords(e.target.checked))} />Keep the chords</label> : <span className="ml-auto">Without the chords</span>)}<label className="flex items-center gap-1.5"><input type="checkbox" checked={join} onChange={(e) => change(() => setJoin(e.target.checked))} />Put short verses together</label></div>
           <div data-import-slides role="list" aria-label="The slides" className="grid max-h-[330px] min-h-[200px] content-start gap-2.5 overflow-y-auto rounded-xl border border-line bg-base p-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
             {sections.flatMap((s, i) => s.slides.map((t, k) => (
               <div key={`${i}.${k}`} role="listitem" className="min-w-0">
-                <div className="overflow-hidden rounded-lg ring-1 ring-line"><Stage w={960} h={540}><SlideFrame text={t} alt={s.alts?.[k] || undefined} background={background === 'transparent' ? '#000000' : background} media={media} format={dest === 'open' && song ? song.format : format} w={960} h={540} /></Stage></div>
+                <div className="overflow-hidden rounded-lg ring-1 ring-line"><Stage w={960} h={540}><SlideFrame text={stripChords(t)} alt={s.alts?.[k] || undefined} background={background === 'transparent' ? '#000000' : background} media={media} format={dest === 'open' && song ? song.format : format} w={960} h={540} /></Stage></div>
                 <div className="truncate pt-1 text-[11px]">{s.label}{s.slides.length > 1 ? ` · ${k + 1} of ${s.slides.length}` : ''}</div>
               </div>
             )))}
@@ -143,7 +159,7 @@ export function LyricsImportDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
           {draft?.from ? <label className="flex min-w-[260px] flex-1 items-start gap-2 text-ink"><input type="checkbox" data-may-use className="mt-0.5" checked={mayUse} onChange={(e) => change(() => setMayUse(e.target.checked))} />Our church may show this song: it is in the public domain, covered by our licence (such as CCLI), or we have permission.</label> : <span className="flex-1">Only show songs your church may use: public domain, a licence such as CCLI, or permission.</span>}
-          <button type="button" className="rounded-lg border border-line bg-raised px-4 py-2 text-ink hover:border-muted" onClick={() => setDialog(null)}>Cancel</button>
+          <button type="button" className="rounded-lg border border-line bg-raised px-4 py-2 text-ink hover:border-muted" onClick={() => void leave()}>Cancel</button>
           <button type="button" data-import-go disabled={busy || !count || !whole || !mayUse} onClick={() => void go()} className="rounded-lg bg-preview px-5 py-2 text-xs font-semibold text-onaccent">{dupes ? 'Import anyway' : dest === 'open' ? 'Replace the words…' : dest === 'add' ? `Add ${count} slides` : `Import ${count} slides`}</button>
         </div>
       </div>

@@ -3,6 +3,8 @@
  * the song among everything else on it, says what looks unsure, and turns the words into slides. No screen and no network in here.
  */
 import { cleanLyrics, hostOf, MAX_PICKED } from './lyricsSearch'
+import { hasAnyChords, stripChords } from './chords'
+import { isChordLine, joinChords, repeatsIn, wordsOnly } from './chordLines'
 import { ALT_SPLIT, parseHeader, type ParsedSection } from './lyrics'
 import { newPresSlide } from './slideElements'
 import type { PresSlide, TextFormat } from './types'
@@ -14,6 +16,8 @@ export interface PageLine {
   g: number
   /** Everything it is inside of, outermost first, and what kind of block holds it (tag and class). */
   p: number[]; s: string
+  /** The same line with its spaces, where they say something (chords above the words). */
+  r?: string
   a?: 1 // a link
   h?: 1 // a heading
   u?: 1 // the page does not let it be selected
@@ -65,6 +69,10 @@ export function findLyrics(raw: RawPage, query = ''): ReadResult {
   let lines = best.lines.filter((l) => isHeader(l.t) || (!l.h && (best.hint || !l.a)))
   if (lines.filter((l) => l.u).length > lines.length / 2) return { ok: false, why: `${host} does not allow its words to be copied, so LeurCast does not take them. Try another result, or type the words yourself.` }
 
+  // Chords the page keeps in blocks of their own belong to the words right below them.
+  const taken = new Set(lines), over = seen.filter((l, i) => !taken.has(l) && isChordLine(l.r ?? l.t) && taken.has(seen[i + 1]))
+  if (over.length) { const all = new Set([...lines, ...over]); lines = seen.filter((l) => all.has(l)) }
+
   // Gaps: a page that spaces every line needs a bigger space to be a new verse.
   const gaps = lines.slice(1).map((l) => l.g).sort((a, b) => a - b), usual = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0
   const gap = (l: PageLine): boolean => l.g > (usual >= 0.6 ? usual * 1.4 + 0.1 : 0.75)
@@ -78,8 +86,8 @@ export function findLyrics(raw: RawPage, query = ''): ReadResult {
   while (stray(blocks[0])) blocks = blocks.slice(1)
   while (stray(blocks[blocks.length - 1]) && !/copyright|©|ccli|writ|author|songwriter/i.test(blocks[blocks.length - 1][0].t)) blocks = blocks.slice(0, -1)
   lines = blocks.flat()
-  const joined = blocks.map((b) => b.map((l) => l.t).join('\n')).join('\n\n')
-  const c = cleanLyrics(joined), words = c.text.split('\n').filter((l) => l && !parseHeader(l))
+  const joined = blocks.map((b) => b.map((l) => l.r ?? l.t).join('\n')).join('\n\n'), chords = joinChords(joined)
+  const c = cleanLyrics(chords.text), words = wordsOnly(c.text).split('\n').filter((l) => l && !parseHeader(l))
   if (words.length < 4 || words.join(' ').length < 60) return { ok: false, why: none }
 
   const doubts: string[] = [], first = lines[0].p
@@ -93,7 +101,9 @@ export function findLyrics(raw: RawPage, query = ''): ReadResult {
   if (/(…|\.\.\.)$/.test(words[words.length - 1])) doubts.push('The words end with “…”: this may be only a part of the song.')
   else if (words.length < 8) doubts.push(`Only ${words.length} lines were found. Check that the song is complete.`)
   if (raw.cut || joined.length > MAX_PICKED) doubts.push('The page is very long, and not all of it was read. Check the end of the song.')
-  if (REPEAT.test(c.text)) doubts.push('The page marks parts to be repeated instead of writing them out. LeurCast does not guess: copy those parts where you sing them again.')
+  if (chords.alone) doubts.push('Chords without words (an intro or an interlude) were left out.')
+  if (chords.rough) doubts.push('The page does not say exactly where the chords belong. Check them in the chord editor after importing.')
+  if (REPEAT.test(c.text) && !repeatsIn(c.text).fill.length) doubts.push('The page marks parts to be repeated instead of writing them out. LeurCast does not guess: copy those parts where you sing them again.')
   return { ok: true, song: { text: c.text, ...songName(raw, query, c.author), copyright: c.copyright, ccli: c.ccli, url: raw.url, doubts } }
 }
 
@@ -121,6 +131,7 @@ export function songName(raw: Pick<RawPage, 'title' | 'h1' | 'og' | 'site' | 'so
 
 /** What it costs to turn the slide after line `a`: nothing at the end of a sentence, much in the middle of one. */
 function breakCost(a: string, b: string): number {
+  if (hasAnyChords(a + b)) { a = stripChords(a).trim(); b = stripChords(b).trim() }
   const end = a.replace(/["”'’)\]]+$/, '')
   if (/[.!?]$/.test(end)) return 0
   if (/^\p{Ll}/u.test(b.replace(/^["“'‘(]+/, ''))) return 2.5
@@ -167,13 +178,13 @@ export function slidesFromLyrics(text: string, max: number, join = true): Parsed
   }, [])
   const out: ParsedSection[] = []
   const add = (kind: string, label: string, vs: string[][]): void => {
+    if (!vs.length) return // named without words: no blank slide; the import window says so
     const slides: string[] = [], alts: string[] = []
     for (const v of vs) {
       const cut = v.findIndex((l) => ALT_SPLIT.test(l))
       if (cut >= 0) { slides.push(v.slice(0, cut).join('\n')); alts.push(v.slice(cut + 1).filter((l) => !ALT_SPLIT.test(l)).join('\n')) }
       else for (const s of splitVerse(v, max)) { slides.push(s.join('\n')); alts.push('') }
     }
-    if (!slides.length) { slides.push(''); alts.push('') }
     out.push({ kind, label, slides, ...(alts.some(Boolean) ? { alts } : {}) })
   }
   const used = new Set(parts.filter((p) => p.named).map((p) => p.label.toLowerCase()))
@@ -192,7 +203,7 @@ export function nothingLost(text: string, sections: ParsedSection[]): boolean {
 /** One text size for the whole song: the largest (up to 100%) at which every slide fits, with whole lines where that stays easy to read. */
 export function sizeForSong(sections: ParsedSection[], f: Pick<TextFormat, 'lineHeight' | 'margin'>): number {
   const room = (100 - 2 * f.margin) / 100, unit = 100 * 13 // 100% text is 1/13 of the screen's height
-  const texts = sections.flatMap((s) => s.slides.map((x, i) => [...allLines(x), ...allLines(s.alts?.[i] ?? '')])).filter((l) => l.length)
+  const texts = sections.flatMap((s) => s.slides.map((x, i) => [...allLines(wordsOnly(x)), ...allLines(s.alts?.[i] ?? '')])).filter((l) => l.length)
   const wide = Math.max(1, ...texts.flat().map((l) => l.length)), across = (unit * (16 / 9) * room * 0.96) / 0.55
   const fits = (pc: number): boolean => texts.every((ls) => ls.reduce((n, l) => n + Math.ceil((l.length * pc) / across), 0) * f.lineHeight * pc <= unit * room * 0.94)
   let size = Math.min(100, Math.floor(across / wide))
@@ -223,30 +234,45 @@ export const READ_PAGE = `(() => {
   const SKIP = 'script,style,noscript,template,nav,footer,aside,form,select,textarea,svg,figure,iframe,video,audio,[role=navigation],[role=banner],[role=contentinfo],[role=complementary],[role=dialog],[aria-hidden=true],ins,sup';
   const AWAY = /(^|[-_\\s])(ads?|advert\\w*|sponsor\\w*|share|sharing|social|related|recommend\\w*|comments?|breadcrumbs?|cookies?|consent|newsletter|promo|sidebar|menu|toolbar|player|popup|modal|banner)([-_\\s]|$)/i;
   const LYR = /lyric|songtext|song-text|paroles|letra|liedtext/i;
-  const ids = new Map(), hints = {}, lines = []; let next = 0, cut = false, prev = null, cur = null, breaks = 0;
+  const ids = new Map(), hints = {}, lines = []; let next = 0, cut = false, prev = null, cur = null, breaks = 0, empty = 0, lead = '';
   const idOf = (e) => { if (!ids.has(e)) { ids.set(e, next++); const c = (e.getAttribute('class') || '') + ' ' + (e.id || '') + ' ' + (e.getAttribute('itemprop') || '') + ' ' + [...e.attributes].map((a) => a.name).filter((n) => n.startsWith('data-')).join(' '); if (LYR.test(c) && e !== document.body && e !== document.documentElement) (hints[e.tagName + '.' + (e.getAttribute('class') || '')] ||= []).push(ids.get(e)); } return ids.get(e); };
   const css = new Map(), look = (e) => { if (!css.has(e)) css.set(e, getComputedStyle(e)); return css.get(e); };
   const away = new Map(), gone = (e) => { if (!e || e === document.body) return false; if (!away.has(e)) away.set(e, e.matches(SKIP) || AWAY.test((e.getAttribute('class') || '') + ' ' + (e.id || '')) && !LYR.test((e.getAttribute('class') || '') + ' ' + (e.id || '')) || gone(e.parentElement)); return away.get(e); };
-  const push = () => { if (cur && cur.t.trim()) { cur.t = cur.t.replace(/\\s+/g, ' ').trim().slice(0, 400); lines.push(cur); } cur = null; };
+  const NAME = /^\\[?[A-G][#b]?(maj|min|dim|aug|sus|add|[mM0-9#b+°ø(),-])*(\\/[A-G][#b]?)?\\]?$/;
+  const CH = /(^|[-_\\s])chords?([-_\\s]|$)/i, isCh = (e) => { for (let x = e, i = 0; x && i < 3; x = x.parentElement, i++) if (CH.test(x.getAttribute('class') || '') || x.hasAttribute('data-chord')) return x.textContent.trim().length < 14 ? x : null; return null; };
+  const push = () => {
+    if (cur && cur.t.trim()) {
+      const alone = !cur.t.replace(/\\u0001[^\\u0002]*\\u0002/g, '').replace(/[|\\/.:-]/g, '').trim(), marked = cur.t.includes('\\u0001');
+      let r = marked ? cur.t.replace(/\\u0001\\s*\\[?([^\\u0002\\]]*)\\]?\\s*\\u0002/g, alone ? '$1' : '[$1]') : cur.t;
+      if (!cur.pre) r = r.replace(/[ \\t\\r\\n\\f]+/g, ' ').replace(/^ /, '');
+      r = r.replace(/\\s+$/, '').slice(0, 400);
+      cur.t = r.replace(/\\s+/g, ' ').trim(); if (r !== cur.t) cur.r = r;
+      delete cur.pre; lines.push(cur);
+    }
+    cur = null;
+  };
   const w = document.createTreeWalker(document.body, 5);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
     if (lines.length >= 4000) { cut = true; break; }
     if (n.nodeType === 1) { if (n.tagName === 'BR') breaks++; continue; }
-    if (!n.data.trim() && !(cur && n.data)) continue;
-    const e = n.parentElement; if (gone(e)) continue;
-    let b = e; while (b !== document.body && look(b).display.startsWith('inline') && !look(b).display.includes('block')) b = b.parentElement;
-    const r = document.createRange(); r.selectNodeContents(n); const q = r.getClientRects(), s = look(e), hid = !q.length || s.visibility === 'hidden' || s.opacity === '0';
-    if (!n.data.trim()) { if (!breaks && prev === b) cur.t += ' '; continue; }
+    const e = n.parentElement, blank = !n.data.trim(); if (gone(e)) continue;
+    const s = look(e), pre = s.whiteSpace.startsWith('pre');
+    if (blank && !pre && !cur && !/\\u00a0/.test(n.data)) continue;
+    // A chord laid over the words by the page's styles still stands in their line.
+    const chord = NAME.test(n.data.trim()) ? isCh(e) : null;
+    let b = chord && chord !== document.body ? chord.parentElement : e; while (b !== document.body && look(b).display.startsWith('inline') && !look(b).display.includes('block')) b = b.parentElement;
+    const r = document.createRange(); r.selectNodeContents(n); const q = r.getClientRects(), hid = blank ? !!cur?.x : !q.length || s.visibility === 'hidden' || s.opacity === '0';
+    if (blank && !pre) { if (cur && !breaks && prev === b) cur.t += /\\u00a0/.test(n.data) ? n.data : ' '; else if (/\\u00a0/.test(n.data)) { if (cur && (breaks || prev !== b)) { push(); breaks = 0; prev = b; } lead = n.data; } continue; }
     const p = []; for (let x = e; x; x = x.parentElement) p.unshift(idOf(x));
-    const parts = s.whiteSpace.startsWith('pre') ? n.data.split(/\\r?\\n/) : [n.data], top = q.length ? q[0].top : 0, tall = q.length ? q[0].height || 16 : 16;
-    let empty = 0;
+    const parts = chord ? ['\\u0001' + n.data + '\\u0002'] : pre ? n.data.split(/\\r?\\n/) : [n.data], top = q.length ? q[0].top : 0, tall = q.length ? q[0].height || 16 : 16;
+    if (prev !== b) empty = 0;
     parts.forEach((t, i) => {
-      if (i > 0) { push(); if (!t.trim()) { empty++; return; } } else if (!cur || breaks || prev !== b || !!cur.x !== hid) push();
+      if (i > 0) { if (cur) push(); else empty++; lead = ''; } else if (cur && (breaks || prev !== b || !!cur.x !== hid)) { push(); lead = ''; } else if (!cur && prev !== b) lead = '';
       if (cur) { cur.t += t; if (q.length) cur.z = q[q.length - 1].bottom; return; }
-      if (!t.trim()) { if (i > 0) empty++; return; }
-      const last = lines[lines.length - 1];
-      cur = { t, p, s: b.tagName + '.' + (b.getAttribute('class') || '').trim(), g: !last ? -1 : i > 0 ? empty : Math.round(Math.min(50, Math.max(0, (top - (last.z ?? top)) / tall)) * 100) / 100, z: q.length ? q[q.length - 1].bottom : undefined };
-      empty = 0;
+      if (!t.trim()) { lead += t; return; }
+      const last = lines[lines.length - 1], space = Math.round(Math.min(50, Math.max(0, (top - (last?.z ?? top)) / tall)) * 100) / 100;
+      cur = { t: lead + t, pre, p, s: b.tagName + '.' + (b.getAttribute('class') || '').trim(), g: !last ? -1 : i > 0 ? empty : Math.max(empty, space), z: q.length ? q[q.length - 1].bottom : undefined };
+      empty = 0; lead = '';
       if (e.closest('a[href]')) cur.a = 1; if (e.closest('h1,h2,h3,h4,h5,h6')) cur.h = 1; if (e.closest('button,[role=button],summary')) cur.b = 1; if (hid) cur.x = 1;
       if (s.userSelect === 'none' || s.webkitUserSelect === 'none') cur.u = 1;
     });
@@ -268,7 +294,7 @@ export function parseRawPage(json: unknown): RawPage | null {
     const nums = (x: unknown): number[] => (Array.isArray(x) ? x.filter((n): n is number => typeof n === 'number') : [])
     if (!Array.isArray(o.lines)) return null
     const lines = (o.lines as Record<string, unknown>[]).filter((l) => l && typeof l.t === 'string').slice(0, 4000).map((l): PageLine => ({
-      t: (l.t as string).slice(0, 400), g: typeof l.g === 'number' ? l.g : 0, p: nums(l.p).slice(0, 80), s: typeof l.s === 'string' ? l.s.slice(0, 300) : '',
+      t: (l.t as string).slice(0, 400), ...(typeof l.r === 'string' ? { r: l.r.slice(0, 400) } : {}), g: typeof l.g === 'number' ? l.g : 0, p: nums(l.p).slice(0, 80), s: typeof l.s === 'string' ? l.s.slice(0, 300) : '',
       ...(l.a ? { a: 1 } : {}), ...(l.h ? { h: 1 } : {}), ...(l.u ? { u: 1 } : {}), ...(l.x ? { x: 1 } : {}), ...(l.b ? { b: 1 } : {})
     }))
     const hints = Object.fromEntries(Object.entries((o.hints ?? {}) as Record<string, unknown>).slice(0, 200).map(([k, v]) => [k, nums(v)]))

@@ -17,6 +17,8 @@ import { SlideBackgroundControl } from './SlideBackground'
 import { FormatControls } from './FormatControls'
 import { useThemes } from './themeStore'
 import { Modal } from './Panels'
+import { hasChordLines, joinChords } from '@shared/chordLines'
+import { Hint } from './LyricsImport'
 import { confirmAsk } from './confirm'
 import { useOperator } from './store'
 import { BgColorInput } from './BgColorInput'
@@ -305,6 +307,7 @@ export function LyricsEditor({ onApplied }: { onApplied?: () => void } = {}) {
       <p className="text-xs text-muted">Use a blank line between slides and a line like [Verse 1] or [Chorus] to start a section. Long verses are split automatically; your own blank lines always win. For a second language, put a line of three dashes (<code>---</code>) in the slide and the translation under it.</p>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={16} spellCheck={false} maxLength={100000}
         aria-label="Lyrics text" className={`${field} w-full resize-y font-mono leading-relaxed`} />
+      {hasChordLines(text) && <Hint id="chords" text="There are chords in lines of their own. As they are, the audience would see them." button="Put the chords into the words" on={() => setText(joinChords(text).text)} />}
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
         <label className="flex items-center gap-2">Max lines per slide
           <input type="number" min={1} max={12} defaultValue={settings.songMaxLines} className={`${field} w-16`}
@@ -433,6 +436,7 @@ export function NewSongDialog() {
             placeholder={'Paste lyrics here.\nA blank line starts a new slide.\nStart a section with a line like [Verse 1] or [Chorus].'}
             className={`${field} resize-y font-mono`} />
         </label>
+        {hasChordLines(lyrics) && <Hint id="chords" text="There are chords in lines of their own. As they are, the audience would see them." button="Put the chords into the words" on={() => setLyrics(joinChords(lyrics).text)} />}
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-2">Max lines per slide
             <input type="number" min={1} max={12} value={maxLines} onChange={(e) => setMaxLines(Math.min(12, Math.max(1, Number(e.target.value) || 4)))} className={`${field} w-16`} />

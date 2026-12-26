@@ -933,4 +933,12 @@ Done: Import this song (find the words on the open page, check, slides, four des
 
 351. Real lyrics sites and Google could not be opened where this was built; finding the words was tested with stand-in pages built in eight different ways. A site built in yet another way may give nothing, or too much; the words are always shown for checking first. **To check on the church PC.**
 352. LeurCast cannot know whether a church may use a song. It shows the source and asks; it does not look licences up. **By design.**
-353. Chords on a page are not turned into chord charts; only the words are meant to come in. **Open.**
+353. ~~Chords on a page are not turned into chord charts.~~ Done in Round 183.
+
+## Round 183
+
+Done: chords above or inside the words are kept as song chords, repeated parts written out, changed words are not lost by closing the window.
+
+354. A page that puts every word in a box of its own with its chord on top may come in as one word per line. It is shown for checking first; pasting the words works. **Open.**
+355. If a page has lost the spaces in its chord lines, the chords stand near the start of the line; the window says so and the chord editor moves them. **By design:** LeurCast does not guess.
+356. Chord names in German or Do-Re-Mi writing (H, Sol) are not recognised and come in as words. **Open.**

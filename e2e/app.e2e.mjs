@@ -183,6 +183,9 @@ step('Online lyrics opens beside the songs, asks for words, and closes', async (
   await imp.getByRole('radio', { name: '2 lines' }).click()
   if (!/^\d+ slides/.test(await imp.locator('[data-import-count]').innerText())) throw new Error('No slides in the import window')
   await imp.getByRole('button', { name: 'Cancel' }).click()
+  await op.getByText('Close without importing?').waitFor() // Round 183: words that were typed are not thrown away unasked
+  await op.locator('[role=dialog], [role=alertdialog]').filter({ hasText: 'Close without importing?' }).last().getByRole('button', { name: 'Close', exact: true }).last().click()
+  await imp.waitFor({ state: 'detached' })
   await panel.getByRole('button', { name: 'Close online lyrics' }).click()
   await panel.waitFor({ state: 'detached' })
 })

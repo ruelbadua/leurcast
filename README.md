@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 183: Chords and repeats in imported songs
+
+- **Chords from a page or a pasted chord sheet.** Chords in a line above the words, or inside them, are put over the right letters and kept the way LeurCast keeps them: the musicians see them on the stage screen, the audience does not. Untick **Keep the chords** to leave them out. Presentations never get them.
+- **New song and the Lyrics text tab** notice pasted chord lines too and offer to put them into the words.
+- **Parts that come again.** Where a page only says "[Chorus]" or "(Repeat Chorus)", **Write them out** fills in the words. A part without any words makes no blank slide, and the window names it.
+- **Corrected words are safe.** Escape, a click beside the import window or Cancel asks first when you changed something.
+- **Fixed:** "Chorus x2" was imported as a line to sing. It is now the name of the part.
+
 ## Round 182: Import a song from the web, and free buttons around the slide
 
 - **Import this song** in Songs → Search online lyrics. Search, open a result, press the button (or press it on the results and then press the result you want). LeurCast finds the words on that page, leaves menus and other site text out, and opens them for checking. Three small steps at the top of the panel show where you are.

@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 183: chords and repeats in imported songs',
+    items: [
+      'Chords on a page, or in a chord sheet you paste, are put over the right letters. Musicians see them on the stage screen; the audience does not. Untick Keep the chords to leave them out.',
+      'New song and the Lyrics text tab notice pasted chord lines too, and put them into the words with one press.',
+      'Where a page only says Chorus again, Write them out fills in the words. Parts without words make no blank slide.',
+      'Closing the import window asks first when you changed the words.',
+      'Fixed: chord lines and names such as “Chorus x2” were imported as lines to sing.'
+    ]
+  },
+  {
     title: 'Round 182: import a song from the web, and free buttons around the slide',
     items: [
       'Import this song: in Songs, Search online lyrics, open a result and press the button. LeurCast finds the words on the page and shows them for checking, with the finished slides beside them.',

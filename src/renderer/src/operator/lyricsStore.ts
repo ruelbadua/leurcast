@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { joinChords } from '@shared/chordLines'
 import type { ReadResult } from '@shared/lyricsImport'
 import { cleanLyrics, isResultsPage, isSearchEngine, NO_PAGE, titleFrom, type LyricsPage, type SearchEngine } from '@shared/lyricsSearch'
 import { useOperator } from './store'
@@ -86,9 +87,9 @@ export const useLyrics = create<LyricsUi>((set, get) => ({
   },
   close: () => { set({ open: false, size: 'side', page: NO_PAGE, asked: '', say: null, work: null }); void window.api.lyrics.close() },
   bring: (raw, from) => {
-    const c = cleanLyrics(raw)
+    const chords = joinChords(raw), c = cleanLyrics(chords.text)
     if (!c.text) { set({ say: { text: from === 'page' ? 'No words are selected on the page. Drag over the lyrics first. If the page does not let you select them, open it in your own browser or try another result.' : 'Nothing with words has been copied yet. Copy the lyrics first.', bad: true } }); return }
-    set({ say: null, draft: { title: titleFrom(get().asked), author: c.author, copyright: c.copyright, ccli: c.ccli, lyrics: c.text, from: from === 'page' ? get().page.url : '', doubts: [] } })
+    set({ say: null, draft: { title: titleFrom(get().asked), author: c.author, copyright: c.copyright, ccli: c.ccli, lyrics: c.text, from: from === 'page' ? get().page.url : '', doubts: chords.rough ? ['The spaces that say where the chords belong are missing. Check them in the chord editor after importing.'] : [] } })
     useOperator.getState().setDialog('importSong')
   }
 }))

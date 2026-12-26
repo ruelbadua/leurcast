@@ -10,6 +10,7 @@ import { BackgroundFields } from './BackgroundFields'
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
 import { btn, field } from './controlUi'
 import { useOperator } from './store'
+import { useStreamHasCamera } from './controlStore'
 import { TwoCameraCheckBox } from './TwoCameraCheck'
 import { twoCamerasAllowed } from '@shared/twoCamera'
 import { cameraPresetFor, isCameraPresets, withCameraScene } from '@shared/presets'
@@ -132,8 +133,10 @@ export function CameraTab() {
   const [devices, setDevices] = useState<CameraDevice[]>([])
   const [asking, setAsking] = useState(false)
   const [askError, setAskError] = useState<string | null>(null)
-  // The preview opens the camera only while this tab is showing.
-  const { stream, error } = useCameraStream(cam, true)
+  // The preview opens the camera only while this tab is showing. Round 180: and not while the stream shows it: the preview took the
+  // camera first when another one was chosen here, and the stream could not have it until Settings was closed.
+  const held = useStreamHasCamera()
+  const { stream, error } = useCameraStream(cam, !held)
   const update = (p: Partial<CameraSettings>): void => { void save('camera', { ...cam, ...p }) }
 
   const refresh = (): void => { void listCameras().then(setDevices).catch(() => setDevices([])) }
@@ -151,7 +154,7 @@ export function CameraTab() {
     <div className="flex flex-col gap-4 text-sm">
       <div className="flex gap-4">
         <div className="relative aspect-video w-[320px] shrink-0 overflow-hidden rounded-sm border border-line bg-black" aria-label="Camera preview">
-          {stream ? <CameraVideo stream={stream} mirror={cam.mirror} /> : <div className="flex h-full items-center justify-center p-3 text-center text-xs text-muted">{error ?? 'Opening the camera…'}</div>}
+          {stream ? <CameraVideo stream={stream} mirror={cam.mirror} /> : <div className="flex h-full items-center justify-center p-3 text-center text-xs text-muted">{held ? 'The stream is using the camera now, so its picture is not opened a second time here. The Live monitor of the stream shows it.' : error ?? 'Opening the camera…'}</div>}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label className="flex flex-col gap-1 text-xs text-muted">Camera or capture card

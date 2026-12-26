@@ -35,7 +35,7 @@ No second drawing engine was added, and saved presentations need no conversion: 
 1. One drawing and one timeline for all screens. 2. Editing functions and data. 3. The designer. 4. Live checks. All in Round 179.
 
 ## Limits
-- Background removal works on plain, even backgrounds.
+- Cutting out a person (Round 180) is best with people near the camera; other backgrounds must be plain and even.
 - Blur, glow and big shadows cost graphics power while they move; on a computer in the lighter performance level they are best used sparingly.
 - Curved words are one line.
 - Typewriter, word by word and rising letters are for text boxes.
@@ -44,4 +44,6 @@ No second drawing engine was added, and saved presentations need no conversion: 
 ## Checked in the running app
 35 designs on the audience window, the stream page and the canvas (compared by picture); clicks forward and back; 20 entrances; exits; 10 transitions; pictures with crop, mirror, filter and mask; a video and a motion loop under objects; a transparent feed; a recording; 160 animated slides one after another (no growth in memory; a slide at rest uses no processor time on the audience screen or the stream page); windows from 1024 to 1920 pixels wide; dark and light.
 
-Not checked here: Windows, a real camera behind slides, OBS and vMix themselves, long services.
+Checked in Round 180: a presentation from before in the new designer, the Stage Display, a transparent feed, simulated cameras behind and on slides, Ctrl+A from every place, interface scales from 70 to 125 percent.
+
+Not checked here: Windows, real cameras, OBS and vMix themselves, long services.

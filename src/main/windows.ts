@@ -33,6 +33,9 @@ export class WindowManager {
   onAudienceCrash: (() => void) | null = null
   /** Round 162: called when the audience window closes (by hand, Alt+F4, Windows, or a display unplugged). */
   onAudienceClosed: (() => void) | null = null
+  /** Round 180: the audience or the second screen opened or closed. */
+  onScreens: (() => void) | null = null
+  get screensOpen(): boolean { return !!this.audience || !!this.output2 }
   private mode: AudienceStatus['mode'] = 'closed'
   private warning: string | null = null
   private label: string | null = null
@@ -312,6 +315,7 @@ export class WindowManager {
 
   private send(win: BrowserWindow | null, channel: string, payload: unknown): void {
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+    if (channel === 'audience:status' || channel === 'output2:status') this.onScreens?.()
   }
 
   sendOperator(channel: string, payload: unknown): void { this.send(this.operator, channel, payload) }

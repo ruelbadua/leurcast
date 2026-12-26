@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, Camera, Eye, EyeOff, FolderOpen, GripVertical, ImageIcon, Lock, Minus, MoveRight, Plus, Search, Trash2, Type, Unlock, Video } from 'lucide-react'
+import { ArrowRight, Camera, Eye, EyeOff, FolderOpen, GripVertical, ImageIcon, Lock, Minus, MoveRight, Plus, Search, Share2, Trash2, Type, Unlock, Video } from 'lucide-react'
 import type { LineStyle } from '@shared/design'
 import { SHAPES } from '@shared/design'
 import { BACKGROUNDS, COMBOS, DESIGN_CATEGORIES, DESIGNS, FRAME_SHAPES, type DesignCategory } from '@shared/designLibrary'
@@ -47,6 +47,21 @@ const removeOwn = async (p: PresentationFull, reload: () => void): Promise<void>
   try { await window.api.presentations.remove(p.id); reload() } catch (e) { useDesignUi.getState().say((e as Error).message, true) }
 }
 
+/** Round 180: own designs as a file for another church's LeurCast, and back. */
+const shareOwn = async (items: PresentationFull[], name: string): Promise<void> => {
+  const say = useDesignUi.getState().say
+  try { const r = await window.api.transfer.exportDesigns(items.map((p) => p.id), name); if (r) say(`Saved ${r.count} design${r.count === 1 ? '' : 's'} with ${r.count === 1 ? 'its' : 'their'} pictures. Open the file in another LeurCast with “Open a file”.`) } catch (e) { say((e as Error).message, true) }
+}
+const openOwn = async (reload: () => void): Promise<void> => {
+  const say = useDesignUi.getState().say
+  try {
+    const r = await window.api.transfer.importPresentations()
+    if (!r) return
+    reload(); void useMedia.getState().load()
+    say(r.added ? `${r.added} brought in${r.existing ? `, ${r.existing} already here` : ''}.` : 'Everything in that file is already here.')
+  } catch (e) { say((e as Error).message, true) }
+}
+
 export function DesignsPanel() {
   const [cat, setCat] = useState<DesignCategory | 'all' | 'mine' | 'layouts'>('all')
   const [q, setQ] = useState('')
@@ -81,9 +96,14 @@ export function DesignsPanel() {
       {(cat === 'mine' || (cat === 'all' && !t && own.items.length > 0)) && <>
         <Head extra={<button type="button" className={ed.btn} onClick={() => void askName({ title: 'Save this slide to My designs', label: 'Name', initial: C.now()?.slide.name ?? 'My design', confirm: 'Save' }).then((v) => { if (v?.trim()) void C.saveDesign(v.trim()) })}><Plus size={13} aria-hidden /> Save this slide</button>}>My designs</Head>
         {own.items.length === 0 && <p className="text-xs text-muted">Save a slide here to use it again in any presentation.</p>}
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={ed.btn} title="Designs from another church's LeurCast" onClick={() => void openOwn(own.reload)}><FolderOpen size={13} aria-hidden /> Open a file</button>
+          {own.items.length > 0 && <button type="button" className={ed.btn} title="All of My designs in one file to share" onClick={() => void shareOwn(own.items, 'My slide designs')}><Share2 size={13} aria-hidden /> Share all</button>}
+        </div>
         <div className="grid grid-cols-2 gap-2">{own.items.map((p) => (
           <div key={p.id} className="group/own relative">
             <button type="button" className={`${card} w-full`} onClick={() => use((id) => ({ ...p.slides[0], id: id(), background: p.slides[0].background ?? p.background, elements: copyElements(p.slides[0].elements, id, 0) }))}><SlideThumb slide={p.slides[0]} pres={p} /><span className="block truncate px-2 py-1.5 text-[11px] text-ink">{p.title}</span></button>
+            <button type="button" aria-label={`Save ${p.title} as a file`} title="Save as a file to share" className="absolute right-8 top-1 z-1 grid h-6 w-6 place-items-center rounded-md bg-panel/90 text-muted opacity-0 hover:text-ink focus-visible:opacity-100 group-hover/own:opacity-100" onClick={() => void shareOwn([p], p.title)}><Share2 size={12} /></button>
             <button type="button" aria-label={`Delete ${p.title}`} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-md bg-panel/90 text-muted opacity-0 hover:text-live focus-visible:opacity-100 group-hover/own:opacity-100" onClick={() => void removeOwn(p, own.reload)}><Trash2 size={12} /></button>
           </div>
         ))}</div>

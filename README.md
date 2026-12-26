@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 180: The designer checked, and cameras that stay on
+
+- Tour: measurements are divided by the interface scale (`pageZoom()`), so the frame sits on the part it describes.
+- Ctrl+A: `allObjects` in `src/shared/slideEdit.ts`, `picksAll` in `SlideCanvas.tsx`; with objects picked, the arrows belong to the slide being edited, Page Up / Page Down to the live slides.
+- Cutting out a person: `src/main/cutOut.ts` runs a small model (`resources/lips/selfie_segmenter.tflite`, Apache 2.0) in a hidden window without internet access; `src/shared/cutOut.ts` moves the cut onto the edges of the picture. It needs a working graphics driver (WebGL 2).
+- My designs can be saved to and opened from a `.shepbackup` file.
+- Stream page: a camera that does not open leaves the one before it on the stream; a camera placed on a slide shows while no audience or second screen has it (`slideCamera`, `objCams`); letters are sized as on the audience screen (`textPx`).
+
 ## Round 179: The new slide designer
 
 - What was there, what was missing, the bugs found, the limits and the structure: [docs/slide-editor-round179.md](docs/slide-editor-round179.md).

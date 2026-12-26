@@ -18,6 +18,7 @@ import type { SqlDb } from './migrate'
 import * as songs from './songRepo'
 import * as lists from './playlistRepo'
 import * as transfer from './transfer'
+import { personMask } from './cutOut'
 import * as exchange from './exchange'
 import { chooseFolder, listFolder } from './localFiles'
 import { installCatalogBible } from './bibleCatalog'
@@ -370,6 +371,11 @@ export function registerIpc(
   })
   // Round 43: Settings > Backup & import, export and import by kind.
   ipcMain.handle('transfer:exportPresentations', (e) => { operatorOnly(e); return exchange.exportPresentations(db, dirs, win()) })
+  ipcMain.handle('transfer:exportDesigns', (e, ids: unknown, name: unknown) => {
+    operatorOnly(e)
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 200 || !ids.every((x) => Number.isInteger(x) && x > 0) || typeof name !== 'string') throw new Error('Invalid export request')
+    return exchange.exportDesigns(db, dirs, win(), ids as number[], name.slice(0, 80) || 'Slide designs')
+  })
   ipcMain.handle('transfer:importPresentations', (e) => { operatorOnly(e); return exchange.importPresentations(db, dirs, win()) })
   ipcMain.handle('transfer:printPdf', (e, title: unknown) => { operatorOnly(e); return exchange.printSlidesPdf(win(), typeof title === 'string' ? title.slice(0, 200) : '') })
   ipcMain.handle('transfer:exportMedia', (e, types: unknown) => {
@@ -733,6 +739,13 @@ export function registerIpc(
     const st = await fs.stat(pendingSlides.path)
     if (st.size > MAX_PDF) throw new Error('This PDF is larger than the app will open (150 MB).')
     return new Uint8Array(await fs.readFile(pendingSlides.path))
+  })
+  // Round 180: where the person is in a picture (a small copy of it), for "Cut out the person" in the designer.
+  ipcMain.handle('slides:personMask', (e, raw: unknown) => {
+    operatorOnly(e)
+    const r = raw as { rgba?: unknown; w?: unknown; h?: unknown } | null, w = Number(r?.w), h = Number(r?.h)
+    if (!r || !(r.rgba instanceof Uint8Array) || !Number.isInteger(w) || !Number.isInteger(h) || w < 8 || h < 8 || w > 1024 || h > 1024 || r.rgba.length !== w * h * 4) throw new Error('That picture could not be read.')
+    return personMask(r.rgba, w, h)
   })
   // A page the screen has drawn from a PDF. Only JPEG and PNG pictures are accepted, checked by their first bytes.
   ipcMain.handle('slides:savePicture', async (e, raw: unknown) => {

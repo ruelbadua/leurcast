@@ -148,6 +148,10 @@ step('designs a slide: a ready design, live on the audience screen', async () =>
   await op.locator('[data-design=lyrics-lower]').click() // a design with an object at the smallest height a slide may have
   await op.locator('[data-slide-stage]').getByText('that saved a wretch like me').waitFor()
   await op.locator('[data-save-state=saved]').waitFor()
+  // Round 180: Ctrl+A picks everything on the slide, also when a button was pressed last
+  await op.keyboard.press('Control+a')
+  assert.equal(await op.locator('[data-slide-stage] [data-object][aria-pressed=true]').count(), await op.locator('[data-slide-stage] [data-object]').count(), 'every object is picked')
+  await op.keyboard.press('Escape')
   await op.locator('[data-designer-live]').click()
   await audience().getByText('that saved a wretch like me').waitFor({ timeout: 10_000 })
   await op.getByRole('dialog').getByRole('button', { name: 'Undo', exact: true }).click()

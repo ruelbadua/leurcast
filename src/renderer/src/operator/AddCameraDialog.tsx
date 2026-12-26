@@ -9,6 +9,7 @@ import { useAddTarget } from './addTarget'
 import { appendToPresentation, cameraSlide } from './contentSlides'
 import { usePresentations } from './presentationStore'
 import { useOperator } from './store'
+import { useStreamHasCamera } from './controlStore'
 
 const field = 'w-full rounded-lg border border-line bg-base px-3 py-2 text-sm text-ink'
 
@@ -58,7 +59,8 @@ export function AddCameraDialog() {
     return () => navigator.mediaDevices?.removeEventListener?.('devicechange', onChange)
   }, [])
   const device = devices?.find((d) => d.deviceId === deviceId)
-  const { stream, error: camError } = useCameraStream({ deviceId, deviceLabel: device?.label ?? '', width: 640, height: 360, fps: 30 }, !!deviceId)
+  const held = useStreamHasCamera(device)
+  const { stream, error: camError } = useCameraStream({ deviceId, deviceLabel: device?.label ?? '', width: 640, height: 360, fps: 30 }, !!deviceId && !held)
   const name = label.trim() || device?.label || 'Camera'
 
   const add = async () => {
@@ -84,7 +86,7 @@ export function AddCameraDialog() {
         <div className="relative aspect-video overflow-hidden rounded-xl border border-line bg-black">
           {stream
             ? <CameraVideo stream={stream} mirror={mirror} fit="cover" />
-            : <div className="grid h-full place-items-center text-center text-xs text-muted"><span className="flex flex-col items-center gap-2"><Video size={28} aria-hidden />{devices === null ? 'Looking for cameras…' : devices.length === 0 ? 'No camera found. Plug one in; it appears here by itself.' : camError ?? 'Opening the camera…'}</span></div>}
+            : <div className="grid h-full place-items-center text-center text-xs text-muted"><span className="flex flex-col items-center gap-2"><Video size={28} aria-hidden />{devices === null ? 'Looking for cameras…' : devices.length === 0 ? 'No camera found. Plug one in; it appears here by itself.' : held ? 'The stream is using this camera now, so it is not opened a second time here. You can still add it.' : camError ?? 'Opening the camera…'}</span></div>}
           {stream && <span className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-live" /> Preview</span>}
         </div>
         <div className="flex flex-col gap-1.5">

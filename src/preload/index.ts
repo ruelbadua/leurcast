@@ -153,6 +153,7 @@ const api = {
     pptx: (o: PptxImportOptions): Promise<PptxStartResult> => ipcRenderer.invoke('slides:pptx', o),
     pptxFinish: (drawn: number[] | LayeredSlides): Promise<PptxImportResult> => ipcRenderer.invoke('slides:pptxFinish', drawn),
     pdfData: (): Promise<Uint8Array> => ipcRenderer.invoke('slides:pdfData'),
+    personMask: (rgba: Uint8Array, w: number, h: number): Promise<Uint8Array> => ipcRenderer.invoke('slides:personMask', { rgba, w, h }),
     savePicture: (name: string, bytes: Uint8Array): Promise<{ asset: MediaAsset; duplicate: boolean }> => ipcRenderer.invoke('slides:savePicture', { name, bytes }),
     pictures: (): Promise<{ assets: (MediaAsset & { nameForSlide: string })[]; problems: string[] } | null> => ipcRenderer.invoke('slides:pictures')
   },
@@ -193,6 +194,7 @@ const api = {
     previewSongs: (): Promise<ImportPreview | null> => ipcRenderer.invoke('transfer:previewSongs'),
     exportSongs: (ids: number[] | 'all', format: 'native' | 'openlyrics' | 'text'): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportSongs', ids, format),
     exportPresentations: (): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportPresentations'),
+    exportDesigns: (ids: number[], name: string): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportDesigns', ids, name),
     importPresentations: (): Promise<{ added: number; existing: number; media: number; warnings: string[] } | null> => ipcRenderer.invoke('transfer:importPresentations'),
     printPdf: (title: string): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:printPdf', title),
     exportMedia: (types: MediaType[]): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportMedia', types),

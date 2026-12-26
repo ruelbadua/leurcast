@@ -30,7 +30,7 @@ const text = (t: string, x: number, y: number, w: number, h: number, o: T, a?: A
 })
 const solid = (color: string): Fill => ({ type: 'solid', color })
 const grad = (from: string, to: string, angle = 135): Fill => ({ type: 'gradient', from, to, angle })
-const shape = (s: ShapeKind, x: number, y: number, w: number, h: number, fill: Fill | string, fx?: ElementFx, a?: Anim): Piece => ({ ...box('shape', x, y, w, h), shape: s, fill: typeof fill === 'string' ? solid(fill) : fill, ...(fx ? { fx } : {}), ...an(a) })
+const shape = (s: ShapeKind, x: number, y: number, w: number, h: number, fill: Fill | string, fx?: ElementFx, a?: Anim): Piece => ({ ...box('shape', x, y, w, h), shape: s, fill: typeof fill === 'string' ? solid(fill) : fill, ...(fx ? { fx: fx.radius ? { ...fx, even: true } : fx } : {}), ...an(a) })
 const icon = (name: string, x: number, y: number, h: number, c: string, a?: Anim, stroke = 16, fx?: ElementFx): Piece => ({ ...shape('icon', x, y, Math.round(h * 5.625) / 10, h, c, fx, a), icon: name, line: { w: stroke, dash: 'solid', start: 'none', end: 'none' } })
 const line = (x: number, y: number, w: number, c: string, t = 5, a?: Anim): Piece => ({ ...shape('line', x, y, w, 2, c, undefined, a), line: { w: t, dash: 'solid', start: 'none', end: 'none' } })
 const pal = (id: string): Palette => PALETTES.find((p) => p.id === id)!
@@ -74,7 +74,7 @@ export const DESIGNS: SlideDesign[] = [
   design('sermon-numbers', 'Point by point', 'sermon', 'prism', 150, (p) => [
     text('Three things to remember', 7, 8, 86, 15, { s: 105, c: p.text, a: 'left', w: 800 }, ['fade', 0]),
     ...[['Trust', 'He knows the way'], ['Obey', 'One step at a time'], ['Wait', 'His time is right']].flatMap(([a, b], i): Piece[] => [
-      { ...shape('rounded', 7, 28 + i * 21.5, 86, 18, p.bg2, { radius: 6, opacity: 85 }), animation: { type: 'slide-up', delayMs: 0, durationMs: 500, step: i + 1 } },
+      { ...shape('rounded', 7, 28 + i * 21.5, 86, 18, p.bg2, { radius: 16, opacity: 85 }), animation: { type: 'slide-up', delayMs: 0, durationMs: 500, step: i + 1 } },
       { ...text(String(i + 1), 9.5, 29 + i * 21.5, 9, 16, { s: 110, c: p.accent, w: 900 }), animation: { type: 'pop', delayMs: 150, durationMs: 500, step: i + 1 } },
       { ...text(`<b>${a}</b>   ${b}`, 20, 29 + i * 21.5, 70, 16, { s: 74, c: p.text, a: 'left' }), animation: { type: 'fade', delayMs: 200, durationMs: 500, step: i + 1 } }])]),
   // ---- Bible verses
@@ -83,7 +83,7 @@ export const DESIGNS: SlideDesign[] = [
     text('The Lord is my shepherd;\nI shall not want.', 12, 26, 76, 38, { s: 118, c: p.text, font: SERIF, lh: 1.25 }, ['words', 300, 1600]), line(44, 68, 12, p.accent, 5, ['stretch', 1500]), text('Psalm 23:1', 25, 72, 50, 9, { s: 66, c: p.accent, w: 600, sp: 6 }, ['fade', 1700])]),
   design('verse-quote', 'Big quote', 'scripture', 'sky', 165, (p) => [
     text('“', 4, 4, 24, 44, { s: 480, c: p.accent, font: SERIF, w: 700, v: 'top', lh: 1 }, ['drop', 0, 800]), text('For God so loved the world, that he gave his one and only Son', 14, 26, 74, 42, { s: 105, c: p.text, a: 'left', w: 700, lh: 1.2 }, ['fade', 350]),
-    shape('rounded', 14, 74, 26, 10, p.accent, { radius: 40 }, ['pop', 800]), text('John 3:16', 14, 74, 26, 10, { s: 56, c: '#ffffff', w: 700 }, ['fade', 950])]),
+    shape('rounded', 14, 74, 26, 10, p.accent, { radius: 50 }, ['pop', 800]), text('John 3:16', 14, 74, 26, 10, { s: 56, c: '#ffffff', w: 700 }, ['fade', 950])]),
   design('verse-card', 'Verse card', 'scripture', 'dawn', 140, (p) => [
     shape('rounded', 14, 13, 72, 74, p.bg, { radius: 5, opacity: 72, shadow: 30 }, ['zoom', 0]), icon('book-open-text', 46.9, 18, 11, p.accent, ['fade', 300]),
     text('Be still, and know that I am God.', 20, 32, 60, 34, { s: 112, c: p.text, font: BOOK, lh: 1.2 }, ['blur', 450, 900]), text('Psalm 46:10', 25, 71, 50, 9, { s: 60, c: p.accent, w: 600 }, ['fade', 900])]),
@@ -97,12 +97,12 @@ export const DESIGNS: SlideDesign[] = [
     text('Holy, holy, holy\nLord God Almighty\nEarly in the morning\nour song shall rise to thee', 6, 20, 88, 66, { s: 108, c: p.text, a: 'left', w: 700, lh: 1.3 }, ['slide-up', 250])]),
   // ---- Announcements
   design('news-card', 'One announcement', 'announcements', 'mint', 150, (p) => [
-    shape('blob', 58, -16, 56, 96, p.bg2, undefined, ['zoom', 0, 900]), icon('megaphone', 68, 20, 40, p.accent, ['swing', 350, 1000], 14), shape('rounded', 7, 17, 24, 9, p.accent, { radius: 40 }, ['pop', 200]), text('Announcement', 7, 17, 24, 9, { s: 44, c: '#ffffff', w: 700 }, ['fade', 300]),
+    shape('blob', 58, -16, 56, 96, p.bg2, undefined, ['zoom', 0, 900]), icon('megaphone', 68, 20, 40, p.accent, ['swing', 350, 1000], 14), shape('rounded', 7, 17, 24, 9, p.accent, { radius: 50 }, ['pop', 200]), text('Announcement', 7, 17, 24, 9, { s: 44, c: '#ffffff', w: 700 }, ['fade', 300]),
     text('Midweek Bible study', 7, 30, 54, 28, { s: 125, c: p.text, a: 'left', w: 800, v: 'top', lh: 1.05 }, ['slide-up', 400]), text('Wednesday, 7:00 pm\nFellowship hall. Everyone is welcome.', 7, 62, 56, 20, { s: 64, c: p.soft, a: 'left', v: 'top', lh: 1.35 }, ['fade', 650])]),
   design('news-three', 'This week', 'announcements', 'midnight', 160, (p) => [
     text('This week', 7, 7, 60, 15, { s: 115, c: p.text, a: 'left', w: 800 }, ['fade', 0]), line(7.4, 23, 10, p.accent, 7, ['stretch', 200]),
     ...[['users', 'Youth night', 'Friday\n6:00 pm'], ['music', 'Choir practice', 'Saturday\n3:00 pm'], ['coffee', 'Fellowship', 'Sunday\nafter worship']].flatMap(([ic, a, b], i): Piece[] => [
-      shape('rounded', 7 + i * 29.5, 31, 27, 57, p.bg2, { radius: 6, opacity: 80 }, ['slide-up', 250 + i * 150]), icon(ic === 'music' ? 'mic-vocal' : ic, 9.8 + i * 29.5, 37, 13, p.accent, ['pop', 450 + i * 150]),
+      shape('rounded', 7 + i * 29.5, 31, 27, 57, p.bg2, { radius: 7, opacity: 80 }, ['slide-up', 250 + i * 150]), icon(ic === 'music' ? 'mic-vocal' : ic, 9.8 + i * 29.5, 37, 13, p.accent, ['pop', 450 + i * 150]),
       text(a, 9.6 + i * 29.5, 53, 22, 12, { s: 66, c: p.text, a: 'left', w: 700 }, ['fade', 500 + i * 150]), text(b, 9.6 + i * 29.5, 66, 22, 16, { s: 52, c: p.soft, a: 'left', v: 'top', lh: 1.3 }, ['fade', 600 + i * 150])])]),
   design('news-strip', 'Lower strip', 'announcements', 'wine', 180, (p) => [
     shape('rect', 0, 72, 100, 21, p.bg2, { opacity: 95 }, ['fly-right', 0, 700]), shape('pointer', 0, 72, 24, 21, p.accent, undefined, ['fly-right', 250, 700]), text('News', 2, 72, 17, 21, { s: 84, c: p.bg, w: 900, caps: true }, ['fade', 700]),
@@ -138,14 +138,14 @@ export const DESIGNS: SlideDesign[] = [
   design('welcome-wifi', 'Welcome and Wi-Fi', 'welcome', 'prism', 140, (p) => [
     text('Welcome', 7, 14, 86, 22, { s: 180, c: p.text, a: 'left', w: 900 }, ['slide-up', 0]), text('Stay connected with us', 7, 37, 60, 8, { s: 60, c: p.soft, a: 'left' }, ['fade', 250]),
     ...[['wifi', 'Wi-Fi', 'Church Guest'], ['globe', 'Website', 'yourchurch.org'], ['message-circle', 'Prayer', 'Talk to an usher']].flatMap(([ic, a, b], i): Piece[] => [
-      shape('rounded', 7 + i * 29.5, 56, 27, 30, p.bg2, { radius: 9 }, ['slide-up', 300 + i * 120]), icon(ic, 9.3 + i * 29.5, 61, 9, p.accent, ['fade', 500 + i * 120]), text(a, 15.6 + i * 29.5, 60.5, 17, 10, { s: 56, c: p.text, a: 'left', w: 700 }, ['fade', 500 + i * 120]), text(b, 9.3 + i * 29.5, 72, 23, 9, { s: 50, c: p.soft, a: 'left' }, ['fade', 600 + i * 120])])]),
+      shape('rounded', 7 + i * 29.5, 56, 27, 30, p.bg2, { radius: 11 }, ['slide-up', 300 + i * 120]), icon(ic, 9.3 + i * 29.5, 61, 9, p.accent, ['fade', 500 + i * 120]), text(a, 15.6 + i * 29.5, 60.5, 17, 10, { s: 56, c: p.text, a: 'left', w: 700 }, ['fade', 500 + i * 120]), text(b, 9.3 + i * 29.5, 72, 23, 9, { s: 50, c: p.soft, a: 'left' }, ['fade', 600 + i * 120])])]),
   // ---- Countdown backgrounds (put a timer or the countdown over the middle)
   design('count-rings', 'Rings', 'countdown', 'midnight', 'radial', (p) => [
     shape('ring', 21.9, 0, 56.2, 100, p.accent, { opacity: 14 }, ['zoom', 0, 1200]), shape('ellipse', 29.75, 14, 40.5, 72, p.bg, { opacity: 60, borderW: 4, borderColor: p.accent }, ['zoom', 200, 900]), text('Service begins in', 25, 24, 50, 8, { s: 50, c: p.soft, sp: 10, caps: true }, ['fade', 600]), text('Find a seat and say hello', 20, 89, 60, 8, { s: 52, c: p.text }, ['fade', 900])]),
   design('count-window', 'Window', 'countdown', 'wine', 160, (p) => [
     shape('arch', 29, 6, 42, 94, p.bg, { opacity: 75, borderW: 3, borderColor: p.accent }, ['slide-up', 0, 900]), shape('cross', 47.2, 13, 5.6, 16, p.accent, undefined, ['fade', 500]), text('We begin soon', 30, 74, 40, 9, { s: 60, c: p.accent, font: BOOK }, ['fade', 700])]),
   design('count-bar', 'Side panel', 'countdown', 'ocean', 140, (p) => [
-    shape('slant', -2, 0, 48, 100, p.accent, { opacity: 25 }, ['fly-right', 0, 800]), text('Starting\nsoon', 6, 24, 40, 40, { s: 160, c: p.text, a: 'left', w: 900, lh: 1 }, ['slide-up', 300]), text('Please silence your phones', 6, 72, 40, 9, { s: 50, c: p.text, a: 'left' }, ['fade', 700]), shape('rounded', 53, 28, 40, 44, p.bg, { radius: 6, opacity: 60 }, ['zoom', 200])]),
+    shape('slant', -2, 0, 48, 100, p.accent, { opacity: 25 }, ['fly-right', 0, 800]), text('Starting\nsoon', 6, 24, 40, 40, { s: 160, c: p.text, a: 'left', w: 900, lh: 1 }, ['slide-up', 300]), text('Please silence your phones', 6, 72, 40, 9, { s: 50, c: p.text, a: 'left' }, ['fade', 700]), shape('rounded', 53, 28, 40, 44, p.bg, { radius: 8, opacity: 60 }, ['zoom', 200])]),
   // ---- Prayer and closing
   design('prayer-candle', 'Let us pray', 'prayer', 'ember', 'radial', (p) => [
     shape('ellipse', 33.1, 5, 33.8, 60, p.accent, { opacity: 25, blur: 24 }, ['fade', 0, 1500]), icon('flame', 42, 14, 28, p.accent, ['fade', 200, 1200], 13, { glow: 24, glowColor: p.accent }), text('Let us pray', 10, 50, 80, 20, { s: 160, c: p.text, font: SERIF }, ['blur', 500, 1100]), text('Cast all your worries on him, because he cares for you.\n1 Peter 5:7', 15, 72, 70, 14, { s: 50, c: p.soft, lh: 1.35 }, ['fade', 1100])]),
@@ -162,7 +162,7 @@ export const DESIGNS: SlideDesign[] = [
   design('general-quote', 'Quote', 'general', 'lilac', 150, (p) => [
     shape('speech', 14, 12, 72, 62, '#ffffff', { opacity: 85, shadow: 18 }, ['pop', 0, 600]), text('A short thought worth remembering goes here.', 19, 18, 62, 36, { s: 92, c: p.text, w: 700, lh: 1.2 }, ['fade', 350]), text('Name of the speaker', 33, 80, 52, 9, { s: 58, c: p.accent, a: 'left', w: 700 }, ['fade', 650])]),
   design('general-third', 'Name strip', 'general', 'midnight', 180, (p) => [
-    shape('rounded', 5, 71, 52, 19, p.bg, { radius: 8, opacity: 88 }, ['fly-right', 0, 700]), shape('rounded', 5, 71, 1.4, 19, p.accent, { radius: 20 }, ['wipe-from-top', 300]), text('Speaker name', 9, 72.5, 46, 9, { s: 74, c: p.text, a: 'left', w: 800 }, ['fade', 450]), text('Pastor, Church name', 9, 81, 46, 7, { s: 50, c: p.accent, a: 'left' }, ['fade', 600])])
+    shape('rounded', 5, 71, 52, 19, p.bg, { radius: 14, opacity: 88 }, ['fly-right', 0, 700]), shape('rounded', 5, 71, 1.4, 19, p.accent, { radius: 50 }, ['wipe-from-top', 300]), text('Speaker name', 9, 72.5, 46, 9, { s: 74, c: p.text, a: 'left', w: 800 }, ['fade', 450]), text('Pastor, Church name', 9, 81, 46, 7, { s: 50, c: p.accent, a: 'left' }, ['fade', 600])])
 ]
 
 // ---------------------------------------------------------------- ready groups of objects
@@ -181,10 +181,10 @@ export const COMBOS: Combo[] = [
   combo('deco-cross', 'Cross in a ring', 'Decorations', [shape('ring', 41, 34, 18, 32, '#f2b84b'), shape('cross', 46.6, 40, 6.8, 19, '#f2b84b')]),
   combo('deco-dots', 'Three circles', 'Decorations', [shape('ellipse', 4, 60, 27, 48, '#19c98a', { opacity: 35 }), shape('ellipse', 18, 76, 18, 32, '#f2b84b', { opacity: 35 }), shape('ellipse', -4, 82, 16, 28.4, '#ffffff', { opacity: 20 })]),
   combo('deco-leaves', 'Leaves', 'Decorations', [shape('leaf', 3, 66, 14, 25, '#4d7a4a', { rotate: -20 }), shape('leaf', 11, 74, 11, 20, '#7da06a', { rotate: 12 }), shape('leaf', -2, 78, 12, 21, '#a8c48f', { rotate: -48 })]),
-  combo('label-pill', 'Pill', 'Labels', [shape('rounded', 38, 45, 24, 10, '#19c98a', { radius: 45 }), text('New', 38, 45, 24, 10, { s: 60, c: '#0b1530', w: 800 })]),
+  combo('label-pill', 'Pill', 'Labels', [shape('rounded', 38, 45, 24, 10, '#19c98a', { radius: 50 }), text('New', 38, 45, 24, 10, { s: 60, c: '#0b1530', w: 800 })]),
   combo('label-ribbon', 'Ribbon', 'Labels', [shape('ribbon', 27, 42, 46, 14, '#a83246'), text('Special offering', 31, 42, 38, 14, { s: 74, w: 700 })]),
   combo('label-badge', 'Badge', 'Labels', [shape('burst', 40, 32, 20, 35.6, '#f2b84b'), text('Free', 40, 32, 20, 35.6, { s: 100, c: '#0b1530', w: 900 })]),
-  combo('label-date', 'Date block', 'Labels', [shape('rounded', 42, 32, 16, 34, '#ffffff', { radius: 8 }), shape('rect', 42, 32, 16, 10, '#a83246'), text('May', 42, 32, 16, 10, { s: 56, w: 800, caps: true }), text('14', 42, 42, 16, 22, { s: 150, c: '#1c2030', w: 900 })]),
+  combo('label-date', 'Date block', 'Labels', [shape('rounded', 42, 32, 16, 34, '#ffffff', { radius: 9 }), shape('rect', 42, 32, 16, 10, '#a83246'), text('May', 42, 32, 16, 10, { s: 56, w: 800, caps: true }), text('14', 42, 42, 16, 22, { s: 150, c: '#1c2030', w: 900 })]),
   combo('photo-two', 'Two pictures', 'Photo layouts', [frame('rounded', 6, 15, 43, 70), frame('rounded', 51, 15, 43, 70)]),
   combo('photo-three', 'Three pictures', 'Photo layouts', [frame('rounded', 5, 20, 29, 60), frame('rounded', 35.5, 20, 29, 60), frame('rounded', 66, 20, 29, 60)]),
   combo('photo-grid', 'Four pictures', 'Photo layouts', [frame('rect', 0, 0, 49.6, 49.3), frame('rect', 50.4, 0, 49.6, 49.3), frame('rect', 0, 50.7, 49.6, 49.3), frame('rect', 50.4, 50.7, 49.6, 49.3)]),

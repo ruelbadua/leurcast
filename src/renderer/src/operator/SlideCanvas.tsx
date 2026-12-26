@@ -33,6 +33,14 @@ interface Drag {
 const turnOf = (el: SlideElement): number => el.fx?.rotate ?? 0
 
 type Edit = (fn: (els: SlideElement[]) => SlideElement[], key?: string | null, pick?: string[]) => void
+/** Ctrl+A meant for the slide's objects: not while words are typed (there it picks the words), but in a list, on a slider or in an empty box it is. */
+export function picksAll(e: KeyboardEvent): boolean {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'a') return false
+  const t = e.target
+  if (t instanceof HTMLElement && t.isContentEditable) return false
+  if (t instanceof HTMLTextAreaElement) return t.value === ''
+  return !(t instanceof HTMLInputElement) || t.value === '' || ['checkbox', 'radio', 'range', 'color', 'button'].includes(t.type)
+}
 /** What the arrow keys and Delete do to the picked objects. True when the key was used. */
 export function objectKey(e: { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }, ids: string[], onEdit: Edit): boolean {
   if (ids.length === 0) return false
@@ -273,7 +281,7 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
               }}
               onKeyDown={(e) => keys(e, el)}
               className="group/ob"
-              style={{ ...frame(el), transform: turnOf(el) ? `rotate(${turnOf(el)}deg)` : undefined, cursor: readOnly || el.locked ? 'default' : 'move', touchAction: readOnly ? undefined : 'none', outline: sel ? `${picked.length > 1 ? 1.5 : 2}px solid ${el.locked ? '#f59e0b' : PICK}` : undefined, outlineOffset: 0 }}>
+              style={{ ...frame(el), transform: turnOf(el) ? `rotate(${turnOf(el)}deg)` : undefined, cursor: readOnly || el.locked ? 'default' : 'move', touchAction: readOnly ? undefined : 'none', outline: sel ? `2px solid ${el.locked ? '#f59e0b' : PICK}` : undefined, outlineOffset: 0, boxShadow: sel && picked.length > 1 ? `inset 0 0 0 999px ${el.locked ? 'rgb(245 158 11 / .14)' : 'rgb(58 166 255 / .16)'}` : undefined }}>
               {!sel && <span aria-hidden className={`pointer-events-none absolute inset-0 border ${designer && !empty ? 'border-transparent group-hover/ob:border-[#3aa6ff]' : 'border-dashed border-white/40'}`} />}
               {empty && !readOnly && designer && (
                 <span className="pointer-events-none absolute inset-0 grid place-items-end justify-items-center overflow-hidden bg-white/10 pb-2 text-center text-[11px] text-white" style={{ textShadow: '0 1px 3px #000' }}>Double-click to choose a picture</span>

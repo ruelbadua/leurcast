@@ -94,6 +94,8 @@ export interface NetworkDeps {
   loopVideoPath?(file: string): string | null
   /** Round 146: whether the countdown frame (/stream-countdown) can be served: the app was built (not a bare development run). */
   countdownFrame?(): boolean
+  /** Round 180: the audience or second screen is open (it has a camera placed on a slide first). */
+  screensOpen?(): boolean
   /** Round 146: a built-in countdown design's file (resources/countdowns), by name. */
   countdownPath?(file: string): string | null
   /** Round 146: a file of the countdown frame (out/renderer): the page itself or one of the assets it loads; null for anything else. */
@@ -331,7 +333,7 @@ export class NetworkManager {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
-      streamOwn: own, replaced: this.replaced,
+      streamOwn: own, replaced: this.replaced, slideCamera: this.d.screensOpen?.() === false,
       slideshowRev: (id) => this.d.slideshow?.rev(id) ?? null,
       ...(cd ? { countdown: cd, countdownOnAudience: onAudience } : {}),
       streamLayout: browserStreamLayout(s.get('streamLayout'), s.get('churchName') ?? '', s.get('motionDesigns')),

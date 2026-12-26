@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import { initialAudio, type AudioBinState, type AudioRequest } from '@shared/audioBin'
 import type { NetworkInfo } from '@shared/remote'
-import { initialRecord, type RecordStatus } from '@shared/record'
+import { initialRecord, isRecording, type RecordStatus } from '@shared/record'
 import { initialStream, type StreamStatus } from '@shared/stream'
 import { useOperator } from './store'
+import { streamHasCamera } from '@shared/camera'
 
 interface ControlStore {
   audio: AudioBinState
@@ -66,3 +67,10 @@ export const useControl = create<ControlStore>((set) => ({
   regeneratePin: async () => { try { set({ network: await window.api.network.regeneratePin() }) } catch (e) { notice(e) } },
   regenerateKey: async () => { try { set({ network: await window.api.network.regenerateKey() }) } catch (e) { notice(e) } }
 }))
+
+/** Round 180: the stream, the feed or a recording shows this camera now (see streamHasCamera). */
+export function useStreamHasCamera(device?: { deviceId: string; label: string }): boolean {
+  const cam = useOperator((x) => x.settings.camera)
+  const running = useControl((x) => (x.stream.state !== 'idle' && x.stream.state !== 'error') || isRecording(x.record))
+  return streamHasCamera(cam, running, device)
+}

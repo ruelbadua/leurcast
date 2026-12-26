@@ -58,6 +58,7 @@ export interface ElementFx {
   outlineW?: number // 0..12: text outline (text objects)
   outlineColor?: string
   radius?: number // 0..50: corner roundness in percent (rounded shapes, pictures, boxes)
+  even?: boolean // Round 180: every corner as round across as down (radius then counts from the shorter side); without it a wide box gets oval corners
   borderW?: number // 0..20
   borderColor?: string
   // Round 179
@@ -99,7 +100,7 @@ export function isFx(x: unknown): x is ElementFx {
   const hex = (v: unknown) => typeof v === 'string' && HEX.test(v)
   return opt('opacity', (v) => num(v, 5, 100)) && opt('rotate', (v) => num(v, -180, 180)) && opt('blur', (v) => num(v, 0, 24)) && opt('brightness', (v) => num(v, 40, 180)) &&
     opt('grayscale', (v) => typeof v === 'boolean') && opt('shadow', (v) => num(v, 0, 40)) && opt('glow', (v) => num(v, 0, 40)) && opt('glowColor', hex) &&
-    opt('outlineW', (v) => num(v, 0, 12)) && opt('outlineColor', hex) && opt('radius', (v) => num(v, 0, 50)) && opt('borderW', (v) => num(v, 0, 20)) && opt('borderColor', hex) &&
+    opt('outlineW', (v) => num(v, 0, 12)) && opt('outlineColor', hex) && opt('radius', (v) => num(v, 0, 50)) && opt('even', (v) => typeof v === 'boolean') && opt('borderW', (v) => num(v, 0, 20)) && opt('borderColor', hex) &&
     opt('flipH', (v) => typeof v === 'boolean') && opt('flipV', (v) => typeof v === 'boolean') && opt('contrast', (v) => num(v, 40, 180)) && opt('saturate', (v) => num(v, 0, 200)) && opt('sepia', (v) => num(v, 0, 100)) &&
     opt('hue', (v) => num(v, -180, 180)) && opt('shadowColor', hex) && opt('shadowX', (v) => num(v, -60, 60)) && opt('shadowY', (v) => num(v, -60, 60)) && opt('curve', (v) => num(v, -100, 100))
 }

@@ -44,6 +44,12 @@ export interface BrowserOutput {
   label: string
   media: BrowserMedia | null
   camera: BrowserCamera | null
+  /**
+   * Round 180: a camera placed on a slide may be opened by the stream page (LeurCast's own and the one in OBS or vMix), and which one
+   * when the object names none. Absent while the audience or second screen is open: it shows that camera, and Windows gives a camera to
+   * one program's window at a time, so the stream must never take it from the projector.
+   */
+  slideCamera?: { deviceId: string; deviceLabel: string; width: number; height: number; fps: number; mirror: boolean }
   /** Round 141: the camera the stream no longer shows, which its page keeps open, hidden, for a quick way back (see browserCameraKeepOf). */
   cameraKeep?: { deviceId: string; deviceLabel: string; width: number; height: number; fps: number } | null
   fonts?: FontFile[] // fonts added for imported presentations: the page loads them from /fonts/<file>
@@ -83,7 +89,7 @@ export interface BrowserProp {
   show?: { id: number; sec: number; rev: string }
 }
 
-export interface BrowserOutputOptions { replaced?: Record<number, number>; streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[]
+export interface BrowserOutputOptions { slideCamera?: boolean; replaced?: Record<number, number>; streamOwn?: StreamOwn | null; fonts?: FontFile[]; transitionType: TransitionType; transitionMs: number; width: number; height: number; media?: MediaState | null; camera?: CameraSettings | null; creditScale?: number; altStyle?: SecondLanguageSettings | null; layout?: AudienceLayout | null; props?: PropDef[]; timers?: TimerDef[]; now?: number; streamSound?: BrowserOutput['streamSound']; motionDesigns?: MotionDesign[]
   /** Round 145: the countdown screen as pages draw it, and whether the audience screen shows it (else only a stream showing its own countdown uses it). */
   countdown?: BrowserCountdown | null; countdownOnAudience?: boolean; streamLayout?: BrowserStreamLayout | null; streamTransition?: StreamTransition
   slideshowRev?: (presentationId: number) => string | null }
@@ -145,6 +151,7 @@ export function buildBrowserOutput(live: LiveState, overlay: OverlayState, o: Br
     media: browserMediaOf(o.media),
     camera: browserCameraOf(o.camera, o.width, o.height, o.motionDesigns),
     cameraKeep: browserCameraKeepOf(o.camera),
+    ...(o.slideCamera && o.camera ? { slideCamera: { deviceId: o.camera.deviceId, deviceLabel: o.camera.deviceLabel, width: o.camera.width, height: o.camera.height, fps: o.camera.fps, mirror: o.camera.mirror } } : {}),
     ...(o.fonts?.length ? { fonts: o.fonts } : {}),
     creditScale: o.creditScale ?? 100,
     altStyle: o.altStyle ?? null,

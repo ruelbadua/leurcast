@@ -203,6 +203,8 @@ app.whenReady().then(async () => {
   const media = new MediaController((s) => { windows.broadcast('media:state', s); network?.onMedia(s); roomVideo(s) }, undefined, { screenOpen: () => windows.status().open, durationOf: (id) => mediaRepo.getAsset(db, id)?.durationMs ?? null })
   windows.onAudienceCrash = () => media.markCrash()
   windows.onAudienceClosed = () => media.detach()
+  let screensWere = false
+  windows.onScreens = () => { if (windows.screensOpen === screensWere) return; screensWere = windows.screensOpen; network?.pushOutput() } // round 180: a camera on a slide
   let feed: StageFeed = EMPTY_FEED
   let network!: NetworkManager // created below; the pieces that need each other are connected through these closures
   // While rehearsing, the audience and stage screens get overlays with no messages or props.
@@ -769,6 +771,7 @@ app.whenReady().then(async () => {
     loopVideoPath: (f) => { if (!LOOP_VIDEO_FILE.test(f)) return null; const p = join(dirs.root, 'loop-videos', f); return existsSync(p) ? p : null },
     // Round 146: the countdown frame and the built-in countdown designs it draws.
     countdownFrame: () => frameFiles() !== null,
+    screensOpen: () => windows.screensOpen,
     frameFile: (n) => frameFiles()?.get(n) ?? null,
     countdownPath: (f) => {
       const thumb = f.startsWith('thumbs/'), name = thumb ? f.slice(7) : f

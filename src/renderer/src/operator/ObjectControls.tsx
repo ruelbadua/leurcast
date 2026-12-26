@@ -71,11 +71,17 @@ export function ShadowControls({ el, onChange }: { el: SlideElement; onChange: (
 export function BorderControls({ el, onChange }: { el: SlideElement; onChange: (fx: ElementFx) => void }) {
   const fx = el.fx ?? {}
   const round = el.shape === undefined || el.shape === 'rounded' || el.shape === 'rect'
+  const boxed = el.kind !== 'text' && el.kind !== 'web' // Round 180: these can have corners as round across as down
   return (
     <div className="flex flex-col gap-2.5">
       <Slider exact label="Border" value={fx.borderW ?? 0} min={0} max={20} reset={0} onChange={(v) => onChange({ borderW: v })} />
       {(fx.borderW ?? 0) > 0 && <ColorInput label="Border color" value={fx.borderColor ?? '#ffffff'} onChange={(v) => onChange({ borderColor: v })} />}
-      {round && <Slider exact label="Corner roundness" value={fx.radius ?? (el.shape === 'rounded' ? 18 : 0)} min={0} max={50} unit="%" onChange={(v) => onChange({ radius: v })} />}
+      {round && <Slider exact label="Corner roundness" value={fx.radius ?? (el.shape === 'rounded' ? 18 : 0)} min={0} max={50} unit="%" onChange={(v) => onChange({ radius: v, ...(boxed && fx.radius === undefined && el.shape !== 'rounded' ? { even: true } : {}) })} />}
+      {boxed && round && (fx.radius ?? (el.shape === 'rounded' ? 18 : 0)) > 0 && (
+        <label className="flex items-center gap-2 text-xs text-muted" title="Off: a wide box gets oval corners, as in slides made before">
+          <input type="checkbox" checked={!!fx.even} onChange={(e) => onChange({ even: e.target.checked })} /> Even corners
+        </label>
+      )}
     </div>
   )
 }

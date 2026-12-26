@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { ArrowLeft, Images, Layers, LayoutTemplate, ListPlus, Palette, PanelLeftClose, PanelRightClose, PanelRightOpen, Play, Radio, Redo2, Shapes, Sparkles, SwatchBook, Type, Undo2, X } from 'lucide-react'
 import { liveSlideOf } from '@shared/slideElements'
 import { EditorShell } from './EditorShell'
-import { objectKey, SlideCanvas } from './SlideCanvas'
+import { objectKey, picksAll, SlideCanvas } from './SlideCanvas'
 import { usePresentations } from './presentationStore'
 import { useOperator } from './store'
 import * as C from './design/designCommands'
@@ -78,7 +78,7 @@ export function SlideDesigner() {
     const covered = (): boolean => document.querySelectorAll('[role=dialog][aria-modal=true], [role=alertdialog]').length > 1 || !!document.querySelector('[role=menu]')
     const onKey = (e: KeyboardEvent): void => {
       const u = useDesignUi.getState(), S = usePresentations.getState()
-      if (e.defaultPrevented || !S.pres || typing(e.target) || covered()) return
+      if (e.defaultPrevented || !S.pres || (typing(e.target) && !picksAll(e)) || covered()) return
       const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase()
       const done = (run: () => void): void => { e.preventDefault(); run() }
       if (u.play && k !== 'escape') u.stop()

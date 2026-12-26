@@ -6,9 +6,10 @@ import { resolveFormat } from '@shared/format'
 import type { ElementFx, Fill, ShapeKind } from '@shared/design'
 import type { Combo } from '@shared/designLibrary'
 import {
-  alignElements, blankElement, clearPlainBackground, copyElements, coverCrop, distributeElements, groupElements, newShape, orderElements, patchFormat, patchFx, patchMany,
+  alignElements, allObjects, blankElement, clearPlainBackground, copyElements, coverCrop, distributeElements, groupElements, newShape, orderElements, patchFormat, patchFx, patchMany,
   ungroupElements, withGroups, type AlignTo, type OrderTo
 } from '@shared/slideEdit'
+import { CUT_SIDE, cutPerson } from '@shared/cutOut'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { liveSlideOf, newElement, placeBox } from '@shared/slideElements'
 import type { MediaAsset, PresentationInput, PresSlide, SlideElement, TextFormat } from '@shared/types'
@@ -85,9 +86,10 @@ export function duplicate(): void {
   const copies = copyElements(n.picked, uid)
   edit((els) => [...els, ...copies], null, copies.map((c) => c.id))
 }
+/** Everything on the slide, locked objects too (they are shown in amber and keep their place). Hidden ones are left out. */
 export function selectAll(): void {
   const n = now()
-  if (n) usePresentations.getState().selectElements(n.slide.elements.filter((e) => !e.locked && !e.hidden).map((e) => e.id))
+  if (n) usePresentations.getState().selectElements(allObjects(n.slide.elements))
 }
 
 // ---- clipboard: objects travel between slides, presentations and the Windows clipboard
@@ -250,11 +252,12 @@ export function uncrop(id: string): void {
     return { ...e, ...placeBox({ x: e.x - e.crop.l * W, y: e.y - e.crop.t * H, w: W, h: H }), crop: undefined, fit: 'contain' }
   }))
 }
-export async function removeBackground(tolerance: number): Promise<void> {
+/** `how`: the strength for one plain colour around the subject, or 'person' (Round 180) to cut a person out of any picture. */
+export async function removeBackground(how: number | 'person'): Promise<void> {
   const e = now()?.picked.find((x) => x.kind === 'image' && x.assetId)
   if (!e) return
   try {
-    say('Removing the background…')
+    say(how === 'person' ? 'Looking for the person…' : 'Removing the background…')
     const r = await fetch(mediaUrl('asset', e.assetId!))
     if (!r.ok) throw new Error('That picture could not be read.')
     const bmp = await createImageBitmap(await r.blob()), k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height))
@@ -262,15 +265,27 @@ export async function removeBackground(tolerance: number): Promise<void> {
     const ctx = c.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('That picture could not be read.')
     ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close()
-    const px = ctx.getImageData(0, 0, c.width, c.height), share = clearPlainBackground(px.data, c.width, c.height, tolerance)
-    if (share < 0.01) throw new Error('No plain background was found around this picture.')
-    if (share > 0.985) throw new Error('That would remove nearly the whole picture. Try a lower strength.')
+    const px = ctx.getImageData(0, 0, c.width, c.height)
+    let share: number
+    if (how === 'person') {
+      const q = Math.min(1, CUT_SIDE / Math.max(c.width, c.height)), s = document.createElement('canvas')
+      s.width = Math.max(8, Math.round(c.width * q)); s.height = Math.max(8, Math.round(c.height * q))
+      const sx = s.getContext('2d', { willReadFrequently: true })!
+      sx.drawImage(c, 0, 0, s.width, s.height)
+      const small = sx.getImageData(0, 0, s.width, s.height).data
+      const mask = await window.api.slides.personMask(new Uint8Array(small), s.width, s.height)
+      const stays = cutPerson(px.data, c.width, c.height, small, s.width, s.height, mask)
+      if (stays === 0) throw new Error('No person was found in this picture.')
+      share = 1 - stays
+    } else share = clearPlainBackground(px.data, c.width, c.height, how)
+    if (share < 0.01 && how !== 'person') throw new Error('No plain background was found around this picture.')
+    if (share > 0.985 && how !== 'person') throw new Error('That would remove nearly the whole picture. Try a lower strength.')
     ctx.putImageData(px, 0, 0)
     const name = useMedia.getState().library.find((a) => a.id === e.assetId)?.name ?? 'Picture'
-    const saved = await window.api.slides.savePicture(`${name.slice(0, 60)} (no background)`, await pngOf(c))
+    const saved = await window.api.slides.savePicture(`${name.slice(0, 60)} (${how === 'person' ? 'cut out' : 'no background'})`, await pngOf(c))
     await useMedia.getState().load()
     edit((els) => patchMany(els, [e.id], { assetId: saved.asset.id }))
-    say(`Background removed (${Math.round(share * 100)}% of the picture). Undo brings the first picture back.`)
+    say(`${how === 'person' ? 'Person cut out' : 'Background removed'} (${Math.round(share * 100)}% of the picture taken away). Undo brings the first picture back.`)
   } catch (err) { say((err as Error).message, true) }
 }
 

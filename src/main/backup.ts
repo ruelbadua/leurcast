@@ -36,7 +36,7 @@ export interface Collected { manifest: BackupManifest; files: { sha: string; fil
 /** `settings`: the app's settings, for the Settings module (the caller owns them). */
 /** `usedFiles` (round 43, presentation export): also carry the files the collected things use, without the rest of the library. */
 /** `playlistIds` (round 112, playlist export): only these playlists (with the songs, presentations and files they use). */
-export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date(), appSettings?: Record<string, unknown>, opts: { usedFiles?: boolean; playlistIds?: number[] } = {}): Promise<Collected> {
+export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date(), appSettings?: Record<string, unknown>, opts: { usedFiles?: boolean; playlistIds?: number[]; presentationIds?: number[] } = {}): Promise<Collected> {
   const want = new Set(modules)
   const songs: SongInput[] = []
   const songIdx = new Map<number, number>()
@@ -64,7 +64,8 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
   }
 
   if (want.has('songs')) for (const r of db.prepare('SELECT id FROM songs WHERE deleted_at IS NULL ORDER BY title COLLATE NOCASE').all() as { id: number }[]) addSong(Number(r.id))
-  if (want.has('presentations')) for (const p of listPresentations(db, { query: '', templates: false, trashed: false }).concat(listPresentations(db, { query: '', templates: true, trashed: false }))) addPres(p.id)
+  if (opts.presentationIds) opts.presentationIds.forEach(addPres) // round 180: only these (a design to share)
+  else if (want.has('presentations')) for (const p of listPresentations(db, { query: '', templates: false, trashed: false }).concat(listPresentations(db, { query: '', templates: true, trashed: false }))) addPres(p.id)
 
   const themes = want.has('themes') ? listThemes(db).filter((t) => !t.builtin).map((t) => ({ name: t.name, category: t.category, data: t.data })) : []
 

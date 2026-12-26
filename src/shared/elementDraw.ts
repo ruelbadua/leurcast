@@ -130,6 +130,7 @@ export function makeElementDraw(): ElementDraw {
     if (byCss(s)) {
       const css: Css = {}
       if (s === 'ellipse') css.borderRadius = '50%'
+      else if (fx?.even && w > 0 && h > 0) css.borderRadius = n2((Math.min(w, h) * (fx.radius ?? (s === 'rounded' ? 18 : 0))) / 100) + 'px'
       else if (s === 'rounded') css.borderRadius = (fx?.radius ?? 18) + '%'
       else if (fx?.radius) css.borderRadius = fx.radius + '%'
       if (fx?.borderW && k) { css.border = n2(Math.max(0.5, fx.borderW * k)) + 'px solid ' + (fx.borderColor ?? '#ffffff'); css.boxSizing = 'border-box' }

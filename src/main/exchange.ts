@@ -55,6 +55,16 @@ export async function exportPresentations(db: SqlDb, dirs: MediaDirs, win: Brows
   return { count: c.manifest.presentations.length, location: r.filePath }
 }
 
+/** Round 180: some of the operator's own designs (they are templates), with the pictures, videos and loops they use, in one file. */
+export async function exportDesigns(db: SqlDb, dirs: MediaDirs, win: BrowserWindow, ids: number[], name: string): Promise<TransferOutcome | null> {
+  const r = await dialog.showSaveDialog(win, { title: 'Save as a file to share', defaultPath: `${safeFileName(name)}.shepbackup`, filters: [{ name: 'LeurCast slide designs', extensions: ['shepbackup'] }] })
+  if (r.canceled || !r.filePath) return null
+  const c = await collectBackup(db, dirs, ['presentations'], new Date(), undefined, { usedFiles: true, presentationIds: ids })
+  if (c.manifest.presentations.length === 0) throw new Error('That design no longer exists.')
+  await writeBackupFile(r.filePath, c, dirs)
+  return { count: c.manifest.presentations.length, location: r.filePath }
+}
+
 /** Brings in the presentations from an export or a full backup. What is already here is never replaced or doubled. */
 export async function importPresentations(db: SqlDb, dirs: MediaDirs, win: BrowserWindow): Promise<{ added: number; existing: number; media: number; warnings: string[] } | null> {
   const r = await dialog.showOpenDialog(win, { title: 'Import presentations', properties: ['openFile'], filters: [{ name: 'LeurCast presentations or backup', extensions: ['shepbackup'] }] })

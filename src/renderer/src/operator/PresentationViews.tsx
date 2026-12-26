@@ -1,5 +1,5 @@
 import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useServiceMode } from './serviceMode'
 import { PptIcon } from '../components/PptIcon'
 import { useUi } from './uiPrefs'
@@ -16,6 +16,7 @@ import { colorVar } from '@shared/slideColors'
 import { ArrowDown, ArrowUp, Globe, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Shapes } from 'lucide-react'
 import { buildDurationMs, buildInOrder, clearAnimations, DEFAULT_ELEMENT_ANIMATION, describeFollow, ELEMENT_ANIMATIONS, TRANSITIONS, maxBuildStep, withoutFollow, type ElementAnimType } from '@shared/animation'
 import { resolveFormat } from '@shared/format'
+import { allObjects } from '@shared/slideEdit'
 import { SLIDE_KINDS, type SlideKind } from '@shared/slideElements'
 import type { PresCategory, TransitionType } from '@shared/types'
 import { BackgroundPicker } from './BackgroundPicker'
@@ -24,7 +25,7 @@ import { useMedia } from './mediaStore'
 import { Modal } from './Panels'
 import { usePresentations } from './presentationStore'
 import { SlideBackgroundControl } from './SlideBackground'
-import { SlideCanvas } from './SlideCanvas'
+import { picksAll, SlideCanvas } from './SlideCanvas'
 import { useThemes } from './themeStore'
 import { liveSlideOf } from '@shared/slideElements'
 import { useOperator } from './store'
@@ -147,6 +148,21 @@ export function PresentationBody() {
   const setDialog = useOperator((s) => s.setDialog)
   const P = usePresentations()
   const { pres } = P
+  // Round 180: Ctrl+A picks everything on the slide that is open below (the browser marked the words of the whole page instead).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      const S = usePresentations.getState(), o = useOperator.getState()
+      if (e.defaultPrevented || o.dialog || !picksAll(e) || document.querySelector('[role=dialog], [role=alertdialog], [role=menu]')) return
+      e.preventDefault()
+      const canvas = document.querySelector('[data-design-canvas]'), slide = S.pres?.slides.find((x) => x.id === o.selectedId)
+      if (!canvas || !slide) return
+      S.selectElements(allObjects(slide.elements))
+      canvas.scrollIntoView({ block: 'nearest' })
+      canvas.querySelector<HTMLElement>('[data-object]')?.focus({ preventScroll: true }) // so the arrows and Delete act on them
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const { selectedId, select, goLive, live, settings, playlist, addPresentationItem } = useOperator()
   const [kind, setKind] = useState<SlideKind>('text')
   const reorderMode = usePresentations((s) => s.reorderMode)

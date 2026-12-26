@@ -909,6 +909,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 338. ~~The slide designer had few tools and showed no animations.~~ New in Round 179: [slide-editor-round179.md](slide-editor-round179.md).
 339. ~~The stream page (OBS, vMix, streaming, recordings) ignored clicks, most object effects and a slide's own transition.~~ Done in Round 179.
 340. ~~The transparent browser source was black where the slide was empty.~~ Done in Round 179.
-341. Background removal takes away a plain, even background only. Cutting a person out of a photo needs a model of its own (size, licence and speed to be weighed). **Open.**
+341. ~~Background removal takes away a plain, even background only.~~ Done in Round 180: Cut out the person.
 342. Objects follow no drawn path in the timeline; paths from PowerPoint still play. **Open.**
-343. My designs are kept on this computer as template presentations. A file to share one design between churches is not there; the presentation export works. **Open.**
+343. ~~A file to share one design between churches is not there.~~ Done in Round 180.
+
+## Round 180
+344. ~~The tour's frame was beside the part it describes at any interface scale but 100%.~~ Done.
+345. ~~A camera that could not be opened took the working one off the stream; the camera preview could hold the camera the stream wanted.~~ Done.
+346. A camera placed on a slide shows on the stream only while no audience or second screen is open, because Windows gives a camera to one program window at a time. With a screen open, the stream shows the camera's name in that place; the camera layouts of the stream are the way to have both. **Open.**
+347. Cutting out a person needs a working graphics driver and is best with people near the camera; small people far away are not found. **Open.**

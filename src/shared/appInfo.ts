@@ -22,6 +22,20 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 180: the slide designer checked, and cameras that stay on',
+    items: [
+      'The Getting started tour now frames the part it talks about at every interface scale. Before, the frame was beside it at any scale other than 100%. The arrow keys turn the pages of the tour and no longer change the live slide behind it.',
+      'Ctrl+A picks everything on the slide, wherever you clicked last in the designer, and also on the slide in Presentations. All picked objects are clearly marked. The arrow keys then move them; before, an arrow could send the next slide live.',
+      'Cut out a person: pick a picture, press Remove the background, then Cut out the person. It works in a busy room too, and is done on this computer. One Undo brings the picture back.',
+      'Share your designs: under My designs, save one or all as a file, and open a file from another church.',
+      'When a camera cannot be opened, the camera before it stays on the stream. Before, the stream lost its camera until the new one worked.',
+      'The camera preview no longer holds a camera that the stream needs.',
+      'A camera placed on a slide now shows on the stream and in recordings while no audience or second screen is open. Before, the stream showed only its name.',
+      'Words on the stream, in OBS and in vMix now have the same letters and line breaks as on the audience screen.',
+      'Rounded boxes can have even corners. The ready designs use them; slides you made before look the same.'
+    ]
+  },
+  {
     title: 'Round 179: the new slide designer',
     items: [
       'The slide designer is new: tools and ready designs on the left, the slide in the middle, everything about the picked object on the right, and your slides along the bottom. Open it with the pencil on a presentation slide, or with “Add & design…”.',

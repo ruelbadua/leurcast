@@ -54,7 +54,7 @@ export function appManifest(): string {
 // ---------------------------------------------------------------- Output (OBS / vMix browser source, and the streaming renderer)
 
 const OUTPUT_CSS = `
-html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"Segoe UI",system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"Segoe UI",system-ui,sans-serif;font-feature-settings:'cv11','ss01'}
 html.transparent,body.transparent{background:transparent}
 #stage{position:absolute;inset:0;overflow:hidden}
 #cbg{position:absolute;inset:0;overflow:hidden;display:none}
@@ -167,7 +167,10 @@ function fillMedia(b,f){
   else if(f.type==='video'){var v;if(THUMB){v=el('img',at,b);v.src=thumbUrl(f.assetId)}else{v=el('video',at,b);v.src=mediaUrl(f.assetId);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','')}}
 }
 function el(tag,css,parent){var e=document.createElement(tag);if(css)e.style.cssText=css;if(parent)parent.appendChild(e);return e}
-function fmtStyle(f){var h=H();return 'color:'+f.color+';font-family:"'+String(f.fontFamily).replace(/"/g,'')+'","Segoe UI",system-ui,sans-serif;font-size:'+Math.round(h/13*f.fontScale/100)+'px;line-height:'+f.lineHeight+';font-weight:'+(f.bold?700:400)+';text-align:'+f.align+';text-shadow:'+(f.shadow?'0 3px 10px rgba(0,0,0,.7)':'none')+xStyle(f)}
+// Round 180: the letter size as the projector works it out: whole pixels at the size of the audience screen, then scaled. Rounding at
+// the page's own size (720 lines) made words up to 1 % wider, enough to push one onto a line of its own.
+function textPx(part){var O=(typeof lastO!=='undefined'&&lastO&&lastO.height>0)?lastO.height:1080;return Math.round(Math.round(O/13*part)*H()/O*1000)/1000}
+function fmtStyle(f){return 'color:'+f.color+';font-family:"'+String(f.fontFamily).replace(/"/g,'')+'","Segoe UI",system-ui,sans-serif;font-size:'+textPx(f.fontScale/100)+'px;line-height:'+f.lineHeight+';font-weight:'+(f.bold?700:400)+';text-align:'+f.align+';text-shadow:'+(f.shadow?'0 3px 10px rgba(0,0,0,.7)':'none')+xStyle(f)}
 function xStyle(f){var s='';if(f.italic)s+=';font-style:italic';var d=(f.underline?'underline ':'')+(f.strike?'line-through':'');if(d)s+=';text-decoration:'+d;if(f.letterSpacing)s+=';letter-spacing:'+(f.letterSpacing/100)+'em';var c={upper:'uppercase',lower:'lowercase',title:'capitalize'}[f.caps];if(c)s+=';text-transform:'+c;if(f.weight)s+=';font-weight:'+f.weight;if(f.noWrap)s+=';white-space:pre;overflow-wrap:normal';if(f.opacity!=null&&f.opacity<100)s+=';opacity:'+(f.opacity/100);var o=f.orient||(f.vertical?'ttb':f.dir==='rtl'?'rtl':f.dir==='ltr'?'ltr':'');if(o==='ltr'||o==='rtl')s+=';direction:'+o+';unicode-bidi:bidi-override';if(o==='ttb'||o==='btt'||o==='up'||o==='down')s+=';writing-mode:vertical-rl;text-orientation:mixed';if(o==='stacked')s+=';writing-mode:vertical-lr;text-orientation:upright';if(o==='vertical')s+=';writing-mode:vertical-rl;text-orientation:upright';var r={angleCcw:-45,angleCw:45,up:180,btt:180}[o];if(r)s+=';transform:rotate('+r+'deg);transform-origin:center';if(f.justify)s+=';text-align:justify;text-align-last:'+f.align;s+=fx(f);return s}
 // Round 45: vertical directions run along the box's height in its middle; the 45° ones are drawn narrower to stay inside the box.
 function orientBox(f){var o=f.orient||(f.vertical?'ttb':'');if(/^(ttb|btt|stacked|vertical|up|down)$/.test(o))return ';width:auto;max-width:100%;height:100%;margin:0 auto';if(o==='angleCcw'||o==='angleCw')return ';width:72%;margin:0 auto';return ''}
@@ -219,7 +222,7 @@ function paintElement(o,frame,e,step,move){
   if(ts.underline)b.style.textDecoration='underline .08em';
   put(b,ED.innerCss(e,k));
   if(e.kind==='web'&&typeof liveWeb==='function'&&liveWeb(e)){b.style.background='transparent';return}
-  if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);return}
+  if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);if(e.kind==='camera'&&typeof slideCam==='function')slideCam(b,e);return}
   if(e.kind==='text'){
     if(ts.color)ef.color=ts.color;if(ts.italic)ef.italic=true;if(ts.font)ef.fontFamily=ts.font;
     if(e.fx&&e.fx.curve){drawingInto(b,ED.curvedSvg(e,ef,parseRich(String(e.text)),pw,ph,H(),'c'+(++drawSeq)));return}
@@ -438,7 +441,7 @@ function build(frame){
             :el('div','align-items:'+va(f)+';justify-content:center;padding:'+py+'px '+px+'px',L);T.className='text';
     var wrap=el('div','width:100%',T);
     var tt=el('div',fmtStyle(f),wrap);tt.className='t';words(tt,frame.text,f,false);
-    if(frame.alt){var al=altStyle||{scale:70,color:'#ffe08a',italic:true};var ta=el('div',fmtStyle(f)+';font-size:'+Math.round(H()/13*f.fontScale/100*al.scale/100)+'px;color:'+al.color+';font-style:'+(al.italic?'italic':'normal')+';font-weight:400;margin-top:.4em',wrap);ta.className='t';ta.textContent=frame.alt}
+    if(frame.alt){var al=altStyle||{scale:70,color:'#ffe08a',italic:true};var ta=el('div',fmtStyle(f)+';font-size:'+textPx(f.fontScale/100*al.scale/100)+'px;color:'+al.color+';font-style:'+(al.italic?'italic':'normal')+';font-weight:400;margin-top:.4em',wrap);ta.className='t';ta.textContent=frame.alt}
   }
   if(frame.footer&&!transparent){
     var ca=layoutA&&layoutA.creditArea;
@@ -912,13 +915,14 @@ function stopCam(){
   if(camStream){camStream.getTracks().forEach(function(t){t.onended=null;t.stop()});camStream=null}
   if(camVid)camVid.srcObject=null;
   setKeying(false);
-  camKey='';camState='off';camIdleSince=0;camDev='';
+  camKey='';camState='off';camIdleSince=0;camDev='';camHeld='';
 }
+function camEnded(){stopCam();camState='lost';retryCam();if(lastO)render(lastO)}
 // Round 141: the camera the stream stopped showing stays open, hidden, for a quick way back (camera on, slides, camera again during a
 // service). Opening a USB camera takes 0.5-2 s on Windows, and another program can take it meanwhile; the stream showed the slides
 // alone until then. Kept for at most 15 minutes, and given up at once when the projector wants the camera (LeurCast's own window may
 // not be able to open it while this page has it).
-var camIdleSince=0,camDev='';
+var camIdleSince=0,camDev='',camHeld='';
 function keepCam(k){
   var key=k?[k.deviceId,k.deviceLabel,k.width,k.height,k.fps].join('|'):'';
   if(!camStream||camState!=='ok'||key!==camKey){stopCam();return}
@@ -963,7 +967,8 @@ function watchCamFrames(){
 function retryCam(){
   if(camTimer)return;
   // Round 149: every 5 s for the first minute, then every 10 s (a camera another program holds can be free again at any time).
-  camTimer=setTimeout(function(){camTimer=null;camKey='';if(lastO)render(lastO)},camFails>12?10000:5000);
+  // Round 180: the first time after 1.5 s: LeurCast's own window may just be letting go of it (the preview in Settings).
+  camTimer=setTimeout(function(){camTimer=null;camKey='';if(lastO)render(lastO)},camFails>12?10000:camFails===1?1500:5000);
 }
 // Round 149: the camera's real picture rate, measured, in the log (another computer's camera can send 15 or 20 a second, not 30:
 // most often its low-light setting, which lengthens each picture's exposure when the room is dim).
@@ -1029,11 +1034,15 @@ function openCam(c){
   var key=[c.deviceId,c.deviceLabel,c.width,c.height,c.fps].join('|');
   camIdleSince=0;
   if(key===camKey||Date.now()<camHoldUntil)return;
+  if(camHeld&&key===camHeld){camKey=key;camHeld='';camFails=0;if(camTimer){clearTimeout(camTimer);camTimer=null}return}
   // Round 141: switching to another camera keeps the one on screen until the new one plays (before, the slides filled the picture
   // for as long as the new camera took to open). The same camera at another size is closed first, as before.
   var dev=[c.deviceId,c.deviceLabel].join('|');
   var prev=(camState==='ok'&&camStream&&camDev&&camDev!==dev)?camStream:null;
-  if(prev){prev.getVideoTracks().forEach(function(t){t.onended=null});stopCamSound();camKey=key}
+  // Round 180: a camera that cannot be opened (another program has it) no longer takes the working one off the stream: that one stays
+  // until the new one plays (in the user's log the slides stood alone for 80 s after such a switch).
+  var was=prev?(camHeld||prev.lcKey||''):'',wasDev=camDev;
+  if(prev){prev.getVideoTracks().forEach(function(t){t.onended=null});if(!camHeld)stopCamSound();camKey=key}
   else{stopCam();camKey=key}
   camDev=dev;
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camState='unavailable';return}
@@ -1056,19 +1065,22 @@ function openCam(c){
      // Round 149: another camera replacing the one on the stream: the old picture is copied first, so the new one comes in with
      // the stream's transition (progTransition then sees the new stream and uses this copy).
      if(prev&&camStream&&camState==='ok'&&camEl.style.display!=='none'&&streamPage()&&lastO&&!(lastO.streamTransition&&lastO.streamTransition.type==='cut')){ptSnap([bglEl,progEl,layEl],false);ptPre=true}
-     var old=camStream;camStream=s;
+     var old=camStream;camStream=s;s.lcKey=mine;camHeld='';
      if(old&&old!==s)old.getTracks().forEach(function(t){t.onended=null;t.stop()});
      if(!camVid){camVid=document.createElement('video');camVid.muted=true;camVid.autoplay=true;camVid.playsInline=true;camVid.style.cssText='width:100%;height:100%;display:block';camEl.appendChild(camVid)}
      camVid.srcObject=s;var p=camVid.play();if(p&&p.catch)p.catch(function(){});
-     s.getVideoTracks()[0].onended=function(){stopCam();camState='lost';retryCam();if(lastO)render(lastO)};
+     s.getVideoTracks()[0].onended=camEnded;
      camLastFrame=Date.now();watchCamFrames();
      camState='ok';camSay('The stream shows the camera '+(s.getVideoTracks()[0].label||c.deviceLabel||'')+(camFails?' (after '+camFails+' tries)':''));camFails=0;camRate(s,c);if(lastO)render(lastO);
    })
-   .catch(function(e){if(camKey===mine){stopCam();camState='failed';camFails++;
+   .catch(function(e){if(camKey===mine){
+     var on=prev&&camStream===prev&&prev.getVideoTracks()[0]&&prev.getVideoTracks()[0].readyState==='live';
+     if(on){camHeld=was;camDev=wasDev;prev.getVideoTracks()[0].onended=camEnded}else{stopCam();camState='failed'}
+     camFails++;
      // Round 149: each try is counted, and said again once a minute (the same words were said once only, so six minutes of
      // tries looked like none). NotReadableError: the camera is busy (another program, or its driver hung).
      var why=(e&&(e.name+' '+(e.message||'')))||'unknown';
-     if(camFails===1||camFails%12===0)camSay('The stream could not open the camera '+(c.deviceLabel||'')+': '+why+' (the slides fill the picture; '+(camFails===1?'trying again in 5 s':'still trying: '+camFails+' tries'+(e&&e.name==='NotReadableError'?'. Another program may be using the camera; close it, or unplug the camera and plug it in again':''))+')');
+     if(camFails===1||camFails%12===0)camSay('The stream could not open the camera '+(c.deviceLabel||'')+': '+why+' ('+(on?'the camera before it stays on the stream':'the slides fill the picture')+'; '+(camFails===1?'trying again':'still trying: '+camFails+' tries'+(e&&e.name==='NotReadableError'?'. Another program may be using the camera; close it, or unplug the camera and plug it in again':''))+')');
      retryCam()}});
 }
 // The camera's id here: the saved one if this page knows it, else the camera with the saved name. Names carry a USB id in brackets
@@ -1090,6 +1102,47 @@ function camFind(c){
 }
 // Round 123: what happened to the stream's camera goes to LeurCast's log (only in LeurCast's own stream window).
 var camSaid='';
+// ---- Round 180: a camera placed on a slide. The stream page showed only its name; now it shows the camera, when no audience or second
+// screen is open (o.slideCamera; that screen comes first) or when the stream has this camera already. The card with the name stays
+// underneath until the picture plays. One stream for each camera, let go 3 s after the last slide with it has left the page.
+var objCams={},objCamT=null;
+function slideCam(b,e){
+  if(THUMB||!streamPage()||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
+  var d=(lastO&&lastO.slideCamera)||{},c=e.input||d,k=(c.deviceId||'')+'|'+(c.deviceLabel||''),v=document.createElement('video');
+  var m=e.input&&e.input.mirror!==undefined?e.input.mirror:d.mirror;
+  v.muted=true;v.autoplay=true;v.playsInline=true;v.setAttribute('data-slide-cam',k);
+  v.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .2s'+(m?';transform:scaleX(-1)':'');
+  v.onplaying=function(){v.style.opacity='1'};b.appendChild(v);
+  if(!objCams[k])objCams[k]={c:c,s:null,busy:false,at:0,gone:0,said:''};
+  if(!objCamT)objCamT=setInterval(objCamTick,500);
+  setTimeout(objCamTick,0);
+}
+function objCamTick(){
+  var any=false,may=!!(lastO&&lastO.slideCamera),now=Date.now();
+  Object.keys(objCams).forEach(function(k){
+    any=true;
+    var q=objCams[k],l=[].filter.call(document.querySelectorAll('[data-slide-cam]'),function(v){return v.getAttribute('data-slide-cam')===k});
+    var own=camStream&&camState==='ok'&&camDev===k?camStream:null; // the stream's camera scene has it: the same picture
+    if(l.length)q.gone=0;else if(!q.gone)q.gone=now;
+    if(q.s&&(own||!may||q.s.getVideoTracks()[0].readyState!=='live')){q.s.getTracks().forEach(function(t){t.stop()});q.s=null;q.at=now}
+    if(!l.length){if(!q.busy&&now-q.gone>3000){if(q.s)q.s.getTracks().forEach(function(t){t.stop()});delete objCams[k]}return}
+    var s=own||q.s;
+    l.forEach(function(v){if(v.srcObject===s)return;v.srcObject=s;if(s){var p=v.play();if(p&&p.catch)p.catch(function(){})}else v.style.opacity='0'});
+    if(s||!may||q.busy||now-q.at<(q.at?5000:0))return;
+    q.busy=true;q.at=now;var d=lastO.slideCamera;
+    camFind(q.c).then(function(id){
+      var full={width:{ideal:d.width},height:{ideal:d.height},frameRate:{ideal:d.fps}};if(id)full.deviceId={exact:id};
+      return navigator.mediaDevices.getUserMedia({video:full,audio:false});
+    }).then(function(x){
+      q.busy=false;if(objCams[k]!==q){x.getTracks().forEach(function(t){t.stop()});return}
+      q.s=x;q.said='';camSay('The stream shows the camera on the slide: '+(x.getVideoTracks()[0].label||''));objCamTick();
+    }).catch(function(e){
+      q.busy=false;q.at=Date.now();var w='The camera on the slide did not open for the stream: '+((e&&(e.name+' '+(e.message||'')))||'unknown')+' (its name shows instead; trying again every 5 s)';
+      if(q.said!==w){q.said=w;camSay(w)}
+    });
+  });
+  if(!any){clearInterval(objCamT);objCamT=null}
+}
 function camSay(t){if(t===camSaid)return;camSaid=t;var b=window.leurcastCapture;if(b&&b.status)try{b.status(String(t).slice(0,400))}catch(e){}}
 // Green screen: the camera is drawn through the keyer onto a canvas, and the video itself is hidden.
 function setKeying(on){
@@ -1297,7 +1350,7 @@ function progTransition(o,own){
 // Round 177: short notes for LeurCast's log about a change of program, so a picture that stands still can be explained (shared/pictureGap.ts).
 var pnMv=null,pnObs=false;
 function pageNoteOut(x){var q=window.leurcastCapture;if(q&&q.status)try{q.status('LCCHG '+JSON.stringify(x))}catch(e){}}
-function pageMoves(){return !!((camState==='ok'&&camEl.style.display!=='none')||(fgVid&&!fgVid.paused&&!fgVid.ended&&fgVid.readyState>=2))}
+function pageMoves(){return !!((camState==='ok'&&camEl.style.display!=='none')||Object.keys(objCams).some(function(k){return !!objCams[k].s})||(fgVid&&!fgVid.paused&&!fgVid.ended&&fgVid.readyState>=2))}
 function noteChange(o,t0,t1,changed){
   if(!streamPage()||!window.leurcastCapture)return;
   if(!pnObs){pnObs=true;try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.duration>=200)pageNoteOut({busy:e.duration})})}).observe({entryTypes:['longtask']})}catch(e){}}
@@ -1613,7 +1666,7 @@ export function outputPage(nonce: string): string {
 // ---------------------------------------------------------------- Stage display (tablets for the band and speaker)
 
 const STAGE_CSS = `
-html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"Segoe UI",system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"Segoe UI",system-ui,sans-serif;font-feature-settings:'cv11','ss01'}
 #root{position:absolute;inset:0}
 .box{position:absolute;box-sizing:border-box;overflow:hidden}
 .fit{width:100%;height:100%;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.15;display:flex;align-items:center}

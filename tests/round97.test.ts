@@ -15,7 +15,7 @@ describe('round 97: web pages on a slide are drawn in the stream', () => {
     expect(page).toContain("protocol!=='https:'") // never anything but https
     // OBS and vMix browser sources (no bridge) keep the card
     expect(page).toContain("if(e.kind==='web'&&typeof liveWeb==='function'&&liveWeb(e)){b.style.background='transparent';return}")
-    expect(page).toContain("if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);return}")
+    expect(page).toContain("if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);if(e.kind===\'camera\'")
   })
   it('the address goes through the same embed rules as the audience screen (a Canva link opens its viewer)', () => {
     expect(page).toContain('var embedUrl=')

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import {
   AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDown,
-  ArrowDownToLine, ArrowUp, ArrowUpToLine, Baseline, Bold, CaseSensitive, Check, Clipboard, Copy, CopyPlus, Crop, Ellipsis, Eye, FlipHorizontal2, Group, ImageIcon, ImageMinus, Italic, List, Lock, Minus, Paintbrush, Palette, Plus,
+  ArrowDownToLine, ArrowUp, ArrowUpToLine, Baseline, Bold, CaseSensitive, Check, Clipboard, Copy, CopyPlus, Crop, Ellipsis, Eye, FlipHorizontal2, Group, ImageIcon, ImageMinus, PersonStanding, Italic, List, Lock, Minus, Paintbrush, Palette, Plus,
   Scissors, Shapes, SlidersHorizontal, Sparkles, SquareStack, Strikethrough, Trash2, Underline, Ungroup, UnfoldVertical, Unlock, WandSparkles
 } from 'lucide-react'
 import { MAX_FONT_SCALE, MIN_FONT_SCALE, resolveFormat } from '@shared/format'
 import { orderElements } from '@shared/slideEdit'
 import type { SlideElement } from '@shared/types'
-import { Slider } from '../EditorShell'
+import { ed, Slider } from '../EditorShell'
 import { FloatingMenu, MenuDivider, menuDanger, MenuIcon, menuItem } from '../FloatingMenu'
 import { FontPicker } from '../FontPicker'
 import { NumberBox } from '../NumberBox'
@@ -131,9 +131,12 @@ export function ContextToolbar() {
 export function RemoveBackground({ done }: { done: () => void }) {
   const [v, setV] = useState(32)
   return <>
-    <p>Takes away one plain colour around the subject: good for logos, drawings and pictures on white or green. It does not cut a person out of a busy room.</p>
+    <button type="button" data-cut-person className="flex items-center justify-center gap-1.5 rounded-lg bg-preview py-2 font-semibold text-onaccent" onClick={() => { done(); void C.removeBackground('person') }}><PersonStanding size={15} aria-hidden /> Cut out the person</button>
+    <p>Keeps the people and takes the rest away, also in a busy room. Best with a person in the front, seen from the waist up. It is done on this computer.</p>
+    <hr className="border-line" />
+    <p>For logos, drawings and pictures on one colour (white, green):</p>
     <Slider exact label="Strength" value={v} min={6} max={110} onChange={setV} />
-    <button type="button" className="flex items-center justify-center gap-1.5 rounded-lg bg-preview py-2 font-semibold text-onaccent" onClick={() => { done(); void C.removeBackground(v) }}><WandSparkles size={14} aria-hidden /> Remove background</button>
+    <button type="button" className={`${ed.btn} justify-center`} onClick={() => { done(); void C.removeBackground(v) }}><WandSparkles size={14} aria-hidden /> Remove the plain colour</button>
   </>
 }
 

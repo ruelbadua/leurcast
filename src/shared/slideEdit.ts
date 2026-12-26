@@ -39,6 +39,8 @@ const change = (els: Els, ids: ReadonlySet<string> | readonly string[], fn: (e: 
   const set = ids instanceof Set ? ids as ReadonlySet<string> : new Set(ids as readonly string[])
   return els.map((e) => (set.has(e.id) ? fn(e) : e))
 }
+/** What Ctrl+A picks: every object that can be seen, in the order they are drawn. */
+export const allObjects = (els: Els): string[] => els.filter((e) => !e.hidden).map((e) => e.id)
 export const patchMany = (els: Els, ids: readonly string[], patch: Partial<SlideElement>): Els => change(els, ids, (e) => ({ ...e, ...patch }))
 /** Changes some looks and keeps the others; a value of undefined takes one away. */
 export const patchFx = (els: Els, ids: readonly string[], fx: ElementFx): Els => change(els, ids, (e) => ({ ...e, fx: { ...e.fx, ...fx } }))
@@ -148,7 +150,7 @@ export function newShape(id: string, shape: ShapeKind, aspect = 16 / 9, icon?: s
   const box = { x: r1((100 - w) / 2), y: r1((100 - h) / 2), w: r1(w), h: r1(h) }
   if (shape === 'icon') return { ...blankElement(id, 'shape', box), shape, icon: icon ?? 'star', fill: { type: 'solid', color: '#ffffff' }, line: { w: 18, dash: 'solid', start: 'none', end: 'none' } }
   const plain = ['divider', 'corners', 'frame', 'dots', 'rays', 'stripes', 'swash'].includes(shape)
-  return { ...blankElement(id, 'shape', box), shape, fill: plain ? { type: 'solid', color: '#ffffff' } : { ...DEFAULT_FILL } }
+  return { ...blankElement(id, 'shape', box), shape, fill: plain ? { type: 'solid', color: '#ffffff' } : { ...DEFAULT_FILL }, ...(shape === 'rounded' ? { fx: { radius: 18, even: true } } : {}) }
 }
 
 /** The part of a picture that shows, as a crop, when it fills its box: so cropping starts from what is seen. `ratio`: picture width ÷ height; `boxRatio`: the box's, in pixels. */

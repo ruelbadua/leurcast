@@ -121,6 +121,9 @@ const BUTTONISH = /^(checkbox|button|submit|reset|color|file|image|hidden)$/i
 function keyFocus(t: EventTarget | null): KeyFocus {
   if (document.body.dataset.keyCapture) return { kind: 'capture' }
   const el = t instanceof HTMLElement ? t : null
+  // Round 180: objects picked on a slide being edited: the arrows move them (they sent the next slide live from the designer). Page Up
+  // and Page Down, which clickers send, still turn the live slides.
+  if (usePresentations.getState().selectedIds.length > 0 && (document.querySelector('[data-slide-stage]') || el?.closest('[data-design-canvas]'))) return { kind: 'arrows' }
   if (!el) return { kind: 'other' }
   if (el.tagName === 'TEXTAREA' || el.isContentEditable) return { kind: 'multiline' }
   if (el.tagName === 'SELECT') return { kind: 'arrows' }

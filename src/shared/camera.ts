@@ -324,14 +324,26 @@ export function cameraChanges(prev: CameraSettings | null, next: CameraSettings)
 }
 
 /**
+ * Round 180: true when the stream's own window has this camera, so no other window of LeurCast may open it for a mere preview (Windows
+ * gives a camera to one program's window at a time). `running`: a stream, the feed for OBS and vMix, or a recording is on.
+ * `device`: another camera that is looked at; without it, the camera chosen in Settings.
+ */
+export function streamHasCamera(c: CameraSettings, running: boolean, device?: { deviceId: string; label: string }): boolean {
+  if (!running || !sceneUsesCamera(c.stream)) return false
+  if (!device) return true
+  const second = secondCameraOf(c, c.stream)
+  return [c, ...(second ? [second] : [])].some((x) => (x.deviceId ? x.deviceId === device.deviceId : !x.deviceLabel) || (x.deviceLabel !== '' && x.deviceLabel === device.label))
+}
+
+/**
  * Round 140: the operator's notice when the stream page could not open the camera because another program holds it (Windows lets one
  * program use a USB camera at a time; in the user's log OBS's own Video Capture Device had it). Null for any other line.
  */
 export function cameraBusyNotice(logLine: string): string | null {
   const m = /^The stream could not open the camera (.*?): (NotReadableError|TrackStartError|AbortError)\b/.exec(logLine)
   if (!m) return null
-  const name = m[1].trim() || 'chosen in Settings'
-  return `The camera ${name} is in use by another program, so the stream and the feed for OBS show the slides instead (LeurCast tries again every 5 s). ` +
+  const name = m[1].trim() || 'chosen in Settings', kept = logLine.includes('stays on the stream')
+  return `The camera ${name} is in use by another program, so the stream and the feed for OBS ${kept ? 'keep the camera they had' : 'show the slides instead'} (LeurCast tries again every 5 s). ` +
     'Windows lets one program use a camera at a time. If OBS has a Video Capture Device for this camera, either remove it there and let LeurCast put the camera in the feed, ' +
     'or set Camera on the stream to Slides so LeurCast leaves the camera to OBS.'
 }

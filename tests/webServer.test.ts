@@ -145,6 +145,13 @@ describe('browser-source output', () => {
     const first = await next() as { lyrics: string; anim: { in: string }; revision: number }
     expect(first.lyrics).toBe('Hello church')
     expect(first.anim.in).toBe('pushin 400ms ease both')
+    // Round 179: a slide's own transition reaches the stream page as well, unless the operator cuts to it.
+    const plain = live, own = { id: 'own', text: 'Own', background: '#102030', transition: { type: 'fade' as const, durationMs: 900 } }
+    live = reduceLive(live, { type: 'goLive', slide: own }); server.pushOutput()
+    expect((await next() as { ownAnim: { in: string } }).ownAnim.in).toContain('450ms')
+    live = reduceLive(live, { type: 'goLive', slide: { ...own, id: 'own2' }, cut: true }); server.pushOutput()
+    expect((await next()).ownAnim).toBeUndefined()
+    live = plain
     live = reduceLive(live, { type: 'black' })
     server.pushOutput()
     const second = await next() as { lyrics: string; revision: number }

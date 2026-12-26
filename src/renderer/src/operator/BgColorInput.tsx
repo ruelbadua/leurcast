@@ -1,4 +1,7 @@
-import { TRANSPARENT } from '@shared/format'
+import { parseBgGradient, TRANSPARENT } from '@shared/format'
+
+/** What a colour box can show of a background: the colour itself, or the first colour of a gradient (Round 179). */
+export const firstColor = (v: string): string => (/^#[0-9a-f]{6}$/i.test(v) ? v : parseBgGradient(v)?.from ?? '#000000')
 
 const CHECKER = 'repeating-conic-gradient(#8a8f99 0% 25%, #d7dbe2 0% 50%) 50% / 10px 10px'
 
@@ -15,7 +18,7 @@ export function BgColorInput({ value, onChange, label = 'Background colour', id 
         className={`flex items-center gap-1.5 rounded-sm border px-2 py-1 text-xs ${clear ? 'border-preview bg-preview/15 text-preview' : 'border-line text-muted hover:text-ink'}`}>
         <span aria-hidden className="h-3.5 w-3.5 rounded-xs border border-line" style={{ background: CHECKER }} /> Transparent
       </button>
-      <input id={id} type="color" aria-label={label} value={clear ? '#000000' : value} onChange={(e) => onChange(e.target.value)}
+      <input id={id} type="color" aria-label={label} value={clear ? '#000000' : firstColor(value)} title={/^#/.test(value) || clear ? undefined : 'A gradient. Choosing a colour here replaces it.'} onChange={(e) => onChange(e.target.value)}
         className={`h-8 w-14 cursor-pointer rounded-sm border border-line bg-base ${clear ? 'opacity-40' : ''}`} />
     </span>
   )

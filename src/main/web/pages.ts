@@ -1,5 +1,7 @@
 import { BRAND_ICON_URI } from '@shared/brand'
-import { ANIMATION_KEYFRAMES_CSS } from '../../shared/animation'
+import { ANIMATION_KEYFRAMES_CSS, makeTimeline } from '../../shared/animation'
+import { makeElementDraw } from '../../shared/elementDraw'
+import { ICONS as SLIDE_ICONS } from '../../shared/slideIcons'
 import { MOTION_CSS, MOTION_LOOPS, motionLayers } from '../../shared/motionLoops'
 import { parseRich } from '../../shared/richText'
 import { embedUrl } from '../../shared/web'
@@ -53,7 +55,7 @@ export function appManifest(): string {
 
 const OUTPUT_CSS = `
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:"Segoe UI",system-ui,sans-serif}
-body.transparent{background:transparent}
+html.transparent,body.transparent{background:transparent}
 #stage{position:absolute;inset:0;overflow:hidden}
 #cbg{position:absolute;inset:0;overflow:hidden;display:none}
 .layer{position:absolute;inset:0;overflow:hidden}
@@ -150,17 +152,19 @@ function ytId(u){try{var x=new URL(u),h=x.hostname.replace(/^(www|m)\\./,'');
   if(h==='youtu.be')return ytClean(x.pathname.slice(1));
   if(h==='youtube.com'||h==='youtube-nocookie.com'){if(x.searchParams.get('v'))return ytClean(x.searchParams.get('v'));var m=/^\\/(embed|shorts|live)\\/([A-Za-z0-9_-]{6,20})/.exec(x.pathname);if(m)return m[2]}
  }catch(x2){}return ''}
-// A shape: its colour, gradient, picture or video fill, in its outline (ellipse, rounded, triangle, diamond).
-function shapeFill(b,e){
-  var f=e.fill||{type:'solid',color:'#3b82f6'},fx=e.fx||{};b.style.overflow='hidden';
-  if(e.shape==='ellipse')b.style.borderRadius='50%';else if(e.shape==='rounded')b.style.borderRadius=(fx.radius==null?18:fx.radius)+'%';else if(fx.radius)b.style.borderRadius=fx.radius+'%';
-  if(e.shape==='triangle')b.style.clipPath='polygon(50% 0, 100% 100%, 0 100%)';else if(e.shape==='diamond')b.style.clipPath='polygon(50% 0, 100% 50%, 50% 100%, 0 50%)';
-  if(fx.borderW&&e.shape!=='triangle'&&e.shape!=='diamond')b.style.border=Math.max(1,Math.round(fx.borderW*H()/1080))+'px solid '+(fx.borderColor||'#fff');
-  if(f.type==='solid')b.style.background=f.color;
-  else if(f.type==='gradient')b.style.background='linear-gradient('+Math.round(f.angle)+'deg,'+f.from+','+f.to+')';
-  else if(f.type==='image'&&f.assetId){var im=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:'+(f.fit==='contain'?'contain':'cover'),b);im.src=mediaUrl(f.assetId)}
-  else if(f.type==='video'&&f.assetId){var v;if(THUMB){v=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',b);v.src=thumbUrl(f.assetId)}else{v=el('video','position:absolute;inset:0;width:100%;height:100%;object-fit:cover',b);v.src=mediaUrl(f.assetId);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','')}}
-  else b.style.background='#111827';
+// Round 179: objects are drawn by the app's own code (shared/elementDraw, shared/animation), so a slide looks and moves here as on
+// the audience screen: shapes, borders, shadows, glow, picture filters, lines, icons, curved words and every click animation.
+var ED=(${makeElementDraw.toString()})();
+var TIMELINE=(${makeTimeline.toString()})();
+var EL_ICONS=${JSON.stringify(SLIDE_ICONS)};
+var drawSeq=0;
+function put(n,css){for(var k in css){var v=String(css[k]);if(k.indexOf('--')===0)n.style.setProperty(k,v);else n.style[k]=v}}
+function drawingInto(b,svg){if(!svg)return;var d=el('div','position:absolute;inset:0;pointer-events:none',b);d.innerHTML=svg}
+function fillMedia(b,f){
+  if(!f||!f.assetId)return;
+  var at='position:absolute;inset:0;width:100%;height:100%;object-fit:'+(f.type==='image'&&f.fit==='contain'?'contain':'cover');
+  if(f.type==='image'){var im=el('img',at,b);im.src=mediaUrl(f.assetId)}
+  else if(f.type==='video'){var v;if(THUMB){v=el('img',at,b);v.src=thumbUrl(f.assetId)}else{v=el('video',at,b);v.src=mediaUrl(f.assetId);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','')}}
 }
 function el(tag,css,parent){var e=document.createElement(tag);if(css)e.style.cssText=css;if(parent)parent.appendChild(e);return e}
 function fmtStyle(f){var h=H();return 'color:'+f.color+';font-family:"'+String(f.fontFamily).replace(/"/g,'')+'","Segoe UI",system-ui,sans-serif;font-size:'+Math.round(h/13*f.fontScale/100)+'px;line-height:'+f.lineHeight+';font-weight:'+(f.bold?700:400)+';text-align:'+f.align+';text-shadow:'+(f.shadow?'0 3px 10px rgba(0,0,0,.7)':'none')+xStyle(f)}
@@ -178,7 +182,85 @@ function words(t,text,f,rich){
   else target.textContent=text;
 }
 function va(f){return f.vAlign==='top'?'flex-start':f.vAlign==='bottom'?'flex-end':'center'}
-function animCss(a){return (!a||a.type==='none')?'':'el-'+a.type+' '+a.durationMs+'ms cubic-bezier(.2,.7,.2,1) '+a.delayMs+'ms both'}
+// An object's words come in piece by piece (typewriter, word by word, rising letters): each piece gets its own moment.
+// The same moments as shared/textMotion motionCss() gives the app (tests/round179 compares them).
+function pieceCss(type,dur,delay,i,n){
+  var on=type==='typewriter',piece=on?Math.max(30,dur/n):Math.max(120,dur*2.2/(n+1.2)),step=n===1?0:(dur-piece)/(n-1);
+  return (on?'tm-type':type==='words'?'tm-rise':'tm-cascade')+' '+Math.round(piece)+'ms '+(on?'steps(1, end)':'cubic-bezier(.2,.7,.2,1)')+' '+Math.round(delay+Math.max(0,step)*i)+'ms 1 normal both';
+}
+function wordsIn(t,w){
+  var byWord=w.type==='words',list=[],parts=[];
+  var walk=document.createTreeWalker(t,NodeFilter.SHOW_TEXT),n;while((n=walk.nextNode()))list.push(n);
+  list.forEach(function(x){
+    var hold=document.createDocumentFragment();
+    x.nodeValue.split(/(\\s+)/).forEach(function(q){
+      if(!q)return;
+      if(/^\\s+$/.test(q)){hold.appendChild(document.createTextNode(q));return}
+      var o=el('span',byWord?'':'display:inline-block;white-space:nowrap',hold);
+      if(byWord){o.className='tm-u';o.textContent=q;parts.push(o)}
+      else Array.from(q).forEach(function(c){var y=el('span',null,o);y.className='tm-u';y.textContent=c;parts.push(y)});
+    });
+    x.parentNode.replaceChild(hold,x);
+  });
+  parts.forEach(function(y,i){y.style.animation=pieceCss(w.type,w.durationMs,w.delayMs,i,parts.length)});
+}
+// One object: its place and movement on the outer box, its look on the inner one (as in the app's SlideElementsView).
+function drawElement(L,frame,e){
+  var o=el('div','position:absolute;left:'+e.x+'%;top:'+e.y+'%;width:'+e.w+'%;height:'+e.h+'%',L);
+  paintElement(o,frame,e,buildOf(frame),!THUMB);
+  return {o:o,e:e,frame:frame};
+}
+// How many clicks have played. A thumbnail, and a frame that carries no count, shows the finished slide.
+function buildOf(frame){return THUMB||typeof frame.build!=='number'?Infinity:frame.build}
+function paintElement(o,frame,e,step,move){
+  var ts=TIMELINE(e.animation,step,e,move),ef=Object.assign({},frame.format,e.format||{}),k=H()/1080,pw=W()*e.w/100,ph=H()*e.h/100;
+  put(o,ED.outerCss(e,ts));
+  var b=el('div','position:relative;left:0;top:0;width:100%;height:100%;box-sizing:border-box;align-items:'+va(ef),o);b.className='box';
+  if(ts.underline)b.style.textDecoration='underline .08em';
+  put(b,ED.innerCss(e,k));
+  if(e.kind==='web'&&typeof liveWeb==='function'&&liveWeb(e)){b.style.background='transparent';return}
+  if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);return}
+  if(e.kind==='text'){
+    if(ts.color)ef.color=ts.color;if(ts.italic)ef.italic=true;if(ts.font)ef.fontFamily=ts.font;
+    if(e.fx&&e.fx.curve){drawingInto(b,ED.curvedSvg(e,ef,parseRich(String(e.text)),pw,ph,H(),'c'+(++drawSeq)));return}
+    var tw=el('div','width:100%;text-align:'+ef.align+(orientBox(ef)?';height:100%':''),b);
+    var t=el('div',fmtStyle(ef)+(boxBg(ef)&&ef.boxStyle!=='lines'?'':';width:100%')+orientBox(ef),tw);t.className='t';
+    if(e.fx&&(!ef.effect||ef.effect==='none'||ef.effect==='background')){var tc=ED.textCss(e.fx,!!ef.shadow,k);t.style.textShadow=tc.textShadow;if(tc.WebkitTextStroke){t.style.webkitTextStroke=tc.WebkitTextStroke;t.style.paintOrder=tc.paintOrder}}
+    words(t,e.text,ef,true);
+    if(ts.words)wordsIn(t,ts.words);
+    return;
+  }
+  var shown=ts.color&&e.kind==='shape'?Object.assign({},e,{fill:{type:'solid',color:ts.color}}):e;
+  if(e.kind==='shape'&&(e.shape==='line'||e.shape==='icon')){drawingInto(b,ED.overlaySvg(shown,pw,ph,k,EL_ICONS,'c'+(++drawSeq)));return}
+  if(e.kind==='image'&&!e.assetId)return;
+  var c=el('div','position:relative;width:100%;height:100%;overflow:hidden'+(e.kind==='shape'?';background:'+ED.fillCss(shown.fill):''),b);
+  put(c,ED.clipCss(e.shape,e.fx,pw,ph,k));
+  if(e.kind==='shape')fillMedia(c,shown.fill);
+  else{var cr=e.crop,im;
+    if(cr&&typeof cr.l==='number'){var kw=Math.max(.02,1-cr.l-cr.r),kh=Math.max(.02,1-cr.t-cr.b);
+      im=el('img','position:absolute;max-width:none;object-fit:fill;left:'+(-cr.l/kw*100)+'%;top:'+(-cr.t/kh*100)+'%;width:'+(100/kw)+'%;height:'+(100/kh)+'%',c)}
+    else im=el('img','display:block;width:100%;height:100%;object-fit:'+(e.fit==='contain'?'contain':'cover'),c);
+    im.src=mediaUrl(e.assetId)}
+  drawingInto(b,ED.overlaySvg(shown,pw,ph,k,EL_ICONS,'c'+(++drawSeq)));
+}
+// A click on the same slide: only the objects whose look changes are drawn again. The background, videos and the others play on.
+function stepLayer(L,frame){
+  if(!L||!L.els)return;
+  var was=L.build,now=buildOf(frame);if(was===now)return;L.build=now;
+  L.els.forEach(function(x){
+    var a=x.e.animation;if(!a)return;
+    var t0=TIMELINE(a,was,x.e,true),t1=TIMELINE(a,now,x.e,true);
+    if(JSON.stringify(t0)===JSON.stringify(t1))return;
+    if(x.e.kind==='web'){x.o.style.visibility=t1.hidden?'hidden':'visible';return}
+    var old=x.o,n=el('div','position:absolute;left:'+x.e.x+'%;top:'+x.e.y+'%;width:'+x.e.w+'%;height:'+x.e.h+'%',null);
+    paintElement(n,x.frame,x.e,now,true);
+    // A playing video inside a shape is carried over, not started again.
+    var ov=old.querySelectorAll('video'),nv=n.querySelectorAll('video');
+    for(var i=0;i<nv.length&&i<ov.length;i++)nv[i].parentNode.replaceChild(ov[i],nv[i]);
+    old.parentNode.replaceChild(n,old);x.o=n;
+    n.querySelectorAll('video').forEach(function(v){var pr=v.play&&v.play();if(pr&&pr.catch)pr.catch(function(){})});
+  });
+}
 // Round 124: a moving SVG is painted into a canvas at half size, at most 30 times a second (like the audience screen, round 79).
 // Chromium redraws an animated SVG picture in full on every frame; at 1280 × 720 that alone kept the stream page's painter busy and
 // took frames from the camera and the encoder. The picture stays in the page as one invisible pixel, because Chromium only moves an
@@ -337,34 +419,19 @@ function build(frame){
     if(frame.media&&frame.media.kind==='motion'){
       // Round 124: one function draws every kind of loop (layered, built-in moving pictures, imported files and own designs).
       motionInto(L,String(frame.media.motion||''),frame.media.design||null);
-      if(frame.media.dim>0)el('div','background:rgba(0,0,0,'+(frame.media.dim/100)+')',L).className='dim';
+      if(frame.media.dim>0)el('div','background:'+ED.dimCss(frame.media),L).className='dim';
     } else if(frame.media){
       var m=frame.media, fit=m.fit==='contain'?'contain':'cover', node;
       if(m.kind==='video'&&THUMB){node=el('img','object-fit:'+fit,L);node.src=thumbUrl(m.assetId)}
       else if(m.kind==='video'){node=el('video','object-fit:'+fit,L);node.src=mediaUrl(m.assetId);node.muted=true;node.loop=true;node.autoplay=true;node.playsInline=true;node.setAttribute('muted','')}
       else{node=el('img','object-fit:'+fit,L);node.src=mediaUrl(m.assetId)}
-      node.className='media';
-      if(m.dim>0)el('div','background:rgba(0,0,0,'+(m.dim/100)+')',L).className='dim';
+      node.className='media';put(node,ED.bgCss(m,H()/1080));
+      if(m.dim>0)el('div','background:'+ED.dimCss(m),L).className='dim';
     }
   }
   var f=frame.format;
   if(frame.elements){
-    frame.elements.forEach(function(e){
-      var ef=Object.assign({},f,e.format||{});
-      var b=el('div','left:'+e.x+'%;top:'+e.y+'%;width:'+e.w+'%;height:'+e.h+'%;align-items:'+va(ef),L);b.className='box';
-      var an=THUMB?'':animCss(e.animation);if(an)b.style.animation=an;
-      if(e.fx){if(e.fx.opacity!=null&&e.fx.opacity<100)b.style.opacity=e.fx.opacity/100;if(e.fx.rotate)b.style.transform='rotate('+e.fx.rotate+'deg)'}
-      if(e.kind==='web'&&typeof liveWeb==='function'&&liveWeb(e)){b.style.background='transparent';return}
-      if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);return}
-      if(e.kind==='shape')shapeFill(b,e);
-      if(e.kind==='image'){if(e.assetId){
-        var cr=e.crop,im;
-        if(cr&&typeof cr.l==='number'){var kw=Math.max(.02,1-cr.l-cr.r),kh=Math.max(.02,1-cr.t-cr.b);b.style.overflow='hidden';
-          im=el('img','position:absolute;max-width:none;object-fit:fill;left:'+(-cr.l/kw*100)+'%;top:'+(-cr.t/kh*100)+'%;width:'+(100/kw)+'%;height:'+(100/kh)+'%',b)}
-        else im=el('img','width:100%;height:100%;object-fit:'+(e.fit==='contain'?'contain':'cover'),b);
-        im.src=mediaUrl(e.assetId)}}
-      else if(e.kind==='text'||e.text){var tw=el('div','width:100%;text-align:'+ef.align+(orientBox(ef)?';height:100%':''),b);var t=el('div',fmtStyle(ef)+(boxBg(ef)&&ef.boxStyle!=='lines'?'':';width:100%')+orientBox(ef),tw);t.className='t';words(t,e.text,ef,true)}
-    });
+    L.els=frame.elements.map(function(e){return drawElement(L,frame,e)});L.build=buildOf(frame);
   } else if(frame.text){
     var ta=layoutA&&layoutA.textArea, px=Math.round(W()*f.margin/100), py=Math.round(H()*f.margin/100);
     var T=ta?el('div','left:'+ta.x+'%;top:'+ta.y+'%;width:'+ta.w+'%;height:'+ta.h+'%;right:auto;bottom:auto;overflow:hidden;align-items:'+va(f)+';justify-content:center;padding:'+Math.round(H()*0.012)+'px',L)
@@ -473,7 +540,7 @@ var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('s
 // Round 138: view=audience is the audience screen as the room sees it: the slides, videos, messages and props, without the
 // stream's camera layout (which the full output shows, because it is the stream's picture).
 var AUDIENCE=q.get('view')==='audience';
-if(transparent)document.body.className='transparent';
+if(transparent)document.documentElement.className=document.body.className='transparent'; // round 179: both, or the black of the outer one shows in OBS
 var fgEl=document.getElementById('fg'), fgVid=null, fgId=null, fgSeek=0, fgSeekAt=0;
 // Round 130: in LeurCast's own stream window the video's SOUND comes from a separate audio-only player of the same file (fgAud),
 // and the picture (fgVid, muted) follows it. Before, one video player gave both: whenever this busy PC could not decode the
@@ -1246,11 +1313,15 @@ function render(o){
   var ownNow=!!(o.streamOwn&&streamPage());
   var nextVid=ownNow&&o.streamOwn.nextVideo!==undefined?o.streamOwn.nextVideo:null;
   if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:so.media||null,design:so.design,textAnim:undefined,zoom:undefined,countdown:so.countdown||null})}
+  // Round 179: the transition chosen for this slide (not under the stream's own content, which has none).
+  var ft=o.ownAnim&&o.frame&&o.frame.transition;
+  if(ft)o=Object.assign({},o,{transition:{type:ft.type,ms:ft.durationMs,cut:!!o.transition.cut},anim:o.ownAnim});
   noteReplaced(o.replaced);
   loadFonts(o.fonts);
   creditScale=o.creditScale||100;altStyle=o.altStyle||null;layoutA=o.layout||null;
   if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;
-  var sig=JSON.stringify([o.frame,o.transition.type,o.transition.ms,o.transition.cut,creditScale,altStyle,layoutA]);
+  // Round 179: the clicks played are not part of it: a click moves the objects of the slide that is up (stepLayer), it is no new slide.
+  var sig=JSON.stringify([Object.assign({},o.frame,{build:0}),o.transition.type,o.transition.ms,o.transition.cut,creditScale,altStyle,layoutA]);
   if(mode==='lyrics'){ setCaption(o.lyrics||'',plate,pos,size); return; }
   var ptOn=progTransition(o,ownNow);pnT1=performance.now();
   syncMedia(o.media);
@@ -1277,7 +1348,7 @@ function render(o){
       setTimeout(function(){if(old.parentNode)old.parentNode.removeChild(old)},Math.max(a?ms:0,keep)+60);
     } else if(old){old.parentNode.removeChild(old)}
     layer=next;prevTextAnim=ta||null;
-  }
+  } else stepLayer(layer,o.frame);
   blackEl.style.opacity=(o.frame.black&&!transparent)?1:0;
   if(o.frame.black&&transparent&&layer)layer.style.visibility='hidden';else if(layer)layer.style.visibility='visible';
   if(webRoot)webRoot.style.visibility=o.frame.black&&transparent?'hidden':'visible';

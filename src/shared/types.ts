@@ -5,7 +5,7 @@ import type { ViewerChatSettings } from './viewerChat'
 import type { RemoteDesign } from './remoteDesign'
 import type { ElementAnimation } from './animation'
 import type { AudioGenres, AudioPlaylist } from './audioBin'
-import type { ElementFx, Fill, ShapeKind } from './design'
+import type { LineStyle, ElementFx, Fill, ShapeKind } from './design'
 import type { Look, Macro, SlideCues } from './macros'
 import type { Timelines } from './timeline'
 import type { DmxSettings } from './dmx'
@@ -65,6 +65,13 @@ export interface BackgroundMedia {
   motion?: string // built-in motion loop id (shared/motionLoops), when kind is 'motion'
   dim: number // 0..80, percent of black laid over the media so text stays readable
   fit: 'cover' | 'contain'
+  // Round 179, pictures and videos (missing = as before). `tint` also works on motion loops: the colour laid over with `dim`.
+  posX?: number // 0..100, which part shows when it is cut to fit
+  posY?: number
+  zoom?: number // 100..300 percent
+  blur?: number // 0..40, pictures only
+  flip?: boolean
+  tint?: string // #rrggbb; black when missing
 }
 
 export interface MediaRef { id: number; kind: 'video' | 'audio'; title: string }
@@ -87,6 +94,13 @@ export interface SlideElement {
   fill?: Fill // shape objects: colour, gradient, picture, video or the live camera
   fx?: ElementFx // effects on this object (see shared/design)
   input?: CameraInput // camera objects: which camera (and its sound) to show; the camera in Settings when absent
+  icon?: string // Round 179, shape 'icon': which drawing (shared/slideIcons)
+  line?: LineStyle // shape 'line': thickness, dashes and ends; shape 'icon': the thickness of its strokes
+  // Round 179: for the slide designer only; liveSlideOf leaves them out, and a hidden object with them.
+  name?: string // the name in the Layers list
+  groupId?: string // objects that move together
+  locked?: boolean // cannot be picked or moved on the slide by accident
+  hidden?: boolean // not shown on any screen
 }
 /** A camera chosen for one camera object or item: the device, a name for it, and whether its own sound is heard. */
 export interface CameraInput { deviceId: string; deviceLabel: string; label: string; audio: boolean; mirror?: boolean }
@@ -169,7 +183,7 @@ export type LiveCommand =
   | { type: 'zoom'; scale: number; x: number; y: number }
   | { type: 'build'; delta: 1 | -1 } // play the next animation click, or step one back
 
-export type TransitionType = 'cut' | 'fade' | 'dissolve' | 'push' | 'rise' | 'zoom' | 'wipe'
+export type TransitionType = 'cut' | 'fade' | 'dissolve' | 'push' | 'rise' | 'zoom' | 'wipe' | 'cover' | 'drop' | 'circle'
 
 export interface Settings {
   churchName: string
@@ -590,7 +604,7 @@ export interface BibleImportPreview {
   needsMeta: boolean // plain text files carry no details: the operator must fill them in
 }
 
-export type PresCategory = 'sermon' | 'announcements' | 'scripture' | 'welcome' | 'worship' | 'powerpoint' | 'other'
+export type PresCategory = 'sermon' | 'announcements' | 'scripture' | 'welcome' | 'worship' | 'powerpoint' | 'other' | 'lyrics' | 'events' | 'offering' | 'countdown' | 'prayer'
 export interface PresSlide {
   id: string
   name: string

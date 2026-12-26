@@ -420,7 +420,9 @@ export class WebServer {
 
   private outputJson(): string {
     const o = this.deps.output()
-    return JSON.stringify({ ...o, anim: o.transition.cut ? {} : transitionAnimations(o.transition.type, o.transition.ms) })
+    // Round 179: a slide with a transition of its own arrives with it here too, as on the audience screen.
+    const own = o.transition.cut ? null : o.frame.transition
+    return JSON.stringify({ ...o, anim: o.transition.cut ? {} : transitionAnimations(o.transition.type, o.transition.ms), ...(own ? { ownAnim: transitionAnimations(own.type, own.durationMs) } : {}) })
   }
 
   private baseHeaders(extra: http.OutgoingHttpHeaders = {}): http.OutgoingHttpHeaders {

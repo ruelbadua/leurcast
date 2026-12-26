@@ -29,7 +29,7 @@ export function ResizeHandles({ onStart, onMove, onEnd, rotation = 0, color = '#
             onPointerDown={(e) => { e.preventDefault(); onStart(e, h) }} onPointerMove={onMove} onPointerUp={onEnd} onPointerCancel={onEnd}
             onDoubleClick={(e) => e.stopPropagation()}
             style={{ position: 'absolute', ...pos, width: 18, height: 18, transform: 'translate(-50%, -50%)', cursor: handleCursor(h, rotation),
-              touchAction: 'none', zIndex: corner ? 3 : 2, display: 'grid', placeItems: 'center' }}>
+              touchAction: 'none', pointerEvents: 'auto', zIndex: corner ? 3 : 2, display: 'grid', placeItems: 'center' }}>
             <span aria-hidden style={{
               width: corner ? 10 : horiz ? 16 : 6, height: corner ? 10 : horiz ? 6 : 16,
               background: '#ffffff', border: `1.5px solid ${color}`, borderRadius: corner ? 2 : 3,

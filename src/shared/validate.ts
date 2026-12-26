@@ -18,7 +18,8 @@ import { parseBackgroundMedia } from './media'
 import { validateShortcutOverrides } from './shortcuts'
 import { isAccentThemeId, isAppearanceId, isHexColor } from './appearance'
 import { isWebUrl } from './web'
-import { isFill, isFx, isShapeKind } from './design'
+import { isFill, isFx, isLineStyle, isShapeKind } from './design'
+import { isIcon } from './slideIcons'
 import { isElementAnimation, isSlideTransition, isTransitionDurations, isTransitionType } from './animation'
 import { validAudioGenres, validAudioPlaylists } from './audioBin'
 import { isMotionId } from './motionLoops'
@@ -83,7 +84,9 @@ export function isSlide(x: unknown): x is Slide {
   )
 }
 
-const pct = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100
+// Round 179: an object may reach over the slide's edges (a big circle in a corner). It is cut off there on every screen.
+const at = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= -200 && v <= 200
+const size = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 400
 
 const isCrop = (x: unknown): boolean => {
   if (typeof x !== 'object' || x === null) return false
@@ -97,7 +100,8 @@ export function isElement(x: unknown): x is SlideElement {
   const e = x as Record<string, unknown>
   return typeof e.id === 'string' && e.id.length > 0 && e.id.length <= 64 && (e.kind === 'text' || e.kind === 'image' || e.kind === 'web' || e.kind === 'shape' || e.kind === 'camera') && (e.kind !== 'web' || isWebUrl(e.text)) &&
     (e.shape === undefined || isShapeKind(e.shape)) && (e.fill === undefined || isFill(e.fill)) && (e.fx === undefined || isFx(e.fx)) &&
-    pct(e.x) && pct(e.y) && pct(e.w) && pct(e.h) && (e.w as number) >= 1 && (e.h as number) >= 1 &&
+    at(e.x) && at(e.y) && size(e.w) && size(e.h) && (e.icon === undefined || isIcon(e.icon)) && (e.line === undefined || isLineStyle(e.line)) &&
+    (e.name === undefined || str(e.name, 60)) && (e.groupId === undefined || str(e.groupId, 64)) && (e.locked === undefined || typeof e.locked === 'boolean') && (e.hidden === undefined || typeof e.hidden === 'boolean') &&
     typeof e.text === 'string' && e.text.length <= MAX_TEXT && (e.format === null || parseFormatPatch(e.format) !== null) &&
     (e.assetId === null || (typeof e.assetId === 'number' && Number.isInteger(e.assetId) && e.assetId > 0)) && (e.fit === 'cover' || e.fit === 'contain') &&
     (e.crop === undefined || isCrop(e.crop)) &&
@@ -565,7 +569,7 @@ export function parseBibleSettings(x: unknown): BibleSettings | null {
   return recents ? (o as unknown as BibleSettings) : null
 }
 
-const CATEGORIES = ['sermon', 'announcements', 'scripture', 'welcome', 'worship', 'powerpoint', 'other']
+export const PRES_CATEGORY_IDS: readonly string[] = ['sermon', 'announcements', 'scripture', 'welcome', 'worship', 'powerpoint', 'other', 'lyrics', 'events', 'offering', 'countdown', 'prayer']
 
 /** Round 44: a slide's background music. */
 export const isSlideMusic = (x: unknown): x is import('./types').SlideMusic => {
@@ -592,7 +596,7 @@ export function parsePresentationInput(x: unknown): { ok: true; value: Presentat
   if (typeof x !== 'object' || x === null) return bad('Invalid presentation.')
   const p = x as Record<string, unknown>
   if (!str(p.title, 120) || p.title.trim() === '') return bad('A presentation needs a title (up to 120 characters).')
-  if (typeof p.category !== 'string' || !CATEGORIES.includes(p.category)) return bad('Invalid category.')
+  if (typeof p.category !== 'string' || !PRES_CATEGORY_IDS.includes(p.category)) return bad('Invalid category.')
   if (typeof p.isTemplate !== 'boolean') return bad('Invalid template flag.')
   if (!isBgColor(p.background)) return bad('Invalid background color.')
   if (p.backgroundMedia !== null && parseBackgroundMedia(p.backgroundMedia) === null) return bad('Invalid background media.')

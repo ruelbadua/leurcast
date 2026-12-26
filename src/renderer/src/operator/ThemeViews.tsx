@@ -1,3 +1,4 @@
+import { firstColor } from './BgColorInput'
 import { FoldButton } from './SidebarFold'
 import { contrastRatio } from '@shared/themes'
 import type { Theme } from '@shared/types'
@@ -58,7 +59,7 @@ export function ThemeBody() {
   const { song, applyThemeToSong, settings, saveSetting } = useOperator()
   const theme = themes.find((t) => t.id === selectedId)
   if (!theme || !draft) return <p className="text-sm text-muted">Select a theme to see it in the Preview above, or choose New theme.</p>
-  const ratio = contrastRatio(draft.data.format.color, draft.data.background)
+  const ratio = contrastRatio(draft.data.format.color, firstColor(draft.data.background))
   const isDefault = settings.defaultThemeId === theme.id
   const hasOverrides = !!song && song.sections.some((s) => s.slides.some((x) => x.background || x.media || x.format))
   return (
@@ -108,7 +109,7 @@ export function ThemeProperties() {
           <input value={draft.category} maxLength={40} className={field} onChange={(e) => edit({ category: e.target.value })} />
         </label>
         <label className="flex items-center justify-between text-xs text-muted">Background color
-          <input type="color" value={draft.data.background} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => edit({ data: { background: e.target.value } })} />
+          <input type="color" value={firstColor(draft.data.background)} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => edit({ data: { background: e.target.value } })} />
         </label>
         <BackgroundPicker value={draft.data.media} onChange={(media) => edit({ data: { media } })} />
         <div className="border-t border-line pt-4">

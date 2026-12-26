@@ -3,15 +3,17 @@ import { mapMedia, useSteadySrc } from './mediaScheme'
 import { embedUrl, webLabel } from '@shared/web'
 import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
 import { AnyMotionLoop } from './MotionDesignView'
-import { fillBackground, fxCss, shapeCss, textFxCss } from '@shared/design'
+import { textFxCss } from '@shared/design'
+import { elementDraw as ED } from '@shared/elementDraw'
+import { ICONS } from '@shared/slideIcons'
 import { LiveInput } from './LiveInput'
 import { RestContext, REST_CSS } from './restContext'
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLayout'
 import { DEFAULT_FORMAT, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
 import { parseRich } from '@shared/richText'
 import { motionCss, TEXT_MOTION_CSS, unitOf, type MotionFx, type TextMotion, hasMotion, outDurationMs } from '@shared/textMotion'
-import { timelineState, transitionAnimations } from '@shared/animation'
+import { timelineState, transitionAnimations, type TimelineState } from '@shared/animation'
 import type { BackgroundMedia, OutputFrame, SecondLanguageSettings, SlideElement, TextFormat, TransitionType, WatermarkSettings, ZoomState } from '@shared/types'
 import { DEFAULT_SECOND_LANGUAGE } from '@shared/validate'
 
@@ -69,7 +71,7 @@ export function Stage({ w, h, children, className = '' }: { w: number; h: number
 /** Round 161: 'preview' is a video's small preview copy (or the original until it exists): for boxes that show it small, never the audience. */
 export const mediaUrl = (kind: 'asset' | 'thumb' | 'preview', id: number): string => mapMedia(`media://${kind}/${id}`)
 
-const cover = (m: BackgroundMedia): CSSProperties => ({ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: m.fit })
+const cover = (m: BackgroundMedia, h: number): CSSProperties => ({ position: 'absolute', inset: 0, width: '100%', height: '100%', ...(ED.bgCss(m, h / 1080) as CSSProperties) })
 
 /**
  * The loops' keyframes go into each window's document ONCE (round 41). Before, every MotionLoopView carried its own
@@ -108,9 +110,9 @@ export function Backdrop({ color, media, w, h, still = true, motion = false }: {
   return (
     <div data-transparent={color === 'transparent' || undefined} style={{ position: 'absolute', inset: 0, width: w, height: h, background: checker ? CHECKERBOARD : color, overflow: 'hidden' }}>
       {media?.kind === 'motion' && media.motion ? <MotionLoopView id={media.motion} still={still && !motion} /> : media && (media.kind === 'video' && !still
-        ? <BackdropVideo src={mediaUrl('asset', media.assetId)} style={cover(media)} />
-        : <img src={mediaUrl(media.kind === 'video' ? 'thumb' : 'asset', media.assetId)} alt="" draggable={false} style={cover(media)} />)}
-      {media && media.dim > 0 && <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${media.dim / 100})` }} />}
+        ? <BackdropVideo src={mediaUrl('asset', media.assetId)} style={cover(media, h)} />
+        : <img src={mediaUrl(media.kind === 'video' ? 'thumb' : 'asset', media.assetId)} alt="" draggable={false} style={cover(media, h)} />)}
+      {media && media.dim > 0 && <div style={{ position: 'absolute', inset: 0, background: ED.dimCss(media) }} />}
     </div>
   )
 }
@@ -267,60 +269,70 @@ function WebFrame({ url, h }: { url: string; h: number }) {
   return <iframe data-shepherd-web key={attempt} title={webLabel(url)} src={embedUrl(url)} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
 }
 
-/** A filled shape: colour, gradient, picture, video or the live camera inside a rectangle, ellipse, triangle, diamond or rounded box. */
-function ShapeBox({ e, still, h }: { e: SlideElement; still: boolean; h: number }) {
-  const shape = e.shape ?? 'rect'
-  const fill = e.fill
-  const css = shapeCss(shape, e.fx)
+/** A fill's picture, video or camera (its colours are the box's own background). */
+function FillMedia({ e, still, h }: { e: SlideElement; still: boolean; h: number }) {
+  const fill = e.fill, at: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }
+  if (fill?.type === 'image') return <img src={mediaUrl('asset', fill.assetId)} alt="" draggable={false} style={{ ...at, objectFit: fill.fit }} />
+  if (fill?.type === 'video') return still
+    ? <img src={mediaUrl('thumb', fill.assetId)} alt="" draggable={false} style={at} />
+    : <video src={mediaUrl('asset', fill.assetId)} autoPlay muted loop playsInline style={at} />
+  return fill?.type === 'camera' ? <div style={{ position: 'absolute', inset: 0 }}><LiveInput still={still} h={h} /></div> : null
+}
+
+/** A drawing made by shared/elementDraw (an outline, a line, an icon, curved words). Its markup holds only checked values; words are escaped there. */
+const Drawing = ({ svg }: { svg: string }) => svg ? <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} dangerouslySetInnerHTML={{ __html: svg }} /> : null
+
+/** What one object looks like, without its place and its movement. `w` and `h` are the slide's size. */
+function ElementBody({ e, f, ts, w, h, still, motion }: { e: SlideElement; f: TextFormat; ts: TimelineState; w: number; h: number; still: boolean; motion?: MotionPlay }) {
+  const uid = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`
+  const pw = (w * e.w) / 100, ph = (h * e.h) / 100, k = h / 1080
+  if (e.kind === 'web') {
+    return still
+      ? <div style={{ width: '100%', height: '100%', background: '#0b1220', color: '#cbd5e1', display: 'grid', placeItems: 'center', fontSize: Math.max(14, h * 0.05), textAlign: 'center', padding: '4%', boxSizing: 'border-box', border: '2px dashed #475569' }}>{`Web page · ${webLabel(e.text)}`}</div>
+      : <WebFrame url={e.text} h={h} />
+  }
+  if (e.kind === 'text') {
+    if (e.fx?.curve) return <Drawing svg={ED.curvedSvg(e, f, parseRich(e.text), pw, ph, h, uid)} />
+    // Round 179: words that come in piece by piece as the object's own entrance (typewriter, word by word, rising letters).
+    const words: MotionPlay | undefined = ts.words ? { fx: { type: ts.words.type === 'typewriter' ? 'type-on' : ts.words.type === 'words' ? 'word-rise' : 'char-cascade', speed: 'custom', durationMs: ts.words.durationMs, delayMs: ts.words.delayMs, easing: 'smooth', loop: false }, phase: 'in' } : motion
+    // Round 84: italic / font emphasis stays; Round 80: so does an underline.
+    return <FormattedText rich motion={words} text={e.text} f={f} style={{ width: '100%', ...textStyle(f, h), ...textFxCss(e.fx, f.shadow, f, k), ...(ts.italic ? { fontStyle: 'italic' } : {}), ...(ts.font ? { fontFamily: `"${ts.font}", ${textStyle(f, h).fontFamily ?? 'sans-serif'}` } : {}) }} />
+  }
+  if (e.kind === 'shape' && (e.shape === 'line' || e.shape === 'icon')) return <Drawing svg={ED.overlaySvg(e, pw, ph, k, ICONS, uid)} />
+  if (e.kind === 'image' && !e.assetId) return null
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: fillBackground(fill), ...css,
-      }}>
-      {fill?.type === 'image' && <img src={mediaUrl('asset', fill.assetId)} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: fill.fit }} />}
-      {fill?.type === 'video' && (still
-        ? <img src={mediaUrl('thumb', fill.assetId)} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-        : <video src={mediaUrl('asset', fill.assetId)} autoPlay muted loop playsInline style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />)}
-      {fill?.type === 'camera' && <div style={{ position: 'absolute', inset: 0 }}><LiveInput still={still} h={h} /></div>}
-    </div>
+    <>
+      <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', ...(e.kind === 'shape' ? { background: ED.fillCss(e.fill) } : {}), ...(ED.clipCss(e.shape, e.fx, pw, ph, k) as CSSProperties) }}>
+        {e.kind === 'shape' ? <FillMedia e={e} still={still} h={h} />
+          : e.kind === 'camera' ? <LiveInput still={still} h={h} input={e.input} />
+            // Cropped as in PowerPoint: the part kept is stretched over the box, the rest is cut away.
+            : <img src={mediaUrl('asset', e.assetId!)} alt="" draggable={false} style={e.crop ? cropCss(e.crop) : { width: '100%', height: '100%', objectFit: e.fit, display: 'block' }} />}
+      </div>
+      <Drawing svg={ED.overlaySvg(e, pw, ph, k, ICONS, uid)} />
+    </>
   )
 }
 
 /** Positioned text boxes and pictures (presentations, Bible passages). Boxes are percentages of the slide. */
 /** `build` is how many clicks have played: boxes whose click has not come yet stay hidden. Omit it to show everything. */
+/**
+ * Round 179: the place and movement of an object are on one box, its look (turn, shadow, filters, transparency) on another inside it.
+ * On one box, a slide-in took the place of the object's own turn while it played, and the object jumped at the end.
+ */
 export function SlideElementsView({ elements, format, w, h, animate = false, build = Infinity, still = true, textMotion }: { elements: SlideElement[]; format: TextFormat; w: number; h: number; animate?: boolean; build?: number; still?: boolean; textMotion?: MotionPlay }) {
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h }}>
       {elements.map((e) => {
         const f0 = resolveFormat(format, e.format)
         // Round 78: the object's whole timeline (its first effect and any later ones: leave, come back, emphasis, motion path).
-        const ts = timelineState(e.animation, build, { w: e.w, h: e.h }, animate)
+        const ts = timelineState(e.animation, build, e, animate)
         const f = ts.color && e.kind === 'text' ? { ...f0, color: ts.color } : f0
         const shown: SlideElement = ts.color && e.kind === 'shape' ? { ...e, fill: { type: 'solid', color: ts.color } } : e
-        const fx = fxCss(e.kind === 'text' ? { ...e.fx, shadow: 0, glow: 0 } : e.fx, e.kind === 'shape' && (e.shape === 'triangle' || e.shape === 'diamond')) as CSSProperties
-        // Round 80: a colour emphasis recolours text and shapes; darken, lighten, grey and complementary are a filter on anything.
-        const baseFilter = typeof fx.filter === 'string' ? fx.filter : ''
-        const vars = { ...ts.vars }
-        if (vars['--f0'] !== undefined) { vars['--f0'] = `${baseFilter} ${vars['--f0'] === 'none' ? '' : vars['--f0']}`.trim() || 'none'; vars['--f1'] = `${baseFilter} ${vars['--f1']}`.trim() }
-        const later: CSSProperties = {
-          ...(ts.filter ? { filter: `${baseFilter} ${ts.filter}`.trim() } : {}), ...(ts.underline ? { textDecoration: 'underline', textDecorationThickness: '0.08em', textUnderlineOffset: '0.12em' } : {}),
-          ...(ts.translate ? { translate: ts.translate } : {}), ...(ts.scale !== undefined ? { scale: String(ts.scale) } : {}), ...(ts.rotate !== undefined ? { rotate: `${ts.rotate}deg` } : {}),
-          ...(ts.opacity !== undefined ? { opacity: (typeof fx.opacity === 'number' ? fx.opacity : 1) * ts.opacity } : {}), ...(vars as CSSProperties)
-        }
         return (
-          <div key={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, boxSizing: 'border-box', display: 'flex', alignItems: vAlign(f), justifyContent: 'center', visibility: ts.hidden ? 'hidden' : 'visible', animation: ts.animation, ...fx, ...later, ...(e.kind === 'image' && e.fx?.radius ? { borderRadius: `${e.fx.radius}%`, overflow: 'hidden' } : {}) }}>
-            {e.kind === 'web'
-              ? (still
-                ? <div style={{ width: '100%', height: '100%', background: '#0b1220', color: '#cbd5e1', display: 'grid', placeItems: 'center', fontSize: Math.max(14, h * 0.05), textAlign: 'center', padding: '4%', boxSizing: 'border-box', border: '2px dashed #475569' }}>{`Web page · ${webLabel(e.text)}`}</div>
-                : <WebFrame url={e.text} h={h} />)
-              : e.kind === 'shape'
-              ? <ShapeBox e={shown} still={still} h={h} />
-              : e.kind === 'camera'
-              ? <div style={{ width: '100%', height: '100%', overflow: 'hidden', ...(e.shape ? shapeCss(e.shape, e.fx) : {}) }}><LiveInput still={still} h={h} input={e.input} /></div>
-              : e.kind === 'image'
-              ? (e.assetId ? (e.crop
-                // Cropped as in PowerPoint: the part kept is stretched over the box, the rest is cut away.
-                ? <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}><img src={mediaUrl('asset', e.assetId)} alt="" draggable={false} style={cropCss(e.crop)} /></div>
-                : <img src={mediaUrl('asset', e.assetId)} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: e.fit }} />) : null)
-              : <FormattedText rich motion={textMotion} text={e.text} f={f} style={{ width: '100%', ...textStyle(f, h), ...textFxCss(e.fx, f.shadow, f), ...(ts.italic ? { fontStyle: 'italic' } : {}), ...(ts.font ? { fontFamily: `"${ts.font}", ${textStyle(f, h).fontFamily ?? 'sans-serif'}` } : {}) }} />}  {/* Round 84: italic / font emphasis stays */}
+          <div key={e.id} data-el={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, ...(ED.outerCss(e, ts) as CSSProperties) }}>
+            <div style={{ position: 'relative', width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', alignItems: vAlign(f), justifyContent: 'center', ...(ts.underline ? { textDecoration: 'underline', textDecorationThickness: '0.08em', textUnderlineOffset: '0.12em' } : {}), ...(ED.innerCss(e, h / 1080) as CSSProperties) }}>
+              <ElementBody e={shown} f={f} ts={ts} w={w} h={h} still={still} motion={textMotion} />
+            </div>
           </div>
         )
       })}
@@ -361,15 +373,19 @@ export function SlideText({ text, format = DEFAULT_FORMAT, elements, w, h, anima
 
 /** One complete slide (background and text), for thumbnails and previews. */
 /** `play`: the background video plays (web pages and the camera stay as pictures); `motion`: motion loops move. */
-export function SlideFrame({ text, background, format, media = null, elements, w, h, still = true, alt, altStyle, play = false, motion = false, stillBackdrop = false }: {
+export function SlideFrame({ text, background, format, media = null, elements, w, h, still = true, alt, altStyle, play = false, motion = false, stillBackdrop = false, animate = false, build = 0, textMotion }: {
   text: string; background: string; format?: TextFormat; media?: BackgroundMedia | null; elements?: SlideElement[] | null; w: number; h: number; still?: boolean; alt?: string; altStyle?: SecondLanguageSettings; play?: boolean; motion?: boolean
   /** Round 79: the background as a still picture (a video's poster, a motion loop's still) while the words still move: the stage display. */
   stillBackdrop?: boolean
+  /** Round 179: the objects make their entrance (announcement loops); without it the slide stands finished. */
+  animate?: boolean
+  /** With `animate`: how many clicks have played, and the words' own motion (the slide designer's preview). */
+  build?: number; textMotion?: MotionPlay
 }) {
   return (
     <div style={{ position: 'relative', width: w, height: h }}>
       <Backdrop color={background} media={media} w={w} h={h} still={stillBackdrop || (still && !play)} motion={!stillBackdrop && (motion || play)} />
-      <SlideText text={text} format={format} elements={elements} w={w} h={h} still={still} alt={alt} altStyle={altStyle} />
+      <SlideText text={text} format={format} elements={elements} w={w} h={h} still={still} alt={alt} altStyle={altStyle} animate={animate} build={animate ? build : undefined} motion={textMotion} />
     </div>
   )
 }
@@ -507,6 +523,12 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
   const moving = !still
   const text = useLayers({ text: frame.text, format: frame.format, elements: frame.elements, footer: frame.footer ?? '', alt: frame.alt, motion: moving && hasMotion(frame.motion) ? frame.motion : undefined },
     textSig, slideMs, slideMode, cut, (leaving) => outDurationMs(leaving.motion))
+  // Round 179: the slide that leaves keeps the clicks it had. Drawn with "all clicks played", objects that had not come yet appeared
+  // for the length of the transition. The arriving slide's count is used from the moment its layer is there, not before.
+  const builds = useRef(new Map<number, number | undefined>())
+  const topLayer = text.layers[text.layers.length - 1]
+  if (topLayer.sig === textSig) builds.current.set(topLayer.id, frame.build)
+  for (const id of [...builds.current.keys()]) if (!text.layers.some((l) => l.id === id)) builds.current.delete(id)
   const playFor = (m: TextMotion | undefined, i: number): MotionPlay | undefined => {
     if (!m || cut) return undefined
     const last = i === text.layers.length - 1
@@ -536,7 +558,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
           const play = playFor(l.value.motion, i)
           return (
           <div key={l.id} style={{ position: 'absolute', inset: 0, ...(play ? {} : text.styleFor(i)) }}>
-            <SlideText text={l.value.text} format={l.value.format} elements={l.value.elements} w={sw} h={sh} animate={!still} still={still} build={i === text.layers.length - 1 ? frame.build : Infinity} alt={l.value.alt} altStyle={altStyle} motion={play} />
+            <SlideText text={l.value.text} format={l.value.format} elements={l.value.elements} w={sw} h={sh} animate={!still} still={still} build={builds.current.get(l.id)} alt={l.value.alt} altStyle={altStyle} motion={play} />
             <CreditLine text={l.value.footer} format={l.value.format} w={sw} h={sh} scale={creditScale} />
           </div>
           )

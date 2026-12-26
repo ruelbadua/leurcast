@@ -7,12 +7,12 @@ import { parseBackgroundMedia } from '@shared/media'
 import { builtInTemplates } from '@shared/presentationTemplates'
 import { elementsText } from '@shared/slideElements'
 import { isSlideTransition } from '@shared/animation'
-import { isAdvance, isElement, isSlideMusic } from '@shared/validate'
+import { isAdvance, isElement, isSlideMusic, PRES_CATEGORY_IDS } from '@shared/validate'
 import { cleanGroup } from '@shared/organize'
 import type { PresCategory, PresentationFull, PresentationInput, PresentationListQuery, PresentationSummary, PresSlide } from '@shared/types'
 import { isBgColor } from '@shared/format'
 
-const CATS = ['sermon', 'announcements', 'scripture', 'welcome', 'worship', 'powerpoint', 'other']
+const CATS = PRES_CATEGORY_IDS
 const now = () => new Date().toISOString()
 const esc = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
 

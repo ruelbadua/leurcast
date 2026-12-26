@@ -5,3 +5,6 @@ keys
 dist-licence-maker
 build/licence-maker-app
 build/licence-maker.builder.json
+
+# Round patches are sent separately; they never belong in the repository.
+/leurcast-*.patch

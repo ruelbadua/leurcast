@@ -138,6 +138,24 @@ step('black screen covers the audience screen and comes back', async () => {
   await until(async () => (await audienceBrightness()) > 200, 'the words come back')
 })
 
+step('designs a slide: a ready design, live on the audience screen', async () => {
+  await op.getByRole('button', { name: 'Presentations', exact: true }).first().click()
+  await op.getByRole('button', { name: 'New', exact: true }).first().click()
+  const dialog = op.getByRole('dialog', { name: 'New presentation' })
+  await dialog.getByRole('textbox', { name: 'Title' }).fill('Designed')
+  await dialog.getByRole('button', { name: 'Create' }).click()
+  await op.locator('[data-slide-stage] [data-design-canvas]').waitFor()
+  await op.locator('[data-design=lyrics-lower]').click() // a design with an object at the smallest height a slide may have
+  await op.locator('[data-slide-stage]').getByText('that saved a wretch like me').waitFor()
+  await op.locator('[data-save-state=saved]').waitFor()
+  await op.locator('[data-designer-live]').click()
+  await audience().getByText('that saved a wretch like me').waitFor({ timeout: 10_000 })
+  await op.getByRole('dialog').getByRole('button', { name: 'Undo', exact: true }).click()
+  await op.locator('[data-slide-stage]').getByText('that saved a wretch like me').waitFor({ state: 'detached' })
+  await op.getByRole('button', { name: 'Done', exact: true }).click()
+  assert.equal(await op.locator('[data-slide-stage]').count(), 0, 'the designer closed')
+})
+
 step('Help finds a topic by searching', async () => {
   await op.getByRole('button', { name: 'Help and shortcuts' }).click()
   await op.getByText('Help topics', { exact: true }).click()

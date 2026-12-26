@@ -86,10 +86,16 @@ export function parseBackgroundMedia(x: unknown): BackgroundMedia | null {
   if (typeof dim !== 'number' || !Number.isFinite(dim) || dim < 0 || dim > 80) return null
   if (o.fit !== 'cover' && o.fit !== 'contain') return null
   // A built-in motion loop: no file, just which loop.
-  if (o.kind === 'motion') return isMotionId(o.motion) ? { assetId: 0, kind: 'motion', motion: o.motion, dim, fit: o.fit } : null
+  const tint = typeof o.tint === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.tint) && o.tint !== '#000000' ? { tint: o.tint } : {}
+  if (o.kind === 'motion') return isMotionId(o.motion) ? { assetId: 0, kind: 'motion', motion: o.motion, dim, fit: o.fit, ...tint } : null
   if (typeof o.assetId !== 'number' || !Number.isInteger(o.assetId) || o.assetId < 1) return null
   if (o.kind !== 'image' && o.kind !== 'video') return null
-  return { assetId: o.assetId, kind: o.kind, dim, fit: o.fit }
+  // Round 179: position, size, softness and mirror. A value that does nothing (or is out of range) is left out.
+  const n = (k: string, lo: number, hi: number, none: number): Record<string, number> => {
+    const v = o[k]
+    return typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi && v !== none ? { [k]: v } : {}
+  }
+  return { assetId: o.assetId, kind: o.kind, dim, fit: o.fit, ...tint, ...n('posX', 0, 100, 50), ...n('posY', 0, 100, 50), ...n('zoom', 100, 300, 100), ...(o.kind === 'image' ? n('blur', 0, 40, 0) : {}), ...(o.flip === true ? { flip: true } : {}) }
 }
 
 /**
@@ -99,7 +105,9 @@ export function parseBackgroundMedia(x: unknown): BackgroundMedia | null {
  * loop to another kept the first one on the audience screen, the Live monitor and the stream.
  */
 export function mediaSignature(m: BackgroundMedia | null | undefined): string {
-  return m ? `${m.assetId}:${m.kind}:${m.kind === 'motion' ? m.motion ?? '' : ''}:${m.dim}:${m.fit}` : ''
+  if (!m) return ''
+  const extra = [m.tint, m.posX, m.posY, m.zoom, m.blur, m.flip]
+  return `${m.assetId}:${m.kind}:${m.kind === 'motion' ? m.motion ?? '' : ''}:${m.dim}:${m.fit}${extra.some((x) => x !== undefined) ? `:${extra.map((x) => x ?? '').join(',')}` : ''}`
 }
 
 /** The media a slide shows: its own choice, none, or the song's. */

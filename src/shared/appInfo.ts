@@ -22,6 +22,19 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 179: the new slide designer',
+    items: [
+      'The slide designer is new: tools and ready designs on the left, the slide in the middle, everything about the picked object on the right, and your slides along the bottom. Open it with the pencil on a presentation slide, or with “Add & design…”.',
+      '35 ready designs for worship, sermons, verses, lyrics, announcements, events, giving, welcome, countdown, prayer and general use. Change the colours or fonts of a whole slide with one press, and keep your own slides under My designs.',
+      'Shapes, icons, lines, arrows and picture frames, with gradients, outlines, shadow and glow. Curved words, highlights and other text effects. Crop, mirror and filter pictures, put them in a shape, or take away a plain background.',
+      'Animations: how an object arrives, gets attention and leaves, by itself or when you press Next. A timeline shows who moves when, Play shows the slide as the church will see it, and there are presets for a whole slide.',
+      'Pick several objects, group, lock, hide, line up and spread out, with guides, a grid, rulers and safe margins. Undo, copy and paste work everywhere, also from other programs.',
+      'The stream, OBS, vMix and recordings now play the clicks, effects and transition of each slide as the audience screen does. Before, they showed only part of them.',
+      'The transparent link for OBS and vMix is now really transparent. Before, it was black where the slide was empty.',
+      'Pictures and videos inside shapes are now included in backups and exports.'
+    ]
+  },
+  {
     title: 'Round 178: lip sync, and a check of the whole app',
     items: [
       'The picture is no longer ahead of the microphone in the stream, the feed for OBS and vMix, and recordings. The microphone’s real start is measured each time; before, it was up to half a second late with some devices.',

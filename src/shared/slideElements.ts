@@ -44,11 +44,17 @@ export function newElement(kind: 'text' | 'image' | 'shape' | 'camera', newId: (
     : { id: newId(), kind: 'image', x: 25, y: 25, w: 50, h: 50, text: '', format: null, assetId: null, fit: 'contain' }
 }
 
+/** Round 179: the objects as the screens get them: without the hidden ones and without what only the slide designer needs. */
+export function liveElements(els: SlideElement[]): SlideElement[] {
+  if (!els.some((e) => e.hidden || e.locked !== undefined || e.name !== undefined || e.groupId !== undefined || e.hidden !== undefined)) return els
+  return els.filter((e) => !e.hidden).map(({ hidden: _h, locked: _l, name: _n, groupId: _g, ...e }) => e)
+}
+
 /** What goes on the screen for a presentation slide, with the presentation's look filled in. */
 export function liveSlideOf(p: Pick<PresentationInput, 'background' | 'backgroundMedia' | 'format'>, s: PresSlide, id = s.id): PlaylistSlide {
   return {
-    id, text: elementsText(s.elements), background: s.background ?? p.background, label: s.name, format: p.format ?? DEFAULT_FORMAT,
-    media: resolveMedia(s.media, p.backgroundMedia), elements: s.elements,
+    id, text: elementsText(liveElements(s.elements)), background: s.background ?? p.background, label: s.name, format: p.format ?? DEFAULT_FORMAT,
+    media: resolveMedia(s.media, p.backgroundMedia), elements: liveElements(s.elements),
     ...(s.playback ? { action: { type: 'playMedia' as const, asset: s.playback } } : {}),
     ...(s.advanceSec ? { advanceSec: s.advanceSec } : {}),
     ...(s.transition ? { transition: s.transition } : {}),
@@ -72,6 +78,17 @@ export function fitBox(e: Pick<SlideElement, 'x' | 'y' | 'w' | 'h'>): Pick<Slide
   const w = clamp(round(e.w), 4, 100)
   const h = clamp(round(e.h), 4, 100)
   return { w, h, x: clamp(round(e.x), 0, 100 - w), y: clamp(round(e.y), 0, 100 - h) }
+}
+
+const tenth = (n: number) => Math.round(n * 10) / 10
+/**
+ * Round 179: where an object may be in the slide designer: finer steps than fitBox, down to 1%, and it may reach over the edges as
+ * long as a part of it stays on the slide to take hold of.
+ */
+export function placeBox(e: Pick<SlideElement, 'x' | 'y' | 'w' | 'h'>): Pick<SlideElement, 'x' | 'y' | 'w' | 'h'> {
+  const w = clamp(tenth(e.w), 1, 300), h = clamp(tenth(e.h), 1, 300)
+  const keepX = Math.min(3, w / 2), keepY = Math.min(3, h / 2)
+  return { w, h, x: tenth(clamp(tenth(e.x), Math.max(-200, keepX - w), 100 - keepX)), y: tenth(clamp(tenth(e.y), Math.max(-200, keepY - h), 100 - keepY)) }
 }
 
 export function moveElementOrder(els: SlideElement[], id: string, dir: 1 | -1): SlideElement[] {

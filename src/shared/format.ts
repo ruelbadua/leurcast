@@ -236,4 +236,16 @@ export function textBox(f: TextFormat): { style: 'block' | 'lines'; background: 
 
 /** A slide background colour: #rrggbb, or "transparent" (nothing behind the words: black on a projector, see-through in OBS and vMix). */
 export const TRANSPARENT = 'transparent'
-export const isBgColor = (v: unknown): v is string => typeof v === 'string' && (/^#[0-9a-fA-F]{6}$/.test(v) || v === TRANSPARENT)
+/** Round 179: or a blend of two or three colours, written exactly as bgGradient() writes it (so nothing else can reach the CSS). */
+const BG_BLEND = /^(?:linear-gradient\((\d{1,3})deg|radial-gradient\(circle at 50% 50%), (#[0-9a-fA-F]{6}), (?:(#[0-9a-fA-F]{6}), )?(#[0-9a-fA-F]{6})\)$/
+export interface BgBlend { type: 'gradient'; from: string; to: string; angle: number; mid?: string; kind?: 'linear' | 'radial' }
+export const bgGradient = (g: BgBlend): string => {
+  const stops = `${g.from}, ${g.mid ? `${g.mid}, ` : ''}${g.to}`
+  return g.kind === 'radial' ? `radial-gradient(circle at 50% 50%, ${stops})` : `linear-gradient(${Math.round(Math.min(360, Math.max(0, g.angle)))}deg, ${stops})`
+}
+export function parseBgGradient(v: unknown): BgBlend | null {
+  const m = typeof v === 'string' ? BG_BLEND.exec(v) : null
+  if (!m || Number(m[1] ?? 0) > 360) return null
+  return { type: 'gradient', from: m[2], to: m[4], angle: m[1] === undefined ? 0 : Number(m[1]), ...(m[3] ? { mid: m[3] } : {}), ...(m[1] === undefined ? { kind: 'radial' as const } : {}) }
+}
+export const isBgColor = (v: unknown): v is string => typeof v === 'string' && (/^#[0-9a-fA-F]{6}$/.test(v) || v === TRANSPARENT || parseBgGradient(v) !== null)

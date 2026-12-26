@@ -25,7 +25,7 @@ describe('transitions', () => {
 describe('element animation', () => {
   it('validates shape and ranges', () => {
     expect(isElementAnimation({ type: 'fade', delayMs: 0, durationMs: 500 })).toBe(true)
-    expect(isElementAnimation({ type: 'bounce', delayMs: 0, durationMs: 500 })).toBe(false)
+    expect(isElementAnimation({ type: 'teleport', delayMs: 0, durationMs: 500 })).toBe(false)
     expect(isElementAnimation({ type: 'fade', delayMs: -1, durationMs: 500 })).toBe(false)
     expect(isElementAnimation({ type: 'fade', delayMs: 0, durationMs: 99999 })).toBe(false)
     expect(isElementAnimation({ type: 'fade', delayMs: 1.5, durationMs: 500 })).toBe(false)

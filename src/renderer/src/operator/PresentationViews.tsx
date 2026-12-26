@@ -43,7 +43,8 @@ const isWebPres = (title: string): boolean => /^Web: /.test(title)
 
 export const PRES_CATEGORIES: { id: PresCategory; label: string }[] = [
   { id: 'sermon', label: 'Sermon' }, { id: 'announcements', label: 'Announcements' }, { id: 'scripture', label: 'Scripture' },
-  { id: 'welcome', label: 'Welcome' }, { id: 'worship', label: 'Worship' }, { id: 'powerpoint', label: 'PowerPoint' }, { id: 'other', label: 'Other' }
+  { id: 'welcome', label: 'Welcome' }, { id: 'worship', label: 'Worship' }, { id: 'lyrics', label: 'Lyrics' }, { id: 'events', label: 'Events' },
+  { id: 'offering', label: 'Offering' }, { id: 'countdown', label: 'Countdown' }, { id: 'prayer', label: 'Prayer and closing' }, { id: 'powerpoint', label: 'PowerPoint' }, { id: 'other', label: 'Other' }
 ]
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
@@ -145,7 +146,7 @@ export function PresentationBody() {
   const hiddenParts = useUi().hidden
   const setDialog = useOperator((s) => s.setDialog)
   const P = usePresentations()
-  const { pres, selectedElementId } = P
+  const { pres } = P
   const { selectedId, select, goLive, live, settings, playlist, addPresentationItem } = useOperator()
   const [kind, setKind] = useState<SlideKind>('text')
   const reorderMode = usePresentations((s) => s.reorderMode)
@@ -256,8 +257,7 @@ export function PresentationBody() {
       {slide && !service && (
         <div>
           <h2 className="mb-2 text-sm font-semibold">Edit slide <span className="font-normal text-muted">— drag a box to move it, drag any of its eight handles to resize, and edit its text in the panel on the right</span></h2>
-          <SlideCanvas pres={pres} slide={slide} selectedElementId={selectedElementId} readOnly={readOnly} onSelect={P.selectElement}
-            onPatch={(elId, patch) => P.patchElement(slide.id, elId, patch)} onDelete={(elId) => P.deleteElement(slide.id, elId)} onDuplicate={(elId) => P.duplicateElement(slide.id, elId)} />
+          <SlideCanvas pres={pres} slide={slide} selectedIds={P.selectedIds} readOnly={readOnly} onSelect={P.selectElements} onEdit={(fn, key, pick) => P.editElements(slide.id, fn, key, pick)} />
           {!readOnly && (
             <div className="mt-2 flex gap-2">
               <button className={btn} onClick={() => P.addElement(slide.id, 'text')}><Type size={14} /> Add text box</button>

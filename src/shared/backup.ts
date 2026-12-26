@@ -167,7 +167,13 @@ export function mapPresentationMedia(p: PresentationInput, f: MediaMapper): Pres
     slides: p.slides.map((s) => ({
       ...s,
       media: slideBg(s.media, f),
-      elements: s.elements.map((e) => (e.kind === 'image' && e.assetId !== null ? { ...e, assetId: f(e.assetId) } : e)),
+      // Round 179: a picture or video inside a shape is a file too. It used to keep the number it had on the other computer.
+      elements: s.elements.map((e) => {
+        if (e.kind === 'image' && e.assetId !== null) return { ...e, assetId: f(e.assetId) }
+        if (e.fill?.type !== 'image' && e.fill?.type !== 'video') return e
+        const id = f(e.fill.assetId)
+        return { ...e, fill: id === null ? { type: 'solid' as const, color: '#475569' } : { ...e.fill, assetId: id } }
+      }),
       playback: s.playback ? (f(s.playback.id) === null ? null : { ...s.playback, id: f(s.playback.id) as number }) : null,
       ...(s.music ? (f(s.music.assetId) === null ? { music: undefined } : { music: { ...s.music, assetId: f(s.music.assetId) as number } }) : {})
     }))

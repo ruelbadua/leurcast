@@ -1,3 +1,4 @@
+import { withoutClicks } from './animation'
 import type { BrowserStreamLayout } from './streamLayout'
 import type { StreamTransition } from './streamTransition'
 import type { BrowserMusic } from './streamMix'
@@ -165,7 +166,7 @@ export function browserSlideshow(slides: PlaylistSlide[], designs?: MotionDesign
   return slides.map((s) => {
     const d = s.media?.kind === 'motion' ? streamDesignFor(s.media.motion, designs) : null
     return {
-      text: s.text, background: s.background, format: s.format, elements: s.elements ?? null, black: false, test: false, build: 999, transition: null,
+      text: s.text, background: s.background, format: s.format, elements: s.elements ? withoutClicks(s.elements) : null, black: false, test: false, build: 0, transition: null,
       media: s.media ? { ...s.media, ...(d ? { design: d } : {}) } as OutputFrame['media'] : null
     }
   })

@@ -7,22 +7,26 @@ import { NumberBox } from './NumberBox'
 const decimalsOf = (step: number): number => { const t = String(step); return t.includes('.') ? t.length - t.indexOf('.') - 1 : 0 }
 
 /** A large window over the app for the Countdown, Stage and Audience (slide) editors. Esc or the X closes it; everything edited is saved as it is changed. */
-export function EditorShell({ title, icon, onClose, children, footer, subtitle, headerExtra, responsive = false }: {
+export function EditorShell({ title, icon, onClose, children, footer, subtitle, headerExtra, responsive = false, wide = false, onEscape }: {
   title: string; icon: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode
   /** Round 58: a line under the title (e.g. the screen's own name and where it shows), and controls at the right of the header. */
   subtitle?: ReactNode; headerExtra?: ReactNode
   /** Round 58: on a narrow window the side panels go above and below the canvas instead of beside it. */
   responsive?: boolean
+  /** Round 179: the slide designer uses the whole window. */
+  wide?: boolean
+  /** Round 179: Escape first ends what is going on inside (cropping, a preview, a selection). True: the window stays open. */
+  onEscape?: () => boolean
 }) {
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.type === 'color')) onClose() }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement && e.target.type === 'color') && !(onEscape?.())) onClose() }
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
-  }, [onClose])
+  }, [onClose, onEscape])
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/65 p-4">
-      <div className="flex min-h-0 w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-line bg-base shadow-pop">
-        <header className="flex items-center gap-3 border-b border-line bg-panel px-5 py-3">
+    <div role="dialog" aria-modal="true" aria-label={title} className={`fixed inset-0 z-50 flex items-stretch justify-center bg-black/65 ${wide ? 'p-1.5' : 'p-4'}`}>
+      <div className={`flex min-h-0 w-full flex-col overflow-hidden rounded-2xl border border-line bg-base shadow-pop ${wide ? '' : 'max-w-[1500px]'}`}>
+        <header className={`flex items-center gap-3 border-b border-line bg-panel ${wide ? 'px-4 py-1.5' : 'px-5 py-3'}`}>
           <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-raised text-preview">{icon}</span>
           <div className="min-w-0">
             <h2 className="truncate text-[15px] font-semibold text-ink">{title}</h2>

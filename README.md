@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 179: The new slide designer
+
+- What was there, what was missing, the bugs found, the limits and the structure: [docs/slide-editor-round179.md](docs/slide-editor-round179.md).
+- One drawing of objects for every screen (`src/shared/elementDraw.ts`), one timeline of effects (`makeTimeline` in `src/shared/animation.ts`): the audience, stage, previews, stream page and designer use the same code.
+- Editing is plain functions on a list of objects (`src/shared/slideEdit.ts`), tested without a screen; the designs are data (`src/shared/designLibrary.ts`).
+- The designer is in `src/renderer/src/operator/design/`, started by `SlideDesigner.tsx`.
+- Stream page: clicks move the objects of the slide that is up, a slide's own transition is used, and `bg=transparent` is clear.
+- Icons: Lucide (ISC). Designs, shapes and backgrounds are LeurCast's own.
+
 ## Round 178: Lip sync, and a check of the whole app
 
 - One timeline for everything that is sent (`src/shared/liveSync.ts`): LeurCast's own sound begins on it when the microphone's did, the picture's place no longer follows the waiting sound, and the microphone waits as long as that sound does.

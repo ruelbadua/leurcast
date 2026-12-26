@@ -69,7 +69,7 @@ export function ShowSetupBody() {
         <>
           <ScreenPanel kind="audience" />
           <EditorCard title="Audience layout editor" blurb="Arrange the audience screen: where the lyrics go, where the song credit goes, and where the logo and props sit. Drag on a preview, like the stage editor." action="Edit the audience layout" onOpen={() => setDialog('editAudience')} />
-          <EditorCard title="Slide designer" blurb="Build slides from text, shapes, pictures and the live camera. Fill and style each object, make backgrounds here, and apply a theme to every slide in one click." action="Open the slide designer" onOpen={() => setDialog('designSlide')} />
+          <EditorCard title="Slide designer" blurb="Design slides from ready designs, shapes, icons, pictures and the live camera, animate every object on a timeline, and send them live or into a service at once." action="Open the slide designer" onOpen={() => setDialog('designSlide')} />
           <EditorCard title="Timers, messages and props" blurb="Messages over the slides, props such as a logo or lower third, and timers." action="Open timers and messages" onOpen={() => { useShowView.getState().setView('overlays'); useShowView.getState().setTab('messages') }} />
           <h3 className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Second Screen</h3>
           <ScreenPanel kind="output2" variant="compact" />

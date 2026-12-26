@@ -1,3 +1,4 @@
+import { firstColor } from './BgColorInput'
 import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
 import { SermonNotesDialog } from './SermonNotes'
 import { useServiceMode } from './serviceMode'
@@ -466,7 +467,7 @@ export function PlaylistItemProperties() {
           <input value={c.title} maxLength={120} aria-label="Slide title" className={field} onChange={(e) => patchItem(item.id, { slide: { ...c, title: e.target.value } })} />
           <textarea value={c.text} rows={5} maxLength={5000} aria-label="Slide text" className={`${field} resize-none`} onChange={(e) => patchItem(item.id, { slide: { ...c, text: e.target.value } })} />
           <label className="flex items-center justify-between text-xs text-muted">Background color
-            <input type="color" value={c.background} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => patchItem(item.id, { slide: { ...c, background: e.target.value } })} />
+            <input type="color" value={firstColor(c.background)} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => patchItem(item.id, { slide: { ...c, background: e.target.value } })} />
           </label>
           <BackgroundPicker value={c.media} onChange={(m) => patchItem(item.id, { slide: { ...c, media: m } })} />
         </div>

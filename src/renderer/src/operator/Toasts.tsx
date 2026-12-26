@@ -55,7 +55,8 @@ function useFeeds(): void {
         // Problems clear themselves too, after a few seconds longer than a done message.
         setTimeout(() => { if (useOperator.getState().notice === shown) useOperator.getState().setNotice(null) }, LIFE.warn)
       }
-      if (s.saveStatus === 'saved' && prev.saveStatus === 'saving') {
+      // Round 179: the slide designer says it in its own title bar (a message there would cover the properties).
+      if (s.saveStatus === 'saved' && prev.saveStatus === 'saving' && s.dialog !== 'designSlide') {
         const now = Date.now()
         toast('All changes saved', 'ok', { key: 'saved', ms: now - lastSaved < 4000 ? 2000 : LIFE.ok })
         lastSaved = now

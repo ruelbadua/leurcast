@@ -1,3 +1,4 @@
+import { firstColor } from './BgColorInput'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useServiceMode } from './serviceMode'
 import { createPortal } from 'react-dom'
@@ -62,7 +63,7 @@ function ScratchProperties() {
           className="resize-none rounded-sm border border-line bg-base p-2 text-sm text-ink" />
       </label>
       <label className="flex items-center justify-between text-xs text-muted">Background color
-        <input type="color" value={s.background} onChange={(e) => updateSlide(s.id, { background: e.target.value })}
+        <input type="color" value={firstColor(s.background)} onChange={(e) => updateSlide(s.id, { background: e.target.value })}
           className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" />
       </label>
       <div className="flex gap-2">

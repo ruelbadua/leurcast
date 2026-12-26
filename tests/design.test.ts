@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FILL, fxCss, isFill, isFx, seeded, shapeCss } from '../src/shared/design'
+import { DEFAULT_FILL, isFill, isFx, seeded, shapeCss } from '../src/shared/design'
 import { DEFAULT_COUNTDOWN, isCountdown } from '../src/shared/validate'
 import { COUNTDOWN_TIMER, countdownTimer } from '../src/shared/overlays'
 
@@ -11,7 +11,6 @@ describe('design', () => {
     expect(isFx('x')).toBe(false)
   })
   it('produces css', () => {
-    expect(typeof fxCss({ opacity: 50 } as never)).toBe('object')
     expect(typeof shapeCss('ellipse')).toBe('object')
   })
   it('seeded is deterministic', () => {

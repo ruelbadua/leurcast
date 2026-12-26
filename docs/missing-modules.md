@@ -903,4 +903,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 334. ~~Nothing in LeurCast checks lip sync in a file.~~ Done in Round 178. It needs WebGL 2 (a working graphics driver) and 40 seconds of a clearly visible speaker; a very small face gives "not clear".
 335. The time inside a camera or capture card before its picture reaches the computer cannot be measured. LeurCast allows one picture for it. A device that holds more (some HDMI capture cards) needs the slider. **Open.**
 336. The operator window may read local files (`file:`), as Electron allows by default. Nothing uses it and no way in was found. Serving the window from its own address would close it; that is a larger change. **Open.**
-337. 27 old round patches (`leurcast-round*.patch`) are in the repository. They are not part of the installer. **Open:** can be removed.
+337. ~~27 old round patches (`leurcast-round*.patch`) are in the repository.~~ Removed in Round 179; new ones are ignored by git.
+
+## Round 179
+338. ~~The slide designer had few tools and showed no animations.~~ New in Round 179: [slide-editor-round179.md](slide-editor-round179.md).
+339. ~~The stream page (OBS, vMix, streaming, recordings) ignored clicks, most object effects and a slide's own transition.~~ Done in Round 179.
+340. ~~The transparent browser source was black where the slide was empty.~~ Done in Round 179.
+341. Background removal takes away a plain, even background only. Cutting a person out of a photo needs a model of its own (size, licence and speed to be weighed). **Open.**
+342. Objects follow no drawn path in the timeline; paths from PowerPoint still play. **Open.**
+343. My designs are kept on this computer as template presentations. A file to share one design between churches is not there; the presentation export works. **Open.**

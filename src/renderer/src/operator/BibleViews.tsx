@@ -1,3 +1,4 @@
+import { firstColor } from './BgColorInput'
 import { FIRST_BIBLE } from '@shared/bibleCatalog'
 import { BibleCatalogDialog } from './BibleCatalog'
 import { useEffect, useMemo, useState } from 'react'
@@ -256,7 +257,7 @@ export function BibleLookOptions() {
         </select>
       </label>
       <label className="flex items-center justify-between">Background color
-        <input type="color" value={opts.background} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => setOptions({ background: e.target.value })} />
+        <input type="color" value={firstColor(opts.background)} className="h-8 w-14 cursor-pointer rounded-sm border border-line bg-base" onChange={(e) => setOptions({ background: e.target.value })} />
       </label>
       <BackgroundPicker value={opts.media} onChange={(media) => setOptions({ media })} />
       <FormatControls value={opts.format} onChange={(p) => setOptions({ format: { ...opts.format, ...p } })} />

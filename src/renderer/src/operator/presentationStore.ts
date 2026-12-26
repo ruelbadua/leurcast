@@ -4,7 +4,8 @@ import type { ShapeKind } from '@shared/design'
 import { create } from 'zustand'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { History } from '@shared/history'
-import { applyBackgroundToAll, fitBox, liveSlideOf, moveElementOrder, newElement, newPresSlide, type SlideKind } from '@shared/slideElements'
+import { applyBackgroundToAll, liveSlideOf, moveElementOrder, newElement, newPresSlide, placeBox, type SlideKind } from '@shared/slideElements'
+import { copyElements } from '@shared/slideEdit'
 import type { PresCategory, PresentationFull, PresentationInput, PresentationSummary, PresSlide, SlideElement, ThemeData } from '@shared/types'
 import { registerOpenPresentation, useOperator } from './store'
 
@@ -29,7 +30,10 @@ interface PresStore {
   category: PresCategory | null
   setCategory: (c: PresCategory | null) => void
   pres: PresentationFull | null
+  /** The object the panels are about: the last one picked. */
   selectedElementId: string | null
+  /** Round 179: every picked object, back to front. */
+  selectedIds: string[]
   canUndo: boolean
   canRedo: boolean
   message: string | null
@@ -81,6 +85,12 @@ interface PresStore {
   addPicture: (slideId: string, assetId: number) => void
   moveElement: (slideId: string, elId: string, dir: 1 | -1) => void
   selectElement: (id: string | null) => void
+  selectElements: (ids: string[]) => void
+  /** Round 179: any change to a slide's objects as one step to undo (steps with the same key within a moment join). `pick`: what is picked afterwards. */
+  editElements: (slideId: string, fn: (els: SlideElement[]) => SlideElement[], key?: string | null, pick?: string[]) => void
+  /** Any change to one slide (its colours, layout, contents) as one step. */
+  editSlide: (slideId: string, fn: (s: PresSlide, p: PresentationFull) => PresSlide, key?: string | null) => void
+  editSlides: (fn: (s: PresSlide, p: PresentationFull) => PresSlide, key?: string | null) => void
   applyBackgroundToAll: (slideId: string) => void
   duplicate: (o?: { title?: string; asTemplate?: boolean }) => Promise<void>
   remove: () => Promise<void>
@@ -102,6 +112,9 @@ export const usePresentations = create<PresStore>((set, get) => {
     useOperator.getState().setExtraSlides(p ? p.slides.map((s) => ({ ...liveSlideOf(p, s), group: p.title })) : [])
     if (select) useOperator.setState({ selectedId: select })
   }
+
+  /** Without objects that are gone, and with the last one as the main one. */
+  const picked = (ids: string[]): Pick<PresStore, 'selectedElementId' | 'selectedIds'> => ({ selectedIds: ids, selectedElementId: ids[ids.length - 1] ?? null })
 
   const flush = async (): Promise<void> => {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
@@ -144,15 +157,21 @@ export const usePresentations = create<PresStore>((set, get) => {
 
   const restoreSnapshot = (snap: PresentationFull | null) => {
     if (!snap) return
-    set({ pres: snap, canUndo: history.canUndo, canRedo: history.canRedo })
+    const alive = new Set(snap.slides.flatMap((s) => s.elements.map((e) => e.id)))
+    set({ pres: snap, canUndo: history.canUndo, canRedo: history.canRedo, ...picked(get().selectedIds.filter((id) => alive.has(id))) })
     schedule()
     sync()
+    const sel = useOperator.getState().selectedId
+    if (sel && get().pres && !snap.slides.some((s) => s.id === sel)) useOperator.setState({ selectedId: snap.slides[0]?.id ?? null })
   }
 
-  const mapSlide = (p: PresentationFull, id: string, fn: (s: PresSlide) => PresSlide): PresentationFull => ({ ...p, slides: p.slides.map((s) => (s.id === id ? fn(s) : s)) })
+  const mapSlide = (p: PresentationFull, id: string, fn: (s: PresSlide) => PresSlide): PresentationFull => {
+    const slides = p.slides.map((s) => (s.id === id ? fn(s) : s))
+    return slides.every((s, i) => s === p.slides[i]) ? p : { ...p, slides } // nothing changed: no step to undo
+  }
 
   return {
-    list: [], templates: [], query: '', trash: false, category: null, setCategory: (category) => set({ category }), pres: null, selectedElementId: null, canUndo: false, canRedo: false, message: null,
+    list: [], templates: [], query: '', trash: false, category: null, setCategory: (category) => set({ category }), pres: null, selectedElementId: null, selectedIds: [], canUndo: false, canRedo: false, message: null,
 
     load: async () => {
       const mine = ++loadSeq
@@ -178,7 +197,7 @@ export const usePresentations = create<PresStore>((set, get) => {
         const p = await window.api.presentations.get(id)
         if (!p) { say('That presentation no longer exists.'); void get().load(); return }
         history.clear()
-        set({ pres: p, selectedElementId: null, canUndo: false, canRedo: false, message: p.builtin ? 'Built-in template (read only). Choose Duplicate to make your own copy.' : null })
+        set({ pres: p, ...picked([]), canUndo: false, canRedo: false, message: p.builtin ? 'Built-in template (read only). Choose Duplicate to make your own copy.' : null })
         useOperator.setState({ mode: 'presentations' })
         sync(p.slides[0]?.id)
       } catch (e) { fail(e) }
@@ -223,7 +242,7 @@ export const usePresentations = create<PresStore>((set, get) => {
         slides.splice(i < 0 ? slides.length : i + 1, 0, slide)
         return { ...p, slides }
       }, null, slide.id)
-      set({ selectedElementId: null })
+      set(picked([]))
     },
     addSlides: (slides) => {
       if (!slides.length) return
@@ -245,7 +264,7 @@ export const usePresentations = create<PresStore>((set, get) => {
         const copy: PresSlide = { ...p.slides[i], id: copyId, name: `${p.slides[i].name} (copy)`, elements: p.slides[i].elements.map((e) => ({ ...e, id: uid() })) }
         return { ...p, slides: [...p.slides.slice(0, i + 1), copy, ...p.slides.slice(i + 1)] }
       }, null)
-      if (copyId) { useOperator.setState({ selectedId: copyId }); set({ selectedElementId: null }) }
+      if (copyId) { useOperator.setState({ selectedId: copyId }); set(picked([])) }
     },
     deleteSlide: (id) => {
       const p = get().pres
@@ -253,7 +272,7 @@ export const usePresentations = create<PresStore>((set, get) => {
       mutate((q) => ({ ...q, slides: q.slides.filter((s) => s.id !== id) }), null)
       const q = get().pres
       if (q && i >= 0) useOperator.setState({ selectedId: q.slides[Math.min(i, q.slides.length - 1)]?.id ?? null })
-      set({ selectedElementId: null })
+      set(picked([]))
     },
     moveSlide: (id, dir) => mutate((p) => {
       const i = p.slides.findIndex((s) => s.id === id)
@@ -325,31 +344,41 @@ export const usePresentations = create<PresStore>((set, get) => {
     addElement: (slideId, kind, shape) => {
       const el = newElement(kind, uid, shape)
       mutate((p) => mapSlide(p, slideId, (s) => ({ ...s, elements: [...s.elements, el] })), null)
-      set({ selectedElementId: el.id })
+      set(picked([el.id]))
     },
     duplicateElement: (slideId, elId) => {
       const src = get().pres?.slides.find((x) => x.id === slideId)?.elements.find((e) => e.id === elId)
       if (!src) return
-      const copy = { ...src, id: uid(), x: Math.min(src.x + 3, 100 - src.w), y: Math.min(src.y + 3, 100 - src.h) }
+      const [copy] = copyElements([{ ...src, groupId: undefined }], uid)
       mutate((p) => mapSlide(p, slideId, (s) => ({ ...s, elements: [...s.elements, copy] })), null)
-      set({ selectedElementId: copy.id })
+      set(picked([copy.id]))
     },
     addPicture: (slideId, assetId) => {
       const el = { ...newElement('image', uid), assetId }
       mutate((p) => mapSlide(p, slideId, (s) => ({ ...s, elements: [...s.elements, el] })), null)
-      set({ selectedElementId: el.id })
+      set(picked([el.id]))
     },
     setSlideElements: (slideId, elements) => mutate((p) => mapSlide(p, slideId, (s) => ({ ...s, elements })), `slide:${slideId}:animations`),
     relinkWeb: (slideId, url) => mutate((p) => relinkWebSlide(p, slideId, url)),
     patchElement: (slideId, elId, patch) => mutate((p) => mapSlide(p, slideId, (s) => ({
-      ...s, elements: s.elements.map((e) => (e.id === elId ? { ...e, ...patch, ...('x' in patch || 'y' in patch || 'w' in patch || 'h' in patch ? fitBox({ x: patch.x ?? e.x, y: patch.y ?? e.y, w: patch.w ?? e.w, h: patch.h ?? e.h }) : {}) } : e))
+      ...s, elements: s.elements.map((e) => (e.id === elId ? { ...e, ...patch, ...('x' in patch || 'y' in patch || 'w' in patch || 'h' in patch ? placeBox({ x: patch.x ?? e.x, y: patch.y ?? e.y, w: patch.w ?? e.w, h: patch.h ?? e.h }) : {}) } : e))
     })), `el:${elId}:${Object.keys(patch).join(',')}`),
     deleteElement: (slideId, elId) => {
       mutate((p) => mapSlide(p, slideId, (s) => ({ ...s, elements: s.elements.filter((e) => e.id !== elId) })), null)
-      set({ selectedElementId: null })
+      set(picked([]))
     },
     moveElement: (slideId, elId, dir) => mutate((p) => mapSlide(p, slideId, (s) => ({ ...s, elements: moveElementOrder(s.elements, elId, dir) })), null),
-    selectElement: (selectedElementId) => set({ selectedElementId }),
+    selectElement: (id) => set(picked(id ? [id] : [])),
+    selectElements: (ids) => set(picked(ids)),
+    editElements: (slideId, fn, key = null, pick) => {
+      mutate((p) => mapSlide(p, slideId, (s) => { const elements = fn(s.elements); return elements === s.elements ? s : { ...s, elements } }), key)
+      if (pick) { set(picked(pick)); return }
+      // What was deleted is no longer picked; a locked object that stayed keeps its handles and toolbar.
+      const alive = new Set(get().pres?.slides.find((s) => s.id === slideId)?.elements.map((e) => e.id)), ids = get().selectedIds
+      if (ids.some((id) => !alive.has(id))) set(picked(ids.filter((id) => alive.has(id))))
+    },
+    editSlide: (slideId, fn, key = null) => mutate((p) => mapSlide(p, slideId, (s) => fn(s, p)), key),
+    editSlides: (fn, key = null) => mutate((p) => ({ ...p, slides: p.slides.map((s) => fn(s, p)) }), key),
     applyBackgroundToAll: (slideId) => mutate((p) => ({ ...p, slides: applyBackgroundToAll(p.slides, slideId) }), null),
 
     duplicate: async (o) => {
@@ -370,7 +399,7 @@ export const usePresentations = create<PresStore>((set, get) => {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
       try {
         await window.api.presentations.remove(p.id)
-        set({ pres: null, selectedElementId: null })
+        set({ pres: null, ...picked([]) })
         sync()
         await get().load()
       } catch (e) { fail(e) }
@@ -390,7 +419,7 @@ export const usePresentations = create<PresStore>((set, get) => {
       if (!p) return
       try {
         await window.api.presentations.purge(p.id)
-        set({ pres: null, selectedElementId: null })
+        set({ pres: null, ...picked([]) })
         sync()
         await get().load()
       } catch (e) { fail(e) }

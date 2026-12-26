@@ -161,7 +161,7 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
 }
 
 /** A small sample of each effect on its button. */
-function effectSample(fx: (typeof TEXT_EFFECTS)[number]): CSSProperties {
+export function effectSample(fx: (typeof TEXT_EFFECTS)[number]): CSSProperties {
   switch (fx) {
     case 'lift': return { textShadow: '0 2px 5px rgba(0,0,0,.6)' }
     case 'hollow': return { WebkitTextFillColor: 'transparent', WebkitTextStroke: '1px currentColor' }

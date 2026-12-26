@@ -4,6 +4,7 @@ import { activeMessages, allTimers, clockText, COUNTDOWN_PROP, timerText } from 
 import { CountdownView } from './CountdownView'
 import type { MessageDef, OverlayState, PlaylistSlide, PropDef, Settings, TimerDef } from '@shared/types'
 import { liveSlideOf } from '@shared/slideElements'
+import { withoutClicks } from '@shared/animation'
 import { mediaUrl, SlideFrame } from './OutputView'
 
 /** Current time in milliseconds, refreshed a few times a second so timers and clocks tick. */
@@ -139,7 +140,7 @@ function SlideshowProp({ p, w, h, now }: { p: PropDef; w: number; h: number; now
   return (
     <div key={`${s.id}-${i}`} style={{ position: 'absolute', inset: 0, animation: 'fadein .8s ease both' }}>
       <div style={{ transform: `scale(${w / fw})`, transformOrigin: 'top left', width: fw, height: fh }}>
-        <SlideFrame text={s.text} background={s.background} format={s.format} media={s.media} elements={s.elements} w={fw} h={fh} still={false} motion />
+        <SlideFrame text={s.text} background={s.background} format={s.format} media={s.media} elements={s.elements ? withoutClicks(s.elements) : s.elements} w={fw} h={fh} still={false} motion animate />
       </div>
     </div>
   )

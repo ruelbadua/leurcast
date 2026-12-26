@@ -7,12 +7,15 @@ const Operator = lazy(() => import('./operator/Operator').then((m) => ({ default
 const Audience = lazy(() => import('./audience/Audience').then((m) => ({ default: m.Audience })))
 const StageWindow = lazy(() => import('./stage/StageWindow').then((m) => ({ default: m.StageWindow })))
 import { MotionDesignsSync } from './components/MotionDesignView'
+import { setReplacedFiles } from './components/mediaScheme'
 import { AddedFonts } from './components/AddedFonts'
 import { ErrorBoundary, watchWindowErrors } from './components/ErrorBoundary'
 
 const route = window.location.hash.replace(/^#\/?/, '')
 const where = route === 'audience' || route === 'output2' || route === 'stage' ? route : 'operator'
 watchWindowErrors(where)
+window.api.media.onReplaced(setReplacedFiles)
+void window.api.media.replacedFiles().then(setReplacedFiles).catch(() => undefined)
 
 // Round 52: a fault in one screen no longer blanks the window. Output windows stay dark and retry; the operator can try again.
 const screen = route === 'audience' ? <Audience /> : route === 'output2' ? <Audience second /> : route === 'stage' ? <StageWindow /> : <Operator />

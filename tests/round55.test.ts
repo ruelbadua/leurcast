@@ -86,8 +86,8 @@ describe('background music in the stream page', () => {
   it('follows the audio playlist and an audio file from the media bar, never a video', () => {
     const list = browserMusicOf(audio({}), media({ asset: { id: 9, kind: 'audio', name: 'Bell' } as never, playing: true, status: 'playing', loop: true }), 1000)
     expect(list).toEqual([
-      { key: 'playlist', assetId: 7, token: 3, playing: true, positionMs: 1200, at: 1000, volume: 0.8, fadeMs: 0, loop: false },
-      { key: 'media', assetId: 9, token: 0, playing: true, positionMs: 0, at: 1000, volume: 1, fadeMs: 0, loop: true }
+      { key: 'playlist', assetId: 7, token: 3, playing: true, positionMs: 1200, at: 1000, volume: 0.8, fadeMs: 0, loop: false, seek: 0, duck: 1, duckMs: 0 },
+      { key: 'media', assetId: 9, token: 0, playing: true, positionMs: 0, at: 1000, volume: 1, fadeMs: 0, loop: true, seek: 0, duck: 1, duckMs: 0 }
     ])
     expect(browserMusicOf(audio({ status: 'stopped' }), media({ asset: { id: 2, kind: 'video', name: 'Clip' } as never }))).toEqual([])
     expect(browserMusicOf(audio({ status: 'fading', fadeOutMs: 3000 }), null)[0]).toMatchObject({ playing: true, fadeMs: 3000 })

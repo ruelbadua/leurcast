@@ -42,7 +42,7 @@ async function htmlToPdf(html: string): Promise<Buffer> {
   }
 }
 
-export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows: WindowManager, engine: LiveEngine, recovery: RecoveryOffer | null): void {
+export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows: WindowManager, engine: LiveEngine, recovery: RecoveryOffer | null, saved: () => string[] = () => []): void {
   const operatorOnly = (e: Electron.IpcMainInvokeEvent): void => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted') }
   const win = (): BrowserWindow => {
     const w = windows.getOperator()
@@ -190,7 +190,7 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
       `Recording: ${JSON.stringify({ ...rec, folder: undefined })}`,
       `Camera: ${c.width}x${c.height} at ${c.fps}, ${c.sources?.length ?? 0} named; stream: ${cam(c.stream)}; audience screen: ${cam(c.screen)}`
     ]
-    await fs.writeFile(r.filePath, reportText({ diagnostics: await diagnostics(), settings: lines, log: recentLog(logText, now.getTime()), home: app.getPath('home') }), 'utf8')
+    await fs.writeFile(r.filePath, reportText({ diagnostics: await diagnostics(), settings: lines, log: recentLog(logText, now.getTime()), home: app.getPath('home'), secrets: [...saved(), settings.get('outputKey'), settings.get('controlKey') ?? '', settings.get('network').pin].filter((x) => typeof x === 'string') }), 'utf8')
     shell.showItemInFolder(r.filePath)
     return r.filePath
   })

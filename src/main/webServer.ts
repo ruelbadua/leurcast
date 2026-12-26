@@ -1094,10 +1094,12 @@ export class WebServer {
       let size: number, etag: string
       try { const st = statSync(file.path); size = st.size; etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"` } catch { return this.fail(res, 404, 'Not found.') }
       // Round 175: the stream page and browser sources ask each time whether the file is still the same (a file can be replaced under its
-      // number during a stream), and get its content only when it is not. Phones keep a picture for an hour, as before.
-      if (keyed && req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'private, no-cache' }); return void res.end() }
-      const range = parseRange(keyed && req.headers['if-range'] !== undefined && req.headers['if-range'] !== etag ? undefined : req.headers.range, size)
-      const common = { 'Content-Type': file.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': keyed ? 'private, no-cache' : 'private, max-age=3600', ...(keyed ? { ETag: etag } : {}), 'X-Content-Type-Options': 'nosniff' }
+      // number during a stream), and get its content only when it is not. Phones ask again after 5 minutes
+      // (Round 176; an hour before, so a replaced picture stayed the old one).
+      const cache = keyed ? 'private, no-cache' : 'private, max-age=300'
+      if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': cache }); return void res.end() }
+      const range = parseRange(req.headers['if-range'] !== undefined && req.headers['if-range'] !== etag ? undefined : req.headers.range, size)
+      const common = { 'Content-Type': file.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': cache, ETag: etag, 'X-Content-Type-Options': 'nosniff' }
       if (range === null) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return void res.end() }
       if (range === 'none') {
         res.writeHead(200, { ...common, 'Content-Length': size })

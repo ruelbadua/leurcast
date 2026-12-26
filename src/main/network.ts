@@ -14,7 +14,8 @@ import { motionAssetId, svgMotion } from '@shared/motionDesigns'
 import { designSvg } from '@shared/streamDesign'
 import { activeMessages, allTimers, hiddenFromAudience } from '@shared/overlays'
 import { browserMediaOf, browserSlideshow, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
-import { browserMusicOf, gainOf, mixOf, musicSignature } from '@shared/streamMix'
+import { browserMusicOf, gainOf, mixOf, musicSignature, videoHeardOnStream } from '@shared/streamMix'
+import { DEFAULT_DUCKING, musicVolume } from '@shared/ducking'
 import type { AudioBinState as AudioBinStateR55 } from '@shared/audioBin'
 import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
 import { buildRemoteState, isPhoneAnnouncement, phoneQuickSeconds, quickOnScreen, remoteVideo, videoCommands, videoNote, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteNavInfo, type RemoteOutline, type RemoteState } from '@shared/remote'
@@ -335,7 +336,7 @@ export class NetworkManager {
       ...(cd ? { countdown: cd, countdownOnAudience: onAudience } : {}),
       streamLayout: browserStreamLayout(s.get('streamLayout'), s.get('churchName') ?? '', s.get('motionDesigns')),
       streamTransition: browserStreamTransition(s.get('streamTransition')),
-      streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get()) } })()
+      streamSound: (() => { const m = mixOf(s.get('stream')); return { video: gainOf(m.video), music: gainOf(m.music), camera: gainOf(m.camera), tracks: m.music.muted ? [] : browserMusicOf(this.d.audio.get(), this.d.media.get(), Date.now(), this.musicRoom(own)) } })()
     })
   }
 
@@ -406,23 +407,29 @@ export class NetworkManager {
 
   private replaced: Record<number, number> = {}
   /** Round 175: another file is behind this number now; the stream page and browser sources use it the next time they show it. */
-  mediaReplaced(id: number): void { this.replaced[id] = (this.replaced[id] ?? 0) + 1; this.pushOutput() }
+  mediaReplaced(replaced: Record<number, number>): void { this.replaced = { ...replaced }; this.pushOutput() }
 
   pushOutput(): void { this.server.pushOutput(); this.server.pushStage() }
 
   private lastMedia = ''
   /** Called on every media report (several a second). Browser sources are only told when the video itself changes. */
   onMedia(state: MediaState): void {
-    const sig = mediaSignature(browserMediaOf(state)) + '#' + musicSignature(browserMusicOf(this.d.audio.get(), state))
+    const sig = mediaSignature(browserMediaOf(state)) + '#' + musicSignature(browserMusicOf(this.d.audio.get(), state, Date.now(), this.musicRoom(this.d.streamOwn?.() ?? null, state)))
     if (sig === this.lastMedia) return
     this.lastMedia = sig
     this.pushOutput()
   }
 
+  /** Round 176: how far the music goes down on the stream, by the same settings as in the room. */
+  private musicRoom(own: Parameters<typeof videoHeardOnStream>[1], state: MediaState = this.d.media.get()): { duck: number; duckMs: number } {
+    const k = this.d.settings.get('ducking') ?? DEFAULT_DUCKING
+    return { duck: musicVolume(1, false, k, videoHeardOnStream(mixOf(this.d.settings.get('stream')).video.muted, own, state)), duckMs: k.fadeMs }
+  }
+
   private lastMusic = ''
   /** Round 55: the stream page plays background music into the stream; it is told when a track starts, stops, fades or changes volume. */
   onAudio(state: AudioBinStateR55): void {
-    const sig = musicSignature(browserMusicOf(state, this.d.media.get()))
+    const sig = musicSignature(browserMusicOf(state, this.d.media.get(), Date.now(), this.musicRoom(this.d.streamOwn?.() ?? null)))
     if (sig === this.lastMusic) return
     this.lastMusic = sig
     this.pushOutput()

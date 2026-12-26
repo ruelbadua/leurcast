@@ -102,6 +102,8 @@ export class SecretMap {
   }
   get persistent(): boolean { return this.store.persistent }
   get(id: string): string { return this.all()[id] ?? '' }
+  /** Round 176: every saved value, only to take them out of a report. */
+  values(): string[] { return Object.values(this.all()) }
   /** Which names have a secret saved (never the secrets themselves). */
   saved(): Record<string, boolean> { return Object.fromEntries(Object.keys(this.all()).map((k) => [k, true])) }
   set(id: string, value: string | null): void {

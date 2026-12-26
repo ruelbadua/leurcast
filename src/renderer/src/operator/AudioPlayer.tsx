@@ -1,3 +1,4 @@
+import { mediaUrl } from '../components/OutputView'
 import { useEffect, useRef } from 'react'
 import { currentTrack } from '@shared/audioBin'
 import { useControl } from './controlStore'
@@ -28,7 +29,7 @@ export function AudioPlayer() {
     const a = el.current
     if (!a) return
     if (!track || audio.status === 'stopped') { a.pause(); a.removeAttribute('src'); a.load(); return }
-    a.src = `media://asset/${track.id}`
+    a.src = mediaUrl('asset', track.id)
     a.currentTime = 0
     if (audio.status === 'playing' || audio.status === 'fading') a.play().catch((e: Error) => report({ type: 'failed', message: e.message }))
     // eslint-disable-next-line react-hooks/exhaustive-deps

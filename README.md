@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 176: Fixes for replaced videos and for music on the stream
+
+- A video player keeps a file by its address, so a replaced, relocated or smoothed video stayed the old one on the audience screen. Every way a file is replaced now goes through `putFile` in `src/main/ipc.ts`, which gives it another address in all windows (`setReplacedFiles` in `components/mediaScheme.ts`) and on the stream page. A player on a live screen keeps its file until it is shown again (`useSteadySrc`).
+- Music on the stream follows the room: lower while a video is heard on the stream (`videoHeardOnStream` in `src/shared/streamMix.ts`, the room's `ducking` setting), jumps at once, and no gap with Repeat one. Camera sound does not lower the music on the stream.
+- `/media/<id>` on phones: checked again after 5 minutes with an ETag.
+- The report file: saved keys, passwords and the PIN are taken out by value (`redactReport`), and more forms of addresses are covered.
+
 ## Round 175: One report file, and the stream on the technician desk
 
 - Memory and processor use in the log while a stream, the feed or a recording runs (`src/main/usageLog.ts`): after a minute, then every 5 minutes, per window, with the process that draws the stream (it answers over the capture link) and ffmpeg (memory only).

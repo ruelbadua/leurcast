@@ -74,22 +74,32 @@ export interface BrowserMusic {
   volume: number // 0..1: the room player's own volume and mute (the stream's music level is applied on top)
   fadeMs: number // > 0 while it fades out
   loop: boolean
+  seek: number // Round 176: changes when the operator jumps to another place in the track
+  duck: number // Round 176: 0..1, below 1 while the music makes room for a video heard on the stream
+  duckMs: number // how long the change to and from that takes
+}
+
+/** Round 176: whether a video with sound is heard on the stream now: its own video, or the audience screen's when it follows that. */
+export function videoHeardOnStream(videoMuted: boolean, own: { media?: { playing: boolean } | null } | null | undefined, room: MediaState | null | undefined): boolean {
+  if (videoMuted) return false
+  if (own) return own.media?.playing === true
+  return !!room?.asset && room.asset.kind === 'video' && room.status === 'playing' && !room.muted && room.volume > 0
 }
 
 /** What the stream page should play, from the audio playlist player and the media bar (an audio file shown there). */
-export function browserMusicOf(audio: AudioBinState | null | undefined, media: MediaState | null | undefined, now = Date.now()): BrowserMusic[] {
+export function browserMusicOf(audio: AudioBinState | null | undefined, media: MediaState | null | undefined, now = Date.now(), room: { duck: number; duckMs: number } = { duck: 1, duckMs: 0 }): BrowserMusic[] {
   const out: BrowserMusic[] = []
   const t = audio && audio.index >= 0 ? audio.queue[audio.index] : null
   if (audio && t && audio.status !== 'stopped') {
     out.push({
       key: 'playlist', assetId: t.id, token: audio.trackToken, playing: audio.status === 'playing' || audio.status === 'fading',
-      positionMs: Math.round(audio.positionMs), at: now, volume: audio.muted ? 0 : audio.volume, fadeMs: audio.status === 'fading' ? audio.fadeOutMs : 0, loop: false
+      positionMs: Math.round(audio.positionMs), at: now, volume: audio.muted ? 0 : audio.volume, fadeMs: audio.status === 'fading' ? audio.fadeOutMs : 0, loop: audio.loop === 'one', seek: audio.seek?.token ?? 0, ...room
     })
   }
   if (media?.asset && media.asset.kind === 'audio' && media.status !== 'error') {
     out.push({
       key: 'media', assetId: media.asset.id, token: media.seek?.token ?? 0, playing: media.playing && media.status !== 'ended',
-      positionMs: Math.round(media.positionMs), at: now, volume: media.muted ? 0 : media.volume, fadeMs: 0, loop: media.loop
+      positionMs: Math.round(media.positionMs), at: now, volume: media.muted ? 0 : media.volume, fadeMs: 0, loop: media.loop, seek: 0, duck: 1, duckMs: 0
     })
   }
   return out
@@ -97,7 +107,7 @@ export function browserMusicOf(audio: AudioBinState | null | undefined, media: M
 
 /** What must change on the stream page (the position is left out: the page follows the track by itself once it plays). */
 export const musicSignature = (list: BrowserMusic[]): string =>
-  list.map((m) => `${m.key}:${m.assetId}:${m.token}:${m.playing}:${Math.round(m.volume * 100)}:${m.fadeMs}:${m.loop}`).join('|')
+  list.map((m) => `${m.key}:${m.assetId}:${m.token}:${m.playing}:${Math.round(m.volume * 100)}:${m.fadeMs}:${m.loop}:${m.seek}:${m.duck}`).join('|')
 
 // ---------- the encoder's sound
 

@@ -351,6 +351,9 @@ const api = {
     usage: (id: number): Promise<MediaUsage> => ipcRenderer.invoke('media:usage', id),
     checkMissing: (): Promise<number[]> => ipcRenderer.invoke('media:checkMissing'),
     replace: (id: number): Promise<MediaAsset | null> => ipcRenderer.invoke('media:replace', id),
+    /** Round 176: library files replaced since LeurCast started, with how many times (see components/mediaScheme.ts). */
+    replacedFiles: (): Promise<Record<number, number>> => ipcRenderer.invoke('media:replacedFiles'),
+    onReplaced: (cb: (all: Record<number, number>) => void) => on<Record<number, number>>('media:replaced', cb),
     missingDetails: (): Promise<MissingMedia[]> => ipcRenderer.invoke('media:missingDetails'),
     relinkFromSource: (id: number): Promise<MediaAsset> => ipcRenderer.invoke('media:relinkFromSource', id),
     pickFromComputer: (kinds: (MediaType | 'motion')[]): Promise<MediaImportResult | null> => ipcRenderer.invoke('media:pickFromComputer', kinds),

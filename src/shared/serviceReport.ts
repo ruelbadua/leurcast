@@ -67,14 +67,23 @@ export function ffmpegFromTasklist(text: string): { count: number; memMB: number
   return { count, memMB: Math.round(kb / 1024) }
 }
 
-/** Takes out what must not leave the computer: keys and passwords in addresses, stream addresses' paths, and the home folder's name. */
-export function redactReport(text: string, home = ''): string {
+const forRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Takes out what must not leave the computer: keys and passwords in addresses, stream addresses' paths, and the home folder's name.
+ * Round 176: also this computer's own saved keys, passwords and PIN by their value (`secrets`), wherever they stand.
+ */
+export function redactReport(text: string, home = '', secrets: string[] = []): string {
   let t = text
-    .replace(/\b(rtmps?:\/\/)(?:[^\s/@"']*@)?([^\s/"']+)\/[^\s"'|]*/gi, '$1$2/…')
-    .replace(/\b(srt:\/\/[^\s?"'|]+)\?[^\s"'|]*/gi, '$1?…')
-    .replace(/([?&](?:key|t|token|code|pin|passphrase|password|streamid|secret)=)[^&\s"'|]+/gi, '$1…')
+  for (const s of new Set(secrets.map((x) => x.trim()))) if (s.length >= 4) t = t.replace(new RegExp(`(?<![A-Za-z0-9])${forRegExp(s)}(?![A-Za-z0-9])`, 'g'), '…')
+  t = t
+    .replace(/\b(rtmps?\\*:\/\/)(?:[^\s/@"']*@)?([^\s/"']+)\/[^\s"'|]*/gi, '$1$2/…')
+    .replace(/\b(srt\\*:\/\/[^\s?"'|]+)\?[^\s"'|]*/gi, '$1?…')
+    .replace(/\b([a-z][a-z0-9+.-]*\\*:\/\/)[^\s/@"'|]+@/gi, '$1…@')
+    .replace(/([?&](?:key|t|token|code|pin|passphrase|password|streamid|secret|cid|access_token|api_key|auth|sig|signature)=)[^&\s"'|]+/gi, '$1…')
+    .replace(/("?\b(?:stream ?key|passphrase|password|access_?token|api_?key|secret)"?\s*[:=]\s*"?)[^\s"',;|}…]{4,}/gi, '$1…')
     .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/g, '$1…')
-  if (home.length > 3) for (const h of new Set([home, home.replace(/\\/g, '/'), home.replace(/\\/g, '\\\\')])) t = t.split(h).join('~')
+  if (home.length > 3) for (const h of new Set([home, home.replace(/\\/g, '/'), home.replace(/\\/g, '\\\\')])) t = t.replace(new RegExp(forRegExp(h), 'gi'), '~')
   return t
 }
 
@@ -97,8 +106,8 @@ export function recentLog(text: string, now: number, span = REPORT_LOG_MS, most 
   return `(older lines left out)\n${cut.slice(cut.indexOf('\n') + 1)}`
 }
 
-export function reportText(p: { diagnostics: string; settings: string[]; log: string; home?: string }): string {
-  return redactReport([p.diagnostics, '', 'Settings for the stream, the recording and the cameras:', ...p.settings.map((s) => `  ${s}`), '', '===== Log of the last 24 hours =====', p.log || '(empty)', ''].join('\n'), p.home)
+export function reportText(p: { diagnostics: string; settings: string[]; log: string; home?: string; secrets?: string[] }): string {
+  return redactReport([p.diagnostics, '', 'Settings for the stream, the recording and the cameras:', ...p.settings.map((s) => `  ${s}`), '', '===== Log of the last 24 hours =====', p.log || '(empty)', ''].join('\n'), p.home, p.secrets)
 }
 
 export const reportFileName = (d: Date): string => {

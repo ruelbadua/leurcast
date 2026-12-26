@@ -82,7 +82,7 @@ describe('Round 175: levels of video, music and camera sound', () => {
 
 const KEY = 'k'.repeat(32)
 describe('Round 175: a file replaced during a stream', () => {
-  it('is asked for again by the stream page, and sent only when it changed; phones keep theirs for an hour', async () => {
+  it('is asked for again by the stream page, and sent only when it changed', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'lc-r175-')), file = join(dir, 'a.png')
     writeFileSync(file, 'first file'); utimesSync(file, 1000, 1000)
     const server = new WebServer({

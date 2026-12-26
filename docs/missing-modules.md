@@ -885,3 +885,8 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 ## Round 175
 323. ~~Background music switched on in the stream mixer was not heard on the stream (the stream page was refused the sound file).~~ Done in Round 175.
 324. The log's memory lines have no processor figure for ffmpeg, only its memory. **Open**; the whole computer's processor use is in the same line.
+
+## Round 176
+325. ~~The audience screen went on playing the old video after its file was replaced, found again or made smoother.~~ Done in Round 176.
+326. ~~Background music on the stream did not get quieter under a video, and Repeat one had a short silence.~~ Done in Round 176. Camera sound does not lower the music on the stream (it does in the room). **Open** if needed.
+327. A video replaced while a countdown on the stream shows it: the countdown's own frame may keep the old one until the stream or feed is started again (from reading the code, not tried). **Open.**

@@ -1,3 +1,4 @@
+import { useSteadySrc } from '../components/mediaScheme'
 import { OutputSoundContext } from '../components/LiveInput'
 import { clickerAction } from '@shared/clicker'
 import { useAudioOutput } from '../lib/audioOutput'
@@ -35,6 +36,7 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
   const lastToken = useRef(0)
   const lastReport = useRef(0)
   const asset = state.asset
+  const src = useSteadySrc(asset ? mediaUrl(preview && follower ? 'preview' : 'asset', asset.id) : '')
   // Round 77: the share of frames dropped since the last measurement (about a second), so LeurCast can tell when this computer
   // struggles with the file and stop decoding extra copies of it elsewhere.
   const quality = useRef({ since: 0, at: 0, total: 0, dropped: 0, rate: undefined as number | undefined })
@@ -148,7 +150,7 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
   const mine = (e: SyntheticEvent<HTMLMediaElement>): boolean => e.currentTarget === ref.current
   const shared = {
     ref,
-    src: mediaUrl(preview && follower ? 'preview' : 'asset', asset.id),
+    src,
     preload: 'auto' as const,
     onLoadedMetadata: (e: SyntheticEvent<HTMLMediaElement>) => {
       if (!mine(e)) return

@@ -105,7 +105,7 @@ export function registerIpc(
     autoBackup?: AutoBackup; cleanup?: StorageCleanup
     /** Round 78: makes a video's poster with ffmpeg when it has none (see videoPoster.ts). */
     posters?: { has(id: number): boolean; make(id: number): Promise<unknown> }
-    onReplaced?: (id: number) => void // Round 175: another file is behind this library number now
+    onReplaced?: (all: Record<number, number>) => void // Round 175: other files are behind these library numbers now (how many times)
     previews?: { want(ids: number[]): void } // Round 161: small preview copies of large videos (made when nothing plays)
     loopVideos?: { list(): Record<string, import('@shared/loopVideo').LoopVideoEntry> } // Round 163/164: motion loops drawn once into seamless videos
     inputTest?: { start(device: string): { ok: boolean; message?: string }; stop(): void } // Round 164: listen to a sound input before choosing it
@@ -480,6 +480,17 @@ export function registerIpc(
     const info = await probeVideo(ff, assetPath(dirs, a.fileName))
     return info ? { info, reasons: smoothReasons(info) } : null
   })
+  // Round 176: every way another file gets behind a library number tells the windows and the stream page, which then use another address:
+  // a video player keeps a file by its address, so the audience screen went on playing the old one.
+  const replacedFiles: Record<number, number> = {}
+  const putFile = async (mid: number, src: string) => {
+    const a = await replaceFile(db, dirs, mid, src)
+    replacedFiles[mid] = (replacedFiles[mid] ?? 0) + 1
+    windows.broadcast('media:replaced', replacedFiles)
+    ctx.onReplaced?.(replacedFiles)
+    return a
+  }
+  ipcMain.handle('media:replacedFiles', () => replacedFiles)
   // Round 84: makes a library video play smoothly: the same id (so every slide and playlist keeps it), now at most 1080p H.264.
   ipcMain.handle('media:smooth', async (e, v: unknown): Promise<MediaSmoothResult> => {
     operatorOnly(e)
@@ -490,7 +501,7 @@ export function registerIpc(
     let made: Awaited<ReturnType<typeof smoothCopy>> = null
     try { made = await smoothCopy(ff, assetPath(dirs, a.fileName), convertTmp, progressTo(a.name)) } finally { windows.sendOperator('media:convertProgress', null) }
     if (!made) return { asset: a, reasons: [], changed: false }
-    try { return { asset: await replaceFile(db, dirs, a.id, made.out), reasons: made.reasons, changed: true } } finally { await fs.rm(made.out, { force: true }) }
+    try { return { asset: await putFile(a.id, made.out), reasons: made.reasons, changed: true } } finally { await fs.rm(made.out, { force: true }) }
   })
   // Converts a file already in the library that the screens cannot play (for example an HEVC video): the same file id, now an MP4.
   ipcMain.handle('media:convert', async (e, v: unknown) => {
@@ -500,7 +511,7 @@ export function registerIpc(
     const conv = converter()
     if (!conv) throw new Error('Converting needs ffmpeg. Put ffmpeg.exe next to LeurCast or set its place in Settings > Streaming.')
     const out = await conv(assetPath(dirs, a.fileName))
-    try { return await replaceFile(db, dirs, a.id, out) } finally { await fs.rm(out, { force: true }) }
+    try { return await putFile(a.id, out) } finally { await fs.rm(out, { force: true }) }
   })
   // Folders on this computer shown in the media library (This computer). Only folders added with the dialog can be listed.
   const localFolders = (): string[] => normalizeUiPrefs(settings.get('ui')).media.folders
@@ -564,9 +575,8 @@ export function registerIpc(
     try {
       if (conv) made = await conv(src)
       else if (MEDIA_EXTENSIONS[extOf(src)]?.type === 'video') { const sm = smoother(); made = sm ? await sm(src).catch(() => null) : null }
-      const a = await replaceFile(db, dirs, mid, made ?? src)
+      const a = await putFile(mid, made ?? src)
       mediaRepo.setSourcePath(db, mid, src)
-      ctx.onReplaced?.(mid)
       if (ctx.posters && a.type === 'video') postersAfterImport([a], ctx.posters)
       if (a.type === 'video') ctx.previews?.want([a.id])
       return mediaRepo.getAsset(db, mid) ?? a

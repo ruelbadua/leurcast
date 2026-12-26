@@ -849,7 +849,7 @@ app.whenReady().then(async () => {
     }
     if (key === 'stream') { streamController.mixChanged(mixOf(settings.get('stream')), settings.get('stream').micDelayMs ?? 0); streamController.deviceChanged(settings.get('stream').audioDevice); recorder.deviceChanged(settings.get('stream').audioDevice); network.pushOutput() } // round 55: the stream mixer; round 163: the sound device
     if (key === 'transitionType' || key === 'transitionMs' || key === 'outputWidth' || key === 'outputHeight') network.pushOutput()
-    if (key === 'streamLayout' || key === 'streamLayouts' || key === 'streamTransition') network.pushOutput() // round 147: a layout switched from anywhere shows at once
+    if (key === 'streamLayout' || key === 'streamLayouts' || key === 'streamTransition' || key === 'ducking') network.pushOutput() // round 147: a layout switched from anywhere shows at once
   })
   void network.apply()
   handleRemotePreview({ churchName: () => settings.get('churchName'), design: () => settings.get('remoteDesign'), state: () => network.remoteState(), outline: () => network.outline() })
@@ -871,7 +871,7 @@ app.whenReady().then(async () => {
     autoBackup, cleanup,
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
     previews: { want: (ids) => previews.want(...ids) },
-    onReplaced: (id) => network.mediaReplaced(id),
+    onReplaced: (all) => network.mediaReplaced(all),
     loopVideos: { list: () => loopVideos.list() },
     inputTest,
     streamLoops: () => streamLoops.get(),
@@ -889,7 +889,9 @@ app.whenReady().then(async () => {
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },
     streamProgram
   })
-  registerServiceTools(db, settings, windows, engine, recovery)
+  registerServiceTools(db, settings, windows, engine, recovery, () => [
+    ...extraKeys.values(), ...[secrets, youtubeKey, facebookToken, twitchApp, pexelsKey, pcoKey, vmixPassword, obsPassword].flatMap((k) => { const v = k.get(); return v ? [v, ...v.split(/[\s"',:{}]+/).filter((x) => x.length >= 12)] : [] })
+  ])
   // Round 175: memory and processor use in the log while something is sent or recorded.
   const usageLog = new UsageLog({
     running: () => {

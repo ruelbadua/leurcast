@@ -786,14 +786,16 @@ function syncMusic(ss){
       if(!m){
         var a=new Audio();a.preload='auto';a.src=mediaUrl(t.assetId);
         var g=actx.createGain();actx.createMediaElementSource(a).connect(g);g.connect(mgain);watchSound(a);
-        m=music[t.key]={el:a,g:g,id:t.assetId,token:t.token,fading:false};
+        m=music[t.key]={el:a,g:g,id:t.assetId,token:t.token,fading:false,seek:t.seek,duck:1};
         var start=t.positionMs/1000;a.addEventListener('loadedmetadata',function(){try{a.currentTime=start}catch(e){}},{once:true});
       }
       m.el.loop=!!t.loop;
       if(t.fadeMs>0&&!m.fading){m.fading=true;m.g.gain.cancelScheduledValues(actx.currentTime);m.g.gain.setValueAtTime(m.g.gain.value,actx.currentTime);m.g.gain.linearRampToValueAtTime(0,actx.currentTime+t.fadeMs/1000)}
-      else if(!t.fadeMs){m.fading=false;m.g.gain.setTargetAtTime(t.volume,actx.currentTime,0.05)}
+      else if(!t.fadeMs){m.fading=false;var dk=t.duck===undefined?1:t.duck;m.g.gain.setTargetAtTime(t.volume*dk,actx.currentTime,dk!==m.duck&&t.duckMs?t.duckMs/3000:0.05);m.duck=dk}
       if(t.playing){
-        if(m.el.readyState>0){var age=Date.now()-t.at,want2=t.positionMs/1000+(age>0&&age<5000?age/1000:0);if(Math.abs(m.el.currentTime-want2)>2)m.el.currentTime=want2}
+        if(m.el.readyState>0){var age=Date.now()-t.at,want2=t.positionMs/1000+(age>0&&age<5000?age/1000:0);// Round 176: a jump by the operator is followed exactly; at the join of a repeated song the two may be on either side of it.
+          var df=Math.abs(m.el.currentTime-want2),du=m.el.duration;if(m.el.loop&&du>0&&df>du/2)df=Math.abs(du-df);
+          if(df>2||(m.seek!==t.seek&&df>0.3))m.el.currentTime=want2;m.seek=t.seek}
         var p=m.el.play();if(p&&p.catch)p.catch(function(){});
       } else m.el.pause();
     });

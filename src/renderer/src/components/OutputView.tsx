@@ -1,5 +1,5 @@
 import { mediaSignature } from '@shared/media'
-import { mapMedia } from './mediaScheme'
+import { mapMedia, useSteadySrc } from './mediaScheme'
 import { embedUrl, webLabel } from '@shared/web'
 import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
 import { AnyMotionLoop } from './MotionDesignView'
@@ -116,7 +116,8 @@ export function Backdrop({ color, media, w, h, still = true, motion = false }: {
 }
 
 /** A background video. Round 161: it pauses while the slide rests (covered by a full-screen video, or black) and carries on after. */
-function BackdropVideo({ src, style }: { src: string; style: CSSProperties }) {
+function BackdropVideo({ src: now, style }: { src: string; style: CSSProperties }) {
+  const src = useSteadySrc(now)
   const resting = useContext(RestContext)
   const ref = useRef<HTMLVideoElement>(null)
   useEffect(() => {

@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 176: fixes for replaced videos and for music on the stream',
+    items: [
+      'Fixed: after a video file was replaced, found again or made smoother, the audience screen could go on playing the old one. The new file is now used the next time it is shown.',
+      'Fixed: background music on the stream stayed loud under a video. It now gets quieter there too, by the setting “Music gets quieter under videos”.',
+      'Fixed: a song on Repeat one had a short silence on the stream before it began again.',
+      'A replaced picture shows on phones within 5 minutes. Before, it could take an hour.',
+      'The report for support also takes out this computer’s saved keys, passwords and PIN by their value, and camera passwords in addresses.'
+    ]
+  },
+  {
     title: 'Round 175: one report file, and the stream’s picture and sound on the technician desk',
     items: [
       'While a stream, the feed for OBS and vMix, or a recording runs, the log notes LeurCast’s memory and processor use after a minute and then every 5 minutes.',

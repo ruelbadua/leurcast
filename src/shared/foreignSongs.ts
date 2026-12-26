@@ -22,7 +22,7 @@ const clip = (s: string, n: number): string => s.replace(/\s+/g, ' ').trim().sli
  */
 export function songWords(text: string): { text: string; notes: string[] } {
   const j = joinChords(text.replace(/\r\n?/g, '\n'), true), notes: string[] = [], again = repeatsIn(j.text), fill = [...new Set(again.fill)]
-  if (j.text !== text.replace(/\r\n?/g, '\n')) notes.push(`Its chords were put into the words: the stage screen can show them, the audience never sees them.${j.rough ? ' The spaces between the chords were lost, so check where they stand.' : ''}`)
+  if (j.text !== text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n')) notes.push(`Its chords were put into the words: the stage screen can show them, the audience never sees them.${j.rough ? ' The spaces between the chords were lost, so check where they stand.' : ''}`)
   if (fill.length) notes.push(`${fill.join(', ')}: named again without words, so the words were written there too.`)
   return { text: fill.length ? writeRepeats(j.text) : j.text, notes }
 }
@@ -109,6 +109,7 @@ export function parseChordPro(raw: string, fileTitle: string, maxLines = 4): For
       else if (/^(c|ci|cb|comment|comment_italic|comment_box|highlight)$/.test(name)) { if (SECTION_LINE.test(value)) head(value.replace(/:$/, '')); else if (value) left.push(value) }
       else if (/^(title|t)$/.test(name)) info.title ||= value
       else if (/^(subtitle|st|artist|composer|lyricist)$/.test(name)) { if (!(info.author ?? '').split(', ').includes(value)) add('author', value) }
+      else if (/^(tag|tags|keywords)$/.test(name)) add('tags', value)
       else if (/^(copyright|key|ccli|ccli_?number|ccli_song_number)$/.test(name)) info[name.startsWith('ccli') ? 'ccli' : name] ||= value
       continue
     }
@@ -116,13 +117,13 @@ export function parseChordPro(raw: string, fileTitle: string, maxLines = 4): For
     if (!line.trim()) { if (!inside && out[out.length - 1]?.trim() && !SECTION_LINE.test(out[out.length - 1].replace(/^\[(.*)\]$/, '$1'))) named = false; out.push(''); continue }
     if (SECTION_LINE.test(line.trim())) { head(line.trim().replace(/:$/, '')); continue }
     if (!named) head(`Verse ${++verses}`)
-    out.push(line.replace(/\[\*[^\]]*\]/g, ''))
+    out.push(line.replace(/^\u200B(?=#)/, '').replace(/\[\*[^\]]*\]/g, ''))
   }
   const words = songWords(out.join('\n')), key = info.key && KEY.test(info.key) ? info.key : guessKey(words.text) ?? ''
   const warnings = [...(info.title ? [] : ['The file names no title, so the file name is used. Check it before importing.']), ...words.notes]
   if (left.length) warnings.push(`${left.length === 1 ? 'A note for the musicians was' : `${left.length} notes for the musicians were`} left out: ${left.slice(0, 3).map((x) => `“${clip(x, 60)}”`).join(', ')}${left.length > 3 ? '…' : ''}.`)
   return {
-    song: songFromForeignText(info.title || fileTitle, words.text, { author: info.author ?? '', copyright: info.copyright ? `${/^(©|\(c\))/i.test(info.copyright) ? '' : '© '}${info.copyright}` : '', ccliNumber: /\d{3,}/.exec(info.ccli ?? '')?.[0] ?? '', key }, maxLines, raw),
+    song: songFromForeignText(info.title || fileTitle, words.text, { author: info.author ?? '', copyright: info.copyright ? `${/^(©|\(c\))/i.test(info.copyright) ? '' : '© '}${info.copyright}` : '', ccliNumber: /\d{3,}/.exec(info.ccli ?? '')?.[0] ?? '', key, tags: info.tags ?? '' }, maxLines, raw),
     warnings
   }
 }

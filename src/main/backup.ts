@@ -4,7 +4,7 @@ import { join } from 'path'
 import { pipeline } from 'stream/promises'
 import { Transform } from 'stream'
 import type { SqlDb } from './migrate'
-import { getSong, createSong, findSameSong } from './songRepo'
+import { addArrangements, getSong, createSong, findSameSong } from './songRepo'
 import { findSlide } from './stableIds'
 import { libraryId } from './links'
 import { mapSettingsLinks, type LinkMaps } from '@shared/links'
@@ -16,6 +16,7 @@ import { assetPath, type MediaDirs } from './mediaFiles'
 import { allUses, importUse } from './usageRepo'
 import { getSermon, saveSermon } from './sermonRepo'
 import { beginImport, getTranslation, insertChunk } from './bibleRepo'
+import { parseArrangements } from '@shared/arrangements'
 import { DEFAULT_SETTINGS, parseItemPatch, validateSetting } from '@shared/validate'
 import { toSongInput } from '@shared/nativeFormat'
 import {
@@ -413,12 +414,23 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   if (res.media.missing && !opts.placeholders) res.warnings.push(`${res.media.missing} media file${res.media.missing === 1 ? ' was' : 's were'} not in the backup and not in this library. Backgrounds that used them were left plain.`)
 
   const songIds = new Map<number, number>()
+  const songArrs = new Map<number, Map<string, string>>() // a song that was already here: where its arrangements in the backup are now
   const ensureSong = (i: number): number => {
     const have = songIds.get(i)
     if (have !== undefined) return have
     const s = mapSongMedia(m.songs[i], counting)
     const same = findSameSong(db, s)
-    if (same !== null) { songIds.set(i, same); return same }
+    if (same !== null) {
+      songIds.set(i, same)
+      // Round 187: arrangements the song here does not have are added to it, except when only the usage history is restored.
+      if (want.has('songs') || want.has('playlists')) {
+        const theirs = parseArrangements(s.arrangements), r = addArrangements(db, same, theirs)
+        songArrs.set(i, r.ids)
+        if (r.added) res.arrangements = (res.arrangements ?? 0) + r.added
+        if (r.left.length) res.warnings.push(`“${s.title}” is already here with other parts or as many arrangements as a song can have, so ${r.left.map((n) => `“${n}”`).join(', ')} ${r.left.length === 1 ? 'was' : 'were'} not added to it.`)
+      }
+      return same
+    }
     const made = createSong(db, s).id
     songIds.set(i, made)
     res.songs.added++
@@ -501,7 +513,11 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
         if (it.type === 'song' && it.transpose) patch.transpose = it.transpose
         if (Object.keys(patch).length) updateItem(db, pl.id, added.id, patch)
         // Round 112: the item's own settings (slide order, arrangement, countdown look, music, colour…) with its files mapped here.
-        if (it.ref && it.type !== 'media') db.prepare('UPDATE playlist_items SET ref_text = ? WHERE id = ? AND playlist_id = ?').run(JSON.stringify(mapRefMedia(it.ref, counting)), added.id, pl.id)
+        if (it.ref && it.type !== 'media') {
+          const ref = { ...(mapRefMedia(it.ref, counting) as Record<string, unknown>) }, arrs = it.type === 'song' ? songArrs.get(it.song) : undefined
+          if (arrs && typeof ref.arr === 'string') { const now = arrs.get(ref.arr); if (now) ref.arr = now; else delete ref.arr }
+          db.prepare('UPDATE playlist_items SET ref_text = ? WHERE id = ? AND playlist_id = ?').run(JSON.stringify(ref), added.id, pl.id)
+        }
         // Each is checked on its own, so a hotkey this computer keeps for itself does not cost the planned time.
         for (const part of [it.plannedSec !== undefined ? { plannedSec: it.plannedSec } : null, it.hotkey ? { hotkey: it.hotkey } : null]) {
           const ok = part ? parseItemPatch(part) : null

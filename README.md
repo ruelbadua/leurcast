@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 187: Songs for the musicians, and arrangements that travel
+
+- **Save songs as ChordPro** (`.cho`), one song or the whole library, for the chord apps musicians use. Chords, part names, slides, key, author, copyright, CCLI number and tags are in the file and come back when it is imported. ChordPro has no place for a second language, backgrounds or arrangements; LeurCast says so when a translation is left out.
+- **Arrangements are added to songs you already have** when a backup or playlist holds the same song. Yours are never changed; one with the same name but another order comes in as "Short (2)". A service in the file keeps the arrangement chosen for it. One that uses parts your song does not have is left out, and a restored backup tells you which.
+- **Fixed:** importing some ChordPro files said that chords were put into the words when nothing had been changed.
+
 ## Round 186: Quieter start
 
 - **Fixed:** the terminal showed "MaxListenersExceededWarning: 11 will-quit listeners" when LeurCast started. Nothing was leaking: every part of the app had its own closing step. They now run from one place, in the same order, and one that fails no longer stops the others.

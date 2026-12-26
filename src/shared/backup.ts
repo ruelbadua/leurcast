@@ -392,6 +392,7 @@ export interface BackupResult {
 }
 export interface RestoreResult {
   songs: { added: number; existing: number }
+  arrangements?: number // round 187: added to songs that were already here
   presentations: { added: number; existing: number }
   themes: { added: number; existing: number }
   playlists: { added: number; existing: number }

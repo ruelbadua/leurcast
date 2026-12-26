@@ -12,6 +12,7 @@ import { useOperator } from './store'
 import { useBible } from './bibleStore'
 import { BibleCatalogDialog } from './BibleCatalog'
 import { confirmAsk } from './confirm'
+import { oneLanguageNote } from './TransferDialog'
 import { exportPresentationPdf } from './PrintSlides'
 import { usePresentations } from './presentationStore'
 import { useMedia } from './mediaStore'
@@ -107,9 +108,10 @@ export function ExchangeCards() {
         </Row>
       </Card>
       <Card title="Songs">
-        <Row label="Export all songs" hint="Text: one .txt file per song, with [Verse] and [Chorus] headings, readable anywhere. JSON: one LeurCast file with formatting, chords, arrangements and built-in moving backgrounds. Your own pictures and videos go into a backup, not into a song file.">
-          <div className="flex gap-2">
-            <button className={btn} disabled={!!busy} onClick={() => void run('songs-txt', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'text'); return r ? `${plural(r.count, 'song')} saved as text: ${r.location}` : null })}><FileDown size={14} aria-hidden /> Text (.txt)…</button>
+        <Row label="Export all songs" hint="Text: one .txt file per song, with [Verse] and [Chorus] headings, readable anywhere. ChordPro: one .cho file per song with its chords, for musicians’ chord apps. JSON: one LeurCast file with formatting, chords, arrangements and built-in moving backgrounds. Your own pictures and videos go into a backup, not into a song file.">
+          <div className="flex max-w-[260px] flex-wrap justify-end gap-2">
+            <button className={btn} disabled={!!busy} onClick={() => void run('songs-txt', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'text'); return r ? `${plural(r.count, 'song')} saved as text: ${r.location}` : null })}><FileDown size={14} aria-hidden /> Text…</button>
+            <button className={btn} disabled={!!busy} onClick={() => void run('songs-cho', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'chordpro'); return r ? `${plural(r.count, 'song')} saved as ChordPro: ${r.location}.${oneLanguageNote(r)}` : null })}><FileDown size={14} aria-hidden /> ChordPro…</button>
             <button className={btn} disabled={!!busy} onClick={() => void run('songs-json', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'native'); return r ? `${plural(r.count, 'song')} saved: ${r.location}` : null })}><FileDown size={14} aria-hidden /> JSON…</button>
           </div>
         </Row>

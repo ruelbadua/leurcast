@@ -6,10 +6,11 @@ import { exportPlaylistNative, exportSongsNative, parsePlaylistNative, parseSong
 import { DEFAULT_FORMAT } from '@shared/format'
 import { guessKey, hasAnyChords } from '@shared/chords'
 import { buildSections, parseLyrics, songToText } from '@shared/lyrics'
+import { toChordPro } from '@shared/chordpro'
 import { parseOpenLyrics, toOpenLyrics } from '@shared/openlyrics'
 import { parsePro7 } from '@shared/pro7'
 import { isChordPro, isSongSelectText, parseChordPro, parsePro6, parseSongSelectText, parseSongSelectUsr, songWords } from '@shared/foreignSongs'
-import type { ImportPreview, PlaylistImportPreview, SongInput, TransferOutcome } from '@shared/types'
+import type { SongFileFormat, ImportPreview, PlaylistImportPreview, SongInput, TransferOutcome } from '@shared/types'
 import { playlistForExport, previewPlaylistImport, previewSongImport, songsForExport, type ParsedFile } from './transferRepo'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -97,7 +98,7 @@ async function uniquePath(dir: string, base: string, ext: string): Promise<strin
 }
 
 export async function exportSongFiles(
-  db: SqlDb, win: BrowserWindow, ids: number[] | 'all', format: 'native' | 'openlyrics' | 'text'
+  db: SqlDb, win: BrowserWindow, ids: number[] | 'all', format: SongFileFormat
 ): Promise<TransferOutcome | null> {
   const songs = songsForExport(db, ids)
   if (songs.length === 0) throw new Error('There are no songs to export.')
@@ -112,6 +113,20 @@ export async function exportSongFiles(
     if (d.canceled || d.filePaths.length === 0) return null
     for (const s of songs) await fs.writeFile(await uniquePath(d.filePaths[0], safeFileName(s.title), '.txt'), `${songToText(s.sections)}\n`, 'utf8')
     return { count: songs.length, location: d.filePaths[0] }
+  }
+  if (format === 'chordpro') { // round 187
+    const left = songs.filter((s) => s.sections.some((x) => x.slides.some((y) => y.alt?.trim()))).length // the format has no second language
+    const done = (location: string): TransferOutcome => ({ count: songs.length, location, ...(left ? { oneLanguage: left } : {}) })
+    if (songs.length === 1) {
+      const r = await dialog.showSaveDialog(win, { title: 'Export as ChordPro', defaultPath: `${safeFileName(songs[0].title)}.cho`, filters: [{ name: 'ChordPro', extensions: ['cho'] }] })
+      if (r.canceled || !r.filePath) return null
+      await fs.writeFile(r.filePath, toChordPro(songs[0]), 'utf8')
+      return done(r.filePath)
+    }
+    const d = await dialog.showOpenDialog(win, { title: 'Choose a folder for the ChordPro files', properties: ['openDirectory', 'createDirectory'] })
+    if (d.canceled || d.filePaths.length === 0) return null
+    for (const s of songs) await fs.writeFile(await uniquePath(d.filePaths[0], safeFileName(s.title), '.cho'), toChordPro(s), 'utf8')
+    return done(d.filePaths[0])
   }
   if (format === 'native') {
     const r = await dialog.showSaveDialog(win, {

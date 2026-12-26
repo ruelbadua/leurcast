@@ -302,7 +302,7 @@ export function registerIpc(
   ipcMain.handle('transfer:exportSongs', (e, ids: unknown, format: unknown) => {
     operatorOnly(e)
     const list = ids === 'all' ? 'all' : Array.isArray(ids) && ids.length <= 5000 && ids.every((n) => Number.isInteger(n) && n > 0) ? (ids as number[]) : null
-    if (list === null || (format !== 'native' && format !== 'openlyrics' && format !== 'text')) throw new Error('Invalid export request')
+    if (list === null || (format !== 'native' && format !== 'openlyrics' && format !== 'text' && format !== 'chordpro')) throw new Error('Invalid export request')
     return transfer.exportSongFiles(db, win(), list, format)
   })
   // Backups: one file with songs, presentations, themes, service orders and media. A restore only ever reads the file the person just chose.

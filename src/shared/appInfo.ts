@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 187: songs for the musicians, and arrangements that travel',
+    items: [
+      'Save songs as ChordPro (.cho), with their chords, for the chord apps musicians use: Settings, Backup & import, Songs. One song or the whole library.',
+      'A backup or playlist brought in adds its arrangements to songs you already have. Your own arrangements, words and look stay as they are.'
+    ]
+  },
+  {
     title: 'Round 185: everything stays where you set it',
     items: [
       'Macro cues stay with their own slide when you add, remove or move slides. Each text, media and Bible slide in a service has its own cue: if you set one on such a slide before, please check it.',

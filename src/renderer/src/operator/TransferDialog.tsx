@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ImportPreview, PlaylistImportPreview, PlaylistPackagePreview } from '@shared/types'
+import type { ImportPreview, PlaylistImportPreview, PlaylistPackagePreview, TransferOutcome } from '@shared/types'
 import { formatBytes } from '@shared/media'
 import { MissingMediaDialog } from './MissingMedia'
 import { BACKUP_MODULES, type BackupModule, type BackupPreview, type RestoreResult } from '@shared/backup'
@@ -12,6 +12,9 @@ import { useOperator } from './store'
 const btn = 'rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
 const primary = 'rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent disabled:opacity-45'
 
+/** Round 187: ChordPro has no place for a second language, so say so. */
+export const oneLanguageNote = (r: TransferOutcome): string => (r.oneLanguage ? ` ChordPro files hold one language: the translation of ${r.oneLanguage === 1 ? 'one song' : `${r.oneLanguage} songs`} is not in them.` : '')
+
 /** Round 69: Restore… on an automatic backup opens this dialog with that backup already read. */
 let handoff: BackupPreview | null = null
 export const openWithBackup = (p: BackupPreview): void => { handoff = p }
@@ -19,7 +22,7 @@ const takeHandoff = (): BackupPreview | null => { const p = handoff; handoff = n
 const allIn = (p: BackupPreview | null): Set<BackupModule> => new Set(p ? BACKUP_MODULES.map((m) => m.id).filter((id) => (id === 'media' ? p.mediaWithFiles > 0 : p.modules.includes(id))) : [])
 
 export function TransferDialog() {
-  const { song, playlist, setDialog, saveNow, loadSongs, loadPlaylists, openPlaylist, showInfo } = useOperator()
+  const { song, playlist, setDialog, saveNow, loadSongs, loadPlaylists, openPlaylist, showInfo, rereadSong } = useOperator()
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [songs, setSongs] = useState<ImportPreview | null>(null)
@@ -46,13 +49,14 @@ export function TransferDialog() {
     setBkPick(new Set(BACKUP_MODULES.map((m) => m.id).filter((id) => (id === 'media' ? p.mediaWithFiles > 0 : p.modules.includes(id)))))
   })
   const restoreBackup = () => run(async () => {
+    await saveNow()
     const r: RestoreResult = await window.api.backup.restore([...bkPick])
-    await Promise.all([loadSongs(), loadPlaylists(), usePresentations.getState().load(), useThemes.getState().load(), useMedia.getState().load()])
+    await Promise.all([rereadSong(), loadSongs(), loadPlaylists(), usePresentations.getState().load(), useThemes.getState().load(), useMedia.getState().load()])
     setBk(null)
     const line = (label: string, x: { added: number; existing: number }): string => `${label}: ${x.added} added, ${x.existing} already here`
     setMsg({
       ok: r.warnings.length === 0,
-      text: [line('Songs', r.songs), line('Presentations', r.presentations), line('Themes', r.themes), line('Service orders', r.playlists), `CCLI usage: ${r.usage.added} added, ${r.usage.existing} already here`, ...(r.settings.applied ? [`Settings: ${r.settings.applied} restored`] : []), ...(r.bibles.added + r.bibles.existing ? [line('Bibles', r.bibles)] : []), `Media: ${r.media.added} added, ${r.media.existing} already here`].join(' · ') + (r.warnings.length ? ` — ${r.warnings.join(' ')}` : '')
+      text: [line('Songs', r.songs), ...(r.arrangements ? [`Arrangements added to songs already here: ${r.arrangements}`] : []), line('Presentations', r.presentations), line('Themes', r.themes), line('Service orders', r.playlists), `CCLI usage: ${r.usage.added} added, ${r.usage.existing} already here`, ...(r.settings.applied ? [`Settings: ${r.settings.applied} restored`] : []), ...(r.bibles.added + r.bibles.existing ? [line('Bibles', r.bibles)] : []), `Media: ${r.media.added} added, ${r.media.existing} already here`].join(' · ') + (r.warnings.length ? ` — ${r.warnings.join(' ')}` : '')
     })
     showInfo('Backup restored')
   })
@@ -83,10 +87,10 @@ export function TransferDialog() {
     if (r.created) showInfo(`Imported ${r.created} song${r.created === 1 ? '' : 's'}`)
   })
 
-  const exportSongs = (ids: number[] | 'all', format: 'native' | 'openlyrics') => run(async () => {
+  const exportSongs = (ids: number[] | 'all', format: 'native' | 'openlyrics' | 'chordpro') => run(async () => {
     await saveNow()
     const r = await window.api.transfer.exportSongs(ids, format)
-    if (r) setMsg({ ok: true, text: `Exported ${r.count} song${r.count === 1 ? '' : 's'} to ${r.location}` })
+    if (r) setMsg({ ok: true, text: `Exported ${r.count} song${r.count === 1 ? '' : 's'} to ${r.location}.${oneLanguageNote(r)}` })
   })
 
   const pickPlaylist = () => run(async () => {
@@ -97,9 +101,10 @@ export function TransferDialog() {
 
   const confirmPlaylist = () => run(async () => {
     if (!pl) return
+    await saveNow()
     const r = await window.api.transfer.commitPlaylist(pl.playlist)
     setPl(null)
-    await Promise.all([loadPlaylists(), loadSongs()])
+    await Promise.all([rereadSong(), loadPlaylists(), loadSongs()])
     await openPlaylist(r.playlist.id)
     setDialog(null)
     showInfo(`Imported “${r.playlist.name}” (${r.songsCreated} new song${r.songsCreated === 1 ? '' : 's'}, ${r.songsReused} reused)`)
@@ -114,9 +119,10 @@ export function TransferDialog() {
 
   // Round 112: a playlist export with its files comes in as a new playlist; files that were not in it can be located straight away.
   const confirmPackage = () => run(async () => {
+    await saveNow()
     const r = await window.api.transfer.commitPlaylistPackage()
     setPkg(null)
-    await Promise.all([loadPlaylists(), loadSongs(), useMedia.getState().load(), usePresentations.getState().load?.()])
+    await Promise.all([rereadSong(), loadPlaylists(), loadSongs(), useMedia.getState().load(), usePresentations.getState().load?.()])
     await useMedia.getState().checkMissing(false)
     if (r.playlistIds[0]) await openPlaylist(r.playlistIds[0])
     const lost = useMedia.getState().missing
@@ -246,8 +252,10 @@ export function TransferDialog() {
             <button className={`${btn} border-preview text-preview`} disabled={busy} onClick={() => void pickSongs()}>Import song files…</button>
             <button className={btn} disabled={busy || !song} onClick={() => song && void exportSongs([song.id], 'openlyrics')}>Export open song (OpenLyrics)</button>
             <button className={btn} disabled={busy || !song} onClick={() => song && void exportSongs([song.id], 'native')}>Export open song (LeurCast)</button>
+            <button className={btn} disabled={busy || !song} onClick={() => song && void exportSongs([song.id], 'chordpro')}>Export open song (ChordPro)</button>
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'native')}>Export whole library (one file)</button>
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'openlyrics')}>Export whole library (OpenLyrics folder)</button>
+            <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'chordpro')}>Export whole library (ChordPro folder)</button>
           </div>
           <p>Imports read OpenLyrics (.xml), LeurCast (.json), plain text (.txt), ChordPro (.cho, .chordpro, .crd), SongSelect (.txt downloads and .usr) and .pro6 and .pro song files from other presentation software. OpenLyrics keeps chords and a second language. OpenLyrics and .pro reading have been tested with this app’s own files and sample documents, not yet with files from other programs.</p>
         </section>

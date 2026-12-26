@@ -483,7 +483,8 @@ export interface PlaylistImportResult { playlist: PlaylistFull; songsCreated: nu
 
 export interface RecentItem { type: 'song' | 'playlist'; id: number; title: string; subtitle: string; at: string }
 export interface SampleResult { songsAdded: number; playlistsAdded: number }
-export interface TransferOutcome { count: number; location: string; skipped?: number; media?: number; missing?: number }
+export type SongFileFormat = 'native' | 'openlyrics' | 'text' | 'chordpro'
+export interface TransferOutcome { oneLanguage?: number /* songs whose second language the format has no place for */; count: number; location: string; skipped?: number; media?: number; missing?: number }
 
 // ---------- Media library, playback, themes (Phase 5) ----------
 export type MediaType = 'image' | 'video' | 'audio'

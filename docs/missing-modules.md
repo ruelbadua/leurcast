@@ -948,7 +948,7 @@ Done: chords above or inside the words are kept as song chords, repeated parts w
 Done: Check songs, chords and repeats in song files, ChordPro import, German and Do-Re-Mi chords, pages with a box per word.
 
 357. German minor chords in small letters (a, d, e) are only read in a song that also has an H or a Fis. Without one they could be words. **By design.**
-358. Songs can be read from ChordPro files but not saved as one. **Open.**
+358. ~~Songs can be read from ChordPro files but not saved as one.~~ Done in Round 187.
 359. Put them back in Check songs works until LeurCast is closed; after that a backup has the old songs. **By design.**
 
 ## Round 185
@@ -956,9 +956,13 @@ Done: Check songs, chords and repeats in song files, ChordPro import, German and
 Done: cues, timelines and start times stay with their own slide, item or service; arrangements in song files and backups; complete restore of settings on another computer.
 
 360. Backups made before Round 185 do not contain song arrangements, and do not say which service their timelines and start times belong to: a restore leaves those as they are. **By design:** make a new backup.
-361. When a song already in the library is met again in a backup or playlist package, the library's song is kept as it is, also when only the other one has arrangements. **Open.**
-362. A slideshow prop or scene step that shows one of the app's own templates (not a copy of it) is left out when settings are restored on another computer. **Open.**
+361. When a song already in the library is met again in a backup or playlist package, the library's song is kept as it is, also when only the other one has arrangements. Round 187 adds the arrangements it does not have; everything else of it stays. Done.
+362. A slideshow prop or scene step that shows one of the app's own templates (not a copy of it) is left out when settings are restored on another computer. Round 187: cannot happen, as neither can be given one of the app's own templates. Closed.
 
 ## Round 186
 
 Done: one place for everything that runs when LeurCast closes; no more listener warning at the start.
+
+## Round 187
+
+Done: songs saved as ChordPro (358), arrangements added to songs already here (361); 362 closed.

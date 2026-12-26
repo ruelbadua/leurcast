@@ -57,3 +57,26 @@ export function arrangementShort(order: string[]): string {
     return `${abbr}${m?.[2] ?? ''}`
   }).join(' ')
 }
+
+/**
+ * Round 187: a song that is already here arrives again (a backup, a playlist file) with arrangements. The ones this song does not have
+ * are added; its own are never changed. `ids`: where each arrangement that arrived is now. One that names parts this song does not have,
+ * or for which there is no room, is left out (`left`).
+ */
+export function mergeArrangements(song: { sections: Pick<SongSection, 'label' | 'kind'>[]; arrangements?: SongArrangement[] }, other: readonly SongArrangement[]): { list: SongArrangement[]; ids: Map<string, string>; added: number; left: string[] } {
+  const list = [...(song.arrangements ?? [])], ids = new Map<string, string>(), left: string[] = []
+  const parts = new Set(song.sections.map((s) => key(sectionName(s))))
+  const same = (a: SongArrangement, b: SongArrangement): boolean => key(a.name) === key(b.name) && a.order.length === b.order.length && a.order.every((l, i) => key(l) === key(b.order[i]))
+  let added = 0
+  for (const a of other) {
+    const have = list.find((x) => x.id === a.id) ?? list.find((x) => same(x, a)) // the same id is the same arrangement, maybe changed here since
+    if (have) { ids.set(a.id, have.id); continue }
+    if (list.length >= MAX_ARRANGEMENTS || !a.order.every((l) => parts.has(key(l)))) { left.push(a.name); continue }
+    let name = a.name
+    for (let n = 2; list.some((x) => key(x.name) === key(name)); n++) name = `${a.name.slice(0, 54)} (${n})`
+    list.push({ ...a, name })
+    ids.set(a.id, a.id)
+    added++
+  }
+  return { list, ids, added, left }
+}

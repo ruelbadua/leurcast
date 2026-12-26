@@ -1,6 +1,6 @@
 import { nextId } from './stableIds'
 import { tx, type SqlDb } from './migrate'
-import { createSong, findDuplicates, findSameSong, getSong } from './songRepo'
+import { addArrangements, createSong, findDuplicates, findSameSong, getSong } from './songRepo'
 import { getPlaylist } from './playlistRepo'
 import { toSongInput } from '@shared/nativeFormat'
 import type {
@@ -79,7 +79,7 @@ export function previewPlaylistImport(db: SqlDb, payload: PlaylistExport): Playl
 
 /**
  * Creates a NEW playlist. Songs that already exist (same title and opening slide) are reused;
- * others are added to the library. Nothing existing is changed or overwritten.
+ * others are added to the library. A reused song only gains arrangements it does not have; nothing of it is changed or overwritten.
  */
 export function importPlaylist(db: SqlDb, payload: PlaylistExport): PlaylistImportResult {
   let created = 0
@@ -88,7 +88,7 @@ export function importPlaylist(db: SqlDb, payload: PlaylistExport): PlaylistImpo
   for (const it of payload.items) {
     if (it.type === 'slide') { refs.push(null); continue }
     const existing = findSameSong(db, it.song)
-    if (existing !== null) { refs.push(existing); reused++ } else { refs.push(createSong(db, it.song).id); created++ }
+    if (existing !== null) { addArrangements(db, existing, it.song.arrangements); refs.push(existing); reused++ } else { refs.push(createSong(db, it.song).id); created++ }
   }
   const taken = db.prepare('SELECT 1 AS x FROM playlists WHERE name = ? AND deleted_at IS NULL').get(payload.playlist.name)
   const name = taken ? `${payload.playlist.name} (imported)` : payload.playlist.name

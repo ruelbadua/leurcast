@@ -1,5 +1,5 @@
 import { slideNamer } from './stableIds'
-import { parseArrangements, type SongArrangement } from '@shared/arrangements'
+import { mergeArrangements, parseArrangements, type SongArrangement } from '@shared/arrangements'
 import { hasMotion, isTextMotion, type TextMotion } from '@shared/textMotion'
 import { isSlideColor } from '@shared/slideColors'
 import { tx, type SqlDb } from './migrate'
@@ -202,4 +202,16 @@ export function findSameSong(db: SqlDb, s: { title: string; sections: SongSectio
     FROM songs s WHERE s.deleted_at IS NULL`).all() as { id: number; title: string; first_body: string | null }[]
   const hit = rows.find((r) => normalize(r.title) === t && normalize(r.first_body ?? '') === first)
   return hit ? Number(hit.id) : null
+}
+
+/** Round 187: adds the arrangements a song already here does not have (see mergeArrangements). Its words and everything else stay. */
+export function addArrangements(db: SqlDb, id: number, other: readonly SongArrangement[] | undefined): Omit<ReturnType<typeof mergeArrangements>, 'list'> {
+  const song = other?.length ? getSong(db, id) : null
+  if (!song || !other) return { ids: new Map(), added: 0, left: [] }
+  const { list, ...r } = mergeArrangements(song, other)
+  if (r.added) {
+    const row = db.prepare('SELECT default_format_json AS j FROM songs WHERE id = ?').get(id) as { j: string }
+    db.prepare('UPDATE songs SET default_format_json = ?, updated_at = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(row.j), arrangements: list }), now(), id)
+  }
+  return r
 }

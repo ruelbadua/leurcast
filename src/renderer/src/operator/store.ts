@@ -136,6 +136,8 @@ interface OperatorState {
   setSongQuery: (q: string) => void
   setTrash: (t: boolean) => void
   openSong: (id: number) => Promise<void>
+  /** Round 187: a restore or import may have added arrangements to the open song; without this the next edit would save it without them. */
+  rereadSong: () => Promise<void>
   /** Round 166: saves the open song's waiting edits now (before something else saves the same song). */
   saveSongNow: () => Promise<void>
   createSong: (v: { title: string; author: string; lyrics: string; maxLines: number }) => Promise<void>
@@ -676,6 +678,13 @@ export const useOperator = create<OperatorState>((set, get) => {
     },
     setTrash: (trash) => { set({ trash }); void get().loadSongs() },
     saveSongNow: () => flushSong(),
+    rereadSong: async () => {
+      const open = get().song
+      const now = open && await window.api.songs.get(open.id).catch(() => null)
+      if (!now || get().song?.id !== now.id || JSON.stringify(now.arrangements ?? []) === JSON.stringify(get().song?.arrangements ?? [])) return
+      history.clear() // an Undo to before the import would take them away again
+      set((s) => ({ song: s.song && { ...s.song, arrangements: now.arrangements }, canUndo: false, canRedo: false }))
+    },
     openSong: async (id) => {
       await flushSong()
       try {

@@ -216,7 +216,7 @@ const api = {
   },
   transfer: {
     previewSongs: (): Promise<ImportPreview | null> => ipcRenderer.invoke('transfer:previewSongs'),
-    exportSongs: (ids: number[] | 'all', format: 'native' | 'openlyrics' | 'text'): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportSongs', ids, format),
+    exportSongs: (ids: number[] | 'all', format: import('@shared/types').SongFileFormat): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportSongs', ids, format),
     exportPresentations: (): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportPresentations'),
     exportDesigns: (ids: number[], name: string): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportDesigns', ids, name),
     importPresentations: (): Promise<{ added: number; existing: number; media: number; warnings: string[] } | null> => ipcRenderer.invoke('transfer:importPresentations'),

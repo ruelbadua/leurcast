@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 193: more to design with',
+    items: [
+      'Slide designer: 53 more ready designs, with new groups for Christmas, Easter, baptism and communion, and children and youth.',
+      'Elements: many more shapes, lines, picture frames, ready blocks and icons, with buttons to show one kind at a time.',
+      'Styles: Looks change the colours, fonts and heading of a slide in one press.',
+      'Animate: more ways to arrive, leave and get attention, and eight more slide transitions.'
+    ]
+  },
+  {
     title: 'Round 192: more room in every editor',
     items: [
       'The song, countdown, audience layout, stage layout, second screen and extra outputs editors now open as large as the slide designer, with a larger picture to work on.',

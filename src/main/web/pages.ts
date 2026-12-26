@@ -174,7 +174,7 @@ function fmtStyle(f){return 'color:'+f.color+';font-family:"'+String(f.fontFamil
 function xStyle(f){var s='';if(f.italic)s+=';font-style:italic';var d=(f.underline?'underline ':'')+(f.strike?'line-through':'');if(d)s+=';text-decoration:'+d;if(f.letterSpacing)s+=';letter-spacing:'+(f.letterSpacing/100)+'em';var c={upper:'uppercase',lower:'lowercase',title:'capitalize'}[f.caps];if(c)s+=';text-transform:'+c;if(f.weight)s+=';font-weight:'+f.weight;if(f.noWrap)s+=';white-space:pre;overflow-wrap:normal';if(f.opacity!=null&&f.opacity<100)s+=';opacity:'+(f.opacity/100);var o=f.orient||(f.vertical?'ttb':f.dir==='rtl'?'rtl':f.dir==='ltr'?'ltr':'');if(o==='ltr'||o==='rtl')s+=';direction:'+o+';unicode-bidi:bidi-override';if(o==='ttb'||o==='btt'||o==='up'||o==='down')s+=';writing-mode:vertical-rl;text-orientation:mixed';if(o==='stacked')s+=';writing-mode:vertical-lr;text-orientation:upright';if(o==='vertical')s+=';writing-mode:vertical-rl;text-orientation:upright';var r={angleCcw:-45,angleCw:45,up:180,btt:180}[o];if(r)s+=';transform:rotate('+r+'deg);transform-origin:center';if(f.justify)s+=';text-align:justify;text-align-last:'+f.align;s+=fx(f);return s}
 // Round 45: vertical directions run along the box's height in its middle; the 45° ones are drawn narrower to stay inside the box.
 function orientBox(f){var o=f.orient||(f.vertical?'ttb':'');if(/^(ttb|btt|stacked|vertical|up|down)$/.test(o))return ';width:auto;max-width:100%;height:100%;margin:0 auto';if(o==='angleCcw'||o==='angleCw')return ';width:72%;margin:0 auto';return ''}
-function fx(f){var c=f.color,e=f.effectColor||'#ff3cac';switch(f.effect){case 'lift':return ';text-shadow:0 .08em .4em rgba(0,0,0,.55)';case 'hollow':return ';color:transparent;-webkit-text-stroke:.035em '+c+';text-shadow:none';case 'splice':return ';color:transparent;-webkit-text-stroke:.035em '+c+';text-shadow:.07em .07em 0 '+e;case 'outline':return ';-webkit-text-stroke:.08em '+e+';paint-order:stroke fill;text-shadow:none';case 'echo':var r='rgba('+hex(c)+',';return ';text-shadow:.06em .06em 0 '+r+'.5),.12em .12em 0 '+r+'.3),.18em .18em 0 '+r+'.15)';case 'glitch':return ';text-shadow:-.05em 0 0 rgba(0,255,255,.85),.05em 0 0 rgba(255,0,200,.85)';case 'neon':return ';text-shadow:0 0 .05em #fff,0 0 .15em '+e+',0 0 .35em '+e+',0 0 .7em '+e;default:return ''}}
+function fx(f){var c=f.color,e=f.effectColor||'#ff3cac';switch(f.effect){case 'lift':return ';text-shadow:0 .08em .4em rgba(0,0,0,.55)';case 'hollow':return ';color:transparent;-webkit-text-stroke:.035em '+c+';text-shadow:none';case 'splice':return ';color:transparent;-webkit-text-stroke:.035em '+c+';text-shadow:.07em .07em 0 '+e;case 'outline':return ';-webkit-text-stroke:.08em '+e+';paint-order:stroke fill;text-shadow:none';case 'echo':var r='rgba('+hex(c)+',';return ';text-shadow:.06em .06em 0 '+r+'.5),.12em .12em 0 '+r+'.3),.18em .18em 0 '+r+'.15)';case 'glitch':return ';text-shadow:-.05em 0 0 rgba(0,255,255,.85),.05em 0 0 rgba(255,0,200,.85)';case 'neon':return ';text-shadow:0 0 .05em #fff,0 0 .15em '+e+',0 0 .35em '+e+',0 0 .7em '+e;case 'glow':return ';text-shadow:0 0 .2em '+e+',0 0 .5em '+e+',0 0 .9em '+e;case 'block':return ';text-shadow:'+[15,30,45,60,75,90].map(function(i){return '.0'+i+'em .0'+i+'em 0 '+e}).join(',');case 'cast':return ';text-shadow:'+[15,30,45,60,75,90,105,120,135,150,165,180,195,210,225,240].map(function(i){var d='.'+('00'+i).slice(-3)+'em';return d+' '+d+' 0 rgba(0,0,0,'+(250-i)/1000+')'}).join(',');case 'sticker':return ';-webkit-text-stroke:.16em '+e+';paint-order:stroke fill;text-shadow:0 .1em .18em rgba(0,0,0,.45)';case 'press':return ';text-shadow:0 -.025em 0 rgba(0,0,0,.55),0 .03em 0 rgba(255,255,255,.45)';default:return ''}}
 function listText(t,l){if(!l||l==='none')return t;var n=0;return String(t).split('\\n').map(function(x){return x.replace(/<[^>]*>/g,'').trim()?(l==='bullet'?'\u2022':(++n)+'.')+'\u00a0'+x:x}).join('\\n')}
 function boxBg(f){if(!f.boxColor&&f.effect==='background')return f.effectColor||'#ff3cac';if(!f.boxColor)return null;var op=f.boxOpacity==null?70:f.boxOpacity;if(op<=0)return null;return 'rgba('+hex(f.boxColor)+','+(op/100)+')'}
 function words(t,text,f,rich){
@@ -189,10 +189,10 @@ function va(f){return f.vAlign==='top'?'flex-start':f.vAlign==='bottom'?'flex-en
 // The same moments as shared/textMotion motionCss() gives the app (tests/round179 compares them).
 function pieceCss(type,dur,delay,i,n){
   var on=type==='typewriter',piece=on?Math.max(30,dur/n):Math.max(120,dur*2.2/(n+1.2)),step=n===1?0:(dur-piece)/(n-1);
-  return (on?'tm-type':type==='words'?'tm-rise':'tm-cascade')+' '+Math.round(piece)+'ms '+(on?'steps(1, end)':'cubic-bezier(.2,.7,.2,1)')+' '+Math.round(delay+Math.max(0,step)*i)+'ms 1 normal both';
+  return (on?'tm-type':type==='words'?'tm-rise':type==='words-fade'?'tm-fade':'tm-cascade')+' '+Math.round(piece)+'ms '+(on?'steps(1, end)':'cubic-bezier(.2,.7,.2,1)')+' '+Math.round(delay+Math.max(0,step)*i)+'ms 1 normal both';
 }
 function wordsIn(t,w){
-  var byWord=w.type==='words',list=[],parts=[];
+  var byWord=w.type==='words'||w.type==='words-fade',list=[],parts=[];
   var walk=document.createTreeWalker(t,NodeFilter.SHOW_TEXT),n;while((n=walk.nextNode()))list.push(n);
   list.forEach(function(x){
     var hold=document.createDocumentFragment();
@@ -1390,7 +1390,7 @@ function render(o){
     var old=layer, tr=o.transition, ta=o.textAnim, pta=prevTextAnim;
     slidesEl.appendChild(next);
     var ms=tr.cut||ptOn?0:tr.ms; // round 149: under a program transition the slides change at once
-    var a=ms>0?o.anim:null;
+    var a=ms>0?o.anim:null;next.style.setProperty('--sw',W()); // how deep the turning effects look goes with the size (Round 193)
     // The words' own IN / OUT effects (whole text): the new words arrive with theirs, the old ones leave with theirs.
     if(ta&&ta.in)next.querySelectorAll('.t').forEach(function(t){t.style.animation=ta.in});
     var keep=(!tr.cut&&!ptOn&&pta&&pta.out)?pta.outMs:0;

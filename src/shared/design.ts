@@ -12,6 +12,11 @@ export type ShapeKind = 'rect' | 'rounded' | 'ellipse' | 'triangle' | 'diamond'
   | 'right-triangle' | 'parallelogram' | 'trapezoid' | 'pentagon' | 'hexagon' | 'octagon' | 'star4' | 'star5' | 'star6' | 'star8' | 'burst' | 'plus' | 'cross' | 'heart' | 'drop' | 'moon'
   | 'cloud' | 'shield' | 'leaf' | 'blob' | 'wave' | 'arch' | 'half' | 'quarter' | 'chevron' | 'pointer' | 'block-arrow' | 'block-arrow2' | 'speech' | 'thought' | 'ribbon' | 'bookmark' | 'slant'
   | 'ring' | 'frame' | 'corners' | 'divider' | 'rays' | 'dots' | 'stripes' | 'swash' | 'line' | 'icon'
+  // Round 193
+  | 'pie' | 'half-ring' | 'tab' | 'ticket' | 'gem' | 'house' | 'heptagon' | 'step' | 'flag'
+  | 'sun' | 'flame' | 'fish' | 'dove' | 'crown' | 'cup' | 'candle' | 'bell' | 'bolt' | 'tree' | 'flower' | 'mountain' | 'book' | 'cross-ring' | 'star12'
+  | 'callout' | 'bubble' | 'shout' | 'banner' | 'tag' | 'bent-arrow' | 'double-chevron'
+  | 'scallop' | 'double-frame' | 'zigzag' | 'waves' | 'hills' | 'sunrise' | 'rainbow' | 'brush' | 'bars' | 'confetti' | 'checks' | 'grid' | 'target' | 'bunting'
 export type ShapeGroup = 'Basic' | 'Stars and symbols' | 'Arrows and bubbles' | 'Decoration'
 export const SHAPES: { id: ShapeKind; label: string; group: ShapeGroup }[] = [
   { id: 'rect', label: 'Rectangle', group: 'Basic' }, { id: 'rounded', label: 'Rounded', group: 'Basic' }, { id: 'ellipse', label: 'Ellipse', group: 'Basic' }, { id: 'triangle', label: 'Triangle', group: 'Basic' },
@@ -26,16 +31,27 @@ export const SHAPES: { id: ShapeKind; label: string; group: ShapeGroup }[] = [
   { id: 'ring', label: 'Ring', group: 'Decoration' }, { id: 'frame', label: 'Frame', group: 'Decoration' }, { id: 'corners', label: 'Corner frame', group: 'Decoration' }, { id: 'divider', label: 'Divider', group: 'Decoration' },
   { id: 'rays', label: 'Rays', group: 'Decoration' }, { id: 'dots', label: 'Dots', group: 'Decoration' }, { id: 'stripes', label: 'Stripes', group: 'Decoration' }, { id: 'wave', label: 'Wave', group: 'Decoration' }, { id: 'blob', label: 'Soft blob', group: 'Decoration' }, { id: 'swash', label: 'Brush stroke', group: 'Decoration' }
 ]
+// Round 193
+SHAPES.push(
+  ...([['pie', 'Pie'], ['half-ring', 'Half ring'], ['tab', 'Tab'], ['ticket', 'Ticket'], ['gem', 'Gem'], ['house', 'House'], ['heptagon', 'Heptagon'], ['step', 'Step'], ['flag', 'Swallow flag']] as const).map(([id, label]) => ({ id, label, group: 'Basic' as const })),
+  ...([['cross-ring', 'Ringed cross'], ['dove', 'Dove'], ['fish', 'Fish'], ['flame', 'Flame'], ['candle', 'Candle'], ['cup', 'Cup'], ['crown', 'Crown'], ['bell', 'Bell'], ['book', 'Open book'], ['tree', 'Tree'], ['flower', 'Flower'], ['mountain', 'Mountain'],
+    ['sun', 'Sun'], ['bolt', 'Lightning'], ['star12', 'Twelve-point star']] as const).map(([id, label]) => ({ id, label, group: 'Stars and symbols' as const })),
+  ...([['bent-arrow', 'Bent arrow'], ['double-chevron', 'Double chevron'], ['callout', 'Callout box'], ['bubble', 'Round bubble'], ['shout', 'Shout'], ['banner', 'Banner'], ['tag', 'Tag']] as const).map(([id, label]) => ({ id, label, group: 'Arrows and bubbles' as const })),
+  ...([['scallop', 'Scalloped circle'], ['double-frame', 'Double frame'], ['zigzag', 'Zigzag'], ['waves', 'Wave lines'], ['hills', 'Hills'], ['sunrise', 'Sunrise'], ['rainbow', 'Rainbow'], ['brush', 'Paint stroke'], ['bars', 'Sound bars'], ['confetti', 'Confetti'],
+    ['checks', 'Checks'], ['grid', 'Grid'], ['target', 'Circles'], ['bunting', 'Bunting']] as const).map(([id, label]) => ({ id, label, group: 'Decoration' as const }))
+)
 export const shapeLabel = (s: ShapeKind | undefined): string => s === 'line' ? 'Line' : s === 'icon' ? 'Icon' : SHAPES.find((x) => x.id === s)?.label ?? 'Shape'
 
 /** Round 179: a straight line: thickness (px on a 1080 screen), solid or broken, and what sits at each end. An icon uses `w` for its strokes (tenths). */
 export type LineEnd = 'none' | 'arrow' | 'dot' | 'bar'
-export interface LineStyle { w: number; dash: 'solid' | 'dash' | 'dot'; start: LineEnd; end: LineEnd }
+export interface LineStyle { w: number; dash: 'solid' | 'dash' | 'dot' | 'dashdot' | 'double' | 'wavy' | 'zigzag'; start: LineEnd; end: LineEnd }
+/** Round 193 added the last four. */
+export const LINE_LOOKS = ['solid', 'dash', 'dot', 'dashdot', 'double', 'wavy', 'zigzag'] as const
 const ENDS = ['none', 'arrow', 'dot', 'bar']
 export const isLineStyle = (x: unknown): x is LineStyle => {
   if (typeof x !== 'object' || x === null) return false
   const l = x as Record<string, unknown>
-  return num(l.w, 1, 60) && ['solid', 'dash', 'dot'].includes(l.dash as string) && ENDS.includes(l.start as string) && ENDS.includes(l.end as string)
+  return num(l.w, 1, 60) && (LINE_LOOKS as readonly unknown[]).includes(l.dash) && ENDS.includes(l.start as string) && ENDS.includes(l.end as string)
 }
 
 export type Fill =

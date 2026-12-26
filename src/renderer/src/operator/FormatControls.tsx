@@ -171,6 +171,11 @@ export function effectSample(fx: (typeof TEXT_EFFECTS)[number]): CSSProperties {
     case 'glitch': return { textShadow: '-2px 0 0 rgba(0,255,255,.85), 2px 0 0 rgba(255,0,200,.85)' }
     case 'neon': return { color: '#fff', textShadow: '0 0 3px #ff3cac, 0 0 8px #ff3cac' }
     case 'background': return { background: '#ff3cac', color: '#fff', padding: '0 4px', borderRadius: 3 }
+    case 'glow': return { textShadow: '0 0 4px #ff3cac, 0 0 9px #ff3cac' }
+    case 'block': return { textShadow: '1px 1px 0 #ff3cac, 2px 2px 0 #ff3cac, 3px 3px 0 #ff3cac' }
+    case 'cast': return { textShadow: '1px 1px 0 rgba(0,0,0,.45), 2px 2px 0 rgba(0,0,0,.4), 3px 3px 0 rgba(0,0,0,.35), 4px 4px 0 rgba(0,0,0,.3), 5px 5px 0 rgba(0,0,0,.2)' }
+    case 'sticker': return { WebkitTextStroke: '5px #ff3cac', paintOrder: 'stroke fill', textShadow: '0 2px 4px rgba(0,0,0,.6)' }
+    case 'press': return { textShadow: '0 -1px 0 rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.5)' }
     default: return {}
   }
 }

@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowRight, ArrowUp, ArrowUpLeft, ArrowUpRight, Check, Play, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 import { ANIM_EASES, clearAnimations, describeFollow, EFFECT_NAMES, ELEMENT_ANIMATIONS, EXIT_ANIMATIONS, MAX_ANIM_DELAY_MS, MAX_ANIM_DURATION_MS, maxBuildStep, REPEATABLE, TEXT_ENTRANCES, TRANSITIONS, withoutFollow, type AnimEase } from '@shared/animation'
-import { ANIM_PRESETS, DIRS, dirOf, MOVE_SHAPES, movePath, readMove, withDir, type AnimPart, type AnimParts, type AnimPhase, type Dir, type Move } from '@shared/slideEdit'
+import { ANIM_PRESETS, CLOSED_MOVES, DIRS, dirOf, MOVE_SHAPES, movePath, readMove, withDir, type AnimPart, type AnimParts, type AnimPhase, type Dir, type Move } from '@shared/slideEdit'
 import type { SlideElement, TransitionType } from '@shared/types'
 import { ed, Slider } from '../EditorShell'
 import { MotionPanel } from '../MotionPanel'
@@ -12,16 +12,18 @@ import { applyTrial, cancelTrial, gapOf, ownPart, partsOf, removePart, spread, t
 
 /** 'slide', 'fly' and 'wipe' are one choice each, with their direction below. */
 const GROUPS: { name: string; types: string[] }[] = [
-  { name: 'Simple', types: ['appear', 'fade', 'blur', 'zoom', 'pop'] },
+  { name: 'Simple', types: ['appear', 'fade', 'blur', 'zoom', 'pop', 'zoom-out', 'drift', 'shine-in'] },
   { name: 'With a direction', types: ['slide', 'fly', 'wipe'] },
-  { name: 'Lively', types: ['bounce', 'drop', 'flip', 'spin-in', 'swing', 'stretch'] },
-  { name: 'Words', types: ['typewriter', 'words', 'letters'] }
+  { name: 'Opens up', types: ['iris', 'split', 'diamond', 'stretch', 'unfold', 'grow-up'] },
+  { name: 'Lively', types: ['bounce', 'drop', 'swing', 'stamp', 'dash', 'jelly-in', 'roll', 'spin-in'] },
+  { name: 'In depth', types: ['flip', 'tilt-up', 'turn-over', 'whirl'] },
+  { name: 'Words', types: ['typewriter', 'words', 'letters', 'words-fade'] }
 ]
 const FAMILY: Record<string, { family: 'slide' | 'fly' | 'wipe'; dir: Dir; enter: string; exit: string }> = {
   slide: { family: 'slide', dir: 'up', enter: 'Slide in', exit: 'Slide out' }, fly: { family: 'fly', dir: 'left', enter: 'Fly in', exit: 'Fly out' }, wipe: { family: 'wipe', dir: 'right', enter: 'Wipe', exit: 'Wipe away' }
 }
 const ATTENTION: { name: string; types: string[] }[] = [
-  { name: 'And back again', types: ['pulse', 'float', 'shake', 'teeter', 'flash', 'wave', 'boldflash'] },
+  { name: 'And back again', types: ['pulse', 'float', 'shake', 'teeter', 'flash', 'wave', 'boldflash', 'heartbeat', 'breathe', 'hop', 'tada', 'sway', 'nudge', 'shine', 'colours', 'turn'] },
   { name: 'Stays that way', types: ['grow', 'spin', 'transparency', 'darken', 'lighten', 'desaturate'] }
 ]
 const IN_ATTENTION = ATTENTION.flatMap((g) => g.types)
@@ -121,7 +123,7 @@ export function AnimatePanel() {
         {move && <div role="radiogroup" aria-label="Direction" className="flex flex-col gap-1"><span>Direction</span>
           <div className="grid grid-cols-4 gap-1.5">{WAYS.map(([a, name, I]) => <button key={a} type="button" role="radio" data-way={a} aria-checked={move.angle === a} aria-label={name} title={name} className={way} {...hover(moved({ angle: a }))}><I size={16} aria-hidden /></button>)}</div></div>}
         {move && <Slider exact label="Angle" value={move.angle} min={0} max={359} step={1} unit="°" onChange={(v) => tryParts('move', moved({ angle: v }))} />}
-        {move && <Slider exact label={move.shape === 'circle' ? 'How wide' : 'How far'} value={Math.round(move.far)} min={2} max={150} step={1} unit=" %" onChange={(v) => tryParts('move', moved({ far: v }))} />}
+        {move && <Slider exact label={CLOSED_MOVES.includes(move.shape) ? 'How wide' : 'How far'} value={Math.round(move.far)} min={2} max={150} step={1} unit=" %" onChange={(v) => tryParts('move', moved({ far: v }))} />}
         {cur.type === 'grow' && <Slider exact label="Ends at" value={Math.round((cur.scale ?? 1.5) * 100)} min={10} max={400} step={5} unit=" %" onChange={(v) => set({ scale: v / 100 })} />}
         {cur.type === 'transparency' && <Slider exact label="Still shows" value={Math.round((cur.opacity ?? 0.5) * 100)} min={0} max={100} step={5} unit=" %" onChange={(v) => set({ opacity: v / 100 })} />}
         {cur.type === 'spin' && <div className="flex items-end gap-1.5"><div className="min-w-0 flex-1"><Slider exact label="Turns" value={Math.abs(cur.turn ?? 360)} min={15} max={1440} step={15} unit="°" onChange={(v) => set({ turn: (cur.turn ?? 360) < 0 ? -v : v })} /></div>
@@ -171,7 +173,7 @@ export function MovePaths() {
     <svg ref={svg} data-move-paths viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" style={{ zIndex: 16 }}>
       {list.map(({ e, p }) => {
         const cx = e.x + e.w / 2, cy = e.y + e.h / 2, pts = [[0, 0], ...(p.path ? Array.from({ length: p.path.length / 2 }, (_, i) => [p.path![i * 2], p.path![i * 2 + 1]]) : [[p.dx ?? 0, p.dy ?? 0]])].map(([x, y]) => [cx + x, cy + y])
-        const m = readMove(p, aspect), k = m?.shape === 'circle' ? pts[4] : pts[pts.length - 1]
+        const m = readMove(p, aspect), k = m && CLOSED_MOVES.includes(m.shape) ? pts[4] : pts[pts.length - 1]
         const dot = (x: number, y: number, r: number, more: React.SVGProps<SVGEllipseElement>) => <ellipse cx={x} cy={y} rx={r} ry={r * aspect} vectorEffect="non-scaling-stroke" {...more} />
         return <g key={e.id}>
           <polyline points={pts.map((q) => q.join()).join(' ')} fill="none" stroke="#fff" strokeWidth={4} strokeOpacity={0.7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />

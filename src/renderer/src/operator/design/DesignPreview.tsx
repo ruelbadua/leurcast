@@ -29,7 +29,7 @@ export function DesignPreview({ pres, slide, play, w, h }: { pres: PresentationF
   const old = before && liveSlideOf(pres, before)
   const layer = (anim?: string): CSSProperties => ({ position: 'absolute', inset: 0, ...(anim ? { animation: anim } : {}) })
   return (
-    <div className="fx-show" data-design-playing="slide" data-build={build} style={{ position: 'relative', width: w, height: h, overflow: 'hidden', background: '#000' }}>
+    <div className="fx-show" data-design-playing="slide" data-build={build} style={{ position: 'relative', width: w, height: h, overflow: 'hidden', background: '#000', ['--sw' as string]: w }}>
       {old && <div style={layer(tr.out)}><SlideFrame text={old.text} background={old.background} format={old.format} media={old.media} elements={old.elements} w={w} h={h} /></div>}
       <div style={layer(tr.in)}>
         <SlideFrame text={live.text} background={live.background} format={live.format} media={live.media} elements={elements} w={w} h={h} play animate build={build}

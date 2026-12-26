@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowRight, Camera, Eye, EyeOff, FolderOpen, GripVertical, ImageIcon, Lock, Minus, MoveRight, Plus, Search, Share2, Trash2, Type, Unlock, Video } from 'lucide-react'
+import { Camera, Eye, EyeOff, FolderOpen, GripVertical, ImageIcon, Lock, Minus, Plus, Search, Share2, Trash2, Type, Unlock, Video } from 'lucide-react'
 import type { LineStyle } from '@shared/design'
 import { SHAPES } from '@shared/design'
+import { elementDraw } from '@shared/elementDraw'
 import { BACKGROUNDS, COMBOS, DESIGN_CATEGORIES, DESIGNS, FRAME_SHAPES, type DesignCategory } from '@shared/designLibrary'
-import { bgGradient, parseBgGradient, type BgBlend } from '@shared/format'
-import { applyFonts, applyLayout, copyElements, elementLabel, FONT_PAIRS, layerTo, LAYOUTS, PALETTES, recolourSlide, withGroups } from '@shared/slideEdit'
+import { bgGradient, DEFAULT_FORMAT, effectCss, parseBgGradient, type BgBlend } from '@shared/format'
+import { applyFonts, applyLayout, applyLook, copyElements, elementLabel, FONT_PAIRS, layerTo, LAYOUTS, LOOKS, newShape, PALETTES, recolourSlide, withGroups } from '@shared/slideEdit'
 import { ICON_GROUPS, ICONS, iconLabel } from '@shared/slideIcons'
 import type { BackgroundMedia, PresentationFull, PresSlide, SlideElement } from '@shared/types'
 import { BackgroundPicker, MediaThumb } from '../BackgroundPicker'
@@ -128,8 +129,14 @@ export function DesignsPanel() {
 
 const LINES: { name: string; line: LineStyle }[] = [
   { name: 'Line', line: { w: 6, dash: 'solid', start: 'none', end: 'none' } }, { name: 'Dashes', line: { w: 6, dash: 'dash', start: 'none', end: 'none' } }, { name: 'Dots', line: { w: 8, dash: 'dot', start: 'none', end: 'none' } },
-  { name: 'Arrow', line: { w: 6, dash: 'solid', start: 'none', end: 'arrow' } }, { name: 'Two-way arrow', line: { w: 6, dash: 'solid', start: 'arrow', end: 'arrow' } }, { name: 'Line with dots', line: { w: 5, dash: 'solid', start: 'dot', end: 'dot' } }
+  { name: 'Arrow', line: { w: 6, dash: 'solid', start: 'none', end: 'arrow' } }, { name: 'Two-way arrow', line: { w: 6, dash: 'solid', start: 'arrow', end: 'arrow' } }, { name: 'Line with dots', line: { w: 5, dash: 'solid', start: 'dot', end: 'dot' } },
+  // Round 193
+  { name: 'Dash and dot', line: { w: 6, dash: 'dashdot', start: 'none', end: 'none' } }, { name: 'Double line', line: { w: 6, dash: 'double', start: 'none', end: 'none' } }, { name: 'Wavy line', line: { w: 5, dash: 'wavy', start: 'none', end: 'none' } },
+  { name: 'Zigzag', line: { w: 5, dash: 'zigzag', start: 'none', end: 'none' } }, { name: 'Dashed arrow', line: { w: 6, dash: 'dash', start: 'none', end: 'arrow' } }, { name: 'Wavy arrow', line: { w: 5, dash: 'wavy', start: 'none', end: 'arrow' } },
+  { name: 'Line with bars', line: { w: 5, dash: 'solid', start: 'bar', end: 'bar' } }, { name: 'Dot to arrow', line: { w: 5, dash: 'solid', start: 'dot', end: 'arrow' } }, { name: 'Thick bar', line: { w: 22, dash: 'solid', start: 'none', end: 'none' } }
 ]
+/** The line itself, small, drawn as the slide draws it. */
+const LineLook = ({ line }: { line: LineStyle }) => <span aria-hidden className="block h-6 w-16" dangerouslySetInnerHTML={{ __html: elementDraw.overlaySvg({ ...newShape('l', 'line'), line, fill: { type: 'solid', color: 'currentColor' } }, 64, 24, 0.5, ICONS, 'l') }} />
 const tile = 'grid aspect-square cursor-grab place-items-center rounded-xl border border-line bg-raised text-ink hover:border-preview'
 /** Two or more objects drawn as a small picture on a dark ground. */
 const Pieces = ({ make }: { make: (id: () => string) => SlideElement[] }) => {
@@ -138,34 +145,45 @@ const Pieces = ({ make }: { make: (id: () => string) => SlideElement[] }) => {
 }
 export function ElementsPanel() {
   const [q, setQ] = useState('')
+  const [kind, setKind] = useState<'all' | 'lines' | 'shapes' | 'frames' | 'groups' | 'icons'>('all')
   const own = useOwn(C.MY_ELEMENTS)
   const t = q.trim().toLowerCase()
   const has = (s: string): boolean => !t || s.toLowerCase().includes(t)
+  /** A search looks through everything. */
+  const show = (k: typeof kind): boolean => !!t || kind === 'all' || kind === k
+  const lines = LINES.filter((l) => has(`${l.name} line`)), frames = FRAME_SHAPES.filter((s) => has(`${SHAPES.find((x) => x.id === s)?.label} picture frame`)), groups = COMBOS.filter((c) => has(`${c.name} ${c.group}`))
   const icons = Object.keys(ICONS).filter((k) => has(`${iconLabel(k)} ${ICONS[k][0]}`))
   return (
     <div className="flex flex-col gap-3">
-      <Find value={q} onChange={setQ} label="Find a shape or icon" />
+      <Find value={q} onChange={setQ} label="Find a shape, icon or block" />
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kind of element">
+        {([['all', 'All'], ['lines', 'Lines'], ['shapes', 'Shapes'], ['frames', 'Picture frames'], ['groups', 'Ready blocks'], ['icons', 'Icons']] as [typeof kind, string][]).map(([id, label]) => (
+          <button key={id} type="button" data-kind={id} aria-pressed={kind === id && !t} onClick={() => { setKind(id); setQ('') }} className="rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] text-muted hover:text-ink aria-pressed:border-preview aria-pressed:bg-preview/15 aria-pressed:text-ink">{label}</button>
+        ))}
+      </div>
       <p className="text-[11px] text-muted">Click to add, or drag onto the slide.</p>
-      {!t && <>
+      {show('lines') && lines.length > 0 && <>
         <Head>Lines and arrows</Head>
-        <div className="grid grid-cols-3 gap-2">{LINES.map((l) => (
+        <div className="grid grid-cols-3 gap-2">{lines.map((l) => (
           <button key={l.name} type="button" aria-label={l.name} title={l.name} draggable onDragStart={(e) => C.carry(e, (at) => C.addLine(l.line, at))} onClick={() => C.addLine(l.line)} className="grid h-11 cursor-grab place-items-center rounded-xl border border-line bg-raised text-ink hover:border-preview">
-            {l.line.end === 'arrow' ? l.line.start === 'arrow' ? <span className="flex"><MoveRight size={20} className="-mr-2 rotate-180" /><MoveRight size={20} /></span> : <ArrowRight size={24} /> : <Minus size={30} strokeDasharray={l.line.dash === 'dash' ? '4 3' : l.line.dash === 'dot' ? '0.5 3' : undefined} />}
+            <LineLook line={l.line} />
           </button>
         ))}</div>
       </>}
-      {SHAPE_GROUPS.map((g) => {
+      {show('shapes') && SHAPE_GROUPS.map((g) => {
         const l = SHAPES.filter((s) => s.group === g && has(`${s.label} ${g}`))
         return l.length > 0 && <div key={g} className="flex flex-col gap-2"><Head>{g}</Head>
           <div className="grid grid-cols-5 gap-1.5">{l.map((s) => <button key={s.id} type="button" data-shape={s.id} aria-label={s.label} title={s.label} draggable onDragStart={(e) => C.carry(e, (at) => C.addShape(s.id, at))} onClick={() => C.addShape(s.id)} className={tile}><ShapeIcon shape={s.id} size={32} /></button>)}</div>
         </div>
       })}
-      {!t && <>
+      {show('frames') && frames.length > 0 && <>
         <Head>Picture frames</Head>
-        <div className="grid grid-cols-5 gap-1.5">{FRAME_SHAPES.map((s) => <button key={s} type="button" aria-label={`Picture frame: ${SHAPES.find((x) => x.id === s)?.label}`} title="Picture frame: drop a picture into it" draggable onDragStart={(e) => C.carry(e, (at) => C.addFrame(s, at))} onClick={() => C.addFrame(s)} className={`${tile} relative`}><ShapeIcon shape={s} size={34} className="opacity-60" /><ImageIcon size={12} aria-hidden className="absolute text-base" /></button>)}</div>
+        <div className="grid grid-cols-5 gap-1.5">{frames.map((s) => <button key={s} type="button" aria-label={`Picture frame: ${SHAPES.find((x) => x.id === s)?.label}`} title="Picture frame: drop a picture into it" draggable onDragStart={(e) => C.carry(e, (at) => C.addFrame(s, at))} onClick={() => C.addFrame(s)} className={`${tile} relative`}><ShapeIcon shape={s} size={34} className="opacity-60" /><ImageIcon size={12} aria-hidden className="absolute text-base" /></button>)}</div>
         <button type="button" className={`${ed.btn} py-2`} onClick={() => C.addCamera()}><Camera size={15} aria-hidden /> Live camera in a frame</button>
-        {(['Photo layouts', 'Decorations', 'Labels'] as const).map((g) => <div key={g} className="flex flex-col gap-2"><Head>{g}</Head>
-          <div className="grid grid-cols-2 gap-2">{COMBOS.filter((c) => c.group === g).map((c) => <button key={c.id} type="button" title={c.name} draggable onDragStart={(e) => C.carry(e, (at) => C.addCombo(c, at))} onClick={() => C.addCombo(c)} className={card}><Pieces make={c.make} /><span className="block truncate px-2 py-1 text-[11px] text-ink">{c.name}</span></button>)}</div></div>)}
+      </>}
+      {show('groups') && (['Content blocks', 'Photo layouts', 'Decorations', 'Labels', ...(t ? ['Headings' as const] : [])] as const).map((g) => groups.some((c) => c.group === g) && <div key={g} className="flex flex-col gap-2"><Head>{g}</Head>
+          <div className="grid grid-cols-2 gap-2">{groups.filter((c) => c.group === g).map((c) => <button key={c.id} type="button" data-combo={c.id} title={c.name} draggable onDragStart={(e) => C.carry(e, (at) => C.addCombo(c, at))} onClick={() => C.addCombo(c)} className={card}><Pieces make={c.make} /><span className="block truncate px-2 py-1 text-[11px] text-ink">{c.name}</span></button>)}</div></div>)}
+      {!t && show('groups') && <>
         <Head>My elements</Head>
         {own.items.length === 0 && <p className="text-xs text-muted">Right-click objects on the slide and choose Save to My elements.</p>}
         <div className="grid grid-cols-2 gap-2">{own.items.map((p) => (
@@ -173,14 +191,14 @@ export function ElementsPanel() {
             <button type="button" aria-label={`Delete ${p.title}`} className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-md bg-panel/90 text-muted opacity-0 hover:text-live focus-visible:opacity-100 group-hover/own:opacity-100" onClick={() => void removeOwn(p, own.reload)}><Trash2 size={12} /></button></div>
         ))}</div>
       </>}
-      {ICON_GROUPS.map((g) => {
+      {show('icons') && ICON_GROUPS.map((g) => {
         const l = icons.filter((k) => ICONS[k][0] === g)
         return l.length > 0 && <div key={g} className="flex flex-col gap-2"><Head>Icons: {g}</Head>
           <div className="grid grid-cols-6 gap-1.5">{l.map((k) => <button key={k} type="button" data-icon={k} aria-label={iconLabel(k)} title={iconLabel(k)} draggable onDragStart={(e) => C.carry(e, (at) => C.addShape('icon', at, k))} onClick={() => C.addShape('icon', undefined, k)} className={tile}>
             <svg aria-hidden viewBox="0 0 24 24" width={20} height={20} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[k][1] }} /></button>)}</div>
         </div>
       })}
-      {t && icons.length === 0 && !SHAPES.some((s) => has(`${s.label} ${s.group}`)) && <p className="text-xs text-muted">Nothing has that name.</p>}
+      {t && icons.length + lines.length + frames.length + groups.length === 0 && !SHAPES.some((s) => has(`${s.label} ${s.group}`)) && <p className="text-xs text-muted">Nothing has that name.</p>}
     </div>
   )
 }
@@ -197,7 +215,7 @@ export function TextPanel() {
       <button type="button" className={`${ed.primary} py-2.5 text-sm`} onClick={() => C.addText()}><Type size={16} aria-hidden /> Add a text box</button>
       {styles.map((s) => <button key={s.name} type="button" draggable onDragStart={(e) => C.carry(e, (at) => C.addText(s.p, at))} onClick={() => C.addText(s.p)} className={`cursor-grab rounded-xl border border-line bg-raised px-3 py-3 text-left text-ink hover:border-preview ${s.cls}`}>{s.name}</button>)}
       <Head>Ready headings</Head>
-      <div className="grid grid-cols-2 gap-2">{COMBOS.filter((c) => c.group === 'Headings').map((c) => <button key={c.id} type="button" title={c.name} draggable onDragStart={(e) => C.carry(e, (at) => C.addCombo(c, at))} onClick={() => C.addCombo(c)} className={card}><Pieces make={c.make} /><span className="block truncate px-2 py-1 text-[11px] text-ink">{c.name}</span></button>)}</div>
+      <div className="grid grid-cols-2 gap-2">{COMBOS.filter((c) => c.group === 'Headings').map((c) => <button key={c.id} type="button" data-combo={c.id} title={c.name} draggable onDragStart={(e) => C.carry(e, (at) => C.addCombo(c, at))} onClick={() => C.addCombo(c)} className={card}><Pieces make={c.make} /><span className="block truncate px-2 py-1 text-[11px] text-ink">{c.name}</span></button>)}</div>
       <p className="text-[11px] text-muted">Double-click words on the slide to type, and to make single words bold, coloured or highlighted.</p>
     </div>
   )
@@ -285,6 +303,18 @@ export function StylesPanel() {
   return (
     <div className="flex flex-col gap-3">
       <Chips label="Where the style goes" value={all ? 'all' : 'one'} options={[{ id: 'one', label: 'This slide' }, { id: 'all', label: 'Every slide' }]} onChange={(v) => setAll(v === 'all')} />
+      <Head>Looks</Head>
+      <p className="text-[11px] text-muted">Colours, fonts and the heading’s effect together. Pictures and places stay as they are.</p>
+      <div className="grid grid-cols-2 gap-2">{LOOKS.map((l) => {
+        const p = PALETTES.find((x) => x.id === l.palette)!, f = FONT_PAIRS.find((x) => x.id === l.fonts)!
+        return (
+          <button key={l.id} type="button" data-look={l.id} title={`${p.name}, ${f.head}`} className={card} onClick={() => apply((s, pr) => applyLook(s, l, pr))}>
+            <span aria-hidden className="flex h-14 flex-col items-center justify-center gap-0.5" style={{ background: `linear-gradient(150deg, ${p.bg}, ${p.bg2})` }}>
+              <span className="text-lg leading-none" style={{ color: p.text, fontFamily: f.head, fontWeight: f.weight, ...(l.effect ? effectCss({ ...DEFAULT_FORMAT, color: p.text, effect: l.effect, effectColor: p.accent }) : {}) }}>Grace</span><span className="text-[10px]" style={{ color: p.accent, fontFamily: f.body }}>and peace</span>
+            </span><span className="block truncate px-2 py-1 text-[11px] text-ink">{l.name}</span>
+          </button>
+        )
+      })}</div>
       <Head>Colours</Head>
       <div className="grid grid-cols-2 gap-2">{PALETTES.map((p) => (
         <button key={p.id} type="button" data-palette={p.id} title={p.name} className={card} onClick={() => apply((s, pr) => recolourSlide(s, p, pr))}>

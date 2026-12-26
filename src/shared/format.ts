@@ -145,12 +145,13 @@ export function rgba(hex: string, opacity: number): string {
 const CAPS = { none: 'none', upper: 'uppercase', lower: 'lowercase', title: 'capitalize' } as const
 
 /** Round 44: the text effects, as offered in the editors (Canva-style). */
-export const TEXT_EFFECTS = ['none', 'lift', 'hollow', 'splice', 'outline', 'echo', 'glitch', 'neon', 'background'] as const
+export const TEXT_EFFECTS = ['none', 'lift', 'hollow', 'splice', 'outline', 'echo', 'glitch', 'neon', 'background', 'glow', 'block', 'cast', 'sticker', 'press'] as const
 export const TEXT_EFFECT_NAMES: Record<TextEffect, string> = {
-  none: 'None', lift: 'Lift', hollow: 'Hollow', splice: 'Splice', outline: 'Outline', echo: 'Echo', glitch: 'Glitch', neon: 'Neon', background: 'Background'
+  none: 'None', lift: 'Lift', hollow: 'Hollow', splice: 'Splice', outline: 'Outline', echo: 'Echo', glitch: 'Glitch', neon: 'Neon', background: 'Background',
+  glow: 'Glow', block: 'Block', cast: 'Long shadow', sticker: 'Sticker', press: 'Pressed' // Round 193
 }
 /** The effects that use the second colour. */
-export const EFFECT_USES_COLOR: Record<TextEffect, boolean> = { none: false, lift: false, hollow: false, splice: true, outline: true, echo: false, glitch: false, neon: true, background: true }
+export const EFFECT_USES_COLOR: Record<TextEffect, boolean> = { none: false, lift: false, hollow: false, splice: true, outline: true, echo: false, glitch: false, neon: true, background: true, glow: true, block: true, cast: false, sticker: true, press: false }
 
 /** CSS for a text effect, given the text colour (f.color) and the effect colour. Shared by every window; pages.ts has the same in plain JS. */
 export function effectCss(f: TextFormat): Record<string, string> {
@@ -164,6 +165,11 @@ export function effectCss(f: TextFormat): Record<string, string> {
     case 'glitch': return { textShadow: '-0.05em 0 0 rgba(0,255,255,0.85), 0.05em 0 0 rgba(255,0,200,0.85)' }
     case 'neon': return { textShadow: `0 0 0.05em #fff, 0 0 0.15em ${e}, 0 0 0.35em ${e}, 0 0 0.7em ${e}` }
     case 'background': return { background: e, padding: '0.05em 0.3em', borderRadius: '0.15em', boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone', textShadow: 'none' }
+    case 'glow': return { textShadow: `0 0 .2em ${e}, 0 0 .5em ${e}, 0 0 .9em ${e}` }
+    case 'block': return { textShadow: [15, 30, 45, 60, 75, 90].map((i) => `.0${i}em .0${i}em 0 ${e}`).join(',') }
+    case 'cast': return { textShadow: [15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240].map((i) => { const d = `.${('00' + i).slice(-3)}em`; return `${d} ${d} 0 rgba(0,0,0,${(250 - i) / 1000})` }).join(',') }
+    case 'sticker': return { WebkitTextStroke: `.16em ${e}`, paintOrder: 'stroke fill', textShadow: '0 .1em .18em rgba(0,0,0,.45)' }
+    case 'press': return { textShadow: '0 -.025em 0 rgba(0,0,0,.55), 0 .03em 0 rgba(255,255,255,.45)' }
     default: return {}
   }
 }

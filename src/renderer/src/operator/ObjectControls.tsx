@@ -109,7 +109,7 @@ export function LineControls({ el, onChange }: { el: SlideElement; onChange: (l:
   return (
     <div className="flex flex-col gap-2.5">
       <Slider exact label="Thickness" value={l.w} min={1} max={60} onChange={(v) => onChange({ ...l, w: v })} />
-      <Chips label="Line" value={l.dash} options={[{ id: 'solid', label: 'Solid' }, { id: 'dash', label: 'Dashes' }, { id: 'dot', label: 'Dots' }]} onChange={(dash) => onChange({ ...l, dash })} />
+      <Chips label="Line" value={l.dash} options={[{ id: 'solid', label: 'Solid' }, { id: 'dash', label: 'Dashes' }, { id: 'dot', label: 'Dots' }, { id: 'dashdot', label: 'Dash and dot' }, { id: 'double', label: 'Double' }, { id: 'wavy', label: 'Wavy' }, { id: 'zigzag', label: 'Zigzag' }]} onChange={(dash) => onChange({ ...l, dash })} />
       <div className="grid grid-cols-2 gap-2">
         <label className={ed.label}>Left end<select className={ed.field} value={l.start} onChange={(e) => onChange({ ...l, start: e.target.value as LineEnd })}>{ENDS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
         <label className={ed.label}>Right end<select className={ed.field} value={l.end} onChange={(e) => onChange({ ...l, end: e.target.value as LineEnd })}>{ENDS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>

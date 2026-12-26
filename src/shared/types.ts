@@ -55,7 +55,7 @@ export interface TextFormat {
  * vertical put upright letters one under another (columns left to right, or right to left); the angles and rotations turn the whole text. */
 export type TextOrient = 'ltr' | 'rtl' | 'ttb' | 'btt' | 'stacked' | 'vertical' | 'angleCcw' | 'angleCw' | 'up' | 'down'
 
-export type TextEffect = 'none' | 'lift' | 'hollow' | 'splice' | 'outline' | 'echo' | 'glitch' | 'neon' | 'background'
+export type TextEffect = 'none' | 'lift' | 'hollow' | 'splice' | 'outline' | 'echo' | 'glitch' | 'neon' | 'background' | 'glow' | 'block' | 'cast' | 'sticker' | 'press'
 
 
 /** An image or video behind the text. Videos are muted and loop. */
@@ -184,6 +184,7 @@ export type LiveCommand =
   | { type: 'build'; delta: 1 | -1 } // play the next animation click, or step one back
 
 export type TransitionType = 'cut' | 'fade' | 'dissolve' | 'push' | 'rise' | 'zoom' | 'wipe' | 'cover' | 'drop' | 'circle'
+  | 'back' | 'lift' | 'split' | 'diagonal' | 'diamond' | 'blur' | 'far' | 'turn' // Round 193
 
 export interface Settings {
   churchName: string

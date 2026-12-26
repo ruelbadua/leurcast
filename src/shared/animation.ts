@@ -13,13 +13,22 @@ export const TRANSITIONS: { type: TransitionType; label: string; short: string }
   // Round 179
   { type: 'cover', label: 'Cover (slides over from the right)', short: 'Cover' },
   { type: 'drop', label: 'Drop (slides down from above)', short: 'Drop' },
-  { type: 'circle', label: 'Circle (opens from the middle)', short: 'Circle' }
+  { type: 'circle', label: 'Circle (opens from the middle)', short: 'Circle' },
+  // Round 193
+  { type: 'back', label: 'Push back (slides in from the left)', short: 'Push back' },
+  { type: 'lift', label: 'Lift (both slides move up)', short: 'Lift' },
+  { type: 'split', label: 'Curtain (opens to both sides)', short: 'Curtain' },
+  { type: 'diagonal', label: 'Diagonal (from corner to corner)', short: 'Diagonal' },
+  { type: 'diamond', label: 'Diamond (opens from the middle)', short: 'Diamond' },
+  { type: 'blur', label: 'Soft focus (comes out of a blur)', short: 'Soft focus' },
+  { type: 'far', label: 'Step back (settles from large)', short: 'Step back' },
+  { type: 'turn', label: 'Page turn (swings round)', short: 'Page turn' }
 ]
 
 export const isTransitionType = (v: unknown): v is TransitionType => TRANSITIONS.some((t) => t.type === v)
 
 /** A sensible length for each transition until the operator sets their own (a push needs a little longer than a dissolve to read well). */
-export const DEFAULT_TRANSITION_MS: Record<TransitionType, number> = { cut: 0, dissolve: 400, fade: 600, push: 500, rise: 500, zoom: 450, wipe: 600, cover: 500, drop: 500, circle: 700 }
+export const DEFAULT_TRANSITION_MS: Record<TransitionType, number> = { cut: 0, dissolve: 400, fade: 600, push: 500, rise: 500, zoom: 450, wipe: 600, cover: 500, drop: 500, circle: 700, back: 500, lift: 600, split: 700, diagonal: 700, diamond: 700, blur: 700, far: 600, turn: 700 }
 
 export type TransitionDurations = Partial<Record<TransitionType, number>>
 export const isTransitionDurations = (x: unknown): x is TransitionDurations =>
@@ -46,7 +55,11 @@ export function transitionFollowUps(key: string, value: unknown, s: { transition
  * A layer being replaced stays underneath until the animation ends, so every transition below
  * still looks right if the animation of the old layer is skipped.
  */
-export function transitionAnimations(type: TransitionType, ms: number): { out?: string; in?: string } {
+/**
+ * How the leaving slide and the arriving one move. Round 193: `words` is for the leaving words where they lie on a background of their own (the audience
+ * screen draws the two apart), so that the old words go as the new slide comes over them instead of staying until the end.
+ */
+export function transitionAnimations(type: TransitionType, ms: number): { out?: string; in?: string; words?: string } {
   if (type === 'cut' || ms <= 0) return {}
   const half = Math.round(ms / 2)
   switch (type) {
@@ -59,6 +72,14 @@ export function transitionAnimations(type: TransitionType, ms: number): { out?: 
     case 'cover': return { in: `pushin ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
     case 'drop': return { in: `dropin ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
     case 'circle': return { in: `circlein ${ms}ms ease-in-out both` }
+    case 'back': return { out: `backout ${ms}ms ease both`, in: `backin ${ms}ms ease both` }
+    case 'lift': return { out: `liftout ${ms}ms ease both`, in: `liftin ${ms}ms ease both` }
+    case 'split': return { in: `splitin ${ms}ms ease-in-out both`, words: `splitout ${ms}ms ease-in-out both` }
+    case 'diagonal': return { in: `diagonalin ${ms}ms ease-in-out both`, words: `diagonalout ${ms}ms ease-in-out both` }
+    case 'diamond': return { in: `diamondin ${ms}ms ease-in-out both`, words: `diamondout ${ms}ms ease-in-out both` }
+    case 'blur': return { in: `blurin ${ms}ms ease both`, words: `fadeout ${ms}ms ease both` }
+    case 'far': return { in: `farin ${ms}ms cubic-bezier(.2,.7,.2,1) both`, words: `fadeout ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
+    case 'turn': return { out: `fadeout ${ms}ms ease both`, in: `turnin ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
   }
 }
 
@@ -67,6 +88,8 @@ export function transitionAnimations(type: TransitionType, ms: number): { out?: 
 export type ElementAnimType = 'none' | 'appear' | 'fade' | 'slide-up' | 'slide-down' | 'slide-left' | 'slide-right' | 'zoom' | 'pop' | 'wipe-from-left' | 'wipe-from-right' | 'wipe-from-top' | 'wipe-from-bottom'
   // Round 179: more ways in and out. 'fly-…' comes all the way from outside the slide; the last three bring the words in piece by piece.
   | 'bounce' | 'drop' | 'flip' | 'spin-in' | 'swing' | 'stretch' | 'blur' | 'fly-left' | 'fly-right' | 'fly-up' | 'fly-down' | 'typewriter' | 'words' | 'letters'
+  // Round 193
+  | 'tilt-up' | 'turn-over' | 'whirl' | 'roll' | 'grow-up' | 'unfold' | 'zoom-out' | 'stamp' | 'dash' | 'jelly-in' | 'drift' | 'shine-in' | 'iris' | 'split' | 'diamond' | 'words-fade'
 /** Round 179: how a movement speeds up and slows down. Missing = smooth, as before. */
 export type AnimEase = 'smooth' | 'linear' | 'ease-in' | 'ease-out' | 'spring'
 export const ANIM_EASES: { id: AnimEase; label: string }[] = [
@@ -94,14 +117,17 @@ export type EmphasisType = 'pulse' | 'spin' | 'grow' | 'teeter' | 'flash' | 'tra
   | 'italic' | 'font'
   // Round 179
   | 'float' | 'shake'
-export const EMPHASIS_TYPES: readonly EmphasisType[] = ['pulse', 'spin', 'grow', 'teeter', 'flash', 'transparency', 'color', 'darken', 'lighten', 'desaturate', 'complementary', 'boldflash', 'underline', 'wave', 'italic', 'font', 'float', 'shake']
+  // Round 193
+  | 'heartbeat' | 'breathe' | 'hop' | 'tada' | 'sway' | 'nudge' | 'shine' | 'colours' | 'turn'
+export const EMPHASIS_TYPES: readonly EmphasisType[] = ['pulse', 'spin', 'grow', 'teeter', 'flash', 'transparency', 'color', 'darken', 'lighten', 'desaturate', 'complementary', 'boldflash', 'underline', 'wave', 'italic', 'font', 'float', 'shake', 'heartbeat', 'breathe', 'hop', 'tada', 'sway', 'nudge', 'shine', 'colours', 'turn']
 /** Round 80: the names the editor shows for each effect. */
 export const EFFECT_NAMES: Record<string, string> = {
   pulse: 'Pulse', spin: 'Spin', grow: 'Grow or shrink', teeter: 'Teeter', flash: 'Flash', transparency: 'See-through', color: 'Change colour', darken: 'Darken',
-  lighten: 'Lighten', desaturate: 'Grey (desaturate)', complementary: 'Complementary colour', boldflash: 'Bold flash', underline: 'Underline', wave: 'Wave', italic: 'Italic', font: 'Change font', move: 'Motion path', float: 'Float', shake: 'Shake'
+  lighten: 'Lighten', desaturate: 'Grey (desaturate)', complementary: 'Complementary colour', boldflash: 'Bold flash', underline: 'Underline', wave: 'Wave', italic: 'Italic', font: 'Change font', move: 'Motion path', float: 'Float', shake: 'Shake',
+  heartbeat: 'Heartbeat', breathe: 'Breathe', hop: 'Hop', tada: 'Celebrate', sway: 'Sway', nudge: 'Nudge', shine: 'Shine', colours: 'All colours', turn: 'Keep turning'
 }
 /** Round 179: emphasis that ends where it began, so it can repeat (`repeat`). */
-export const REPEATABLE: readonly EmphasisType[] = ['pulse', 'float', 'shake', 'teeter', 'flash', 'boldflash', 'wave']
+export const REPEATABLE: readonly EmphasisType[] = ['pulse', 'float', 'shake', 'teeter', 'flash', 'boldflash', 'wave', 'heartbeat', 'breathe', 'hop', 'tada', 'sway', 'nudge', 'shine', 'colours', 'turn']
 /** Round 80: how many points a curved motion path keeps (after its start), sampled evenly along the curve. */
 export const PATH_POINTS = 8
 export interface AnimFollow {
@@ -157,10 +183,27 @@ export const ELEMENT_ANIMATIONS: { type: ElementAnimType; label: string }[] = [
   { type: 'fly-down', label: 'Fly in from the top edge' },
   { type: 'typewriter', label: 'Typewriter (letter by letter)' },
   { type: 'words', label: 'Word by word' },
-  { type: 'letters', label: 'Letters rise' }
+  { type: 'letters', label: 'Letters rise' },
+  // Round 193
+  { type: 'words-fade', label: 'Words fade in' },
+  { type: 'zoom-out', label: 'Settle from large' },
+  { type: 'drift', label: 'Drift up' },
+  { type: 'shine-in', label: 'Out of the light' },
+  { type: 'iris', label: 'Open as a circle' },
+  { type: 'split', label: 'Open to both sides' },
+  { type: 'diamond', label: 'Open as a diamond' },
+  { type: 'unfold', label: 'Unfold' },
+  { type: 'grow-up', label: 'Grow up' },
+  { type: 'tilt-up', label: 'Tilt up' },
+  { type: 'turn-over', label: 'Turn over' },
+  { type: 'whirl', label: 'Whirl round' },
+  { type: 'roll', label: 'Roll in' },
+  { type: 'stamp', label: 'Stamp' },
+  { type: 'dash', label: 'Dash in' },
+  { type: 'jelly-in', label: 'Jelly' }
 ]
 /** Round 179: entrances that move the words, not the box. Anything that is not text fades in instead. */
-export const TEXT_ENTRANCES: readonly ElementAnimType[] = ['typewriter', 'words', 'letters']
+export const TEXT_ENTRANCES: readonly ElementAnimType[] = ['typewriter', 'words', 'letters', 'words-fade']
 /** Round 179: ways out. Each is the entrance of the same name played backwards ('fade' keeps its Round 78 form). */
 export const EXIT_ANIMATIONS: { type: ElementAnimType; label: string }[] = [
   { type: 'fade', label: 'Fade out' }, { type: 'appear', label: 'Disappear (instantly)' },
@@ -168,7 +211,10 @@ export const EXIT_ANIMATIONS: { type: ElementAnimType; label: string }[] = [
   { type: 'zoom', label: 'Shrink away' }, { type: 'pop', label: 'Pop out' }, { type: 'bounce', label: 'Bounce out' }, { type: 'flip', label: 'Flip away' }, { type: 'spin-in', label: 'Spin away' },
   { type: 'stretch', label: 'Squeeze shut' }, { type: 'blur', label: 'Blur away' },
   { type: 'fly-left', label: 'Fly out to the right edge' }, { type: 'fly-right', label: 'Fly out to the left edge' }, { type: 'fly-up', label: 'Fly out at the bottom' }, { type: 'fly-down', label: 'Fly out at the top' },
-  { type: 'wipe-from-left', label: 'Wipe away to the left' }, { type: 'wipe-from-right', label: 'Wipe away to the right' }, { type: 'wipe-from-top', label: 'Wipe away upwards' }, { type: 'wipe-from-bottom', label: 'Wipe away downwards' }
+  { type: 'wipe-from-left', label: 'Wipe away to the left' }, { type: 'wipe-from-right', label: 'Wipe away to the right' }, { type: 'wipe-from-top', label: 'Wipe away upwards' }, { type: 'wipe-from-bottom', label: 'Wipe away downwards' },
+  // Round 193
+  { type: 'zoom-out', label: 'Grow and vanish' }, { type: 'drift', label: 'Drift away' }, { type: 'shine-in', label: 'Into the light' }, { type: 'iris', label: 'Close as a circle' }, { type: 'split', label: 'Close from both sides' }, { type: 'diamond', label: 'Close as a diamond' },
+  { type: 'unfold', label: 'Fold up' }, { type: 'grow-up', label: 'Sink down' }, { type: 'tilt-up', label: 'Tilt away' }, { type: 'turn-over', label: 'Turn away' }, { type: 'whirl', label: 'Whirl away' }, { type: 'roll', label: 'Roll away' }, { type: 'dash', label: 'Dash off' }
 ]
 
 export const MAX_ANIM_DELAY_MS = 20000
@@ -270,7 +316,7 @@ export interface TimelineState {
   /** Round 84: italic or a font that a style emphasis left on it. */
   italic?: boolean; font?: string
   /** Round 179: the words come in piece by piece at this click. */
-  words?: { type: 'typewriter' | 'words' | 'letters'; delayMs: number; durationMs: number }
+  words?: { type: 'typewriter' | 'words' | 'letters' | 'words-fade'; delayMs: number; durationMs: number }
 }
 
 /**
@@ -287,7 +333,7 @@ const PATH_POINTS = 8
 // The look a colour emphasis leaves on an object (Round 80).
 const FILTERS: Record<string, string> = { darken: 'brightness(0.55)', lighten: 'brightness(1.5)', desaturate: 'grayscale(1)', complementary: 'hue-rotate(180deg)' }
 const EASES: Record<string, string> = { smooth: 'cubic-bezier(.2,.7,.2,1)', linear: 'linear', 'ease-in': 'cubic-bezier(.5,0,.75,0)', 'ease-out': 'cubic-bezier(.16,1,.3,1)', spring: 'cubic-bezier(.34,1.56,.64,1)' }
-const WORDS = ['typewriter', 'words', 'letters']
+const WORDS = ['typewriter', 'words', 'letters', 'words-fade']
 return function timelineState(a, build, size, animate = true): TimelineState {
   const none: TimelineState = { hidden: false, vars: {} }
   if (!a) return none
@@ -476,6 +522,43 @@ export const ANIMATION_KEYFRAMES_CSS = `
 @keyframes el-fly-out { from { transform: translate(0, 0) } to { transform: translate(var(--ox), var(--oy)) } }
 @keyframes el-float { 0%, 100% { translate: var(--tx1) var(--ty1) } 50% { translate: var(--tx1) calc(var(--ty1) - 5%) } }
 @keyframes el-shake { 0%, 100% { translate: var(--tx1) var(--ty1) } 15%, 45%, 75% { translate: calc(var(--tx1) - 2%) var(--ty1) } 30%, 60%, 90% { translate: calc(var(--tx1) + 2%) var(--ty1) } }
+@keyframes backin { from { transform: translateX(-100%) } to { transform: translateX(0) } }
+@keyframes backout { from { transform: translateX(0) } to { transform: translateX(100%) } }
+@keyframes liftin { from { transform: translateY(100%) } to { transform: translateY(0) } }
+@keyframes liftout { from { transform: translateY(0) } to { transform: translateY(-100%) } }
+@keyframes splitin { from { clip-path: inset(0 50% 0 50%) } to { clip-path: inset(0 0 0 0) } }
+@keyframes diagonalin { from { clip-path: polygon(0 0, 0 0, -100% 100%, -100% 100%) } to { clip-path: polygon(0 0, 200% 0, 100% 100%, -100% 100%) } }
+@keyframes diamondin { from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%) } to { clip-path: polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%) } }
+@keyframes blurin { from { opacity: 0; filter: blur(18px) } to { opacity: 1; filter: blur(0px) } }
+@keyframes farin { from { transform: scale(1.18); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+@keyframes splitout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0, 50% 100%, 50% 100%, 50% 0, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0, 0 100%, 100% 100%, 100% 0, 0 0) } }
+@keyframes diagonalout { from { clip-path: polygon(0 0, 300% 0, 300% 100%, -100% 100%) } to { clip-path: polygon(200% 0, 300% 0, 300% 100%, 100% 100%) } }
+@keyframes diamondout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% -50%, 150% 50%, 50% 150%, -50% 50%, 50% -50%, 0 0) } }
+@keyframes turnin { from { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(80deg); opacity: 0 } 35% { opacity: 1 } to { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(0deg); opacity: 1 } }
+@keyframes el-tilt-up { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(20%) rotateX(-70deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(0) rotateX(0deg) } }
+@keyframes el-turn-over { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(90deg) } 60% { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(-12deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(0deg) } }
+@keyframes el-whirl { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateY(-360deg) scale(.5) } 40% { opacity: 1 } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateY(0deg) scale(1) } }
+@keyframes el-roll { from { opacity: 0; transform: translateX(-60%) rotate(-120deg) } to { opacity: 1; transform: translateX(0) rotate(0deg) } }
+@keyframes el-grow-up { from { opacity: 0; transform: translateY(50%) scaleY(0) } 15% { opacity: 1 } to { opacity: 1; transform: translateY(0) scaleY(1) } }
+@keyframes el-unfold { from { opacity: 0; transform: scaleY(0) } 15% { opacity: 1 } to { opacity: 1; transform: scaleY(1) } }
+@keyframes el-zoom-out { from { opacity: 0; transform: scale(1.6) } to { opacity: 1; transform: scale(1) } }
+@keyframes el-stamp { 0% { opacity: 0; transform: scale(2.4) rotate(-10deg) } 55% { opacity: 1; transform: scale(.94) rotate(0deg) } 75% { transform: scale(1.03) } 100% { opacity: 1; transform: scale(1) } }
+@keyframes el-dash { 0% { opacity: 0; transform: translateX(60%) skewX(-24deg) } 60% { opacity: 1; transform: translateX(-3%) skewX(12deg) } 80% { transform: translateX(1%) skewX(-4deg) } 100% { opacity: 1; transform: translateX(0) skewX(0deg) } }
+@keyframes el-jelly-in { 0% { opacity: 0; transform: scale(.4, .4) } 35% { opacity: 1; transform: scale(1.18, .84) } 55% { transform: scale(.9, 1.1) } 75% { transform: scale(1.05, .96) } 100% { opacity: 1; transform: scale(1, 1) } }
+@keyframes el-drift { from { opacity: 0; transform: translateY(30%) scale(.97); filter: blur(8px) } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px) } }
+@keyframes el-shine-in { 0% { opacity: 0; filter: brightness(4) blur(12px) } 45% { opacity: 1; filter: brightness(2.2) blur(3px) } 100% { opacity: 1; filter: brightness(1) blur(0px) } }
+@keyframes el-iris { from { clip-path: circle(0% at 50% 50%) } to { clip-path: circle(150% at 50% 50%) } }
+@keyframes el-split { from { clip-path: inset(-50% 50% -50% 50%) } to { clip-path: inset(-50%) } }
+@keyframes el-diamond { from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%) } to { clip-path: polygon(50% -200%, 300% 50%, 50% 300%, -200% 50%) } }
+@keyframes el-heartbeat { 0%, 28%, 56%, 100% { scale: var(--s1) } 14%, 42% { scale: calc(var(--s1) * 1.14) } }
+@keyframes el-breathe { 0%, 100% { scale: var(--s1); opacity: 1 } 50% { scale: calc(var(--s1) * 1.05); opacity: .78 } }
+@keyframes el-hop { 0%, 60%, 100% { translate: var(--tx1) var(--ty1) } 25% { translate: var(--tx1) calc(var(--ty1) - 18%) } 78% { translate: var(--tx1) calc(var(--ty1) - 6%) } }
+@keyframes el-tada { 0%, 100% { scale: var(--s1); rotate: var(--r1) } 15% { scale: calc(var(--s1) * .92); rotate: calc(var(--r1) - 3deg) } 35%, 55%, 75% { scale: calc(var(--s1) * 1.1); rotate: calc(var(--r1) + 3deg) } 45%, 65%, 85% { scale: calc(var(--s1) * 1.1); rotate: calc(var(--r1) - 3deg) } }
+@keyframes el-sway { 0%, 100% { rotate: var(--r1) } 25% { rotate: calc(var(--r1) + 2.5deg) } 75% { rotate: calc(var(--r1) - 2.5deg) } }
+@keyframes el-nudge { 0%, 100% { translate: var(--tx1) var(--ty1) } 50% { translate: calc(var(--tx1) + 6%) var(--ty1) } }
+@keyframes el-shine { 50% { filter: brightness(1.7) } }
+@keyframes el-colours { from { filter: hue-rotate(0deg) } to { filter: hue-rotate(360deg) } }
+@keyframes el-turn { from { rotate: var(--r1); animation-timing-function: linear } to { rotate: calc(var(--r1) + 360deg) } }
 `
 
 /** Round 179: how long click `step` of a slide takes until everything on it has settled (what repeats for ever counts once). */

@@ -294,7 +294,7 @@ function ElementBody({ e, f, ts, w, h, still, motion }: { e: SlideElement; f: Te
   if (e.kind === 'text') {
     if (e.fx?.curve) return <Drawing svg={ED.curvedSvg(e, f, parseRich(e.text), pw, ph, h, uid)} />
     // Round 179: words that come in piece by piece as the object's own entrance (typewriter, word by word, rising letters).
-    const words: MotionPlay | undefined = ts.words ? { fx: { type: ts.words.type === 'typewriter' ? 'type-on' : ts.words.type === 'words' ? 'word-rise' : 'char-cascade', speed: 'custom', durationMs: ts.words.durationMs, delayMs: ts.words.delayMs, easing: 'smooth', loop: false }, phase: 'in' } : motion
+    const words: MotionPlay | undefined = ts.words ? { fx: { type: ts.words.type === 'typewriter' ? 'type-on' : ts.words.type === 'words' ? 'word-rise' : ts.words.type === 'words-fade' ? 'word-fade' : 'char-cascade', speed: 'custom', durationMs: ts.words.durationMs, delayMs: ts.words.delayMs, easing: 'smooth', loop: false }, phase: 'in' } : motion
     // Round 84: italic / font emphasis stays; Round 80: so does an underline.
     return <FormattedText rich motion={words} text={e.text} f={f} style={{ width: '100%', ...textStyle(f, h), ...textFxCss(e.fx, f.shadow, f, k), ...(ts.italic ? { fontStyle: 'italic' } : {}), ...(ts.font ? { fontFamily: `"${ts.font}", ${textStyle(f, h).fontFamily ?? 'sans-serif'}` } : {}) }} />
   }
@@ -457,10 +457,10 @@ function useLayers<T>(value: T, sig: string, fadeMs: number, mode: TransitionTyp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, fadeMs, mode, cut])
   const trans = layers.length === 2 ? layers[1].anim : 'none'
-  const styleFor = (i: number): CSSProperties => {
+  const styleFor = (i: number, words = false): CSSProperties => {
     if (layers.length < 2 || trans === 'none') return {}
     const a = transitionAnimations(trans, fadeMs) // the leaving layer (0) and the arriving one (1)
-    const animation = i === 0 ? a.out : a.in
+    const animation = i === 0 ? a.out ?? (words ? a.words : undefined) : a.in
     return animation ? { animation } : {}
   }
   return { layers, styleFor }
@@ -548,7 +548,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
       {camera?.backdrop}
       {camera?.slidesOnTop && camera.node}
       <RestContext.Provider value={resting}>
-      <div data-resting={resting || undefined} style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
+      <div data-resting={resting || undefined} style={{ position: 'absolute', left: `${box.x}%`, top: `${box.y}%`, width: `${box.w}%`, height: `${box.h}%`, overflow: 'hidden', ['--sw' as string]: sw, visibility: covered || (camera && !camera.slidesVisible) ? 'hidden' : 'visible',
         ...(camera?.slidesOnTop ? { borderRadius: Math.round(w * 0.008), boxShadow: '0 8px 30px rgba(0,0,0,.55)' } : {}),
         ...(camera?.slidesRounded ? { borderRadius: Math.round(w * 0.012), boxShadow: `0 ${w * 0.006}px ${w * 0.02}px rgba(0,0,0,.55)` } : {}),
         // Live zoom: only the slide is magnified. Messages, the logo and the camera stay where they are.
@@ -563,7 +563,7 @@ export function OutputView({ frame, w, h, fadeMs, mode, cut = false, still = fal
         {text.layers.map((l, i) => {
           const play = playFor(l.value.motion, i)
           return (
-          <div key={l.id} style={{ position: 'absolute', inset: 0, ...(play ? {} : text.styleFor(i)) }}>
+          <div key={l.id} style={{ position: 'absolute', inset: 0, ...(play ? {} : text.styleFor(i, true)) }}>
             <SlideText text={l.value.text} format={l.value.format} elements={l.value.elements} w={sw} h={sh} animate={!still} still={still} build={builds.current.get(l.id)} alt={l.value.alt} altStyle={altStyle} motion={play} />
             <CreditLine text={l.value.footer} format={l.value.format} w={sw} h={sh} scale={creditScale} />
           </div>

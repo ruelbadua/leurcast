@@ -156,6 +156,43 @@ button, [role='tab'] { border-radius: 8px; }
 @keyframes el-fly-out { from { transform: translate(0, 0) } to { transform: translate(var(--ox), var(--oy)) } }
 @keyframes el-float { 0%, 100% { translate: var(--tx1) var(--ty1) } 50% { translate: var(--tx1) calc(var(--ty1) - 5%) } }
 @keyframes el-shake { 0%, 100% { translate: var(--tx1) var(--ty1) } 15%, 45%, 75% { translate: calc(var(--tx1) - 2%) var(--ty1) } 30%, 60%, 90% { translate: calc(var(--tx1) + 2%) var(--ty1) } }
+@keyframes backin { from { transform: translateX(-100%) } to { transform: translateX(0) } }
+@keyframes backout { from { transform: translateX(0) } to { transform: translateX(100%) } }
+@keyframes liftin { from { transform: translateY(100%) } to { transform: translateY(0) } }
+@keyframes liftout { from { transform: translateY(0) } to { transform: translateY(-100%) } }
+@keyframes splitin { from { clip-path: inset(0 50% 0 50%) } to { clip-path: inset(0 0 0 0) } }
+@keyframes diagonalin { from { clip-path: polygon(0 0, 0 0, -100% 100%, -100% 100%) } to { clip-path: polygon(0 0, 200% 0, 100% 100%, -100% 100%) } }
+@keyframes diamondin { from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%) } to { clip-path: polygon(50% -50%, 150% 50%, 50% 150%, -50% 50%) } }
+@keyframes blurin { from { opacity: 0; filter: blur(18px) } to { opacity: 1; filter: blur(0px) } }
+@keyframes farin { from { transform: scale(1.18); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+@keyframes splitout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0, 50% 100%, 50% 100%, 50% 0, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0, 0 100%, 100% 100%, 100% 0, 0 0) } }
+@keyframes diagonalout { from { clip-path: polygon(0 0, 300% 0, 300% 100%, -100% 100%) } to { clip-path: polygon(200% 0, 300% 0, 300% 100%, 100% 100%) } }
+@keyframes diamondout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% -50%, 150% 50%, 50% 150%, -50% 50%, 50% -50%, 0 0) } }
+@keyframes turnin { from { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(80deg); opacity: 0 } 35% { opacity: 1 } to { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(0deg); opacity: 1 } }
+@keyframes el-tilt-up { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(20%) rotateX(-70deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(0) rotateX(0deg) } }
+@keyframes el-turn-over { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(90deg) } 60% { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(-12deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(0deg) } }
+@keyframes el-whirl { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateY(-360deg) scale(.5) } 40% { opacity: 1 } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateY(0deg) scale(1) } }
+@keyframes el-roll { from { opacity: 0; transform: translateX(-60%) rotate(-120deg) } to { opacity: 1; transform: translateX(0) rotate(0deg) } }
+@keyframes el-grow-up { from { opacity: 0; transform: translateY(50%) scaleY(0) } 15% { opacity: 1 } to { opacity: 1; transform: translateY(0) scaleY(1) } }
+@keyframes el-unfold { from { opacity: 0; transform: scaleY(0) } 15% { opacity: 1 } to { opacity: 1; transform: scaleY(1) } }
+@keyframes el-zoom-out { from { opacity: 0; transform: scale(1.6) } to { opacity: 1; transform: scale(1) } }
+@keyframes el-stamp { 0% { opacity: 0; transform: scale(2.4) rotate(-10deg) } 55% { opacity: 1; transform: scale(.94) rotate(0deg) } 75% { transform: scale(1.03) } 100% { opacity: 1; transform: scale(1) } }
+@keyframes el-dash { 0% { opacity: 0; transform: translateX(60%) skewX(-24deg) } 60% { opacity: 1; transform: translateX(-3%) skewX(12deg) } 80% { transform: translateX(1%) skewX(-4deg) } 100% { opacity: 1; transform: translateX(0) skewX(0deg) } }
+@keyframes el-jelly-in { 0% { opacity: 0; transform: scale(.4, .4) } 35% { opacity: 1; transform: scale(1.18, .84) } 55% { transform: scale(.9, 1.1) } 75% { transform: scale(1.05, .96) } 100% { opacity: 1; transform: scale(1, 1) } }
+@keyframes el-drift { from { opacity: 0; transform: translateY(30%) scale(.97); filter: blur(8px) } to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px) } }
+@keyframes el-shine-in { 0% { opacity: 0; filter: brightness(4) blur(12px) } 45% { opacity: 1; filter: brightness(2.2) blur(3px) } 100% { opacity: 1; filter: brightness(1) blur(0px) } }
+@keyframes el-iris { from { clip-path: circle(0% at 50% 50%) } to { clip-path: circle(150% at 50% 50%) } }
+@keyframes el-split { from { clip-path: inset(-50% 50% -50% 50%) } to { clip-path: inset(-50%) } }
+@keyframes el-diamond { from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%) } to { clip-path: polygon(50% -200%, 300% 50%, 50% 300%, -200% 50%) } }
+@keyframes el-heartbeat { 0%, 28%, 56%, 100% { scale: var(--s1) } 14%, 42% { scale: calc(var(--s1) * 1.14) } }
+@keyframes el-breathe { 0%, 100% { scale: var(--s1); opacity: 1 } 50% { scale: calc(var(--s1) * 1.05); opacity: .78 } }
+@keyframes el-hop { 0%, 60%, 100% { translate: var(--tx1) var(--ty1) } 25% { translate: var(--tx1) calc(var(--ty1) - 18%) } 78% { translate: var(--tx1) calc(var(--ty1) - 6%) } }
+@keyframes el-tada { 0%, 100% { scale: var(--s1); rotate: var(--r1) } 15% { scale: calc(var(--s1) * .92); rotate: calc(var(--r1) - 3deg) } 35%, 55%, 75% { scale: calc(var(--s1) * 1.1); rotate: calc(var(--r1) + 3deg) } 45%, 65%, 85% { scale: calc(var(--s1) * 1.1); rotate: calc(var(--r1) - 3deg) } }
+@keyframes el-sway { 0%, 100% { rotate: var(--r1) } 25% { rotate: calc(var(--r1) + 2.5deg) } 75% { rotate: calc(var(--r1) - 2.5deg) } }
+@keyframes el-nudge { 0%, 100% { translate: var(--tx1) var(--ty1) } 50% { translate: calc(var(--tx1) + 6%) var(--ty1) } }
+@keyframes el-shine { 50% { filter: brightness(1.7) } }
+@keyframes el-colours { from { filter: hue-rotate(0deg) } to { filter: hue-rotate(360deg) } }
+@keyframes el-turn { from { rotate: var(--r1); animation-timing-function: linear } to { rotate: calc(var(--r1) + 360deg) } }
 
 /* Prism Slate: icons coloured by what they do. Applies to lucide icons everywhere, except on a filled accent button (the text colour stays readable there). */
 :root[data-icons="function"] svg.lucide-trash2:not(.bg-preview *),

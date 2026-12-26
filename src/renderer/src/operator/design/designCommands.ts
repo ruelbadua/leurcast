@@ -13,7 +13,7 @@ import { CUT_SIDE, cutPerson } from '@shared/cutOut'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { liveSlideOf, newElement, placeBox } from '@shared/slideElements'
 import type { MediaAsset, PresentationInput, PresSlide, SlideElement, TextFormat } from '@shared/types'
-import { isElement } from '@shared/validate'
+import { isElement, MAX_SLIDE_ELEMENTS } from '@shared/validate'
 import { mediaUrl } from '../../components/OutputView'
 import { useMedia } from '../mediaStore'
 import { usePresentations } from '../presentationStore'
@@ -33,7 +33,11 @@ export function now(): Now | null {
 }
 export function edit(fn: (els: SlideElement[]) => SlideElement[], key: string | null = null, pick?: string[]): void {
   const n = now()
-  if (n) usePresentations.getState().editElements(n.slide.id, fn, key, pick)
+  if (!n) return
+  // Round 193: a slide with more could not be saved; said here instead of when saving.
+  const after = fn(n.slide.elements).length
+  if (after > MAX_SLIDE_ELEMENTS && after > n.slide.elements.length) { say(`A slide holds up to ${MAX_SLIDE_ELEMENTS} objects. Use another slide, or delete some first.`, true); return }
+  usePresentations.getState().editElements(n.slide.id, fn, key, pick)
 }
 /** Changes the picked objects that are not locked. */
 const onPicked = (fn: (els: SlideElement[], ids: string[]) => SlideElement[], key: string | null = null): void => {

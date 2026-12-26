@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 193: more designs, elements, styles and animations
+- **Designs:** 53 more ready slides (88 in all) and new groups for Christmas, Easter, baptism and communion, and children and youth (`src/shared/designsMore.ts`, helpers in `designParts.ts`). All drawn for LeurCast; Bible words are from the World English Bible and the King James Version.
+- **Elements:** 45 more shapes, 9 more lines (wavy, zigzag, double, dash and dot), 14 more picture frames, 41 more ready blocks and 186 more icons. Buttons at the top show one kind at a time; the search looks through all of them.
+- **Styles:** 12 **Looks** change colours, fonts and the heading's effect in one press. 14 more sets of colours, 10 more pairs of fonts, 10 more backgrounds and 5 more letter effects (glow, block, long shadow, sticker, pressed). Words on a card or label stay readable when the colours change (`readable` in `slideEdit.ts`).
+- **Animate:** 16 more ways to arrive, 13 to leave, 9 repeating attention effects, 5 paths, 11 one-press sets and 8 slide transitions, the same on the audience screen and the stream page.
+- **A slide holds up to 60 objects.** The designer now says so when you add one more; before, the slide could no longer be saved.
+- Tests: `tests/round193.test.ts`; every new effect compared between the audience window and the stream page in the built app. Not tried on Windows.
+
 ## Round 192: every editor at the slide designer's size
 - **One size for every editor window:** songs, countdown, countdown designer, audience layout, stage layout, second screen, extra outputs and the phone remote design open at the size of the slide designer (`EditorShell`, which no longer has a second size).
 - **The picture takes the room there is** (`.fit-room` and `.fit-box` in `index.css`): as large as the window allows in its own shape, and whole. The side columns take a share of the window, so a large interface scale leaves room for it. At the smallest window (1100 x 680) with a 125% interface scale, the song editor's picture still needs a short scroll.

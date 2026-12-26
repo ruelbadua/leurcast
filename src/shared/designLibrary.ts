@@ -3,52 +3,13 @@
  * colours (shared/slideEdit PALETTES), so they weigh nothing, look sharp on any screen and can be changed piece by piece. The Bible
  * words are from the World English Bible and the King James Version, both in the public domain.
  */
-import type { ElementFx, Fill, ShapeKind } from './design'
-import type { ElementAnimation, ElementAnimType } from './animation'
+import type { ShapeKind } from './design'
+import { MORE_COMBOS, MORE_DESIGNS } from './designsMore'
+import { an, BOOK, box, combo, design, frame, grad, icon, line, SERIF, shape, text, type Combo, type Piece, type SlideDesign } from './designParts'
 import { bgGradient } from './format'
-import { blankElement, PALETTES, type Palette } from './slideEdit'
-import type { PresSlide, SlideElement, TextFormat } from './types'
+import { PALETTES } from './slideEdit'
 
-export type DesignCategory = 'worship' | 'sermon' | 'scripture' | 'lyrics' | 'announcements' | 'events' | 'offering' | 'welcome' | 'countdown' | 'prayer' | 'general'
-export const DESIGN_CATEGORIES: { id: DesignCategory; label: string }[] = [
-  { id: 'worship', label: 'Church worship' }, { id: 'sermon', label: 'Sermon titles' }, { id: 'scripture', label: 'Bible verses' }, { id: 'lyrics', label: 'Worship lyrics' },
-  { id: 'announcements', label: 'Announcements' }, { id: 'events', label: 'Events and conferences' }, { id: 'offering', label: 'Offering and giving' }, { id: 'welcome', label: 'Welcome' },
-  { id: 'countdown', label: 'Countdown backgrounds' }, { id: 'prayer', label: 'Prayer and closing' }, { id: 'general', label: 'General' }
-]
-export interface SlideDesign { id: string; name: string; category: DesignCategory; make: (newId: () => string) => PresSlide }
-
-type Anim = [ElementAnimType, number, number?]
-type Piece = Omit<SlideElement, 'id'>
-const an = (a?: Anim): { animation?: ElementAnimation } => (a ? { animation: { type: a[0], delayMs: a[1], durationMs: a[2] ?? 700 } } : {})
-const box = (kind: SlideElement['kind'], x: number, y: number, w: number, h: number): Piece => { const { id: _i, ...e } = blankElement('', kind, { x, y, w, h }); return e }
-interface T { s?: number; c?: string; w?: number; a?: TextFormat['align']; v?: TextFormat['vAlign']; font?: string; sp?: number; lh?: number; caps?: boolean; i?: boolean; fx?: ElementFx; f?: Partial<TextFormat> }
-const text = (t: string, x: number, y: number, w: number, h: number, o: T, a?: Anim): Piece => ({
-  ...box('text', x, y, w, h), text: t,
-  format: { fontFamily: o.font ?? 'Segoe UI', fontScale: o.s ?? 80, color: o.c ?? '#ffffff', bold: (o.w ?? 400) >= 600, weight: o.w ?? 400, align: o.a ?? 'center', vAlign: o.v ?? 'middle', lineHeight: o.lh ?? 1.15, shadow: false,
-    ...(o.sp ? { letterSpacing: o.sp } : {}), ...(o.caps ? { caps: 'upper' as const } : {}), ...(o.i ? { italic: true } : {}), ...o.f },
-  ...(o.fx ? { fx: o.fx } : {}), ...an(a)
-})
-const solid = (color: string): Fill => ({ type: 'solid', color })
-const grad = (from: string, to: string, angle = 135): Fill => ({ type: 'gradient', from, to, angle })
-const shape = (s: ShapeKind, x: number, y: number, w: number, h: number, fill: Fill | string, fx?: ElementFx, a?: Anim): Piece => ({ ...box('shape', x, y, w, h), shape: s, fill: typeof fill === 'string' ? solid(fill) : fill, ...(fx ? { fx: fx.radius ? { ...fx, even: true } : fx } : {}), ...an(a) })
-const icon = (name: string, x: number, y: number, h: number, c: string, a?: Anim, stroke = 16, fx?: ElementFx): Piece => ({ ...shape('icon', x, y, Math.round(h * 5.625) / 10, h, c, fx, a), icon: name, line: { w: stroke, dash: 'solid', start: 'none', end: 'none' } })
-const line = (x: number, y: number, w: number, c: string, t = 5, a?: Anim): Piece => ({ ...shape('line', x, y, w, 2, c, undefined, a), line: { w: t, dash: 'solid', start: 'none', end: 'none' } })
-const pal = (id: string): Palette => PALETTES.find((p) => p.id === id)!
-
-function design(id: string, name: string, category: DesignCategory, palette: string, angle: number | 'radial', pieces: (p: Palette) => Piece[]): SlideDesign {
-  return {
-    id, name, category,
-    make: (newId) => {
-      const p = pal(palette)
-      return {
-        id: newId(), name, media: null, playback: null, notes: '',
-        background: bgGradient(angle === 'radial' ? { type: 'gradient', kind: 'radial', from: p.bg2, to: p.bg, angle: 0 } : { type: 'gradient', from: p.bg, to: p.bg2, angle }),
-        elements: pieces(p).map((e) => ({ ...e, id: newId() }))
-      }
-    }
-  }
-}
-const SERIF = 'Georgia', BOOK = 'Palatino Linotype'
+export { DESIGN_CATEGORIES, type Combo, type DesignCategory, type SlideDesign } from './designParts'
 
 export const DESIGNS: SlideDesign[] = [
   // ---- Church worship
@@ -162,13 +123,11 @@ export const DESIGNS: SlideDesign[] = [
   design('general-quote', 'Quote', 'general', 'lilac', 150, (p) => [
     shape('speech', 14, 12, 72, 62, '#ffffff', { opacity: 85, shadow: 18 }, ['pop', 0, 600]), text('A short thought worth remembering goes here.', 19, 18, 62, 36, { s: 92, c: p.text, w: 700, lh: 1.2 }, ['fade', 350]), text('Name of the speaker', 33, 80, 52, 9, { s: 58, c: p.accent, a: 'left', w: 700 }, ['fade', 650])]),
   design('general-third', 'Name strip', 'general', 'midnight', 180, (p) => [
-    shape('rounded', 5, 71, 52, 19, p.bg, { radius: 14, opacity: 88 }, ['fly-right', 0, 700]), shape('rounded', 5, 71, 1.4, 19, p.accent, { radius: 50 }, ['wipe-from-top', 300]), text('Speaker name', 9, 72.5, 46, 9, { s: 74, c: p.text, a: 'left', w: 800 }, ['fade', 450]), text('Pastor, Church name', 9, 81, 46, 7, { s: 50, c: p.accent, a: 'left' }, ['fade', 600])])
+    shape('rounded', 5, 71, 52, 19, p.bg, { radius: 14, opacity: 88 }, ['fly-right', 0, 700]), shape('rounded', 5, 71, 1.4, 19, p.accent, { radius: 50 }, ['wipe-from-top', 300]), text('Speaker name', 9, 72.5, 46, 9, { s: 74, c: p.text, a: 'left', w: 800 }, ['fade', 450]), text('Pastor, Church name', 9, 81, 46, 7, { s: 50, c: p.accent, a: 'left' }, ['fade', 600])]),
+  ...MORE_DESIGNS
 ]
 
 // ---------------------------------------------------------------- ready groups of objects
-export interface Combo { id: string; name: string; group: 'Headings' | 'Decorations' | 'Photo layouts' | 'Labels'; make: (newId: () => string) => SlideElement[] }
-const combo = (id: string, name: string, group: Combo['group'], pieces: Piece[]): Combo => ({ id, name, group, make: (newId) => { const g = newId(); return pieces.map((e) => ({ ...e, id: newId(), ...(pieces.length > 1 ? { groupId: g } : {}) })) } })
-const frame = (s: ShapeKind, x: number, y: number, w: number, h: number): Piece => ({ ...box('image', x, y, w, h), shape: s, name: 'Picture frame' })
 export const COMBOS: Combo[] = [
   combo('head-line', 'Heading with a line', 'Headings', [text('Heading', 20, 36, 60, 18, { s: 150, w: 800 }), line(43, 56, 14, '#f2b84b', 8), text('Smaller words below', 20, 61, 60, 9, { s: 62 })]),
   combo('head-kicker', 'Small line above', 'Headings', [text('Sermon series', 10, 33, 60, 7, { s: 48, c: '#f2b84b', a: 'left', w: 700, caps: true, sp: 20 }), text('The big idea', 10, 41, 80, 20, { s: 165, a: 'left', w: 900 })]),
@@ -189,10 +148,12 @@ export const COMBOS: Combo[] = [
   combo('photo-three', 'Three pictures', 'Photo layouts', [frame('rounded', 5, 20, 29, 60), frame('rounded', 35.5, 20, 29, 60), frame('rounded', 66, 20, 29, 60)]),
   combo('photo-grid', 'Four pictures', 'Photo layouts', [frame('rect', 0, 0, 49.6, 49.3), frame('rect', 50.4, 0, 49.6, 49.3), frame('rect', 0, 50.7, 49.6, 49.3), frame('rect', 50.4, 50.7, 49.6, 49.3)]),
   combo('photo-big', 'One large, two small', 'Photo layouts', [frame('rounded', 5, 9, 57, 82), frame('rounded', 64, 9, 31, 40), frame('rounded', 64, 51, 31, 40)]),
-  combo('photo-circles', 'Three circles', 'Photo layouts', [frame('ellipse', 9, 25, 25, 44.4), frame('ellipse', 37.5, 25, 25, 44.4), frame('ellipse', 66, 25, 25, 44.4)])
+  combo('photo-circles', 'Three round photos', 'Photo layouts', [frame('ellipse', 9, 25, 25, 44.4), frame('ellipse', 37.5, 25, 25, 44.4), frame('ellipse', 66, 25, 25, 44.4)]),
+  ...MORE_COMBOS
 ]
 /** Shapes a picture can be put into. */
-export const FRAME_SHAPES: ShapeKind[] = ['rect', 'rounded', 'ellipse', 'arch', 'hexagon', 'diamond', 'heart', 'star5', 'shield', 'cloud', 'blob', 'leaf', 'drop', 'burst', 'triangle', 'octagon']
+export const FRAME_SHAPES: ShapeKind[] = ['rect', 'rounded', 'ellipse', 'arch', 'hexagon', 'diamond', 'heart', 'star5', 'shield', 'cloud', 'blob', 'leaf', 'drop', 'burst', 'triangle', 'octagon',
+  'scallop', 'flower', 'half', 'quarter', 'ticket', 'house', 'pentagon', 'parallelogram', 'slant', 'star4', 'bookmark', 'brush', 'gem', 'tab'] // from 'scallop' on: Round 193
 
 /** Ready backgrounds of two or three colours. */
 export const BACKGROUNDS: { name: string; value: string }[] = [
@@ -200,5 +161,16 @@ export const BACKGROUNDS: { name: string; value: string }[] = [
   { name: 'Sunrise', value: bgGradient({ type: 'gradient', from: '#1f1147', mid: '#a0397a', to: '#ffb36b', angle: 170 }) },
   { name: 'Northern light', value: bgGradient({ type: 'gradient', from: '#06121f', mid: '#0f5c5a', to: '#7be0a5', angle: 160 }) },
   { name: 'Spotlight blue', value: bgGradient({ type: 'gradient', kind: 'radial', from: '#2f6fd6', to: '#050b1c', angle: 0 }) },
-  { name: 'Spotlight gold', value: bgGradient({ type: 'gradient', kind: 'radial', from: '#b07a2a', to: '#120a02', angle: 0 }) }
+  { name: 'Spotlight gold', value: bgGradient({ type: 'gradient', kind: 'radial', from: '#b07a2a', to: '#120a02', angle: 0 }) },
+  // Round 193
+  { name: 'Violet dusk', value: bgGradient({ type: 'gradient', from: '#120a2e', mid: '#5b2a86', to: '#f08a8a', angle: 165 }) },
+  { name: 'Golden hour', value: bgGradient({ type: 'gradient', from: '#3b1a0a', mid: '#c2601c', to: '#ffd58a', angle: 170 }) },
+  { name: 'Sea to sky', value: bgGradient({ type: 'gradient', from: '#083a5b', mid: '#2f8fb8', to: '#d6f1fb', angle: 0 }) },
+  { name: 'Spring field', value: bgGradient({ type: 'gradient', from: '#1c4a2c', mid: '#6fae5a', to: '#f2f6c9', angle: 0 }) },
+  { name: 'Rose and gold', value: bgGradient({ type: 'gradient', from: '#5a1836', mid: '#b8546b', to: '#f3cf9b', angle: 140 }) },
+  { name: 'Ice', value: bgGradient({ type: 'gradient', from: '#dff3ff', mid: '#b5d8f0', to: '#7fa8cf', angle: 150 }) },
+  { name: 'Spotlight red', value: bgGradient({ type: 'gradient', kind: 'radial', from: '#b1283a', to: '#17040a', angle: 0 }) },
+  { name: 'Spotlight green', value: bgGradient({ type: 'gradient', kind: 'radial', from: '#1f8a5f', to: '#03120c', angle: 0 }) },
+  { name: 'Spotlight violet', value: bgGradient({ type: 'gradient', kind: 'radial', from: '#7a45d6', to: '#0d0520', angle: 0 }) },
+  { name: 'Spotlight white', value: bgGradient({ type: 'gradient', kind: 'radial', from: '#ffffff', to: '#c9d3e0', angle: 0 }) }
 ]

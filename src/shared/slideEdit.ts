@@ -4,10 +4,10 @@
  */
 import { DEFAULT_FILL, shapeLabel, type ElementFx, type Fill, type ShapeKind } from './design'
 import { ELEMENT_ANIMATIONS, EXIT_ANIMATIONS, MAX_ANIM_DELAY_MS, MAX_FOLLOW, PATH_POINTS, type AnimEase, type AnimFollow, type ElementAnimation, type ElementAnimType, type EmphasisType } from './animation'
-import { bgGradient, parseBgGradient, resolveFormat } from './format'
+import { bgGradient, EFFECT_USES_COLOR, parseBgGradient, resolveFormat } from './format'
 import { layoutElements, placeBox } from './slideElements'
 import { iconLabel } from './slideIcons'
-import type { PresSlide, SlideElement, TextFormat } from './types'
+import type { PresSlide, SlideElement, TextEffect, TextFormat } from './types'
 import { plainText } from './richText'
 
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -209,8 +209,8 @@ export function copyElements(src: readonly SlideElement[], newId: () => string, 
 
 // ---------------------------------------------------------------- new objects
 export const blankElement = (id: string, kind: SlideElement['kind'], box: Rect): SlideElement => ({ id, kind, ...box, text: '', format: null, assetId: null, fit: 'cover' })
-const TALL: Partial<Record<ShapeKind, number>> = { cross: 0.7, bookmark: 0.62, drop: 0.78, arch: 0.7, shield: 0.85 }
-const WIDE: Partial<Record<ShapeKind, number>> = { ribbon: 4.2, divider: 9, wave: 4, swash: 5, 'block-arrow': 1.8, 'block-arrow2': 2.2, pointer: 2, speech: 1.35, thought: 1.3, cloud: 1.5, parallelogram: 1.8, trapezoid: 1.6, frame: 1.78, corners: 1.78, half: 2, stripes: 1.6, dots: 1.4, rect: 1.6, rounded: 1.6, slant: 1.4 }
+const TALL: Partial<Record<ShapeKind, number>> = { cross: 0.7, bookmark: 0.62, drop: 0.78, arch: 0.7, shield: 0.85, candle: 0.62, cup: 0.72, tree: 0.85, bell: 0.92, flame: 0.75, 'cross-ring': 0.72, bolt: 0.68 }
+const WIDE: Partial<Record<ShapeKind, number>> = { banner: 3.4, tag: 2, hills: 4, zigzag: 9, waves: 2.2, bars: 2.2, bunting: 4.5, brush: 2.8, ticket: 1.8, flag: 2, 'half-ring': 2, sunrise: 2, rainbow: 2, tab: 2, callout: 1.7, bubble: 1.3, shout: 1.35, 'double-frame': 1.78, confetti: 1.78, grid: 1.78, checks: 1.6, fish: 1.7, mountain: 1.5, book: 1.4, dove: 1.15, crown: 1.3, gem: 1.15, ribbon: 4.2, divider: 9, wave: 4, swash: 5, 'block-arrow': 1.8, 'block-arrow2': 2.2, pointer: 2, speech: 1.35, thought: 1.3, cloud: 1.5, parallelogram: 1.8, trapezoid: 1.6, frame: 1.78, corners: 1.78, half: 2, stripes: 1.6, dots: 1.4, rect: 1.6, rounded: 1.6, slant: 1.4 }
 /** A shape in the middle of the slide, in proportions that suit it (a star is as wide as it is tall). */
 export function newShape(id: string, shape: ShapeKind, aspect = 16 / 9, icon?: string): SlideElement {
   if (shape === 'line') return { ...blankElement(id, 'shape', { x: 30, y: 47, w: 40, h: 6 }), shape, fill: { type: 'solid', color: '#ffffff' }, line: { w: 6, dash: 'solid', start: 'none', end: 'none' } }
@@ -218,7 +218,7 @@ export function newShape(id: string, shape: ShapeKind, aspect = 16 / 9, icon?: s
   const h = shape === 'icon' ? 22 : ratio > 3 ? 14 : ratio > 1 ? 34 : 38, w = Math.min(90, (h * ratio) / aspect)
   const box = { x: r1((100 - w) / 2), y: r1((100 - h) / 2), w: r1(w), h: r1(h) }
   if (shape === 'icon') return { ...blankElement(id, 'shape', box), shape, icon: icon ?? 'star', fill: { type: 'solid', color: '#ffffff' }, line: { w: 18, dash: 'solid', start: 'none', end: 'none' } }
-  const plain = ['divider', 'corners', 'frame', 'dots', 'rays', 'stripes', 'swash'].includes(shape)
+  const plain = ['divider', 'corners', 'frame', 'dots', 'rays', 'stripes', 'swash', 'double-frame', 'grid', 'waves', 'zigzag', 'bars', 'target'].includes(shape)
   return { ...blankElement(id, 'shape', box), shape, fill: plain ? { type: 'solid', color: '#ffffff' } : { ...DEFAULT_FILL }, ...(shape === 'rounded' ? { fx: { radius: 18, even: true } } : {}) }
 }
 
@@ -318,10 +318,45 @@ export const PALETTES: Palette[] = [
   { id: 'lilac', name: 'Lilac', bg: '#f3eefb', bg2: '#d6c5f0', text: '#33214f', accent: '#8b4fd1', soft: '#8272a0' },
   { id: 'mint', name: 'Mint', bg: '#eaf7f0', bg2: '#bfe6d2', text: '#123a2b', accent: '#0f8a5f', soft: '#5e8d79' },
   { id: 'mono', name: 'Black and white', bg: '#000000', bg2: '#2b2b2b', text: '#ffffff', accent: '#ffffff', soft: '#9a9a9a' },
-  { id: 'ember', name: 'Ember', bg: '#160a06', bg2: '#5b1f0c', text: '#fff1e4', accent: '#ff7a2f', soft: '#c99a80' }
+  { id: 'ember', name: 'Ember', bg: '#160a06', bg2: '#5b1f0c', text: '#fff1e4', accent: '#ff7a2f', soft: '#c99a80' },
+  // Round 193
+  { id: 'royal', name: 'Royal purple', bg: '#1d0f3d', bg2: '#4a2a86', text: '#ffffff', accent: '#ffc857', soft: '#c0aee6' },
+  { id: 'forest', name: 'Forest', bg: '#0d2119', bg2: '#1f5138', text: '#f3fbf5', accent: '#f4c95d', soft: '#a0c7af' },
+  { id: 'noel', name: 'Christmas red', bg: '#3a0a10', bg2: '#8c1c26', text: '#fff8ef', accent: '#f3c96b', soft: '#e3b0a8' },
+  { id: 'winter', name: 'Winter night', bg: '#0a1a33', bg2: '#27507e', text: '#f4faff', accent: '#bfe6ff', soft: '#9dbbd9' },
+  { id: 'easter', name: 'Easter morning', bg: '#fff6e8', bg2: '#ffdcae', text: '#4a2b16', accent: '#b8481f', soft: '#8c6a50' },
+  { id: 'teal', name: 'Teal and coral', bg: '#063b3f', bg2: '#0c5f63', text: '#f5fffd', accent: '#ff9478', soft: '#93cbc6' },
+  { id: 'graphite', name: 'Graphite', bg: '#1b1d21', bg2: '#3a3e46', text: '#f7f8fa', accent: '#ffb020', soft: '#aab0bb' },
+  { id: 'electric', name: 'Electric', bg: '#0b0b1f', bg2: '#2a1a6b', text: '#ffffff', accent: '#3ee6ff', soft: '#a9a4e0' },
+  { id: 'berry', name: 'Berry', bg: '#3a0b34', bg2: '#7d1f62', text: '#fff5fb', accent: '#ffb3d1', soft: '#d9a0c4' },
+  { id: 'harvest', name: 'Harvest', bg: '#3a2008', bg2: '#77450f', text: '#fff9ec', accent: '#ffcf5c', soft: '#dcb98a' },
+  { id: 'paper', name: 'White paper', bg: '#ffffff', bg2: '#e9edf3', text: '#1b2230', accent: '#1f5fd0', soft: '#5f6b80' },
+  { id: 'blush', name: 'Blush', bg: '#fdf1f0', bg2: '#f6d2d0', text: '#4b1f28', accent: '#b23a57', soft: '#8c5f68' },
+  { id: 'sand', name: 'Desert sand', bg: '#faf3e6', bg2: '#ecd2a4', text: '#3d2b14', accent: '#8f4a12', soft: '#7d6748' },
+  { id: 'sage', name: 'Sage', bg: '#f1f5ec', bg2: '#cfdcc0', text: '#25331c', accent: '#4f7230', soft: '#64745a' }
 ]
 const lum = (hex: string): number => { const n = parseInt(hex.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 }
 const sat = (hex: string): number => { const n = parseInt(hex.slice(1), 16), a = [n >> 16, (n >> 8) & 255, n & 255]; return Math.max(...a) - Math.min(...a) }
+/** Round 193: how well one colour is read on another (1 = not at all, 21 = black on white), as the web's accessibility rules count it. */
+export function contrast(a: string, b: string): number {
+  const l = (hex: string): number => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
+  const x = l(a), y = l(b)
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+/** Words on a card or a label that can no longer be read in the new colours take the palette's colour that is read best there. */
+function readable(els: Els, p: Palette): Els {
+  return els.map((e, i) => {
+    const c = e.format?.color
+    if (e.kind !== 'text' || !c) return e
+    const x = e.x + e.w / 2, y = e.y + e.h / 2
+    const under = els.slice(0, i).reverse().find((o) => o.kind === 'shape' && o.shape !== 'line' && o.shape !== 'icon' && o.fill?.type === 'solid' && !o.hidden && (o.fx?.opacity ?? 100) >= 60 && x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h)
+    if (under?.fill?.type !== 'solid') return e
+    const on = under.fill.color
+    if (contrast(c, on) >= 3) return e
+    const best = [p.text, p.bg, p.bg2].sort((a, b) => contrast(b, on) - contrast(a, on))[0]
+    return contrast(best, on) > contrast(c, on) ? { ...e, format: { ...e.format, color: best } } : e
+  })
+}
 /**
  * A slide in another set of colours. A design made here says which colour is which (`from`); otherwise the words take the text
  * colour, strong colours the accent, and quiet ones the soft colour.
@@ -340,11 +375,11 @@ export function recolourSlide(s: PresSlide, to: Palette, inherited: { background
   return {
     ...s,
     background: s.background === 'transparent' || (s.background === null && inherited.background === 'transparent' && !!s.media) ? s.background : g ? bgGradient({ ...g, from: to.bg, to: to.bg2, mid: undefined }) : bgGradient({ type: 'gradient', from: to.bg, to: to.bg2, angle: 150 }),
-    elements: s.elements.map((e) => ({
+    elements: readable(s.elements.map((e) => ({
       ...e, ...(e.fill ? { fill: fill(e.fill) } : {}),
       ...(e.fx?.borderColor ? { fx: { ...e.fx, borderColor: map(e.fx.borderColor, false) } } : {}),
       ...(e.kind === 'text' ? { format: { ...(e.format ?? {}), color: map(resolveFormat(inherited.format, e.format).color, true), ...(e.format?.boxColor ? { boxColor: map(e.format.boxColor, false) } : {}) } } : {})
-    }))
+    })), to)
   }
 }
 
@@ -354,13 +389,44 @@ export const FONT_PAIRS: FontPair[] = [
   { id: 'modern', name: 'Modern', head: 'Segoe UI', body: 'Segoe UI', weight: 800 }, { id: 'classic', name: 'Classic', head: 'Georgia', body: 'Georgia', weight: 700 },
   { id: 'poster', name: 'Poster', head: 'Impact', body: 'Segoe UI', weight: 400 }, { id: 'book', name: 'Book', head: 'Palatino Linotype', body: 'Segoe UI', weight: 700 },
   { id: 'friendly', name: 'Friendly', head: 'Trebuchet MS', body: 'Trebuchet MS', weight: 700 }, { id: 'elegant', name: 'Elegant', head: 'Palatino Linotype', body: 'Palatino Linotype', weight: 400 },
-  { id: 'clean', name: 'Clean', head: 'Calibri', body: 'Calibri', weight: 700 }, { id: 'news', name: 'News', head: 'Georgia', body: 'Verdana', weight: 700 }
+  { id: 'clean', name: 'Clean', head: 'Calibri', body: 'Calibri', weight: 700 }, { id: 'news', name: 'News', head: 'Georgia', body: 'Verdana', weight: 700 },
+  // Round 193: these come with Windows 10 and 11 too
+  { id: 'headline', name: 'Headline', head: 'Arial Black', body: 'Arial', weight: 400 }, { id: 'signage', name: 'Signage', head: 'Bahnschrift', body: 'Bahnschrift', weight: 700 },
+  { id: 'gazette', name: 'Gazette', head: 'Franklin Gothic Medium', body: 'Cambria', weight: 400 }, { id: 'letterpress', name: 'Letterpress', head: 'Cambria', body: 'Calibri', weight: 700 },
+  { id: 'soft', name: 'Soft', head: 'Candara', body: 'Candara', weight: 700 }, { id: 'refined', name: 'Refined', head: 'Constantia', body: 'Corbel', weight: 700 },
+  { id: 'handwritten', name: 'Handwritten', head: 'Segoe Script', body: 'Segoe UI', weight: 700 }, { id: 'notebook', name: 'Notebook', head: 'Segoe Print', body: 'Segoe UI', weight: 700 },
+  { id: 'ornate', name: 'Ornate', head: 'Gabriola', body: 'Palatino Linotype', weight: 400 }, { id: 'traditional', name: 'Traditional', head: 'Times New Roman', body: 'Times New Roman', weight: 700 }
 ]
 /** The largest words are the heading, the rest is body text. */
 export function applyFonts(els: Els, p: FontPair, base: TextFormat): Els {
   const size = (e: SlideElement): number => resolveFormat(base, e.format).fontScale
   const top = Math.max(0, ...els.filter((e) => e.kind === 'text').map(size))
   return els.map((e) => (e.kind !== 'text' ? e : { ...e, format: { ...(e.format ?? {}), ...(size(e) >= top * 0.85 ? { fontFamily: p.head, weight: p.weight, bold: p.weight >= 600 } : { fontFamily: p.body }) } }))
+}
+
+// ---------------------------------------------------------------- looks: colours, fonts and the letters' effect together
+export interface SlideLook { id: string; name: string; palette: string; fonts: string; effect?: TextEffect }
+/** Round 193: a whole style in one press. */
+export const LOOKS: SlideLook[] = [
+  { id: 'evening', name: 'Evening service', palette: 'midnight', fonts: 'classic' }, { id: 'youth', name: 'Youth night', palette: 'electric', fonts: 'headline', effect: 'glow' },
+  { id: 'chapel', name: 'Chapel', palette: 'wine', fonts: 'elegant' }, { id: 'sunday', name: 'Bright Sunday', palette: 'paper', fonts: 'modern' },
+  { id: 'christmas', name: 'Christmas', palette: 'noel', fonts: 'refined' }, { id: 'easter', name: 'Easter', palette: 'easter', fonts: 'book' },
+  { id: 'poster', name: 'Poster', palette: 'graphite', fonts: 'poster', effect: 'block' }, { id: 'garden', name: 'Garden', palette: 'sage', fonts: 'soft' },
+  { id: 'handmade', name: 'Handmade', palette: 'blush', fonts: 'notebook' }, { id: 'broadcast', name: 'Broadcast', palette: 'teal', fonts: 'signage' },
+  { id: 'harvest', name: 'Harvest', palette: 'harvest', fonts: 'letterpress' }, { id: 'majesty', name: 'Majesty', palette: 'royal', fonts: 'refined', effect: 'lift' }
+]
+/** The slide in this look. The largest words get the look's effect; an effect chosen before gives way, so looks can be tried one after another. */
+export function applyLook(s: PresSlide, l: SlideLook, inherited: { background: string; format: TextFormat }): PresSlide {
+  const to = PALETTES.find((p) => p.id === l.palette)!, pair = FONT_PAIRS.find((f) => f.id === l.fonts)!
+  const size = (e: SlideElement): number => resolveFormat(inherited.format, e.format).fontScale
+  const top = Math.max(0, ...s.elements.filter((e) => e.kind === 'text').map(size))
+  const next = recolourSlide(s, to, inherited)
+  return { ...next, elements: applyFonts(next.elements, pair, inherited.format).map((e) => {
+    if (e.kind !== 'text' || size(e) < top * 0.85) return e
+    const { effect: _e, effectColor: _c, ...f } = e.format ?? {}
+    // A coloured block behind letters of the same colour could not be read.
+    return { ...e, format: { ...f, effect: l.effect ?? 'none', ...(l.effect && EFFECT_USES_COLOR[l.effect] ? { effectColor: f.color === to.accent ? to.bg2 : to.accent } : {}) } }
+  }) }
 }
 
 // ---------------------------------------------------------------- layouts: the slide's own words in another arrangement
@@ -493,10 +559,13 @@ export function withDir(phase: AnimPhase, family: 'slide' | 'fly' | 'wipe', dir:
 }
 
 // ---- motion paths, in percent of the slide's width and height
-export type MoveShape = 'straight' | 'arc' | 'curve' | 'zigzag' | 'hops' | 'circle'
+export type MoveShape = 'straight' | 'arc' | 'curve' | 'zigzag' | 'hops' | 'circle' | 'bounces' | 'loop' | 'square' | 'eight' | 'return'
 export const MOVE_SHAPES: { id: MoveShape; label: string }[] = [
-  { id: 'straight', label: 'Straight' }, { id: 'arc', label: 'Arc' }, { id: 'curve', label: 'S-curve' }, { id: 'zigzag', label: 'Zigzag' }, { id: 'hops', label: 'Hops' }, { id: 'circle', label: 'Circle' }
+  { id: 'straight', label: 'Straight' }, { id: 'arc', label: 'Arc' }, { id: 'curve', label: 'S-curve' }, { id: 'zigzag', label: 'Zigzag' }, { id: 'hops', label: 'Hops' }, { id: 'circle', label: 'Circle' },
+  { id: 'bounces', label: 'Bouncing ball' }, { id: 'loop', label: 'With a loop' }, { id: 'square', label: 'Square' }, { id: 'eight', label: 'Figure of eight' }, { id: 'return', label: 'There and back' } // Round 193
 ]
+/** Paths that end where they began: how far they reach is read from their middle point. */
+export const CLOSED_MOVES: readonly MoveShape[] = ['circle', 'square', 'eight', 'return']
 export interface Move { shape: MoveShape; /** Degrees: 0 = right, 90 = down. */ angle: number; /** Percent of the slide's width; for a circle, how wide it is. */ far: number }
 // Along the way (0 to 1) and to the side, both in parts of the distance; one point for each keyframe after the start.
 const K = Array.from({ length: PATH_POINTS }, (_, i) => (i + 1) / PATH_POINTS)
@@ -505,7 +574,12 @@ const SIDE: Record<Exclude<MoveShape, 'straight'>, [number, number][]> = {
   curve: K.map((t) => [t, -Math.sin(2 * Math.PI * t) * 0.22]),
   zigzag: K.map((t, i) => [t, i === PATH_POINTS - 1 ? 0 : [-0.12, 0, 0.12, 0][i % 4]]),
   hops: K.map((t, i) => [t, i % 2 ? 0 : -0.16]),
-  circle: K.map((t) => [(1 - Math.cos(2 * Math.PI * t)) / 2, -Math.sin(2 * Math.PI * t) / 2])
+  circle: K.map((t) => [(1 - Math.cos(2 * Math.PI * t)) / 2, -Math.sin(2 * Math.PI * t) / 2]),
+  bounces: [[0.14, -0.3], [0.28, 0], [0.4, -0.18], [0.54, 0], [0.64, -0.09], [0.76, 0], [0.88, -0.03], [1, 0]],
+  loop: [[0.28, 0], [0.55, -0.03], [0.68, -0.16], [0.5, -0.3], [0.32, -0.16], [0.45, -0.03], [0.72, 0], [1, 0]],
+  square: [[0, -0.5], [0.5, -0.5], [1, -0.5], [1, 0], [1, 0.5], [0.5, 0.5], [0, 0.5], [0, 0]],
+  eight: K.map((t) => [(1 - Math.cos(2 * Math.PI * t)) / 2, -Math.sin(4 * Math.PI * t) * 0.25]),
+  return: K.map((t) => [1 - Math.abs(1 - 2 * t), 0])
 }
 /** `aspect`: slide width ÷ height, so that a circle is round and an angle is the angle seen. */
 export function movePath(m: Move, aspect = 16 / 9): { dx: number; dy: number; path?: number[] } {
@@ -522,7 +596,7 @@ export function readMove(f: { dx?: number; dy?: number; path?: number[] }, aspec
   if (!f.path) return of('straight', dx, dy)
   for (const { id } of MOVE_SHAPES) {
     if (id === 'straight') continue
-    const m = id === 'circle' ? of(id, f.path[PATH_POINTS - 2], f.path[PATH_POINTS - 1]) : of(id, dx, dy)
+    const m = CLOSED_MOVES.includes(id) ? of(id, f.path[PATH_POINTS - 2], f.path[PATH_POINTS - 1]) : of(id, dx, dy)
     if (m.far > 0 && movePath(m, aspect).path!.every((v, i) => Math.abs(v - f.path![i]) < 0.6 + m.far * 0.02)) return m
   }
   return null
@@ -533,6 +607,9 @@ const inTurn = (type: ElementAnimType, gap: number, durationMs: number, ease?: A
   const order = [...els].sort((a, b) => a.y - b.y || a.x - b.x).map((e) => e.id)
   return els.map((e) => ({ ...e, animation: setAnimPart(e.animation, 'enter', { type, step: 0, delayMs: Math.min(MAX_ANIM_DELAY_MS, order.indexOf(e.id) * gap), durationMs, ...(ease ? { ease } : {}) }) }))
 }
+/** One entrance for the words and another for everything else, in turn. */
+const mixed = (words: ElementAnimType, rest: ElementAnimType, gap: number, wordsMs: number, restMs: number, ease?: AnimEase) => (els: Els): Els =>
+  inTurn(rest, gap, restMs, ease)(els).map((e) => (e.kind === 'text' ? { ...e, animation: { ...e.animation!, type: words, durationMs: wordsMs } } : e))
 /** One press for a whole slide (or the picked objects). */
 export const ANIM_PRESETS: AnimPreset[] = [
   { id: 'gentle', name: 'Gentle', hint: 'Everything fades in, one after another', make: inTurn('fade', 250, 700) },
@@ -542,6 +619,22 @@ export const ANIM_PRESETS: AnimPreset[] = [
   { id: 'focus', name: 'Focus', hint: 'Comes out of a blur', make: inTurn('blur', 200, 900) },
   { id: 'sides', name: 'From the sides', hint: 'Left and right in turn', make: (els) => { const o = [...els].sort((a, b) => a.y - b.y || a.x - b.x).map((e) => e.id); return inTurn('fly-right', 200, 800, 'ease-out')(els).map((e) => (o.indexOf(e.id) % 2 ? { ...e, animation: { ...e.animation!, type: 'fly-left' as const } } : e)) } },
   { id: 'title', name: 'Typed title', hint: 'Words are typed, the rest fades in', make: (els) => { let t = 0; return inTurn('fade', 200, 600)(els).map((e) => (e.kind === 'text' && t++ === 0 ? { ...e, animation: { ...e.animation!, type: 'typewriter' as const, durationMs: 1400 } } : e)) } },
-  { id: 'clicks', name: 'On each click', hint: 'One object for every press of Next', make: (els) => { const o = [...els].sort((a, b) => a.y - b.y || a.x - b.x).map((e) => e.id); return els.map((e) => ({ ...e, animation: setAnimPart(e.animation, 'enter', { type: 'slide-up', step: Math.min(60, o.indexOf(e.id) + 1), delayMs: 0, durationMs: 500 }) })) } }
+  { id: 'clicks', name: 'On each click', hint: 'One object for every press of Next', make: (els) => { const o = [...els].sort((a, b) => a.y - b.y || a.x - b.x).map((e) => e.id); return els.map((e) => ({ ...e, animation: setAnimPart(e.animation, 'enter', { type: 'slide-up', step: Math.min(60, o.indexOf(e.id) + 1), delayMs: 0, durationMs: 500 }) })) } },
+  // Round 193
+  { id: 'cinema', name: 'Cinema', hint: 'Slowly settles from large', make: inTurn('zoom-out', 260, 1300, 'ease-out') },
+  { id: 'drift', name: 'Drift', hint: 'Floats up softly', make: inTurn('drift', 220, 1000) },
+  { id: 'light', name: 'Out of the light', hint: 'Bright first, then clear', make: inTurn('shine-in', 240, 1100) },
+  { id: 'curtain', name: 'Curtain', hint: 'Opens to both sides', make: inTurn('split', 180, 800, 'ease-out') },
+  { id: 'cards', name: 'Cards', hint: 'Tilts up like cards on a table', make: inTurn('tilt-up', 160, 750, 'ease-out') },
+  { id: 'stamps', name: 'Stamps', hint: 'Lands with weight', make: inTurn('stamp', 240, 600) },
+  { id: 'wordflow', name: 'Word flow', hint: 'Words one by one, the rest opens', make: mixed('words', 'iris', 260, 1200, 800) },
+  { id: 'quiet', name: 'Quiet words', hint: 'Words fade in one by one', make: mixed('words-fade', 'fade', 350, 1800, 900) },
+  { id: 'playful', name: 'Playful', hint: 'Jelly shapes, rising letters', make: mixed('letters', 'jelly-in', 180, 1000, 700) },
+  { id: 'together', name: 'All together', hint: 'Everything fades in at once', make: inTurn('fade', 0, 900) },
+  { id: 'alive', name: 'Stays alive', hint: 'Fades in, then shapes and pictures keep floating', make: (els) => inTurn('fade', 180, 700)(els).map((e) => {
+    // Something that fills the slide (or a strip of it) stays still: only smaller things float.
+    if (e.kind === 'text' || e.w * e.h > 1800 || e.w > 60 || e.h > 70) return e
+    return { ...e, animation: setAnimPart(e.animation, 'emphasis', { type: 'float', step: 0, delayMs: Math.min(MAX_ANIM_DELAY_MS, e.animation!.delayMs + 700), durationMs: 4000, repeat: 0 }) }
+  }) }
 ]
 export const animName = (phase: AnimPhase, type: string): string => (phase === 'exit' ? EXIT_ANIMATIONS : ELEMENT_ANIMATIONS).find((t) => t.type === type)?.label ?? type

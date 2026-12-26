@@ -442,6 +442,7 @@ export function deskPage(nonce: string, churchName: string): string {
     <div class="row"><button data-sc="playPause">${I.play}<span>Play / pause</span></button><button data-sc="restart">${I.reset}<span>From the start</span></button><button data-sc="loop" id="sv-loop">${I.repeat}<span>Loop</span></button></div></div>
   <div class="box"><div class="hd">${I.image}Photos and videos <button id="md-refresh">${I.refresh}<span>Refresh</span></button></div>
     <div id="md-lock" class="lock hidden">Your access does not include showing media on the screen (Announce on screen).</div>
+    <input id="md-q" type="search" maxlength="100" placeholder="Find by name" aria-label="Find a photo or video by name"><div id="md-n" class="note"></div>
     <div class="list" id="md-list"></div><div class="row"><button id="md-clear">${I.clear}<span>Take it down</span></button><span class="note">Shows the photo or video full screen on the audience screen, off the service order; the operator’s next slide replaces it.</span></div></div>
 </section>
 </main>
@@ -618,7 +619,7 @@ function online(ok){pill($('conn'),ok?'ok':'bad',ok?'Connected':'Reconnecting…
   if(ok){$('reconn').classList.add('hidden');$('reconnWhy').textContent='The monitor keeps the last picture. Buttons work again as soon as it answers.';$('moncap').textContent='Live';document.documentElement.removeAttribute('data-offline')}
   else offT=setTimeout(function(){if(isOn)return;$('reconn').classList.remove('hidden');$('moncap').textContent='Last picture (reconnecting)';document.documentElement.setAttribute('data-offline','')},2000)}
 function apply(s){st=s;perms=(s.access&&s.access.permissions)||[];online(true);loadOutline();if(s.chatRev!==chatRev){chatRev=s.chatRev;if(s.chatRev)pollChat()}render()}
-function loadLib(){api('/api/desk/library').then(function(r){if(r.status===200){lib=r.body;renderLib()}else if(r.status===401)signOut('Sign in again.')},function(){})}
+function loadLib(){api('/api/desk/library').then(function(r){if(r.status===200){lib=r.body;renderLib();if(found)findMedia()}else if(r.status===401)signOut('Sign in again.')},function(){})}
 $('md-refresh').addEventListener('click',loadLib);setInterval(function(){if(token)loadLib()},60000);
 function loadOutline(){if(!st||st.outlineRev===outRev||!can('slides'))return;outRev=st.outlineRev;api('/api/outline').then(function(r){if(r.status===200){outRev=r.body.rev;outline=r.body.slides||[];flowSig='';slideSig='';render()}else outRev=-1},function(){outRev=-1})}
 // A token kept from last time: try it first.
@@ -904,6 +905,14 @@ var vvT=null;$('vid-vol').addEventListener('input',function(){var v=this.value/1
 Array.prototype.forEach.call(document.querySelectorAll('[data-sc]'),function(b){b.addEventListener('click',function(){cmd({type:'streamContent',op:b.dataset.sc})})});
 $('md-clear').addEventListener('click',function(){cmd({type:'quickClear'})});
 
+// Round 189: photos and videos beyond the newest are looked up by name.
+var found=null,findT=null,findSeq=0;
+function findMedia(){
+  var q=$('md-q').value.trim(),n=++findSeq;
+  if(!q){found=null;renderLib();return}
+  api('/api/photos?q='+encodeURIComponent(q)).then(function(r){if(n!==findSeq||r.status!==200)return;found={photos:r.body.photos,total:r.body.total};renderLib()},function(){})
+}
+$('md-q').addEventListener('input',function(){clearTimeout(findT);findT=setTimeout(findMedia,250)});
 function renderLib(){
   var q=($('au-q').value||'').toLowerCase();
   fill($('au-playlists'),[lib.playlists,can('audio')],function(el){
@@ -915,9 +924,11 @@ function renderLib(){
     if(!music.length){empty(el,q?'Nothing matches.':'No music in the media library.');return}
     music.forEach(function(m){var r=document.createElement('div');var s=document.createElement('span');s.textContent=m.title;s.title=m.title;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playTrack',assetId:m.id})},'','play'));r.appendChild(btn('Add to queue',false,function(){au({type:'enqueue',assetIds:[m.id]}).then(function(ok){if(ok)toast('Added to the queue.',true)})},'','plus'));el.appendChild(r)})
   });
-  fill($('md-list'),[lib.photos],function(el){
-    if(!lib.photos.length){empty(el,'No photos or videos in the media library.');return}
-    lib.photos.forEach(function(p){var r=document.createElement('div');r.appendChild(ic(p.kind==='video'?'film':'image'));var s=document.createElement('span');s.textContent=p.name;s.title=p.name;r.appendChild(s);
+  var pics=found?found.photos:lib.photos,all=found?found.total:lib.photosTotal||0;
+  $('md-n').textContent=all>pics.length?'The newest '+pics.length+' of '+all+' are shown. Type part of a name to find the others.':'';
+  fill($('md-list'),[pics,!!found],function(el){
+    if(!pics.length){empty(el,found?'Nothing has that name.':'No photos or videos in the media library.');return}
+    pics.forEach(function(p){var r=document.createElement('div');r.appendChild(ic(p.kind==='video'?'film':'image'));var s=document.createElement('span');s.textContent=p.name;s.title=p.name;r.appendChild(s);
       r.appendChild(btn('Show on screen',false,function(){api('/api/quick',{method:'POST',body:{full:true,photo:p.id}}).then(function(x){if(x.status!==200)toast(x.body.error||'Could not show it.');else toast('On the audience screen.',true)})},'','screen'));el.appendChild(r)})
   });
 }

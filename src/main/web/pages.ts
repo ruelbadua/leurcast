@@ -2575,14 +2575,24 @@ function sendChat(text){
   var name=$('cname').value.trim();try{localStorage.setItem('shepherd-name',name)}catch(e){}
   api('/api/chat',{name:name,text:t}).then(function(){if(typeof text!=='string')$('ctext').value='';pollChat()}).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
+// Round 189: a library with more than the page shows gets a search box, so every photo and video can be found.
+var photoT=null,photoSeq=0;
+function closePhotos(){$('qPhotos').hidden=true;$('qPhotoFind').hidden=true}
 function loadPhotos(){
-  var box=$('qPhotos');if(!box.hidden){box.hidden=true;return}
-  api('/api/photos').then(function(r){
-    box.textContent='';var list=(r&&r.photos)||[];
-    if(!list.length){var m=document.createElement('div');m.className='muted';m.textContent='No photos or videos in the media library yet.';box.appendChild(m)}
+  if(!$('qPhotos').hidden){closePhotos();return}
+  $('qPhotoQ').value='';showPhotos('')
+}
+function showPhotos(q){
+  var box=$('qPhotos'),seq=++photoSeq;
+  api('/api/photos'+(q?'?q='+encodeURIComponent(q):'')).then(function(r){
+    if(seq!==photoSeq)return;
+    box.textContent='';var list=(r&&r.photos)||[],total=(r&&r.total)||list.length;
+    if(!q)$('qPhotoFind').hidden=total<=list.length;
+    $('qPhotoN').textContent=total>list.length?'The newest '+list.length+' of '+total+' are shown. Type part of a name to find the others.':total+' found';
+    if(!list.length){var m=document.createElement('div');m.className='muted';m.textContent=q?'Nothing has that name.':'No photos or videos in the media library yet.';box.appendChild(m)}
     list.forEach(function(p){var vid=p.kind==='video';var b=document.createElement('button');b.title=p.name;b.setAttribute('aria-label',(vid?'Play ':'Show ')+p.name);var im=document.createElement('img');im.alt='';im.loading='lazy';im.src='/media/'+p.id+'?t='+encodeURIComponent(tok)+'&thumb=1';im.onerror=function(){im.remove();b.classList.add('nothumb')};b.appendChild(im);
       if(vid){b.classList.add('vid');var pl=document.createElement('span');pl.className='play';pl.textContent='\u25B6';b.appendChild(pl);var nm=document.createElement('span');nm.className='nm';nm.textContent=p.name;b.appendChild(nm)}
-      b.onclick=function(){api('/api/quick',{photo:p.id,full:true,target:'audience'}).then(function(){box.hidden=true;flash(vid?'Playing on the screen':'On the screen until the next slide',true)}).catch(function(e){if(e.message!=='auth')flash(e.message)})};box.appendChild(b)});
+      b.onclick=function(){api('/api/quick',{photo:p.id,full:true,target:'audience'}).then(function(){closePhotos();flash(vid?'Playing on the screen':'On the screen until the next slide',true)}).catch(function(e){if(e.message!=='auth')flash(e.message)})};box.appendChild(b)});
     box.hidden=false
   }).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
@@ -2630,7 +2640,7 @@ $('fullbtn').onclick=function(){toggleFull()};
 $('wake').onclick=function(){awakeNow();setTimeout(function(){flash(awake.on?'The screen stays on while LeurCast is open.':'Tap anywhere once more; the phone needs a tap before it keeps the screen on.',awake.on)},400)};
 $('csend').onclick=function(){sendChat()};$('ctext').onkeydown=function(e){if(e.key==='Enter')sendChat()};
 var chips=$('chips');['Repeat the chorus','Go to the next song','Hold this slide','Back one slide','Show the lyrics','Blank the screen'].forEach(function(t){btn(t,'',function(){sendChat(t)},chips)});
-$('qSecSel').onchange=function(){quickSecs=Number(this.value)||quickMax;try{localStorage.setItem('cd.quickSecs',String(quickSecs))}catch(e){}};$('qTake').onclick=function(){send({type:'quickClear'})};$('qAud').onclick=function(){sendQuick('audience')};$('qFull').onclick=function(){sendQuick('audience',true)};$('qPhoto').onclick=loadPhotos;$('qStage').onclick=function(){sendQuick('stage')};
+$('qSecSel').onchange=function(){quickSecs=Number(this.value)||quickMax;try{localStorage.setItem('cd.quickSecs',String(quickSecs))}catch(e){}};$('qPhotoQ').addEventListener('input',function(){var q=this.value.trim();clearTimeout(photoT);photoT=setTimeout(function(){showPhotos(q)},250)});$('qTake').onclick=function(){send({type:'quickClear'})};$('qAud').onclick=function(){sendQuick('audience')};$('qFull').onclick=function(){sendQuick('audience',true)};$('qPhoto').onclick=loadPhotos;$('qStage').onclick=function(){sendQuick('stage')};
 $('bver').onchange=function(){try{localStorage.setItem('cd-bible-v',ver())}catch(e){}loadBooks();$('bres').textContent=''};
 $('bbook').onchange=function(){loadChapters();pickRef()};$('bch').onchange=loadVerses;$('bvs').onchange=pickRef;
 $('toScreen').onclick=function(){setSendTo(false)};$('toStream').onclick=function(){setSendTo(true)};
@@ -2704,7 +2714,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div data-sec="timers" hidden><div class="h">${I.timer}Timers</div><div id="timers" class="row"></div></div>
 <div data-sec="messages" hidden><div class="h">${I.message}Messages</div><div id="messages" class="row"></div></div>
 <div data-sec="props" hidden><div class="h">${I.layers}Props</div><div id="props" class="row"></div></div>
-<div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><textarea id="qtext" maxlength="200" rows="2" placeholder="Short announcement (a new line stays a new line in Full screen)" autocomplete="off"></textarea><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="g2 gap"><button id="qFull">${I.screen}Full screen on the audience</button><button id="qPhoto">${I.screen}A photo or video…</button></div><div id="qPhotos" class="photos gap" hidden></div><button id="qTake" class="warn full gap" hidden>${I.clear}<span>Take it down</span></button><div class="muted gap">To audience and To stage show it over the screen for <select id="qSecSel" class="inline" aria-label="How long it stays" data-phone-quick-time><option value="20">20 seconds</option></select> (the longest the operator allows is <span id="qSecs">20 seconds</span>). Full screen puts the words on the whole audience screen until the next slide. A photo or video… lists the media library: tap a photo to show it, or a video (▶) to play it with its sound.</div></div></div>
+<div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><textarea id="qtext" maxlength="200" rows="2" placeholder="Short announcement (a new line stays a new line in Full screen)" autocomplete="off"></textarea><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="g2 gap"><button id="qFull">${I.screen}Full screen on the audience</button><button id="qPhoto">${I.screen}A photo or video…</button></div><div id="qPhotoFind" class="gap" hidden><input id="qPhotoQ" type="search" maxlength="100" placeholder="Find a photo or video" aria-label="Find a photo or video by name"><div id="qPhotoN" class="muted" role="status"></div></div><div id="qPhotos" class="photos gap" hidden></div><button id="qTake" class="warn full gap" hidden>${I.clear}<span>Take it down</span></button><div class="muted gap">To audience and To stage show it over the screen for <select id="qSecSel" class="inline" aria-label="How long it stays" data-phone-quick-time><option value="20">20 seconds</option></select> (the longest the operator allows is <span id="qSecs">20 seconds</span>). Full screen puts the words on the whole audience screen until the next slide. A photo or video… lists the media library: tap a photo to show it, or a video (▶) to play it with its sound.</div></div></div>
 <div data-sec="audio"><div class="h">${I.music}Background music</div><div class="card" id="audio"></div></div>
 <div data-sec="stream" hidden><div class="h">${I.stream}Stream and recording</div><div id="stream"></div></div>
 <div data-sec="obs" hidden><div class="h">${I.camera}OBS</div><div id="obsst" class="muted"></div><div id="obs" class="row"></div><div id="obsscenes" class="row"></div><div id="obsrec" class="row gap"></div></div>

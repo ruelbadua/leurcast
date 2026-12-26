@@ -970,3 +970,9 @@ Done: songs saved as ChordPro (358), arrangements added to songs already here (3
 ## Round 188
 
 Done: imports of a whole library (size, number and speed), arrangements from song files, notes after a playlist import, replaced files in the stream's countdown frame (327).
+
+## Round 189
+
+Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 500 imported files, 300 slideshow photos, the newest 120 photos and videos on phone and desk).
+
+363. The technician desk gets the first 500 music files of the library by name; others can be played from a music playlist. **Open** if a church has more.

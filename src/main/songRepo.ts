@@ -56,7 +56,7 @@ function slideExtras(json: string): { background: string | null; media: Backgrou
   }
 }
 
-export function listSongs(db: SqlDb, q: SongListQuery, limit = 1000): SongSummary[] {
+export function listSongs(db: SqlDb, q: SongListQuery): SongSummary[] {
   const like = `%${escapeLike(q.query.trim())}%`
   // Chords sit between the words, so a phrase from the lyrics can only be found after taking them out.
   const needle = normalize(q.query)
@@ -74,8 +74,7 @@ export function listSongs(db: SqlDb, q: SongListQuery, limit = 1000): SongSummar
       AND (? = '' OR s.title LIKE ? ESCAPE '\\' OR s.author LIKE ? ESCAPE '\\' OR s.tags LIKE ? ESCAPE '\\'
            OR EXISTS (SELECT 1 FROM slides sl WHERE sl.song_id = s.id AND sl.body LIKE ? ESCAPE '\\')
            ${chordIds.length ? `OR s.id IN (${chordIds.map(() => '?').join(',')})` : ''})
-    ORDER BY s.title COLLATE NOCASE
-    LIMIT ?`).all(q.trashed ? 1 : 0, q.query.trim(), like, like, like, like, ...chordIds, limit) as
+    ORDER BY s.title COLLATE NOCASE`).all(q.trashed ? 1 : 0, q.query.trim(), like, like, like, like, ...chordIds) as
     { id: number; title: string; author: string | null; tags: string; updated_at: string; slide_count: number }[]
   return rows.map((r) => ({
     id: Number(r.id), title: r.title, author: r.author ?? '', tags: r.tags,
@@ -172,6 +171,23 @@ export function restoreSong(db: SqlDb, id: number): void {
 /** Erases a song that is already in Trash (its sections go with it). Usage rows stay for CCLI reports. */
 export function purgeSong(db: SqlDb, id: number): boolean {
   return db.prepare('DELETE FROM songs WHERE id = ? AND deleted_at IS NOT NULL').run(id).changes > 0
+}
+
+export const SONG_BATCH = ['delete', 'restore', 'purge'] as const
+export type SongBatch = (typeof SONG_BATCH)[number]
+/** Round 189: the same for many songs. In parts, so a whole library does not hold up the live controls. */
+export async function batchSongs(db: SqlDb, op: SongBatch, ids: number[]): Promise<number> {
+  const at = now(), run = db.prepare({
+    delete: 'UPDATE songs SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL',
+    restore: 'UPDATE songs SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL',
+    purge: 'DELETE FROM songs WHERE id = ? AND deleted_at IS NOT NULL'
+  }[op])
+  let done = 0
+  for (let i = 0; i < ids.length; i += 50) {
+    done += tx(db, () => ids.slice(i, i + 50).reduce((n, id) => n + Number((op === 'delete' ? run.run(at, id) : run.run(id)).changes), 0))
+    await new Promise<void>((r) => setImmediate(r))
+  }
+  return done
 }
 
 /**

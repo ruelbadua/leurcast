@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 189: nothing quietly left out',
+    items: [
+      'Songs lists every song. It stopped at 1,000 without a word, and is quicker now with a big library.',
+      'In Deleted songs, pick several (or Select all) to restore them or delete them permanently.',
+      'The phone remote and the technician desk can find any photo or video by name, not only the newest 120.',
+      'Importing more than 500 files works, and a slideshow says so when photos do not fit.'
+    ]
+  },
+  {
     title: 'Round 188: big song libraries',
     items: [
       'A song file with your whole library can be imported again. Up to 5,000 songs or files at a time (it was 500 songs and 200 files), and the live controls stay quick meanwhile.',

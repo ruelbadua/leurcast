@@ -103,6 +103,8 @@ const api = {
     restore: (id: number): Promise<void> => ipcRenderer.invoke('songs:restore', id),
     /** Erases a song that is already in Trash. */
     purge: (id: number): Promise<boolean> => ipcRenderer.invoke('songs:purge', id),
+    /** The same for many songs; answers how many were changed. */
+    batch: (op: 'delete' | 'restore' | 'purge', ids: number[]): Promise<number> => ipcRenderer.invoke('songs:batch', op, ids),
     duplicates: (q: DuplicateQuery): Promise<DuplicateMatch[]> => ipcRenderer.invoke('songs:duplicates', q),
     /** What the audience sees that it should not (chord lines, repeat notes). Only `fix` changes songs, and `unfix` puts them back. */
     check: (): Promise<SongCheckResult> => ipcRenderer.invoke('songs:check'),

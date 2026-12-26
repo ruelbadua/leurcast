@@ -145,6 +145,8 @@ interface OperatorState {
   deleteSong: () => Promise<void>
   /** Moves songs to Deleted songs from the list (the open one too), and brings them back. */
   deleteSongsById: (ids: number[]) => Promise<void>
+  /** Songs picked in Deleted: bring them back, or erase them. */
+  deletedSongs: (op: 'restore' | 'purge', ids: number[]) => Promise<void>
   restoreSongById: (id: number) => Promise<void>
   restoreSong: () => Promise<void>
   /** Erases a song that is in Trash for good (asks first in the UI). */
@@ -741,10 +743,18 @@ export const useOperator = create<OperatorState>((set, get) => {
         songDirty = false
       }
       let done = 0
-      try { for (const id of ids) { await window.api.songs.remove(id); done++ } } catch (e) { set({ notice: (e as Error).message }) }
+      try { done = await window.api.songs.batch('delete', ids) } catch (e) { set({ notice: (e as Error).message }) }
       if (open !== undefined && ids.includes(open)) set({ song: null, selectedId: null, saveStatus: 'saved' }) // live output is unaffected
       await get().loadSongs()
       if (done) flash(done === 1 ? 'Moved to Deleted songs' : `Moved ${done} songs to Deleted songs`)
+    },
+    deletedSongs: async (op, ids) => {
+      let done = 0
+      try { done = await window.api.songs.batch(op, ids) } catch (e) { set({ notice: (e as Error).message }) }
+      const open = get().song?.id
+      if (open !== undefined && ids.includes(open)) set({ song: null, selectedId: null })
+      await get().loadSongs()
+      if (done) flash(`${done} song${done === 1 ? '' : 's'} ${op === 'restore' ? 'restored' : 'deleted permanently'}`)
     },
     restoreSongById: async (id) => {
       try {

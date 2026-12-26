@@ -234,6 +234,11 @@ export function registerIpc(
   ipcMain.handle('songs:delete', (e, v: unknown) => { operatorOnly(e); songs.deleteSong(db, id(v)) })
   ipcMain.handle('songs:restore', (e, v: unknown) => { operatorOnly(e); songs.restoreSong(db, id(v)) })
   ipcMain.handle('songs:purge', (e, v: unknown) => { operatorOnly(e); return songs.purgeSong(db, id(v)) })
+  ipcMain.handle('songs:batch', (e, op: unknown, raw: unknown) => {
+    operatorOnly(e)
+    if (!songs.SONG_BATCH.includes(op as songs.SongBatch) || !Array.isArray(raw) || raw.length > 100000) throw new Error('Invalid songs')
+    return songs.batchSongs(db, op as songs.SongBatch, raw.map((v) => id(v)))
+  })
   ipcMain.handle('songs:check', (e) => { operatorOnly(e); return checkSongs(db) })
   ipcMain.handle('songs:fix', (e, raw: unknown) => {
     operatorOnly(e)
@@ -558,7 +563,7 @@ export function registerIpc(
   })
   ipcMain.handle('media:importPaths', (e, paths: unknown) => {
     operatorOnly(e)
-    if (!Array.isArray(paths) || paths.length > 500 || !paths.every((p) => typeof p === 'string' && p.length < 1000 && isAbsolute(p))) throw new Error('Invalid request')
+    if (!Array.isArray(paths) || paths.length > 100000 || !paths.every((p) => typeof p === 'string' && p.length < 1000 && isAbsolute(p))) throw new Error('Invalid request')
     return importFiles(db, dirs, paths as string[], converter(), smoother()).then(withPosters) // every file is checked by its contents, not its name
   })
   ipcMain.handle('media:setMeta', (e, v: unknown, m: MediaMeta) => {
@@ -643,7 +648,7 @@ export function registerIpc(
   })
   ipcMain.handle('media:importMotionPaths', (e, paths: unknown) => {
     operatorOnly(e)
-    if (!Array.isArray(paths) || paths.length > 500 || !paths.every((p) => typeof p === 'string' && p.length < 1000 && isAbsolute(p))) throw new Error('Invalid request')
+    if (!Array.isArray(paths) || paths.length > 100000 || !paths.every((p) => typeof p === 'string' && p.length < 1000 && isAbsolute(p))) throw new Error('Invalid request')
     return importMotionFiles(db, dirs, paths as string[], MOTION_EXTENSIONS)
   })
   ipcMain.handle('media:setMarkers', (e, v: unknown, markers: unknown) => {
@@ -786,10 +791,10 @@ export function registerIpc(
     operatorOnly(e)
     const r = await dialog.showOpenDialog(win(), { title: 'Choose photos for a slideshow', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }] })
     if (r.canceled || r.filePaths.length === 0) return null
-    const paths = [...r.filePaths].sort((a, b) => basename(a).localeCompare(basename(b), undefined, { numeric: true, sensitivity: 'base' })).slice(0, 300)
+    const paths = [...r.filePaths].sort((a, b) => basename(a).localeCompare(basename(b), undefined, { numeric: true, sensitivity: 'base' }))
     const assets = []
-    const problems: string[] = []
-    for (const path of paths) {
+    const problems: string[] = paths.length > 300 ? [`A presentation can have 300 slides, so the last ${paths.length - 300} of ${paths.length} photos are not in it. Make another slideshow with them.`] : []
+    for (const path of paths.slice(0, 300)) {
       try { const imp = await importFile(db, dirs, path); assets.push({ ...mediaRepo.getAsset(db, imp.asset.id)!, nameForSlide: basename(path, extname(path)) }) } catch (err) { problems.push(`${basename(path)}: ${(err as Error).message}`) }
     }
     return { assets, problems }

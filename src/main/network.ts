@@ -83,7 +83,8 @@ export interface NetworkDeps {
   feed(): StageFeed
   mediaFile(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null>
   /** Round 69: the photos in the media library (newest first), for Quick show on the phone. */
-  photos?(): { id: number; name: string; kind?: 'image' | 'video' }[]
+  photos?(q: string): { list: { id: number; name: string; kind: 'image' | 'video' }[]; total: number }
+  photo?(id: number): { id: number; name: string; kind: 'image' | 'video' } | null
   /** Round 173: an announcement loop's slides and when the presentation changed last, for the stream's page and browser sources. */
   slideshow?: { rev(presentationId: number): string | null; slides(presentationId: number): PlaylistSlide[] | null }
   fonts?(): FontFile[]
@@ -185,7 +186,7 @@ export class NetworkManager {
       chatPost: (client, name, text) => d.chat.fromPhone(client, name, text),
       quick: (q, byPerson) => this.quick(q, byPerson),
       media: (id, thumb) => d.mediaFile(id, thumb),
-      photos: d.photos ? () => d.photos!() : undefined,
+      photos: d.photos ? (q) => d.photos!(q) : undefined,
       fontPath: (f) => d.fontPath?.(f) ?? null,
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,
       slideshow: (id) => {
@@ -297,7 +298,8 @@ export class NetworkManager {
   async soundLabels(): Promise<Record<string, string>> { return Object.fromEntries((await this.soundInputs(false)).filter((x) => x.label !== x.id).map((x) => [x.id, x.label.slice(0, 200)])) }
   private deskLibrary(): DeskLibrary {
     const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
-    return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, 500), photos: (this.d.photos?.() ?? []).slice(0, 120).map((p) => ({ id: p.id, name: p.name, kind: p.kind === 'video' ? 'video' as const : 'image' as const })) }
+    const pics = this.d.photos?.('')
+    return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, 500), photos: pics?.list ?? [], photosTotal: pics?.total ?? 0 }
   }
 
   /** Round 124: the SVG of an own design's base with the design's colours and speed (built-in moving pictures and imported SVGs). */
@@ -571,7 +573,7 @@ export class NetworkManager {
     if (!byPerson && this.d.settings.get('network').allowOverlay !== true) throw new Error('Announcements from a phone are turned off.')
     // Round 68: full screen goes through the operator window like Quick show there (off the service flow, Back to the service returns).
     if (q.photo !== undefined) {
-      const p = this.d.photos?.().find((x) => x.id === q.photo)
+      const p = this.d.photo?.(q.photo)
       if (!p) throw new Error('That photo or video is no longer in the media library.')
       this.d.relay({ type: p.kind === 'video' ? 'quickVideo' : 'quickPhoto', assetId: p.id, name: p.name }); return
     }

@@ -88,6 +88,7 @@ export interface DeskLibrary {
   playlists: { id: string; name: string; tracks: number }[]
   music: { id: number; title: string }[]
   photos: { id: number; name: string; kind: 'image' | 'video' }[]
+  photosTotal?: number // Round 189: how many there are; `photos` has the newest
 }
 
 /** Round 154: the stream as the desk shows it. */

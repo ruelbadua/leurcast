@@ -786,8 +786,8 @@ app.whenReady().then(async () => {
     fontPath: (f) => (isFontFileName(f) && fonts.cached().some((x) => x.file === f) ? join(fonts.dir, f) : null),
     // Round 70: videos too, so the phone can play one on the screen.
     slideshow: { rev: (id) => presentationRev(db, id), slides: (id) => { const p = getPresentation(db, id); return p ? p.slides.map((x) => liveSlideOf(p, x)) : null } },
-    photos: () => (db.prepare(`SELECT id, display_name AS name, mime FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND (mime LIKE 'image/%' OR mime LIKE 'video/%') ORDER BY id DESC LIMIT 120`).all() as { id: number; name: string; mime: string }[])
-      .map((r) => ({ id: Number(r.id), name: String(r.name), kind: String(r.mime).startsWith('video/') ? 'video' as const : 'image' as const })),
+    photos: (q) => mediaRepo.picturesFor(db, q),
+    photo: (id) => mediaRepo.pictureFor(db, id),
     mediaFile: (id, thumb) => {
       const a = mediaRepo.getAsset(db, id)
       // Round 175: music too. The stream page plays the background music into the stream from here; it was refused, so none was heard.

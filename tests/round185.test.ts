@@ -149,7 +149,7 @@ describe('a library from before this round', () => {
     put(db, 'serviceStarts', { 9: '10:00' })
     put(db, 'schedule', [{ do: { type: 'goLiveItem', playlistId: 12, itemId: 44 } }, { do: { type: 'music', playlistId: 'abc' } }])
     put(db, 'slideCues', { 8: 'second', 99: 'gone', s: 'text', m: 'media' })
-    expect(migrate(db, all)).toEqual([17])
+    expect(migrate(db, all)).toEqual([17, 18])
     expect(db.prepare('SELECT name, last FROM id_marks ORDER BY name').all().map((r) => ({ ...(r as object) }))).toEqual([{ name: 'playlist_items', last: 44 }, { name: 'playlists', last: 12 }, { name: 'presentations', last: 0 }])
     const s = getSong(db, 1)!
     expect(ids(s)).toEqual(['7', '8'])
@@ -171,7 +171,7 @@ describe('a library from before this round', () => {
     put(db, 'timelines', '{oops')
     put(db, 'schedule', '5')
     put(db, 'serviceStarts', '[1,2]')
-    expect(migrate(db, all)).toEqual([17])
+    expect(migrate(db, all)).toEqual([17, 18])
   })
   it('drops a cue shared by several text slides', () => {
     const db = testDb(), st = new SettingsStore(db), p = service(db, 'A')

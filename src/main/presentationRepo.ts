@@ -48,7 +48,7 @@ export function listPresentations(db: SqlDb, q: PresentationListQuery): Presenta
   const rows = db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM slides s WHERE s.presentation_id = p.id) AS n FROM presentations p
     WHERE (p.deleted_at IS NOT NULL) = ? AND p.is_template = ?
       AND (? = '' OR p.title LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM slides s WHERE s.presentation_id = p.id AND s.body LIKE ? ESCAPE '\\'))
-    ORDER BY p.builtin DESC, (p.sort_order = 0), p.sort_order, p.title COLLATE NOCASE LIMIT 500`).all(q.trashed ? 1 : 0, q.templates ? 1 : 0, q.query.trim(), like, like) as (Row & { n: number })[]
+    ORDER BY p.builtin DESC, (p.sort_order = 0), p.sort_order, p.title COLLATE NOCASE`).all(q.trashed ? 1 : 0, q.templates ? 1 : 0, q.query.trim(), like, like) as (Row & { n: number })[]
   return rows.map((r) => ({
     id: Number(r.id), title: r.title, category: (CATS.includes(r.category) ? r.category : 'other') as PresCategory,
     isTemplate: Number(r.is_template) === 1, builtin: Number(r.builtin) === 1, slideCount: Number(r.n), updatedAt: r.updated_at, group: cleanGroup(r.group_name)

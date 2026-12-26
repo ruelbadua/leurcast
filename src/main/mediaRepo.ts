@@ -149,3 +149,20 @@ export function sourcePathOf(db: SqlDb, id: number): string | null {
   const r = db.prepare('SELECT source_path FROM media_assets WHERE id = ?').get(id) as { source_path: string | null } | undefined
   return r?.source_path ?? null
 }
+
+/** Photos and videos for the phone and the desk (Quick show). Round 189: any of them can be found by name; it was the newest 120 only. */
+export interface PhonePicture { id: number; name: string; kind: 'image' | 'video' }
+export const PICTURES_SHOWN = 120
+const PICTURES = `FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND (mime LIKE 'image/%' OR mime LIKE 'video/%')`
+const picture = (r: { id: number; name: string; mime: string }): PhonePicture => ({ id: Number(r.id), name: String(r.name), kind: String(r.mime).startsWith('video/') ? 'video' : 'image' })
+/** The newest that have all the words of `q` in their name, and how many there are. */
+export function picturesFor(db: SqlDb, q = ''): { list: PhonePicture[]; total: number } {
+  const like = q.trim().split(/\s+/).filter(Boolean).slice(0, 8).map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
+  const where = PICTURES + like.map(() => ` AND display_name LIKE ? ESCAPE '\\'`).join('')
+  const total = Number((db.prepare(`SELECT COUNT(*) AS n ${where}`).get(...like) as { n: number }).n)
+  return { total, list: (db.prepare(`SELECT id, display_name AS name, mime ${where} ORDER BY id DESC LIMIT ${PICTURES_SHOWN}`).all(...like) as { id: number; name: string; mime: string }[]).map(picture) }
+}
+export function pictureFor(db: SqlDb, id: number): PhonePicture | null {
+  const r = db.prepare(`SELECT id, display_name AS name, mime ${PICTURES} AND id = ?`).get(id) as { id: number; name: string; mime: string } | undefined
+  return r ? picture(r) : null
+}

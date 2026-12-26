@@ -3,6 +3,7 @@ import type { BackgroundMedia, BibleTranslation, PresentationSummary, PlaylistSu
 import { buildScriptureSlides } from '@shared/scripture'
 import { BackgroundPicker } from './BackgroundPicker'
 import { Modal } from './Panels'
+import { useRowsInView } from './rowsInView'
 import { useOperator } from './store'
 import { useAddTarget } from './addTarget'
 import { appendToPresentation, passageSlides, presentationSlides, songSlides, textSlide } from './contentSlides'
@@ -80,6 +81,7 @@ export function AddSongDialog() {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SongSummary[]>([])
   const [added, setAdded] = useState<Record<number, number>>({})
+  const view = useRowsInView(results, () => 56)
 
   useEffect(() => {
     let live = true
@@ -94,9 +96,10 @@ export function AddSongDialog() {
       <div className="flex flex-col gap-3 text-xs text-muted">
         <input autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles, authors, lyrics"
           aria-label="Search songs" className={field} />
-        <ul className="max-h-[320px] overflow-auto rounded-sm border border-line">
-          {results.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
+        <ul ref={view.ref} onScroll={view.onScroll} className="max-h-[320px] overflow-auto rounded-sm border border-line">
+          {view.before > 0 && <li aria-hidden style={{ height: view.before }} />}
+          {view.rows.map((s, i) => (
+            <li key={s.id} style={{ height: view.height(s) }} aria-setsize={results.length} aria-posinset={view.first + i + 1} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-ink">{s.title}</span>
                 <span className="block truncate">{s.author || 'No author'} · {s.slideCount} slides</span>
@@ -105,6 +108,7 @@ export function AddSongDialog() {
               <button className={btn} onClick={() => { void (target === 'service' ? addSongItem(s.id) : songSlides(s.id).then(appendToPresentation)).catch((e: Error) => useOperator.getState().setNotice(e.message)); setAdded((a) => ({ ...a, [s.id]: (a[s.id] ?? 0) + 1 })) }}>Add</button>
             </li>
           ))}
+          {view.after > 0 && <li aria-hidden style={{ height: view.after }} />}
           {results.length === 0 && <li className="px-3 py-4">{query ? 'No songs match.' : 'Your library is empty. Create songs in the Songs view first.'}</li>}
         </ul>
         <div className="flex justify-end"><button className={primary} onClick={() => setDialog(null)}>Done</button></div>

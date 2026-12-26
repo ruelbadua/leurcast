@@ -51,7 +51,7 @@ export interface WebServerDeps {
   quick(req: QuickRequest, byPerson?: boolean): void
   media(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null> // thumb: a video's poster picture (phone thumbnails)
   /** Round 69: the media library's photos, for Quick show on the phone. */
-  photos?(): { id: number; name: string; kind?: 'image' | 'video' }[]
+  photos?(q: string): { list: { id: number; name: string; kind: 'image' | 'video' }[]; total: number }
   /** Where an added font's file is (the stream and OBS pages load the fonts imported presentations use). */
   fontPath?(file: string): string | null
   /** Round 44: a built-in motion design file (svg-<name>.svg), for slides with one behind them. */
@@ -694,7 +694,7 @@ export class WebServer {
       if (!a || !this.deps.desk.pairing.deviceOf(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
       const lib = this.deps.desk.library()
       // Only the lists this person may use.
-      return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [] })
+      return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [], photosTotal: WebServer.can(a, 'announce') ? lib.photosTotal ?? 0 : 0 })
     }
     if (path === '/api/desk/stream.jpg' && method === 'GET') {
       // Round 175: an <img> sends no header, so the token may come in the address (as for /api/live.jpg).
@@ -876,7 +876,8 @@ export class WebServer {
       const a = this.access(req)
       if (!a) return this.fail(res, 401, 'Sign in again.')
       if (!WebServer.can(a, 'announce')) return this.fail(res, 403, 'Your access does not include announcements.')
-      return this.json(res, 200, { photos: (this.deps.photos?.() ?? []).slice(0, 120) })
+      const p = this.deps.photos?.((url.searchParams.get('q') ?? '').slice(0, 100))
+      return this.json(res, 200, { photos: p?.list ?? [], total: p?.total ?? 0 })
     }
     if (path === '/api/quick' && method === 'POST') {
       if (!net.remoteEnabled) return this.fail(res, 404, 'Not found.')

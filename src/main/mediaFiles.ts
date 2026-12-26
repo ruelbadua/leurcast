@@ -97,6 +97,10 @@ export async function importFile(db: SqlDb, dirs: MediaDirs, src: string, forSli
   }
 }
 
+/** The most files one import takes (Round 189; it was 500, and the others were left out without a word). */
+export const MAX_IMPORT_FILES = 5000
+const tooMany = (n: number): string => `Only the first ${MAX_IMPORT_FILES} of ${n} files were brought in. Import the others after this.`
+
 /** Turns a file the screens cannot play (MOV, MKV, WMA…) into one they can; returns the converted copy's path. */
 export type Converter = (src: string) => Promise<string>
 /** Round 84: makes a heavy video's smooth copy (1080p H.264); null when the video already plays easily. */
@@ -104,7 +108,8 @@ export type Smoother = (src: string) => Promise<string | null>
 
 export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], convert?: Converter, smooth?: Smoother): Promise<MediaImportResult> {
   const out: MediaImportResult = { added: [], duplicates: [], errors: [], picked: [] }
-  for (const p of paths.slice(0, 500)) {
+  if (paths.length > MAX_IMPORT_FILES) out.errors.push(tooMany(paths.length))
+  for (const p of paths.slice(0, MAX_IMPORT_FILES)) {
     let converted: string | null = null
     try {
       if (needsConversion(p)) {
@@ -131,7 +136,8 @@ export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], c
  */
 export async function importMotionFiles(db: SqlDb, dirs: MediaDirs, paths: string[], allowed: readonly string[]): Promise<MediaImportResult> {
   const out: MediaImportResult = { added: [], duplicates: [], errors: [], picked: [] }
-  for (const p of paths.slice(0, 500)) {
+  if (paths.length > MAX_IMPORT_FILES) out.errors.push(tooMany(paths.length))
+  for (const p of paths.slice(0, MAX_IMPORT_FILES)) {
     const ext = extname(p).slice(1).toLowerCase()
     if (!allowed.includes(ext)) { out.errors.push(`${basename(p)}: a motion loop must be an SVG or GIF file.`); continue }
     try {

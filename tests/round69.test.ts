@@ -183,7 +183,7 @@ describe('Round 69: Quick show from the phone — line breaks and photos', () =>
   })
   it('the phone lists the photos, the server checks the id, and the operator puts the photo live', () => {
     const pages = src('src/main/web/pages.ts')
-    expect(pages).toContain('<textarea id="qtext"'); expect(pages).toContain('id="qPhoto"'); expect(pages).toContain("api('/api/photos')")
+    expect(pages).toContain('<textarea id="qtext"'); expect(pages).toContain('id="qPhoto"'); expect(pages).toContain("api('/api/photos'+")
     expect(src('src/main/webServer.ts')).toContain("path === '/api/photos'")
     expect(src('src/main/network.ts')).toMatch(/That photo or video is no longer in the media library/)
     expect(src('src/renderer/src/operator/Operator.tsx')).toMatch(/c\.type === 'quickPhoto'\) \{ rememberBeforeQuick\(s\.live\.current\); s\.goLiveSlide\(quickPhotoSlide/)

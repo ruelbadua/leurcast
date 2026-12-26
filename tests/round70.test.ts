@@ -16,7 +16,7 @@ const src = (p: string): string => readFileSync(p, 'utf8')
 
 describe('Round 70: Quick show a video from the phone', () => {
   it('the phone lists videos with a play badge, the server relays a video, the operator plays it', () => {
-    expect(src('src/main/index.ts')).toMatch(/mime LIKE 'image\/%' OR mime LIKE 'video\/%'/)
+    expect(src('src/main/mediaRepo.ts')).toMatch(/mime LIKE 'image\/%' OR mime LIKE 'video\/%'/)
     const net = src('src/main/network.ts')
     expect(net).toContain("type: p.kind === 'video' ? 'quickVideo' : 'quickPhoto'")
     expect(net).toContain("{ type: 'quickVideo'; assetId: number; name: string }")

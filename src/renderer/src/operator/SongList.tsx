@@ -1,33 +1,40 @@
 import { FoldButton } from './SidebarFold'
-import { useState, type MouseEvent } from 'react'
+import { useMemo, useState, type MouseEvent } from 'react'
 import { Globe, Image as ImageIcon, ListChecks, Music, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { confirmAsk } from './confirm'
 import { allTags, hasTag, tagList } from '@shared/songTags'
 import { tagHue } from './SongTags'
 import { setSongsBackground } from './bulkBackground'
 import { useLyrics } from './lyricsStore'
+import { useRowsInView } from './rowsInView'
 import { useOperator } from './store'
 
 /**
  * The song library. Click opens a song; Ctrl+Click picks several and Shift+Click a run of them, to give them one background.
  */
 export function SongList() {
-  const { songs, songQuery, setSongQuery, trash, setTrash, song, openSong, setDialog, deleteSongsById, restoreSongById, purgeSongById } = useOperator()
+  const { songs, songQuery, setSongQuery, trash, setTrash, song, openSong, setDialog, deleteSongsById, restoreSongById, purgeSongById, deletedSongs } = useOperator()
   const edit = (id: number) => void openSong(id).then(() => setDialog('songStudio'))
   const remove = async (ids: number[]) => {
-    const names = songs.filter((s) => ids.includes(s.id)).map((s) => `“${s.title}”`)
-    const what = ids.length === 1 ? names[0] ?? 'this song' : `${ids.length} songs`
+    const one = songs.find((s) => s.id === ids[0])
+    const what = ids.length === 1 ? (one ? `“${one.title}”` : 'this song') : `${ids.length} songs`
     if (await confirmAsk(`Move ${what} to Deleted songs? Services that use ${ids.length === 1 ? 'it' : 'them'} keep working, and you can bring ${ids.length === 1 ? 'it' : 'them'} back from Deleted.`)) {
       await deleteSongsById(ids); setPicked([])
     }
+  }
+  const erase = async (ids: number[]) => {
+    const n = `${ids.length} songs`
+    if (await confirmAsk(`Delete ${n} permanently? They are erased and cannot be restored.`, { title: 'Delete permanently', ok: `Delete ${n} permanently`, danger: true })) { await deletedSongs('purge', ids); setPicked([]) }
   }
   const online = useLyrics((s) => s.open), findOnline = useLyrics((s) => s.show), closeOnline = useLyrics((s) => s.close), typed = songQuery.trim()
   const iconBtn = 'grid h-7 w-7 place-items-center rounded-md text-muted transition hover:bg-base hover:text-ink focus-visible:opacity-100'
   const [picked, setPicked] = useState<number[]>([])
   const [anchor, setAnchor] = useState<number | null>(null)
   const [tag, setTag] = useState('')
-  const tags = allTags(songs)
-  const shown = tag ? songs.filter((s) => hasTag(s.tags, tag)) : songs
+  const tags = useMemo(() => allTags(songs).map((name) => ({ name, n: songs.filter((x) => hasTag(x.tags, name)).length })), [songs])
+  const shown = useMemo(() => (tag ? songs.filter((s) => hasTag(s.tags, tag)) : songs), [songs, tag])
+  const view = useRowsInView(shown, (s) => (tagList(s.tags).length ? 70 : 48))
+  const isPicked = useMemo(() => new Set(picked), [picked])
   const sel = picked.length ? picked : song && songs.some((x) => x.id === song.id) ? [song.id] : []
   const click = (e: MouseEvent, id: number) => {
     if (e.shiftKey && anchor !== null) {
@@ -58,14 +65,14 @@ export function SongList() {
         {tags.length > 0 && (
           <select aria-label="Show songs with the tag" value={tag} onChange={(e) => setTag(e.target.value)} className="rounded-sm border border-line bg-base px-2 py-1.5 text-xs text-ink">
             <option value="">Every tag ({songs.length})</option>
-            {tags.map((t) => <option key={t} value={t}>{t} ({songs.filter((x) => hasTag(x.tags, t)).length})</option>)}
+            {tags.map((t) => <option key={t.name} value={t.name}>{t.name} ({t.n})</option>)}
           </select>
         )}
         <div className="flex gap-2">
           <button onClick={() => setDialog('newSong')} className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
             <Plus size={14} /> New song
           </button>
-          <button onClick={() => setTrash(!trash)} aria-pressed={trash} title="Show deleted songs"
+          <button onClick={() => { setPicked([]); setTrash(!trash) }} aria-pressed={trash} title="Show deleted songs"
             className={`flex items-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}>
             <Trash2 size={14} /> Deleted
           </button>
@@ -73,11 +80,12 @@ export function SongList() {
             className="flex items-center rounded-sm border border-line px-2 py-1.5 text-muted hover:text-ink"><ListChecks size={14} aria-hidden /></button>}
         </div>
       </div>
-      <ul className="min-h-0 flex-1 overflow-auto px-2 pb-2" aria-multiselectable>
-        {shown.map((s) => {
-          const on = picked.includes(s.id)
+      <ul ref={view.ref} onScroll={view.onScroll} className="min-h-0 flex-1 overflow-auto px-2 pb-2" aria-multiselectable>
+        {view.before > 0 && <li aria-hidden style={{ height: view.before }} />}
+        {view.rows.map((s, i) => {
+          const on = isPicked.has(s.id), height = view.height(s)
           return (
-            <li key={s.id} className="group relative">
+            <li key={s.id} className={`group relative ${height ? 'overflow-hidden' : ''}`} style={{ height }} aria-setsize={shown.length} aria-posinset={view.first + i + 1}>
               <button onClick={(e) => click(e, s.id)} onDoubleClick={() => void openSong(s.id).then(() => setDialog('songStudio'))} aria-current={song?.id === s.id} aria-selected={on}
                 title="Click to open · double-click for the song editor · Ctrl+Click to pick several · Shift+Click to pick a run"
                 className={`flex w-full items-start gap-2 rounded-sm py-1.5 pl-2 pr-16 text-left ${on ? 'bg-preview/15 ring-1 ring-inset ring-preview/60' : song?.id === s.id ? 'bg-raised' : 'hover:bg-raised/60'}`}>
@@ -106,6 +114,7 @@ export function SongList() {
             </li>
           )
         })}
+        {view.after > 0 && <li aria-hidden style={{ height: view.after }} />}
         {tag && shown.length === 0 && songs.length > 0 && <li className="px-2 py-3 text-xs text-muted">No song has the tag “{tag}”.</li>}
         {songs.length === 0 && (
           <li className="px-2 py-3 text-xs text-muted">
@@ -115,6 +124,16 @@ export function SongList() {
         )}
       </ul>
       {/* Round 42: the bar also shows for ONE song (the open one), so Delete and Background… are there without Ctrl+Click. */}
+      {trash && songs.length > 0 && (
+        <div role="toolbar" aria-label="Deleted songs" data-deleted-actions className="mx-2 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel p-2 text-xs shadow-pop">
+          <span className="min-w-0 truncate text-muted">{picked.length ? `${picked.length} selected` : `${shown.length} deleted`}</span>
+          {picked.length === 0 ? <button className="ml-auto rounded-md border border-line px-2.5 py-1 text-ink hover:border-muted" onClick={() => setPicked(shown.map((s) => s.id))}>Select all</button> : <>
+            <button className="ml-auto flex items-center gap-1 rounded-md bg-preview px-2.5 py-1 font-semibold text-onaccent" onClick={() => void deletedSongs('restore', picked).then(() => setPicked([]))}><RotateCcw size={12} aria-hidden /> Restore</button>
+            <button className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-live hover:border-live" onClick={() => void erase(picked)}><Trash2 size={12} aria-hidden /> Delete permanently</button>
+            <button aria-label="Clear picks" className="rounded-md px-1.5 py-1 text-muted hover:text-ink" onClick={() => setPicked([])}><X size={13} /></button>
+          </>}
+        </div>
+      )}
       {sel.length > 0 && !trash && (
         <div role="toolbar" aria-label="Selected songs" data-song-actions className="mx-2 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel p-2 text-xs shadow-pop">
           <span className="min-w-0 truncate text-muted">{sel.length === 1 ? `1 selected${picked.length ? '' : `: ${song?.title ?? ''}`}` : `${sel.length} selected`}</span>

@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 189: Nothing quietly left out
+
+- **Fixed: Songs showed only the first 1,000 songs**, without saying so. The others could be found only by searching. Now every song is listed, in Songs and in Add songs. Only the rows in view are drawn.
+- **Deleted songs** can be picked (Ctrl+Click, Shift+Click or Select all) and restored or deleted permanently together. It was one song at a time.
+- **Quick show on the phone and the desk** finds any photo or video by name. Only the newest 120 could be reached; the pages now say how many there are.
+- **Presentations** were listed up to 500 and are now all listed. **Media files** come in up to 5,000 at a time (500 before, the others were dropped without a word). A photo slideshow says which photos did not fit in its 300 slides.
+- **Faster saving in a big library.** Each time a song was saved, the database read every slide of every song. A small database update (an index) ends that; nothing in your library changes.
+
 ## Round 188: Big song libraries
 
 - **Fixed: a whole library could be saved but not imported.** The import stopped at 5 MB, 500 songs or 200 files. LeurCast's own song file may now be 64 MB, and one import takes 5,000 songs or files.

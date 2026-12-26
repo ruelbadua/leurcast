@@ -453,8 +453,10 @@ export interface ItemPatch {
 export interface DuplicateOptions { name?: string; asTemplate?: boolean }
 
 // ---------- Import / export, sample content, recent items ----------
-export interface ImportItem { name: string; song: SongInput; duplicates: DuplicateMatch[]; warnings: string[] }
+export interface ImportItem { name: string; song: SongInput; duplicates: DuplicateMatch[]; warnings: string[]; adds?: number /* arrangements the same song here does not have */ }
 export interface ImportPreview { items: ImportItem[]; errors: string[] }
+/** The most songs one import takes (Round 188: a whole library; it was 500). */
+export const MAX_IMPORT_SONGS = 5000
 export interface ImportResult { created: number; failed: { title: string; error: string }[] }
 
 export type ExportItem =
@@ -479,7 +481,7 @@ export interface PlaylistImportPreview {
   songsMatched: number
   songsNew: number
 }
-export interface PlaylistImportResult { playlist: PlaylistFull; songsCreated: number; songsReused: number }
+export interface PlaylistImportResult { playlist: PlaylistFull; songsCreated: number; songsReused: number; notes?: string[] }
 
 export interface RecentItem { type: 'song' | 'playlist'; id: number; title: string; subtitle: string; at: string }
 export interface SampleResult { songsAdded: number; playlistsAdded: number }

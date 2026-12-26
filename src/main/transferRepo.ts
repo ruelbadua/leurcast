@@ -1,7 +1,8 @@
 import { nextId } from './stableIds'
 import { tx, type SqlDb } from './migrate'
-import { addArrangements, createSong, findDuplicates, findSameSong, getSong } from './songRepo'
+import { addArrangements, createSong, getSong, songIndex } from './songRepo'
 import { getPlaylist } from './playlistRepo'
+import { arrangementsLeftNote, mergeArrangements } from '@shared/arrangements'
 import { toSongInput } from '@shared/nativeFormat'
 import type {
   ExportItem, ImportItem, ImportResult, PlaylistExport, PlaylistImportPreview, PlaylistImportResult, PlaylistMeta, SongInput
@@ -11,10 +12,29 @@ export interface ParsedFile { name: string; song: SongInput; warnings: string[] 
 
 /** Adds duplicate warnings to parsed songs. Nothing is written. */
 export function previewSongImport(db: SqlDb, parsed: ParsedFile[]): ImportItem[] {
-  return parsed.map((p) => ({
-    name: p.name, song: p.song, warnings: p.warnings,
-    duplicates: findDuplicates(db, { title: p.song.title, firstSlide: p.song.sections[0]?.slides[0]?.body ?? '' })
-  }))
+  const index = songIndex(db)
+  return parsed.map((p) => {
+    const at = p.song.arrangements?.length ? index.same(p.song) : null, mine = at === null ? null : getSong(db, at)
+    const adds = mine ? mergeArrangements(mine, p.song.arrangements ?? []).added : 0
+    return {
+      name: p.name, song: p.song, warnings: p.warnings, ...(adds ? { adds } : {}),
+      duplicates: index.duplicates({ title: p.song.title, firstSlide: p.song.sections[0]?.slides[0]?.body ?? '' })
+    }
+  })
+}
+
+/** Round 188: songs from a file that are already here give them the arrangements they do not have. Nothing else of them changes. */
+export function addFileArrangements(db: SqlDb, songs: SongInput[]): { added: number; notes: string[] } {
+  const index = songIndex(db), notes: string[] = []
+  let added = 0
+  for (const s of songs) {
+    const at = index.same(s)
+    if (at === null) continue
+    const r = addArrangements(db, at, s.arrangements)
+    added += r.added
+    if (r.left.length) notes.push(arrangementsLeftNote(s.title, r.left))
+  }
+  return { added, notes }
 }
 
 /** Always creates new songs. Existing songs are never overwritten. */
@@ -69,9 +89,10 @@ export function previewPlaylistImport(db: SqlDb, payload: PlaylistExport): Playl
   let matched = 0
   let fresh = 0
   let slides = 0
+  const index = songIndex(db)
   for (const it of payload.items) {
     if (it.type === 'slide') slides++
-    else if (findSameSong(db, it.song) !== null) matched++
+    else if (index.same(it.song) !== null) matched++
     else fresh++
   }
   return { playlist: payload, slideItems: slides, songsMatched: matched, songsNew: fresh }
@@ -85,10 +106,22 @@ export function importPlaylist(db: SqlDb, payload: PlaylistExport): PlaylistImpo
   let created = 0
   let reused = 0
   const refs: (number | null)[] = []
+  const notes: string[] = []
+  const index = songIndex(db)
   for (const it of payload.items) {
     if (it.type === 'slide') { refs.push(null); continue }
-    const existing = findSameSong(db, it.song)
-    if (existing !== null) { addArrangements(db, existing, it.song.arrangements); refs.push(existing); reused++ } else { refs.push(createSong(db, it.song).id); created++ }
+    const existing = index.same(it.song)
+    if (existing !== null) {
+      const { left } = addArrangements(db, existing, it.song.arrangements)
+      if (left.length) notes.push(arrangementsLeftNote(it.song.title, left))
+      refs.push(existing)
+      reused++
+      continue
+    }
+    const made = createSong(db, it.song).id
+    index.add(made, it.song)
+    refs.push(made)
+    created++
   }
   const taken = db.prepare('SELECT 1 AS x FROM playlists WHERE name = ? AND deleted_at IS NULL').get(payload.playlist.name)
   const name = taken ? `${payload.playlist.name} (imported)` : payload.playlist.name
@@ -108,5 +141,5 @@ export function importPlaylist(db: SqlDb, payload: PlaylistExport): PlaylistImpo
     })
     return pid
   })
-  return { playlist: getPlaylist(db, id) as NonNullable<ReturnType<typeof getPlaylist>>, songsCreated: created, songsReused: reused }
+  return { playlist: getPlaylist(db, id) as NonNullable<ReturnType<typeof getPlaylist>>, songsCreated: created, songsReused: reused, ...(notes.length ? { notes: [...new Set(notes)] } : {}) }
 }

@@ -889,7 +889,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 ## Round 176
 325. ~~The audience screen went on playing the old video after its file was replaced, found again or made smoother.~~ Done in Round 176.
 326. ~~Background music on the stream did not get quieter under a video, and Repeat one had a short silence.~~ Done in Round 176. Camera sound does not lower the music on the stream (it does in the room). **Open** if needed.
-327. A video replaced while a countdown on the stream shows it: the countdown's own frame may keep the old one until the stream or feed is started again (from reading the code, not tried). **Open.**
+327. A video replaced while a countdown on the stream shows it: the countdown's own frame may keep the old one until the stream or feed is started again. Seen on the feed and fixed in Round 188.
 
 ## Round 177
 328. ~~No warning when the feed for OBS has no sound.~~ Done in Round 177.
@@ -966,3 +966,7 @@ Done: one place for everything that runs when LeurCast closes; no more listener 
 ## Round 187
 
 Done: songs saved as ChordPro (358), arrangements added to songs already here (361); 362 closed.
+
+## Round 188
+
+Done: imports of a whole library (size, number and speed), arrangements from song files, notes after a playlist import, replaced files in the stream's countdown frame (327).

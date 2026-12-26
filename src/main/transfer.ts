@@ -10,18 +10,19 @@ import { toChordPro } from '@shared/chordpro'
 import { parseOpenLyrics, toOpenLyrics } from '@shared/openlyrics'
 import { parsePro7 } from '@shared/pro7'
 import { isChordPro, isSongSelectText, parseChordPro, parsePro6, parseSongSelectText, parseSongSelectUsr, songWords } from '@shared/foreignSongs'
-import type { SongFileFormat, ImportPreview, PlaylistImportPreview, SongInput, TransferOutcome } from '@shared/types'
+import { MAX_IMPORT_SONGS, type ImportPreview, type PlaylistImportPreview, type SongFileFormat, type SongInput, type TransferOutcome } from '@shared/types'
 import { playlistForExport, previewPlaylistImport, previewSongImport, songsForExport, type ParsedFile } from './transferRepo'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
-const MAX_FILES = 200
+const MAX_LIBRARY_BYTES = 64 * 1024 * 1024 // LeurCast's own file with a whole library in it (about 4 KB for each song)
+const MAX_FILES = 5000 // a whole library as one file for each song
 
-async function readLimitedBytes(path: string): Promise<Buffer> {
+async function readLimitedBytes(path: string, max = MAX_FILE_BYTES): Promise<Buffer> {
   const st = await fs.stat(path)
-  if (st.size > MAX_FILE_BYTES) throw new Error('The file is larger than 5 MB.')
+  if (st.size > max) throw new Error(`The file is larger than ${max / 1024 / 1024} MB.`)
   return fs.readFile(path)
 }
-const readLimited = async (path: string): Promise<string> => (await readLimitedBytes(path)).toString('utf8')
+const readLimited = async (path: string, max?: number): Promise<string> => (await readLimitedBytes(path, max)).toString('utf8')
 
 function songFromText(name: string, text: string, maxLines: number): SongInput {
   let n = 0
@@ -62,7 +63,7 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
         parsed.push({ name: file, song, warnings: ['From a .pro song file. Only the words come across, not the slide design.', ...warnings] })
         continue
       }
-      const text = await readLimited(path)
+      const text = await readLimited(path, ext === '.json' ? MAX_LIBRARY_BYTES : undefined)
       if (ext === '.xml') {
         const { song, warnings } = parseOpenLyrics(text, maxLines)
         parsed.push({ name: file, song, warnings })
@@ -87,7 +88,8 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
       errors.push(`${file}: ${(e as Error).message}`)
     }
   }
-  return { items: previewSongImport(db, parsed), errors }
+  if (parsed.length > MAX_IMPORT_SONGS) errors.push(`Only the first ${MAX_IMPORT_SONGS} songs are listed. Import these, then the rest.`)
+  return { items: previewSongImport(db, parsed.slice(0, MAX_IMPORT_SONGS)), errors }
 }
 
 async function uniquePath(dir: string, base: string, ext: string): Promise<string> {

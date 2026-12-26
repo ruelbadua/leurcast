@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 188: Big song libraries
+
+- **Fixed: a whole library could be saved but not imported.** The import stopped at 5 MB, 500 songs or 200 files. LeurCast's own song file may now be 64 MB, and one import takes 5,000 songs or files.
+- **Fixed: checking for songs you already have held up the controls**, longer with every song in the library. The library is now read once for a whole import, restore or playlist instead of once for each song.
+- **Song files add arrangements to songs you already have**, as backups and playlists do since Round 187. In the review window it is one tick; Settings › Backup & import does it by itself.
+- **Importing a playlist** says which arrangements or items were left out, and why. Before, the window simply closed.
+- **Fixed: a replaced video stayed the old one** under a countdown design on the stream, the feed and recordings, until the stream was started again.
+
 ## Round 187: Songs for the musicians, and arrangements that travel
 
 - **Save songs as ChordPro** (`.cho`), one song or the whole library, for the chord apps musicians use. Chords, part names, slides, key, author, copyright, CCLI number and tags are in the file and come back when it is imported. ChordPro has no place for a second language, backgrounds or arrangements; LeurCast says so when a translation is left out.

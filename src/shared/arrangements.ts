@@ -80,3 +80,7 @@ export function mergeArrangements(song: { sections: Pick<SongSection, 'label' | 
   }
   return { list, ids, added, left }
 }
+
+/** Said after an import that left arrangements out (see mergeArrangements). */
+export const arrangementsLeftNote = (title: string, left: readonly string[]): string =>
+  `“${title}” is already here with other parts or as many arrangements as a song can have, so ${left.map((n) => `“${n}”`).join(', ')} ${left.length === 1 ? 'was' : 'were'} not added to it.`

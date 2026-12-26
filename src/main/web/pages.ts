@@ -1492,8 +1492,8 @@ function frameCountdown(c){
     return false;
   }
   if(!cdFrame){cdFrame=document.createElement('iframe');cdFrame.id='cdf';cdFrame.title='Countdown';cdFrame.src='/stream-countdown?'+cred;cdEl.parentNode.insertBefore(cdFrame,cdEl.nextSibling)}
-  var d=c.design,sig=JSON.stringify([d.cd,d.custom,d.motionDesigns,d.timerId,d.rt,fontSig]);
-  if(sig!==cdFrameSig){cdFrameSig=sig;cdFrameMsg={type:'cd',d:d,offset:d.at-Date.now(),fonts:fontList};postFrame()}
+  var d=c.design,sig=JSON.stringify([d.cd,d.custom,d.motionDesigns,d.timerId,d.rt,fontSig,mrev]);
+  if(sig!==cdFrameSig){cdFrameSig=sig;cdFrameMsg={type:'cd',d:d,offset:d.at-Date.now(),fonts:fontList,replaced:mrev};postFrame()}
   cdFrame.style.display=cdFrameReady?'block':'none';
   return cdFrameReady;
 }

@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 188: big song libraries',
+    items: [
+      'A song file with your whole library can be imported again. Up to 5,000 songs or files at a time (it was 500 songs and 200 files), and the live controls stay quick meanwhile.',
+      'A song file adds its arrangements to songs you already have, as backups do.',
+      'Importing a playlist tells you what was left out.',
+      'A video you replace shows at once under a countdown design on the stream.'
+    ]
+  },
+  {
     title: 'Round 187: songs for the musicians, and arrangements that travel',
     items: [
       'Save songs as ChordPro (.cho), with their chords, for the chord apps musicians use: Settings, Backup & import, Songs. One song or the whole library.',

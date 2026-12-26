@@ -15,6 +15,9 @@ const primary = 'rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onac
 /** Round 187: ChordPro has no place for a second language, so say so. */
 export const oneLanguageNote = (r: TransferOutcome): string => (r.oneLanguage ? ` ChordPro files hold one language: the translation of ${r.oneLanguage === 1 ? 'one song' : `${r.oneLanguage} songs`} is not in them.` : '')
 
+/** Round 188: said after an import of songs or a playlist. */
+export const arrangementsAdded = (n: number): string => `${n} arrangement${n === 1 ? '' : 's'} added to songs already here.`
+
 /** Round 69: Restore… on an automatic backup opens this dialog with that backup already read. */
 let handoff: BackupPreview | null = null
 export const openWithBackup = (p: BackupPreview): void => { handoff = p }
@@ -27,6 +30,7 @@ export function TransferDialog() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [songs, setSongs] = useState<ImportPreview | null>(null)
   const [picked, setPicked] = useState<Set<number>>(new Set())
+  const [addArr, setAddArr] = useState(true)
   const [pl, setPl] = useState<PlaylistImportPreview | null>(null)
   const [pkg, setPkg] = useState<PlaylistPackagePreview | null>(null)
   const [findMissing, setFindMissing] = useState<number[] | null>(null)
@@ -76,14 +80,21 @@ export function TransferDialog() {
     if (p.items.length === 0) setMsg({ ok: false, text: 'No songs could be read from those files.' })
   })
 
+  // Round 188: songs in the file that are already here and are not imported again can still bring arrangements.
+  const gains = songs ? songs.items.filter((it, i) => it.adds && !picked.has(i)) : []
+  const gained = gains.reduce((n, it) => n + (it.adds ?? 0), 0)
+
   const confirmSongs = () => run(async () => {
     if (!songs) return
+    await saveNow()
     const chosen = songs.items.filter((_, i) => picked.has(i)).map((it) => it.song)
+    // First, while the only song of that name is still the one that was here.
+    const arr = addArr && gains.length ? await window.api.transfer.addArrangements(gains.map((it) => it.song)) : { added: 0, notes: [] }
     const r = await window.api.transfer.importSongs(chosen)
-    await loadSongs()
+    await Promise.all([rereadSong(), loadSongs()])
     setSongs(null)
     const failed = r.failed.length ? ` ${r.failed.length} could not be saved: ${r.failed.map((f) => `${f.title} (${f.error})`).join('; ')}` : ''
-    setMsg({ ok: r.failed.length === 0, text: `Imported ${r.created} song${r.created === 1 ? '' : 's'}.${failed}` })
+    setMsg({ ok: r.failed.length === 0 && !arr.notes.length, text: `Imported ${r.created} song${r.created === 1 ? '' : 's'}.${arr.added ? ` ${arrangementsAdded(arr.added)}` : ''}${failed}${arr.notes.length ? ` ${arr.notes.join(' ')}` : ''}` })
     if (r.created) showInfo(`Imported ${r.created} song${r.created === 1 ? '' : 's'}`)
   })
 
@@ -106,7 +117,8 @@ export function TransferDialog() {
     setPl(null)
     await Promise.all([rereadSong(), loadPlaylists(), loadSongs()])
     await openPlaylist(r.playlist.id)
-    setDialog(null)
+    if (r.notes) setMsg({ ok: false, text: `“${r.playlist.name}” is imported. ${r.notes.join(' ')}` })
+    else setDialog(null)
     showInfo(`Imported “${r.playlist.name}” (${r.songsCreated} new song${r.songsCreated === 1 ? '' : 's'}, ${r.songsReused} reused)`)
   })
 
@@ -127,8 +139,10 @@ export function TransferDialog() {
     if (r.playlistIds[0]) await openPlaylist(r.playlistIds[0])
     const lost = useMedia.getState().missing
     showInfo(`Imported ${r.playlistIds.length} playlist${r.playlistIds.length === 1 ? '' : 's'} (${r.songs} new song${r.songs === 1 ? '' : 's'}, ${r.presentations} new presentation${r.presentations === 1 ? '' : 's'}, ${r.media} new media file${r.media === 1 ? '' : 's'})`)
+    // Round 188: what was left out stays on screen, also after the files were looked for.
+    if (r.warnings.length) setMsg({ ok: false, text: `The playlist is imported. ${r.warnings.join(' ')}` })
     if (r.missing && lost.length) setFindMissing(lost)
-    else setDialog(null)
+    else if (!r.warnings.length) setDialog(null)
   })
 
   const addSample = () => run(async () => {
@@ -166,7 +180,7 @@ export function TransferDialog() {
     return (
       <Modal title="Review songs to import" width={640}>
         <div className="flex flex-col gap-3 text-xs text-muted">
-          <p>Nothing is saved until you choose Import. Imported songs are always added as new songs; existing songs are never changed. Likely duplicates are unchecked.</p>
+          <p>Nothing is saved until you choose Import. Imported songs are always added as new songs; the words and look of your songs are never changed. Likely duplicates are unchecked.</p>
           {songs.errors.length > 0 && (
             <ul role="alert" className="rounded-sm border border-warn bg-warn/15 p-2 text-warn">{songs.errors.map((e) => <li key={e}>{e}</li>)}</ul>
           )}
@@ -180,20 +194,26 @@ export function TransferDialog() {
                   <span className="block truncate">{it.name} · {it.song.sections.reduce((n, s) => n + s.slides.length, 0)} slides{it.song.author ? ` · ${it.song.author}` : ''}</span>
                   {it.duplicates.length > 0 && <span className="block text-warn">Looks like: {it.duplicates.map((d) => `${d.title} (${d.reason === 'title' ? 'same title' : 'same opening lyrics'})`).join(', ')}</span>}
                   {it.warnings.map((w) => <span key={w} className="block text-warn">{w}</span>)}
+                  {!!it.adds && !picked.has(i) && <span className="block">Has {it.adds} arrangement{it.adds === 1 ? '' : 's'} your song does not have.</span>}
                 </span>
               </li>
             ))}
           </ul>
+          {gained > 0 && (
+            <label className="flex items-center gap-2 text-ink"><input type="checkbox" checked={addArr} onChange={(e) => setAddArr(e.target.checked)} />
+              Add {gained} arrangement{gained === 1 ? '' : 's'} to {gains.length === 1 ? 'a song' : `${gains.length} songs`} already in your library
+            </label>
+          )}
           <div className="flex justify-end gap-2">
             <button className={btn} onClick={() => setSongs(null)}>Back</button>
-            <button className={primary} disabled={busy || picked.size === 0} onClick={() => void confirmSongs()}>Import {picked.size} song{picked.size === 1 ? '' : 's'}</button>
+            <button className={primary} disabled={busy || (picked.size === 0 && !(addArr && gained))} onClick={() => void confirmSongs()}>{picked.size === 0 && addArr && gained ? 'Add arrangements' : `Import ${picked.size} song${picked.size === 1 ? '' : 's'}`}</button>
           </div>
         </div>
       </Modal>
     )
   }
 
-  if (findMissing) return <MissingMediaDialog ids={findMissing} onClose={() => { setFindMissing(null); setDialog(null) }} />
+  if (findMissing) return <MissingMediaDialog ids={findMissing} onClose={() => { setFindMissing(null); if (!msg) setDialog(null) }} />
   if (pkg) {
     return (
       <Modal title="Review playlist to import" width={520}>
@@ -201,7 +221,7 @@ export function TransferDialog() {
           <p className="text-sm text-ink">{pkg.names.join(', ')}</p>
           <p>{pkg.items} item{pkg.items === 1 ? '' : 's'}, {pkg.songs} song{pkg.songs === 1 ? '' : 's'}, {pkg.presentations} presentation{pkg.presentations === 1 ? '' : 's'}, {pkg.mediaWithFiles} media file{pkg.mediaWithFiles === 1 ? '' : 's'} ({formatBytes(pkg.bytes)}).</p>
           {pkg.mediaMissing > 0 && <p className="text-warn">{pkg.mediaMissing} media file{pkg.mediaMissing === 1 ? ' was' : 's were'} not in the export. {pkg.mediaMissing === 1 ? 'It is' : 'They are'} listed as missing and you can locate {pkg.mediaMissing === 1 ? 'it' : 'them'} on this computer after the import.</p>}
-          <p>A new playlist is created with the same order, groups, settings and notes. Songs, presentations and files you already have are reused (never doubled); nothing you have is changed.</p>
+          <p>A new playlist is created with the same order, groups, settings and notes. Songs, presentations and files you already have are reused (never doubled). Your songs only gain arrangements they do not have.</p>
           <div className="flex justify-end gap-2">
             <button className={btn} onClick={() => setPkg(null)}>Back</button>
             <button className={primary} disabled={busy} onClick={() => void confirmPackage()}>Import playlist</button>
@@ -216,7 +236,7 @@ export function TransferDialog() {
         <div className="flex flex-col gap-3 text-xs text-muted">
           <p className="text-sm text-ink">{pl.playlist.playlist.name}{pl.playlist.playlist.isTemplate ? ' (template)' : ''}</p>
           <p>{pl.playlist.items.length} items: {pl.songsMatched} songs already in your library will be reused, {pl.songsNew} new song{pl.songsNew === 1 ? '' : 's'} will be added, {pl.slideItems} text slide{pl.slideItems === 1 ? '' : 's'}.</p>
-          <p>A new playlist is created. Nothing you already have is changed.</p>
+          <p>A new playlist is created. Your songs only gain arrangements they do not have; nothing else is changed.</p>
           <div className="flex justify-end gap-2">
             <button className={btn} onClick={() => setPl(null)}>Back</button>
             <button className={primary} disabled={busy} onClick={() => void confirmPlaylist()}>Import playlist</button>

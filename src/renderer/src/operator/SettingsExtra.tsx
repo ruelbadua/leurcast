@@ -12,7 +12,7 @@ import { useOperator } from './store'
 import { useBible } from './bibleStore'
 import { BibleCatalogDialog } from './BibleCatalog'
 import { confirmAsk } from './confirm'
-import { oneLanguageNote } from './TransferDialog'
+import { arrangementsAdded, oneLanguageNote } from './TransferDialog'
 import { exportPresentationPdf } from './PrintSlides'
 import { usePresentations } from './presentationStore'
 import { useMedia } from './mediaStore'
@@ -61,10 +61,17 @@ export function ExchangeCards() {
     if (!p) return null
     const fresh = p.items.filter((it) => it.duplicates.length === 0).map((it) => it.song)
     const dupes = p.items.length - fresh.length
+    // Round 188: a song that is already here still gets the arrangements it does not have.
+    const gains = p.items.filter((it) => it.duplicates.length > 0 && it.adds).map((it) => it.song)
+    if (gains.length) await saveNow()
+    const arr = gains.length ? await window.api.transfer.addArrangements(gains) : { added: 0, notes: [] }
+    if (arr.added) await useOperator.getState().rereadSong()
+    const more = `${arr.added ? ` ${arrangementsAdded(arr.added)}` : ''}${arr.notes.length ? ` ${arr.notes.join(' ')}` : ''}${p.errors.length ? ` ${p.errors.join(' ')}` : ''}`
+    if (!fresh.length && arr.added) return `All ${plural(p.items.length, 'song')} are already in your library.${more}`
     if (!fresh.length) throw new Error(p.items.length ? `All ${plural(p.items.length, 'song')} are already in your library.` : `No songs could be read from those files.${p.errors.length ? ` ${p.errors.join(' ')}` : ''}`)
     const r = await window.api.transfer.importSongs(fresh)
     await loadSongs()
-    return `Imported ${plural(r.created, 'song')}${dupes ? `; ${dupes} already here (skipped)` : ''}${r.failed.length ? `; ${r.failed.length} could not be saved` : ''}.`
+    return `Imported ${plural(r.created, 'song')}${dupes ? `; ${dupes} already here (skipped)` : ''}${r.failed.length ? `; ${r.failed.length} could not be saved` : ''}.${more}`
   })
   const importMotion = () => run('motion-in', async () => {
     const r = await window.api.media.importMotion()
@@ -115,7 +122,7 @@ export function ExchangeCards() {
             <button className={btn} disabled={!!busy} onClick={() => void run('songs-json', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'native'); return r ? `${plural(r.count, 'song')} saved: ${r.location}` : null })}><FileDown size={14} aria-hidden /> JSON…</button>
           </div>
         </Row>
-        <Row label="Import songs" hint="Text (.txt) or JSON files, and OpenLyrics, ChordPro, SongSelect, .pro6 and .pro. Songs already in your library are skipped. To pick songs one by one, use Backup, restore and songs.">
+        <Row label="Import songs" hint="Text (.txt) or JSON files, and OpenLyrics, ChordPro, SongSelect, .pro6 and .pro. Songs already in your library are skipped; arrangements they do not have are added. To pick songs one by one, use Backup, restore and songs.">
           <button className={btn} disabled={!!busy} onClick={() => void importSongs()}><FileUp size={14} aria-hidden /> {busy === 'songs-in' ? 'Importing…' : 'Import…'}</button>
         </Row>
       </Card>

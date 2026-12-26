@@ -4,7 +4,7 @@ import { join } from 'path'
 import { pipeline } from 'stream/promises'
 import { Transform } from 'stream'
 import type { SqlDb } from './migrate'
-import { addArrangements, getSong, createSong, findSameSong } from './songRepo'
+import { addArrangements, getSong, createSong, songIndex, type SongIndex } from './songRepo'
 import { findSlide } from './stableIds'
 import { libraryId } from './links'
 import { mapSettingsLinks, type LinkMaps } from '@shared/links'
@@ -16,11 +16,11 @@ import { assetPath, type MediaDirs } from './mediaFiles'
 import { allUses, importUse } from './usageRepo'
 import { getSermon, saveSermon } from './sermonRepo'
 import { beginImport, getTranslation, insertChunk } from './bibleRepo'
-import { parseArrangements } from '@shared/arrangements'
+import { arrangementsLeftNote, parseArrangements } from '@shared/arrangements'
 import { DEFAULT_SETTINGS, parseItemPatch, validateSetting } from '@shared/validate'
 import { toSongInput } from '@shared/nativeFormat'
 import {
-  BACKUP_MAGIC, LOCAL_SETTINGS, MAX_ITEM_REF, MAX_MANIFEST_BYTES, mapPresentationMedia, mapRefMedia, type BackupItemExtra, mapSettingsMedia, mapSongMedia, mapThemeMedia, parseBackupManifest, previewOf,
+  BACKUP_MAGIC, LOCATE_HINT, LOCAL_SETTINGS, MAX_ITEM_REF, MAX_MANIFEST_BYTES, mapPresentationMedia, mapRefMedia, type BackupItemExtra, mapSettingsMedia, mapSongMedia, mapThemeMedia, parseBackupManifest, previewOf,
   type BackupBible, type BackupIds, type BackupManifest, type BackupMedia, type BackupModule, type BackupPlaylistItem, type BackupPreview, type BackupUsage, type RestoreResult
 } from '@shared/backup'
 import type { BibleOptions, PresentationInput, SongFull, SongInput } from '@shared/types'
@@ -394,7 +394,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
       if (opts.placeholders && /^[0-9a-f]{64}$/.test(a.sha256) && /^[a-z0-9]{1,5}$/.test(a.ext)) {
         ids.set(a.id, insertAsset(db, { category: a.category, name: a.name, fileName: `${a.sha256.slice(0, 16)}.${a.ext}`, sha256: a.sha256, sizeBytes: a.sizeBytes, mime: a.mime }).id)
         details(a, ids.get(a.id) as number, true)
-        res.warnings.push(`“${a.name}” was not in the file. It is listed as missing: use Find missing files… to locate it.`)
+        res.warnings.push(`“${a.name}” was not in the file. It is listed as missing: ${LOCATE_HINT}`)
       }
       continue
     }
@@ -414,12 +414,13 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   if (res.media.missing && !opts.placeholders) res.warnings.push(`${res.media.missing} media file${res.media.missing === 1 ? ' was' : 's were'} not in the backup and not in this library. Backgrounds that used them were left plain.`)
 
   const songIds = new Map<number, number>()
+  let index: SongIndex | undefined // read when the first song is looked for
   const songArrs = new Map<number, Map<string, string>>() // a song that was already here: where its arrangements in the backup are now
   const ensureSong = (i: number): number => {
     const have = songIds.get(i)
     if (have !== undefined) return have
     const s = mapSongMedia(m.songs[i], counting)
-    const same = findSameSong(db, s)
+    const same = (index ??= songIndex(db)).same(s)
     if (same !== null) {
       songIds.set(i, same)
       // Round 187: arrangements the song here does not have are added to it, except when only the usage history is restored.
@@ -427,11 +428,12 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
         const theirs = parseArrangements(s.arrangements), r = addArrangements(db, same, theirs)
         songArrs.set(i, r.ids)
         if (r.added) res.arrangements = (res.arrangements ?? 0) + r.added
-        if (r.left.length) res.warnings.push(`“${s.title}” is already here with other parts or as many arrangements as a song can have, so ${r.left.map((n) => `“${n}”`).join(', ')} ${r.left.length === 1 ? 'was' : 'were'} not added to it.`)
+        if (r.left.length) res.warnings.push(arrangementsLeftNote(s.title, r.left))
       }
       return same
     }
     const made = createSong(db, s).id
+    index.add(made, s)
     songIds.set(i, made)
     res.songs.added++
     return made

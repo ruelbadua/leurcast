@@ -3,6 +3,7 @@ import { promises as fs } from 'fs'
 import { join } from 'path'
 import type { SqlDb } from './migrate'
 import { collectBackup, previewBackup, readBackupIndex, restoreBackup, writeBackupFile } from './backup'
+import { LOCATE_HINT } from '@shared/backup'
 import { assetPath, type MediaDirs } from './mediaFiles'
 import { listAssets } from './mediaRepo'
 import { MOTION_LOOPS, motionSvg } from '@shared/motionLoops'
@@ -110,7 +111,7 @@ export async function importPlaylistPackage(db: SqlDb, dirs: MediaDirs, path: st
   const p = await previewBackup(path)
   if (!p.playlists) throw new Error('This file has no playlists in it.')
   const res = await restoreBackup(db, dirs, path, ['playlists'], { asNew: true, placeholders: true })
-  return { playlistIds: res.playlistIds ?? [], songs: res.songs.added, presentations: res.presentations.added, media: res.media.added, missing: res.media.missing, warnings: res.warnings }
+  return { playlistIds: res.playlistIds ?? [], songs: res.songs.added, presentations: res.presentations.added, media: res.media.added, missing: res.media.missing, warnings: res.warnings.filter((w) => !w.endsWith(LOCATE_HINT)) }
 }
 
 /**

@@ -18,6 +18,8 @@ import type {
 } from './types'
 
 export const BACKUP_MAGIC = 'SHEPHERD-BACKUP 1'
+/** How a warning ends about a file that was not in a playlist file (the import then opens that window by itself). */
+export const LOCATE_HINT = 'use Find missing files… to locate it.'
 export const MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 
 import { cleanGroup } from './organize'

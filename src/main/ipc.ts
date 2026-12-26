@@ -43,7 +43,8 @@ import type { AutoBackup } from './autoBackup'
 import { usedMediaIds, type StorageCleanup } from './storageCleanup'
 import { parseBackupModules, type BackupModule } from '@shared/backup'
 import { checkSongs, fixSongs, unfixSongs } from './songCheck'
-import { importPlaylist, importSongsYielding } from './transferRepo'
+import { MAX_IMPORT_SONGS } from '@shared/types'
+import { addFileArrangements, importPlaylist, importSongsYielding } from './transferRepo'
 import { addSampleContent } from './sampleRepo'
 import { identifyDisplays } from './identify'
 import type { MediaController } from './mediaController'
@@ -425,9 +426,14 @@ export function registerIpc(
   ipcMain.handle('transfer:exportPlaylist', (e, v: unknown) => { operatorOnly(e); return exchange.exportPlaylistPackage(db, dirs, win(), pid(v)) })
   ipcMain.handle('songs:importMany', async (e, raw: unknown) => {
     operatorOnly(e)
-    if (!Array.isArray(raw) || raw.length > 500) throw new Error('Invalid import request')
+    if (!Array.isArray(raw) || raw.length > MAX_IMPORT_SONGS) throw new Error('Invalid import request')
     // Yields to the event loop between batches so live commands are never held up by a big import.
     return importSongsYielding(db, raw.map((s) => unwrapSong(parseSongInput(s))))
+  })
+  ipcMain.handle('songs:addArrangements', (e, raw: unknown) => {
+    operatorOnly(e)
+    if (!Array.isArray(raw) || raw.length > MAX_IMPORT_SONGS) throw new Error('Invalid import request')
+    return addFileArrangements(db, raw.map((s) => unwrapSong(parseSongInput(s))))
   })
   ipcMain.handle('sample:add', (e) => { operatorOnly(e); return addSampleContent(db) })
   ipcMain.handle('activity:record', (e, type: unknown, v: unknown) => {

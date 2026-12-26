@@ -8,7 +8,9 @@ export function frameMediaUrl(u: string, cred: string): string {
   if (!m) return u
   const [, host, rest] = m
   const q = cred ? `?${cred}` : ''
-  if (host === 'asset' && /^\d{1,12}$/.test(rest)) return `/media/${rest}${q}`
+  // Round 188: ?v= is on a file replaced while LeurCast runs (mediaScheme.ts); the stream page asks for it with &r=
+  const file = host === 'asset' ? /^(\d{1,12})(?:\?v=(\d{1,9}))?$/.exec(rest) : null
+  if (file) return `/media/${file[1]}${q}${file[2] ? `${q ? '&' : '?'}r=${file[2]}` : ''}`
   if (host === 'thumb' && /^\d{1,12}$/.test(rest)) return `/media/${rest}?thumb=1${cred ? `&${cred}` : ''}`
   if (host === 'countdown') return `/countdown/${rest}${q}`
   if (host === 'builtin-motion') return `/builtin-motion/${rest}${q}`

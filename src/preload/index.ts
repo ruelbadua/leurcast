@@ -227,7 +227,8 @@ const api = {
     commitPlaylistPackage: (): Promise<PlaylistPackageResult> => ipcRenderer.invoke('transfer:commitPlaylistPackage'),
     commitPlaylist: (p: PlaylistImportPreview['playlist']): Promise<PlaylistImportResult> => ipcRenderer.invoke('transfer:commitPlaylist', p),
     exportPlaylist: (id: number): Promise<TransferOutcome | null> => ipcRenderer.invoke('transfer:exportPlaylist', id),
-    importSongs: (songs: SongInput[]): Promise<ImportResult> => ipcRenderer.invoke('songs:importMany', songs)
+    importSongs: (songs: SongInput[]): Promise<ImportResult> => ipcRenderer.invoke('songs:importMany', songs),
+    addArrangements: (songs: SongInput[]): Promise<{ added: number; notes: string[] }> => ipcRenderer.invoke('songs:addArrangements', songs)
   },
   sample: { add: (): Promise<SampleResult> => ipcRenderer.invoke('sample:add') },
   activity: {

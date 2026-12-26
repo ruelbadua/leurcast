@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/inter'
 import { CountdownView } from '../components/CountdownView'
-import { setMediaMap } from '../components/mediaScheme'
+import { setMediaMap, setReplacedFiles } from '../components/mediaScheme'
 import { setLoopVideoSource, useMotionDesigns } from '../components/MotionDesignView'
 import { frameMediaUrl, isFrameFont, type FrameFont } from '@shared/streamCountdownFrame'
 import type { StreamCountdownDesign } from '@shared/streamCountdown'
@@ -42,9 +42,10 @@ function Frame() {
   useEffect(() => {
     const onMsg = (e: MessageEvent): void => {
       if (e.source !== window.parent || e.origin !== location.origin) return
-      const m = e.data as { type?: string; d?: StreamCountdownDesign | null; offset?: number; fonts?: unknown }
+      const m = e.data as { type?: string; d?: StreamCountdownDesign | null; offset?: number; fonts?: unknown; replaced?: Record<number, number> }
       if (m?.type !== 'cd') return
       addFonts(m.fonts)
+      if (m.replaced) setReplacedFiles(m.replaced) // round 188: a file replaced while the stream runs has another address here too
       if (!m.d) { setShown(null); return }
       useMotionDesigns.getState().set(m.d.motionDesigns ?? [])
       setShown({ d: m.d, offset: typeof m.offset === 'number' && Number.isFinite(m.offset) ? m.offset : 0 })

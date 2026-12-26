@@ -174,35 +174,46 @@ export function purgeSong(db: SqlDb, id: number): boolean {
   return db.prepare('DELETE FROM songs WHERE id = ? AND deleted_at IS NOT NULL').run(id).changes > 0
 }
 
-export function findDuplicates(db: SqlDb, q: DuplicateQuery): DuplicateMatch[] {
-  const rows = db.prepare(`
-    SELECT s.id, s.title,
-      (SELECT sl.body FROM slides sl JOIN song_sections sc ON sc.id = sl.section_id
-        WHERE sl.song_id = s.id ORDER BY sc.position, sl.position LIMIT 1) AS first_body
-    FROM songs s WHERE s.deleted_at IS NULL`).all() as { id: number; title: string; first_body: string | null }[]
-  const t = normalize(q.title)
-  const f = normalize(q.firstSlide)
-  const out: DuplicateMatch[] = []
-  for (const r of rows) {
-    if (q.excludeId !== undefined && Number(r.id) === q.excludeId) continue
-    if (t && normalize(r.title) === t) out.push({ id: Number(r.id), title: r.title, reason: 'title' })
-    else if (f.length >= 12 && r.first_body && normalize(r.first_body) === f) out.push({ id: Number(r.id), title: r.title, reason: 'lyrics' })
+/**
+ * Round 188: which songs are here, read once for a whole import. Reading the library again for every song held up everything else
+ * (12 ms for each of 200 songs with 2,000 in the library). `add` is for songs made while it is used.
+ */
+export interface SongIndex {
+  duplicates(q: DuplicateQuery): DuplicateMatch[]
+  /** The exact same song (same normalized title and opening slide), if any. */
+  same(s: Pick<SongInput, 'title' | 'sections'>): number | null
+  add(id: number, s: Pick<SongInput, 'title' | 'sections'>): void
+}
+export function songIndex(db: SqlDb): SongIndex {
+  const all: { id: number; title: string }[] = []
+  const byTitle = new Map<string, number[]>(), byFirst = new Map<string, number[]>(), bySame = new Map<string, number>()
+  const put = (m: Map<string, number[]>, k: string, at: number): void => { const l = m.get(k); if (l) l.push(at); else m.set(k, [at]) }
+  const both = (t: string, f: string): string => `${t}\n${f}`
+  const note = (id: number, title: string, first: string): void => {
+    const t = normalize(title), f = normalize(first), at = all.push({ id, title }) - 1
+    put(byTitle, t, at)
+    if (f) put(byFirst, f, at)
+    if (!bySame.has(both(t, f))) bySame.set(both(t, f), id)
   }
-  return out
-}
-
-/** The exact same song already in the library (same normalized title and opening slide), if any. */
-export function findSameSong(db: SqlDb, s: { title: string; sections: SongSection[] }): number | null {
-  const t = normalize(s.title)
-  const first = normalize(s.sections[0]?.slides[0]?.body ?? '')
-  const rows = db.prepare(`
+  const opening = (s: Pick<SongInput, 'sections'>): string => s.sections[0]?.slides[0]?.body ?? ''
+  for (const r of db.prepare(`
     SELECT s.id, s.title,
       (SELECT sl.body FROM slides sl JOIN song_sections sc ON sc.id = sl.section_id
         WHERE sl.song_id = s.id ORDER BY sc.position, sl.position LIMIT 1) AS first_body
-    FROM songs s WHERE s.deleted_at IS NULL`).all() as { id: number; title: string; first_body: string | null }[]
-  const hit = rows.find((r) => normalize(r.title) === t && normalize(r.first_body ?? '') === first)
-  return hit ? Number(hit.id) : null
+    FROM songs s WHERE s.deleted_at IS NULL`).all() as { id: number; title: string; first_body: string | null }[]) note(Number(r.id), r.title, r.first_body ?? '')
+  return {
+    duplicates: (q) => {
+      const t = normalize(q.title), f = normalize(q.firstSlide)
+      const titles = new Set(t ? byTitle.get(t) : []), words = f.length >= 12 ? byFirst.get(f) ?? [] : []
+      return [...new Set([...titles, ...words])].sort((a, b) => a - b).filter((at) => all[at].id !== q.excludeId)
+        .map((at) => ({ ...all[at], reason: titles.has(at) ? 'title' as const : 'lyrics' as const }))
+    },
+    same: (s) => bySame.get(both(normalize(s.title), normalize(opening(s)))) ?? null,
+    add: (id, s) => note(id, s.title, opening(s))
+  }
 }
+export const findDuplicates = (db: SqlDb, q: DuplicateQuery): DuplicateMatch[] => songIndex(db).duplicates(q)
+export const findSameSong = (db: SqlDb, s: Pick<SongInput, 'title' | 'sections'>): number | null => songIndex(db).same(s)
 
 /** Round 187: adds the arrangements a song already here does not have (see mergeArrangements). Its words and everything else stay. */
 export function addArrangements(db: SqlDb, id: number, other: readonly SongArrangement[] | undefined): Omit<ReturnType<typeof mergeArrangements>, 'list'> {

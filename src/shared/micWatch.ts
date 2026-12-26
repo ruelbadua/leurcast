@@ -36,6 +36,8 @@ export interface MicSilence {
   sec: number
   /** False when the watching ended (stopped, muted in the mixer, another microphone): nothing was heard again. */
   heard: boolean
+  /** Round 177: it was heard before in this run, so it is not muted all the time (noise suppression may take the speech out). */
+  before?: true
 }
 
 export class MicWatch {
@@ -62,7 +64,7 @@ export class MicWatch {
     const quiet = now - this.silentSince
     if (!this.reported && quiet >= (this.heard ? MIC_WENT_QUIET_MS : MIC_NEVER_HEARD_MS)) {
       this.reported = true
-      out.push({ device, silent: true, sec: Math.round(quiet / 1000), heard: false })
+      out.push({ device, silent: true, sec: Math.round(quiet / 1000), heard: false, ...(this.heard ? { before: true as const } : {}) })
     }
     return out
   }
@@ -113,7 +115,9 @@ export class MicAlarm {
 export const silentFor = (ms: number): number => { const s = Math.max(10, Math.floor(ms / 1000)); return s < 120 ? Math.floor(s / 10) * 10 : Math.floor(s / 60) * 60 }
 
 /** What the operator reads. */
-export function micSilentText(label: string, sec: number): string {
+export function micSilentText(label: string, sec: number, before = false): string {
   const time = sec >= 120 ? `${Math.round(sec / 60)} minutes` : `${sec} seconds`
+  // Round 177: a user's laptop microphone gave one loud second and then digital silence, also while someone spoke.
+  if (before) return `No sound has come from the microphone “${label}” for ${time}, though it was heard before. If someone is speaking, noise suppression may be taking the voice out: in the computer’s sound settings, turn off Audio enhancements for this microphone, and check its mute key.`
   return `No sound has come from the microphone “${label}” for ${time}. It may be muted: check the mute key or switch on the microphone or computer, then the computer’s own sound settings.`
 }

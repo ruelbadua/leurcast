@@ -42,6 +42,7 @@ import { MacroRunner } from './macroRunner'
 import { NetworkManager } from './network'
 import { ChatService } from './chatService'
 import { SecretMap, SecretStore } from './secrets'
+import { GAP_NOTE } from '@shared/pictureGap'
 import { PtzController } from './ptz'
 import { FontLibrary } from './fontLibrary'
 import { systemFonts } from './systemFonts'
@@ -302,7 +303,7 @@ app.whenReady().then(async () => {
   const streamLoops = new LoopReportStore()
   // Round 175: how loud the stream's sources are, and the processes that draw a stream or recording now.
   const sourceLevels = new SourceLevelStore()
-  const pageNote = (t: string): boolean => streamLoops.take(t) || sourceLevels.take(t)
+  const pageNote = (t: string): boolean => streamLoops.take(t) || sourceLevels.take(t) || t.startsWith(GAP_NOTE)
   const drawers = new Set<CaptureHandle>()
   const drawer = (h: CaptureHandle): CaptureHandle => { const stop = h.stop; drawers.add(h); h.stop = () => { drawers.delete(h); stop() }; return h }
   const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !pageNote(t)) log('info', t) }))
@@ -318,6 +319,7 @@ app.whenReady().then(async () => {
   const micAlarm = new MicAlarm((e) => windows.sendOperator('stream:micSilent', e))
   const streamController = new StreamController({
     micSilent: (e) => micAlarm.report('stream', e),
+    feedSilent: (text) => windows.sendOperator('app:message', { kind: 'notice', text }),
     settings: () => settings.get('stream'),
     // Round 164: the sound device stopped mid-stream (backup or none in use until it is back); the setting keeps the operator's choice
     deviceLost: (device, using, back) => windows.sendOperator('stream:micLost', { device, using, back }),
@@ -720,7 +722,7 @@ app.whenReady().then(async () => {
   // Round 146: worked out once (the build does not change while the app runs); null in a development run without a build.
   let frames: FrameFiles | null | undefined
   const frameFiles = (): FrameFiles | null => {
-    if (frames === undefined) { try { frames = countdownFrameFiles(join(__dirname, '../renderer')) } catch (e) { frames = null; log('warn', `Countdown frame files: ${String(e).slice(0, 200)}`) } if (!frames) log('info', 'Countdown designs on the stream: no built frame page (development run); the stream shows the plain look.') }
+    if (frames === undefined) { try { frames = (!app.isPackaged && process.env['ELECTRON_RENDERER_URL'] ? countdownFrameFiles(join(app.getAppPath(), 'node_modules', '.cache', 'leurcast-frame')) : null) ?? countdownFrameFiles(join(__dirname, '../renderer')) } catch (e) { frames = null; log('warn', `Countdown frame files: ${String(e).slice(0, 200)}`) } if (!frames) log('info', 'Countdown designs on the stream: the built frame page is missing; the stream shows the plain look. In a development run, start with “npm run dev” (it builds that page) or run “npm run build” once.') }
     return frames
   }
   // Round 154: the main computer's load for the technician desk, measured at most every 2 seconds (only while a desk asks).

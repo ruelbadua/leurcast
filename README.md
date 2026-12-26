@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 177: Warnings and log lines from a church test
+
+- The feed for OBS and vMix (and a recording of it) gives the "no sound for 20 seconds" warning a stream to a service gives (`feedSilent` in `src/main/streamController.ts`).
+- A microphone that was heard before and is then silent for 3 minutes gives a message that names noise suppression (`micSilentText`).
+- `src/shared/pictureGap.ts`: a log line when a camera or a playing video on the stream stood still for 0.5 s or more, with the change of program at that moment, the time its steps took, and the size of a new picture. It only measures; the drawing is unchanged.
+- `npm run dev` first builds the countdown frame of the stream page (`scripts/countdown-frame.mjs`, into `node_modules/.cache`), so designed countdowns show on the stream.
+
 ## Round 176: Fixes for replaced videos and for music on the stream
 
 - A video player keeps a file by its address, so a replaced, relocated or smoothed video stayed the old one on the audience screen. Every way a file is replaced now goes through `putFile` in `src/main/ipc.ts`, which gives it another address in all windows (`setReplacedFiles` in `components/mediaScheme.ts`) and on the stream page. A player on a live screen keeps its file until it is shown again (`useSteadySrc`).

@@ -1,3 +1,4 @@
+import { GAP_NOTE, GapWatch, parseGapNote } from '@shared/pictureGap'
 import { app, session } from 'electron'
 import { connect, createServer, type Socket } from 'node:net'
 import { join } from 'node:path'
@@ -103,6 +104,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
     // held the stream up: the drawing, or the encoder taking the pictures).
     let paintGapMs = 0
     let lastPaint = 0
+    const gaps = new GapWatch()
+    let gapTimer: ReturnType<typeof setInterval> | null = null
     let stats: ReturnType<typeof setInterval> | null = null
     let capture: ReturnType<typeof startOffscreenCapture> | null = null
     let counter: ReturnType<typeof setInterval> | null = null
@@ -114,9 +117,14 @@ export function runCaptureHelper(o: CaptureOptions): void {
         const t = performance.now()
         if (lastPaint) paintGapMs = Math.max(paintGapMs, t - lastPaint)
         lastPaint = t
+        gaps.paint(t)
         painted++; pacer.push(f)
       }
-      capture = startOffscreenCapture(url, o.width, o.height, o.fps, onPicture, o.sound ? (a) => send('A', new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) : undefined, onPicture, (t) => send('C', Buffer.from(t, 'utf8')))
+      capture = startOffscreenCapture(url, o.width, o.height, o.fps, onPicture, o.sound ? (a) => send('A', new Uint8Array(a.buffer, a.byteOffset, a.byteLength)) : undefined, onPicture, (t) => {
+        if (t.startsWith(GAP_NOTE)) { const n = parseGapNote(t); if (n) gaps.note(n, performance.now()); return }
+        send('C', Buffer.from(t, 'utf8'))
+      })
+      gapTimer = setInterval(() => { const l = gaps.due(performance.now()); if (l) send('C', Buffer.from(l, 'utf8')) }, 1000)
       pacer.start()
       counter = setInterval(() => send('F', Buffer.concat([u32(painted), u32(pacer.sent + pacer.skipped)])), 500)
       // Round 133: once a second, how much later than their place on the timeline the pictures sent went out (see pictureOffset).
@@ -158,6 +166,6 @@ export function runCaptureHelper(o: CaptureOptions): void {
     ctl.on('data', (chunk) => { if (!reader.push(chunk)) quit() })
     video.on('error', quit)
     video.listen(0, '127.0.0.1', () => send('R', u16((video.address() as { port: number }).port)))
-    app.on('before-quit', () => { if (stats) clearInterval(stats); if (counter) clearInterval(counter); if (offsetTimer) clearInterval(offsetTimer); pacer.stop(); capture?.stop(); sock?.destroy(); video.close() })
+    app.on('before-quit', () => { if (gapTimer) clearInterval(gapTimer); if (stats) clearInterval(stats); if (counter) clearInterval(counter); if (offsetTimer) clearInterval(offsetTimer); pacer.stop(); capture?.stop(); sock?.destroy(); video.close() })
   })
 }

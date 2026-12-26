@@ -1213,8 +1213,22 @@ function progTransition(o,own){
   ptRun(eff,T.ms,newVid?'fg':camNew?'cam':null);
   return true;
 }
+// Round 177: short notes for LeurCast's log about a change of program, so a picture that stands still can be explained (shared/pictureGap.ts).
+var pnMv=null,pnObs=false;
+function pageNoteOut(x){var q=window.leurcastCapture;if(q&&q.status)try{q.status('LCCHG '+JSON.stringify(x))}catch(e){}}
+function pageMoves(){return !!((camState==='ok'&&camEl.style.display!=='none')||(fgVid&&!fgVid.paused&&!fgVid.ended&&fgVid.readyState>=2))}
+function noteChange(o,t0,t1,changed){
+  if(!streamPage()||!window.leurcastCapture)return;
+  if(!pnObs){pnObs=true;try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.duration>=200)pageNoteOut({busy:e.duration})})}).observe({entryTypes:['longtask']})}catch(e){}}
+  var mv=pageMoves();if(!changed&&mv===pnMv)return;pnMv=mv;
+  if(!changed){pageNoteOut({mv:mv});return}
+  var m=o.frame&&o.frame.media,t2=performance.now();
+  pageNoteOut({mv:mv,what:o.countdown?'a countdown':m?'a slide with a '+(m.kind==='motion'?'motion loop':m.kind==='video'?'video':'picture'):'a slide',copy:t1-t0,all:t2-t0});
+  var im=m&&layer?layer.querySelector('img.media'):null;
+  if(im&&!im.complete)im.addEventListener('load',function(){pageNoteOut({img:[im.naturalWidth,im.naturalHeight],ms:performance.now()-t2})},{once:true});
+}
 function render(o){
-  lastO=o;
+  lastO=o;var pnT0=performance.now(),pnT1=pnT0,pnSig=lastSig;
   var ownNow=!!(o.streamOwn&&streamPage());
   var nextVid=ownNow&&o.streamOwn.nextVideo!==undefined?o.streamOwn.nextVideo:null;
   if(o.streamOwn&&streamPage()){var so=o.streamOwn;o=Object.assign({},o,{frame:so.frame,transition:{type:o.transition.type,ms:o.transition.ms,cut:so.cut},lyrics:so.lyrics,label:so.label,media:so.media||null,design:so.design,textAnim:undefined,zoom:undefined,countdown:so.countdown||null})}
@@ -1224,7 +1238,7 @@ function render(o){
   if(o.design&&o.frame&&o.frame.media)o.frame.media.design=o.design;
   var sig=JSON.stringify([o.frame,o.transition.type,o.transition.ms,o.transition.cut,creditScale,altStyle,layoutA]);
   if(mode==='lyrics'){ setCaption(o.lyrics||'',plate,pos,size); return; }
-  var ptOn=progTransition(o,ownNow);
+  var ptOn=progTransition(o,ownNow);pnT1=performance.now();
   syncMedia(o.media);
   fgPreload(nextVid); // after syncMedia: the video it may have just taken over is not dropped first
   syncMusic(o.streamSound);
@@ -1266,6 +1280,7 @@ function render(o){
     d.className='msg '+m.position;
     if(m.scroll){var s=el('span',null,d);s.className='tick';s.textContent=m.text}else d.textContent=m.text;
   });
+  noteChange(o,pnT0,pnT1,ptOn||pnSig!==lastSig);
 }
 // ---- Round 146: the stream layout (shared/streamLayout.ts). The program (slides, camera, web page, countdown) is drawn at full
 // size as always and the whole of it is scaled into its box, so nothing inside has to know; the background is under it and the

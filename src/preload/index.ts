@@ -257,7 +257,7 @@ const api = {
     /** Round 164: the microphone stopped during the stream (`using` is the backup or ''), or came back (`back`). */
     onMicLost: (cb: (n: { device: string; using: string; back: boolean }) => void): (() => void) => on<{ device: string; using: string; back: boolean }>('stream:micLost', cb),
     /** Round 171: no sound comes from the microphone while the stream, feed or recording runs, or that is over (`heard`: it is heard again). */
-    onMicSilent: (cb: (n: { device: string; silent: boolean; sec: number; heard: boolean }) => void): (() => void) => on<{ device: string; silent: boolean; sec: number; heard: boolean }>('stream:micSilent', cb),
+    onMicSilent: (cb: (n: { device: string; silent: boolean; sec: number; heard: boolean; before?: true }) => void): (() => void) => on<{ device: string; silent: boolean; sec: number; heard: boolean; before?: true }>('stream:micSilent', cb),
     /** Round 164: listens to a sound device for a few seconds without touching the stream; levels arrive with onInputLevel. */
     testInput: (device: string): Promise<{ ok: boolean; message?: string }> => ipcRenderer.invoke('stream:testInput', device),
     stopTestInput: (): Promise<void> => ipcRenderer.invoke('stream:stopTestInput'),

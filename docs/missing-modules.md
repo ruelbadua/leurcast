@@ -890,3 +890,9 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 325. ~~The audience screen went on playing the old video after its file was replaced, found again or made smoother.~~ Done in Round 176.
 326. ~~Background music on the stream did not get quieter under a video, and Repeat one had a short silence.~~ Done in Round 176. Camera sound does not lower the music on the stream (it does in the room). **Open** if needed.
 327. A video replaced while a countdown on the stream shows it: the countdown's own frame may keep the old one until the stream or feed is started again (from reading the code, not tried). **Open.**
+
+## Round 177
+328. ~~No warning when the feed for OBS has no sound.~~ Done in Round 177.
+329. ~~Designed countdowns look plain on the stream in a development run.~~ Done in Round 177.
+330. The camera stood still for 0.94 s as a picture slide came on (a user's recording, Round 175). Not reproduced here with small or 24-megapixel pictures. Round 177 logs which step takes the time. **Open.**
+331. A user's laptop microphone gives digital silence except for loud sounds: probably noise suppression in Windows or the driver. **Open:** to be checked with Audio enhancements off.

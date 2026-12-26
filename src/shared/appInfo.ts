@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 177: warnings and log lines from a church test',
+    items: [
+      'LeurCast now warns when the feed for OBS and vMix has had no sound for 20 seconds. Before, it only did so during a stream to a service.',
+      'When a microphone was heard before and then goes silent, the message also names noise suppression as a possible cause, and where to turn it off.',
+      'The log says when a camera or video on the stream stood still for more than half a second, what changed at that moment, and how long each step took.',
+      'Countdown designs also show on the stream in a development run (npm run dev).'
+    ]
+  },
+  {
     title: 'Round 176: fixes for replaced videos and for music on the stream',
     items: [
       'Fixed: after a video file was replaced, found again or made smoother, the audience screen could go on playing the old one. The new file is now used the next time it is shown.',

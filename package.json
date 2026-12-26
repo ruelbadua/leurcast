@@ -12,6 +12,7 @@
   },
   "private": true,
   "scripts": {
+    "predev": "node scripts/countdown-frame.mjs",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit",

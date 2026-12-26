@@ -17,7 +17,7 @@ import { btn, field } from './controlUi'
  * says a device was plugged in or out (devicechange), when the picker opens, and with the refresh button. Nothing here opens a
  * microphone, so the picker costs nothing while no stream or recording runs.
  */
-interface MicStore { silent: { device: string; sec: number } | null; inputs: AudioInput[]; listed: boolean; loading: boolean; refresh: (fresh: boolean) => Promise<void> }
+interface MicStore { silent: { device: string; sec: number; before?: true } | null; inputs: AudioInput[]; listed: boolean; loading: boolean; refresh: (fresh: boolean) => Promise<void> }
 export const useMicInputs = create<MicStore>((set, get) => ({
   silent: null, inputs: [], listed: false, loading: false,
   refresh: async (fresh) => {
@@ -49,10 +49,10 @@ function watchDevices(): void {
     void useMicInputs.getState().refresh(true)
   })
   // Round 171: nothing is heard from the microphone. The message goes away; the mark on the Mic button stays until it is heard.
-  window.api.stream.onMicSilent?.(({ device, silent, sec, heard }) => {
+  window.api.stream.onMicSilent?.(({ device, silent, sec, heard, before }) => {
     const label = useMicInputs.getState().inputs.find((i) => i.id === device)?.label ?? device
-    useMicInputs.setState({ silent: silent ? { device, sec } : null })
-    if (silent) useOperator.getState().setNotice(micSilentText(label, sec))
+    useMicInputs.setState({ silent: silent ? { device, sec, before } : null })
+    if (silent) useOperator.getState().setNotice(micSilentText(label, sec, before))
     else if (heard) useOperator.getState().showInfo(`The microphone “${label}” is heard again.`)
   })
   if (!navigator.mediaDevices?.addEventListener) return
@@ -112,7 +112,7 @@ export function MicPicker({ heading = true }: { heading?: boolean }) {
         </button>
       </div>
       {view.found === false && <p className="text-xs text-warn" data-mic-missing>“{view.label}” is not plugged in right now. Plug it in (the list updates by itself) or choose another input.</p>}
-      {silent && <p className="text-xs text-warn" data-mic-silent>{micSilentText(inputs.find((i) => i.id === silent.device)?.label ?? silent.device, silent.sec)}</p>}
+      {silent && <p className="text-xs text-warn" data-mic-silent>{micSilentText(inputs.find((i) => i.id === silent.device)?.label ?? silent.device, silent.sec, silent.before)}</p>}
       {view.use === 'stream' && device && (
         <div className="flex items-center gap-2 text-xs text-muted" title="The loudest moment of the last half second in the stream's sound">
           <span className="w-16 shrink-0">Stream sound</span>

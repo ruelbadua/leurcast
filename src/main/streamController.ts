@@ -83,6 +83,8 @@ export interface StreamDeps {
   probeEncoder?: (ffmpeg: string, args: string[]) => Promise<boolean>
   /** Put LeurCast's own sound (from the page that draws the stream) into the stream, through a local port. */
   appAudio?: boolean
+  /** Round 177: the feed for OBS and vMix (or a recording of it) has had no sound at all for a while; a stream to a service has its own status. */
+  feedSilent?(text: string): void
   /** Round 171: no sound comes from the microphone, or it is heard again (see micWatch.ts). */
   micSilent?(e: MicSilence): void
   emit(s: StreamStatus): void
@@ -1027,10 +1029,13 @@ export class StreamController {
     const mix = this.cfg ? mixOf(this.cfg) : null
     // Silence is only worth a warning when the room sound is meant to go out (an audio device, not muted, still in use).
     const roomExpected = !!this.cfg?.audioDevice && !this.noDevice && !!mix && !mix.mic.muted
-    if (r.warn && roomExpected && this.status.state === 'live') {
-      const m = `The stream has had no sound for ${this.meter.silentSec(t)} seconds. Check that “${this.cfg!.audioDevice}” is turned up at the sound desk, and the microphone level in the stream mixer.`
-      this.d.log?.('warn', 'The stream has been silent for a while')
-      this.set({ type: 'warn', message: m })
+    // Round 177: also while only OBS, vMix or a recording takes the program. Before, the log said only that sound was back.
+    const feedOnly = this.status.state === 'idle' && this.programRunning
+    if (r.warn && roomExpected && (this.status.state === 'live' || feedOnly)) {
+      const m = `The ${feedOnly ? 'feed for OBS, vMix and the recording' : 'stream'} has had no sound for ${this.meter.silentSec(t)} seconds. Check that “${this.cfg!.audioDevice}” is turned up at the sound desk, and the microphone level in the stream mixer.`
+      this.d.log?.('warn', `The ${feedOnly ? 'feed' : 'stream'} has been silent for a while`)
+      if (feedOnly) this.d.feedSilent?.(m)
+      else this.set({ type: 'warn', message: m })
     }
     if (r.back && roomExpected) this.d.log?.('info', 'Sound is reaching the stream again')
     if (t - this.meterShownAt >= 250) { this.meterShownAt = t; this.showLevel() }

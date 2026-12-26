@@ -705,6 +705,11 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 186: Quieter start
+
+- **Fixed:** the terminal showed "MaxListenersExceededWarning: 11 will-quit listeners" when LeurCast started. Nothing was leaking: every part of the app had its own closing step. They now run from one place, in the same order, and one that fails no longer stops the others.
+- **Good to know:** "handshake failed" and "Failed to load URL" lines while a lyrics page is open come from adverts on that page.
+
 ## Round 185: Settings stay in place, and backups are complete
 
 - **Fixed: macro cues moved to other slides.** Adding, removing or moving a slide in a song or presentation could move its macro cues to a neighbouring slide, or lose them. A cue now stays with its own slide, also after Undo.

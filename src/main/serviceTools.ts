@@ -12,6 +12,7 @@ import { parseSermonInput, sermonHtml } from '@shared/sermonNotes'
 import { chordChartHtml, parseChordChartOptions, serviceChartSongs, serviceHeading } from '@shared/chordChart'
 import { recordSongUse, removeSongUse, usageReport } from './usageRepo'
 import { log, logFile } from './log'
+import { atQuit } from './atQuit'
 import { isDay, localDay, usageCsv } from '@shared/ccli'
 import { parseRunSheetOptions, runSheetHtml } from '@shared/runSheet'
 import { safeFileName } from '@shared/nativeFormat'
@@ -24,7 +25,7 @@ import { formatDiagnostics, recentLogProblems, recoveryOffer, type DiagnosticsIn
 export function trackSession(settings: SettingsStore): RecoveryOffer | null {
   const offer = recoveryOffer(settings.getInternal('session.lastLive'), settings.getInternal('session.cleanExit'), Date.now())
   settings.setInternal('session.cleanExit', false)
-  app.on('will-quit', () => { try { settings.setInternal('session.cleanExit', true) } catch { /* closing anyway */ } })
+  atQuit(() => { try { settings.setInternal('session.cleanExit', true) } catch { /* closing anyway */ } })
   if (offer) log('warn', `LeurCast did not close normally last time; offering to restore "${offer.title}"`)
   return offer
 }

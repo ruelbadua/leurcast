@@ -958,3 +958,7 @@ Done: cues, timelines and start times stay with their own slide, item or service
 360. Backups made before Round 185 do not contain song arrangements, and do not say which service their timelines and start times belong to: a restore leaves those as they are. **By design:** make a new backup.
 361. When a song already in the library is met again in a backup or playlist package, the library's song is kept as it is, also when only the other one has arrangements. **Open.**
 362. A slideshow prop or scene step that shows one of the app's own templates (not a copy of it) is left out when settings are restored on another computer. **Open.**
+
+## Round 186
+
+Done: one place for everything that runs when LeurCast closes; no more listener warning at the start.

@@ -22,6 +22,7 @@ import { liveSlideOf } from '@shared/slideElements'
 import { countdownTimer, runtimeOf, timerValue } from '@shared/overlays'
 import { UsageLog } from './usageLog'
 import { SourceLevelStore } from '@shared/streamLevels'
+import { atQuit } from './atQuit'
 import { registerServiceTools, trackSession } from './serviceTools'
 import { ensureDirs } from './mediaFiles'
 import { MediaController } from './mediaController'
@@ -271,7 +272,7 @@ app.whenReady().then(async () => {
       else if (v && b && v.playing !== b.playing) log('info', `The stream's own video ${v.playing ? 'plays again' : v.durMs > 0 && v.positionMs >= v.durMs ? 'ended' : 'paused'} at ${(v.positionMs / 1000).toFixed(1)} s`)
     }
   })
-  app.on('will-quit', () => streamProgram.dispose())
+  atQuit(() => streamProgram.dispose())
 
   const audio = new AudioController({
     emit: (s) => { windows.broadcast('audio:state', s); network?.onAudio(s) },
@@ -298,7 +299,7 @@ app.whenReady().then(async () => {
   }, log, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch })
   await Promise.all([youtubeKey.ready, facebookToken.ready, twitchApp.ready]) // the saved keys are read before chat first connects
   viewerChat.apply()
-  app.on('will-quit', () => viewerChat.dispose())
+  atQuit(() => viewerChat.dispose())
   const pexelsKey = new SecretStore(join(app.getPath('userData'), 'pexels.key'), osCrypto)
   // Round 55: the Planning Center Personal Access Token ("appId:secret"), encrypted the same way.
   const pcoKey = new SecretStore(join(app.getPath('userData'), 'planningcenter.key'), osCrypto)
@@ -425,7 +426,7 @@ app.whenReady().then(async () => {
     }
   }, 10_000)
   scheduleTimer.unref?.()
-  app.on('will-quit', () => clearInterval(scheduleTimer))
+  atQuit(() => clearInterval(scheduleTimer))
 
   const recordFolder = (): string => settings.get('recording').folder || join(app.getPath('videos'), 'LeurCast Recordings')
   // Round 101: the recording carries LeurCast's own sound too (videos, songs with audio), as the stream does.
@@ -503,7 +504,7 @@ app.whenReady().then(async () => {
     return !!lipCheck?.running || (!!m.asset && m.status !== 'ended' && m.status !== 'idle') || (st !== 'idle' && st !== 'error') || streamController.programRunning || rec === 'recording' || rec === 'starting'
   }
   if (!smokeFile) { const t = setTimeout(() => { void previews.sweep() }, 60_000); t.unref?.() }
-  app.on('will-quit', () => previews.stop())
+  atQuit(() => previews.stop())
   // Round 163: the built-in SVG motion loops drawn once into seamless videos (shared/loopVideo.ts). Stricter than the preview
   // copies: made only while nothing is live on the screens (cleared or black), no video plays and no stream or recording runs,
   // one at a time, stopped at once when that changes, so drawing them never competes with a service.
@@ -520,14 +521,14 @@ app.whenReady().then(async () => {
   })
   if (!smokeFile) void loopVideos.scan() // Round 166: the videos already made are played from the start; new ones are still made later
   if (!smokeFile) { const t = setTimeout(() => { void loopVideos.start() }, Number(process.env.LEURCAST_LOOP_VIDEOS_AFTER_MS) || 90_000); t.unref?.() }
-  app.on('will-quit', () => loopVideos.stop())
+  atQuit(() => loopVideos.stop())
   // Round 164: "hear before you switch" (a short ffmpeg listen, levels to the operator window)
   const inputTest = new InputTester({
     ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''),
     platform: process.platform === 'win32' ? 'win32' : process.platform === 'darwin' ? 'darwin' : 'linux',
     send: (n) => windows.sendOperator('stream:inputLevel', n)
   })
-  app.on('will-quit', () => inputTest.stop())
+  atQuit(() => inputTest.stop())
   let resumeProgram = false
   let keepProgram = false // Round 170: this recording went over to the program; it stays with it should the program start again
   /** The program's encoded output for a recording (starting the program if needed), or why it cannot be read. */
@@ -618,7 +619,7 @@ app.whenReady().then(async () => {
   const setCameraSource = (id: string): void => { settings.set('camera', withSource(settings.get('camera'), id)) }
   // PTZ: network cameras get VISCA from here; a USB camera is moved by the operator window, which holds the camera.
   const ptz = new PtzController({ settings: () => settings.get('camera').ptz, toOperator: (cmd, speed) => windows.sendOperator('ptz:usb', { cmd, speed }), log })
-  app.on('will-quit', () => ptz.dispose())
+  atQuit(() => ptz.dispose())
   const platform = process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux'
   let checking: Promise<{ items: Awaited<ReturnType<typeof runSelfCheck>>; report: string }> | null = null
   const runCheck = (): Promise<{ items: Awaited<ReturnType<typeof runSelfCheck>>; report: string }> => {
@@ -642,7 +643,7 @@ app.whenReady().then(async () => {
   // Round 56: stage lighting (Art-Net / sACN), driven by macros.
   const dmx = new DmxOutput({ settings: () => settings.get('dmx'), log: (level, message) => log(level, message) })
   dmx.apply()
-  app.on('will-quit', () => dmx.dispose())
+  atQuit(() => dmx.dispose())
   // Round 58: vMix over its Web API. The Web Controller password is kept encrypted like the other keys.
   const vmixPassword = new SecretStore(join(app.getPath('userData'), 'vmix.key'), osCrypto)
   await vmixPassword.ready
@@ -660,7 +661,7 @@ app.whenReady().then(async () => {
     log: (level, message) => log(level, message)
   })
   vmix.apply()
-  app.on('will-quit', () => vmix.dispose())
+  atQuit(() => vmix.dispose())
   // Round 59: OBS over obs-websocket 5 (built into OBS 28+). The server password is kept encrypted like vMix's.
   const obsPassword = new SecretStore(join(app.getPath('userData'), 'obs.key'), osCrypto)
   await obsPassword.ready
@@ -679,7 +680,7 @@ app.whenReady().then(async () => {
     log: (level, message) => log(level, message)
   })
   obs.apply()
-  app.on('will-quit', () => obs.dispose())
+  atQuit(() => obs.dispose())
   const macros = new MacroRunner({
     settings, setSetting: (k, v) => { settings.set(k, v) }, live: engine, overlay,
     audio: (op, playlistId) => { audio.request(op === 'playPlaylist' ? { type: 'playPlaylist', playlistId: playlistId ?? '' } : { type: op }) },
@@ -856,7 +857,7 @@ app.whenReady().then(async () => {
     log: (level, message) => log(level, message)
   })
   srtOutput.apply()
-  app.on('will-quit', () => srtOutput?.dispose())
+  atQuit(() => srtOutput?.dispose())
   licenseChanged = () => { void network.apply() }
   let lastCamera: CameraSettings | null = settings.get('camera')
   settings.onChange((key) => {
@@ -893,7 +894,7 @@ app.whenReady().then(async () => {
   if (!smokeFile) { autoBackup.start(); cleanup.start() }
   // Round 154: what this computer is (processor, graphics cards and drivers, encoders, displays), once, in the background.
   if (!smokeFile) startSystemDetect({ ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''), log: (l, m) => log(l, m) }, process.env.CUEDECK_E2E === '1' ? null : 8000)
-  app.on('will-quit', () => { autoBackup.dispose(); cleanup.dispose() })
+  atQuit(() => { autoBackup.dispose(); cleanup.dispose() })
   lipCheck = new LipCheck({
     ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath),
     busy: () => isActive(streamController.get()) || isRecording(recorder.get()) ? 'Stop the stream and the recording first: this takes much of the processor.'
@@ -902,7 +903,7 @@ app.whenReady().then(async () => {
           : 'The stream or recording is still being closed. Try again in 20 seconds.',
     progress: (p) => windows.sendOperator('sync:progress', p), log
   })
-  app.on('will-quit', () => lipCheck?.cancel())
+  atQuit(() => lipCheck?.cancel())
   registerIpc(engine, settings, windows, db, {
     autoBackup, cleanup,
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
@@ -952,7 +953,7 @@ app.whenReady().then(async () => {
     handles: () => [...drawers],
     log: (line) => log('info', line)
   })
-  app.on('will-quit', () => usageLog.dispose())
+  atQuit(() => usageLog.dispose())
   // Automatic updates from GitHub Releases: downloaded in the background, installed when LeurCast closes (or on Restart now).
   const updater = new Updater(() => settings.get('updates') ?? DEFAULT_UPDATES, (st) => windows.sendOperator('updates:state', st), () => windows.allowQuit())
   const fromOperator = (e: Electron.IpcMainInvokeEvent): void => { if (!windows.isOperator(e.sender)) throw new Error('Not permitted') }
@@ -967,7 +968,7 @@ app.whenReady().then(async () => {
   settings.onChange((key) => { if (key === 'motionDesigns') void loopVideos.refresh() })
   app.on('before-quit', () => updater.dispose())
   // Round 52: close the library last, after everything that might still write to it has stopped.
-  app.on('will-quit', () => closeDb(db))
+  atQuit(() => closeDb(db))
   updater.apply()
   windows.confirmQuit = () => {
     if (settings.get('confirmQuit') === false) return null

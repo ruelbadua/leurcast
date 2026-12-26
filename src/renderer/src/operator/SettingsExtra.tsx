@@ -113,7 +113,7 @@ export function ExchangeCards() {
             <button className={btn} disabled={!!busy} onClick={() => void run('songs-json', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'native'); return r ? `${plural(r.count, 'song')} saved: ${r.location}` : null })}><FileDown size={14} aria-hidden /> JSON…</button>
           </div>
         </Row>
-        <Row label="Import songs" hint="Text (.txt) or JSON files, and OpenLyrics, SongSelect, .pro6 and .pro. Songs already in your library are skipped. To pick songs one by one, use Backup, restore and songs.">
+        <Row label="Import songs" hint="Text (.txt) or JSON files, and OpenLyrics, ChordPro, SongSelect, .pro6 and .pro. Songs already in your library are skipped. To pick songs one by one, use Backup, restore and songs.">
           <button className={btn} disabled={!!busy} onClick={() => void importSongs()}><FileUp size={14} aria-hidden /> {busy === 'songs-in' ? 'Importing…' : 'Import…'}</button>
         </Row>
       </Card>

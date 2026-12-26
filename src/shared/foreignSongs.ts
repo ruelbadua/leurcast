@@ -4,6 +4,8 @@
  *
  * .pro song files files are read by pro7.ts.
  */
+import { joinChords, repeatsIn, writeRepeats } from './chordLines'
+import { guessKey } from './chords'
 import { DEFAULT_FORMAT } from './format'
 import { buildSections, parseLyrics } from './lyrics'
 import { parseXml, type XNode } from './xml'
@@ -14,10 +16,21 @@ export interface ForeignSong { song: SongInput; warnings: string[] }
 const MAX_TITLE = 200
 const clip = (s: string, n: number): string => s.replace(/\s+/g, ' ').trim().slice(0, n)
 
+/**
+ * The words of a file as LeurCast keeps them: chords inside the words instead of in lines above them, and the words of a part that is
+ * only named again ("[Chorus]", "(Repeat Chorus)"). What was done is said in `notes`, for the import review.
+ */
+export function songWords(text: string): { text: string; notes: string[] } {
+  const j = joinChords(text.replace(/\r\n?/g, '\n'), true), notes: string[] = [], again = repeatsIn(j.text), fill = [...new Set(again.fill)]
+  if (j.text !== text.replace(/\r\n?/g, '\n')) notes.push(`Its chords were put into the words: the stage screen can show them, the audience never sees them.${j.rough ? ' The spaces between the chords were lost, so check where they stand.' : ''}`)
+  if (fill.length) notes.push(`${fill.join(', ')}: named again without words, so the words were written there too.`)
+  return { text: fill.length ? writeRepeats(j.text) : j.text, notes }
+}
+
 /** A song from another program's words (`[Verse 1]` headings) and details. */
 export function songFromForeignText(title: string, lyrics: string, meta: Partial<Pick<SongInput, 'author' | 'copyright' | 'ccliNumber' | 'key' | 'tags' | 'licenseInfo'>>, maxLines: number, original: string): SongInput {
   let n = 0
-  const sections = buildSections(parseLyrics(lyrics, maxLines), () => `imp-${++n}`)
+  const sections = buildSections(parseLyrics(songWords(lyrics).text, maxLines), () => `imp-${++n}`)
   if (!sections.some((s) => s.slides.some((x) => x.body.trim()))) throw new Error('The file has no lyrics.')
   return {
     title: clip(title, MAX_TITLE) || 'Untitled', author: clip(meta.author ?? '', 500), copyright: clip(meta.copyright ?? '', 500),
@@ -63,8 +76,57 @@ export function parseSongSelectText(raw: string, maxLines = 4): ForeignSong {
   // A section name on its own line becomes a [header] so the lyric parser never mistakes it for words.
   const lyrics = body.map((l) => (SECTION_LINE.test(l.trim()) ? `[${l.trim().replace(/:$/, '')}]` : l)).join('\n')
   if (!ccliNumber) warnings.push('No CCLI song number was found in the file.')
-  return { song: songFromForeignText(title, lyrics, { author, copyright, ccliNumber }, maxLines, raw), warnings }
+  return { song: songFromForeignText(title, lyrics, { author, copyright, ccliNumber }, maxLines, raw), warnings: [...warnings, ...songWords(lyrics).notes] }
 }
+
+// ---------- ChordPro (.cho, .chordpro, .crd, and .txt or .pro files written that way) ----------
+
+const DIRECTIVE = /^\s*\{\s*([a-z_]+)(?:-[\w-]+)?\s*(?::\s*|\s+)?(.*?)\s*\}\s*$/i
+const PARTS: Record<string, string> = { chorus: 'Chorus', soc: 'Chorus', verse: 'Verse', sov: 'Verse', bridge: 'Bridge', sob: 'Bridge' }
+/** True for a text with ChordPro directives such as `{title: …}`. */
+export const isChordPro = (text: string): boolean => /^\s*\{\s*(t|title|st|subtitle|artist|key|c|comment|so[cvb]|start_of_(chorus|verse|bridge))\s*(:[^}\n]*)?\}\s*$/im.test(text)
+
+/** ChordPro: chords already stand in the words; `{…}` lines hold the details and the parts. */
+export function parseChordPro(raw: string, fileTitle: string, maxLines = 4): ForeignSong {
+  const out: string[] = [], info: Record<string, string> = {}, left: string[] = []
+  let skip = false, inside = false, named = false, verses = 0
+  const add = (k: string, v: string): void => { if (v) info[k] = info[k] ? `${info[k]}, ${v}` : v }
+  const head = (label: string): void => { out.push('', `[${label.replace(/[[\]]/g, '').slice(0, 40)}]`); named = true }
+  for (const line of stripBom(raw).replace(/\r\n?/g, '\n').split('\n')) {
+    if (/^\s*#/.test(line)) continue
+    const m = DIRECTIVE.exec(line)
+    if (m) {
+      let name = m[1].toLowerCase(), value = m[2]
+      if (name === 'meta') { const w = /^(\S+)\s+(.*)$/.exec(value); if (!w) continue; name = w[1].toLowerCase(); value = w[2] }
+      const start = /^(?:start_of_(\w+)|(so[a-z]))$/.exec(name)
+      if (start) {
+        const part = PARTS[start[1] ?? start[2]]
+        if (!part && /^(tab|grid|sot|sog|abc|ly|svg|textblock)$/.test(start[1] ?? start[2])) { skip = true; continue }
+        const label = value.replace(/^label\s*=\s*/i, '').replace(/^"(.*)"$/, '$1')
+        head(label || (part === 'Verse' ? `Verse ${++verses}` : part ?? titled(start[1] ?? 'Part'))); inside = true
+      } else if (/^(end_of_\w+|eo[a-z])$/.test(name)) { skip = inside = named = false; out.push('') }
+      else if (name === 'chorus') { head(value || 'Chorus'); named = false; out.push('') }
+      else if (/^(c|ci|cb|comment|comment_italic|comment_box|highlight)$/.test(name)) { if (SECTION_LINE.test(value)) head(value.replace(/:$/, '')); else if (value) left.push(value) }
+      else if (/^(title|t)$/.test(name)) info.title ||= value
+      else if (/^(subtitle|st|artist|composer|lyricist)$/.test(name)) { if (!(info.author ?? '').split(', ').includes(value)) add('author', value) }
+      else if (/^(copyright|key|ccli|ccli_?number|ccli_song_number)$/.test(name)) info[name.startsWith('ccli') ? 'ccli' : name] ||= value
+      continue
+    }
+    if (skip) continue
+    if (!line.trim()) { if (!inside && out[out.length - 1]?.trim() && !SECTION_LINE.test(out[out.length - 1].replace(/^\[(.*)\]$/, '$1'))) named = false; out.push(''); continue }
+    if (SECTION_LINE.test(line.trim())) { head(line.trim().replace(/:$/, '')); continue }
+    if (!named) head(`Verse ${++verses}`)
+    out.push(line.replace(/\[\*[^\]]*\]/g, ''))
+  }
+  const words = songWords(out.join('\n')), key = info.key && KEY.test(info.key) ? info.key : guessKey(words.text) ?? ''
+  const warnings = [...(info.title ? [] : ['The file names no title, so the file name is used. Check it before importing.']), ...words.notes]
+  if (left.length) warnings.push(`${left.length === 1 ? 'A note for the musicians was' : `${left.length} notes for the musicians were`} left out: ${left.slice(0, 3).map((x) => `“${clip(x, 60)}”`).join(', ')}${left.length > 3 ? '…' : ''}.`)
+  return {
+    song: songFromForeignText(info.title || fileTitle, words.text, { author: info.author ?? '', copyright: info.copyright ? `${/^(©|\(c\))/i.test(info.copyright) ? '' : '© '}${info.copyright}` : '', ccliNumber: /\d{3,}/.exec(info.ccli ?? '')?.[0] ?? '', key }, maxLines, raw),
+    warnings
+  }
+}
+const titled = (s: string): string => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 
 // ---------- SongSelect .usr ----------
 
@@ -90,6 +152,7 @@ export function parseSongSelectUsr(raw: string, maxLines = 4): ForeignSong {
     const body = w.split('/n').map((l) => l.replace(/\s+$/, '')).join('\n').trim()
     if (body) parts.push(`[${name.replace(/[[\]]/g, '')}]\n${body}`)
   })
+  warnings.push(...songWords(parts.join('\n\n')).notes)
   if (names.length !== words.length) warnings.push('The number of section names and sections differ; check the section names.')
   const key = field('Keys').split(/[/,\s]/)[0] ?? ''
   const admin = field('Admin')
@@ -185,6 +248,7 @@ export function parsePro6(xml: string, fileTitle: string, maxLines = 4): Foreign
   }
   if (!parts.length) throw new Error('No words were found in this .pro6 file.')
   if (skipped) warnings.push(`${skipped} slide${skipped === 1 ? ' has' : 's have'} no words (pictures or blank slides) and ${skipped === 1 ? 'was' : 'were'} left out.`)
+  warnings.push(...songWords(parts.join('\n\n')).notes)
   const year = a.CCLICopyrightYear && a.CCLICopyrightYear !== '0' ? a.CCLICopyrightYear : ''
   const publisher = a.CCLIPublisher ?? ''
   const title = a.CCLISongTitle || fileTitle

@@ -41,6 +41,7 @@ import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './
 import type { AutoBackup } from './autoBackup'
 import { usedMediaIds, type StorageCleanup } from './storageCleanup'
 import { parseBackupModules, type BackupModule } from '@shared/backup'
+import { checkSongs, fixSongs, unfixSongs } from './songCheck'
 import { importPlaylist, importSongsYielding } from './transferRepo'
 import { addSampleContent } from './sampleRepo'
 import { identifyDisplays } from './identify'
@@ -231,6 +232,13 @@ export function registerIpc(
   ipcMain.handle('songs:delete', (e, v: unknown) => { operatorOnly(e); songs.deleteSong(db, id(v)) })
   ipcMain.handle('songs:restore', (e, v: unknown) => { operatorOnly(e); songs.restoreSong(db, id(v)) })
   ipcMain.handle('songs:purge', (e, v: unknown) => { operatorOnly(e); return songs.purgeSong(db, id(v)) })
+  ipcMain.handle('songs:check', (e) => { operatorOnly(e); return checkSongs(db) })
+  ipcMain.handle('songs:fix', (e, raw: unknown) => {
+    operatorOnly(e)
+    if (!Array.isArray(raw) || raw.length > 20000 || !raw.every((p) => typeof p?.updatedAt === 'string')) throw new Error('Invalid songs')
+    return fixSongs(db, raw.map((p) => ({ id: id(p.id), updatedAt: p.updatedAt as string })))
+  })
+  ipcMain.handle('songs:unfix', (e) => { operatorOnly(e); return unfixSongs(db) })
 
   // ---- Playlists ----
   const pid = id

@@ -939,6 +939,14 @@ Done: Import this song (find the words on the open page, check, slides, four des
 
 Done: chords above or inside the words are kept as song chords, repeated parts written out, changed words are not lost by closing the window.
 
-354. A page that puts every word in a box of its own with its chord on top may come in as one word per line. It is shown for checking first; pasting the words works. **Open.**
+354. ~~A page that puts every word in a box of its own with its chord on top comes in as one word per line.~~ Done in Round 184.
 355. If a page has lost the spaces in its chord lines, the chords stand near the start of the line; the window says so and the chord editor moves them. **By design:** LeurCast does not guess.
-356. Chord names in German or Do-Re-Mi writing (H, Sol) are not recognised and come in as words. **Open.**
+356. ~~Chord names in German or Do-Re-Mi writing (H, Sol) are not recognised.~~ Done in Round 184.
+
+## Round 184
+
+Done: Check songs, chords and repeats in song files, ChordPro import, German and Do-Re-Mi chords, pages with a box per word.
+
+357. German minor chords in small letters (a, d, e) are only read in a song that also has an H or a Fis. Without one they could be words. **By design.**
+358. Songs can be read from ChordPro files but not saved as one. **Open.**
+359. Put them back in Check songs works until LeurCast is closed; after that a backup has the old songs. **By design.**

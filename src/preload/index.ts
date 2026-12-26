@@ -1,4 +1,5 @@
 import type { GpuSample, SystemInfo } from '@shared/systemInfo'
+import type { SongCheckResult, SongFixResult } from '@shared/songCheck'
 import type { StreamProgramCommand, StreamProgramState } from '@shared/streamProgram'
 import type { CustomCountdownDesign } from '@shared/countdownCustom'
 import type { MotionDesign } from '@shared/motionDesigns'
@@ -102,7 +103,11 @@ const api = {
     restore: (id: number): Promise<void> => ipcRenderer.invoke('songs:restore', id),
     /** Erases a song that is already in Trash. */
     purge: (id: number): Promise<boolean> => ipcRenderer.invoke('songs:purge', id),
-    duplicates: (q: DuplicateQuery): Promise<DuplicateMatch[]> => ipcRenderer.invoke('songs:duplicates', q)
+    duplicates: (q: DuplicateQuery): Promise<DuplicateMatch[]> => ipcRenderer.invoke('songs:duplicates', q),
+    /** What the audience sees that it should not (chord lines, repeat notes). Only `fix` changes songs, and `unfix` puts them back. */
+    check: (): Promise<SongCheckResult> => ipcRenderer.invoke('songs:check'),
+    fix: (songs: { id: number; updatedAt: string }[]): Promise<SongFixResult> => ipcRenderer.invoke('songs:fix', songs),
+    unfix: (): Promise<SongFixResult> => ipcRenderer.invoke('songs:unfix')
   },
   about: {
     info: (): Promise<AppInfo> => ipcRenderer.invoke('app:info'),

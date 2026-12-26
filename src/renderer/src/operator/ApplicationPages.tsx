@@ -149,7 +149,7 @@ export function DataPage() {
         <Row label="Back up everything" hint="Songs, presentations, themes, services, CCLI history, settings and layouts, installed Bibles and media, in one file.">
           <button className={primaryBtn} disabled={busy} onClick={() => void backupAll()}><Archive size={14} aria-hidden /> {busy ? 'Saving…' : 'Back up everything…'}</button>
         </Row>
-        <Row label="Choose what to back up, restore, or bring in songs" hint="Restoring never replaces or doubles what is already here; stream keys stay on each computer. Songs: OpenLyrics, .pro6 and .pro song files, SongSelect, LeurCast files and plain text.">
+        <Row label="Choose what to back up, restore, or bring in songs" hint="Restoring never replaces or doubles what is already here; stream keys stay on each computer. Songs: OpenLyrics, ChordPro, .pro6 and .pro song files, SongSelect, LeurCast files and plain text.">
           <button className={btn} onClick={() => setDialog('transfer')}><RotateCcw size={14} aria-hidden /> Backup, restore and songs…</button>
         </Row>
       </Card>

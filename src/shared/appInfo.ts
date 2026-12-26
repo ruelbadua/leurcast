@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 184: check your songs',
+    items: [
+      'Songs, the list button next to Deleted: Check songs finds chords and “(Repeat Chorus)” lines that the audience would read as words, in the whole library. You see each slide now and afterwards, correct the songs you tick, and can put them back.',
+      'Song files: chord lines are put over the right letters, and parts that are only named again get their words. ChordPro files (.cho, .chordpro, .crd) can be imported.',
+      'Chords in German (H, Fis) and Do-Re-Mi writing are understood and kept as B, F# and so on.',
+      'Import this song reads pages that put every word in a box of its own with the chord on top.'
+    ]
+  },
+  {
     title: 'Round 183: chords and repeats in imported songs',
     items: [
       'Chords on a page, or in a chord sheet you paste, are put over the right letters. Musicians see them on the stage screen; the audience does not. Untick Keep the chords to leave them out.',

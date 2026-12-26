@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 184: Check songs, and chords in song files
+
+- **Check songs** (Songs, the list button next to Deleted) looks through the whole library for lines the audience would read as words: chords above the words, "(Repeat Chorus)", and parts left empty although their words are in the song. It shows every slide now and afterwards. Only the songs you tick are corrected, after a question, and **Put them back** undoes it until LeurCast is closed. Backgrounds, text style, notes and arrangements stay. A song edited in the meantime is left alone.
+- **Song files** get the same care as web pages: chord lines go over the right letters, and a part that is only named again gets its words. The import review says what was done.
+- **ChordPro files** (`.cho`, `.chordpro`, `.chopro`, `.crd`, and `.txt` or `.pro` files written that way) can be imported with title, author, key, copyright, CCLI number and parts. Guitar tabs are left out.
+- **German and Do-Re-Mi chords** (H7, Fis, Sol, Lam) are understood and kept as B7, F#, G and Am. B means B flat only in a song where an H or a Fis shows it is written the German way. "La la la" and "Do Re Mi" stay words.
+- **Pages with a box for every word** and its chord on top now come in line by line.
+- **Good to know:** when a correction changes the number of slides of a song, a slide order made for one service starts again, as with any edit of the song.
+
 ## Round 183: Chords and repeats in imported songs
 
 - **Chords from a page or a pasted chord sheet.** Chords in a line above the words, or inside them, are put over the right letters and kept the way LeurCast keeps them: the musicians see them on the stage screen, the audience does not. Untick **Keep the chords** to leave them out. Presentations never get them.

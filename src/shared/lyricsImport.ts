@@ -240,6 +240,11 @@ export const READ_PAGE = `(() => {
   const away = new Map(), gone = (e) => { if (!e || e === document.body) return false; if (!away.has(e)) away.set(e, e.matches(SKIP) || AWAY.test((e.getAttribute('class') || '') + ' ' + (e.id || '')) && !LYR.test((e.getAttribute('class') || '') + ' ' + (e.id || '')) || gone(e.parentElement)); return away.get(e); };
   const NAME = /^\\[?[A-G][#b]?(maj|min|dim|aug|sus|add|[mM0-9#b+°ø(),-])*(\\/[A-G][#b]?)?\\]?$/;
   const CH = /(^|[-_\\s])chords?([-_\\s]|$)/i, isCh = (e) => { for (let x = e, i = 0; x && i < 3; x = x.parentElement, i++) if (CH.test(x.getAttribute('class') || '') || x.hasAttribute('data-chord')) return x.textContent.trim().length < 14 ? x : null; return null; };
+  // Pages that put every word in a box with its chord on top: the box is not a line, the row it stands in is.
+  const sig = (e) => e.tagName + '.' + (e.getAttribute('class') || '').trim(), boxes = new Set(), apart = (e) => { const p = e.parentElement; if (!p || p === document.body || e.textContent.trim().length > 60) return false; const d = look(e).display, f = look(p); return /^inline-(block|flex|grid|table)/.test(d) || f.display.includes('flex') && !f.flexDirection.startsWith('column'); };
+  for (const c of [...document.querySelectorAll('[class*=chord i],[data-chord]')].slice(0, 6000)) { if (!NAME.test(c.textContent.trim())) continue; for (let x = c.parentElement, i = 0; x && i < 3; x = x.parentElement, i++) if (apart(x)) { boxes.add(sig(x)); break; } }
+  const boxOf = (e) => { if (boxes.size) for (let x = e, i = 0; x && x !== document.body && i < 5; x = x.parentElement, i++) if (boxes.has(sig(x)) && apart(x)) return x; return null; };
+  let was = null;
   const push = () => {
     if (cur && cur.t.trim()) {
       const alone = !cur.t.replace(/\\u0001[^\\u0002]*\\u0002/g, '').replace(/[|\\/.:-]/g, '').trim(), marked = cur.t.includes('\\u0001');
@@ -254,16 +259,19 @@ export const READ_PAGE = `(() => {
   const w = document.createTreeWalker(document.body, 5);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
     if (lines.length >= 4000) { cut = true; break; }
-    if (n.nodeType === 1) { if (n.tagName === 'BR') breaks++; continue; }
+    if (n.nodeType === 1) { if (n.tagName === 'BR' && !boxOf(n.parentElement)) breaks++; continue; }
     const e = n.parentElement, blank = !n.data.trim(); if (gone(e)) continue;
     const s = look(e), pre = s.whiteSpace.startsWith('pre');
     if (blank && !pre && !cur && !/\\u00a0/.test(n.data)) continue;
+    const box = boxOf(e); if (box && blank && (n.data.includes('\\u00a0') || isCh(e))) continue;
     // A chord laid over the words by the page's styles still stands in their line.
     const chord = NAME.test(n.data.trim()) ? isCh(e) : null;
-    let b = chord && chord !== document.body ? chord.parentElement : e; while (b !== document.body && look(b).display.startsWith('inline') && !look(b).display.includes('block')) b = b.parentElement;
+    let b = box ? box.parentElement : chord && chord !== document.body ? chord.parentElement : e; while (b !== document.body && look(b).display.startsWith('inline') && !look(b).display.includes('block')) b = b.parentElement;
     const r = document.createRange(); r.selectNodeContents(n); const q = r.getClientRects(), hid = blank ? !!cur?.x : !q.length || s.visibility === 'hidden' || s.opacity === '0';
     if (blank && !pre) { if (cur && !breaks && prev === b) cur.t += /\\u00a0/.test(n.data) ? n.data : ' '; else if (/\\u00a0/.test(n.data)) { if (cur && (breaks || prev !== b)) { push(); breaks = 0; prev = b; } lead = n.data; } continue; }
-    const p = []; for (let x = e; x; x = x.parentElement) p.unshift(idOf(x));
+    if (box && was && box !== was && prev === b && cur && !breaks && !/\\s$/.test(cur.t)) { const l = was.getBoundingClientRect(), m = box.getBoundingClientRect(), em = parseFloat(s.fontSize) || 16; if (m.left - l.right + (parseFloat(look(was).paddingRight) || 0) + (parseFloat(look(box).paddingLeft) || 0) > em * 0.12) cur.t += ' '; }
+    was = box;
+    const p = []; for (let x = box ? b : e; x; x = x.parentElement) p.unshift(idOf(x));
     const parts = chord ? ['\\u0001' + n.data + '\\u0002'] : pre ? n.data.split(/\\r?\\n/) : [n.data], top = q.length ? q[0].top : 0, tall = q.length ? q[0].height || 16 : 16;
     if (prev !== b) empty = 0;
     parts.forEach((t, i) => {

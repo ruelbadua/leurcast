@@ -249,7 +249,7 @@ export function TransferDialog() {
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'native')}>Export whole library (one file)</button>
             <button className={btn} disabled={busy} onClick={() => void exportSongs('all', 'openlyrics')}>Export whole library (OpenLyrics folder)</button>
           </div>
-          <p>Imports read OpenLyrics (.xml), LeurCast (.json), plain text (.txt), SongSelect (.txt downloads and .usr) and .pro6 and .pro song files from other presentation software. OpenLyrics keeps chords and a second language. OpenLyrics and .pro reading have been tested with this app’s own files and sample documents, not yet with files from other programs.</p>
+          <p>Imports read OpenLyrics (.xml), LeurCast (.json), plain text (.txt), ChordPro (.cho, .chordpro, .crd), SongSelect (.txt downloads and .usr) and .pro6 and .pro song files from other presentation software. OpenLyrics keeps chords and a second language. OpenLyrics and .pro reading have been tested with this app’s own files and sample documents, not yet with files from other programs.</p>
         </section>
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-ink">Playlists</h3>

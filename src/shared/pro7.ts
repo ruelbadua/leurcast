@@ -8,7 +8,7 @@
  * When a file does not match that layout, every RTF text in the file is read in order instead (with a warning), so the words
  * still come across. No code from the file runs; sizes and nesting are bounded.
  */
-import { rtfToText, songFromForeignText, type ForeignSong } from './foreignSongs'
+import { rtfToText, songFromForeignText, songWords, type ForeignSong } from './foreignSongs'
 
 type Field = { no: number; wire: number; int?: number; bytes?: Uint8Array }
 
@@ -127,6 +127,6 @@ export function parsePro7(bytes: Uint8Array, fileTitle: string, maxLines = 4): F
       copyright: year || publisher ? `© ${[year || '', publisher].filter(Boolean).join(' ')}` : '',
       ccliNumber: number ? String(number) : ''
     }, maxLines, lyrics),
-    warnings
+    warnings: [...warnings, ...songWords(lyrics).notes]
   }
 }

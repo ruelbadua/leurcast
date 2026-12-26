@@ -86,6 +86,7 @@ import { MacroStrip } from './ControlViews'
 import { CameraStrip } from './CameraViews'
 import { useControl } from './controlStore'
 import { RecentList } from './RecentList'
+import { SongCheckDialog } from './SongCheckDialog'
 import { TransferDialog } from './TransferDialog'
 import { useMidiControl } from './midiStore'
 import { AudienceLayoutContext, ShowTransparencyContext } from '../components/OutputView'
@@ -552,6 +553,7 @@ export function Operator() {
       <BibleImportDialog />
       <PrintRoot />
       {dialog === 'transfer' && <TransferDialog />}
+      {dialog === 'checkSongs' && <SongCheckDialog />}
       {dialog === 'planningCenter' && <PlanningCenterDialog />}
       <SlideEditorDialog />
       {dialog === 'ccliReport' && <CcliReportDialog />}

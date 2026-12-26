@@ -1,6 +1,6 @@
 import { FoldButton } from './SidebarFold'
 import { useState, type MouseEvent } from 'react'
-import { Globe, Image as ImageIcon, Music, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import { Globe, Image as ImageIcon, ListChecks, Music, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { confirmAsk } from './confirm'
 import { allTags, hasTag, tagList } from '@shared/songTags'
 import { tagHue } from './SongTags'
@@ -69,6 +69,8 @@ export function SongList() {
             className={`flex items-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}>
             <Trash2 size={14} /> Deleted
           </button>
+          {!trash && <button type="button" data-check-songs onClick={() => setDialog('checkSongs')} aria-label="Check songs" title="Check songs: find chords and “repeat” notes that the audience would see as words"
+            className="flex items-center rounded-sm border border-line px-2 py-1.5 text-muted hover:text-ink"><ListChecks size={14} aria-hidden /></button>}
         </div>
       </div>
       <ul className="min-h-0 flex-1 overflow-auto px-2 pb-2" aria-multiselectable>

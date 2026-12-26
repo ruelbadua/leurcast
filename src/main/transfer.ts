@@ -4,10 +4,11 @@ import { basename, extname, join } from 'path'
 import type { SqlDb } from './migrate'
 import { exportPlaylistNative, exportSongsNative, parsePlaylistNative, parseSongsNative, safeFileName } from '@shared/nativeFormat'
 import { DEFAULT_FORMAT } from '@shared/format'
+import { guessKey, hasAnyChords } from '@shared/chords'
 import { buildSections, parseLyrics, songToText } from '@shared/lyrics'
 import { parseOpenLyrics, toOpenLyrics } from '@shared/openlyrics'
 import { parsePro7 } from '@shared/pro7'
-import { isSongSelectText, parsePro6, parseSongSelectText, parseSongSelectUsr } from '@shared/foreignSongs'
+import { isChordPro, isSongSelectText, parseChordPro, parsePro6, parseSongSelectText, parseSongSelectUsr, songWords } from '@shared/foreignSongs'
 import type { ImportPreview, PlaylistImportPreview, SongInput, TransferOutcome } from '@shared/types'
 import { playlistForExport, previewPlaylistImport, previewSongImport, songsForExport, type ParsedFile } from './transferRepo'
 
@@ -23,10 +24,11 @@ const readLimited = async (path: string): Promise<string> => (await readLimitedB
 
 function songFromText(name: string, text: string, maxLines: number): SongInput {
   let n = 0
-  const sections = buildSections(parseLyrics(text, maxLines), () => `imp-${++n}`)
+  const words = songWords(text).text, key = hasAnyChords(words) ? guessKey(words) : null
+  const sections = buildSections(parseLyrics(words, maxLines), () => `imp-${++n}`)
   if (!sections.some((s) => s.slides.some((x) => x.body.trim()))) throw new Error('The file has no lyrics.')
   return {
-    title: name.slice(0, 200), author: '', copyright: '', licenseInfo: '', ccliNumber: '', language: 'en', tags: '',
+    title: name.slice(0, 200), author: '', copyright: '', licenseInfo: '', ccliNumber: '', language: 'en', tags: '', ...(key ? { key } : {}),
     background: 'transparent', backgroundMedia: null, format: { ...DEFAULT_FORMAT }, originalImport: text.length <= 200000 ? text : null, sections
   }
 }
@@ -36,7 +38,7 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
   const r = await dialog.showOpenDialog(win, {
     title: 'Import songs', properties: ['openFile', 'multiSelections'],
     filters: [
-      { name: 'Song files (OpenLyrics, LeurCast, plain text, SongSelect, .pro6 and .pro song files)', extensions: ['xml', 'json', 'txt', 'usr', 'pro6', 'pro'] },
+      { name: 'Song files (OpenLyrics, LeurCast, plain text, ChordPro, SongSelect, .pro6 and .pro song files)', extensions: ['xml', 'json', 'txt', 'cho', 'chordpro', 'chopro', 'crd', 'usr', 'pro6', 'pro'] },
       { name: 'All files', extensions: ['*'] }
     ]
   })
@@ -49,7 +51,13 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
     try {
       const ext = extname(path).toLowerCase()
       if (ext === '.pro') {
-        const { song, warnings } = parsePro7(new Uint8Array(await readLimitedBytes(path)), basename(path, extname(path)), maxLines)
+        const bytes = new Uint8Array(await readLimitedBytes(path)), plain = bytes.includes(0) ? '' : new TextDecoder().decode(bytes)
+        if (isChordPro(plain)) { // the older name for ChordPro files
+          const { song, warnings } = parseChordPro(plain, basename(path, extname(path)), maxLines)
+          parsed.push({ name: file, song, warnings: ['From a ChordPro file.', ...warnings] })
+          continue
+        }
+        const { song, warnings } = parsePro7(bytes, basename(path, extname(path)), maxLines)
         parsed.push({ name: file, song, warnings: ['From a .pro song file. Only the words come across, not the slide design.', ...warnings] })
         continue
       }
@@ -62,15 +70,18 @@ export async function previewSongFiles(db: SqlDb, win: BrowserWindow, maxLines: 
       } else if (ext === '.txt' && isSongSelectText(text)) {
         const { song, warnings } = parseSongSelectText(text, maxLines)
         parsed.push({ name: file, song, warnings: ['From SongSelect.', ...warnings] })
+      } else if (/^\.(cho|chordpro|chopro|crd)$/.test(ext) || (ext === '.txt' && isChordPro(text))) {
+        const { song, warnings } = parseChordPro(text, basename(path, extname(path)), maxLines)
+        parsed.push({ name: file, song, warnings: ['From a ChordPro file.', ...warnings] })
       } else if (ext === '.txt') {
-        parsed.push({ name: file, song: songFromText(basename(path, extname(path)), text, maxLines), warnings: ['Title taken from the file name. Check it before importing.'] })
+        parsed.push({ name: file, song: songFromText(basename(path, extname(path)), text, maxLines), warnings: ['Title taken from the file name. Check it before importing.', ...songWords(text).notes] })
       } else if (ext === '.usr') {
         const { song, warnings } = parseSongSelectUsr(text, maxLines)
         parsed.push({ name: file, song, warnings: ['From SongSelect (.usr).', ...warnings] })
       } else if (ext === '.pro6') {
         const { song, warnings } = parsePro6(text, basename(path, extname(path)), maxLines)
         parsed.push({ name: file, song, warnings: ['From a .pro6 song file. Only the words come across, not the slide design.', ...warnings] })
-      } else errors.push(`${file}: unsupported file type (use .xml, .json, .txt, .usr, .pro6 or .pro).`)
+      } else errors.push(`${file}: unsupported file type (use .xml, .json, .txt, .cho, .usr, .pro6 or .pro).`)
     } catch (e) {
       errors.push(`${file}: ${(e as Error).message}`)
     }

@@ -896,3 +896,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 329. ~~Designed countdowns look plain on the stream in a development run.~~ Done in Round 177.
 330. The camera stood still for 0.94 s as a picture slide came on (a user's recording, Round 175). Not reproduced here with small or 24-megapixel pictures. Round 177 logs which step takes the time. **Open.**
 331. A user's laptop microphone gives digital silence except for loud sounds: probably noise suppression in Windows or the driver. **Open:** to be checked with Audio enhancements off.
+
+## Round 178
+332. ~~The picture is slightly ahead of the microphone, differently at each start.~~ Done in Round 178; to be confirmed on the church PC (`Stream microphone:` and `Recording microphone:` lines in the log).
+333. ~~The microphone slides up to 0.1 s out of sync in a long recording, then jumps back.~~ Done in Round 178.
+334. ~~Nothing in LeurCast checks lip sync in a file.~~ Done in Round 178. It needs WebGL 2 (a working graphics driver) and 40 seconds of a clearly visible speaker; a very small face gives "not clear".
+335. The time inside a camera or capture card before its picture reaches the computer cannot be measured. LeurCast allows one picture for it. A device that holds more (some HDMI capture cards) needs the slider. **Open.**
+336. The operator window may read local files (`file:`), as Electron allows by default. Nothing uses it and no way in was found. Serving the window from its own address would close it; that is a larger change. **Open.**
+337. 27 old round patches (`leurcast-round*.patch`) are in the repository. They are not part of the installer. **Open:** can be removed.

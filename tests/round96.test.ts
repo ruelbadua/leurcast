@@ -1,3 +1,4 @@
+import { TARGET_MS } from '../src/shared/appAudio'
 import { describe, expect, it } from 'vitest'
 import { connect } from 'node:net'
 import { EventEmitter } from 'node:events'
@@ -112,9 +113,9 @@ describe('round 96: the sound and the picture line up (user: "the audio plays ah
     sock.destroy()
     c.stop()
     expect(told.length).toBeGreaterThanOrEqual(1)
-    // the first pull happened just after the connection; the sound waiting (up to 100 ms here) and the page's delay put it earlier
+    // the first pull happened just after the connection; what the sound buffer is kept at (Round 178: not what waits right now) and the page's delay put it earlier
     expect(PAGE_SOUND_DELAY_MS).toBe(85)
-    expect(told[0]).toBeGreaterThan(before - PAGE_SOUND_DELAY_MS - 150)
-    expect(told[0]).toBeLessThan(before - PAGE_SOUND_DELAY_MS + 100)
+    expect(told[0]).toBeGreaterThan(before - TARGET_MS - PAGE_SOUND_DELAY_MS - 50)
+    expect(told[0]).toBeLessThan(before - TARGET_MS - PAGE_SOUND_DELAY_MS + 100)
   })
 })

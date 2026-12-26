@@ -9,6 +9,8 @@ type Listener = (key: keyof Settings, all: Settings) => void
 
 export class SettingsStore {
   private cache: Settings
+  /** Round 178: the microphone delay set aside when LeurCast began to measure lip sync (0: there was none). */
+  oldMicDelay = 0
   private listeners = new Set<Listener>()
 
   constructor(private db: Db) {
@@ -55,6 +57,13 @@ export class SettingsStore {
       const m = migrateLayouts(this.cache.streamLayout, this.cache.streamLayouts)
       if (m) { this.cache.streamLayouts = m.saved; this.cache.streamLayout = m.current; this.write('streamLayouts', m.saved); this.write('streamLayout', m.current) }
       this.setInternal('migrated.r147Layouts', true)
+    }
+    // Round 178: a microphone delay set by hand before made up for errors that are now measured and corrected (and that moved while it was
+    // set): on top of the correction it would put the microphone late. Once, it starts at 0 again; the log keeps the old value.
+    if (this.getInternal('migrated.r178Sync') !== true) {
+      const st = this.cache.stream
+      if (st?.micDelayMs) { this.oldMicDelay = st.micDelayMs; this.cache.stream = { ...st, micDelayMs: 0 }; this.write('stream', this.cache.stream) }
+      this.setInternal('migrated.r178Sync', true)
     }
     if (this.getInternal('migrated.r83VideoCopies') !== true) {
       if (this.cache.videoCopies === 'still') { this.cache.videoCopies = 'auto'; this.write('videoCopies', 'auto') }

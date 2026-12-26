@@ -1,4 +1,5 @@
 import { FrameClock, noFpsMode, parseProgress, parseSenderProgress, redactKey, soundDeviceFailed, type Pacer } from '@shared/stream'
+import { micLead, type MicLead } from '@shared/liveSync'
 import { KeepUpWatch, slowerFps, MIN_FREE_BYTES, concatList, parseSavedFile, partFileName, joinedFileName, spareFileName, savedFileProblem, buildCopyRecordArgs, buildRecordArgs, initialRecord, isRecording, recordFileName, reduceRecord, type RecordEvent, type RecordSettings, type RecordStatus } from '@shared/record'
 import type { Platform } from '@shared/stream'
 import { DIRECT_READY_MS, type CaptureHandle, type ChildLike, type DirectCaptureEvents } from './streamController'
@@ -10,6 +11,8 @@ export interface RecordDeps {
   audioDevice(): string
   /** Round 141: the audio device's delay for lip sync, in ms (0: none). */
   micDelayMs?(): number
+  /** Round 178: how much earlier the picture is placed for the camera's own delay (ms, see shared/liveSync.ts). */
+  cameraDelay?(): number
   ffmpegPath(): string // the location chosen in the streaming settings ('' = find it)
   platform: Platform
   findFfmpeg(configured: string): string | null
@@ -244,6 +247,10 @@ export class RecordController {
     else begin(this.pictureHere(rec.fps))
   }
 
+  /** Round 178: how long before `at` this part's microphone was already heard (null: ffmpeg has not said yet). */
+  micLead(at: { wallMs: number; tickMs: number }): MicLead | null {
+    return this.device ? micLead(this.tail, at) : { leadMs: 0, how: 'clock' }
+  }
   private args(rec: RecordSettings, device: string, file: string): string[] {
     return buildRecordArgs(rec, device, this.d.platform, file, {
       appAudioPort: this.d.appAudio?.port() ?? null, legacyVsync: this.legacyVsync, micDelayMs: this.d.micDelayMs?.() ?? 0,
@@ -377,7 +384,7 @@ export class RecordController {
     this.lineTimer = null
     const from = this.d.appAudio?.origin
     if (!from || !this.child || this.stopping || !this.ownEncoder) return
-    const o = from(this.partAt)
+    const o0 = from(this.partAt), o = o0 === null ? null : o0 + (this.d.cameraDelay?.() ?? 0)
     if (o !== null) {
       this.takeOver()
       let told = false

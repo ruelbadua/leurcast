@@ -185,7 +185,7 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
     const cam = (x: typeof c.stream): string => `${x.layout}${x.second ? ', with a second camera' : ''}`
     const lines = [
       `Stream: ${s.preset}, ${s.width}x${s.height} at ${s.fps}, ${s.videoKbps} + ${s.audioKbps} kbps, encoder ${s.encoder}, ${(s.extras ?? []).filter((x) => x.enabled).length} more destinations`,
-      `Microphone: ${s.audioDevice || 'none'}; backup: ${s.backupAudioDevice || 'none'}; delay ${s.micDelayMs ?? 0} ms`,
+      `Microphone: ${s.audioDevice || 'none'}; backup: ${s.backupAudioDevice || 'none'}; delay by hand ${s.micDelayMs ?? 0} ms; automatic lip sync ${s.autoSync === false ? 'off' : 'on'}`,
       `Mixer: ${MIX_SOURCES.map((k) => `${k} ${levelText(mix[k])}`).join(', ')}`,
       `Recording: ${JSON.stringify({ ...rec, folder: undefined })}`,
       `Camera: ${c.width}x${c.height} at ${c.fps}, ${c.sources?.length ?? 0} named; stream: ${cam(c.stream)}; audience screen: ${cam(c.screen)}`

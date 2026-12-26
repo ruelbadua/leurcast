@@ -862,11 +862,25 @@ function keepCam(k){
 // the stream showing one frozen picture of the camera, and the stream page painted nothing new for as long as 35 s (the user's log:
 // "painted 0"). Every new camera picture is noted; when none came for 4 s while the camera is shown, it is closed and opened again
 // (at most every 15 s) and the log says so.
+// Round 178: how old the camera's picture is when it is shown: from its arrival at this computer (captureTime) to the screen. The middle
+// of 3 s goes to LeurCast every 3 s while the camera is shown (LCCAM), which places the picture that much earlier, so it meets the voice.
+var camAge=[],camAgeAt=0,camAgeN=0,camAgeOn=0;
+function camAged(now,md){camAgeN++;if(md&&md.captureTime>0){var a=(md.expectedDisplayTime||now)-md.captureTime;if(a>=0&&a<2000&&camAge.length<400)camAge.push(a)}}
+function camAgeOut(){
+  var q=window.leurcastCapture,t=Date.now(),on=camState==='ok'&&camStream&&camVid&&camEl.style.display!=='none'?1:0;
+  if(!q||!q.status)return;
+  if(!on){if(camAgeOn){camAgeOn=0;try{q.status('LCCAM {"on":0,"ms":0,"fps":0}')}catch(e){}}camAge=[];camAgeN=0;camAgeAt=0;return}
+  if(!camAgeAt){camAgeAt=t;camAge=[];camAgeN=0;return}
+  if(t-camAgeAt<3000)return;
+  var a=camAge.sort(function(x,y){return x-y}),f=camAgeN*1000/(t-camAgeAt);camAge=[];camAgeN=0;camAgeAt=t;
+  if(a.length>=10){camAgeOn=1;try{q.status('LCCAM '+JSON.stringify({on:1,ms:Math.round(a[a.length>>1]),fps:Math.round(f*10)/10}))}catch(e){}}
+}
 var camLastFrame=0,camReopenAt=0,camWatch=null,camFails=0,camFrames=0,camRateT=null,camHoldUntil=0;
 function watchCamFrames(){
   if(!camVid)return;
-  if(camVid.requestVideoFrameCallback&&!camVid.__rvfc){camVid.__rvfc=true;var tick=function(){camLastFrame=Date.now();camFrames++;if(camVid)camVid.requestVideoFrameCallback(tick)};camVid.requestVideoFrameCallback(tick)}
+  if(camVid.requestVideoFrameCallback&&!camVid.__rvfc){camVid.__rvfc=true;var tick=function(now,md){camLastFrame=Date.now();camFrames++;camAged(now,md);if(camVid)camVid.requestVideoFrameCallback(tick)};camVid.requestVideoFrameCallback(tick)}
   if(!camWatch)camWatch=setInterval(function(){
+    camAgeOut();
     if(camIdleSince&&Date.now()-camIdleSince>900000){stopCam();return}
     if(camState!=='ok'||!camStream||!camVid||camEl.style.display==='none'||document.hidden)return;
     var still=Date.now()-camLastFrame;

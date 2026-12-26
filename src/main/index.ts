@@ -85,6 +85,8 @@ import { readFile } from 'node:fs/promises'
 import * as mediaRepo from './mediaRepo'
 import { assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
+import { LipCheck } from './lipCheck'
+import { CAM_NOTE, CameraDelay, parseCameraNote } from '@shared/liveSync'
 import { isActive, micDelayOf } from '@shared/stream'
 import { backupStep, isRecording, recordsProgram } from '@shared/record'
 import { AutoBackup } from './autoBackup'
@@ -149,6 +151,7 @@ app.whenReady().then(async () => {
   handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id), join(dirs.root, 'loop-videos'))
   // Round 161: small preview copies of large videos for the Live monitor, Preview monitor, slide cards and stage display, so they
   // stop decoding the full original again next to the audience screen (src/main/videoPreview.ts). Made only while nothing plays.
+  let lipCheck: LipCheck | null = null // Round 178
   let previewsBusy = (): boolean => true // set once the media, stream and recording controllers exist
   const previews = new PreviewCopies({
     dir: join(dirs.root, 'previews'),
@@ -173,6 +176,7 @@ app.whenReady().then(async () => {
   ensureBuiltInTemplates(db)
   cleanIncomplete(db) // a Bible import that never finished is removed, never shown half-done
   const settings = new SettingsStore(db)
+  if (settings.oldMicDelay) log('info', `Lip sync: the microphone delay of ${settings.oldMicDelay} ms set by hand in an earlier version starts at 0 again; LeurCast now measures and corrects it`)
   // Round 110: countdown items saved before each kept its own look get the look they show today (once).
   try { const n = freezeCountdownLooks(db, settings.get('countdown')); if (n) log('info', `Gave ${n} countdown item(s) their own look`) }
   catch (e) { log('warn', 'Could not give countdown items their own look', e) }
@@ -303,7 +307,19 @@ app.whenReady().then(async () => {
   const streamLoops = new LoopReportStore()
   // Round 175: how loud the stream's sources are, and the processes that draw a stream or recording now.
   const sourceLevels = new SourceLevelStore()
-  const pageNote = (t: string): boolean => streamLoops.take(t) || sourceLevels.take(t) || t.startsWith(GAP_NOTE)
+  // Round 178: the camera's own delay, as the stream page (or a recording's page) measures it.
+  const cameraDelay = new CameraDelay()
+  let cameraSaid = -1
+  const takeCamera = (t: string): boolean => {
+    if (!t.startsWith(CAM_NOTE)) return false
+    const n = parseCameraNote(t); if (n) cameraDelay.feed(n)
+    const m = cameraDelay.measured
+    if (m && Math.abs(m.ms - cameraSaid) > 25) { cameraSaid = m.ms; log('info', `Lip sync: the camera's picture comes ${m.ms} ms after the moment it shows (${Math.round(m.fps)} pictures a second)${autoSync() ? '; the picture is placed that much earlier' : '; automatic correction is off'}`) }
+    return true
+  }
+  const autoSync = (): boolean => settings.get('stream').autoSync !== false
+  const cameraNow = (): number => (autoSync() ? cameraDelay.value(performance.now()) : 0)
+  const pageNote = (t: string): boolean => streamLoops.take(t) || sourceLevels.take(t) || t.startsWith(GAP_NOTE) || takeCamera(t)
   const drawers = new Set<CaptureHandle>()
   const drawer = (h: CaptureHandle): CaptureHandle => { const stop = h.stop; drawers.add(h); h.stop = () => { drawers.delete(h); stop() }; return h }
   const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !pageNote(t)) log('info', t) }))
@@ -318,6 +334,7 @@ app.whenReady().then(async () => {
   // Round 171: told once, whoever notices it first (the program's encoder or a recording with its own size).
   const micAlarm = new MicAlarm((e) => windows.sendOperator('stream:micSilent', e))
   const streamController = new StreamController({
+    cameraDelay: cameraNow,
     micSilent: (e) => micAlarm.report('stream', e),
     feedSilent: (text) => windows.sendOperator('app:message', { kind: 'notice', text }),
     settings: () => settings.get('stream'),
@@ -431,6 +448,7 @@ app.whenReady().then(async () => {
     settings: () => settings.get('recording'),
     audioDevice: () => settings.get('stream').audioDevice,
     micDelayMs: () => micDelayOf(settings.get('stream')),
+    cameraDelay: cameraNow,
     ffmpegPath: () => settings.get('stream').ffmpegPath,
     platform: process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux',
     findFfmpeg,
@@ -477,7 +495,7 @@ app.whenReady().then(async () => {
   })
   previewsBusy = () => {
     const m = media.get(), st = streamController.get().state, rec = recorder.get().state
-    return (!!m.asset && m.status !== 'ended' && m.status !== 'idle') || (st !== 'idle' && st !== 'error') || streamController.programRunning || rec === 'recording' || rec === 'starting'
+    return !!lipCheck?.running || (!!m.asset && m.status !== 'ended' && m.status !== 'idle') || (st !== 'idle' && st !== 'error') || streamController.programRunning || rec === 'recording' || rec === 'starting'
   }
   if (!smokeFile) { const t = setTimeout(() => { void previews.sweep() }, 60_000); t.unref?.() }
   app.on('will-quit', () => previews.stop())
@@ -556,7 +574,8 @@ app.whenReady().then(async () => {
       log('warn', `The recording could not read the program (${p}); it is drawn and encoded on its own instead`)
     }
     await network.needOutput('record', true)
-    if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m))
+    recordAudio.micLog = (at) => recorder.micLead(at)
+    if (!isRecording(recorder.get())) await recordAudio.open((m) => log('warn', m), (m) => log('info', m))
     if (!isRecording(recorder.get())) recordSound.start()
     try { recorder.start() } catch (e) { await network.needOutput('record', false); throw e }
   }
@@ -869,6 +888,15 @@ app.whenReady().then(async () => {
   // Round 154: what this computer is (processor, graphics cards and drivers, encoders, displays), once, in the background.
   if (!smokeFile) startSystemDetect({ ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath ?? ''), log: (l, m) => log(l, m) }, process.env.CUEDECK_E2E === '1' ? null : 8000)
   app.on('will-quit', () => { autoBackup.dispose(); cleanup.dispose() })
+  lipCheck = new LipCheck({
+    ffmpeg: () => findFfmpeg(settings.get('stream').ffmpegPath),
+    busy: () => isActive(streamController.get()) || isRecording(recorder.get()) ? 'Stop the stream and the recording first: this takes much of the processor.'
+      : !streamController.programRunning ? null
+        : streamController.feedRead ? 'OBS or vMix is reading LeurCast’s feed. Close it there first: this takes much of the processor.'
+          : 'The stream or recording is still being closed. Try again in 20 seconds.',
+    progress: (p) => windows.sendOperator('sync:progress', p), log
+  })
+  app.on('will-quit', () => lipCheck?.cancel())
   registerIpc(engine, settings, windows, db, {
     autoBackup, cleanup,
     posters: { has: (id) => { const t = mediaRepo.thumbnailPath(db, id); return !!t && existsSync(join(dirs.thumbs, basename(t))) }, make: (id) => posters.get(id) },
@@ -887,6 +915,18 @@ app.whenReady().then(async () => {
       return jobs
     },
     license, dirs, media, overlay, chat, audio, macros, dmx, vmix: { link: vmix, password: vmixPassword }, obs: { link: obs, password: obsPassword }, network, secrets, extraKeys, ptz, fonts, viewerChat: { chat: viewerChat, key: youtubeKey, facebook: facebookToken, twitch: twitchApp }, pexels: { service: pexels, key: pexelsKey }, planningCenter: { key: pcoKey, fetch: ((u: string, o?: RequestInit) => net.fetch(u, o)) as typeof fetch, base: pcoTestBase() }, stream: { controller: streamController, start: startStream, stop: stopStream },
+    sync: {
+      check: lipCheck,
+      status: () => {
+        const running = streamController.programRunning ? 'stream' as const : isRecording(recorder.get()) ? 'recording' as const : null
+        const device = !!settings.get('stream').audioDevice
+        return {
+          auto: autoSync(), running, camera: running ? cameraDelay.measured : null, appliedMs: running ? cameraNow() : 0,
+          mic: !device ? null : running === 'stream' ? streamController.micLead : running ? recordAudio.lead : null,
+          manualMs: micDelayOf(settings.get('stream')), video: running === 'stream' ? streamController.lipLast : null
+        }
+      }
+    },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
     onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },
     streamProgram

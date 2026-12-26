@@ -60,7 +60,7 @@ describe('round 101: recordings that finish properly', () => {
     expect(a).toContain('-framerate 30 -i pipe:0')
     expect(a).toContain('-fps_mode cfr')
     expect(a).toContain('-shortest')
-    expect(a).toContain('aresample=async=1:first_pts=0')
+    expect(a).toContain('aresample=async=48:flags=res:first_pts=0')
     expect(buildRecordArgs(rec, 'Mixer', 'win32', 'x.mkv', { legacyVsync: true }).join(' ')).toMatch(/-vsync cfr(?!.*fps_mode)/)
   })
   it('LeurCast’s own sound is mixed in when its port is given; without a microphone it is the only sound', () => {

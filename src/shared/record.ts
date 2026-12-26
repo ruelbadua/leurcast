@@ -1,6 +1,7 @@
+import { micWait } from './liveSync'
 import { MIC_METER } from './micWatch'
 import { audioInputArgs, classifyFailure, type Platform, type Progress, type VideoEncoder } from './stream'
-import { LIMITER_FILTER } from './streamMix'
+import { DEVICE_CLOCK_FILTER, LIMITER_FILTER } from './streamMix'
 
 // Recording the live output to a file on this computer. Everything here is pure; the process handling is in main/recordController.ts.
 
@@ -85,14 +86,18 @@ export function buildRecordArgs(rec: RecordSettings, audioDevice: string, platfo
   const app = o.appAudioPort ? ['-thread_queue_size', '512', ...known, '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', `tcp://127.0.0.1:${o.appAudioPort}`] : []
   const device = !!audioDevice
   const inputs = device ? [...audioInputArgs(audioDevice, platform), ...app] : app.length ? app : audioInputArgs('', platform)
-  // The sound card's own timestamps are replaced by one continuous timeline from 0; small drift is evened out by stretching the
-  // sound by at most one sample a second (inaudible), a real gap is filled with silence.
-  const fix = 'aresample=async=1:first_pts=0,aformat=channel_layouts=stereo'
+  // The sound card's own timestamps are replaced by one continuous timeline from 0; a real gap is filled with silence.
+  // Round 178: a microphone's clock is followed as the stream does it (DEVICE_CLOCK_FILTER). It was at most one sample a second, 0.002%:
+  // a device off by more slid away from the picture by up to 0.1 s, jumped back, and slid again (110 ppm: once every 15 minutes).
+  const even = (how: string): string => `${how}:first_pts=0,aformat=channel_layouts=stereo`
+  const fix = even(device ? DEVICE_CLOCK_FILTER : 'aresample=async=1'), appFix = even('aresample=async=1')
   // Round 141: the microphone delay of the streaming settings (lip sync), on the device's sound only.
-  const wait = device && o.micDelayMs && o.micDelayMs > 0 ? `,adelay=${Math.round(o.micDelayMs)}:all=1` : ''
+  // Round 178: and as long as LeurCast's own sound waits before its place on the timeline (liveSync.ts).
+  const late = device ? micWait(o.micDelayMs ?? 0, app.length > 0) : 0
+  const wait = late > 0 ? `,adelay=${late}:all=1` : ''
   const limit = `,${LIMITER_FILTER}` // alimiter is in every ffmpeg LeurCast supports (4.x and later)
   const filter = device && app.length
-    ? `[0:a]${MIC_METER},${fix}${wait}[mic];[1:a]${fix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
+    ? `[0:a]${MIC_METER},${fix}${wait}[mic];[1:a]${appFix}[app];[mic][app]amix=inputs=2:duration=first:dropout_transition=0,volume=2${limit}[aout]`
     : `[0:a]${device ? `${MIC_METER},` : ''}${fix}${wait}${device || app.length ? limit : ''}[aout]` // Round 123: LeurCast's own sound alone is limited too
   return [
     '-hide_banner', '-loglevel', 'info', '-stats_period', '2', '-y',

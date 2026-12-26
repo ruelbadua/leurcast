@@ -58,6 +58,11 @@ export class PcmPump {
   drops = 0
 
   private wall0 = -1
+  /**
+   * Round 178: the timeline began `ago` ms before now (the microphone was already heard then, see liveSync.ts): that much silence goes out
+   * first. Called once, before the first pull.
+   */
+  begin(ago: number): void { this.t0 = this.now() - ago; this.wall0 = this.wall() - ago }
   /** `now`: a monotonic clock in ms. `wall`: the wall clock, only for startedAt (the picture is lined up in wall-clock time). */
   constructor(private now: () => number = () => performance.now(), private wall: () => number = Date.now) {}
 

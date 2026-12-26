@@ -116,6 +116,7 @@ export function registerIpc(
     pexels: { service: PexelsService; key: SecretStore }
     planningCenter?: { key: SecretStore; fetch?: typeof fetch; base?: string }
     stream: { controller: StreamController; start(): Promise<void>; stop(): void }
+    sync: { status(): import('@shared/liveSync').LiveSyncStatus; check: import('./lipCheck').LipCheck }
     record: { controller: RecordController; start(): Promise<void>; stop(): void; defaultFolder(): string }
     selfCheck(): Promise<{ items: CheckItem[]; report: string }>
     onFeed(f: StageFeed): void
@@ -1248,6 +1249,28 @@ export function registerIpc(
     const owner = BrowserWindow.fromWebContents(e.sender)
     const r = await (owner ? dialog.showOpenDialog(owner, { properties: ['openDirectory', 'createDirectory'], defaultPath: record.defaultFolder() }) : dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'], defaultPath: record.defaultFolder() }))
     return r.canceled || r.filePaths.length === 0 ? null : r.filePaths[0]
+  })
+
+  // ---- Lip sync (round 178). The window never names a file: it is the last recording, or one chosen in the dialog.
+  let checked: import('./lipCheck').LipCheckResult | null = null
+  ipcMain.handle('sync:status', (e) => { operatorOnly(e); return ctx.sync.status() })
+  ipcMain.handle('sync:check', async (e, last: unknown) => {
+    operatorOnly(e)
+    let file = last === true ? record.controller.get().file : null
+    if (last === true && (!file || !existsSync(file))) throw new Error('There is no recording since LeurCast started. Choose the file instead.')
+    if (!file) {
+      const r = await dialog.showOpenDialog(win(), { title: 'Choose a video of someone speaking', defaultPath: record.defaultFolder(), properties: ['openFile'], filters: [{ name: 'Videos', extensions: ['mkv', 'mp4', 'mov', 'm4v', 'webm', 'avi', 'ts', 'mts', 'wmv'] }] })
+      if (r.canceled || !r.filePaths[0]) return null
+      file = r.filePaths[0]
+    }
+    checked = null
+    return (checked = await ctx.sync.check.check(file))
+  })
+  ipcMain.handle('sync:cancel', (e) => { operatorOnly(e); ctx.sync.check.cancel() })
+  ipcMain.handle('sync:fix', async (e) => {
+    operatorOnly(e)
+    if (!checked?.found) throw new Error('Check a file first.')
+    return basename(await ctx.sync.check.fix(checked.file, checked.ms))
   })
 
   // ---- Chat with phones, and quick overlays (operator window only) ----

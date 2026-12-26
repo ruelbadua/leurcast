@@ -51,7 +51,7 @@ describe('Round 149: a hold-up does not shorten the stream sound’s timeline', 
   })
   it('the picture’s origin and the video’s sound both take the skip into account', () => {
     const s = src('src/main/streamController.ts')
-    expect(s).toContain('const origin = Math.round(start + this.pump.skippedMs - this.lagMs - this.pageDelayMs)')
+    expect(s).toContain('const origin = Math.round(start + this.pump.skippedMs - TARGET_MS - this.pageDelayMs')
     expect(s).toContain('const w = origin - this.pump.skippedMs + this.picOffsetMs + this.lip.ms')
   })
 })

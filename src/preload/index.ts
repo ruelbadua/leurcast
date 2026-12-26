@@ -276,6 +276,16 @@ const api = {
     chooseFolder: (): Promise<string | null> => ipcRenderer.invoke('record:chooseFolder'),
     onStatus: (cb: (s: RecordStatus) => void) => on<RecordStatus>('record:status', cb)
   },
+  /** Round 178: lip sync: what is measured and corrected, and the check of a video file. */
+  sync: {
+    status: (): Promise<import('@shared/liveSync').LiveSyncStatus> => ipcRenderer.invoke('sync:status'),
+    /** The last recording, or a file the operator chooses (null: none chosen). */
+    check: (last: boolean): Promise<import('../main/lipCheck').LipCheckResult | null> => ipcRenderer.invoke('sync:check', last),
+    cancel: (): Promise<void> => ipcRenderer.invoke('sync:cancel'),
+    /** Writes the corrected copy of the file checked last; its name. */
+    fix: (): Promise<string> => ipcRenderer.invoke('sync:fix'),
+    onProgress: (cb: (p: import('../main/lipCheck').LipProgress) => void) => on<import('../main/lipCheck').LipProgress>('sync:progress', cb)
+  },
   network: {
     info: (): Promise<NetworkInfo> => ipcRenderer.invoke('network:info'),
     regeneratePin: (): Promise<NetworkInfo> => ipcRenderer.invoke('network:regeneratePin'),

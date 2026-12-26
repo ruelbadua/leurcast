@@ -1,3 +1,4 @@
+import { LipSyncPanel } from './LipSyncPanel'
 import { MicPicker } from './MicPicker'
 import { useEffect, useMemo, useState } from 'react'
 import { RemoteUsersCard } from './RemoteUsers'
@@ -7,7 +8,7 @@ import { AlertTriangle, CheckCircle2, QrCode, Circle, Copy, FolderOpen, Info, Ra
 import { encodeQr, qrSvgPath } from '@shared/qr'
 import { overall, type CheckItem } from '@shared/selfCheck'
 import { isRecording, megabytesPerMinute, QUALITY_LABEL, recordsProgram, type RecordQuality, type RecordSettings } from '@shared/record'
-import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, MAX_MIC_DELAY_MS, micDelayOf, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type StreamEncoder, type VideoEncoder } from '@shared/stream'
+import { isActive, isValidStreamKey, MAX_EXTRA_DESTINATIONS, QUALITY_PRESETS, STREAM_PRESETS, YOUTUBE_CLASSIC, YOUTUBE_SECURE, streamHealth, type StreamDestination, type StreamPresetId, type StreamSettings, type StreamEncoder, type VideoEncoder } from '@shared/stream'
 import { btn, field } from './controlUi'
 import { describeSchedule, isStreamSchedules, MAX_SCHEDULES, nextStart, type StreamSchedule } from '@shared/streamSchedule'
 import { DEFAULT_VIEWER_CHAT, isViewerChatSettings, type ViewerChatSettings } from '@shared/viewerChat'
@@ -316,6 +317,7 @@ export function StreamTab() {
       </fieldset>
 
       <StreamMixer st={st} update={update} level={stream.level ?? null} silentSec={stream.silentSec ?? 0} live={active} />
+      <LipSyncPanel st={st} update={update} />
 
       <fieldset disabled={active} className="flex flex-col gap-3 rounded-sm border border-line p-3">
         <legend className="px-1 text-xs text-muted">3. Quality</legend>
@@ -946,14 +948,6 @@ function StreamMixer({ st, update, level, silentSec, live }: { st: StreamSetting
           </div>
         )
       })}
-      {/* Round 141: the microphone's delay, so it meets the camera's picture (OBS calls it Sync Offset). */}
-      <div className={`flex flex-wrap items-center gap-2 ${!st.audioDevice ? 'opacity-50' : ''}`} data-mic-delay
-        title="A camera's picture reaches the stream later than the microphone's sound (a USB camera: typically 100-250 ms), so the voice comes before the lips move. Delay the microphone by that much. Test: clap once in front of the camera and watch the stream or recording; raise the delay while the clap is heard before the hands meet. Changing it while live restarts the encoder (about a second).">
-        <span className="w-49 shrink-0 text-xs text-ink">Microphone delay (lip sync)</span>
-        <input type="range" className="min-w-0 flex-1" min={0} max={MAX_MIC_DELAY_MS} step={10} value={micDelayOf(st)} disabled={!st.audioDevice} aria-label="Microphone delay in milliseconds"
-          onChange={(e) => update({ micDelayMs: Math.max(0, Math.min(MAX_MIC_DELAY_MS, Math.round(Number(e.target.value) / 10) * 10)) })} onDoubleClick={() => update({ micDelayMs: 0 })} />
-        <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted" data-mic-delay-value>{micDelayOf(st)} ms</span>
-      </div>
       <div className="flex items-center gap-2" aria-label="What viewers hear" data-stream-meter>
         <span className="w-51 shrink-0 text-xs text-muted">What viewers hear</span>
         <div className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-raised" role="meter" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={level ?? -60}>

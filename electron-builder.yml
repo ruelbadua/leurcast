@@ -20,6 +20,12 @@ extraResources:
   # Round 56: public-domain Bibles that install without the internet (tools/bundle-bibles.mjs)
   - from: resources/bibles
     to: bibles
+  # Round 178: the face tracker for the lip sync check of a video file (src/main/lipCheck.ts); only the files it needs.
+  - from: resources/lips
+    to: lips
+  - from: node_modules/@mediapipe/tasks-vision
+    to: lips
+    filter: [vision_bundle.mjs, LICENSE, wasm/vision_wasm_internal.js, wasm/vision_wasm_internal.wasm]
 # Round 52: no native modules any more (the database is Node’s built-in SQLite), so nothing to rebuild per Electron version.
 npmRebuild: false
 # Round 52: Electron fuses, flipped in the packaged app so it cannot be turned into a general Node runtime or have its code

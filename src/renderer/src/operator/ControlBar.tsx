@@ -44,7 +44,7 @@ export function ControlBar() {
   const video = useMedia((s) => videoOnAir(s.playback))
   const onAir = !!live.current || live.black || video
   return (
-    <footer ref={bar} className={`col-span-full flex min-w-0 items-center gap-2 border-t ${fit >= 3 ? 'overflow-x-auto' : ''} border-line bg-panel px-4" `} aria-label="Playback controls" data-tour="controls">
+    <footer ref={bar} className={`col-span-full flex min-w-0 items-center gap-2 border-t ${fit >= 3 ? 'overflow-x-auto' : ''} border-line bg-panel px-4`} aria-label="Playback controls" data-tour="controls">
       <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Navigation">
         <button className={btn()} onClick={() => step(-1)} title="Previous slide (Left arrow)"><SkipBack size={16} aria-hidden /> {named(t('ctl.previous'), 2)}</button>
         <button className={btn()} onClick={() => step(1)} title="Next slide (Space or Right arrow)"><SkipForward size={16} aria-hidden /> {named(t('ctl.next'), 2)}</button>

@@ -16,7 +16,9 @@ export function registerMediaScheme(): void {
   protocol.registerSchemesAsPrivileged([
     { scheme: 'media', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } },
     // The phone remote designer's preview (see remotePreview.ts)
-    { scheme: 'remote-preview', privileges: { standard: true, secure: true } }
+    { scheme: 'remote-preview', privileges: { standard: true, secure: true } },
+    // Round 178: the lip sync check's hidden window (see lipCheck.ts)
+    { scheme: 'lips', privileges: { standard: true, secure: true, supportFetchAPI: true } }
   ])
 }
 

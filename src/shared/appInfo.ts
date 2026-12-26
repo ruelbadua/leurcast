@@ -22,6 +22,17 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 178: lip sync, and a check of the whole app',
+    items: [
+      'The picture is no longer ahead of the microphone in the stream, the feed for OBS and vMix, and recordings. The microphone’s real start is measured each time; before, it was up to half a second late with some devices.',
+      'In long recordings the microphone no longer slides slowly out of sync and back.',
+      'The camera’s own delay is measured while you are live, and corrected without a jump.',
+      'New: Lip sync, on the Streaming page. See what is measured, set the microphone earlier or later by hand, and check a recording or any video of someone speaking. LeurCast can save a corrected copy, with the same quality.',
+      'If you had set a microphone delay by hand, it starts again at 0, because LeurCast now does that part itself.',
+      'The buttons at the bottom of the window no longer touch its edges.'
+    ]
+  },
+  {
     title: 'Round 177: warnings and log lines from a church test',
     items: [
       'LeurCast now warns when the feed for OBS and vMix has had no sound for 20 seconds. Before, it only did so during a stream to a service.',

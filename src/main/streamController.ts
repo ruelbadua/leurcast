@@ -3,7 +3,8 @@ import {
   type Platform, type StreamEvent, type StreamSettings, type StreamStatus, isSrt, isValidIngestUrl, STALL_MS, classifyFailure, noFpsMode
 } from '@shared/stream'
 import { createServer, type Server, type Socket } from 'node:net'
-import { PcmPump } from '@shared/appAudio'
+import { PcmPump, TARGET_MS } from '@shared/appAudio'
+import { micLead, type MicLead } from '@shared/liveSync'
 import type { PictureReport } from '@shared/avSync'
 import { RoomFollower, clockAt, VS_RATE, type RoomVideo, type VideoClock } from '@shared/videoClock'
 import { VideoSoundTrack } from './videoSound'
@@ -62,6 +63,8 @@ export interface StreamDeps {
    * (the backup device, or '' for none); `back` is true when the device came back and is used again.
    */
   deviceLost?(device: string, using: string, back: boolean): void
+  /** Round 178: how much earlier the picture is placed for the camera's own delay (ms, see shared/liveSync.ts). */
+  cameraDelay?(): number
   /** Round 164: the sound devices that can be chosen now (their ids), to notice a stopped device coming back. */
   listDevices?(): Promise<string[]>
   key(): string
@@ -129,6 +132,8 @@ export const START_SLOW_MS = 30_000
  * ahead of its sound without this allowance.
  */
 export const PAGE_SOUND_DELAY_MS = 85
+/** Round 178: the system's own clock in ms (on Windows the one DirectShow stamps sound with). */
+export const tickMs = (): number => Number(process.hrtime.bigint()) / 1e6
 /** Round 123: the page's sound taken by its AudioWorklet, in pieces of this many samples (see pages.ts SOUND_TAP). */
 export const WORKLET_PIECE = 1024
 /**
@@ -300,6 +305,8 @@ export class StreamController {
   /** Round 170: the same for others: whether the program is being drawn and encoded now, for a stream, the feed for OBS, or both. */
   /** Round 175: a small JPEG of what the stream shows now; null when nothing runs. */
   picture(): Promise<Buffer | null> { return this.programRunning ? this.capture?.picture?.() ?? Promise.resolve(null) : Promise.resolve(null) }
+  /** Round 178: something (OBS, vMix, a recording) is reading the feed now; without, the pipeline only waits FEED_LINGER_MS for the next. */
+  get feedRead(): boolean { return this.feedReaders.size > 0 }
   get programRunning(): boolean { return this.running && !this.stopping }
   /** Round 137: how many programs (OBS, vMix…) read the program feed now. */
   /**
@@ -509,7 +516,8 @@ export class StreamController {
       this.audioSocket?.destroy()
       this.audioSocket = sock
       this.pump = new PcmPump()
-      this.lagMs = -1; this.sharedOrigin = NaN; this.sharedAt = 0
+      this.sharedOrigin = NaN; this.sharedAt = 0
+      this.soundAt = { wallMs: Date.now(), tickMs: tickMs() }; this.lead = null
       sock.on('error', () => { /* the encoder closed it */ })
       sock.on('close', () => { if (this.audioSocket === sock) this.audioSocket = null })
     })
@@ -521,6 +529,7 @@ export class StreamController {
         const sock = this.audioSocket
         // The pump's clock starts when the encoder connects (Round 123: it is not asked for anything before).
         if (!sock || sock.destroyed) return
+        if (!this.beginSound()) return
         let pcm = this.pump.pull()
         if (pcm.length) pcm = this.addVideoSound(pcm)
         if (pcm.length && sock.writableLength < 2_000_000) sock.write(pcm)
@@ -530,6 +539,23 @@ export class StreamController {
       }, 20)
       then()
     })
+  }
+
+  /** Round 178: when the encoder connected for LeurCast's own sound, and how long before that its microphone was already heard. */
+  private soundAt = { wallMs: 0, tickMs: 0 }
+  private lead: MicLead | null = null
+  get micLead(): MicLead | null { return this.lead }
+  /** Round 178: LeurCast's sound begins, on the timeline, when the microphone's did (liveSync.ts). False: not known yet, for 0.3 s at most. */
+  private beginSound(): boolean {
+    if (this.lead) return true
+    const device = !!this.cfg?.audioDevice && !this.noDevice
+    const waited = tickMs() - this.soundAt.tickMs
+    const l = device ? micLead(this.encTail, this.soundAt) : { leadMs: 0, how: 'clock' as const }
+    if (!l && waited < 300) return false
+    this.lead = l ?? { leadMs: 50, how: 'block' }
+    this.pump.begin(waited + this.lead.leadMs)
+    if (device) this.d.log?.('info', `Stream microphone: its sound began ${this.lead.leadMs} ms before LeurCast's own (${this.lead.how === 'clock' ? 'by its timestamps' : 'taken as one piece of sound'}); both are placed by that`)
+    return true
   }
 
   /**
@@ -777,6 +803,8 @@ export class StreamController {
   private probeStart = 0
   private probeClock: VideoClock | null = null
   private lipSteady = 0
+  /** Round 178: the last check, for the Lip sync panel. */
+  lipLast: { ms: number; at: number } | null = null
   private lipFailLoggedAt = 0
   /** Round 139: checks in a row that could not measure. */
   private lipFails = 0
@@ -814,6 +842,7 @@ export class StreamController {
     this.lipFails = 0
     if (this.vclock !== c) return
     const ms = Math.round(r.lead * 1000)
+    this.lipLast = { ms, at: Date.now() }
     this.lipSteady = Math.abs(ms) < 40 ? this.lipSteady + 1 : 0
     const ch = Math.round(this.lip.add(r.lead))
     this.d.log?.('info', `Stream lip sync measured on the stream itself: the picture was ${Math.abs(ms)} ms ${ms >= 0 ? 'ahead of' : 'behind'} its sound (${r.pictures} pictures matched with the video file, sound match ${r.soundScore.toFixed(2)})${ch ? `; the video's sound was moved ${ch > 0 ? 'earlier' : 'later'} by ${Math.abs(ch)} ms to match (now ${Math.round(this.lip.ms)} ms)` : this.lip.ms ? ` (the video's sound is moved by ${Math.round(this.lip.ms)} ms)` : ''}`)
@@ -903,7 +932,6 @@ export class StreamController {
     }
   }
 
-  private lagMs = -1
   /** Round 126: times the picture was lined up with the sound again after the first time (for the log). */
   private relined = 0
   private sharedOrigin = NaN
@@ -912,7 +940,7 @@ export class StreamController {
    * Round 96 (user: "the audio of the video plays ahead of the video"): the encoder stamps frame n with n / fps, however long it
    * waited in the connection, and since round 95 up to 0.8 s of frames wait for ffmpeg 7+. The drawing process is told when the
    * sound's timeline began, so frame n shows the picture of that moment plus n / fps. The page's sound waits in the pump for
-   * `lagMs` (60–300 ms), and before that in the page's sound processor (PAGE_SOUND_DELAY_MS), so the picture is taken that much
+   * about TARGET_MS, and before that in the page's sound processor (PAGE_SOUND_DELAY_MS), so the picture is taken that much
    * earlier too. Sent at once, then when it moves by more than 15 ms.
    */
   private shareTimeline(): void {
@@ -922,12 +950,13 @@ export class StreamController {
     const tell = cap?.timeline ? (o: number) => cap.timeline!(o)
       : !this.direct && this.pacer?.align ? (o: number) => this.pacer?.align?.(performance.now() - (Date.now() - o)) : null
     if (start < 0 || !tell) return
-    const b = this.pump.bufferedMs
-    this.lagMs = this.lagMs < 0 ? b : this.lagMs * 0.97 + b * 0.03
     const t = this.now()
-    const origin = Math.round(start + this.pump.skippedMs - this.lagMs - this.pageDelayMs) // round 149: + a skipped gap
+    // Round 178: the picture's place no longer follows the sound waiting here (0-300 ms, always moving): the microphone does not go
+    // through it, so picture and microphone moved against each other. The buffer is kept at TARGET_MS; that is what is counted. The
+    // camera's own delay (measured, see CameraDelay) is made up for here: + shows the picture earlier.
+    const origin = Math.round(start + this.pump.skippedMs - TARGET_MS - this.pageDelayMs + (this.d.cameraDelay?.() ?? 0)) // round 149: + a skipped gap
     if (Number.isNaN(this.sharedOrigin) || (Math.abs(origin - this.sharedOrigin) > 15 && t - this.sharedAt >= 1000)) {
-      if (Number.isNaN(this.sharedOrigin)) this.d.log?.('info', `Stream picture lined up with its sound (sound waiting ${Math.round(this.lagMs)} ms here, ${this.pageDelayMs} ms in the page)`)
+      if (Number.isNaN(this.sharedOrigin)) this.d.log?.('info', `Stream picture lined up with its sound (sound waits ${TARGET_MS} ms here, ${this.pageDelayMs} ms in the page)`)
       if (!Number.isNaN(this.sharedOrigin)) this.relined++
       this.sharedOrigin = origin; this.sharedAt = t
       tell(origin)

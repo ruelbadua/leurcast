@@ -8,9 +8,10 @@ import { DEFAULT_CAMERA, withLayout } from '../src/shared/camera'
 const HAS = spawnSync('ffmpeg', ['-version']).status === 0
 
 describe('Round 141: microphone delay', () => {
-  it('is checked and kept within 0-1000 ms', () => {
+  it('is checked and kept within -200 to 1000 ms (Round 178: also earlier)', () => {
     expect(isStreamSettings({ ...DEFAULT_STREAM, micDelayMs: 180 })).toBe(true)
-    expect(isStreamSettings({ ...DEFAULT_STREAM, micDelayMs: -5 })).toBe(false)
+    expect(isStreamSettings({ ...DEFAULT_STREAM, micDelayMs: -201 })).toBe(false)
+    expect(isStreamSettings({ ...DEFAULT_STREAM, micDelayMs: -200 })).toBe(true)
     expect(isStreamSettings({ ...DEFAULT_STREAM, micDelayMs: 1500 })).toBe(false)
     expect(isStreamSettings({ ...DEFAULT_STREAM, micDelayMs: 12.5 })).toBe(false)
     expect(micDelayOf({})).toBe(0)
@@ -23,8 +24,9 @@ describe('Round 141: microphone delay', () => {
     expect(f.split(';')[1]).not.toContain('adelay') // LeurCast's own sound keeps its timing
     expect(audioPlan({ device: true, page: false, micGain: 1, micDelayMs: 150 }).filter).toContain('adelay=150:all=1')
     const args = buildEncoderArgs({ ...DEFAULT_STREAM, audioDevice: 'Mic', micDelayMs: 120 }, 'win32', { appAudioPort: 5000 })
-    expect(args[args.indexOf('-filter_complex') + 1]).toContain('adelay=120:all=1')
-    expect(buildEncoderArgs({ ...DEFAULT_STREAM, audioDevice: 'Mic' }, 'win32', { appAudioPort: 5000 }).join(' ')).not.toContain('adelay')
+    // Round 178: beside LeurCast's own sound the microphone waits as long as that does (220 ms), and the setting is on top
+    expect(args[args.indexOf('-filter_complex') + 1]).toContain('adelay=340:all=1')
+    expect(buildEncoderArgs({ ...DEFAULT_STREAM, audioDevice: 'Mic' }, 'win32', { appAudioPort: 5000 }).join(' ')).toContain('adelay=220:all=1')
   })
 
   // A click on the "microphone" at 1.0 s and on LeurCast's sound at 2.0 s, through the real filter: the microphone's click comes out
@@ -73,8 +75,9 @@ describe('Round 141: the microphone delay in a recording drawn on its own', () =
     const { buildRecordArgs } = await import('../src/shared/record')
     const rec = { width: 1280, height: 720, fps: 30, quality: 'standard', encoder: 'libx264' } as never
     const f = (o: object) => { const a = buildRecordArgs(rec, 'Mic', 'win32', 'x.mkv', o); return a[a.indexOf('-filter_complex') + 1] }
-    expect(f({ appAudioPort: 5000, micDelayMs: 160 })).toMatch(/^\[0:a\][^;]*adelay=160:all=1\[mic\];\[1:a\][^;]*\[app\]/)
-    expect(f({ appAudioPort: 5000 })).not.toContain('adelay')
+    expect(f({ appAudioPort: 5000, micDelayMs: 160 })).toMatch(/^\[0:a\][^;]*adelay=380:all=1\[mic\];\[1:a\][^;]*\[app\]/)
+    expect(f({ appAudioPort: 5000 })).toContain('adelay=220:all=1')
+    expect(f({})).not.toContain('adelay')
     const noMic = buildRecordArgs(rec, '', 'win32', 'x.mkv', { appAudioPort: 5000, micDelayMs: 160 })
     expect(noMic[noMic.indexOf('-filter_complex') + 1]).not.toContain('adelay')
   })

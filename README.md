@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 178: Lip sync, and a check of the whole app
+
+- One timeline for everything that is sent (`src/shared/liveSync.ts`): LeurCast's own sound begins on it when the microphone's did, the picture's place no longer follows the waiting sound, and the microphone waits as long as that sound does.
+- A recording follows the microphone's clock as the stream does (`DEVICE_CLOCK_FILTER`), so it stays in sync in a long service.
+- The stream page measures how old each camera picture is (`LCCAM` notes); `CameraDelay` moves the picture by that, slowly.
+- Check of a video file (`src/main/lipCheck.ts`, `src/shared/lipLag.ts`): a face tracker (MediaPipe Face Landmarker, Apache 2.0, in `resources/lips`) runs in a hidden window without network access. The corrected copy is made without encoding again.
+- The audit, its tests and what could not be tested here: [docs/AUDIT-ROUND-178.md](docs/AUDIT-ROUND-178.md).
+
 ## Round 177: Warnings and log lines from a church test
 
 - The feed for OBS and vMix (and a recording of it) gives the "no sound for 20 seconds" warning a stream to a service gives (`feedSilent` in `src/main/streamController.ts`).

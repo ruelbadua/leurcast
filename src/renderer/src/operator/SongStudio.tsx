@@ -160,7 +160,7 @@ export function SongStudio() {
               <div className="rounded-xl border border-line bg-panel p-3"><ColorSwatches value={isSlideColor(slide.color) ? slide.color : null} auto={sectionColor(sec?.kind ?? '', sec?.label)} onChange={(c) => { editSlideText(slide.id, { color: c ?? undefined }); setColorFor(null) }} /></div>
             )}
             <div className="mx-auto w-full max-w-[1100px] overflow-hidden rounded-xl border border-line" onMouseLeave={() => setPreview(undefined)}>
-              <Stage w={w} h={h}>
+              <Stage w={w} h={h} className="fx-show">
                 {slide && <Backdrop color={slide.background ?? song.background} media={media} w={w} h={h} motion />}
                 {slide && <SlideText key={preview?.key ?? 0} text={words} format={format} w={w} h={h} motion={preview} still={false} />}
               </Stage>

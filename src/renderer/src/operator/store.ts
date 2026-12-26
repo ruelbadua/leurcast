@@ -151,7 +151,7 @@ interface OperatorState {
   editSong: (patch: Partial<SongMeta>) => void
   /** Rewrites the text of every slide in the open song (and optionally its details) as one undoable step: used by the chord settings to transpose or convert. */
   transformSongBodies: (fn: (body: string) => string, patch?: Partial<SongMeta>) => void
-  applyLyrics: (text: string) => void
+  applyLyrics: (text: string, maxLines?: number) => void
   /** Re-flows the open song to `n` lines per slide (0 = each stanza on one slide); one step to undo. */
   relineSong: (n: number) => void
   editSlideText: (id: string, patch: Partial<Omit<SongSlide, 'id'>>) => void
@@ -761,8 +761,7 @@ export const useOperator = create<OperatorState>((set, get) => {
       sections: s.sections.map((sec) => ({ ...sec, slides: sec.slides.map((sl) => { const body = fn(sl.body); return body === sl.body ? sl : { ...sl, body } }) }))
     })),
     editSong: (patch) => mutateSong((s) => ({ ...s, ...patch }), `meta:${Object.keys(patch).join(',')}`),
-    applyLyrics: (text) => {
-      const maxLines = get().settings.songMaxLines
+    applyLyrics: (text, maxLines = get().settings.songMaxLines) => {
       const parsed = text.trim() ? parseLyrics(text, maxLines) : [{ kind: 'verse', label: 'Verse 1', slides: [''] }]
       mutateSong((s) => ({ ...s, sections: buildSections(parsed, uid) }))
     },

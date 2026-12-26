@@ -22,7 +22,7 @@ export function BottomBar({ shownZoom, index, count }: { shownZoom: number; inde
         <textarea aria-label="Notes of this slide" rows={6} maxLength={2000} readOnly={n.ro} placeholder="Only the operator and the stage screen see these." value={n.slide.notes} onChange={(e) => P.patchSlide(n.slide.id, { notes: e.target.value })} className="resize-y rounded-lg border border-line bg-base p-2 text-sm text-ink" />
       </Pop>}
       <button type="button" aria-label="Timeline" title="Timeline" aria-pressed={ui.view.timeline} onClick={() => ui.toggle('timeline')} data-timeline-button className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-ink hover:bg-raised aria-pressed:bg-preview/20 aria-pressed:text-preview"><Clapperboard size={15} aria-hidden /><span className="@max-[560px]:hidden">Timeline</span></button>
-      {ui.notice && <span key={ui.notice.n} role="status" title={ui.notice.text} className={`min-w-0 truncate px-2 @max-[760px]:hidden ${ui.notice.bad ? 'text-live' : 'text-ok'}`}>{ui.notice.text}</span>}
+      {ui.notice && !ui.notice.act && <span key={ui.notice.n} role="status" title={ui.notice.text} className={`min-w-0 truncate px-2 @max-[760px]:hidden ${ui.notice.bad ? 'text-live' : 'text-ok'}`}>{ui.notice.text}</span>}
       <span className="ml-auto" />
       <Pop label="View" button={<Eye size={16} />} hint="Guides, grid, margins and rulers" width={230}>
         {VIEWS.map(([k, l]) => <label key={k} className="flex items-center justify-between gap-2 text-ink">{l}<input type="checkbox" checked={ui.view[k]} onChange={(e) => ui.toggle(k, e.target.checked)} /></label>)}

@@ -3,7 +3,7 @@
  * layers, pasting, recolouring, layouts and animations. Every function takes a slide's objects and gives new ones back.
  */
 import { DEFAULT_FILL, shapeLabel, type ElementFx, type Fill, type ShapeKind } from './design'
-import { ELEMENT_ANIMATIONS, EXIT_ANIMATIONS, MAX_ANIM_DELAY_MS, MAX_FOLLOW, type AnimEase, type AnimFollow, type ElementAnimation, type ElementAnimType, type EmphasisType } from './animation'
+import { ELEMENT_ANIMATIONS, EXIT_ANIMATIONS, MAX_ANIM_DELAY_MS, MAX_FOLLOW, PATH_POINTS, type AnimEase, type AnimFollow, type ElementAnimation, type ElementAnimType, type EmphasisType } from './animation'
 import { bgGradient, parseBgGradient, resolveFormat } from './format'
 import { layoutElements, placeBox } from './slideElements'
 import { iconLabel } from './slideIcons'
@@ -330,8 +330,13 @@ export function applyLayout(els: Els, l: SlideLayout, newId: () => string, base:
 }
 
 // ---------------------------------------------------------------- animations
-export type AnimPhase = 'enter' | 'emphasis' | 'exit'
-export interface AnimPart { type: ElementAnimType | EmphasisType; step: number; delayMs: number; durationMs: number; ease?: AnimEase; repeat?: number }
+export type AnimPhase = 'enter' | 'emphasis' | 'move' | 'exit'
+export interface AnimPart {
+  type: ElementAnimType | EmphasisType | 'move'; step: number; delayMs: number; durationMs: number; ease?: AnimEase; repeat?: number
+  /** Round 181: how far it moves and along which curve, how large it grows, how far it turns, how much still shows. */
+  dx?: number; dy?: number; path?: number[]; scale?: number; turn?: number; opacity?: number
+}
+const EXTRAS = ['ease', 'repeat', 'dx', 'dy', 'path', 'scale', 'turn', 'opacity'] as const
 /** An old "leaves instead of arriving" becomes a way out among the later effects, so an object can have both. */
 const tidy = (a: ElementAnimation | null | undefined): ElementAnimation => {
   if (!a) return { type: 'none', delayMs: 0, durationMs: 500 }
@@ -339,7 +344,7 @@ const tidy = (a: ElementAnimation | null | undefined): ElementAnimation => {
   const { exit: _e, step = 0, ...rest } = a
   return { ...rest, type: 'none', step: 0, then: [{ kind: 'exit', type: 'fade', step, delayMs: a.delayMs, durationMs: a.durationMs }, ...(a.then ?? [])] }
 }
-const lastOf = (a: ElementAnimation, kind: 'emphasis' | 'exit'): number => { const t = a.then ?? []; for (let i = t.length - 1; i >= 0; i--) if (t[i].kind === kind) return i; return -1 }
+const lastOf = (a: ElementAnimation, kind: 'emphasis' | 'exit' | 'move'): number => { const t = a.then ?? []; for (let i = t.length - 1; i >= 0; i--) if (t[i].kind === kind) return i; return -1 }
 export function animPart(a0: ElementAnimation | null | undefined, phase: AnimPhase): AnimPart | null {
   if (!a0) return null
   const a = tidy(a0)
@@ -347,9 +352,11 @@ export function animPart(a0: ElementAnimation | null | undefined, phase: AnimPha
   const i = lastOf(a, phase)
   if (i < 0) return null
   const f = a.then![i]
-  return { type: f.type as EmphasisType, step: f.step, delayMs: f.delayMs, durationMs: f.durationMs, ...(f.ease ? { ease: f.ease } : {}), ...(f.repeat !== undefined ? { repeat: f.repeat } : {}) }
+  const part: AnimPart = { type: f.type as EmphasisType, step: f.step, delayMs: f.delayMs, durationMs: f.durationMs }
+  for (const k of EXTRAS) if (f[k] !== undefined) Object.assign(part, { [k]: f[k] })
+  return part
 }
-/** Sets (or, with null, takes away) how an object arrives, gets attention or leaves. The object's other effects stay. */
+/** Sets (or, with null, takes away) how an object arrives, gets attention, moves or leaves. The object's other effects stay. */
 export function setAnimPart(a0: ElementAnimation | null | undefined, phase: AnimPhase, p: AnimPart | null): ElementAnimation | null {
   const a = tidy(a0)
   let next: ElementAnimation
@@ -359,8 +366,9 @@ export function setAnimPart(a0: ElementAnimation | null | undefined, phase: Anim
   } else {
     const i = lastOf(a, phase), then = [...(a.then ?? [])]
     const old: Partial<AnimFollow> = i >= 0 && p && then[i].type === p.type ? then[i] : {}
-    const { ease: _e, repeat: _r, auto: _a, ...kept } = old
-    const f: AnimFollow | null = p ? { ...kept, kind: phase, type: p.type, step: p.step, delayMs: p.delayMs, durationMs: p.durationMs, ...(p.ease ? { ease: p.ease } : {}), ...(p.repeat !== undefined && p.repeat !== 1 ? { repeat: p.repeat } : {}), ...(phase === 'exit' && p.step === 0 ? { auto: true } : {}) } : null
+    const kept: Partial<AnimFollow> = { ...old }
+    for (const k of [...EXTRAS, 'auto'] as const) delete kept[k]
+    const f: AnimFollow | null = p ? { ...kept, kind: phase, type: p.type, step: p.step, delayMs: p.delayMs, durationMs: p.durationMs, ...Object.fromEntries(EXTRAS.filter((k) => p[k] !== undefined && !(k === 'repeat' && p[k] === 1)).map((k) => [k, p[k]])), ...(phase === 'exit' && p.step === 0 ? { auto: true } : {}) } : null
     if (f) { if (i >= 0) then[i] = f; else if (then.length < MAX_FOLLOW) then.push(f) } else if (i >= 0) then.splice(i, 1)
     next = { ...a, then }
   }
@@ -371,6 +379,84 @@ export function setAnimPart(a0: ElementAnimation | null | undefined, phase: Anim
 export function animateMany(els: Els, ids: readonly string[], phase: AnimPhase, p: AnimPart | null, gapMs = 0): Els {
   const order = els.filter((e) => ids.includes(e.id)).sort((a, b) => a.y - b.y || a.x - b.x).map((e) => e.id)
   return change(els, ids, (e) => ({ ...e, animation: setAnimPart(e.animation, phase, p && { ...p, delayMs: Math.min(MAX_ANIM_DELAY_MS, p.delayMs + order.indexOf(e.id) * gapMs) }) }))
+}
+
+
+/** Round 181: what is being tried on some objects: for each of them its own effect, so their delays and other settings stay apart. */
+export type AnimParts = Record<string, AnimPart>
+export type AnimTrial = Partial<Record<AnimPhase, AnimParts>>
+/** The objects with everything that is tried on them. An object that is locked or gone by now is left alone. */
+export function withTrial(els: Els, trial: AnimTrial): Els {
+  return els.map((e) => {
+    if (e.locked) return e
+    let a = e.animation
+    for (const phase of Object.keys(trial) as AnimPhase[]) { const p = trial[phase]?.[e.id]; if (p) a = setAnimPart(a, phase, p) }
+    return a === e.animation ? e : { ...e, animation: a }
+  })
+}
+/** For the preview of one effect: the objects with only that effect, starting at once (or, with `wait`, after its real delay). */
+export function onlyEffect(els: Els, phase: AnimPhase, parts: AnimParts, wait = false): Els {
+  const first = Math.min(...Object.values(parts).map((p) => p.delayMs)), lead = phase === 'exit' ? 250 : 0
+  return els.map((e) => {
+    const p = parts[e.id]
+    return { ...e, animation: p ? setAnimPart(null, phase, { ...p, step: 0, delayMs: wait ? p.delayMs : p.delayMs - first + lead, ...(p.repeat === 0 ? { repeat: 3 } : {}) }) : null }
+  })
+}
+/** Room for one more effect of this kind on the object? */
+export const roomFor = (e: SlideElement, phase: AnimPhase): boolean => phase === 'enter' || !!animPart(e.animation, phase) || (e.animation?.then?.length ?? 0) < MAX_FOLLOW
+
+// ---- which way: 'slide', 'fly' and 'wipe' each have four directions
+export type Dir = 'left' | 'right' | 'up' | 'down'
+export const DIRS: readonly Dir[] = ['left', 'right', 'up', 'down']
+const OPPOSITE: Record<Dir, Dir> = { left: 'right', right: 'left', up: 'down', down: 'up' }
+const FAMILY = /^(slide|fly)-(left|right|up|down)$/, WIPE = /^wipe-from-(left|right|top|bottom)$/
+const FROM: Record<string, Dir> = { left: 'right', right: 'left', top: 'down', bottom: 'up' }
+/** 'slide', 'fly' or 'wipe', and the way the object really moves (an exit plays its entrance backwards). Null: no direction to choose. */
+export function dirOf(phase: AnimPhase, type: string): { family: 'slide' | 'fly' | 'wipe'; dir: Dir } | null {
+  const m = FAMILY.exec(type), w = WIPE.exec(type)
+  if (!m && !w) return null
+  const dir = m ? m[2] as Dir : FROM[w![1]]
+  return { family: m ? m[1] as 'slide' | 'fly' : 'wipe', dir: phase === 'exit' ? OPPOSITE[dir] : dir }
+}
+export function withDir(phase: AnimPhase, family: 'slide' | 'fly' | 'wipe', dir: Dir): ElementAnimType {
+  const d = phase === 'exit' ? OPPOSITE[dir] : dir
+  return (family === 'wipe' ? `wipe-from-${Object.keys(FROM).find((k) => FROM[k] === d)}` : `${family}-${d}`) as ElementAnimType
+}
+
+// ---- motion paths, in percent of the slide's width and height
+export type MoveShape = 'straight' | 'arc' | 'curve' | 'zigzag' | 'hops' | 'circle'
+export const MOVE_SHAPES: { id: MoveShape; label: string }[] = [
+  { id: 'straight', label: 'Straight' }, { id: 'arc', label: 'Arc' }, { id: 'curve', label: 'S-curve' }, { id: 'zigzag', label: 'Zigzag' }, { id: 'hops', label: 'Hops' }, { id: 'circle', label: 'Circle' }
+]
+export interface Move { shape: MoveShape; /** Degrees: 0 = right, 90 = down. */ angle: number; /** Percent of the slide's width; for a circle, how wide it is. */ far: number }
+// Along the way (0 to 1) and to the side, both in parts of the distance; one point for each keyframe after the start.
+const K = Array.from({ length: PATH_POINTS }, (_, i) => (i + 1) / PATH_POINTS)
+const SIDE: Record<Exclude<MoveShape, 'straight'>, [number, number][]> = {
+  arc: K.map((t) => [(1 - Math.cos(Math.PI * t)) / 2, -Math.sin(Math.PI * t) / 2]),
+  curve: K.map((t) => [t, -Math.sin(2 * Math.PI * t) * 0.22]),
+  zigzag: K.map((t, i) => [t, i === PATH_POINTS - 1 ? 0 : [-0.12, 0, 0.12, 0][i % 4]]),
+  hops: K.map((t, i) => [t, i % 2 ? 0 : -0.16]),
+  circle: K.map((t) => [(1 - Math.cos(2 * Math.PI * t)) / 2, -Math.sin(2 * Math.PI * t) / 2])
+}
+/** `aspect`: slide width ÷ height, so that a circle is round and an angle is the angle seen. */
+export function movePath(m: Move, aspect = 16 / 9): { dx: number; dy: number; path?: number[] } {
+  const c = Math.cos((m.angle * Math.PI) / 180), s = Math.sin((m.angle * Math.PI) / 180), n = (v: number): number => (Math.round(Math.min(300, Math.max(-300, v)) * 100) / 100) || 0
+  const at = ([u, v]: [number, number]): [number, number] => [n((u * c - v * s) * m.far), n((u * s + v * c) * m.far * aspect)]
+  if (m.shape === 'straight') { const [dx, dy] = at([1, 0]); return { dx, dy } }
+  const p = SIDE[m.shape].map(at)
+  return { dx: p[PATH_POINTS - 1][0], dy: p[PATH_POINTS - 1][1], path: p.flat() }
+}
+/** The settings a path was made with; null for a path drawn elsewhere (PowerPoint). */
+export function readMove(f: { dx?: number; dy?: number; path?: number[] }, aspect = 16 / 9): Move | null {
+  const of = (shape: MoveShape, x: number, y: number): Move => ({ shape, angle: (Math.round((Math.atan2(y / aspect, x) * 180) / Math.PI) + 360) % 360, far: Math.round(Math.hypot(x, y / aspect) * 10) / 10 })
+  const dx = f.dx ?? 0, dy = f.dy ?? 0
+  if (!f.path) return of('straight', dx, dy)
+  for (const { id } of MOVE_SHAPES) {
+    if (id === 'straight') continue
+    const m = id === 'circle' ? of(id, f.path[PATH_POINTS - 2], f.path[PATH_POINTS - 1]) : of(id, dx, dy)
+    if (m.far > 0 && movePath(m, aspect).path!.every((v, i) => Math.abs(v - f.path![i]) < 0.6 + m.far * 0.02)) return m
+  }
+  return null
 }
 
 export interface AnimPreset { id: string; name: string; hint: string; make: (els: Els) => Els }

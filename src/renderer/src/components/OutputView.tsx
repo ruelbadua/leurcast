@@ -314,22 +314,28 @@ function ElementBody({ e, f, ts, w, h, still, motion }: { e: SlideElement; f: Te
 }
 
 /** Positioned text boxes and pictures (presentations, Bible passages). Boxes are percentages of the slide. */
+/** Round 181, slide designer: the objects whose effect plays once more. A new number draws them afresh, and only them. */
+export const ReplayContext = createContext<{ ids: string[]; n: number } | null>(null)
+
 /** `build` is how many clicks have played: boxes whose click has not come yet stay hidden. Omit it to show everything. */
 /**
  * Round 179: the place and movement of an object are on one box, its look (turn, shadow, filters, transparency) on another inside it.
  * On one box, a slide-in took the place of the object's own turn while it played, and the object jumped at the end.
  */
 export function SlideElementsView({ elements, format, w, h, animate = false, build = Infinity, still = true, textMotion }: { elements: SlideElement[]; format: TextFormat; w: number; h: number; animate?: boolean; build?: number; still?: boolean; textMotion?: MotionPlay }) {
+  const again = useContext(ReplayContext)
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h }}>
       {elements.map((e) => {
         const f0 = resolveFormat(format, e.format)
         // Round 78: the object's whole timeline (its first effect and any later ones: leave, come back, emphasis, motion path).
-        const ts = timelineState(e.animation, build, e, animate)
+        // Round 181: a still picture of the whole slide (cards, the editor, Preview) shows every object as it was laid out. Before, it
+        // showed the end of all clicks: an object that leaves on a click was missing there, and one that grows was drawn too large.
+        const ts = timelineState(!animate && build === Infinity ? null : e.animation, build, e, animate)
         const f = ts.color && e.kind === 'text' ? { ...f0, color: ts.color } : f0
         const shown: SlideElement = ts.color && e.kind === 'shape' ? { ...e, fill: { type: 'solid', color: ts.color } } : e
         return (
-          <div key={e.id} data-el={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, ...(ED.outerCss(e, ts) as CSSProperties) }}>
+          <div key={again?.ids.includes(e.id) ? `${e.id}#${again.n}` : e.id} data-el={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, ...(ED.outerCss(e, ts) as CSSProperties) }}>
             <div style={{ position: 'relative', width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', alignItems: vAlign(f), justifyContent: 'center', ...(ts.underline ? { textDecoration: 'underline', textDecorationThickness: '0.08em', textUnderlineOffset: '0.12em' } : {}), ...(ED.innerCss(e, h / 1080) as CSSProperties) }}>
               <ElementBody e={shown} f={f} ts={ts} w={w} h={h} still={still} motion={textMotion} />
             </div>

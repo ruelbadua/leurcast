@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AnimPart, AnimPhase } from '@shared/slideEdit'
+import type { AnimParts, AnimPhase, AnimTrial } from '@shared/slideEdit'
 
 /** Round 179: what the slide designer remembers about itself (never part of the presentation). */
 export type RailTab = 'designs' | 'elements' | 'text' | 'pictures' | 'background' | 'styles' | 'layers' | 'animate'
@@ -10,9 +10,10 @@ const loadView = (): DesignView => {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, unknown>; return Object.fromEntries(Object.entries(VIEW).map(([k, d]) => [k, typeof v[k] === 'boolean' ? v[k] : d])) as unknown as DesignView } catch { return VIEW }
 }
 
-/** A short show on the canvas: one effect on some objects, or (with `effect` missing) the whole slide with all its clicks. */
-export interface Play { key: number; effect?: { ids: string[]; phase: AnimPhase; part: AnimPart }; fromSlide?: string | null }
+/** A short show on the canvas: one effect on some objects (`wait`: after its real delay), or without `effect` the whole slide with all its clicks. */
+export interface Play { key: number; effect?: { phase: AnimPhase; parts: AnimParts; wait: boolean }; fromSlide?: string | null }
 
+export interface Act { label: string; run: () => void }
 interface DesignUi {
   tab: RailTab | null
   setTab: (t: RailTab | null) => void
@@ -27,10 +28,14 @@ interface DesignUi {
   setEditing: (id: string | null) => void
   play: Play | null
   playSlide: (fromSlide?: string | null) => void
-  playEffect: (ids: string[], phase: AnimPhase, part: AnimPart) => void
+  playEffect: (phase: AnimPhase, parts: AnimParts, wait?: boolean) => void
+  /** The Animate panel: which kind of effect is open, and what is being tried but not applied yet (see tryout.ts). */
+  phase: AnimPhase
+  setPhase: (p: AnimPhase) => void
+  trial: { slideId: string; parts: AnimTrial } | null
   stop: () => void
-  notice: { text: string; bad?: boolean; n: number } | null
-  say: (text: string, bad?: boolean) => void
+  notice: { text: string; bad?: boolean; act?: Act; n: number } | null
+  say: (text: string, bad?: boolean, act?: Act) => void
   /** All slides as a wall of pictures instead of the canvas. */
   wall: boolean
   setWall: (on: boolean) => void
@@ -45,8 +50,10 @@ export const useDesignUi = create<DesignUi>((set, get) => ({
   editing: null, setEditing: (editing) => set({ editing }),
   play: null,
   playSlide: (fromSlide) => set({ play: { key: ++n, fromSlide: fromSlide ?? null }, crop: null, editing: null, wall: false }),
-  playEffect: (ids, phase, part) => set({ play: { key: ++n, effect: { ids, phase, part } }, crop: null, editing: null }),
+  playEffect: (phase, parts, wait = false) => { if (Object.keys(parts).length) set({ play: { key: ++n, effect: { phase, parts, wait } }, crop: null, editing: null }) },
+  phase: 'enter', setPhase: (phase) => set({ phase, play: null }),
+  trial: null,
   stop: () => { if (get().play) set({ play: null }) },
-  notice: null, say: (text, bad) => set({ notice: { text, bad, n: ++n } }),
+  notice: null, say: (text, bad, act) => set({ notice: { text, bad, act, n: ++n } }),
   wall: false, setWall: (wall) => set({ wall, crop: null, editing: null, play: null })
 }))

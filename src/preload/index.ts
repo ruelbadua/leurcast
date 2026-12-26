@@ -20,6 +20,7 @@ import type { AudioBinState, AudioPlayerReport, AudioRequest } from '@shared/aud
 import type { RunResult } from '@shared/macros'
 import type { LayeredSlides, PptxImportOptions, PptxImportResult, PptxStartResult, SlideRenderer } from '@shared/importSlides'
 import type { PcoImportResult, PcoPlan, PcoPreview, PcoReply, PcoServiceType, PcoStatus } from '@shared/planningCenter'
+import type { LyricsPage, SearchEngine } from '@shared/lyricsSearch'
 import type { VmixAction, VmixSettings, VmixState } from '@shared/vmix'
 import type { ObsCommand, ObsSettings, ObsState } from '@shared/obs'
 import type { PexelsKind, PexelsPage, PexelsReply, PexelsSaveResult, PexelsStatus } from '@shared/pexels'
@@ -158,6 +159,18 @@ const api = {
     pictures: (): Promise<{ assets: (MediaAsset & { nameForSlide: string })[]; problems: string[] } | null> => ipcRenderer.invoke('slides:pictures')
   },
   // Round 55: Planning Center Services import (Pro). The token is checked and kept in the main process.
+  /** Round 181: the browser panel for finding lyrics (Songs). `place`: where it lies on the window, null = out of sight; gives a still picture of it. */
+  lyrics: {
+    search: (engine: SearchEngine, query: string): Promise<boolean> => ipcRenderer.invoke('lyrics:search', engine, query),
+    go: (where: 'back' | 'forward' | 'reload' | 'stop'): Promise<void> => ipcRenderer.invoke('lyrics:go', where),
+    place: (rect: { x: number; y: number; width: number; height: number } | null, dark: boolean): Promise<string | null> => ipcRenderer.invoke('lyrics:place', rect, dark),
+    selection: (): Promise<string> => ipcRenderer.invoke('lyrics:selection'),
+    copied: (): Promise<string> => ipcRenderer.invoke('lyrics:copied'),
+    outside: (): Promise<void> => ipcRenderer.invoke('lyrics:outside'),
+    close: (): Promise<void> => ipcRenderer.invoke('lyrics:close'),
+    onPage: (cb: (p: LyricsPage) => void) => on<LyricsPage>('lyrics:page', cb),
+    onPicked: (cb: (text: string) => void) => on<string>('lyrics:picked', cb)
+  },
   planningCenter: {
     status: (): Promise<PcoStatus> => ipcRenderer.invoke('pco:status'),
     setToken: (token: { appId: string; secret: string } | null): Promise<PcoReply<PcoStatus & { organisation: string }>> => ipcRenderer.invoke('pco:setToken', token),

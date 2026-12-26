@@ -343,12 +343,13 @@ return function timelineState(a, build, size, animate = true): TimelineState {
     } else if (f.kind === 'move') {
       const nx = tx + (f.dx ?? 0), ny = ty + (f.dy ?? 0)
       if (now && !moved && f.path && f.path.length === PATH_POINTS * 2) {
-        // Round 80: a curved path follows its curve, through points sampled evenly along it.
+        // Round 80: a curved path follows its curve, through points sampled evenly along it. Round 181: even speed from point to point
+        // (the keyframes slow the first and the last bit): with one easing for all, the object stopped and started at every point.
         vars['--p0x'] = pct(tx, size.w); vars['--p0y'] = pct(ty, size.h)
         for (let k = 1; k <= PATH_POINTS; k++) { vars[`--p${k}x`] = pct(tx + f.path[k * 2 - 2], size.w); vars[`--p${k}y`] = pct(ty + f.path[k * 2 - 1], size.h) }
-        anims.push(`el-path ${f.durationMs}ms ease-in-out ${f.delayMs}ms both`); moved = true
+        anims.push(`el-path ${f.durationMs}ms linear ${f.delayMs}ms both`); moved = true
       }
-      if (now && !moved) { vars['--tx0'] = pct(tx, size.w); vars['--ty0'] = pct(ty, size.h); anims.push(`el-move ${f.durationMs}ms ease-in-out ${f.delayMs}ms both`); moved = true }
+      if (now && !moved) { vars['--tx0'] = pct(tx, size.w); vars['--ty0'] = pct(ty, size.h); anims.push(`el-move ${f.durationMs}ms ${f.ease ? curve : 'ease-in-out'} ${f.delayMs}ms both`); moved = true }
       tx = nx; ty = ny
       if (now) { vars['--tx1'] = pct(tx, size.w); vars['--ty1'] = pct(ty, size.h) }
     } else if (f.type === 'grow' || f.type === 'spin' || f.type === 'transparency') {
@@ -454,7 +455,7 @@ export const ANIMATION_KEYFRAMES_CSS = `
 @keyframes el-pulse { 0%, 100% { scale: var(--s1) } 50% { scale: calc(var(--s1) * 1.12) } }
 @keyframes el-teeter { 0%, 100% { rotate: var(--r1) } 20%, 60% { rotate: calc(var(--r1) + 5deg) } 40%, 80% { rotate: calc(var(--r1) - 5deg) } }
 @keyframes el-flash { 0%, 50%, 100% { opacity: 1 } 25%, 75% { opacity: .1 } }
-@keyframes el-path { 0% { translate: var(--p0x) var(--p0y) } 12.5% { translate: var(--p1x) var(--p1y) } 25% { translate: var(--p2x) var(--p2y) } 37.5% { translate: var(--p3x) var(--p3y) } 50% { translate: var(--p4x) var(--p4y) } 62.5% { translate: var(--p5x) var(--p5y) } 75% { translate: var(--p6x) var(--p6y) } 87.5% { translate: var(--p7x) var(--p7y) } 100% { translate: var(--p8x) var(--p8y) } }
+@keyframes el-path { 0% { translate: var(--p0x) var(--p0y); animation-timing-function: cubic-bezier(.5,0,.5,.5) } 12.5% { translate: var(--p1x) var(--p1y) } 25% { translate: var(--p2x) var(--p2y) } 37.5% { translate: var(--p3x) var(--p3y) } 50% { translate: var(--p4x) var(--p4y) } 62.5% { translate: var(--p5x) var(--p5y) } 75% { translate: var(--p6x) var(--p6y) } 87.5% { translate: var(--p7x) var(--p7y); animation-timing-function: cubic-bezier(.5,.5,.5,1) } 100% { translate: var(--p8x) var(--p8y) } }
 @keyframes el-boldflash { 0%, 100% { scale: var(--s1) } 30%, 60% { scale: calc(var(--s1) * 1.05); filter: brightness(1.35) contrast(1.2) } }
 @keyframes el-wave { 0%, 100% { translate: var(--tx1) var(--ty1) } 25% { translate: var(--tx1) calc(var(--ty1) - 6%) } 75% { translate: var(--tx1) calc(var(--ty1) + 6%) } }
 @keyframes el-tint { from { filter: var(--f0) } to { filter: var(--f1) } }

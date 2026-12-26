@@ -42,12 +42,13 @@ export function ResizeHandle({ side, cssVar, width, min, max, onDone, onReset, l
     document.body.style.cursor = 'col-resize'
     const move = (m: globalThis.PointerEvent) => set(start + (side === 'right' ? m.clientX - startX : startX - m.clientX))
     const up = () => {
-      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up)
+      window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true)
       document.body.style.cursor = ''
       r?.removeAttribute('data-resizing')
       onDone(live.current)
     }
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up)
+    // Heard on the window: the edge can lose the pointer (a web page beside it going out of sight), and then it stayed in "being dragged" for good.
+    window.addEventListener('pointermove', move, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true)
   }
   const key = (e: KeyboardEvent) => {
     const d = e.key === 'ArrowRight' ? 16 : e.key === 'ArrowLeft' ? -16 : 0

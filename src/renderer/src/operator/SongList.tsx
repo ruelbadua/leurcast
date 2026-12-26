@@ -1,10 +1,11 @@
 import { FoldButton } from './SidebarFold'
 import { useState, type MouseEvent } from 'react'
-import { Image as ImageIcon, Music, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import { Globe, Image as ImageIcon, Music, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { confirmAsk } from './confirm'
 import { allTags, hasTag, tagList } from '@shared/songTags'
 import { tagHue } from './SongTags'
 import { setSongsBackground } from './bulkBackground'
+import { useLyrics } from './lyricsStore'
 import { useOperator } from './store'
 
 /**
@@ -20,6 +21,7 @@ export function SongList() {
       await deleteSongsById(ids); setPicked([])
     }
   }
+  const online = useLyrics((s) => s.open), findOnline = useLyrics((s) => s.show), closeOnline = useLyrics((s) => s.close), typed = songQuery.trim()
   const iconBtn = 'grid h-7 w-7 place-items-center rounded-md text-muted transition hover:bg-base hover:text-ink focus-visible:opacity-100'
   const [picked, setPicked] = useState<number[]>([])
   const [anchor, setAnchor] = useState<number | null>(null)
@@ -49,6 +51,10 @@ export function SongList() {
             placeholder="Search titles, authors, lyrics (Ctrl+F)" aria-label="Search songs"
             className="min-w-0 flex-1 rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink" />
         </div>
+        {!trash && <button type="button" data-online-lyrics aria-pressed={online} onClick={() => (online && !typed ? closeOnline() : findOnline(typed || undefined))} title="Look up the words of a song on the web and bring them in"
+          className={`flex min-w-0 items-center justify-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs font-semibold ${online ? 'border-preview text-ink' : 'border-line text-ink hover:border-preview'}`}>
+          <Globe size={14} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} /> <span className="truncate">{typed ? `Search online for “${typed}”` : 'Search online lyrics'}</span>
+        </button>}
         {tags.length > 0 && (
           <select aria-label="Show songs with the tag" value={tag} onChange={(e) => setTag(e.target.value)} className="rounded-sm border border-line bg-base px-2 py-1.5 text-xs text-ink">
             <option value="">Every tag ({songs.length})</option>

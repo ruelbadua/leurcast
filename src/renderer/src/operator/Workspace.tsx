@@ -1,6 +1,6 @@
 import { videoOnAir } from '@shared/mediaReducer'
 import { useMedia } from './mediaStore'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useUi } from './uiPrefs'
 import { Plus, Radio, Eye } from 'lucide-react'
 import { LiveMonitor, PreviewMonitor, SlidePager } from './Monitors'
@@ -14,6 +14,8 @@ import { PlaylistBody } from './PlaylistBody'
 import { BibleBody } from './ScriptureBrowser'
 import { PresentationBody } from './PresentationViews'
 import { SongBody } from './SongEditor'
+import { LyricsPanel } from './LyricsPanel'
+import { LYRICS_W, useLyrics } from './lyricsStore'
 import { useOperator } from './store'
 import { WebControls } from './WebControls'
 
@@ -63,6 +65,18 @@ export function Workspace() {
   const area = useRef<HTMLDivElement>(null)
   const hiddenParts = useUi().hidden
   const video = useMedia((s) => videoOnAir(s.playback))
+  // Round 181: online lyrics beside the songs. The song list stays in the left column whatever its size.
+  const frame = useRef<HTMLDivElement>(null)
+  const [room, setRoom] = useState(0)
+  const lyrics = useLyrics(), beside = lyrics.open && mode === 'songs'
+  useLayoutEffect(() => {
+    const el = frame.current
+    if (!el || !beside) return
+    const ro = new ResizeObserver(() => setRoom(el.clientWidth))
+    ro.observe(el); setRoom(el.clientWidth)
+    return () => ro.disconnect()
+  }, [beside])
+  const covered = beside && lyrics.size !== 'folded' && (lyrics.size === 'wide' || (room > 0 && room < LYRICS_W.min + 300))
   const showPager = pagerMode && !hiddenParts.includes('pager')
   if (mode === 'bible') return <main className="flex min-h-0 flex-col overflow-hidden"><BibleBody /></main>
   const onAir = !!live.current || live.black || !!live.frozen || video
@@ -70,7 +84,8 @@ export function Workspace() {
   const monitor = { width: `min(100%, calc(clamp(110px, 30vh, 380px) * ${w / h}))`, justifySelf: 'center' } as const
   const docked = settings.monitorDock !== 'top'
   return (
-    <div ref={area} className="relative flex min-h-0 flex-col">
+    <div ref={frame} className="flex min-h-0 min-w-0">
+    <div ref={area} className={`relative min-h-0 min-w-0 flex-1 flex-col ${covered ? 'hidden' : 'flex'}`}>
     <main className={`flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4 ${showPager ? 'pb-20' : ''}`} data-tour={docked ? 'preview' : undefined}>
       {!docked && (
         <div className="sticky top-0 z-10 -mx-4 -mt-4 grid grid-cols-2 gap-4 bg-base px-4 pb-2 pt-4">
@@ -94,6 +109,8 @@ export function Workspace() {
       </div>
     </main>
     {showPager && <SlidePager area={area} place={mode === 'presentations' ? 'presentation' : mode === 'playlists' ? 'service' : 'songs'} />}
+    </div>
+    {beside && <LyricsPanel room={room} />}
     </div>
   )
 }

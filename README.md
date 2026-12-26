@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 181: Online lyrics, and animations you can see first
+
+- **Songs → Search online lyrics.** Google's own results page (or Bing or DuckDuckGo) in a panel beside the songs. Google refuses to be put in a frame, so the panel is a browser view of its own (`src/main/lyricsBrowser.ts`): nothing is scraped, no page is changed, no search API or key is needed. It has its own cookies, no access to LeurCast, no permissions, downloads, pop-ups or sound, and it is closed with the panel.
+- **From page to song.** Select the words, press **Use selected text** (or paste copied text), check title, author and sections, then create the song or, after a question, replace the words of the open one.
+- **Animate shows effects live** on the picked object in the slide designer: pointing, choosing and every setting plays it at once, with Replay, Cancel and Apply. The root cause of "nothing happens" was the rule that reduces window animations, which also stopped the designer's preview; Light mode and the automatic performance engine switch it on.
+- **Also fixed:** objects that leave on a click missing while editing, grown objects drawn too large, settings for several objects flattening their effects, a hidden wait on exits changed to a click, and curved paths that stopped at every point (designer, audience and stream alike).
+- **New:** Move paths in the Animate panel, drawn and dragged on the slide.
+
 ## Round 180: The designer checked, and cameras that stay on
 
 - Tour: measurements are divided by the interface scale (`pageZoom()`), so the frame sits on the part it describes.

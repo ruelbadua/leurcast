@@ -168,6 +168,18 @@ step('Help finds a topic by searching', async () => {
   await op.keyboard.press('Escape')
 })
 
+step('Online lyrics opens beside the songs, asks for words, and closes', async () => {
+  await op.getByRole('button', { name: 'Songs', exact: true }).first().click()
+  await op.getByRole('button', { name: /Search online/ }).click()
+  const panel = op.getByRole('complementary', { name: 'Online lyrics' })
+  await panel.getByRole('button', { name: 'Search', exact: true }).click() // empty: nothing goes to the internet
+  await panel.getByText('Type a title, an artist').waitFor()
+  await op.getByText('Morning Hymn').first().waitFor()
+  await shot('online-lyrics')
+  await panel.getByRole('button', { name: 'Close online lyrics' }).click()
+  await panel.waitFor({ state: 'detached' })
+})
+
 step('Settings opens on its pages, and the licence page shows the Free plan', async () => {
   await op.getByRole('button', { name: 'Settings', exact: true }).click()
   await op.getByText('Settings…', { exact: true }).click()

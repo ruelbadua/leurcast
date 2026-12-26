@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, Images, Layers, LayoutTemplate, ListPlus, Palette, PanelLeftClose, PanelRightClose, PanelRightOpen, Play, Radio, Redo2, Shapes, Sparkles, SwatchBook, Type, Undo2, X } from 'lucide-react'
+import { stepDurationMs } from '@shared/animation'
+import { onlyEffect, withTrial } from '@shared/slideEdit'
 import { liveSlideOf } from '@shared/slideElements'
 import { EditorShell } from './EditorShell'
 import { objectKey, picksAll, SlideCanvas } from './SlideCanvas'
@@ -8,7 +10,9 @@ import { useOperator } from './store'
 import * as C from './design/designCommands'
 import { useDesignUi, type RailTab } from './design/designUi'
 import { DesignPreview } from './design/DesignPreview'
-import { AnimatePanel } from './design/AnimatePanel'
+import { AnimatePanel, MovePaths } from './design/AnimatePanel'
+import { applyTrial, cancelTrial, leaveTrial } from './design/tryout'
+import { confirmAsk } from './confirm'
 import { BottomBar } from './design/BottomBar'
 import { BackgroundPanel, DesignsPanel, ElementsPanel, LayersPanel, PicturesPanel, StylesPanel, TextPanel } from './design/panels'
 import { Properties } from './design/Properties'
@@ -45,10 +49,22 @@ export function SlideDesigner() {
   const slide = pres?.slides.find((s) => s.id === selectedId) ?? pres?.slides[0] ?? null
   useEffect(() => { if (pres && slide && selectedId !== slide.id) select(slide.id) }, [pres, slide, selectedId, select])
   // A fresh start each time: nothing half cropped or playing from the last visit.
-  useEffect(() => { const u = useDesignUi.getState(); u.stop(); u.setCrop(null); u.setEditing(null); u.setWall(false); useDesignUi.setState({ notice: null }); if (!u.tab) u.setTab('designs'); return () => { u.stop(); u.setCrop(null) } }, [])
+  useEffect(() => { const u = useDesignUi.getState(); u.stop(); u.setCrop(null); u.setEditing(null); u.setWall(false); useDesignUi.setState({ notice: null }); if (!u.tab) u.setTab('designs'); return () => { u.stop(); u.setCrop(null); useDesignUi.setState({ trial: null }) } }, [])
   useEffect(() => { ui.stop() }, [slide?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // One effect plays on the canvas for as long as it takes, then the objects stand as before.
+  const effect = ui.play?.effect, tried = ui.trial
+  useEffect(() => {
+    if (!effect || !slide) return
+    const t = setTimeout(() => useDesignUi.getState().stop(), stepDurationMs(onlyEffect(slide.elements, effect.phase, effect.parts, effect.wait), 0) + 700)
+    return () => clearTimeout(t)
+  }, [effect]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Another object, slide or tool: what was only being tried is not kept, and the notice offers to apply it after all.
+  useEffect(() => {
+    if (tried && (tried.slideId !== slide?.id || ui.tab !== 'animate' || !Object.values(tried.parts).every((p) => Object.keys(p).every((id) => P.selectedIds.includes(id))))) leaveTrial()
+  }, [tried, slide?.id, ui.tab, P.selectedIds])
+  const playSlide = useMemo(() => (slide && tried?.slideId === slide.id ? { ...slide, elements: withTrial(slide.elements, tried.parts) } : slide), [slide, tried])
   const said = ui.notice
-  useEffect(() => { if (!said) return; const t = setTimeout(() => useDesignUi.setState({ notice: null }), said.bad ? 9000 : 5000); return () => clearTimeout(t) }, [said])
+  useEffect(() => { if (!said) return; const t = setTimeout(() => useDesignUi.setState({ notice: null }), said.act ? 15000 : said.bad ? 9000 : 5000); return () => clearTimeout(t) }, [said])
   const open = !!pres && !!slide && !ui.wall
   useLayoutEffect(() => {
     const a = area.current
@@ -62,11 +78,19 @@ export function SlideDesigner() {
   const width = ui.zoom === 0 ? fit : (w * ui.zoom) / 100
   const zoom = (width * 100) / w
 
-  const close = useCallback(() => setDialog(null), [setDialog])
+  const close = useCallback(() => {
+    void (async () => {
+      if (useDesignUi.getState().trial) {
+        if (await confirmAsk('The animation you are trying is not on the slide yet.', { title: 'Apply the animation?', ok: 'Apply it', cancel: 'Leave it out' })) applyTrial(); else cancelTrial()
+      }
+      setDialog(null)
+    })()
+  }, [setDialog])
   const leave = useCallback((): boolean => {
     const u = useDesignUi.getState()
     if (document.querySelector('[data-design-pop]')) return true
     if (u.play) { u.stop(); return true }
+    if (u.trial) { cancelTrial(); return true }
     if (u.crop) { u.setCrop(null); return true }
     if (u.wall) { u.setWall(false); return true }
     if (usePresentations.getState().selectedIds.length > 0) { usePresentations.getState().selectElements([]); return true }
@@ -83,7 +107,7 @@ export function SlideDesigner() {
       const done = (run: () => void): void => { e.preventDefault(); run() }
       if (u.play && k !== 'escape') u.stop()
       if (mod && !e.altKey) {
-        if (k === 'z' && !e.shiftKey) return done(S.undo)
+        if (k === 'z' && !e.shiftKey) return done(u.trial ? cancelTrial : S.undo)
         if (k === 'y' || (k === 'z' && e.shiftKey)) return done(S.redo)
         if (k === '0') return done(() => u.setZoom(0))
         if (k === '=' || k === '+') return done(() => u.setZoom(zoomNow.current * 1.2))
@@ -133,13 +157,13 @@ export function SlideDesigner() {
     )
   }
   const ro = pres.builtin, index = pres.slides.indexOf(slide), tab = RAIL.find((r) => r.id === ui.tab)
-  const goLive = (): void => { useOperator.getState().goLiveInLiveList(liveSlideOf(pres, slide)); ui.say('This slide is on the audience screen.') }
+  const goLive = (): void => { useOperator.getState().goLiveInLiveList(liveSlideOf(pres, slide)); ui.say(tried ? 'This slide is on the audience screen, without the animation you are still trying.' : 'This slide is on the audience screen.') }
   return (
     <EditorShell wide subtitle={<SaveState />} title={`Audience display designer — ${pres.title}`} icon={<Layers size={17} />} onClose={close} onEscape={leave}
       headerExtra={<>
-        <IconBtn label="Undo" hint="Undo (Ctrl+Z)" disabled={!P.canUndo} onClick={P.undo}><Undo2 size={17} /></IconBtn>
+        <IconBtn label="Undo" hint="Undo (Ctrl+Z)" disabled={!P.canUndo && !tried} onClick={tried ? cancelTrial : P.undo}><Undo2 size={17} /></IconBtn>
         <IconBtn label="Redo" hint="Redo (Ctrl+Y)" disabled={!P.canRedo} onClick={P.redo}><Redo2 size={17} /></IconBtn>
-        <button type="button" onClick={() => (ui.play ? ui.stop() : ui.playSlide())} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink hover:bg-raised" title="Play this slide here, with all its animations"><Play size={14} aria-hidden /> {ui.play && !ui.play.effect ? 'Stop' : 'Play'}</button>
+        <button type="button" onClick={() => (ui.play && !effect ? ui.stop() : ui.playSlide())} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink hover:bg-raised" title="Play this slide here, with all its animations"><Play size={14} aria-hidden /> {ui.play && !ui.play.effect ? 'Stop' : 'Play'}</button>
         {!ro && playlist && <button type="button" onClick={() => void useOperator.getState().addPresentationItem(pres.id).then(() => ui.say(`Added to “${playlist.name}”.`))} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink hover:bg-raised max-lg:hidden" title={`Add this presentation to “${playlist.name}”`}><ListPlus size={15} aria-hidden /> Add to service</button>}
         <button type="button" onClick={goLive} data-designer-live className="flex items-center gap-1.5 rounded-lg bg-live px-3 py-1.5 text-xs font-semibold text-white" title="Show this slide on the audience screen now"><Radio size={14} aria-hidden style={{ color: '#fff' }} /> Go Live</button>
         <button type="button" onClick={close} className="rounded-lg bg-preview px-3.5 py-1.5 text-xs font-semibold text-onaccent">Done</button>
@@ -162,8 +186,8 @@ export function SlideDesigner() {
         {ui.wall
           ? <><div className="flex items-center gap-2 px-5 pt-3 text-xs text-muted"><button type="button" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-ink hover:bg-raised" onClick={() => ui.setWall(false)}><ArrowLeft size={14} aria-hidden /> Back to the slide</button> Drag to change the order. Double-click a slide to edit it.</div><SlideStrip wall /></>
           : <>
-            <div className="pointer-events-none absolute inset-x-3 top-2.5 z-30 flex justify-center"><div className="pointer-events-auto max-w-full">{ui.play ? <button type="button" className="flex items-center gap-1.5 rounded-full bg-preview px-4 py-2 text-xs font-semibold text-onaccent shadow-pop" onClick={ui.stop}><X size={14} aria-hidden /> Stop the preview</button> : <ContextToolbar />}</div></div>
-            <div ref={area} data-canvas-area className={`flex min-h-0 flex-1 ${ui.zoom === 0 ? 'overflow-hidden' : 'overflow-auto'}`} style={{ background: 'rgb(var(--c-base))' }}
+            <div className="pointer-events-none absolute inset-x-3 top-2.5 z-30 flex justify-center"><div className="pointer-events-auto max-w-full">{ui.play && !effect ? <button type="button" className="flex items-center gap-1.5 rounded-full bg-preview px-4 py-2 text-xs font-semibold text-onaccent shadow-pop" onClick={ui.stop}><X size={14} aria-hidden /> Stop the preview</button> : <ContextToolbar />}</div></div>
+            <div ref={area} data-canvas-area onPointerDownCapture={() => { if (effect) ui.stop() }} className={`flex min-h-0 flex-1 ${ui.zoom === 0 ? 'overflow-hidden' : 'overflow-auto'}`} style={{ background: 'rgb(var(--c-base))' }}
               onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.around !== undefined) { ui.stop(); ui.setCrop(null); P.selectElements([]) } }}>
               <div data-around className="m-auto px-7 pb-8 pt-[84px]">
                 <div className="relative" style={{ width: width + inset, paddingLeft: inset, paddingTop: inset }}>
@@ -173,15 +197,22 @@ export function SlideDesigner() {
                       designer={{
                         snap: ui.view.snap, grid: ui.view.grid, cropId: ui.crop, editing: ui.editing, setEditing: ui.setEditing, setCrop: ui.setCrop,
                         onPicture: (el) => C.replacePicture([el.id]), onMenu: setMenu, bar: <MiniBar onMore={setMenu} />,
-                        playing: ui.play ? <DesignPreview key={ui.play.key} pres={pres} slide={slide} play={ui.play} w={w} h={h} /> : null,
+                        playing: ui.play && !effect ? <DesignPreview key={ui.play.key} pres={pres} slide={playSlide!} play={ui.play} w={w} h={h} /> : null,
+                        effect: effect ? { n: ui.play!.key, ids: Object.keys(effect.parts), on: (els) => onlyEffect(els, effect.phase, effect.parts, effect.wait) } : null,
+                        over: ui.tab === 'animate' && ui.phase === 'move' && !ro ? <MovePaths /> : null,
                         onDropAt: ro ? undefined : (e, at, on) => { if (!C.dropCarried(e, at, on) && e.dataTransfer.files.length) void C.addFiles([...e.dataTransfer.files], at, on) }
                       }} />
-                    {ui.view.margins && !ui.play && <Margins />}
+                    {ui.view.margins && (!ui.play || effect) && <Margins />}
                   </div>
                 </div>
               </div>
             </div>
           </>}
+        {said?.act && <div className="relative z-30 h-0"><div role="status" data-design-notice className="absolute bottom-3 left-1/2 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-3 rounded-xl border border-line bg-panel py-2 pl-4 pr-2 text-xs text-ink shadow-pop">
+          <span className="min-w-0">{said.text}</span>
+          <button type="button" className="shrink-0 rounded-lg bg-preview px-3 py-1.5 font-semibold text-onaccent" onClick={() => { useDesignUi.setState({ notice: null }); said.act!.run() }}>{said.act.label}</button>
+          <IconBtn label="Close this message" onClick={() => useDesignUi.setState({ notice: null })}><X size={14} /></IconBtn>
+        </div></div>}
         {ui.view.timeline && !ui.wall && !ro && <Timeline />}
         {ui.view.strip && !ui.wall && <SlideStrip />}
         <BottomBar shownZoom={zoom} index={index} count={pres.slides.length} />

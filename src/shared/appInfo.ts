@@ -22,6 +22,18 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 181: online lyrics in Songs, and animations you can see before you choose',
+    items: [
+      'Search online lyrics: in Songs, the button under the search looks up a title, an artist or a few words with Google (or Bing or DuckDuckGo) beside your songs. Drag over the words on a page, press Use selected text, check the song, and create it. Nothing is saved or replaced before you say so.',
+      'The lyrics panel can be made wider, filled over the slide area, folded to the side or closed. It says when there is no internet, and never shows or sounds on the screens or the stream.',
+      'Animate shows every effect at once on the object you picked: point at one or press it, change its direction, speed or wait, and it plays again. Replay, Cancel and Apply are at the bottom. The live screens never play a tried animation.',
+      'Fixed: with fewer window animations (also switched on by Light mode and the automatic performance engine) effects did not play in the designer, so it looked as if they were not added.',
+      'Fixed: an object that leaves on a click was missing from the slide while editing, and one that grows was drawn too large.',
+      'Fixed: changing the length for several objects at once gave them all the same effect and wait. Now only what you change is changed.',
+      'New under Animate: Move, with straight and curved paths you can drag on the slide. Curved paths now run smoothly; before, they stopped a little at every point.'
+    ]
+  },
+  {
     title: 'Round 180: the slide designer checked, and cameras that stay on',
     items: [
       'The Getting started tour now frames the part it talks about at every interface scale. Before, the frame was beside it at any scale other than 100%. The arrow keys turn the pages of the tour and no longer change the live slide behind it.',

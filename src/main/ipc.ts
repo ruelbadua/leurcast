@@ -34,6 +34,7 @@ import { parseLayeredSlides, parsePptxOptions, type PptxImportOptions, type Pptx
 import type { ImportedDeck } from '@shared/pptx'
 import { PexelsError, type PexelsService } from './pexels'
 import { registerPlanningCenter } from './planningCenterIpc'
+import { LyricsBrowser } from './lyricsBrowser'
 import { PEXELS_API_PAGE, isPexelsUrl, isPlausibleKey, parseSearchRequest, type PexelsReply } from '@shared/pexels'
 import { importFile } from './mediaFiles'
 import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './backup'
@@ -776,6 +777,8 @@ export function registerIpc(
     }
     return { assets, problems }
   })
+  // Round 181: the browser panel in Songs for finding lyrics.
+  new LyricsBrowser(() => windows.getOperator(), (c, p) => windows.sendOperator(c, p), { live: () => { const s = engine.get(); return !!s.current }, move: (type) => windows.sendOperator('remote:command', { type, clicker: true }) }).register(ipcMain, operatorOnly)
   // Round 55: Planning Center Services import. The token stays in the main process; the screen only learns whether one is saved.
   registerPlanningCenter(ipcMain, operatorOnly, db, settings, ctx)
   // Pexels stock photos and videos. The key stays in the main process; the screen only learns whether one is saved.

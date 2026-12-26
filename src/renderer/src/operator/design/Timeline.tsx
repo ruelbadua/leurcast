@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { ArrowDownNarrowWide, Eye, EyeOff, Lock, Play, Rows3, Unlock, X } from 'lucide-react'
 import { MAX_ANIM_DELAY_MS, MAX_ANIM_DURATION_MS, maxBuildStep, stepDurationMs, type ElementAnimation } from '@shared/animation'
-import { elementLabel, withGroups } from '@shared/slideEdit'
+import { elementLabel, withGroups, type AnimPart } from '@shared/slideEdit'
 import type { SlideElement } from '@shared/types'
 import { usePresentations } from '../presentationStore'
 import * as C from './designCommands'
 import { useDesignUi } from './designUi'
 import { LayerIcon } from './panels'
+import { leaveTrial } from './tryout'
 import { IconBtn } from './ui'
 
 /** One effect of an object: -1 is its first one, others are places in `then`. */
@@ -32,8 +33,14 @@ export function Timeline() {
     const ms = Math.round(((e.clientX - drag.x) * drag.perMs) / 50) * 50
     setDrag(drag.edge ? { ...drag, nt: Math.min(MAX_ANIM_DURATION_MS, Math.max(50, drag.t + ms)) } : { ...drag, nd: Math.min(MAX_ANIM_DELAY_MS, Math.max(0, drag.d + ms)) })
   }
+  /** The changed effect plays once on the slide, as it is now. */
+  const show = (id: string, index: number): void => {
+    const a = C.now()?.slide.elements.find((x) => x.id === id)?.animation, f = a?.then?.[index]
+    if (f) ui.playEffect(f.kind, { [id]: f as AnimPart }, true)
+    else if (a && index < 0) ui.playEffect(a.exit ? 'exit' : 'enter', { [id]: { type: a.exit ? 'fade' : a.type, step: 0, delayMs: a.delayMs, durationMs: a.durationMs, ease: a.ease } }, true)
+  }
   const end = (): void => {
-    if (drag && (drag.nd !== drag.d || drag.nt !== drag.t)) C.edit((all) => all.map((x) => (x.id === drag.id && x.animation ? { ...x, animation: timed(x.animation, drag.index, drag.nd, drag.nt) } : x)))
+    if (drag && (drag.nd !== drag.d || drag.nt !== drag.t)) { C.edit((all) => all.map((x) => (x.id === drag.id && x.animation ? { ...x, animation: timed(x.animation, drag.index, drag.nd, drag.nt) } : x))); show(drag.id, drag.index) }
     setDrag(null)
   }
   /** All entrances of this click: together, or each after the one before (in the order they start now). */
@@ -67,14 +74,14 @@ export function Timeline() {
               const down = (ev: React.PointerEvent, edge: boolean): void => {
                 if (n.ro || e.locked || ev.button !== 0) return
                 ev.stopPropagation(); (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId)
-                P.selectElements([e.id])
+                leaveTrial(); P.selectElements([e.id])
                 setDrag({ id: e.id, index: b.index, edge, x: ev.clientX, d: b.delayMs, t: b.durationMs, nd: b.delayMs, nt: b.durationMs, perMs: total / Math.max(1, (ev.currentTarget as HTMLElement).closest<HTMLElement>('[data-lane]')!.getBoundingClientRect().width) })
               }
               return (
                 <div key={b.index} data-lane className="pointer-events-none absolute inset-0">
                   <div role="slider" tabIndex={0} data-bar={b.kind} aria-label={`${elementLabel(e)}: ${WHAT[b.kind].toLowerCase()}, starts at ${d} ms, takes ${t} ms`} aria-valuenow={d} aria-valuemin={0} aria-valuemax={MAX_ANIM_DELAY_MS} title={`${WHAT[b.kind]} (${b.name}): starts ${(d / 1000).toFixed(2)} s, takes ${(t / 1000).toFixed(2)} s`}
-                    onPointerDown={(ev) => down(ev, false)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)} onDoubleClick={() => ui.setTab('animate')}
-                    onKeyDown={(ev) => { const s = ev.key === 'ArrowRight' ? 50 : ev.key === 'ArrowLeft' ? -50 : 0; if (!s || n.ro || e.locked) return; ev.preventDefault(); ev.stopPropagation(); C.edit((all) => all.map((x) => (x.id === e.id && x.animation ? { ...x, animation: ev.shiftKey ? timed(x.animation, b.index, b.delayMs, Math.min(MAX_ANIM_DURATION_MS, Math.max(50, b.durationMs + s))) : timed(x.animation, b.index, Math.min(MAX_ANIM_DELAY_MS, Math.max(0, b.delayMs + s)), b.durationMs) } : x)), `bar:${e.id}`) }}
+                    onPointerDown={(ev) => down(ev, false)} onPointerMove={move} onPointerUp={end} onPointerCancel={() => setDrag(null)} onDoubleClick={() => { ui.setPhase(b.kind); ui.setTab('animate') }}
+                    onKeyDown={(ev) => { const s = ev.key === 'ArrowRight' ? 50 : ev.key === 'ArrowLeft' ? -50 : 0; if (!s || n.ro || e.locked) return; ev.preventDefault(); ev.stopPropagation(); C.edit((all) => all.map((x) => (x.id === e.id && x.animation ? { ...x, animation: ev.shiftKey ? timed(x.animation, b.index, b.delayMs, Math.min(MAX_ANIM_DURATION_MS, Math.max(50, b.durationMs + s))) : timed(x.animation, b.index, Math.min(MAX_ANIM_DELAY_MS, Math.max(0, b.delayMs + s)), b.durationMs) } : x)), `bar:${e.id}`); show(e.id, b.index) }}
                     className="pointer-events-auto absolute top-1 h-6 min-w-2 cursor-grab overflow-hidden rounded-md px-1.5 text-[10px] font-semibold leading-6 text-white" style={{ left: `${(d * 100) / total}%`, width: `${Math.max(0.5, (t * 100) / total)}%`, background: COLOR[b.kind], touchAction: 'none' }}>
                     <span className="pointer-events-none whitespace-nowrap">{WHAT[b.kind]}</span>
                     <span aria-hidden onPointerDown={(ev) => down(ev, true)} onPointerMove={move} onPointerUp={end} className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-black/25" />

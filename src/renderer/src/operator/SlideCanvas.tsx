@@ -5,7 +5,7 @@ import { boundsOf, copyElements, cropBy, elementLabel, moveMany, rotateMany, sca
 import { resolveFormat } from '@shared/format'
 import { InlineTextEditor } from './InlineTextEditor'
 import type { PresentationFull, PresSlide, SlideElement } from '@shared/types'
-import { mediaUrl, SlideFrame, Stage } from '../components/OutputView'
+import { mediaUrl, SlideFrame, Stage, ReplayContext } from '../components/OutputView'
 import { useOperator } from './store'
 import { ResizeHandles } from '../components/ResizeHandles'
 import { resizeBox, snapValue, type Handle } from '@shared/resize'
@@ -83,6 +83,10 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
     onMenu: (at: { x: number; y: number }) => void
     bar: ReactNode
     playing: ReactNode
+    /** Round 181: an effect played on some objects right here, with everything else standing still and the canvas ready for work. */
+    effect?: { n: number; ids: string[]; on: (els: SlideElement[]) => SlideElement[] } | null
+    /** Drawn over the objects: the way a motion path goes. */
+    over?: ReactNode
     onDropAt?: (e: React.DragEvent, at: { x: number; y: number }, on: SlideElement | null) => void
   }
 }) {
@@ -117,7 +121,10 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
   const cropEl = designer?.cropId ? els.find((x) => x.id === designer.cropId && x.kind === 'image' && x.assetId) : undefined
   const stopEditing = useCallback(() => setEditing(null), [setEditing])
   // While a box is being typed in, the slide underneath leaves that box's words out (the editor draws them).
-  const shown = editEl && live.elements ? live.elements.map((x) => (x.id === editEl.id ? { ...x, text: '' } : x)) : live.elements
+  const effect = designer?.effect
+  const shown = editEl && live.elements ? live.elements.map((x) => (x.id === editEl.id ? { ...x, text: '' } : x)) : effect && live.elements ? effect.on(live.elements) : live.elements
+  const replay = useRef<{ ids: string[]; n: number } | null>(null)
+  if (effect && replay.current?.n !== effect.n) replay.current = { ids: effect.ids, n: effect.n }
   const pct = (e: { clientX: number; clientY: number }): { x: number; y: number } => { const r = area.current!.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 } }
 
   const begin = (e: ReactPointerEvent, id: string, mode: Mode, ids: string[], click?: string[], cropping = false) => {
@@ -246,16 +253,16 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
     if (e.key === 'Enter') { e.preventDefault(); if (!selectedIds.includes(el.id)) onSelect(withGroups(els, [el.id])); else if (!readOnly && el.kind === 'text' && !el.locked) setEditing(el.id); return }
     if (!readOnly && objectKey(e, selectedIds.includes(el.id) ? selectedIds : [el.id], onEdit)) e.preventDefault()
   }
-  if (designer?.playing) return <div className="relative w-full" data-design-canvas><Stage w={w} h={h}>{designer.playing}</Stage></div>
+  const playing = !!designer?.playing
   return (
     <div className="relative w-full select-none" data-design-canvas>
       <div className="rounded-sm ring-1 ring-line">
         <Stage w={w} h={h}>
-          <SlideFrame text={live.text} background={live.background} format={live.format} media={live.media} elements={shown} w={w} h={h} />
+          {designer?.playing ?? <div className="fx-show" data-design-playing={effect ? 'effect' : undefined}><ReplayContext.Provider value={replay.current}><SlideFrame text={live.text} background={live.background} format={live.format} media={live.media} elements={shown} w={w} h={h} animate={!!effect} /></ReplayContext.Provider></div>}
         </Stage>
       </div>
       {designer?.grid && <div aria-hidden data-canvas-grid className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'linear-gradient(to right, rgba(148,163,184,.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,.4) 1px, transparent 1px)', backgroundSize: `${(w * scale) / 24}px ${(w * scale) / 24}px` }} />}
-      <div ref={area} className="absolute inset-0" style={{ touchAction: readOnly ? undefined : 'none' }}
+      <div ref={area} className="absolute inset-0" style={{ touchAction: readOnly ? undefined : 'none', visibility: playing ? 'hidden' : undefined }}
         onPointerDown={(e) => { if (e.button !== 0) return; designer?.setCrop(null); if (!e.shiftKey) onSelect([]); if (!readOnly) begin(e, '', 'marquee', []) }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
         onContextMenu={(e) => { if (!designer) return; e.preventDefault(); designer.onMenu({ x: e.clientX, y: e.clientY }) }}
         onDragOver={(e) => { if (designer?.onDropAt) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
@@ -314,7 +321,8 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
             {rotateHandle('', bounds.y + bounds.h > 96)}
           </div>
         )}
-        {designer?.bar && picked.length > 0 && !dragging && !editEl && !readOnly && (() => {
+        {!dragging && designer?.over}
+        {designer?.bar && !effect && picked.length > 0 && !dragging && !editEl && !readOnly && (() => {
           const b = boundsOf(picked, aspect)!
           const top = Math.min(100, Math.max(0, b.y)), low = b.y * (area.current?.clientHeight ?? 400) / 100 < 10
           return <div onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} style={{ position: 'absolute', left: `${Math.min(88, Math.max(12, b.x + b.w / 2))}%`, top: `${top}%`, transform: `translate(-50%, ${low ? '-46px' : 'calc(-100% - 14px)'})`, zIndex: 25 }}>{designer.bar}</div>

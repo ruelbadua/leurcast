@@ -918,3 +918,11 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 345. ~~A camera that could not be opened took the working one off the stream; the camera preview could hold the camera the stream wanted.~~ Done.
 346. A camera placed on a slide shows on the stream only while no audience or second screen is open, because Windows gives a camera to one program window at a time. With a screen open, the stream shows the camera's name in that place; the camera layouts of the stream are the way to have both. **Open.**
 347. Cutting out a person needs a working graphics driver and is best with people near the camera; small people far away are not found. **Open.**
+
+## Round 181
+
+Done: online lyrics in Songs, live animation preview with Apply and Cancel, move paths in the Animate panel.
+
+348. Google itself could not be opened where this was built (its network does not allow it); the panel was tested with stand-in pages that refuse framing as Google does. Google may ask for consent or for a "not a robot" check in the panel; those are answered there as in any browser. **To check on the church PC.**
+349. Pages that do not let words be selected give nothing to bring in; they are opened in the computer's own browser instead. LeurCast does not work around it. **By design.**
+350. The panel has one page at a time, without tabs. **Open.**

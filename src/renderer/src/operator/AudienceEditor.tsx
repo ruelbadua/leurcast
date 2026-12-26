@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ResizeHandles } from '../components/ResizeHandles'
 import { resizeBox, type Handle } from '@shared/resize'
 import { Copyright, ImageIcon, Layers, Monitor, RotateCcw, Type } from 'lucide-react'
@@ -134,7 +134,7 @@ export function AudienceEditor() {
       subtitle={<ScreenEditorSubtitle kind="audience" />} headerExtra={<ScreenEditorActions kind="audience" />}
       footer={<><span className="text-xs text-muted">Applies to lyrics and text slides on the audience screen, Screen 2 and the OBS / vMix page. Presentation and Scripture slides keep their own boxes.</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
       {/* left: what is on the screen */}
-      <aside aria-label="On the audience screen" className="flex w-full shrink-0 flex-col gap-3 border-b border-line bg-panel p-4 lg:w-[280px] lg:overflow-auto lg:border-b-0 lg:border-r">
+      <aside aria-label="On the audience screen" className="flex w-full shrink-0 flex-col gap-3 border-b border-line bg-panel p-4 lg:w-[clamp(236px,21%,280px)] lg:overflow-auto lg:border-b-0 lg:border-r">
         <h3 className={ed.section}>On the screen</h3>
         <ul className="flex flex-col gap-1">
           {layers.map((l) => (
@@ -159,7 +159,7 @@ export function AudienceEditor() {
           <GuidesToggle on={guides} onChange={setGuides} />
           <span className="ml-auto text-xs text-muted">Selected: <b className="text-ink">{layers.find((l) => l.key === sel)?.label ?? '—'}</b></span>
         </div>
-        <div ref={area} aria-label="Audience screen preview" className="relative w-full select-none rounded-xl border border-line" style={{ aspectRatio: `${W} / ${H}` }} onPointerDown={() => setSel(sel)}>
+        <div className="fit-room"><div ref={area} aria-label="Audience screen preview" className="fit-box relative select-none rounded-xl border border-line" style={{ aspectRatio: `${W} / ${H}`, '--fit': W / H } as CSSProperties} onPointerDown={() => setSel(sel)}>
           <div className="absolute inset-0 overflow-hidden rounded-xl"><AudienceLayoutContext.Provider value={lay}>
             <Stage w={W} h={H}>
               <div style={{ position: 'relative', width: W, height: H }}>
@@ -190,13 +190,13 @@ export function AudienceEditor() {
               </div>
             )
           })}
-        </div>
+        </div></div>
         <p className="text-xs text-muted">Sample words over a motion loop. Drag a box to move it and any of its eight handles to resize (Shift keeps the proportions, Alt resizes around the middle; a logo always keeps its shape); arrow keys nudge the selected box (Shift for bigger steps).</p>
         <ScreenPanel kind="audience" variant="placement" />
       </main>
 
       {/* right: details */}
-      <aside aria-label="Inspector" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[300px] lg:overflow-auto lg:border-l lg:border-t-0">
+      <aside aria-label="Inspector" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[clamp(246px,23%,300px)] lg:overflow-auto lg:border-l lg:border-t-0">
         {sel === 'text' && (
           <div className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
             <h3 className="text-sm font-semibold text-ink">Lyrics and text</h3>

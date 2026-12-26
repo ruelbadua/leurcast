@@ -1,5 +1,5 @@
 import { Columns2, Eye, Images, Layers, MonitorSmartphone, SquareDashed, Type } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { DEFAULT_KEY_STYLE, isKeyLook, OUTPUT2_LOOKS, type KeyStyle, type Output2Look } from '@shared/output2'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { Backdrop, SlideText, Stage, Watermark } from '../components/OutputView'
@@ -78,7 +78,7 @@ export function Output2Editor() {
     <EditorShell title="Second Screen" icon={<MonitorSmartphone size={17} />} onClose={() => setDialog(null)} responsive
       subtitle={<ScreenEditorSubtitle kind="output2" />} headerExtra={<ScreenEditorActions kind="output2" />}
       footer={<><span className="text-xs text-muted">Video plays on both screens in step; sound comes only from the main audience screen. Rehearsal holds both screens.</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
-      <aside aria-label="What the second screen shows" className="flex w-full shrink-0 flex-col gap-3 border-b border-line bg-panel p-4 lg:w-[320px] lg:overflow-auto lg:border-b-0 lg:border-r">
+      <aside aria-label="What the second screen shows" className="flex w-full shrink-0 flex-col gap-3 border-b border-line bg-panel p-4 lg:w-[clamp(256px,23%,320px)] lg:overflow-auto lg:border-b-0 lg:border-r">
         <h3 className={ed.section}>What it shows</h3>
         <div role="radiogroup" aria-label="Second screen look" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
           {OUTPUT2_LOOKS.map((l) => {
@@ -91,7 +91,7 @@ export function Output2Editor() {
                   <Stage w={W} h={H}><Output2Sample look={l.id} w={W} h={H} wordsScale={o2.wordsScale} ks={ks} /></Stage>
                 </span>
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 text-sm font-medium text-ink"><Icon size={14} aria-hidden className={on ? 'text-preview' : 'text-muted'} />{l.label}</span>
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-ink"><Icon size={14} aria-hidden className={`shrink-0 ${on ? 'text-preview' : 'text-muted'}`} />{l.label}</span>
                   <span className="block text-xs text-muted">{l.hint}</span>
                 </span>
               </button>
@@ -107,15 +107,15 @@ export function Output2Editor() {
           <GuidesToggle on={guides} onChange={setGuides} />
           <span className="ml-auto text-xs text-muted">Look: <b className="text-ink">{look.label}</b></span>
         </div>
-        <div aria-label="Second screen preview" className="relative w-full overflow-hidden rounded-xl border border-line bg-black" style={{ aspectRatio: `${W} / ${H}` }} data-output2-preview>
+        <div className="fit-room"><div aria-label="Second screen preview" className="fit-box relative overflow-hidden rounded-xl border border-line bg-black" style={{ aspectRatio: `${W} / ${H}`, '--fit': W / H } as CSSProperties} data-output2-preview>
           <Stage w={W} h={H}><Output2Sample look={o2.look} w={W} h={H} wordsScale={o2.wordsScale} ks={ks} /></Stage>
           {guides && <CanvasGuides />}
-        </div>
+        </div></div>
         <p className="text-xs text-muted">Sample words. The real screen shows what is live, with the look chosen here.</p>
         <ScreenPanel kind="output2" variant="placement" />
       </main>
 
-      <aside aria-label="Look settings" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[320px] lg:overflow-auto lg:border-l lg:border-t-0">
+      <aside aria-label="Look settings" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[clamp(256px,23%,320px)] lg:overflow-auto lg:border-l lg:border-t-0">
         <div className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
           <h3 className="text-sm font-semibold text-ink">{look.label}</h3>
           <p className="text-xs text-muted">{look.hint}.</p>

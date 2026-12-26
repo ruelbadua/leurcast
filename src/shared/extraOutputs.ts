@@ -31,6 +31,8 @@ export interface ExtraOutput {
   own: StreamBackground
   messages: boolean
   videos: 'contain' | 'cover' | 'off'
+  /** Round 192: opens by itself when LeurCast starts and more than one display is connected. */
+  atStart?: boolean
 }
 export const MAX_EXTRA_OUTPUTS = 4
 export const EXTRA_SHOWS: { id: ExtraShow; label: string; hint: string }[] = [
@@ -62,10 +64,13 @@ export function isExtraOutput(x: unknown): x is ExtraOutput {
     (o.displayId === null || int(o.displayId, 0, Number.MAX_SAFE_INTEGER)) && int(o.width, EXTRA_SIZE.min, EXTRA_SIZE.max) && int(o.height, EXTRA_SIZE.min, EXTRA_SIZE.max) &&
     (o.placement === 'fit' || o.placement === 'pixels') && int(o.offsetX, 0, 16384) && int(o.offsetY, 0, 16384) && EXTRA_SHOWS.some((s) => s.id === o.show) &&
     (o.place === 'slide' || PLACES.includes(o.place as ExtraPlace)) && int(o.textWidth, 30, 100) && int(o.textSize, 50, 250) && ['slide', 'left', 'center', 'right'].includes(o.align as string) &&
-    (o.background === 'live' || o.background === 'own') && isStreamBackground(o.own) && typeof o.messages === 'boolean' && ['contain', 'cover', 'off'].includes(o.videos as string)
+    (o.background === 'live' || o.background === 'own') && isStreamBackground(o.own) && typeof o.messages === 'boolean' && (o.atStart === undefined || typeof o.atStart === 'boolean') && ['contain', 'cover', 'off'].includes(o.videos as string)
 }
 export const isExtraOutputs = (x: unknown): x is ExtraOutput[] =>
   Array.isArray(x) && x.length <= MAX_EXTRA_OUTPUTS && x.every(isExtraOutput) && new Set(x.map((o) => o.id)).size === x.length
+
+/** The outputs that open when LeurCast starts. With one display they would only cover the operator's own screen, so none do. */
+export const opensAtStart = (list: readonly ExtraOutput[], displays: number, licensed: boolean): string[] => (licensed && displays > 1 ? list.filter((o) => o.atStart).map((o) => o.id) : [])
 
 // ---------- Which display ----------
 

@@ -307,3 +307,15 @@ button, [role='tab'] { border-radius: 8px; }
 }
 .anchor-flash { animation: anchor-flash 1.6s ease-out; border-radius: 0.75rem; }
 @media (prefers-reduced-motion: reduce) { .anchor-flash { animation-duration: 0.01s; outline: 2px solid rgb(var(--accent-rgb, 59 130 246)); } }
+
+/*
+ * Round 192: the picture in an editor is as large as the room allows, by width and by height, and everything under it stays in view.
+ * .fit-room takes what is left of the column (never less than three fifths of it: then the column scrolls); .fit-box is the picture,
+ * with its width divided by its height in --fit and any padding around it in --fit-pad.
+ */
+.fit-room { flex: none; width: 100% }
+.fit-box { width: 100% }
+@media (min-width: 64rem) {
+  .fit-room { flex: 1 1 0; min-height: 60%; display: grid; place-items: center; container-type: size }
+  .fit-box { width: min(100cqw, calc((100cqh - var(--fit-pad, 0px)) * var(--fit) + var(--fit-pad, 0px))) }
+}

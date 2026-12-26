@@ -1,5 +1,5 @@
 import { ChordChartDialog } from './ChordChartDialog'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronLeft, ChevronRight, Copy, Image as ImageIcon, Layers, Music, Music2, Plus, Printer, Redo2, Trash2, Undo2, Wand2 } from 'lucide-react'
 import { stripChords } from '@shared/chords'
 import { resolveFormat } from '@shared/format'
@@ -91,7 +91,7 @@ export function SongStudio() {
         <div className="border-b border-line bg-panel px-4 py-2"><SongTags value={song.tags} onChange={(tags) => editSong({ tags })} /></div>
         <div className="flex min-h-0 flex-1">
           {/* Left: Style, Motion, Notes */}
-          <aside aria-label="Slide settings" className="flex w-[320px] shrink-0 flex-col border-r border-line bg-panel">
+          <aside aria-label="Slide settings" className="flex w-[clamp(272px,22%,320px)] shrink-0 flex-col border-r border-line bg-panel">
             <div role="tablist" className="m-3 grid grid-cols-4 gap-1 rounded-xl border border-line bg-base p-1">
               {(['style', 'motion', 'notes', 'song'] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-lg py-1.5 text-sm font-semibold capitalize ${tab === t ? 'bg-ink text-base' : 'text-muted hover:text-ink'}`}>{t}</button>)}
             </div>
@@ -132,14 +132,25 @@ export function SongStudio() {
 
           {/* Middle: the slide */}
           <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-            <div role="tablist" aria-label="Edit" className="flex gap-1 self-start rounded-xl border border-line bg-base p-1">
-              {(['slide', 'lyrics'] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-studio-view={v}
-                className={`rounded-lg px-3 py-1 text-sm font-semibold ${view === v ? 'bg-ink text-base' : 'text-muted hover:text-ink'}`}>{v === 'slide' ? 'Slide by slide' : 'Lyrics text'}</button>)}
+            <div className="flex flex-wrap items-center gap-2">
+              <div role="tablist" aria-label="Edit" className="flex gap-1 rounded-xl border border-line bg-base p-1">
+                {(['slide', 'lyrics'] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} data-studio-view={v}
+                  className={`rounded-lg px-3 py-1 text-sm font-semibold ${view === v ? 'bg-ink text-base' : 'text-muted hover:text-ink'}`}>{v === 'slide' ? 'Slide by slide' : 'Lyrics text'}</button>)}
+              </div>
+              {view === 'slide' && (
+                <span className="ml-auto flex items-center gap-1.5">
+                  <button className={tool} aria-label="Undo" disabled={!canUndo} onClick={undoSong}><Undo2 size={15} /></button>
+                  <button className={tool} aria-label="Redo" disabled={!canRedo} onClick={redoSong}><Redo2 size={15} /></button>
+                  <span className="mx-2 text-sm tabular-nums text-muted">{flat.length ? idx + 1 : 0} of {flat.length}</span>
+                  <button className={tool} aria-label="Previous slide" disabled={idx <= 0} onClick={() => go(idx - 1)}><ChevronLeft size={16} /></button>
+                  <button className={tool} aria-label="Next slide" disabled={idx >= flat.length - 1} onClick={() => go(idx + 1)}><ChevronRight size={16} /></button>
+                </span>
+              )}
             </div>
             {view === 'lyrics' ? <LyricsEditor key={song.id} onApplied={() => setView('slide')} /> : <>
             <div className="flex flex-wrap items-center gap-2">
               {slide && <button aria-label="Colour label" title="Colour label" onClick={() => setColorFor(colorFor ? null : slide.id)} className="h-5 w-5 rounded-sm" style={{ background: colorOf(idx) ? colorVar(colorOf(idx)!) : 'transparent', border: '1px solid rgb(var(--c-line))' }} />}
-              <select aria-label="Slide" value={current ?? ''} onChange={(e) => go(flat.findIndex((f) => f.slide.id === e.target.value))} className={`${ed.field} w-56 font-semibold`}>
+              <select aria-label="Slide" value={current ?? ''} onChange={(e) => go(flat.findIndex((f) => f.slide.id === e.target.value))} className={`${ed.field} w-56 min-w-0 shrink font-semibold max-xl:w-40`}>
                 {flat.map((f, i) => <option key={f.slide.id} value={f.slide.id}>{label(i)}</option>)}
               </select>
               {sec && (
@@ -147,28 +158,21 @@ export function SongStudio() {
                   {SECTION_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
                 </select>
               )}
-              {sec && <input aria-label="Section name" value={sec.label} maxLength={40} onChange={(e) => useOperator.getState().patchSection(sec.id, { label: e.target.value })} className={`${ed.field} w-36`} />}
-              <span className="ml-auto flex items-center gap-1.5">
-                <button className={tool} aria-label="Undo" disabled={!canUndo} onClick={undoSong}><Undo2 size={15} /></button>
-                <button className={tool} aria-label="Redo" disabled={!canRedo} onClick={redoSong}><Redo2 size={15} /></button>
-                <span className="mx-2 text-sm tabular-nums text-muted">{flat.length ? idx + 1 : 0} of {flat.length}</span>
-                <button className={tool} aria-label="Previous slide" disabled={idx <= 0} onClick={() => go(idx - 1)}><ChevronLeft size={16} /></button>
-                <button className={tool} aria-label="Next slide" disabled={idx >= flat.length - 1} onClick={() => go(idx + 1)}><ChevronRight size={16} /></button>
-              </span>
+              {sec && <input aria-label="Section name" value={sec.label} maxLength={40} onChange={(e) => useOperator.getState().patchSection(sec.id, { label: e.target.value })} className={`${ed.field} w-36 max-xl:w-28`} />}
             </div>
             {colorFor && slide && colorFor === slide.id && (
               <div className="rounded-xl border border-line bg-panel p-3"><ColorSwatches value={isSlideColor(slide.color) ? slide.color : null} auto={sectionColor(sec?.kind ?? '', sec?.label)} onChange={(c) => { editSlideText(slide.id, { color: c ?? undefined }); setColorFor(null) }} /></div>
             )}
-            <div className="mx-auto w-full max-w-[1100px] overflow-hidden rounded-xl border border-line" onMouseLeave={() => setPreview(undefined)}>
+            <div className="fit-room"><div data-song-canvas style={{ '--fit': w / h } as CSSProperties} className="fit-box overflow-hidden rounded-xl border border-line" onMouseLeave={() => setPreview(undefined)}>
               <Stage w={w} h={h} className="fx-show">
                 {slide && <Backdrop color={slide.background ?? song.background} media={media} w={w} h={h} motion />}
                 {slide && <SlideText key={preview?.key ?? 0} text={words} format={format} w={w} h={h} motion={preview} still={false} />}
               </Stage>
-            </div>
+            </div></div>
             {slide && (
               <>
                 <label className="flex flex-col gap-1 text-xs text-muted">Words on this slide (chords in square brackets, like [G]Amazing; the audience never sees them)
-                  <textarea aria-label="Slide words" value={slide.body} rows={5} maxLength={5000} onChange={(e) => editSlideText(slide.id, { body: e.target.value })} className={`${ed.field} resize-y font-medium`} />
+                  <textarea aria-label="Slide words" value={slide.body} rows={4} maxLength={5000} onChange={(e) => editSlideText(slide.id, { body: e.target.value })} className={`${ed.field} resize-y font-medium`} />
                 </label>
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2 text-xs text-muted">
                   <button className={ed.btn} aria-expanded={bgOpen} onClick={() => setBgOpen(!bgOpen)}><ImageIcon size={14} /> Background{slide.media && slide.media !== 'none' ? ': own' : slide.media === 'none' ? ': none' : ': song’s'}</button>
@@ -202,9 +206,9 @@ export function SongStudio() {
           </main>
 
           {/* Right: the slides */}
-          <aside aria-label="Slides" className="flex w-[290px] shrink-0 flex-col border-l border-line bg-panel">
-            <div className="flex items-center gap-1.5 p-3">
-              <span className="flex-1 text-[11px] font-bold uppercase tracking-wider text-muted">Slides</span>
+          <aside aria-label="Slides" className="flex w-[clamp(224px,20%,290px)] shrink-0 flex-col border-l border-line bg-panel">
+            <div className="flex flex-wrap items-center gap-1.5 p-3">
+              <span className="mr-auto text-[11px] font-bold uppercase tracking-wider text-muted">Slides</span>
               <button className={`${ed.primary} px-3 py-1.5`} title="A new slide after this one" onClick={() => { const id = addSongSlide(slide?.id ?? null); if (id) setCurrent(id) }}><Plus size={14} /> New</button>
               <select aria-label="Add a section" value="" className={`${ed.field} w-24 text-xs`} onChange={(e) => { if (e.target.value) { const id = addSongSlide(null, e.target.value); if (id) setCurrent(id) } }}>
                 <option value="">+ Section</option>{SECTION_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}

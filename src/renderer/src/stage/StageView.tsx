@@ -115,7 +115,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
     const visualBox = (): ReactNode | null => {
       if (e.media === false || !live) return null
       const f = computeView(live)
-      const kind = stageVisual(f, media)
+      const kind = stageVisual(f, media?.asset?.id ? media : null) // the layout editor's sample video (id 0) is only for the time left
       if (kind === 'text') return null
       const ow = settings.outputWidth ?? 1920, oh = settings.outputHeight ?? 1080
       const bw = (width * e.w) / 100, bh = (height * e.h) / 100

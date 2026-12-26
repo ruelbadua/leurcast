@@ -159,7 +159,7 @@ export function SlideDesigner() {
   const ro = pres.builtin, index = pres.slides.indexOf(slide), tab = RAIL.find((r) => r.id === ui.tab)
   const goLive = (): void => { useOperator.getState().goLiveInLiveList(liveSlideOf(pres, slide)); ui.say(tried ? 'This slide is on the audience screen, without the animation you are still trying.' : 'This slide is on the audience screen.') }
   return (
-    <EditorShell wide subtitle={<SaveState />} title={`Audience display designer — ${pres.title}`} icon={<Layers size={17} />} onClose={close} onEscape={leave}
+    <EditorShell subtitle={<SaveState />} title={`Audience display designer — ${pres.title}`} icon={<Layers size={17} />} onClose={close} onEscape={leave}
       headerExtra={<>
         <IconBtn label="Undo" hint="Undo (Ctrl+Z)" disabled={!P.canUndo && !tried} onClick={tried ? cancelTrial : P.undo}><Undo2 size={17} /></IconBtn>
         <IconBtn label="Redo" hint="Redo (Ctrl+Y)" disabled={!P.canRedo} onClick={P.redo}><Redo2 size={17} /></IconBtn>

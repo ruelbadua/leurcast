@@ -76,8 +76,8 @@ export function ScreenPanel({ kind, variant = 'full' }: { kind: ScreenRole; vari
       </div>}
       {variant !== 'compact' && (
         <div className={`flex flex-wrap items-end gap-2 ${variant === 'full' ? 'border-t border-line pt-3' : ''}`}>
-          <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs text-muted">Show it on
-            <select className={field} value={displayId ?? ''} onChange={(e) => setDisplay(e.target.value === '' ? null : Number(e.target.value))}>
+          <label className="flex min-w-0 flex-[1_1_200px] flex-col gap-1 text-xs text-muted">Show it on
+            <select className={`${field} w-full min-w-0`} value={displayId ?? ''} onChange={(e) => setDisplay(e.target.value === '' ? null : Number(e.target.value))}>
               <option value="">Automatic</option>
               {displays.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
             </select>

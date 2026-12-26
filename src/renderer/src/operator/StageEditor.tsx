@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { ResizeHandles } from '../components/ResizeHandles'
 import { resizeBox, type Handle } from '@shared/resize'
 import { ArrowDown, ArrowUp, Copy, Plus, Send, Trash2, Tv, X } from 'lucide-react'
@@ -108,7 +108,7 @@ export function StageEditor() {
       subtitle={<ScreenEditorSubtitle kind="stage" />} headerExtra={<ScreenEditorActions kind="stage" />}
       footer={<><span className="text-xs text-muted">Layout: <b className="text-ink">{layout.name}</b>{builtin ? ' (built in, read only)' : ''}</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
       {/* left: messages and layouts */}
-      <aside aria-label="Messages and layouts" className="flex w-full shrink-0 flex-col gap-5 border-b border-line bg-panel p-4 lg:w-[340px] lg:overflow-auto lg:border-b-0 lg:border-r">
+      <aside aria-label="Messages and layouts" className="flex w-full shrink-0 flex-col gap-5 border-b border-line bg-panel p-4 lg:w-[clamp(270px,25%,340px)] lg:overflow-auto lg:border-b-0 lg:border-r">
         <section className="flex flex-col gap-2">
           <h3 className={ed.section}>Custom text message</h3>
           <textarea aria-label="Custom text message" value={text} maxLength={200} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Enter text to show on stage (for example “Next song”, “Prayer time”, “Wrap up”)" className={`${ed.field} resize-none`} />
@@ -131,7 +131,7 @@ export function StageEditor() {
             ))}
             {stageMsgs.length === 0 && <p className="text-xs text-muted">No quick messages yet.</p>}
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             {['Next song', 'Prayer time', 'Wrap up', 'Slow down', 'Break'].filter((t) => !stageMsgs.some((m) => m.text === t)).slice(0, 3).map((t) => (
               <button key={t} className={ed.btn} disabled={settings.messages.length >= 50} onClick={() => saveMsgs([...settings.messages, { id: uid('msg'), name: `Stage: ${t}`, text: t, ...DEFAULT_MESSAGE, target: 'stage', autoHideSec: 15, fontScale: 120 }])}><Plus size={12} /> {t}</button>
             ))}
@@ -161,12 +161,14 @@ export function StageEditor() {
       {/* centre: the layout */}
       <main className="flex min-w-0 flex-1 flex-col gap-3 p-4 lg:overflow-auto">
         <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Add to the layout">
-          <span className={ed.section}>Add</span>
-          <span className="ml-auto order-last"><GuidesToggle on={guides} onChange={setGuides} /></span>
-          {KINDS.map((k) => <button key={k} disabled={builtin} onClick={() => add(k)} className={ed.btn} title={STAGE_KIND_LABELS[k]}><Plus size={12} /> {STAGE_KIND_LABELS[k].replace(/ \(.*\)/, '').replace('Presenter notes', 'Notes').replace('Song or presentation title', 'Title').replace('Video or audio time left', 'Video time')}</button>)}
+          <span className="order-last ml-auto"><GuidesToggle on={guides} onChange={setGuides} /></span>
+          {/* Nothing can be added to a built-in layout: the room goes to the picture. */}
+          {builtin
+            ? <p className="min-w-0 flex-1 text-xs text-muted">This is a built-in layout. <button className="text-preview underline" onClick={duplicate}>Make an editable copy</button> to move, resize and restyle what appears.</p>
+            : <><span className={ed.section}>Add</span>
+            {KINDS.map((k) => <button key={k} onClick={() => add(k)} className={`${ed.btn} max-xl:px-2 max-xl:py-1 max-xl:text-[11px]`} title={STAGE_KIND_LABELS[k]}><Plus size={12} /> {STAGE_KIND_LABELS[k].replace(/ \(.*\)/, '').replace('Presenter notes', 'Notes').replace('Song or presentation title', 'Title').replace('Video or audio time left', 'Video time')}</button>)}</>}
         </div>
-        {builtin && <p className="rounded-lg border border-line bg-panel p-2.5 text-xs text-muted">This is a built-in layout. <button className="text-preview underline" onClick={duplicate}>Make an editable copy</button> to move, resize and restyle what appears.</p>}
-        <div ref={area} aria-label="Stage layout canvas" className="relative aspect-video w-full select-none rounded-xl border border-line" onPointerDown={() => setSelId(null)}>
+        <div className="fit-room"><div ref={area} aria-label="Stage layout canvas" className="fit-box relative aspect-video select-none rounded-xl border border-line" style={{ '--fit': 16 / 9 } as CSSProperties} onPointerDown={() => setSelId(null)}>
           <div className="absolute inset-0 overflow-hidden rounded-xl"><StageSurface feed={SAMPLE_FEED} layout={layout} overlay={state} settings={settings} now={now} media={{ asset: { id: 0, kind: 'video', title: 'Video' }, positionMs: 45000, durationMs: 210000, status: 'playing' }} live={liveNow} /></div>
           {guides && <CanvasGuides />}
           {layout.elements.map((x) => {
@@ -191,13 +193,13 @@ export function StageEditor() {
               </div>
             )
           })}
-        </div>
+        </div></div>
         <p className="text-xs text-muted">The preview uses sample lyrics. Drag a box to move it and any of its eight handles to resize it (Shift keeps the proportions, Alt resizes around the middle); with a box picked, the arrow keys nudge it (Shift for bigger steps, Alt to resize). The real stage shows what is live.</p>
         <ScreenPanel kind="stage" variant="placement" />
       </main>
 
       {/* right: inspector */}
-      <aside aria-label="Inspector" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[300px] lg:overflow-auto lg:border-l lg:border-t-0">
+      <aside aria-label="Inspector" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[clamp(246px,23%,300px)] lg:overflow-auto lg:border-l lg:border-t-0">
         {el ? (
           <fieldset disabled={builtin} className="flex flex-col gap-3 rounded-xl border border-line bg-base/60 p-3">
             <h3 className="text-sm font-semibold text-ink">{STAGE_KIND_LABELS[el.kind]}</h3>
@@ -236,7 +238,7 @@ export function StageEditor() {
         ) : <p className="rounded-xl border border-dashed border-line p-3 text-xs text-muted">Click a box on the layout to change its size, color and position.</p>}
         <fieldset disabled={builtin} className="flex flex-col gap-3 border-t border-line pt-4">
           <h3 className={ed.section}>Layout</h3>
-          <label className={ed.label}>Name<input key={layout.id} className={ed.field} defaultValue={layout.name} maxLength={60} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== layout.name) patchLayout({ name: v }) }} /></label>
+          <label className={ed.label}>Name<input key={layout.id} className={`${ed.field} w-full min-w-0`} defaultValue={layout.name} maxLength={60} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== layout.name) patchLayout({ name: v }) }} /></label>
           <ColorInput label="Background" value={layout.background} onChange={(v) => patchLayout({ background: v })} />
           <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" className="mt-0.5" checked={layout.highContrast} onChange={(e) => patchLayout({ highContrast: e.target.checked })} /><span><b className="block text-sm text-ink">High contrast</b>White text on black, with yellow for what is next.</span></label>
           <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" className="mt-0.5" checked={!!layout.autoFill} onChange={(e) => patchLayout({ autoFill: e.target.checked })} /><span><b className="block text-sm text-ink">Auto-fit text</b>Lyrics grow or shrink to fill their box, so a long slide stays readable and a short one stays big.</span></label>

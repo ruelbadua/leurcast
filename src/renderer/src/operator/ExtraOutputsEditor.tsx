@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Maximize2, Minimize2, PanelsTopLeft, Plus, Power, ScanEye, Trash2, TriangleAlert } from 'lucide-react'
 import { EXTRA_SHAPES, EXTRA_SHOWS, MAX_EXTRA_OUTPUTS, newExtraOutput, PLACES, type ExtraOutput } from '@shared/extraOutputs'
 import { computeView } from '@shared/liveReducer'
@@ -50,7 +50,7 @@ export function ExtraOutputsEditor() {
       subtitle="LED side walls and more audience screens. Changes are saved as you make them."
       headerExtra={<button className={ed.btn} onClick={() => void window.api.screens.identify('all')} title="Shows each open screen's name on it"><ScanEye size={14} aria-hidden /> Identify</button>}
       footer={<><span className="text-xs text-muted">These screens follow the audience screen, without sound. Black and rehearsal hold them too. A live camera or a web page stays on the audience screen.</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
-      <aside aria-label="Extra outputs" className="flex w-full shrink-0 flex-col gap-2 border-b border-line bg-panel p-4 lg:w-[260px] lg:overflow-auto lg:border-b-0 lg:border-r">
+      <aside aria-label="Extra outputs" className="flex w-full shrink-0 flex-col gap-2 border-b border-line bg-panel p-4 lg:w-[clamp(220px,20%,260px)] lg:overflow-auto lg:border-b-0 lg:border-r">
         {list.map((x) => {
           const s = extra[x.id]
           return (
@@ -77,14 +77,14 @@ export function ExtraOutputsEditor() {
             <button className={`${ed.btn} ml-auto`} onClick={async () => { if (await confirmAsk(`Remove “${o.name}” from the list?${st?.open ? ' It closes.' : ''}`)) { void saveSetting('extraOutputs', list.filter((x) => x.id !== o.id)); setSel(null) } }}><Trash2 size={14} aria-hidden /> Remove</button>
           </div>
           {st?.warning && <p role="status" className="flex items-start gap-2 rounded-lg border border-warn/60 bg-warn/10 p-2 text-xs text-ink"><TriangleAlert size={14} className="mt-0.5 shrink-0 text-warn" aria-hidden />{st.warning}</p>}
-          <div className="grid min-h-[300px] flex-1 place-items-center rounded-xl border border-line bg-panel p-4">
-            <div data-extra-preview className="overflow-hidden rounded-md ring-1 ring-line" style={{ width: `min(100%, calc(56vh * ${o.width / o.height}))` }}>
+          <div className="fit-room rounded-xl border border-line bg-panel p-4">
+            <div data-extra-preview className="fit-box overflow-hidden rounded-md ring-1 ring-line" style={{ '--fit': o.width / o.height } as CSSProperties}>
               <Stage w={o.width} h={o.height}><ExtraPicture o={o} frame={frame} settings={settings} cut still /></Stage>
             </div>
           </div>
           <p className="text-xs text-muted">{live.current ? 'What is live now, as this output shows it.' : 'Sample words. With a slide live, it is shown here.'}</p>
         </main>
-        <aside aria-label="Output settings" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[340px] lg:overflow-auto lg:border-l lg:border-t-0">
+        <aside aria-label="Output settings" className="flex w-full shrink-0 flex-col gap-4 border-t border-line bg-panel p-4 lg:w-[clamp(270px,25%,340px)] lg:overflow-auto lg:border-l lg:border-t-0">
           <section className="flex flex-col gap-2.5"><h3 className={ed.section}>Shape and display</h3>
             <label className={ed.label}>Shape
               <select aria-label="Shape" className={ed.field} value={shape} onChange={(e) => { const s = EXTRA_SHAPES[Number(e.target.value)]; if (s) set({ width: s.w, height: s.h }) }}>
@@ -103,6 +103,8 @@ export function ExtraOutputsEditor() {
               </select>
             </label>
             <Chips label="Placement" value={o.placement} options={[{ id: 'fit', label: 'Fill the display' }, { id: 'pixels', label: 'Exact pixels' }]} onChange={(placement) => set({ placement })} />
+            <label className="flex items-start gap-2 text-xs text-ink"><input type="checkbox" className="mt-0.5" data-extra-at-start checked={!!o.atStart} onChange={(e) => set({ atStart: e.target.checked })} />
+              <span>Open when LeurCast starts<span className="block text-muted">Only when more than one display is connected.</span></span></label>
             {o.placement === 'pixels' && <>
               <div className="flex items-center gap-2 text-xs text-muted">From left <NumberBox label="From the left" value={o.offsetX} min={0} max={16384} step={1} onChange={(v) => set({ offsetX: Math.round(v) })} /> top <NumberBox label="From the top" value={o.offsetY} min={0} max={16384} step={1} onChange={(v) => set({ offsetY: Math.round(v) })} /></div>
               <p className="text-xs text-muted">For an LED processor that maps pixels one to one. Several outputs can share a display this way, side by side.</p>

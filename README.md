@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 192: every editor at the slide designer's size
+- **One size for every editor window:** songs, countdown, countdown designer, audience layout, stage layout, second screen, extra outputs and the phone remote design open at the size of the slide designer (`EditorShell`, which no longer has a second size).
+- **The picture takes the room there is** (`.fit-room` and `.fit-box` in `index.css`): as large as the window allows in its own shape, and whole. The side columns take a share of the window, so a large interface scale leaves room for it. At the smallest window (1100 x 680) with a 125% interface scale, the song editor's picture still needs a short scroll.
+- **Stage layout editor:** the sample words are back. The sample video used for "Video time" was hiding them since Round 190. A built-in layout no longer shows a row of Add buttons that cannot be pressed.
+- **Extra outputs can open when LeurCast starts** (`atStart`, a tick for each output), only when more than one display is connected.
+- **The turned frame around objects at different angles is remembered** after a restart, on this computer.
+- Tests: `tests/round192.test.ts`; each editor measured in the built app at three window sizes, at 100% and 125%. Not tried on Windows or with real extra displays.
+
 ## Round 191: handles that turn with everything you pick
 - **Turn handle at the bottom** for one object and for several, on the object's own bottom side at every angle. If it cannot be reached there, it goes to the right side, then left, then top (`turnHandle` in `src/shared/slideEdit.ts`). It used to jump to the top near the bottom of the slide.
 - **The frame around several objects turns with them** (`commonTurn`, `frameOf`), and `scaleMany` resizes along the turned sides with the opposite side staying where it is. Objects at a slant to the frame cannot be stretched one way without becoming skewed, so such a selection keeps its proportions.

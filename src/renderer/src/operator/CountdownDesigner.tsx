@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import { create } from 'zustand'
 import {
   AlignCenter, AlignHorizontalJustifyCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, ArrowDown, ArrowUp, Bold, Check, Circle, Copy, Eye, EyeOff,
@@ -254,7 +254,7 @@ export function CountdownDesigner() {
         <button className={ed.primary} disabled={!work || inUse} onClick={use} data-use-design><Hourglass size={14} /> {inUse ? 'In use' : 'Use for the countdown'}</button>
       </>}>
       {/* left: designs and layers */}
-      <aside aria-label="Designs and layers" className="flex w-full shrink-0 flex-col overflow-auto border-b border-line bg-panel lg:w-[270px] lg:border-b-0 lg:border-r">
+      <aside aria-label="Designs and layers" className="flex w-full shrink-0 flex-col overflow-auto border-b border-line bg-panel lg:w-[clamp(230px,21%,270px)] lg:border-b-0 lg:border-r">
         <Section title="My designs" right={<button className={ed.btn} onClick={() => void newOne()} disabled={designs.length >= MAX_CUSTOM_DESIGNS}><Plus size={13} /> New</button>}>
           <ul aria-label="Countdown designs" className="flex flex-col gap-1">
             {designs.map((d) => (
@@ -357,7 +357,7 @@ export function CountdownDesigner() {
               <button className={`${ed.primary} ml-auto`} onClick={() => addEl('text')} aria-label="Add a text box" data-add-text><Type size={13} /> Add text box</button>
               <span className="text-xs text-muted">{W}×{H}</span>
             </div>
-            <div className="rounded-xl border border-line bg-[repeating-conic-gradient(#1b2230_0%_25%,#121822_0%_50%)] bg-[length:22px_22px] p-3">
+            <div className="fit-room"><div style={{ '--fit': W / H, '--fit-pad': '26px' } as CSSProperties} className="fit-box rounded-xl border border-line bg-[repeating-conic-gradient(#1b2230_0%_25%,#121822_0%_50%)] bg-[length:22px_22px] p-3">
               <div ref={area} aria-label="Countdown design canvas" tabIndex={0} className="relative select-none rounded-lg shadow-pop outline-none" onPointerDown={() => setSelId(null)}>
                 <div className="overflow-hidden rounded-lg"><Stage w={W} h={H}><CustomCountdownView key={replay} design={work} ms={ms} ended={ended} clock={null} fraction={fraction} w={W} h={H} still selected={selId} builtinClock={builtinClock} entrances={replay > 0} /></Stage></div>
                 {guides.v && <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[#ff4fd8]" />}
@@ -375,7 +375,7 @@ export function CountdownDesigner() {
                   )
                 })}
               </div>
-            </div>
+            </div></div>
             <p className="text-xs text-muted">Drag a box to move it (it snaps to the middle; hold Alt not to snap) and any of its eight handles to resize it (Shift keeps the proportions, Alt resizes around the middle). With a box picked: arrow keys nudge it (Shift for 5%, Alt to resize), Delete removes it, Ctrl+D copies it. In a timer box, write <code className="text-ink">{'{time}'}</code> where the time goes, e.g. “Starting in {'{time}'}”.</p>
           </>
         )}
@@ -383,7 +383,7 @@ export function CountdownDesigner() {
 
       {/* right: properties */}
       {work && (
-        <aside aria-label="Properties" className="flex w-full shrink-0 flex-col overflow-auto border-t border-line bg-panel lg:w-[320px] lg:border-l lg:border-t-0">
+        <aside aria-label="Properties" className="flex w-full shrink-0 flex-col overflow-auto border-t border-line bg-panel lg:w-[clamp(256px,23%,320px)] lg:border-l lg:border-t-0">
           {el ? <ElementInspector key={el.id} el={el} patch={(p) => patchEl(el.id, p)} remove={() => removeEl(el.id)} dup={() => dupEl(el.id)} up={() => moveLayer(el.id, 1)} down={() => moveLayer(el.id, -1)} /> : (
             <>
               <Section title="Design">

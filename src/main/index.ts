@@ -988,6 +988,7 @@ app.whenReady().then(async () => {
   })
   ipcMain.on('app:quitShown', (e) => { if (e.sender === windows.getOperator()?.webContents) windows.quitShown() })
   ipcMain.on('app:quitAnswer', (e, yes) => { if (e.sender === windows.getOperator()?.webContents) windows.quitAnswer(yes === true) })
+  setTimeout(() => windows.openExtrasAtStart(license.can('extraOutputs')), 2500) // after the operator window, so it keeps the front
   windows.createOperator(splash ? (show) => splash.handOver(show) : undefined)
   log('info', `Started v${app.getVersion()}`)
 })

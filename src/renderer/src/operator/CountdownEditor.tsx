@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { describeCue, type CountdownCue } from '@shared/countdownItem'
 import { Hourglass, Target, Clock, Eye, EyeOff, Sparkles, Palette, Blend, Image as ImageIcon, Video, ListPlus } from 'lucide-react'
 import { COUNTDOWN_FX, countdownBackground, GRADIENT_PRESETS } from '@shared/countdownFx'
@@ -159,13 +159,13 @@ export function CountdownEditor() {
           {motionOpen && <MotionLoopDialog current={cd.bgMotion ?? null} onClose={() => setMotionOpen(false)} dim={cd.bgAssetId === null && !cd.bgMotion ? 20 : cd.bgDim} onPick={(id, dim) => set({ bgMotion: id, bgAssetId: null, bgCamera: null, bgDim: dim })} />}
         </div>
       </section>
-      <section aria-label="Countdown preview" className="flex min-w-0 flex-1 flex-col gap-3 p-5">
+      <section aria-label="Countdown preview" className="flex min-w-0 flex-1 flex-col gap-3 overflow-auto p-5">
         <h3 className={ed.section}>Countdown preview</h3>
-        <div className="overflow-hidden rounded-xl border border-line">
+        <div className="fit-room"><div className="fit-box overflow-hidden rounded-xl border border-line" data-countdown-preview style={{ '--fit': w / h } as CSSProperties}>
           <Stage w={w} h={h}>
             <CountdownView cd={cd} overlay={state} now={now} w={w} h={h} frozenMs={cd.mode === 'duration' && rt.status === 'stopped' ? cd.durationSec * 1000 : undefined} designs={settings.countdownDesigns} />
           </Stage>
-        </div>
+        </div></div>
         <div className="flex gap-2">
           <button className={`${ed.primary} flex-1 py-3 text-sm`} onClick={() => void (live ? cmd({ type: 'hideProp', id: COUNTDOWN_PROP }) : goLive())}>{live ? <><EyeOff size={16} /> Hide from screens</> : <><Eye size={16} /> Go Live</>}</button>
           {cd.mode === 'duration' && (

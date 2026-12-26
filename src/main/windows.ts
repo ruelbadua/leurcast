@@ -7,7 +7,7 @@ import type { SettingsStore } from './settings'
 import { chooseAudienceTarget } from '@shared/audienceTarget'
 import { chooseStageTarget } from '@shared/stagePlacement'
 import { placeOutput2Target } from '@shared/output2'
-import { extraRoute, pixelBounds, placeExtras, wallsLast, type ExtraOutput } from '@shared/extraOutputs'
+import { extraRoute, opensAtStart, pixelBounds, placeExtras, wallsLast, type ExtraOutput } from '@shared/extraOutputs'
 import { log } from './log'
 import { hideCursorInFrames, muteOperatorFrames } from './webControl'
 import { catchClickerKeys } from './clickerKeys'
@@ -645,6 +645,14 @@ export class WindowManager {
     this.syncWakeLock()
     this.placeExtraOutputs()
     return this.extraStatus()
+  }
+  /** Round 192: the outputs marked to open with LeurCast. */
+  openExtrasAtStart(licensed: boolean): void {
+    for (const id of opensAtStart(this.extraList(), screen.getAllDisplays().length, licensed)) {
+      try { this.openExtra(id) } catch (e) { log('warn', `Extra output did not open at start: ${String(e).slice(0, 200)}`) }
+    }
+    // A new window takes the keyboard; the operator gets it back.
+    if (this.extras.size) setTimeout(() => { if (this.operator && !this.operator.isDestroyed()) this.operator.focus() }, 1500)
   }
   closeExtra(id: string): Record<string, AudienceStatus> { this.extras.get(id)?.win.close(); return this.extraStatus() }
   setExtraFullscreen(id: string, on: boolean): Record<string, AudienceStatus> {

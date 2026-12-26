@@ -41,15 +41,19 @@ interface Drag {
 const turnOf = (el: SlideElement): number => el.fx?.rotate ?? 0
 
 /**
- * Round 191: the angles objects had while the frame around them was level, for every selection turned since LeurCast started. A
- * selection of objects at different angles gets its turned frame back when it is picked again.
+ * Round 191: the angles objects had while the frame around them was level. A selection of objects at different angles gets its turned
+ * frame back when it is picked again; since round 192 also after a restart (kept on this computer, for the last 300 selections).
  */
-const levelTurns = new Map<string, Map<string, number>>()
+const TURNS_KEY = 'leurcast.levelTurns'
+const levelTurns = new Map<string, Map<string, number>>((() => {
+  try { return (JSON.parse(localStorage.getItem(TURNS_KEY) ?? '[]') as [string, [string, number][]][]).map(([k, v]): [string, Map<string, number>] => [k, new Map(v)]) } catch { return [] }
+})())
+const keepTurns = (): void => { try { localStorage.setItem(TURNS_KEY, JSON.stringify([...levelTurns].map(([k, v]) => [k, [...v]]))) } catch { /* only remembered until LeurCast closes */ } }
 function groupTurn(slideId: string, els: readonly SlideElement[]): number {
   const key = `${slideId}:${els.map((e) => e.id).sort().join()}`
   const at = commonTurn(els, levelTurns.get(key))
   if (at !== null) return at
-  if (levelTurns.size > 300) levelTurns.clear()
+  if (levelTurns.size >= 300) levelTurns.delete(levelTurns.keys().next().value!)
   levelTurns.set(key, new Map(els.map((e) => [e.id, turnOf(e)])))
   return 0
 }
@@ -267,6 +271,7 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
       const changed = new Map(next.filter((x) => d.start.has(x.id)).map((x) => [x.id, x]))
       onEdit((cur) => cur.map((x) => { const n = changed.get(x.id); return n ? { ...x, x: n.x, y: n.y, w: n.w, h: n.h, ...(n.fx ? { fx: n.fx } : {}), format: n.format, ...(n.crop ? { crop: n.crop } : {}) } : x }), null)
     }
+    if (d?.going && d.mode === 'rotate' && d.start.size > 1) keepTurns()
     show(null); setGuides(null); setMarquee(null); setTag('')
   }
 

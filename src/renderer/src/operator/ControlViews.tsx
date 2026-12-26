@@ -8,6 +8,7 @@ import { ArrowDown, ArrowUp, Camera, Play, Plus, Square, Trash2 } from 'lucide-r
 import { TRANSITIONS } from '@shared/animation'
 import { CAMERA_LAYOUTS, type CameraLayout, type CameraTarget } from '@shared/camera'
 import { cueKey, describeAction, isLook, isMacro, isMacroAction, type AudioOp, type Look, type Macro, type MacroAction, type Toggle } from '@shared/macros'
+import { AUTO_LAYOUT, stageAutoOn } from '@shared/stageAuto'
 import { allLayouts } from '@shared/stage'
 import type { TransitionType } from '@shared/types'
 import { AudioTab } from './AudioViews'
@@ -129,7 +130,7 @@ function ActionAdder({ onAdd }: { onAdd: (a: MacroAction) => void }) {
       {kind === 'look' && sel(b, setB, settings.looks.map((l) => [l.id, l.name]), 'Look', 'Choose a look…')}
       {kind === 'audio' && <>{sel(a || 'resume', setA, [['resume', 'play / resume'], ['pause', 'pause'], ['stop', 'stop'], ['fadeOut', 'fade out'], ['next', 'next track'], ['previous', 'previous track'], ['playPlaylist', 'play a playlist']], 'Audio action')}
         {(a || 'resume') === 'playPlaylist' && sel(b, setB, settings.audioPlaylists.map((p) => [p.id, p.name]), 'Playlist', 'Choose a playlist…')}</>}
-      {kind === 'stage' && sel(b, setB, layouts.map((l) => [l.id, l.name]), 'Stage layout', 'Choose a layout…')}
+      {kind === 'stage' && sel(b, setB, [[AUTO_LAYOUT, 'Automatic'], ...layouts.map((l): [string, string] => [l.id, l.name])], 'Stage layout', 'Choose a layout…')}
       {kind === 'transition' && sel(a || 'dissolve', setA, TRANSITIONS.map((t) => [t.type, t.short]), 'Transition')}
       {kind === 'stream' && sel(a || 'start', setA, [['start', 'start streaming'], ['stop', 'stop streaming']], 'Streaming action')}
       {kind === 'camera' && <>{sel(b || 'stream', setB, [['stream', 'on the stream'], ['screen', 'on the projector'], ['both', 'on both']], 'Where')}{sel(a || 'pip', setA, CAMERA_LAYOUTS.map((l) => [l.layout, l.label]), 'Camera layout')}</>}
@@ -160,7 +161,7 @@ function MacrosTab() {
   const names = useMemo(() => ({
     timers: Object.fromEntries(allTimers(settings).map((t) => [t.id, t.name])), messages: Object.fromEntries(settings.messages.map((x) => [x.id, x.name])),
     props: Object.fromEntries(settings.props.map((p) => [p.id, p.name])), looks: Object.fromEntries(settings.looks.map((l) => [l.id, l.name])),
-    playlists: Object.fromEntries(settings.audioPlaylists.map((p) => [p.id, p.name])), layouts: Object.fromEntries(allLayouts(settings.stageLayouts).map((l) => [l.id, l.name])),
+    playlists: Object.fromEntries(settings.audioPlaylists.map((p) => [p.id, p.name])), layouts: { [AUTO_LAYOUT]: 'Automatic', ...Object.fromEntries(allLayouts(settings.stageLayouts).map((l) => [l.id, l.name])) },
     cameras: Object.fromEntries((settings.camera.sources ?? []).map((c) => [c.id, c.name])),
     positions: Object.fromEntries((settings.camera.ptz?.presets ?? []).map((p) => [String(p.slot), p.name])),
     scenes: Object.fromEntries((settings.dmx?.scenes ?? []).map((c) => [c.id, c.name])),
@@ -247,7 +248,7 @@ function LooksTab() {
   }
   const add = (): void => {
     // A new look starts from what is on screen right now, so "set it up, then save it" works.
-    const next: Look = { id: uid('look'), name: `Look ${looks.length + 1}`, props: [...overlay.props], hideMessages: false, stageLayoutId: settings.stageLayoutId, transition: settings.transitionType, transitionMs: settings.transitionMs }
+    const next: Look = { id: uid('look'), name: `Look ${looks.length + 1}`, props: [...overlay.props], hideMessages: false, stageLayoutId: stageAutoOn(settings) ? AUTO_LAYOUT : settings.stageLayoutId, transition: settings.transitionType, transitionMs: settings.transitionMs }
     if (isLook(next)) { commit([...looks, next]); setSelected(next.id) }
   }
   return (
@@ -284,6 +285,7 @@ function LooksTab() {
           <label className="flex flex-col gap-1">Stage layout
             <select className={field} value={look.stageLayoutId ?? ''} onChange={(e) => patch({ stageLayoutId: e.target.value || null })}>
               <option value="">Leave as it is</option>
+              <option value={AUTO_LAYOUT}>Automatic</option>
               {layouts.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </label>

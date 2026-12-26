@@ -251,7 +251,7 @@ describe('stage layouts', () => {
       expect(l.id.startsWith('builtin:')).toBe(true)
       expect(new Set(l.elements.map((e) => e.id)).size).toBe(l.elements.length)
       for (const e of l.elements) { expect(e.x + e.w).toBeLessThanOrEqual(100.0001); expect(e.y + e.h).toBeLessThanOrEqual(100.0001) }
-      expect(l.elements.some((e) => e.kind === 'current' || e.kind === 'chords')).toBe(true) // a chords box shows the plain words for a slide without chords
+      expect(l.elements.some((e) => e.kind === 'current' || e.kind === 'chords' || e.kind === 'fullSong')).toBe(true) // a chords box shows the plain words for a slide without chords
       expect(l.elements.some((e) => e.kind === 'message')).toBe(true)
     }
   })

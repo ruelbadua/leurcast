@@ -1,5 +1,6 @@
 import { referenceForVerses } from './bibleRef'
-import { DEFAULT_FORMAT } from './format'
+import { COMPARE_AREA, fitVersions, MAX_VERSIONS } from './compareFit'
+import { DEFAULT_FORMAT, resolveFormat } from './format'
 import { layoutElements } from './slideElements'
 import type { BibleOptions, BibleVerse, PlaylistSlide, SlideElement, TextFormat } from './types'
 
@@ -42,35 +43,38 @@ export function splitText(text: string, max: number): string[] {
 
 interface Chunk { verse: BibleVerse; text: string; first: boolean }
 
+/** Round 190: the versions to show with `main`, in order, without repeats. */
+export function comparedVersions(o: Pick<BibleOptions, 'parallel' | 'parallelMore'>, main: string): string[] {
+  return [...new Set([o.parallel, ...(o.parallelMore ?? [])].filter((v): v is string => !!v && v !== main))].slice(0, MAX_VERSIONS - 1)
+}
+/** A verse in one of the versions shown with the first. */
+export const versionText = (v: BibleVerse, name: string, o: Pick<BibleOptions, 'parallel'>): string => ((name === o.parallel ? v.alt : v.alts?.[name]) ?? '').trim()
+
+/**
+ * The boxes of a slide that compares versions: the first version, the reference (when shown), then the other versions, whose ids start
+ * with the id prefix and "-alt". With three or more, each version has its short name above it.
+ */
+export function compareElements(texts: { name: string; text: string }[], main: SlideElement, ref: SlideElement | null, o: BibleOptions, prefix: string, aspect = 16 / 9): SlideElement[] {
+  const side = o.parallelLayout !== 'stacked', A = COMPARE_AREA
+  const labels = texts.length > 2 && !!ref && o.showTranslation ? 4.5 : 0
+  const { scale, boxes } = fitVersions(texts.map((t) => t.text), { x: A.x, y: A.y, w: A.w, h: A.h - (ref ? A.ref : 0) }, side ? 'side' : 'stacked', resolveFormat(o.format, main.format), aspect, labels)
+  const fmt = (extra: Partial<TextFormat> = {}): Partial<TextFormat> => ({ ...(main.format ?? {}), fontScale: scale, ...(side ? { align: 'left' as const, vAlign: 'top' as const } : {}), ...extra })
+  const [first, ...rest] = texts.map((t, i): SlideElement => ({ ...main, ...boxes[i], text: t.text, ...(i ? { id: `${prefix}-alt${i > 1 ? i + 1 : ''}`, format: fmt({ italic: true }) } : { format: fmt() }) }))
+  const names = labels ? texts.map((t, i): SlideElement => ({ ...main, ...boxes[i], y: boxes[i].y - labels, h: labels, id: `${prefix}-name${i + 1}`, text: t.name, format: { ...(main.format ?? {}), fontScale: 38, bold: true, opacity: 70, align: side ? 'left' : o.format.align } })) : []
+  return [first, ...(ref ? [{ ...ref, x: A.x, y: A.y + A.h - A.ref + 1, w: A.w, h: A.ref - 1, format: { ...(ref.format ?? {}), fontScale: 50 } }] : []), ...rest, ...names]
+}
+
 /**
  * Turns verses into slides: up to `versesPerSlide` verses together while they fit `maxChars`; a longer verse is split
  * into several slides. Every slide carries the reference for exactly the verses on it.
  */
-/**
- * The two text boxes of a two-translation slide, in place of the one box `main`: side by side, or one above the other. Each text is
- * sized to fit its own box. The second box's id ends in "-alt".
- */
-export function parallelBoxes(main: SlideElement, body: string, alt: string, o: BibleOptions, altId: string): SlideElement[] {
-  const side = o.parallelLayout !== 'stacked'
-  const gap = side ? 4 : 3
-  const a = side ? { x: main.x, y: main.y, w: (main.w - gap) / 2, h: main.h } : { x: main.x, y: main.y, w: main.w, h: (main.h - gap) / 2 }
-  const b = side ? { ...a, x: main.x + a.w + gap } : { ...a, y: main.y + a.h + gap }
-  const max = Math.round(o.format.fontScale * (main.format?.fontScale ?? 100) / 100)
-  const sized = (t: string, box: typeof a) => fitScale(t.length, (t.match(/\n/g) ?? []).length, o.format.lineHeight, max, box.w, box.h)
-  const scale = Math.min(sized(body, a), sized(alt, b)) // the same size on both sides looks deliberate
-  const fmt = (extra: Partial<TextFormat> = {}) => ({ ...(main.format ?? {}), fontScale: scale, ...(side ? { align: 'left' as const } : {}), ...extra })
-  return [
-    { ...main, ...a, text: body, format: fmt() },
-    { ...main, ...b, id: altId, text: alt, format: fmt({ italic: true }) }
-  ]
-}
-
 export function buildScriptureSlides(
-  verses: BibleVerse[], translationAbbr: string, o: BibleOptions, idPrefix = 'bible'
+  verses: BibleVerse[], translationAbbr: string, o: BibleOptions, idPrefix = 'bible', aspect = 16 / 9
 ): PlaylistSlide[] {
   const chunks: Chunk[] = []
-  // A second translation goes beside (or under) the first. Verses are then never split, so both sides always show the same verses.
-  const two = !!o.parallel && verses.some((v) => v.alt?.trim())
+  // Other versions go beside (or under) the first. Verses are then never split, so all of them always show the same verses.
+  const others = comparedVersions(o, translationAbbr).filter((n) => verses.some((v) => versionText(v, n, o)))
+  const two = others.length > 0
   for (const v of verses) {
     const numberLen = o.showVerseNumbers ? String(v.verse).length + 1 : 0
     const parts = two ? [v.text] : splitText(v.text, Math.max(40, o.maxChars - numberLen))
@@ -78,24 +82,24 @@ export function buildScriptureSlides(
   }
   const slides: PlaylistSlide[] = []
   let group: Chunk[] = []
-  const size = (g: Chunk[]) => g.reduce((n, c) => n + Math.max(c.text.length, two ? c.verse.alt?.length ?? 0 : 0) + (o.showVerseNumbers && c.first ? String(c.verse.verse).length + 1 : 0) + 1, 0)
+  const size = (g: Chunk[]) => g.reduce((n, c) => n + Math.max(c.text.length, ...others.map((n) => versionText(c.verse, n, o).length)) + (o.showVerseNumbers && c.first ? String(c.verse.verse).length + 1 : 0) + 1, 0)
   const flush = () => {
     if (!group.length) return
     const shown = [...new Map(group.map((c) => [c.verse.verse + ':' + c.verse.chapter, c.verse])).values()]
     const body = group.map((c) => (o.showVerseNumbers && c.first ? `${c.verse.verse} ${c.text}` : c.text)).join('\n')
     let ref = referenceForVerses(shown, o.referenceStyle)
-    if (o.showTranslation && translationAbbr) ref += two ? ` (${translationAbbr} · ${o.parallel})` : ` (${translationAbbr})`
+    if (o.showTranslation && translationAbbr) ref += two ? ` (${[translationAbbr, ...others].join(' · ')})` : ` (${translationAbbr})`
     const els = layoutElements('scripture', (() => { let n = 0; return () => `${idPrefix}-e${slides.length}-${++n}` })())
     els[0].text = body
     if (o.showReference) els[1].text = ref
     else els.pop()
     let words = body
     if (two) {
-      const alt = group.filter((c) => c.first).map((c) => (o.showVerseNumbers ? `${c.verse.verse} ${c.verse.alt?.trim() ?? ''}` : c.verse.alt?.trim() ?? '')).join('\n')
-      const [first, second] = parallelBoxes(els[0], body, alt, o, `${idPrefix}-e${slides.length}-alt`)
-      // The order the rest of the app expects: the words first, the reference second; the second translation comes last.
-      els.splice(0, els.length, first, ...(o.showReference ? [els[1]] : []), second)
-      words = `${body}\n\n${alt}`
+      const alts = others.map((n) => ({ name: n, text: group.filter((c) => c.first).map((c) => (o.showVerseNumbers ? `${c.verse.verse} ${versionText(c.verse, n, o)}` : versionText(c.verse, n, o))).join('\n') }))
+      // The order the rest of the app expects: the words first, the reference second; the other versions come last.
+      const all = compareElements([{ name: translationAbbr, text: body }, ...alts], els[0], o.showReference ? els[1] : null, o, `${idPrefix}-e${slides.length}`, aspect)
+      els.splice(0, els.length, ...all)
+      words = [body, ...alts.map((a) => a.text)].join('\n\n')
     }
     slides.push({
       id: `${idPrefix}:${slides.length}`, text: o.showReference ? `${words}\n${ref}` : words, background: o.background,
@@ -117,4 +121,16 @@ export function buildScriptureSlides(
 export function attachParallel(verses: BibleVerse[], second: BibleVerse[]): BibleVerse[] {
   const byRef = new Map(second.map((v) => [`${v.book}:${v.chapter}:${v.verse}`, v.text]))
   return verses.map((v) => { const alt = byRef.get(`${v.book}:${v.chapter}:${v.verse}`); return alt ? { ...v, alt } : v })
+}
+
+/** The verses with the words of every compared version that could be read: `get` gives a version's verses for the same passage. */
+export function attachVersions(verses: BibleVerse[], o: BibleOptions, main: string, get: (name: string) => BibleVerse[]): BibleVerse[] {
+  let out = verses
+  for (const name of comparedVersions(o, main)) {
+    const theirs = get(name)
+    if (name === o.parallel) { out = attachParallel(out, theirs); continue }
+    const byRef = new Map(theirs.map((v) => [`${v.book}:${v.chapter}:${v.verse}`, v.text]))
+    out = out.map((v) => { const t = byRef.get(`${v.book}:${v.chapter}:${v.verse}`); return t ? { ...v, alts: { ...v.alts, [name]: t } } : v })
+  }
+  return out
 }

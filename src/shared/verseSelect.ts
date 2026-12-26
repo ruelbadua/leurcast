@@ -3,7 +3,7 @@
  * Pure functions, so the rules are unit tested.
  */
 import { BOOKS, findBook } from './bibleBooks'
-import { buildScriptureSlides, fitScale } from './scripture'
+import { buildScriptureSlides, compareElements, comparedVersions, versionText, fitScale } from './scripture'
 import { parseReference } from './bibleRef'
 import type { BibleOptions, BibleVerse, PlaylistSlide } from './types'
 
@@ -81,12 +81,12 @@ export function testamentCounts(available: number[]): Record<Testament, number> 
  * A whole chapter as slides, one verse at a time (a long verse is still split, never cut), so Next and Previous walk the chapter
  * verse by verse after a click. `first[v]` is the id of verse v's first slide; `verses[id]` is the verse a slide shows.
  */
-export function chapterSlides(verses: BibleVerse[], abbr: string, o: BibleOptions, reference: string): { slides: PlaylistSlide[]; first: Record<number, string>; verseOf: Record<string, number[]> } {
+export function chapterSlides(verses: BibleVerse[], abbr: string, o: BibleOptions, reference: string, aspect = 16 / 9): { slides: PlaylistSlide[]; first: Record<number, string>; verseOf: Record<string, number[]> } {
   const slides: PlaylistSlide[] = []
   const first: Record<number, string> = {}
   const verseOf: Record<string, number[]> = {}
   for (const v of verses) {
-    const own = buildScriptureSlides([v], abbr, { ...o, versesPerSlide: 1 }, `bible:${v.book}:${v.chapter}:${v.verse}`).map((s) => ({ ...s, group: reference }))
+    const own = buildScriptureSlides([v], abbr, { ...o, versesPerSlide: 1 }, `bible:${v.book}:${v.chapter}:${v.verse}`, aspect).map((s) => ({ ...s, group: reference }))
     own.forEach((s, i) => { if (i === 0) first[v.verse] = s.id; verseOf[s.id] = [v.verse] })
     slides.push(...own)
   }
@@ -100,28 +100,29 @@ export { fitScale }
  * made smaller as needed so it all fits. The reference covers exactly the picked verses ("John 3:1–3", "John 3:16, 18").
  */
 export function combinedSlide(verses: BibleVerse[], abbr: string, o: BibleOptions, reference: string, aspect = 16 / 9): PlaylistSlide {
-  const [slide] = buildScriptureSlides(verses, abbr, { ...o, versesPerSlide: 999, maxChars: 1_000_000 }, 'bible:all')
-  const body = verses.map((v) => (o.showVerseNumbers ? `${v.verse} ${v.text.trim()}` : v.text.trim())).join(' ')
+  const [slide] = buildScriptureSlides(verses, abbr, { ...o, versesPerSlide: 999, maxChars: 1_000_000 }, 'bible:all', aspect)
+  const flow = (text: (v: BibleVerse) => string): string => verses.map((v) => (o.showVerseNumbers ? `${v.verse} ${text(v)}` : text(v))).join(' ')
+  const body = flow((v) => v.text.trim())
   const els = slide.elements ?? []
-  const second = els.find((e) => e.id.endsWith('-alt')) // a second translation, beside or under the first
-  const alt = second ? verses.map((v) => (o.showVerseNumbers ? `${v.verse} ${v.alt?.trim() ?? ''}` : v.alt?.trim() ?? '')).join(' ') : ''
+  const others = comparedVersions(o, abbr).filter((n) => verses.some((v) => versionText(v, n, o))) // shown beside or under the first
+  const alts = others.map((name) => ({ name, text: flow((v) => versionText(v, name, o)) }))
   const max = Math.round(o.format.fontScale * (els[0]?.format?.fontScale ?? 100) / 100)
-  const fit = (t: string, e: { w: number; h: number }) => fitScale(t.length, 0, o.format.lineHeight, max, e.w, e.h, aspect)
-  const scale = els[0] ? Math.min(fit(body, els[0]), second ? fit(alt, second) : Infinity) : 100
-  const elements = els.map((e, i) => (i === 0 ? { ...e, text: body, format: { ...(e.format ?? {}), fontScale: scale } } : e === second ? { ...e, text: alt, format: { ...(e.format ?? {}), fontScale: scale } } : e))
+  const elements = others.length
+    ? compareElements([{ name: abbr, text: body }, ...alts], els[0], o.showReference ? els[1] : null, o, 'bible:all-e0', aspect)
+    : els.map((e, i) => (i === 0 ? { ...e, text: body, format: { ...(e.format ?? {}), fontScale: fitScale(body.length, 0, o.format.lineHeight, max, e.w, e.h, aspect) } } : e))
   const ref = o.showReference ? elements[1]?.text ?? '' : ''
-  const words = second ? `${body}\n\n${alt}` : body
+  const words = [body, ...alts.map((a) => a.text)].join('\n\n')
   const out: PlaylistSlide = { ...slide, id: `bible:all:${verses.map((v) => `${v.chapter}.${v.verse}`).join('-')}`.slice(0, 64), text: ref ? `${words}\n${ref}` : words, elements }
   return Object.assign(out, { group: reference }) // the stage display shows it as the title
 }
 
 /** Picked verses as slides with the operator's own settings (verses per slide, length). `verseOf` maps each slide to its verses. */
-export function selectionSlides(verses: BibleVerse[], abbr: string, o: BibleOptions, reference: string): { slides: PlaylistSlide[]; verseOf: Record<string, number[]> } {
+export function selectionSlides(verses: BibleVerse[], abbr: string, o: BibleOptions, reference: string, aspect = 16 / 9): { slides: PlaylistSlide[]; verseOf: Record<string, number[]> } {
   if (o.combinePicked !== false && verses.length > 1) {
-    const one = combinedSlide(verses, abbr, o, reference)
+    const one = combinedSlide(verses, abbr, o, reference, aspect)
     return { slides: [one], verseOf: { [one.id]: verses.map((v) => v.verse) } }
   }
-  const slides = buildScriptureSlides(verses, abbr, o, `bible:sel`).map((s) => ({ ...s, group: reference }))
+  const slides = buildScriptureSlides(verses, abbr, o, `bible:sel`, aspect).map((s) => ({ ...s, group: reference }))
   const verseOf: Record<string, number[]> = {}
   for (const sl of slides) verseOf[sl.id] = versesInLabel(sl.label)
   return { slides, verseOf }

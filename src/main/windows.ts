@@ -7,6 +7,7 @@ import type { SettingsStore } from './settings'
 import { chooseAudienceTarget } from '@shared/audienceTarget'
 import { chooseStageTarget } from '@shared/stagePlacement'
 import { placeOutput2Target } from '@shared/output2'
+import { extraRoute, pixelBounds, placeExtras, wallsLast, type ExtraOutput } from '@shared/extraOutputs'
 import { log } from './log'
 import { hideCursorInFrames, muteOperatorFrames } from './webControl'
 import { catchClickerKeys } from './clickerKeys'
@@ -25,6 +26,10 @@ function toWindow(win: BrowserWindow, bounds: Electron.Rectangle): void {
   setTimeout(set, 700)
   win.setFullScreen(false)
 }
+
+/** Round 190: an open extra output. `bare`: its window has no frame (it is placed by exact pixels, perhaps beside another one). */
+interface ExtraWindow { win: BrowserWindow; bare: boolean; windowed: boolean; placing: boolean; status: AudienceStatus; displayId: number | null }
+const CLOSED: AudienceStatus = { open: false, mode: 'closed', displayLabel: null, warning: null }
 
 export class WindowManager {
   private operator: BrowserWindow | null = null
@@ -55,24 +60,29 @@ export class WindowManager {
   /** Round 69: the operator asked for full screen (so the main display may be used when nothing else is free). */
   private output2Asked = false
   private output2Placing = false
+  private output2DisplayId: number | null = null
+  private extras = new Map<string, ExtraWindow>()
   /** Round 70: full screen on the main display now (only an explicit request puts it there). */
   private output2OnMain = false
 
   constructor(engine: LiveEngine, private settings: SettingsStore) {
     // Audience and stage follow the published state; the operator follows its own (they differ only in rehearsal).
-    engine.subscribe((s) => { this.send(this.audience, 'live:state', s); this.send(this.stage, 'live:state', s); this.send(this.output2, 'live:state', s) })
+    engine.subscribe((s) => { this.send(this.audience, 'live:state', s); this.send(this.stage, 'live:state', s); this.send(this.output2, 'live:state', s); this.sendExtras('live:state', s) })
     engine.subscribeWorking((s) => this.send(this.operator, 'live:state', s))
     settings.onChange((key, all) => {
       this.broadcast('settings:changed', all)
       if (key === 'audienceDisplayId' && this.audience) this.place()
       if ((key === 'stageDisplayId' || key === 'audienceDisplayId') && this.stage) this.placeStage()
       if ((key === 'output2' || key === 'stageDisplayId' || key === 'audienceDisplayId') && this.output2) this.placeOutput2()
+      if (key === 'extraOutputs') this.syncExtras()
+      else if (key === 'stageDisplayId' || key === 'audienceDisplayId' || key === 'output2') this.placeExtraOutputs()
     })
     const onDisplays = (type: 'added' | 'removed' | 'changed') => () => {
       this.send(this.operator, 'display:event', { type })
       if (this.audience) this.place()
       if (this.stage) this.placeStage()
       if (this.output2) this.placeOutput2()
+      this.placeExtraOutputs()
     }
     screen.on('display-added', onDisplays('added'))
     screen.on('display-removed', onDisplays('removed'))
@@ -198,6 +208,7 @@ export class WindowManager {
       this.audience?.destroy()
       this.stage?.destroy()
       this.output2?.destroy()
+      for (const x of [...this.extras.values()]) x.win.destroy()
       app.quit()
     })
     this.load(win, 'operator')
@@ -216,7 +227,7 @@ export class WindowManager {
   }
 
   private resolveTarget(): Target {
-    const all = screen.getAllDisplays()
+    const all = wallsLast(screen.getAllDisplays(), this.extraList())
     const primary = screen.getPrimaryDisplay()
     const r = chooseAudienceTarget(all, primary.id, this.settings.get('audienceDisplayId'), this.forceWindowed)
     return { display: all.find((d) => d.id === r.displayId) ?? primary, fullscreen: r.fullscreen, warning: r.warning }
@@ -242,6 +253,7 @@ export class WindowManager {
     this.audienceDisplayId = t.fullscreen ? t.display.id : null
     this.pushStatus()
     if (this.stage) this.placeStage() // the stage must never land on the audience's display
+    this.placeExtraOutputs()
   }
 
   private labelFor(d: Display): string {
@@ -249,8 +261,8 @@ export class WindowManager {
   }
 
   private wakeLockId: number | null = null
-  /** On while either audience screen is open. */
-  private syncWakeLock(): void { this.setWakeLock(!!this.audience || !!this.output2) }
+  /** On while an audience screen is open. */
+  private syncWakeLock(): void { this.setWakeLock(!!this.audience || !!this.output2 || this.extras.size > 0) }
 
   /** Keeps the projector's computer from sleeping while the audience output is open. */
   private setWakeLock(on: boolean): void {
@@ -327,6 +339,9 @@ export class WindowManager {
     for (const [r, w] of wins) {
       if ((role === 'all' || role === r) && w && !w.isDestroyed()) { w.webContents.send('screens:identify', r); shown.push(r) }
     }
+    for (const [id, x] of this.extras) {
+      if (role === 'all' && !x.win.isDestroyed()) { x.win.webContents.send('screens:identify', extraRoute(id)); shown.push(extraRoute(id)) }
+    }
     return shown
   }
 
@@ -335,6 +350,7 @@ export class WindowManager {
     this.send(this.audience, channel, payload)
     this.send(this.stage, channel, payload)
     this.send(this.output2, channel, payload)
+    this.sendExtras(channel, payload)
   }
 
   broadcast(channel: string, payload: unknown): void {
@@ -342,6 +358,7 @@ export class WindowManager {
     this.send(this.audience, channel, payload)
     this.send(this.stage, channel, payload)
     this.send(this.output2, channel, payload)
+    this.sendExtras(channel, payload)
   }
 
   sendToStage(channel: string, payload: unknown): void { this.send(this.stage, channel, payload) }
@@ -358,7 +375,7 @@ export class WindowManager {
   private placeStage(): void {
     const win = this.stage
     if (!win || win.isDestroyed()) return
-    const all = screen.getAllDisplays()
+    const all = wallsLast(screen.getAllDisplays(), this.extraList())
     const primary = screen.getPrimaryDisplay()
     const r = chooseStageTarget(all, primary.id, this.audienceDisplayId, this.settings.get('stageDisplayId'), this.stageForceWindowed)
     const display = all.find((d) => d.id === r.displayId) ?? primary
@@ -378,6 +395,7 @@ export class WindowManager {
     this.stageDisplayId = r.fullscreen ? display.id : null
     this.pushStageStatus()
     if (this.output2) this.placeOutput2() // the second screen must never land on the stage's display
+    this.placeExtraOutputs()
   }
 
   openStage(): AudienceStatus {
@@ -436,7 +454,7 @@ export class WindowManager {
   private placeOutput2(explicit = false): void {
     const win = this.output2
     if (!win || win.isDestroyed()) return
-    const all = screen.getAllDisplays()
+    const all = wallsLast(screen.getAllDisplays(), this.extraList())
     const primary = screen.getPrimaryDisplay()
     const r = placeOutput2Target(all, primary.id, this.audienceDisplayId, this.stageDisplayId, this.settings.get('output2').displayId, this.output2ForceWindowed,
       { asked: this.output2Asked, explicit, onMainNow: this.output2OnMain })
@@ -458,7 +476,9 @@ export class WindowManager {
     this.output2OnMain = r.fullscreen && display.id === primary.id
     this.output2Label = r.fullscreen ? this.labelFor(display) : display.id === primary.id ? 'Window on main display' : `Window on ${this.labelFor(display)}`
     this.output2Warning = r.warning
+    this.output2DisplayId = r.fullscreen ? display.id : null
     this.send(this.operator, 'output2:status', this.output2Status())
+    this.placeExtraOutputs() // the extra outputs give way to the second screen
   }
 
   openOutput2(): AudienceStatus {
@@ -494,6 +514,7 @@ export class WindowManager {
     win.on('enter-full-screen', follow)
     win.on('closed', () => {
       this.output2 = null
+      this.output2DisplayId = null
       this.output2Asked = false
       this.output2OnMain = false
       this.output2Mode = 'closed'
@@ -517,5 +538,118 @@ export class WindowManager {
 
   output2Status(): AudienceStatus {
     return { open: !!this.output2, mode: this.output2Mode, displayLabel: this.output2Label, warning: this.output2Warning }
+  }
+
+  // ---------- Extra outputs (round 190): LED side walls and more audience screens ----------
+  private sendExtras(channel: string, payload: unknown): void { for (const x of this.extras.values()) this.send(x.win, channel, payload) }
+  private extraList(): ExtraOutput[] { return this.settings.get('extraOutputs') ?? [] }
+  /** The extra output a page belongs to, or null. */
+  extraOf(wc: WebContents): string | null {
+    for (const [id, x] of this.extras) if (!x.win.isDestroyed() && x.win.webContents === wc) return id
+    return null
+  }
+  extraStatus(): Record<string, AudienceStatus> { return Object.fromEntries(this.extraList().map((o) => [o.id, this.extras.get(o.id)?.status ?? CLOSED])) }
+  private pushExtras(): void { this.send(this.operator, 'extra:status', this.extraStatus()) }
+
+  /** The list changed: a removed output closes, the others take their new place. */
+  private syncExtras(): void {
+    const ids = new Set(this.extraList().map((o) => o.id))
+    for (const [id, x] of [...this.extras]) if (!ids.has(id)) x.win.close()
+    this.placeExtraOutputs()
+    this.pushExtras()
+  }
+
+  private extraWindow(id: string, bare: boolean): BrowserWindow {
+    const win = new BrowserWindow({
+      icon: appIcon(),
+      width: 480, height: 480, minWidth: 1, minHeight: 1, show: false, backgroundColor: '#000000', title: 'Extra Output', autoHideMenuBar: true,
+      // Without its frame a window can be as small as an LED wall, and holds exactly its pixels.
+      ...(bare ? { frame: false, thickFrame: false, hasShadow: false, resizable: false, roundedCorners: false } : {}),
+      webPreferences: { ...this.webPrefs(), autoplayPolicy: 'no-user-gesture-required' as const, backgroundThrottling: false }
+    })
+    win.setMenuBarVisibility(false)
+    this.harden(win)
+    hideCursorInFrames(win)
+    win.once('ready-to-show', () => win.show())
+    win.webContents.on('render-process-gone', (_e, d) => {
+      log('error', `Extra output renderer gone: ${d.reason}`)
+      win.reload()
+    })
+    const mine = (): ExtraWindow | null => { const x = this.extras.get(id); return x && x.win === win ? x : null }
+    // Full screen left or entered by the system: the buttons follow what the window really is.
+    const follow = (): void => {
+      const x = mine()
+      if (!x || x.placing || x.bare || win.isDestroyed()) return
+      const fs = win.isFullScreen()
+      if (fs === (x.status.mode === 'fullscreen')) return
+      x.windowed = !fs
+      this.placeExtraOutputs()
+    }
+    win.on('leave-full-screen', follow)
+    win.on('enter-full-screen', follow)
+    win.on('closed', () => {
+      if (!mine()) return // replaced by a window with, or without, a frame
+      this.extras.delete(id)
+      this.syncWakeLock()
+      this.placeExtraOutputs()
+      this.pushExtras()
+    })
+    this.load(win, extraRoute(id))
+    return win
+  }
+
+  private placeExtraOutputs(): void {
+    if (!this.extras.size) return
+    const all = screen.getAllDisplays(), primary = screen.getPrimaryDisplay()
+    const open = this.extraList().filter((o) => this.extras.has(o.id))
+    const to = placeExtras(all, primary.id, [
+      { id: this.audience ? this.audienceDisplayId : this.settings.get('audienceDisplayId'), name: 'the audience screen' }, { id: this.stage ? this.stageDisplayId : this.settings.get('stageDisplayId'), name: 'the stage display' },
+      { id: this.output2 ? this.output2DisplayId : this.settings.get('output2').displayId, name: 'the second screen' }],
+      open.map((o) => ({ id: o.id, displayId: o.displayId, placement: o.placement, windowed: this.extras.get(o.id)!.windowed, now: this.extras.get(o.id)!.displayId })))
+    open.forEach((o, i) => {
+      const x = this.extras.get(o.id)!, t = to[o.id]
+      if (x.win.isDestroyed()) return
+      const display = all.find((d) => d.id === t.displayId) ?? primary
+      const bare = t.fullscreen && o.placement === 'pixels'
+      if (bare !== x.bare) { const old = x.win; x.win = this.extraWindow(o.id, bare); x.bare = bare; old.destroy() }
+      const win = x.win
+      x.placing = true
+      if (bare) { win.setBounds(pixelBounds(display, o)); win.setAlwaysOnTop(true, 'screen-saver') }
+      else if (t.fullscreen) {
+        // Already there: left alone, so another screen that opens or moves never makes this one flash.
+        const b = win.getBounds()
+        if (!win.isFullScreen() || b.x !== display.bounds.x || b.y !== display.bounds.y || b.width !== display.bounds.width || b.height !== display.bounds.height) { win.setFullScreen(false); win.setBounds(display.bounds); win.setFullScreen(true) }
+        win.setAlwaysOnTop(true, 'screen-saver')
+      } else {
+        win.setAlwaysOnTop(false)
+        if (x.status.mode !== 'windowed') {
+          const wa = display.workArea, k = Math.min(420 / o.width, 420 / o.height)
+          toWindow(win, { x: wa.x + 90 + i * 40, y: wa.y + 90 + i * 40, width: Math.max(160, Math.round(o.width * k)), height: Math.max(120, Math.round(o.height * k)) + 30 })
+        }
+      }
+      setTimeout(() => { x.placing = false }, 900)
+      x.displayId = t.fullscreen ? display.id : null
+      x.status = { open: true, mode: t.fullscreen ? 'fullscreen' : 'windowed', displayLabel: t.fullscreen ? this.labelFor(display) : 'Window on main display', warning: t.warning }
+    })
+    this.pushExtras()
+  }
+
+  openExtra(id: string): Record<string, AudienceStatus> {
+    const o = this.extraList().find((x) => x.id === id)
+    if (!o) throw new Error('That output is no longer in the list.')
+    const there = this.extras.get(id)
+    if (there && !there.win.isDestroyed()) { there.win.focus(); return this.extraStatus() }
+    const x = { win: null as unknown as BrowserWindow, bare: false, windowed: false, placing: true, status: CLOSED, displayId: null }
+    this.extras.set(id, x)
+    x.win = this.extraWindow(id, false)
+    this.syncWakeLock()
+    this.placeExtraOutputs()
+    return this.extraStatus()
+  }
+  closeExtra(id: string): Record<string, AudienceStatus> { this.extras.get(id)?.win.close(); return this.extraStatus() }
+  setExtraFullscreen(id: string, on: boolean): Record<string, AudienceStatus> {
+    const x = this.extras.get(id)
+    if (x) { x.windowed = !on; this.placeExtraOutputs() }
+    return this.extraStatus()
   }
 }

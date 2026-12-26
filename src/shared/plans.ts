@@ -23,7 +23,7 @@ export const FREE_ITEMS: PlanItem[] = [
 
 export const PLAN_BLURBS: Record<'free' | PaidPlan, { name: string; tagline: string }> = {
   free: { name: 'LeurCast Free', tagline: 'Everything a church needs to run a whole service, on any number of computers. Free for good.' },
-  pro: { name: 'LeurCast Pro', tagline: 'More for every service: a second screen, websites and YouTube, built-in motion loops, more countdowns and the Countdown designer, background music, more Bibles and Planning Center.' },
+  pro: { name: 'LeurCast Pro', tagline: 'More for every service: a second screen, LED side walls and extra outputs, websites and YouTube, built-in motion loops, more countdowns and the Countdown designer, background music, more Bibles and Planning Center.' },
   studio: { name: 'LeurCast Studio', tagline: 'Everything in Pro, plus automation, the premium designs, built-in streaming, broadcast cameras and Stream Deck control.' }
 }
 

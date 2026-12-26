@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 190: extra outputs, a stage that follows, larger compared Bibles, Find lyrics without ads
+- **Extra outputs (Pro, `extraOutputs`).** Up to four windows beyond the audience, stage and second screen (`src/shared/extraOutputs.ts`, `windows.ts`, `audience/ExtraOutput.tsx`, `operator/ExtraOutputsEditor.tsx`). Own shape, text place, width and size, background, messages and videos. "Exact pixels" is a frameless window at its own pixels, so several walls can share an LED processor's display. They never take the operator's display or one in use; an automatic audience, stage or second screen leaves a wall's chosen display alone while another is free.
+- **Find lyrics.** `src/shared/adRules.ts`: requests to known advertising networks are not made and marked advertising is hidden, only in the lyrics browser, with a switch. Opening a result reads the song at once (with a switch); the check window still comes before anything is saved. Nothing is done against pages that refuse or ask for ads.
+- **Smarter stage.** `src/shared/stageAuto.ts`: a layout per kind of content, `stageLayoutId: 'auto'` from phone, desk and macros. New layouts "Full song in two columns" and "Slides and PowerPoint with speaker notes", in the app and on tablets.
+- **Compared Bibles.** `src/shared/compareFit.ts` works out the largest text size for two to four versions, side by side or stacked.
+- **Text slides in the designer.** `designTextSlide` turns a playlist text slide into a designed slide in the same place, with its notes, time, hotkey and cue.
+- Tests: `tests/round190.test.ts`. Checked in the built app with stand-in web pages and simulated displays; not on a real LED wall, on Windows or with the live search engines.
+
 ## Round 189: Nothing quietly left out
 
 - **Fixed: Songs showed only the first 1,000 songs**, without saying so. The others could be found only by searching. Now every song is listed, in Songs and in Add songs. Only the rows in view are drawn.

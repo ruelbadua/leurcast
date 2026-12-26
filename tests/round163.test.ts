@@ -264,7 +264,7 @@ describe('the loop video maker', () => {
   it('the screens use the video only for plain built-in loops, and the job waits while anything is live', () => {
     const view = src('src/renderer/src/components/MotionDesignView.tsx')
     // Round 164: the screens play the full-size video, the operator window the small copy; own designs only with a matching sig
-    expect(view).toContain('let ON_SCREEN = /^(audience|stage|output2)\\b/.test(ROUTE)')
+    expect(view).toContain('let ON_SCREEN = /^(audience|stage|output2|extra)\\b/.test(ROUTE)')
     expect(view).toContain('const usable = !still && (design ? true : loopVideoUsable({ colors, speed, look }))')
     expect(view).toContain('const file = onScreen ? e.file : e.small')
     expect(src('src/main/index.ts')).toContain('return previewsBusy() || (!!lv.current && !lv.black)')

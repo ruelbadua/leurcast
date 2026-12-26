@@ -60,7 +60,7 @@ export function SongList() {
         </div>
         {!trash && <button type="button" data-online-lyrics aria-pressed={online} onClick={() => (online && !typed ? closeOnline() : findOnline(typed || undefined))} title="Look up the words of a song on the web and bring them in"
           className={`flex min-w-0 items-center justify-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs font-semibold ${online ? 'border-preview text-ink' : 'border-line text-ink hover:border-preview'}`}>
-          <Globe size={14} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} /> <span className="truncate">{typed ? `Search online for “${typed}”` : 'Search online lyrics'}</span>
+          <Globe size={14} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} /> <span className="truncate">{typed ? `Search online for “${typed}”` : 'Find lyrics online'}</span>
         </button>}
         {tags.length > 0 && (
           <select aria-label="Show songs with the tag" value={tag} onChange={(e) => setTag(e.target.value)} className="rounded-sm border border-line bg-base px-2 py-1.5 text-xs text-ink">

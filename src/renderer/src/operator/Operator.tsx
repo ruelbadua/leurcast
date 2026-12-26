@@ -1,5 +1,6 @@
 import { DeskPairPrompt } from './DeskViews'
 import { StandInSound } from './StandInSound'
+import { ExtraOutputsEditor } from './ExtraOutputsEditor'
 import { Output2Editor } from './Output2Editor'
 import { clickerAction, type KeyFocus } from '@shared/liveNav'
 import { ShrinkProgress } from './ShrinkProgress'
@@ -545,6 +546,7 @@ export function Operator() {
       {dialog === 'designSlide' && <SlideDesigner />}
       {dialog === 'editCountdown' && <CountdownEditor />}
       {dialog === 'designCountdown' && <CountdownDesigner />}
+      {dialog === 'editExtras' && <ExtraOutputsEditor />}
       {dialog === 'editOutput2' && <Output2Editor />}
       {dialog === 'editStage' && <StageEditor />}
       {dialog === 'editAudience' && <AudienceEditor />}

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Download, ExternalLink, TextSelect, Globe, Maximize2, Minimize2, PanelRightClose, PanelRightOpen, RotateCw, Search, WifiOff, TriangleAlert, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Download, ExternalLink, TextSelect, Globe, Maximize2, Minimize2, ShieldCheck, ShieldOff, PanelRightClose, PanelRightOpen, RotateCw, Search, WifiOff, TriangleAlert, X } from 'lucide-react'
 import { hostOf, isResultsPage, isSearchEngine, MAX_QUERY, SEARCH_ENGINES } from '@shared/lyricsSearch'
 import { LYRICS_W, useLyrics } from './lyricsStore'
 import { ResizeHandle } from './SidebarFold'
@@ -23,7 +23,7 @@ export function LyricsPanel({ room }: { room: number }) {
     return (
       <aside aria-label="Online lyrics" data-lyrics-panel="folded" className="flex w-11 shrink-0 flex-col items-center gap-2 border-l border-line bg-panel py-2">
         <Icon label="Show online lyrics" onClick={() => useLyrics.setState({ size: 'side' })}><PanelRightOpen size={16} aria-hidden /></Icon>
-        <button type="button" onClick={() => useLyrics.setState({ size: 'side' })} className="flex items-center gap-2 text-xs font-semibold text-muted hover:text-ink" style={{ writingMode: 'vertical-rl' }}><Globe size={14} aria-hidden /> Online lyrics</button>
+        <button type="button" onClick={() => useLyrics.setState({ size: 'side' })} className="flex items-center gap-2 text-xs font-semibold text-muted hover:text-ink" style={{ writingMode: 'vertical-rl' }}><Globe size={14} aria-hidden /> Find lyrics</button>
       </aside>
     )
   }
@@ -38,7 +38,7 @@ export function LyricsPanel({ room }: { room: number }) {
         onDone={(w) => { L.keep({ width: w }); document.querySelector<HTMLElement>('[data-shell]')?.style.removeProperty('--lyrics-w') }} onReset={() => L.keep({ width: LYRICS_W.usual })} />}
       <div className="flex items-center gap-1 px-3 pb-1 pt-2">
         <Globe size={16} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} />
-        <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold text-ink">Online lyrics</h2>
+        <h2 className="min-w-0 flex-1 truncate pl-1 text-sm font-semibold text-ink">Find lyrics</h2>
         {!tight && <Icon label={wide ? 'Make it smaller' : 'Make it larger'} onClick={() => useLyrics.setState({ size: wide ? 'side' : 'wide' })}>{wide ? <Minimize2 size={15} aria-hidden /> : <Maximize2 size={15} aria-hidden />}</Icon>}
         <Icon label="Fold to the side" onClick={() => useLyrics.setState({ size: 'folded' })}><PanelRightClose size={16} aria-hidden /></Icon>
         <Icon label="Close online lyrics" onClick={L.close}><X size={16} aria-hidden /></Icon>
@@ -59,6 +59,7 @@ export function LyricsPanel({ room }: { room: number }) {
         <Icon label="Forward" disabled={!page.canForward} onClick={() => void window.api.lyrics.go('forward')}><ArrowRight size={16} aria-hidden /></Icon>
         {page.loading ? <Icon label="Stop loading" onClick={() => void window.api.lyrics.go('stop')}><X size={16} aria-hidden /></Icon> : <Icon label="Reload the page" onClick={() => void window.api.lyrics.go('reload')}><RotateCw size={14} aria-hidden /></Icon>}
         <span data-lyrics-site className="min-w-0 flex-1 truncate px-2 text-xs text-muted" title={page.title}>{page.loading && !page.url ? `Opening ${engine.label}…` : <><b className="font-semibold text-ink">{hostOf(page.url)}</b>{page.title ? ` — ${page.title}` : ''}</>}</span>
+        <button type="button" data-lyrics-ads aria-pressed={L.ads} aria-label="Hide advertisements" title={L.ads ? 'Advertisements are hidden. Press to show them, if this page needs them.' : 'Advertisements are shown. Press to hide them.'} onClick={() => L.keep({ ads: !L.ads })} className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-raised ${L.ads ? 'text-ok' : 'text-muted'}`}>{L.ads ? <ShieldCheck size={16} aria-hidden /> : <ShieldOff size={16} aria-hidden />}</button>
         <Icon label="Open in your own browser" disabled={!page.url} onClick={() => void window.api.lyrics.outside()}><ExternalLink size={15} aria-hidden /></Icon>
       </div>}
       <div className="relative h-0.5 shrink-0 overflow-hidden bg-line">{page.loading && <span role="progressbar" aria-label="Loading the page" className="lyrics-loading absolute inset-y-0 w-1/3 bg-preview" />}</div>
@@ -91,6 +92,7 @@ export function LyricsPanel({ room }: { room: number }) {
         ) : (
           <button type="button" data-import-this-song disabled={!page.ready || !!L.work} onClick={L.importSong} className="flex items-center justify-center gap-2 rounded-xl bg-preview px-4 py-3 text-sm font-semibold text-onaccent"><Download size={16} aria-hidden /> {L.work && page.ready ? 'Looking for the words…' : 'Import this song'}</button>
         )}
+        <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" data-lyrics-auto checked={L.auto} onChange={(e) => L.keep({ auto: e.target.checked })} /> Import as soon as I open a result, words and chords. You check it before it is saved.</label>
         <div className="flex flex-wrap gap-2">
           <button type="button" data-use-selection disabled={!page.ready} onClick={selected} className={`${quiet} min-w-[130px] flex-1`} title="Only the words you dragged over on the page"><TextSelect size={14} aria-hidden /> Use selected text</button>
           <button type="button" data-use-copied onClick={copied} className={`${quiet} min-w-[130px] flex-1`} title="The words you copied, here or in another program"><ClipboardPaste size={14} aria-hidden /> Paste copied text</button>

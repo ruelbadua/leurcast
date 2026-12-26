@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 190: LED side walls, and a stage that follows you',
+    items: [
+      'Extra outputs (Pro): up to four LED side walls or more audience screens, each with its own shape, text position and background. Audience layout, Set up extra outputs.',
+      'Find lyrics: open a result, and the song with its chords is ready to check. Advertisements are hidden.',
+      'The stage changes layout by itself for songs, slide decks and PowerPoint, with speaker notes. New: the full song in two columns. Pick a layout by hand to keep it.',
+      'Compare up to four Bible versions, side by side or stacked, at the largest size that fits.',
+      'Text slides in a playlist open in the slide designer: Edit text slide, Open in the slide designer.'
+    ]
+  },
+  {
     title: 'Round 189: nothing quietly left out',
     items: [
       'Songs lists every song. It stopped at 1,000 without a word, and is quicker now with a big library.',

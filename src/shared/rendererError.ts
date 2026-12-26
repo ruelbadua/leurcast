@@ -3,8 +3,8 @@
  * problem during a service can be found afterwards in Settings › Application › Diagnostics. Pure, so it can be tested.
  */
 
-export type ErrorWindow = 'operator' | 'audience' | 'output2' | 'stage'
-export const ERROR_WINDOWS: readonly ErrorWindow[] = ['operator', 'audience', 'output2', 'stage']
+export type ErrorWindow = 'operator' | 'audience' | 'output2' | 'stage' | 'extra'
+export const ERROR_WINDOWS: readonly ErrorWindow[] = ['operator', 'audience', 'output2', 'stage', 'extra']
 
 export interface RendererErrorReport { where: string; message: string; stack?: string }
 

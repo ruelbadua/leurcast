@@ -115,7 +115,7 @@ The website's version of this list is `docs/website/cuedeck-plans.{json,md,html}
 | Rules | `src/shared/license.ts` | Plans, the `FEATURES` catalogue, `PLAN_FEATURES`, licence/request/release code formats, `evaluate()` (trial, licensed, grace, expired, invalid), `can()`. Pure and unit-tested. |
 | Public key | `src/main/licenseKey.ts` | The Ed25519 public key. Only the issuer's private key can make a licence this accepts. |
 | Licence manager | `src/main/license.ts` | Hardware ID, signature check with Node `crypto.verify`, `license.cdlic` and `license-state.json` in the user data folder, trial start, clock guard, `require(feature)`, IPC. |
-| Enforcement | main process | Second screen, stock search/save, macros and looks, PTZ (also from macros and the phone), stream start, and remote-user logins are checked in the main process, not just in the UI. |
+| Enforcement | main process | Second screen, extra outputs, stock search/save, macros and looks, PTZ (also from macros and the phone), stream start, and remote-user logins are checked in the main process, not just in the UI. |
 | Prompts | renderer | MIDI, scheduled actions, the motion loop editor and countdown designs ask first and show a **Pro** mark. Every prompt offers *See licence options*, which opens the Licence card. |
 | Licence card | Settings › Licence | Plan and status, Hardware ID, request code, paste or load a licence, remove (release code), and the plan comparison. |
 | Issuing tool | `tools/license.mjs` (`npm run license -- …`) | keygen, issue, release, verify, list. Keeps a ledger and enforces seats. Not shipped in the app. |

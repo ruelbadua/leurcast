@@ -200,7 +200,7 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
   const reports = new ReportLimiter()
   ipcMain.on('diagnostics:report', (e, raw: unknown) => {
     const w: ErrorWindow | null = windows.isOperator(e.sender) ? 'operator' : windows.isAudience(e.sender) ? 'audience'
-      : windows.isOutput2(e.sender) ? 'output2' : windows.isStage(e.sender) ? 'stage' : null
+      : windows.isOutput2(e.sender) ? 'output2' : windows.isStage(e.sender) ? 'stage' : windows.extraOf(e.sender) ? 'extra' : null
     if (!w || !reports.allow(w)) return
     const line = rendererErrorLine(w, raw)
     if (line) log('error', line)

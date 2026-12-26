@@ -20,6 +20,7 @@ import type { AudioBinState as AudioBinStateR55 } from '@shared/audioBin'
 import { NO_SERVICE, type RemoteService } from '@shared/serviceStart'
 import { buildRemoteState, isPhoneAnnouncement, phoneQuickSeconds, quickOnScreen, remoteVideo, videoCommands, videoNote, type NetworkInfo, type OutlineSlide, type RemoteCommand, type RemoteNavInfo, type RemoteOutline, type RemoteState } from '@shared/remote'
 import { buildStagePayload, stageMediaOf, type StagePayload } from '@shared/stagePayload'
+import { AUTO_LAYOUT, stageAutoOn, stageLayoutNow } from '@shared/stageAuto'
 import { allLayouts, layoutById, quickLayouts, stageShortName } from '@shared/stage'
 import type { MacroAction } from '@shared/macros'
 import type { AudioBinState, AudioRequest } from '@shared/audioBin'
@@ -321,6 +322,7 @@ export class NetworkManager {
     } catch { return null }
   }
 
+  private stageChoice(): Pick<Settings, 'stageLayoutId' | 'stageAuto'> { return { stageLayoutId: this.d.settings.get('stageLayoutId'), stageAuto: this.d.settings.get('stageAuto') } }
   /** Overlays as the audience may see them: hidden while the operator is rehearsing. */
   private audienceOverlay(): OverlayState { return this.d.live.get().rehearsal ? hiddenFromAudience(this.d.overlay.get()) : this.d.overlay.get() }
 
@@ -348,8 +350,8 @@ export class NetworkManager {
     const s = this.d.settings
     // The stage layouts a phone can switch to: the same quick buttons the operator has under Live, plus the one showing now.
     const quick = quickLayouts(s.get('stageLayouts'), s.get('stageQuick'))
-    const active = layoutById(s.get('stageLayouts'), s.get('stageLayoutId'))
-    const stage = { active: active.id, layouts: (quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) })) }
+    const auto = stageAutoOn(this.stageChoice()), active = layoutById(s.get('stageLayouts'), stageLayoutNow(this.stageChoice(), this.d.feed().kind))
+    const stage = { active: auto ? AUTO_LAYOUT : active.id, layouts: [{ id: AUTO_LAYOUT, name: 'Auto' }, ...(quick.some((l) => l.id === active.id) ? quick : [...quick, active]).map((l) => ({ id: l.id, name: stageShortName(l) }))] }
     const vmix = this.d.vmix?.state()
     const obs = this.d.obs?.state()
     return { ...this.baseState(), ...(vmix?.enabled ? { vmix } : {}), ...(obs?.enabled ? { obs } : {}), stage, service: this.serviceClock(), video: remoteVideo(this.d.media.get()), web: this.liveWeb(), ...(this.d.streamProgram ? { streamContent: { ...remoteStreamContent(this.d.streamProgram.get(), Date.now()), scenes: (s.get('streamScenes') ?? []).map((x) => ({ id: x.id, name: x.name })), layouts: (s.get('streamLayouts') ?? []).map((x) => ({ id: x.id, name: x.name })), layout: activeLayoutId(s.get('streamLayout'), s.get('streamLayouts') ?? []) } } : {}), screen: { snap: needsSnapshot(computeView(this.d.live.get()), s.get('camera'), this.d.media.get()) } }
@@ -405,7 +407,7 @@ export class NetworkManager {
 
   stage(): StagePayload {
     const s = this.d.settings
-    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), s.get('stageLayoutId')), this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now(),
+    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), stageLayoutNow(this.stageChoice(), this.d.feed().kind)), this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now(),
       stageMediaOf(computeView(this.d.live.get()), this.d.media.get()))
   }
 
@@ -701,7 +703,7 @@ export class NetworkManager {
       }
       case 'stageLayout': {
         const s = this.d.settings
-        if (!allLayouts(s.get('stageLayouts')).some((l) => l.id === cmd.id)) throw new Error('That stage layout no longer exists.')
+        if (cmd.id !== AUTO_LAYOUT && !allLayouts(s.get('stageLayouts')).some((l) => l.id === cmd.id)) throw new Error('That stage layout no longer exists.')
         s.set('stageLayoutId', cmd.id)
         return
       }

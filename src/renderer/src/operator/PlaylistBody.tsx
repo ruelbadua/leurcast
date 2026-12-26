@@ -25,7 +25,7 @@ import { MenuIcon } from './FloatingMenu'
 import { detailField, toolBtn, WorkHeader } from './WorkHeader'
 import { ItemTimingFields } from './ServiceTiming'
 import { fmtMinutes, totalPlannedSec } from '@shared/serviceTiming'
-import { canColor, openEditor, setServiceSlideColor, setServiceSlidesBackground } from './SlideEditor'
+import { canColor, DESIGN_HINT, designTextSlide, openEditor, setServiceSlideColor, setServiceSlidesBackground } from './SlideEditor'
 import type { SlideColor } from '@shared/slideColors'
 import { BackgroundPicker } from './BackgroundPicker'
 import { selectedItemOf, useOperator } from './store'
@@ -182,7 +182,8 @@ export function ServiceOrderList() {
         // A web page: its content is its address, so the menu goes straight to the link popup.
         const web = it.slides.find((x) => x.elements?.some((el) => el.kind === 'web'))
         if (web) return <button role="menuitem" className={menuItem} data-menu-edit-link onClick={() => { close(); selectItem(it.id); openWebLink(web) }}><MenuIcon><Link2 size={14} aria-hidden /></MenuIcon> Edit link…</button>
-        return <button role="menuitem" className={menuItem} onClick={() => { close(); selectItem(it.id); openEditor({ itemId: it.id, slideId: it.slides[0].id }) }}><MenuIcon><Pencil size={14} aria-hidden /></MenuIcon> Edit content…</button>
+        return <>{it.type === 'slide' && it.custom && !it.custom.countdown && it.custom.media?.kind !== 'motion' && <button role="menuitem" className={menuItem} title={DESIGN_HINT} onClick={() => { close(); selectItem(it.id); void designTextSlide(it.id) }}><MenuIcon><Layers size={14} aria-hidden /></MenuIcon> Open in the slide designer</button>}
+          <button role="menuitem" className={menuItem} onClick={() => { close(); selectItem(it.id); openEditor({ itemId: it.id, slideId: it.slides[0].id }) }}><MenuIcon><Pencil size={14} aria-hidden /></MenuIcon> Edit content…</button></>
       }}
       empty="This service is empty. Use the buttons above the slides to add songs, Scripture, media and more." />
   )
@@ -463,6 +464,7 @@ export function PlaylistItemProperties() {
       {c && !c.countdown && (
         <div className="flex flex-col gap-2 border-t border-line pt-4">
           <h3 className="text-xs font-semibold">Slide content</h3>
+          <button className={btn} title={DESIGN_HINT} onClick={() => void designTextSlide(item.id)}><Layers size={14} aria-hidden /> Open in the slide designer</button>
           {dirty && <p className="rounded-sm border border-warn bg-warn/15 p-2 text-xs text-warn">Edits show on the audience screen only after you press Go Live.</p>}
           <input value={c.title} maxLength={120} aria-label="Slide title" className={field} onChange={(e) => patchItem(item.id, { slide: { ...c, title: e.target.value } })} />
           <textarea value={c.text} rows={5} maxLength={5000} aria-label="Slide text" className={`${field} resize-none`} onChange={(e) => patchItem(item.id, { slide: { ...c, text: e.target.value } })} />

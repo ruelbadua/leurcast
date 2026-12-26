@@ -285,6 +285,7 @@ export function registerIpc(
     operatorOnly(e)
     return lists.updateItem(db, pid(v), id(item), unwrap(parseItemPatch(raw)))
   })
+  ipcMain.handle('playlists:designSlide', (e, v: unknown, item: unknown) => { operatorOnly(e); return lists.designTextSlide(db, pid(v), id(item)) })
   ipcMain.handle('playlists:setGroup', (e, v: unknown, g: unknown) => { operatorOnly(e); lists.setPlaylistGroup(db, pid(v), g) })
   ipcMain.handle('playlists:reorder', (e, raw: unknown) => { operatorOnly(e); lists.reorderPlaylists(db, idList(raw)) })
   ipcMain.handle('playlists:arrange', (e, v: unknown, order: unknown, groups: unknown) => {
@@ -986,6 +987,22 @@ export function registerIpc(
   ipcMain.handle('output2:requestWindowed', (e) => {
     if (!windows.isOutput2(e.sender)) throw new Error('Not permitted')
     return windows.setOutput2Fullscreen(false)
+  })
+  // ---- Extra outputs (round 190) ----
+  const extraId = (v: unknown): string => { if (typeof v !== 'string' || !/^[a-z0-9]{1,24}$/.test(v)) throw new Error('Invalid request'); return v }
+  ipcMain.handle('extra:open', (e, v: unknown) => { operatorOnly(e); ctx.license.require('extraOutputs'); return windows.openExtra(extraId(v)) })
+  ipcMain.handle('extra:close', (e, v: unknown) => { operatorOnly(e); return windows.closeExtra(extraId(v)) })
+  ipcMain.handle('extra:status', () => windows.extraStatus())
+  ipcMain.handle('extra:setFullscreen', (e, v: unknown, on: unknown) => {
+    operatorOnly(e)
+    if (typeof on !== 'boolean') throw new Error('Invalid request')
+    return windows.setExtraFullscreen(extraId(v), on)
+  })
+  // Esc on an extra output leaves full screen, on that output only.
+  ipcMain.handle('extra:requestWindowed', (e) => {
+    const own = windows.extraOf(e.sender)
+    if (!own) throw new Error('Not permitted')
+    windows.setExtraFullscreen(own, false)
   })
   // Round 163: which built-in motion loops have their seamless video (id → file name, served at media://loop-video/<file>).
   // Asked by the screens, so not operator-only; it holds only the app's own loop ids and file names.

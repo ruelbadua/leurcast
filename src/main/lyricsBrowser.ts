@@ -1,11 +1,13 @@
 import { clipboard, Menu, net, session, shell, WebContentsView, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron'
 import { findLyrics, parseRawPage, READ_PAGE, type ReadResult } from '@shared/lyricsImport'
-import { isResultsPage, isSearchEngine, isWebPage, loadProblem, MAX_PICKED, NO_PAGE, READ_SELECTION, searchUrl, type LyricsPage } from '@shared/lyricsSearch'
+import { adCss, isAdRequest } from '@shared/adRules'
+import { isLyricsOptions, isResultsPage, isSearchEngine, isWebPage, loadProblem, MAX_PICKED, NO_PAGE, READ_SELECTION, searchUrl, type LyricsOptions, type LyricsPage } from '@shared/lyricsSearch'
 
 /**
  * Round 181: the browser inside the Songs page (looking up lyrics). Google does not let itself be put in a frame of another page, so
- * this is a page of its own, like a browser tab, laid over the panel's empty area: the site is shown as it is and nothing about it is
- * changed or worked around.
+ * this is a page of its own, like a browser tab, laid over the panel's empty area: the site is shown as it is, except that
+ * (since Round 190) advertisements are left out while the operator wants that; see shared/adRules.ts. Nothing is worked around: a page that
+ * refuses, asks to sign in or wants its ads allowed is shown just so.
  *
  * It is kept apart from LeurCast: its own cookies, no preload (a site cannot reach the app), no permissions, no downloads, no pop-up
  * windows or message boxes over the operator's screen, and no sound (the speakers belong to the service). It exists only while the
@@ -26,6 +28,9 @@ export class LyricsBrowser {
   private asked = ''
   /** "Import this song" was pressed on the results: the page opened next is read when it is there. */
   private waiting = false
+  private options: LyricsOptions = { ads: true, auto: true }
+  /** Back and Forward show a page again; only a result that is opened is read by itself. */
+  private stepping = false
 
   constructor(private operator: () => BrowserWindow | null, private send: (channel: string, payload: unknown) => void, private o: { live?: () => boolean; move?: (dir: 'next' | 'previous') => void } = {}) {}
 
@@ -46,6 +51,7 @@ export class LyricsBrowser {
     ses.setPermissionCheckHandler(() => false)
     ses.removeAllListeners('will-download')
     ses.on('will-download', (e) => e.preventDefault())
+    ses.webRequest.onBeforeRequest((d, done) => done({ cancel: this.options.ads && d.resourceType !== 'mainFrame' && isAdRequest(d.url) }))
     const view = new WebContentsView({ webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true, spellcheck: false, autoplayPolicy: 'document-user-activation-required', disableHtmlFullscreenWindowResize: true } })
     const wc = view.webContents
     view.setBackgroundColor('#ffffff')
@@ -57,10 +63,16 @@ export class LyricsBrowser {
     wc.on('did-start-loading', () => this.tell({ loading: true }))
     wc.on('did-stop-loading', () => { this.tell({ loading: false }); if (this.waiting && this.page.ready && !this.page.problem && !isResultsPage(this.page.url)) { this.waiting = false; void this.read().then((r) => this.send('lyrics:read', r)) } })
     wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) this.tell({ problem: null }) })
-    wc.on('did-navigate', (_e, url) => this.tell({ url, ready: true, problem: null }))
-    wc.on('did-navigate-in-page', (_e, url, main) => { if (main) this.tell({ url }) })
+    wc.on('did-navigate', (_e, url) => {
+      const opened = this.options.auto && !this.stepping && !this.waiting && isResultsPage(this.page.url) && !isResultsPage(url)
+      this.stepping = false
+      this.tell({ url, ready: true, problem: null })
+      if (this.options.ads) void wc.insertCSS(adCss(url), { cssOrigin: 'user' }).catch(() => undefined)
+      if (opened) { this.waiting = true; this.send('lyrics:waiting', true) }
+    })
+    wc.on('did-navigate-in-page', (_e, url, main) => { if (main) { this.stepping = false; this.tell({ url }) } })
     wc.on('page-title-updated', (_e, title) => this.tell({ title }))
-    wc.on('did-fail-load', (_e, code, desc, url, main) => { const problem = main ? loadProblem(net.isOnline() ? code : code === -3 ? -3 : -106, desc, url) : null; if (problem) { this.hide(); this.tell({ url, loading: false, ready: false, problem }) } })
+    wc.on('did-fail-load', (_e, code, desc, url, main) => { const problem = main ? loadProblem(net.isOnline() ? code : code === -3 ? -3 : -106, desc, url) : null; if (problem) { this.stepping = false; this.hide(); this.tell({ url, loading: false, ready: false, problem }) } })
     wc.on('render-process-gone', (_e, d) => { if (d.reason === 'clean-exit') return; const url = this.page.url; this.drop(); this.tell({ url, loading: false, ready: false, problem: { offline: false, text: 'This page stopped working. Try again, or open another result.' } }) })
     // A clicker keeps moving the live slides while this page has the keyboard (Round 129); the arrows stay with the page.
     wc.on('before-input-event', (e, i) => {
@@ -118,10 +130,10 @@ export class LyricsBrowser {
     await v.webContents.loadURL(url).catch(() => undefined) // did-fail-load says why
   }
   search(engine: unknown, query: unknown): boolean {
-    const url = isSearchEngine(engine) && typeof query === 'string' ? searchUrl(engine, query) : null
+    const url = isSearchEngine(engine) && typeof query === 'string' ? searchUrl(engine, query, this.options.ads) : null
     if (!url) return false
     this.asked = query as string
-    this.waiting = false
+    this.waiting = this.stepping = false
     void this.load(url)
     return true
   }
@@ -129,6 +141,7 @@ export class LyricsBrowser {
     const wc = this.view?.webContents
     if (where === 'reload' && (!wc || this.page.problem)) { if (this.page.url) void this.load(this.page.url); return }
     if (!wc) return
+    if (where === 'back' || where === 'forward') this.stepping = true
     if (where === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack()
     if (where === 'forward' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward()
     if (where === 'reload') wc.reload()
@@ -195,6 +208,12 @@ export class LyricsBrowser {
   }
   /** On the results: wait for the result the operator opens next. */
   wait(on: unknown): void { this.waiting = on === true }
+  set(o: unknown): void {
+    if (!isLyricsOptions(o)) return
+    const again = o.ads !== this.options.ads
+    this.options = { ads: o.ads, auto: o.auto }
+    if (again && this.view && this.page.ready) { this.stepping = true; this.view.webContents.reload() }
+  }
   /** In the computer's own browser: for a page that will not work here. */
   outside(): void { if (isWebPage(this.page.url)) void shell.openExternal(this.page.url) }
   close(): void { this.drop(); this.waiting = false; this.resume = ''; this.page = { ...NO_PAGE }; this.tell() }
@@ -207,6 +226,7 @@ export class LyricsBrowser {
     on('selection', () => this.selection())
     on('read', () => this.read())
     on('wait', (v) => this.wait(v))
+    on('options', (o) => this.set(o))
     on('copied', async () => (await clipboard.readText()).slice(0, MAX_PICKED))
     on('outside', () => this.outside())
     on('close', () => this.close())

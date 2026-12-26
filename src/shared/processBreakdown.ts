@@ -3,10 +3,10 @@
  * Task Manager reading like "LeurCast (16) 1.7 GB" can be split into the windows that make it up.
  */
 
-export type ProcRole = 'operator' | 'audience' | 'stage' | 'output2' | 'stream' | 'web' | 'graphics' | 'main' | 'network' | 'audio' | 'helper' | 'other'
+export type ProcRole = 'operator' | 'audience' | 'stage' | 'output2' | 'extra' | 'stream' | 'web' | 'graphics' | 'main' | 'network' | 'audio' | 'helper' | 'other'
 
 export const ROLE_LABEL: Record<ProcRole, string> = {
-  operator: 'Operator window', audience: 'Audience screen', stage: 'Stage display', output2: 'Second screen', stream: 'Stream picture (streaming, recording, OBS)',
+  operator: 'Operator window', audience: 'Audience screen', stage: 'Stage display', output2: 'Second screen', extra: 'Extra outputs', stream: 'Stream picture (streaming, recording, OBS)',
   web: 'Web page on a slide', graphics: 'Graphics (draws every window, decodes video)', main: 'LeurCast core (files, phones, timers)',
   network: 'Network service', audio: 'Sound service', helper: 'Helper', other: 'Other'
 }
@@ -24,6 +24,7 @@ export function roleOfPage(url: string, type: string): ProcRole {
   if (page === 'audience') return 'audience'
   if (page === 'stage') return 'stage'
   if (page === 'output2' || page === 'second') return 'output2'
+  if (page === 'extra') return 'extra'
   if (/stream|capture|program|feed/.test(page)) return 'stream'
   return 'other'
 }

@@ -20,13 +20,14 @@ Everything a church needs to run a whole service, on any number of computers. Fr
 
 ## LeurCast Pro · $20 (regular $25)
 
-More for every service: a second screen, websites and YouTube, built-in motion loops, more countdowns and the Countdown designer, background music, more Bibles and Planning Center.
+More for every service: a second screen, LED side walls and extra outputs, websites and YouTube, built-in motion loops, more countdowns and the Countdown designer, background music, more Bibles and Planning Center.
 
 *One-time purchase for one computer; every update of the same major version included.*
 
 **Everything in Free, plus:**
 
 - **Second audience screen**: A second audience screen with its own look.
+- **Extra outputs: LED side walls and more screens**: Up to four more screens or LED walls, each with its own shape, text position and background.
 - **Websites and YouTube on screen**: Show a web page, a YouTube video or a Canva or Figma design as a slide, and control it from LeurCast.
 - **Stock photos and videos**: Search and save free stock photos and videos into the Media library.
 - **Built-in motion loops**: The 34 built-in moving backgrounds for slides, songs, countdowns and presentations (Free uses your own imported loops).

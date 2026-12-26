@@ -15,7 +15,7 @@ const plan = (p: 'free' | 'pro' | 'studio'): LicenseState => ({ ...initialLicens
 
 describe('Round 109: the new Free, Pro and Studio line-up', () => {
   it('puts each feature in the plan the website lists', () => {
-    const pro = ['secondScreen', 'webContent', 'stock', 'motionLoops', 'backgroundMusic', 'remoteUsers', 'motionEditor', 'countdownDesigns', 'planningCenter', 'bibles']
+    const pro = ['secondScreen', 'extraOutputs', 'webContent', 'stock', 'motionLoops', 'backgroundMusic', 'remoteUsers', 'motionEditor', 'countdownDesigns', 'planningCenter', 'bibles']
     const studio = ['automation', 'premium', 'stream', 'ptz', 'streamBackup', 'controlApi']
     expect(PLAN_FEATURES.pro.slice().sort()).toEqual(pro.sort())
     expect(Object.keys(FEATURES).filter((f) => FEATURES[f as keyof typeof FEATURES].tier === 'studio').sort()).toEqual(studio.sort())

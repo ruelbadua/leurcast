@@ -21,7 +21,7 @@ import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
 /** unsaved: an edit is waiting for its save; saving: it is being written now. */
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error'
-export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'importSong' | 'checkSongs' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | 'support' | 'planningCenter' | 'designCountdown' | 'editOutput2' | null
+export type Dialog = 'editExtras' | 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'importSong' | 'checkSongs' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | 'support' | 'planningCenter' | 'designCountdown' | 'editOutput2' | null
 export type Mode = 'scratch' | 'songs' | 'playlists' | 'recent' | 'media' | 'themes' | 'bible' | 'presentations' | 'show' | 'control'
 export type WorkTab = 'slides' | 'lyrics'
 type SongMeta = Pick<SongInput, 'title' | 'author' | 'copyright' | 'licenseInfo' | 'ccliNumber' | 'language' | 'tags' | 'key' | 'stageKey' | 'chordMode' | 'background' | 'backgroundMedia' | 'format' | 'arrangements'>
@@ -106,6 +106,9 @@ interface OperatorState {
   displays: DisplayInfo[]
   audience: AudienceStatus
   stage: AudienceStatus
+  extra: Record<string, AudienceStatus> // round 190: the extra outputs, by id
+  toggleExtra: (id: string) => Promise<void>
+  setExtraFullscreen: (id: string, on: boolean) => Promise<void>
   output2: AudienceStatus // the second audience screen
   toggleOutput2: () => Promise<void>
   setOutput2Fullscreen: (on: boolean) => Promise<void>
@@ -221,6 +224,8 @@ interface OperatorState {
   patchItem: (itemId: number, patch: ItemPatch) => void
   /** Saves an item change at once and shows the result (Edit Content: a new passage, another file, a text slide). */
   updateItemNow: (itemId: number, patch: ItemPatch) => Promise<void>
+  /** Round 190: makes a text slide of this service one the slide designer can open. null (with a notice) when it could not. */
+  designItemSlide: (itemId: number) => Promise<{ presentationId: number; slideId: string } | null>
   /** Reads the open service again (after its songs or presentations were changed elsewhere). */
   reloadPlaylist: () => Promise<void>
   selectItem: (itemId: number) => void
@@ -570,6 +575,13 @@ export const useOperator = create<OperatorState>((set, get) => {
     setStageFullscreen: async (on) => {
       try { set({ stage: await window.api.stage.setFullscreen(on) }) } catch (e) { set({ notice: (e as Error).message }) }
     },
+    extra: {},
+    toggleExtra: async (id) => {
+      const open = get().extra[id]?.open
+      if (!open && !(await (await import('./licenseStore')).requireFeature('extraOutputs'))) return
+      try { set({ extra: open ? await window.api.extra.close(id) : await window.api.extra.open(id) }) } catch (e) { set({ notice: (e as Error).message }) }
+    },
+    setExtraFullscreen: async (id, on) => { try { set({ extra: await window.api.extra.setFullscreen(id, on) }) } catch (e) { set({ notice: (e as Error).message }) } },
     output2: { open: false, mode: 'closed', displayLabel: null, warning: null },
     toggleOutput2: async () => {
       if (!get().output2.open && !(await (await import('./licenseStore')).requireFeature('secondScreen'))) return
@@ -590,6 +602,8 @@ export const useOperator = create<OperatorState>((set, get) => {
       window.api.audience.onStatus((audience) => set({ audience }))
       window.api.stage.onStatus((stage) => set({ stage }))
       window.api.output2.onStatus((output2) => set({ output2 }))
+      window.api.extra.onStatus((extra) => set({ extra }))
+      void window.api.extra.status().then((extra) => set({ extra }))
       window.api.displays.onEvent((e) => {
         void get().refreshDisplays()
         if (e.type === 'removed') set({ notice: 'A display was disconnected. Live output and your playlist are unchanged.' })
@@ -1062,6 +1076,15 @@ export const useOperator = create<OperatorState>((set, get) => {
       if (get().selectedItemId === itemId) set({ selectedItemId: null })
     },
     updateItemNow: async (itemId, patch) => { await listCall((p) => window.api.playlists.updateItem(p.id, itemId, patch)) },
+    designItemSlide: async (itemId) => {
+      let made: { presentationId: number; slideId: string } | null = null
+      await listCall(async (p) => { const r = await window.api.playlists.designSlide(p.id, itemId); made = { presentationId: r.presentationId, slideId: r.slideId }; return r.playlist })
+      const done = made as { presentationId: number; slideId: string } | null
+      // A cue on the slide goes along: a text slide's cue is kept by item, a presentation slide's by slide.
+      const cues = get().settings.slideCues, was = `item:${itemId}:s`
+      if (done && cues[was] !== undefined) { const { [was]: macro, ...rest } = cues; await get().saveSetting('slideCues', { ...rest, [done.slideId]: macro }) }
+      return done
+    },
     reloadPlaylist: async () => {
       const p = get().playlist
       if (!p) return
@@ -1207,7 +1230,7 @@ export const useOperator = create<OperatorState>((set, get) => {
         await window.api.settings.set(key, value)
         // Changes made in Settings and the editors (countdown, stage, audience) say they were saved; one toast, however many changes.
         const d = get().dialog
-        if (d === 'settings' || d === 'editCountdown' || d === 'editStage' || d === 'editAudience' || d === 'designCountdown' || d === 'editOutput2') flash(d === 'settings' ? 'Settings saved' : 'Changes saved')
+        if (d === 'settings' || d === 'editCountdown' || d === 'editStage' || d === 'editAudience' || d === 'designCountdown' || d === 'editOutput2' || d === 'editExtras') flash(d === 'settings' ? 'Settings saved' : 'Changes saved')
       } catch (e) { set({ notice: (e as Error).message }) }
     },
     refreshDisplays: async () => set({ displays: await window.api.displays.list() }),

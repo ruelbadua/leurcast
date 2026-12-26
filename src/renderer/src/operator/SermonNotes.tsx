@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { BookOpenText, ChevronLeft, ChevronRight, MonitorSpeaker, Printer } from 'lucide-react'
 import { sermonPages, stageText } from '@shared/sermonNotes'
-import { layoutById } from '@shared/stage'
+import { useStageLayoutNow } from './stageNow'
 import { Modal } from './Panels'
 import { useOperator } from './store'
 import { useSermon } from './sermonStore'
@@ -12,10 +12,10 @@ const field = 'rounded-lg border border-line bg-base px-2 py-1.5 text-sm text-in
 /** The sermon notes of a service: written here, shown a page at a time on the stage display, and printed. */
 export function SermonNotesDialog({ playlistId, onClose }: { playlistId: number; onClose: () => void }) {
   const s = useSermon()
-  const { settings, saveSetting, setNotice, showInfo } = useOperator()
+  const { saveSetting, setNotice, showInfo } = useOperator()
   useEffect(() => { void s.open(playlistId) }, [playlistId]) // eslint-disable-line react-hooks/exhaustive-deps
   const pages = sermonPages(s.body)
-  const layout = layoutById(settings.stageLayouts, settings.stageLayoutId)
+  const layout = useStageLayoutNow().layout
   const stageHasNotes = layout.elements.some((e) => e.kind === 'sermon')
   const close = () => { void s.flush(); onClose() }
   const pdf = async () => {

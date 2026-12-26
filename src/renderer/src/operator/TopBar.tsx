@@ -5,7 +5,8 @@ import { ServiceModeSwitch, useServiceMode } from './serviceMode'
 import { FloatingMenu, MenuIcon, menuItem, type MenuAnchor } from './FloatingMenu'
 import { useUpdates } from './UpdatesCard'
 import { openSettingsAt } from './SettingsDialog'
-import { BookOpen, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone, Heart, KeyRound } from 'lucide-react'
+import { BookOpen, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone, Heart, KeyRound, PanelsTopLeft } from 'lucide-react'
+import { openExtrasEditor } from './openEditors'
 import { sectionsOf } from '@shared/organize'
 import type { MediaAsset, PresentationSummary, SongSummary } from '@shared/types'
 import { formatReference, parseReference } from '@shared/bibleRef'
@@ -336,6 +337,7 @@ const headerOverflows = (el: HTMLElement): boolean => {
 export function TopBar() {
   const t = useT()
   const serviceMode = useServiceMode()
+  const extra = useOperator((s) => s.extra), extrasOpen = Object.values(extra).filter((x) => x.open)
   const { settings, audience, toggleAudience, mode, song, canUndo, canRedo, undoSong, redoSong, displays, setAudienceFullscreen, stage, toggleStage, setStageFullscreen, output2, toggleOutput2, setOutput2Fullscreen, live, setRehearsal } = useOperator()
   const hidden = useUi().hidden
   const perfMeter = useOperator((s) => s.settings.performance?.meter)
@@ -392,6 +394,13 @@ export function TopBar() {
         </button>
         {output2.open && displays.length > 1 && (
           <button onClick={() => void setOutput2Fullscreen(output2.mode !== 'fullscreen')} title={output2.mode === 'fullscreen' ? 'Take the second screen out of full screen' : 'Put the second screen back in full screen'} className={icon} aria-label={output2.mode === 'fullscreen' ? 'Second screen: leave full screen' : 'Second screen: full screen'}><Tv size={15} /></button>
+        )}
+        {settings.extraOutputs.length > 0 && (
+          <button aria-label={`Extra outputs: ${extrasOpen.length} of ${settings.extraOutputs.length} open`} onClick={() => void openExtrasEditor()} data-extra-chip
+            title={`Extra outputs (LED side walls, more screens). ${extrasOpen.length} of ${settings.extraOutputs.length} open. Click to open, close or change them.`}
+            className={`${screenChip} ${extrasOpen.some((x) => x.warning) ? 'border-warn bg-warn/15 text-warn' : extrasOpen.length ? 'border-ok bg-ok/15 text-ok' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
+            <PanelsTopLeft size={14} aria-hidden /><span className="tabular-nums">{extrasOpen.length}/{settings.extraOutputs.length}</span>
+          </button>
         )}
         {perfMeter && <PerfMeter />}
         {!hidden.includes('notesButton') && <NotesButton compact={fit >= 2} />}

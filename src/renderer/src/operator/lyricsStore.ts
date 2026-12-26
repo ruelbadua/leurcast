@@ -11,17 +11,19 @@ export const LYRICS_W = { min: 340, usual: 480, max: 1100 }
 export interface SongDraft { title: string; author: string; copyright: string; ccli: string; lyrics: string; from: string; doubts: string[] }
 
 const KEY = 'leurcast.lyricsPanel'
-const saved = (): { width: number; engine: SearchEngine } => {
+interface Kept { width: number; engine: SearchEngine; ads: boolean; auto: boolean }
+const saved = (): Kept => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { width?: unknown; engine?: unknown }
-    return { width: typeof v.width === 'number' && v.width >= LYRICS_W.min && v.width <= LYRICS_W.max ? v.width : LYRICS_W.usual, engine: isSearchEngine(v.engine) ? v.engine : 'google' }
-  } catch { return { width: LYRICS_W.usual, engine: 'google' } }
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { width?: unknown; engine?: unknown; ads?: unknown; auto?: unknown }
+    return { width: typeof v.width === 'number' && v.width >= LYRICS_W.min && v.width <= LYRICS_W.max ? v.width : LYRICS_W.usual, engine: isSearchEngine(v.engine) ? v.engine : 'google', ads: v.ads !== false, auto: v.auto !== false }
+  } catch { return { width: LYRICS_W.usual, engine: 'google', ads: true, auto: true } }
 }
 let wired = false
 /** Heard from the first time the panel opens, also while another page of LeurCast is in front. */
 function wire(): void {
   if (wired) return
   wired = true
+  void window.api.lyrics.options({ ads: useLyrics.getState().ads, auto: useLyrics.getState().auto })
   window.api.lyrics.onPage((page) => { if (useLyrics.getState().open) useLyrics.setState({ page }) })
   window.api.lyrics.onPicked((t) => useLyrics.getState().bring(t, 'page'))
   window.api.lyrics.onRead((r) => took(r))
@@ -49,7 +51,9 @@ interface LyricsUi {
   page: LyricsPage
   say: { text: string; bad: boolean } | null
   draft: SongDraft | null
-  keep: (p: Partial<{ width: number; engine: SearchEngine }>) => void
+  /** Round 190: advertisements left out (`ads`), and the song read as soon as a result is opened (`auto`). */
+  ads: boolean; auto: boolean
+  keep: (p: Partial<Kept>) => void
   /** Opens the panel; with words, it searches for them at once. */
   show: (query?: string) => void
   search: (query?: string, engine?: SearchEngine) => void
@@ -71,7 +75,9 @@ export const useLyrics = create<LyricsUi>((set, get) => ({
     set({ say: null, draft: { title: titleFrom(get().asked), author: '', copyright: '', ccli: '', lyrics: '', from: '', doubts: [] } })
     useOperator.getState().setDialog('importSong')
   },
-  keep: (p) => { set(p); try { localStorage.setItem(KEY, JSON.stringify({ width: get().width, engine: get().engine })) } catch { /* not remembered */ } },
+  keep: (p) => { set(p); try { localStorage.setItem(KEY, JSON.stringify({ width: get().width, engine: get().engine, ads: get().ads, auto: get().auto })) } catch { /* not remembered */ }
+    if (p.ads !== undefined || p.auto !== undefined) void window.api.lyrics.options({ ads: get().ads, auto: get().auto })
+  },
   show: (query) => {
     wire()
     const q = query?.trim()

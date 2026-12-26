@@ -976,3 +976,8 @@ Done: imports of a whole library (size, number and speed), arrangements from son
 Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 500 imported files, 300 slideshow photos, the newest 120 photos and videos on phone and desk).
 
 363. The technician desk gets the first 500 music files of the library by name; others can be played from a music playlist. **Open** if a church has more.
+
+## Round 190
+364. Extra outputs are not opened by themselves when LeurCast starts. **Open** if a church wants that.
+365. Extra outputs leave out live cameras and web pages: a camera can be opened by one window only, and a web page would load a second time. **Open.**
+366. Try extra outputs on a real LED processor and on Windows with display scaling (125%, 150%), and Find lyrics with the real search engines: the advertising rules follow their pages and may need updating. **Open (needs hardware and the internet).**

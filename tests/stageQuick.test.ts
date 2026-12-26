@@ -5,9 +5,9 @@ import { validateSetting } from '../src/shared/validate'
 const mine = { ...BUILTIN_LAYOUTS[0], id: 'custom:1', name: 'Youth night with countdown' }
 
 describe('quick stage layout buttons', () => {
-  it('shows lyrics, chords and sermon until the operator chooses', () => {
-    expect(quickLayouts([], undefined).map(stageShortName)).toEqual(['Lyrics', 'Chords', 'Sermon'])
-    expect(DEFAULT_STAGE_QUICK).toHaveLength(3)
+  it('shows the five usual layouts until the operator chooses', () => {
+    expect(quickLayouts([], undefined).map(stageShortName)).toEqual(['Lyrics', 'Full song', 'Chords', 'Slides', 'Sermon'])
+    expect(DEFAULT_STAGE_QUICK).toHaveLength(5)
   })
   it('keeps the chosen order, skips deleted layouts, and shortens long names', () => {
     expect(quickLayouts([mine], ['builtin:sermon', 'custom:gone', 'custom:1']).map(stageShortName)).toEqual(['Sermon', 'Youth night wit…'])

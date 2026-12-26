@@ -13,12 +13,13 @@
 
 export type Plan = 'free' | 'trial' | 'pro' | 'studio'
 export type PaidPlan = 'pro' | 'studio'
-export type Feature = 'secondScreen' | 'webContent' | 'stock' | 'motionLoops' | 'backgroundMusic' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'premium' | 'stream' | 'ptz' | 'controlApi' | 'streamBackup' | 'planningCenter' | 'bibles'
+export type Feature = 'secondScreen' | 'extraOutputs' | 'webContent' | 'stock' | 'motionLoops' | 'backgroundMusic' | 'automation' | 'remoteUsers' | 'motionEditor' | 'countdownDesigns' | 'premium' | 'stream' | 'ptz' | 'controlApi' | 'streamBackup' | 'planningCenter' | 'bibles'
 
 export interface FeatureInfo { label: string; tier: PaidPlan; what: string }
 export const FEATURES: Record<Feature, FeatureInfo> = {
   // Round 109: the order is the order on the website and the Licence card.
   secondScreen: { label: 'Second audience screen', tier: 'pro', what: 'A second audience screen with its own look.' },
+  extraOutputs: { label: 'Extra outputs: LED side walls and more screens', tier: 'pro', what: 'Up to four more screens or LED walls, each with its own shape, text position and background.' },
   webContent: { label: 'Websites and YouTube on screen', tier: 'pro', what: 'Show a web page, a YouTube video or a Canva or Figma design as a slide, and control it from LeurCast.' },
   stock: { label: 'Stock photos and videos', tier: 'pro', what: 'Search and save free stock photos and videos into the Media library.' },
   motionLoops: { label: 'Built-in motion loops', tier: 'pro', what: 'The 34 built-in moving backgrounds for slides, songs, countdowns and presentations (Free uses your own imported loops).' },

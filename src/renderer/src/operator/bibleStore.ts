@@ -1,7 +1,7 @@
 import { requireFeature } from './licenseStore'
 import { create } from 'zustand'
 import { resolveFormat } from '@shared/format'
-import { attachParallel, buildScriptureSlides } from '@shared/scripture'
+import { attachVersions, comparedVersions, buildScriptureSlides } from '@shared/scripture'
 import { bookName } from '@shared/bibleBooks'
 import { referenceForVerses } from '@shared/bibleRef'
 import { chapterSlides, clickVerse, NO_SELECTION, selectionSlides, type VerseMods, type VerseSelection } from '@shared/verseSelect'
@@ -63,23 +63,27 @@ const savedView = (): 'browser' | 'standard' => { try { return localStorage.getI
 let seq = 0
 const settingsBible = () => useOperator.getState().settings.bible
 
-// The second translation shown with the first, read a chapter at a time and kept while the window is open.
+// The other versions shown with the first, read a chapter at a time and kept while the window is open.
 const parallelCache = new Map<string, BibleVerse[]>()
 async function withParallel(verses: BibleVerse[], main: string): Promise<BibleVerse[]> {
-  const second = settingsBible().options.parallel
-  if (!second || second === main || !verses.length) return verses
-  const found: BibleVerse[] = []
-  for (const k of [...new Set(verses.map((v) => `${v.book}:${v.chapter}`))]) {
-    let vs = parallelCache.get(`${second}|${k}`)
-    if (!vs) {
-      const [b, c] = k.split(':').map(Number)
-      try { const r = await window.api.bible.passage(second, `${bookName(b)} ${c}`); vs = r.ok ? r.passage.verses : [] } catch { vs = [] }
-      parallelCache.set(`${second}|${k}`, vs)
+  const options = settingsBible().options, found = new Map<string, BibleVerse[]>()
+  if (!verses.length) return verses
+  for (const name of comparedVersions(options, main)) {
+    const theirs: BibleVerse[] = []
+    for (const k of [...new Set(verses.map((v) => `${v.book}:${v.chapter}`))]) {
+      let vs = parallelCache.get(`${name}|${k}`)
+      if (!vs) {
+        const [b, c] = k.split(':').map(Number)
+        try { const r = await window.api.bible.passage(name, `${bookName(b)} ${c}`); vs = r.ok ? r.passage.verses : [] } catch { vs = [] }
+        parallelCache.set(`${name}|${k}`, vs)
+      }
+      theirs.push(...vs)
     }
-    found.push(...vs)
+    found.set(name, theirs)
   }
-  return attachParallel(verses, found)
+  return attachVersions(verses, options, main, (name) => found.get(name) ?? [])
 }
+const aspect = (): number => { const s = useOperator.getState().settings; return s.outputWidth / s.outputHeight }
 const setExtra = (s: PlaylistSlide[]) => useOperator.getState().setExtraSlides(s)
 
 /** Presentation slides that carry a Bible passage's look, so they can be edited like any other slide. */
@@ -155,10 +159,10 @@ export const useBible = create<BibleStore>((set, get) => {
       let start: string
       if (verses.length === 1) {
         const chapterRef = referenceForVerses(get().chapterVerses, 'full')
-        const c = chapterSlides(get().chapterVerses, translation.abbreviation, opts, chapterRef)
+        const c = chapterSlides(get().chapterVerses, translation.abbreviation, opts, chapterRef, aspect())
         slides = c.slides; verseOf = c.verseOf; start = c.first[verses[0].verse]
       } else {
-        const sel = selectionSlides(verses, translation.abbreviation, opts, reference)
+        const sel = selectionSlides(verses, translation.abbreviation, opts, reference, aspect())
         slides = sel.slides; verseOf = sel.verseOf; start = sel.slides[0]?.id
       }
       if (!start) return
@@ -178,7 +182,7 @@ export const useBible = create<BibleStore>((set, get) => {
       const abbr = get().current()
       if (!verses.length || !abbr) return []
       const opts = settingsBible().options
-      const { slides } = selectionSlides(verses, abbr, opts, referenceForVerses(verses, 'full'))
+      const { slides } = selectionSlides(verses, abbr, opts, referenceForVerses(verses, 'full'), aspect())
       let n = 0
       return scriptureToPresSlides(slides, opts, () => `b${Date.now().toString(36)}-${++n}`)
     },
@@ -225,7 +229,7 @@ export const useBible = create<BibleStore>((set, get) => {
         }
         const passage = { ...r.passage, verses: await withParallel(r.passage.verses, abbr) }
         if (mine !== seq) return
-        const slides = buildScriptureSlides(passage.verses, passage.translation.abbreviation, settingsBible().options, 'bible').map((s) => ({ ...s, group: passage.reference }))
+        const slides = buildScriptureSlides(passage.verses, passage.translation.abbreviation, settingsBible().options, 'bible', aspect()).map((s) => ({ ...s, group: passage.reference }))
         set({ passage, slides })
         setExtra(slides)
         const recents = [{ translation: abbr, reference: r.passage.reference }, ...settingsBible().recents.filter((x) => !(x.translation === abbr && x.reference === r.passage.reference))].slice(0, 12)
@@ -246,9 +250,10 @@ export const useBible = create<BibleStore>((set, get) => {
 
     setOptions: (patch) => {
       const options = { ...settingsBible().options, ...patch }
-      if ('parallel' in patch) {
-        // A different second translation: read the verses again for what is open.
+      if ('parallel' in patch || 'parallelMore' in patch) {
+        // Different versions: read the verses again for what is open.
         if (!options.parallel) delete options.parallel
+        if (!options.parallelMore?.length) delete options.parallelMore
         void saveBible({ options }).then(async () => {
           const nav = get().nav
           if (nav) await get().openChapter(nav.book, nav.chapter, get().selection.verses)
@@ -259,7 +264,7 @@ export const useBible = create<BibleStore>((set, get) => {
       void saveBible({ options })
       const p = get().passage
       if (p) {
-        const slides = buildScriptureSlides(p.verses, p.translation.abbreviation, options, 'bible').map((s) => ({ ...s, group: p.reference }))
+        const slides = buildScriptureSlides(p.verses, p.translation.abbreviation, options, 'bible', aspect()).map((s) => ({ ...s, group: p.reference }))
         set({ slides })
         setExtra(slides)
       }

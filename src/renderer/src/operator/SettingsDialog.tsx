@@ -1,4 +1,4 @@
-import { openOutput2Editor } from './openEditors'
+import { openExtrasEditor, openOutput2Editor } from './openEditors'
 import { ScreenNamesEditor } from './ScreenPanel'
 import { useEffect, useState } from 'react'
 import { DEFAULT_SETTINGS } from '@shared/validate'
@@ -502,6 +502,7 @@ export function SettingsDialog() {
               {displayTab === 'second' && (
               <Card title="Second audience screen">
                 <button className={`${secondary} self-start`} onClick={() => void openOutput2Editor()} data-open-output2-editor>Open the Second Screen editor…</button>
+                <button className={`${secondary} self-start`} onClick={() => void openExtrasEditor()} data-open-extras-editor>Extra outputs (LED side walls, more screens)…</button>
                 <p>Another projector or TV that shows the service too: a second wall, the lobby, an overflow room, or a big-text screen at the back. Open it with <b>Screen 2</b> in the top bar. It never takes the audience or stage display.</p>
                 <Row label="Display">
                   <select aria-label="Second screen display" className={field} value={settings.output2.displayId ?? ''} onChange={(e) => void saveSetting('output2', { ...settings.output2, displayId: e.target.value === '' ? null : Number(e.target.value) })}>

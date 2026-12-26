@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Hourglass, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { allTimers, countdownTimer, COUNTDOWN_PROP, COUNTDOWN_TIMER, DEFAULT_MESSAGE, DEFAULT_PROP, DEFAULT_TIMER } from '@shared/overlays'
-import { allLayouts, BUILTIN_LAYOUTS, layoutById, SAMPLE_FEED, STAGE_KIND_LABELS } from '@shared/stage'
+import { allLayouts, BUILTIN_LAYOUTS, SAMPLE_FEED, STAGE_KIND_LABELS } from '@shared/stage'
 import type { MessageDef, PropDef, StageElement, StageElementKind, StageLayout, TimerDef } from '@shared/types'
 import { Stage as ScaledStage } from '../components/OutputView'
 import { OverlayLayer, timerText, useNow } from '../components/OverlayLayer'
@@ -12,7 +12,9 @@ import { useOperator } from './store'
 import { usePresentations } from './presentationStore'
 import { ScheduleTab } from './Scheduler'
 import { ScreenPanel } from './ScreenPanel'
-import { openOutput2Editor } from './openEditors'
+import { useEditedLayout } from './stageNow'
+import { StageAutoFields } from './StageEditor'
+import { openExtrasEditor, openOutput2Editor } from './openEditors'
 import { useShowView, type TimersTab } from './showView'
 import { RangeInput } from './RangeInput'
 import { confirmAsk } from './confirm'
@@ -74,6 +76,8 @@ export function ShowSetupBody() {
           <h3 className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Second Screen</h3>
           <ScreenPanel kind="output2" variant="compact" />
           <EditorCard title="Second Screen editor" blurb="Another projector or TV: the same picture, slides only, big words for the back of the room, or fill and key for a vision mixer. Pick the look and its display." action="Edit the second screen" onOpen={() => void openOutput2Editor()} />
+          <h3 className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Extra Outputs</h3>
+          <EditorCard title="LED side walls and more screens" blurb="Up to four more outputs, each with its own shape, text position and background. Part of LeurCast Pro." action="Set up extra outputs" onOpen={() => void openExtrasEditor()} />
         </>
       )}
       {view === 'streaming' && <StreamingWorkspace />}
@@ -340,7 +344,7 @@ function StageTab() {
   const now = useNow(500)
   const [addKind, setAddKind] = useState<StageElementKind>('next')
   const layouts = allLayouts(settings.stageLayouts)
-  const layout = layoutById(settings.stageLayouts, settings.stageLayoutId)
+  const { layout, pick } = useEditedLayout()
   const builtin = layout.id.startsWith('builtin:')
   const saveLayouts = (next: StageLayout[]) => void saveSetting('stageLayouts', next)
   const patchLayout = (p: Partial<StageLayout>) => saveLayouts(settings.stageLayouts.map((l) => (l.id === layout.id ? { ...l, ...p } : l)))
@@ -348,7 +352,7 @@ function StageTab() {
   const duplicate = () => {
     const copy: StageLayout = { ...layout, id: uid('layout'), name: `${layout.name} copy`, elements: layout.elements.map((e) => ({ ...e, id: uid('e') })) }
     saveLayouts([...settings.stageLayouts, copy])
-    void saveSetting('stageLayoutId', copy.id)
+    pick(copy.id)
   }
   return (
     <div className="flex flex-col gap-4">
@@ -379,8 +383,9 @@ function StageTab() {
           </div>
         </div>
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2 text-xs text-muted">
+          <StageAutoFields />
           <label className="flex flex-col gap-1">Layout
-            <select value={layout.id} className={field} onChange={(e) => void saveSetting('stageLayoutId', e.target.value)}>
+            <select value={layout.id} className={field} onChange={(e) => pick(e.target.value)}>
               <optgroup label="Built in">{BUILTIN_LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>
               {settings.stageLayouts.length > 0 && <optgroup label="Yours">{settings.stageLayouts.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</optgroup>}
             </select>
@@ -388,7 +393,7 @@ function StageTab() {
           <div className="flex gap-2">
             <button className={btn} disabled={layouts.length >= 40} onClick={duplicate}>Duplicate to edit</button>
             {!builtin && <button className={`${btn} hover:border-live`} onClick={async () => {
-              if (await confirmAsk(`Delete the layout “${layout.name}”?`)) { saveLayouts(settings.stageLayouts.filter((l) => l.id !== layout.id)); void saveSetting('stageLayoutId', BUILTIN_LAYOUTS[0].id) }
+              if (await confirmAsk(`Delete the layout “${layout.name}”?`)) { saveLayouts(settings.stageLayouts.filter((l) => l.id !== layout.id)); pick(BUILTIN_LAYOUTS[0].id) }
             }}><Trash2 size={14} /> Delete</button>}
           </div>
           {builtin && <p>Built-in layouts cannot be changed. Choose Duplicate to edit a copy: you can then choose exactly what appears, where, and how big.</p>}

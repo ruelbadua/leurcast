@@ -22,7 +22,7 @@ import type { RunResult } from '@shared/macros'
 import type { LayeredSlides, PptxImportOptions, PptxImportResult, PptxStartResult, SlideRenderer } from '@shared/importSlides'
 import type { PcoImportResult, PcoPlan, PcoPreview, PcoReply, PcoServiceType, PcoStatus } from '@shared/planningCenter'
 import type { ReadResult } from '@shared/lyricsImport'
-import type { LyricsPage, SearchEngine } from '@shared/lyricsSearch'
+import type { LyricsOptions, LyricsPage, SearchEngine } from '@shared/lyricsSearch'
 import type { VmixAction, VmixSettings, VmixState } from '@shared/vmix'
 import type { ObsCommand, ObsSettings, ObsState } from '@shared/obs'
 import type { PexelsKind, PexelsPage, PexelsReply, PexelsSaveResult, PexelsStatus } from '@shared/pexels'
@@ -177,6 +177,7 @@ const api = {
     /** Round 182: finds the song on the open page; `wait`: read the result that is opened next. */
     read: (): Promise<ReadResult> => ipcRenderer.invoke('lyrics:read'),
     wait: (on: boolean): Promise<void> => ipcRenderer.invoke('lyrics:wait', on),
+    options: (o: LyricsOptions): Promise<void> => ipcRenderer.invoke('lyrics:options', o),
     onRead: (cb: (r: ReadResult) => void) => on<ReadResult>('lyrics:read', cb),
     onWaiting: (cb: (on: boolean) => void) => on<boolean>('lyrics:waiting', cb),
     outside: (): Promise<void> => ipcRenderer.invoke('lyrics:outside'),
@@ -429,6 +430,8 @@ const api = {
     removeItem: (id: number, itemId: number): Promise<PlaylistFull> => ipcRenderer.invoke('playlists:removeItem', id, itemId),
     moveItem: (id: number, itemId: number, to: number): Promise<PlaylistFull> => ipcRenderer.invoke('playlists:moveItem', id, itemId, to),
     updateItem: (id: number, itemId: number, patch: ItemPatch): Promise<PlaylistFull> => ipcRenderer.invoke('playlists:updateItem', id, itemId, patch),
+    /** Round 190: a text slide of a service becomes a slide the designer can open. */
+    designSlide: (id: number, itemId: number): Promise<{ playlist: PlaylistFull; presentationId: number; slideId: string }> => ipcRenderer.invoke('playlists:designSlide', id, itemId),
     setActive: (id: number, itemId: number | null): Promise<void> => ipcRenderer.invoke('playlists:setActive', id, itemId),
     setGroup: (id: number, group: string): Promise<void> => ipcRenderer.invoke('playlists:setGroup', id, group),
     reorder: (ids: number[]): Promise<void> => ipcRenderer.invoke('playlists:reorder', ids),
@@ -455,6 +458,15 @@ const api = {
   // Round 58: Identify shows a screen's name on the screen itself for a few seconds.
   /** Round 163: built-in motion loops that have their seamless video (id → file name). */
   loopVideos: (): Promise<Record<string, import('@shared/loopVideo').LoopVideoEntry>> => ipcRenderer.invoke('motion:loopVideos'),
+  /** Round 190: extra outputs. Every call answers with the state of all of them, by id. */
+  extra: {
+    open: (id: string): Promise<Record<string, AudienceStatus>> => ipcRenderer.invoke('extra:open', id),
+    close: (id: string): Promise<Record<string, AudienceStatus>> => ipcRenderer.invoke('extra:close', id),
+    status: (): Promise<Record<string, AudienceStatus>> => ipcRenderer.invoke('extra:status'),
+    setFullscreen: (id: string, on: boolean): Promise<Record<string, AudienceStatus>> => ipcRenderer.invoke('extra:setFullscreen', id, on),
+    requestWindowed: (): Promise<void> => ipcRenderer.invoke('extra:requestWindowed'),
+    onStatus: (cb: (s: Record<string, AudienceStatus>) => void) => on<Record<string, AudienceStatus>>('extra:status', cb)
+  },
   screens: {
     identify: (role: 'audience' | 'stage' | 'output2' | 'all'): Promise<string[]> => ipcRenderer.invoke('screens:identify', role),
     onIdentify: (cb: (role: string) => void): (() => void) => on<string>('screens:identify', cb)

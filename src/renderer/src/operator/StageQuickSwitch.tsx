@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { MonitorSpeaker, SlidersHorizontal, Check } from 'lucide-react'
+import { stageAutoOn } from '@shared/stageAuto'
+import { useStageLayoutNow } from './stageNow'
+import { MonitorSpeaker, WandSparkles, SlidersHorizontal, Check } from 'lucide-react'
 import { MAX_STAGE_QUICK, allLayouts, quickLayouts, stageShortName, DEFAULT_STAGE_QUICK } from '@shared/stage'
 import { FloatingMenu, MenuLabel, menuItem } from './FloatingMenu'
 import { useOperator } from './store'
@@ -13,6 +15,7 @@ export function StageQuickSwitch() {
   const settings = useOperator((s) => s.settings)
   const saveSetting = useOperator((s) => s.saveSetting)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const auto = stageAutoOn(settings), now = useStageLayoutNow().layout.id
   const quick = quickLayouts(settings.stageLayouts, settings.stageQuick)
   const chosen = settings.stageQuick ?? DEFAULT_STAGE_QUICK
   const toggle = (id: string) => {
@@ -23,11 +26,13 @@ export function StageQuickSwitch() {
     <div className="flex min-w-0 items-center gap-1.5" role="group" aria-label="Stage display layout" data-stage-quick>
       <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted" title="What the stage display shows"><MonitorSpeaker size={13} aria-hidden /> Stage</span>
       <div className="flex min-w-0 flex-1 flex-wrap gap-1">
+        <button aria-pressed={auto} data-stage-auto title="The stage picks its layout by itself: one for songs, one for slide decks, one for PowerPoint. Press a layout to hold it." onClick={() => { if (!auto) void saveSetting('stageAuto', { ...settings.stageAuto, on: true }) }}
+          className={`flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs transition-colors ${auto ? 'border-preview bg-preview font-semibold text-onaccent' : 'border-line bg-raised text-ink hover:border-muted'}`}><WandSparkles size={12} aria-hidden /> Auto</button>
         {quick.map((l) => {
-          const on = settings.stageLayoutId === l.id
+          const on = now === l.id
           return (
-            <button key={l.id} aria-pressed={on} title={`Stage display: ${l.name}`} onClick={() => { if (!on) void saveSetting('stageLayoutId', l.id) }}
-              className={`whitespace-nowrap rounded-md border px-2 py-1 text-xs transition-colors ${on ? 'border-preview bg-preview font-semibold text-onaccent' : 'border-line bg-raised text-ink hover:border-muted'}`}>{stageShortName(l)}</button>
+            <button key={l.id} aria-pressed={on} title={`Stage display: ${l.name}${auto ? on ? ' (picked by Auto; press to hold it)' : ' (turns Auto off)' : ''}`} onClick={() => { if (!on || auto) void saveSetting('stageLayoutId', l.id) }}
+              className={`whitespace-nowrap rounded-md border px-2 py-1 text-xs transition-colors ${on ? (auto ? 'border-preview bg-preview/15 font-semibold text-ink' : 'border-preview bg-preview font-semibold text-onaccent') : 'border-line bg-raised text-ink hover:border-muted'}`}>{stageShortName(l)}</button>
           )
         })}
       </div>

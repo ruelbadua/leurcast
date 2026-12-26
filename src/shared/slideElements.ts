@@ -34,6 +34,12 @@ export function newPresSlide(kind: SlideKind, newId: () => string, name?: string
   }
 }
 
+/** Round 190: a service's text slide as a slide for the designer. One box inside the usual margin, in the standard text format, so it looks just as it did. */
+export function slideOfText(c: { title: string; text: string; background: string; media: PresSlide['media']; color?: string; music?: PresSlide['music'] }, newId: () => string): PresSlide {
+  const M = DEFAULT_FORMAT.margin
+  return { id: newId(), name: c.title, background: c.background, media: c.media, elements: [box(newId(), M, M, 100 - 2 * M, 100 - 2 * M, c.text, null)], playback: null, notes: '', ...(c.color ? { color: c.color } : {}), ...(c.music ? { music: c.music } : {}) }
+}
+
 export const elementsText = (els: SlideElement[]): string => els.filter((e) => e.kind === 'text' && e.text.trim()).map((e) => plainText(e.text)).join('\n')
 
 export function newElement(kind: 'text' | 'image' | 'shape' | 'camera', newId: () => string, shape: ShapeKind = 'rounded'): SlideElement {

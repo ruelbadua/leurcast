@@ -225,7 +225,7 @@ export function mapSettingsMedia(st: Record<string, unknown>, f: MediaMapper): R
   }
   if (Array.isArray(out.props)) out.props = (out.props as Record<string, unknown>[]).map((p) => (typeof p?.assetId === 'number' ? { ...p, assetId: f(p.assetId) } : p))
   // Round 185: the rest of the settings that name files. They kept the numbers of the computer the backup came from.
-  for (const k of ['countdownDesigns', 'streamLayout', 'streamLayouts', 'streamScenes', 'camera', 'cameraPresets', 'scratchSlides']) if (k in out) out[k] = mapRefMedia(out[k], f)
+  for (const k of ['countdownDesigns', 'streamLayout', 'streamLayouts', 'streamScenes', 'camera', 'cameraPresets', 'scratchSlides', 'extraOutputs']) if (k in out) out[k] = mapRefMedia(out[k], f)
   if (Array.isArray(out.streamScenes)) { // a step without its file is no step
     out.streamScenes = (out.streamScenes as Record<string, unknown>[]).map((s) => (Array.isArray(s?.items)
       ? { ...s, items: (s.items as Record<string, unknown>[]).filter((i) => !(i && ((['video', 'picture'].includes(String(i.kind)) && i.assetId === null) || (i.kind === 'loop' && i.motion === null)))) } : s))

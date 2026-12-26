@@ -1,3 +1,5 @@
+import { MAX_VERSIONS } from '@shared/compareFit'
+import { comparedVersions } from '@shared/scripture'
 import { firstColor } from './BgColorInput'
 import { FIRST_BIBLE } from '@shared/bibleCatalog'
 import { BibleCatalogDialog } from './BibleCatalog'
@@ -195,24 +197,29 @@ export function BibleSlideOptions() {
   const translations = useBible((s) => s.translations)
   const main = useBible((s) => s.current())
   const others = translations.filter((t) => t.abbreviation !== main)
+  const shown = comparedVersions(opts, main ?? '').filter((n) => others.some((t) => t.abbreviation === n))
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1 text-xs text-muted">
-        <label className="flex flex-col gap-1">Second translation
-          <select aria-label="Second translation" className={field} value={opts.parallel && opts.parallel !== main ? opts.parallel : ''} disabled={!others.length} onChange={(e) => setOptions({ parallel: e.target.value || undefined })}>
-            <option value="">None (one translation)</option>
-            {others.map((t) => <option key={t.id} value={t.abbreviation}>{t.abbreviation} – {t.name}</option>)}
+      <div className="flex flex-col gap-1.5 text-xs text-muted" data-compare-versions>
+        <span className="text-sm text-ink">Compare versions</span>
+        {[...shown, ...(shown.length < Math.min(MAX_VERSIONS - 1, others.length) ? [''] : [])].map((name, i) => (
+          <select key={i} aria-label={i === 0 ? 'Second translation' : `Version ${i + 2}`} className={field} value={name} disabled={!others.length} onChange={(e) => {
+            const next = e.target.value ? [...shown.slice(0, i), e.target.value, ...shown.slice(i + 1)] : shown.filter((_, k) => k !== i)
+            setOptions({ parallel: next[0], parallelMore: next.slice(1) })
+          }}>
+            <option value="">{i === 0 ? 'None (one translation)' : name ? 'Remove this version' : 'Add another version…'}</option>
+            {others.filter((t) => t.abbreviation === name || !shown.includes(t.abbreviation)).map((t) => <option key={t.id} value={t.abbreviation}>{t.abbreviation} – {t.name}</option>)}
           </select>
-        </label>
-        {opts.parallel && opts.parallel !== main && (
+        ))}
+        {shown.length > 0 && (
           <div role="radiogroup" aria-label="Second translation layout" className="flex rounded-lg border border-line bg-base p-0.5">
-            {([['side', 'Side by side'], ['stacked', 'One above the other']] as const).map(([v, l]) => (
+            {([['side', 'Side by side'], ['stacked', 'Stacked']] as const).map(([v, l]) => (
               <button key={v} role="radio" aria-checked={(opts.parallelLayout ?? 'side') === v} onClick={() => setOptions({ parallelLayout: v })}
                 className={`flex-1 rounded-md px-2 py-1 ${(opts.parallelLayout ?? 'side') === v ? 'bg-raised font-semibold text-ink' : 'hover:text-ink'}`}>{l}</button>
             ))}
           </div>
         )}
-        <span>{others.length ? 'The same verses in both translations on every slide, each sized to fit. A long verse is kept whole.' : 'Import a second translation to show two together.'}</span>
+        <span>{others.length ? 'The same verses in every version, all at the largest size that fits the screen. A long verse is kept whole. Fewer verses on a slide means larger words.' : 'Import a second translation to compare versions.'}</span>
       </div>
       <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" className="mt-0.5" checked={opts.combinePicked !== false} onChange={(e) => setOptions({ combinePicked: e.target.checked })} />
         <span><span className="text-sm text-ink">Put picked verses together on one slide</span><span className="block">Ctrl+Click or Shift+Click several verses, then Send: they show as one passage and the text shrinks to fit.</span></span></label>

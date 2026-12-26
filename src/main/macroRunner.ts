@@ -1,5 +1,6 @@
 import type { PtzCommand } from '@shared/ptz'
 import { allTimers } from '@shared/overlays'
+import { AUTO_LAYOUT } from '@shared/stageAuto'
 import { allLayouts } from '@shared/stage'
 import { planMacro, type Effect, type PlanContext } from '@shared/macros'
 import type { AudioOp, MacroAction, RunResult } from '@shared/macros'
@@ -44,7 +45,7 @@ export class MacroRunner {
     return {
       looks: s.get('looks'), messages: s.get('messages'), props: s.get('props'),
       timerIds: new Set(allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }).map((t) => t.id)),
-      stageLayoutIds: new Set(allLayouts(s.get('stageLayouts')).map((l) => l.id)),
+      stageLayoutIds: new Set([AUTO_LAYOUT, ...allLayouts(s.get('stageLayouts')).map((l) => l.id)]),
       audioPlaylistIds: new Set(s.get('audioPlaylists').map((p) => p.id)),
       cameraSourceIds: new Set((s.get('camera').sources ?? []).map((c) => c.id)),
       cameraPositions: new Set((s.get('camera').ptz?.presets ?? []).map((p) => p.slot)),

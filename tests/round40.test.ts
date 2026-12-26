@@ -135,7 +135,7 @@ describe('round 40: pictures, videos and web pages on the stage display', () => 
       const p = buildStagePayload({ ...SAMPLE_FEED, chords: '' }, l, initialOverlay, [], at(10, 0), visual) // a picture slide has no chords
       const boxes = p.items.filter((i) => i.media)
       expect(boxes.length, l.name).toBeGreaterThanOrEqual(1)
-      expect(boxes.every((b) => b.kind === 'current' || b.kind === 'chords')).toBe(true)
+      expect(boxes.every((b) => b.kind === 'current' || b.kind === 'chords' || b.kind === 'fullSong')).toBe(true)
     }
     // A song's chords stay chords (musicians need them); a box set to words only keeps the words.
     expect(buildStagePayload(SAMPLE_FEED, BUILTIN_LAYOUTS.find((l) => l.id === 'builtin:chords')!, initialOverlay, [], at(10, 0), visual).items.find((i) => i.kind === 'chords')?.mono).toBe(true)

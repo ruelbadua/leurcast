@@ -22,6 +22,7 @@ export interface StageItem {
   alt?: string // the same text with Nashville numbers instead of letters (a tablet can choose which to show)
   pref?: 'letters' | 'numbers' // what the song asks to show first when the tablet has no choice of its own
   frame?: { color: string; caption: string } // an outlined box with its caption in the bottom edge
+  song?: StageFeed['song'] // round 190: the whole song, drawn in two columns
   media?: StageMedia // round 40: a picture, video or web page on air, drawn in this box instead of the words
 }
 
@@ -71,6 +72,7 @@ export function buildStagePayload(feed: StageFeed, layout: StageLayout, overlay:
       case 'section': return { ...base, text: feed.section }
       case 'position': return { ...base, text: feed.position }
       case 'current': return visual && e.media !== false ? { ...base, text: '', media: visual } : { ...base, text: feed.current, ...zoomOf(feed) }
+      case 'fullSong': return visual ? { ...base, media: visual } : feed.song ? { ...base, song: feed.song } : { ...base, text: feed.current, ...zoomOf(feed) }
       case 'status': return { ...base, text: status }
       case 'clock': return { ...base, text: clockText(now) }
       case 'timer': return { ...base, text: timerText(timers.find((t) => t.id === e.timerId) ?? timers.find((t) => t.id !== COUNTDOWN_TIMER) ?? timers[0], overlay, now) }

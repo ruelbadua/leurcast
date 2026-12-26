@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { nextId } from './stableIds'
 import { describeCue, isCountdownCue, lookOf, type CountdownCue } from '@shared/countdownItem'
 import { arrangeSections, arrangementShort } from '@shared/arrangements'
@@ -9,11 +10,11 @@ import { flatten } from '@shared/songOps'
 import { DEFAULT_FORMAT, resolveFormat } from '@shared/format'
 import { resolveMedia, formatDuration } from '@shared/media'
 import { getAsset } from './mediaRepo'
-import { getPresentation, isDeleted } from './presentationRepo'
+import { createPresentation, deletePresentation, getPresentation, isDeleted, purgePresentation, setPresentationGroup } from './presentationRepo'
 import { getPassage } from './bibleRepo'
 import { parseReference } from '@shared/bibleRef'
-import { buildScriptureSlides, attachParallel } from '@shared/scripture'
-import { liveSlideOf } from '@shared/slideElements'
+import { buildScriptureSlides, attachVersions } from '@shared/scripture'
+import { liveSlideOf, slideOfText } from '@shared/slideElements'
 import { songCredit } from '@shared/ccli'
 import { autoSlideColor, isSlideColor, sectionColor } from '@shared/slideColors'
 import { parseBackgroundMedia } from '@shared/media'
@@ -40,6 +41,15 @@ export function listPlaylists(db: SqlDb, trashed: boolean): PlaylistSummary[] {
     id: Number(r.id), name: r.name, eventName: r.event_name ?? '', serviceDate: r.service_date,
     isTemplate: Number(r.is_template) === 1, itemCount: Number(r.n), updatedAt: r.updated_at, group: cleanGroup(r.group_name)
   }))
+}
+
+/** Width ÷ height of the audience screen, for text that is fitted to it. */
+function screenAspect(db: SqlDb): number {
+  try {
+    const get = (k: string): number => Number(JSON.parse((db.prepare('SELECT value FROM settings WHERE key = ?').get(k) as { value: string } | undefined)?.value ?? 'null'))
+    const a = get('outputWidth') / get('outputHeight')
+    return a > 0.2 && a < 6 ? a : 16 / 9
+  } catch { return 16 / 9 }
 }
 
 function parseCustom(json: string | null): { title: string; text: string; background: string; media: import('@shared/types').BackgroundMedia | null; color?: string; countdown?: CountdownCue; music?: import('@shared/types').SlideMusic } {
@@ -192,15 +202,12 @@ function buildItemRaw(db: SqlDb, r: ItemRow): PlaylistItem {
     try {
       const passage = getPassage(db, abbr, ref.ref)
       if (passage.verses.length === 0) return gone(`Not found in ${abbr}`)
-      // A second translation shown with the first; if it is not installed any more, the slides show just the first.
-      const withSecond = (vs: typeof passage.verses) => {
-        if (!opts.parallel || opts.parallel === abbr) return vs
-        try { return attachParallel(vs, getPassage(db, opts.parallel, ref.ref).verses) } catch { return vs }
-      }
+      // Other versions shown with the first; one that is not installed any more is left out.
+      const compared = attachVersions(passage.verses, opts, abbr, (name) => { try { return getPassage(db, name, ref.ref).verses } catch { return [] } })
       return {
         ...base, type: 'bible', title: passage.reference, missing: false, inTrash: false, custom: null,
         subtitle: `${passage.translation.abbreviation}${passage.missing.length ? ` · missing: ${passage.missing.join('; ')}` : ''}`,
-        slides: buildScriptureSlides(withSecond(passage.verses), passage.translation.abbreviation, opts, `${id}:v`)
+        slides: buildScriptureSlides(compared, passage.translation.abbreviation, opts, `${id}:v`, screenAspect(db))
       }
     } catch { return gone(`Translation “${abbr}” is not installed`) }
   }
@@ -393,6 +400,28 @@ export function updateItem(db: SqlDb, playlistId: number, itemId: number, patch:
     touch(db, playlistId)
   })
   return must(db, playlistId)
+}
+
+/**
+ * Round 190: opens a service's text slide to the slide designer. The slide becomes a presentation of its own (in the group "From
+ * playlists"), and the item stays the same item: its place, group, notes, time and key are kept.
+ */
+export function designTextSlide(db: SqlDb, playlistId: number, itemId: number): { playlist: PlaylistFull; presentationId: number; slideId: string } {
+  const row = db.prepare('SELECT item_type, ref_text FROM playlist_items WHERE id = ? AND playlist_id = ?').get(itemId, playlistId) as { item_type: string; ref_text: string | null } | undefined
+  if (!row) throw new Error('That item is no longer in the playlist.')
+  const c = parseCustom(row.ref_text)
+  if (row.item_type !== 'slide' || c.countdown) throw new Error('Only text slides open in the slide designer this way.')
+  const slide = slideOfText(c, () => randomUUID())
+  const pres = createPresentation(db, { title: c.title.trim() || 'Text slide', category: 'other', isTemplate: false, background: 'transparent', backgroundMedia: null, format: { ...DEFAULT_FORMAT }, slides: [slide] })
+  try {
+    setPresentationGroup(db, pres.id, 'From playlists')
+    tx(db, () => {
+      const r = db.prepare("UPDATE playlist_items SET item_type = 'presentation', ref_id = ?, ref_text = NULL WHERE id = ? AND playlist_id = ? AND item_type = 'slide'").run(pres.id, itemId, playlistId)
+      if (Number(r.changes) !== 1) throw new Error('That item is no longer in the playlist.')
+      touch(db, playlistId)
+    })
+  } catch (e) { deletePresentation(db, pres.id); purgePresentation(db, pres.id); throw e }
+  return { playlist: must(db, playlistId), presentationId: pres.id, slideId: slide.id }
 }
 
 /** Progress marker only. It never puts anything on the audience screen. */

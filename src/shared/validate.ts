@@ -12,6 +12,8 @@ import { isBgColor, isFontName, parseFormat, parseFormatPatch } from './format'
 import { isLangCode } from './i18n'
 import { parseKey } from './chords'
 import { DEFAULT_BIBLE_SETTINGS } from './bibleDefaults'
+import { MAX_VERSIONS } from './compareFit'
+import { DEFAULT_STAGE_AUTO, isStageAuto, isStageSong, STAGE_AUTO_KINDS } from './stageAuto'
 import { DEFAULT_STAGE_LAYOUT_ID, DEFAULT_STAGE_QUICK, MAX_STAGE_QUICK } from './stage'
 import { parseReference } from './bibleRef'
 import { parseBackgroundMedia } from './media'
@@ -42,6 +44,7 @@ import { DEFAULT_RECORD, isRecordSettings } from './record'
 import { DEFAULT_STREAM, isStreamSettings } from './stream'
 import { DEFAULT_CCLI, isCcliSettings } from './ccli'
 import { DEFAULT_MIDI, isMidiSettings } from './midi'
+import { isExtraOutputs } from './extraOutputs'
 import { DEFAULT_OUTPUT2, isOutput2Settings } from './output2'
 import { DEFAULT_AUDIENCE_LAYOUT, isAudienceLayout } from './audienceLayout'
 import { isSlideColor } from './slideColors'
@@ -203,6 +206,7 @@ export const DEFAULT_SETTINGS: Settings = {
   songMaxLines: 4,
   stageDisplayId: null,
   stageLayoutId: DEFAULT_STAGE_LAYOUT_ID,
+  stageAuto: DEFAULT_STAGE_AUTO, // after stageLayoutId: a restore sets them in this order, and a layout chosen by hand turns Auto off
   stageQuick: DEFAULT_STAGE_QUICK,
   stageLayouts: [],
   timers: [],
@@ -246,6 +250,7 @@ export const DEFAULT_SETTINGS: Settings = {
   secondLanguage: DEFAULT_SECOND_LANGUAGE,
   midi: DEFAULT_MIDI,
   output2: DEFAULT_OUTPUT2,
+  extraOutputs: [],
   monitorDock: 'rail',
   audienceLayout: DEFAULT_AUDIENCE_LAYOUT,
   livePreviews: false, // Round 79: the operator's previews show still pictures unless Best quality is chosen
@@ -345,6 +350,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'twoCameraCheck': return value === null || isTwoCameraCheck(value) ? { ok: true } : bad('Invalid two-camera check.')
     case 'motionDesigns': return Array.isArray(value) && value.length <= 300 && value.every((d) => isMotionDesign(d, isMotionId)) && new Set(value.map((d: { id: string }) => d.id)).size === value.length ? { ok: true } : bad('Invalid motion designs.')
     case 'monitorDock': return value === 'rail' || value === 'top' ? { ok: true } : bad('Choose where the monitors go.')
+    case 'extraOutputs': return isExtraOutputs(value) ? { ok: true } : bad('Invalid extra outputs.')
     case 'output2': return isOutput2Settings(value) ? { ok: true } : bad('Invalid second screen settings.')
     case 'midi': return isMidiSettings(value) ? { ok: true } : bad('Invalid MIDI settings.')
     case 'secondLanguage': return isSecondLanguage(value) ? { ok: true } : bad('Invalid second-language settings.')
@@ -373,6 +379,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'stageQuick': return Array.isArray(value) && value.length <= MAX_STAGE_QUICK && value.every((v) => typeof v === 'string' && v.length > 0 && v.length <= 80) && new Set(value).size === value.length ? { ok: true } : bad('Choose up to six stage layouts.')
     case 'stageLayoutId':
       return typeof value === 'string' && value.length > 0 && value.length <= 80 ? { ok: true } : bad('Invalid stage layout.')
+    case 'stageAuto': return isStageAuto(value) ? { ok: true } : bad('Invalid automatic stage layouts.')
     case 'stageLayouts':
       return Array.isArray(value) && value.length <= 30 && value.every(isStageLayout) && new Set((value as StageLayout[]).map((l) => l.id)).size === value.length ? { ok: true } : bad('Invalid stage layouts.')
     case 'countdown':
@@ -549,10 +556,11 @@ export function parseBibleOptions(x: unknown): BibleOptions | null {
       (o.referenceStyle !== 'full' && o.referenceStyle !== 'short') || typeof o.showTranslation !== 'boolean' || typeof o.background !== 'string' ||
       !isBgColor(o.background) || !format || (o.combinePicked !== undefined && typeof o.combinePicked !== 'boolean') ||
       (o.parallel !== undefined && (typeof o.parallel !== 'string' || !/^[A-Za-z0-9._-]{1,12}$/.test(o.parallel))) ||
+      (o.parallelMore !== undefined && !(Array.isArray(o.parallelMore) && o.parallelMore.length <= MAX_VERSIONS - 2 && o.parallelMore.every((v) => typeof v === 'string' && /^[A-Za-z0-9._-]{1,12}$/.test(v)))) ||
       (o.parallelLayout !== undefined && o.parallelLayout !== 'side' && o.parallelLayout !== 'stacked')) return null
   const media = o.media === null ? null : parseBackgroundMedia(o.media)
   if (o.media !== null && !media) return null
-  return { ...(typeof o.combinePicked === 'boolean' ? { combinePicked: o.combinePicked } : {}), ...(typeof o.parallel === 'string' ? { parallel: o.parallel } : {}), ...(o.parallelLayout === 'side' || o.parallelLayout === 'stacked' ? { parallelLayout: o.parallelLayout } : {}), versesPerSlide: o.versesPerSlide, maxChars: o.maxChars, showVerseNumbers: o.showVerseNumbers, showReference: o.showReference,
+  return { ...(typeof o.combinePicked === 'boolean' ? { combinePicked: o.combinePicked } : {}), ...(typeof o.parallel === 'string' ? { parallel: o.parallel } : {}), ...(Array.isArray(o.parallelMore) && o.parallelMore.length ? { parallelMore: o.parallelMore as string[] } : {}), ...(o.parallelLayout === 'side' || o.parallelLayout === 'stacked' ? { parallelLayout: o.parallelLayout } : {}), versesPerSlide: o.versesPerSlide, maxChars: o.maxChars, showVerseNumbers: o.showVerseNumbers, showReference: o.showReference,
     referenceStyle: o.referenceStyle, showTranslation: o.showTranslation, background: o.background, media, format }
 }
 
@@ -635,7 +643,7 @@ export function isPropDef(x: unknown): x is PropDef {
     (p.timerId === null || idOk(p.timerId)) && rng(p.x, 0, 100) && rng(p.y, 0, 100) && rng(p.w, 1, 100) && rng(p.h, 1, 100) &&
     rng(p.opacity, 0, 100) && hex(p.color) && rng(p.fontScale, 40, 400) && (p.target === undefined || p.target === 'both' || p.target === 'audience' || p.target === 'stream')
 }
-const KINDS = ['title', 'section', 'current', 'next', 'nextItem', 'timer', 'clock', 'message', 'position', 'status', 'notes', 'chords', 'videoTime', 'livePreview', 'sermon']
+const KINDS = ['title', 'section', 'current', 'next', 'nextItem', 'timer', 'clock', 'message', 'position', 'status', 'notes', 'chords', 'videoTime', 'livePreview', 'sermon', 'fullSong']
 export function isStageElement(x: unknown): x is StageElement {
   if (typeof x !== 'object' || x === null) return false
   const e = x as Record<string, unknown>
@@ -686,6 +694,8 @@ export function parseStageFeed(x: unknown): StageFeed | null {
     const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi
     if (typeof z !== 'object' || z === null || !ok(z.scale, 1, 4) || !ok(z.x, 0, 100) || !ok(z.y, 0, 100)) return null
   }
+  if (f.kind !== undefined && !STAGE_AUTO_KINDS.some((k) => k.id === f.kind)) return null
+  if (f.song !== undefined && !isStageSong(f.song)) return null
   if (f.nextSlide !== undefined && !isSlide(f.nextSlide)) return null
   return ['hasLive', 'black', 'frozen', 'textCleared'].every((k) => typeof f[k] === 'boolean') ? (f as unknown as StageFeed) : null
 }

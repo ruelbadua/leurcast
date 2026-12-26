@@ -58,7 +58,7 @@
     {
       "id": "pro",
       "name": "LeurCast Pro",
-      "tagline": "More for every service: a second screen, websites and YouTube, built-in motion loops, more countdowns and the Countdown designer, background music, more Bibles and Planning Center.",
+      "tagline": "More for every service: a second screen, LED side walls and extra outputs, websites and YouTube, built-in motion loops, more countdowns and the Countdown designer, background music, more Bibles and Planning Center.",
       "price": {
         "amount": 20,
         "regular": 25,
@@ -69,6 +69,10 @@
         {
           "title": "Second audience screen",
           "what": "A second audience screen with its own look."
+        },
+        {
+          "title": "Extra outputs: LED side walls and more screens",
+          "what": "Up to four more screens or LED walls, each with its own shape, text position and background."
         },
         {
           "title": "Websites and YouTube on screen",

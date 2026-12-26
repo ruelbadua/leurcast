@@ -82,6 +82,19 @@ export function openEditor(t: EditTarget): void {
   useSlideEditor.setState({ target: t })
 }
 
+/** Round 190: a text slide of the open service in the slide designer; closing it comes back to the service. */
+export async function designTextSlide(itemId: number): Promise<void> {
+  const op = useOperator.getState(), playlistId = op.playlist?.id
+  const made = playlistId === undefined ? null : await op.designItemSlide(itemId)
+  if (!made || playlistId === undefined) return
+  useSlideEditor.setState({ target: null, returnTo: { playlistId, itemId, slideId: `${itemId}:${made.slideId}` } })
+  await usePresentations.getState().open(made.presentationId)
+  if (usePresentations.getState().pres?.id !== made.presentationId) { useSlideEditor.setState({ returnTo: null }); return }
+  useOperator.getState().select(made.slideId)
+  useOperator.getState().setDialog('designSlide')
+}
+export const DESIGN_HINT = 'Adds shapes, pictures, effects and animations. The slide keeps its place in the service and is also listed in Presentations, under “From playlists”.'
+
 /** After the designer closes, go back to the service and the slide that was being edited. Mounted once in the operator window. */
 export function useReturnAfterDesign(): void {
   const dialog = useOperator((s) => s.dialog)
@@ -195,6 +208,14 @@ function TextSlideEditor({ item, focus, onDone }: { item: PlaylistItem; focus: '
   const settings = useOperator((s) => s.settings)
   const updateItemNow = useOperator((s) => s.updateItemNow)
   const [c, setC] = useState(item.custom!)
+  const [busy, setBusy] = useState(false)
+  const design = async (): Promise<void> => {
+    setBusy(true)
+    useOperator.getState().setNotice(null)
+    await updateItemNow(item.id, { slide: c }) // what was typed here goes along
+    if (!useOperator.getState().notice) await designTextSlide(item.id)
+    setBusy(false)
+  }
   const { outputWidth: w, outputHeight: h } = settings
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_minmax(260px,320px)] gap-5">
@@ -210,8 +231,10 @@ function TextSlideEditor({ item, focus, onDone }: { item: PlaylistItem; focus: '
       </div>
       <div className="flex flex-col gap-3">
         <div className="overflow-hidden rounded-lg border border-line"><Stage w={w} h={h}><SlideFrame text={c.text} background={c.background} media={c.media} w={w} h={h} /></Stage></div>
+        {!c.countdown && <div className="flex flex-col gap-1.5 rounded-lg border border-line p-3 text-xs text-muted">
+          <button className={`${secondary} flex items-center justify-center gap-1.5`} data-design-text-slide disabled={busy} onClick={() => void design()}><Layers size={15} aria-hidden /> Open in the slide designer</button>{DESIGN_HINT}</div>}
         <div className="mt-auto flex justify-end gap-2"><button className={secondary} onClick={onDone}>Cancel</button>
-          <button className={primary} onClick={() => void updateItemNow(item.id, { slide: { title: c.title, text: c.text, background: c.background, media: c.media, ...(c.color ? { color: c.color } : {}), ...(c.music ? { music: c.music } : {}) } }).then(onDone)}><Check size={15} /> Save</button></div>
+          <button className={primary} disabled={busy} onClick={() => void updateItemNow(item.id, { slide: { title: c.title, text: c.text, background: c.background, media: c.media, ...(c.color ? { color: c.color } : {}), ...(c.music ? { music: c.music } : {}) } }).then(onDone)}><Check size={15} /> Save</button></div>
       </div>
     </div>
   )

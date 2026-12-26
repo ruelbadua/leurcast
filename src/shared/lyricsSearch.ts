@@ -15,10 +15,10 @@ export const isSearchEngine = (x: unknown): x is SearchEngine => SEARCH_ENGINES.
 export const MAX_QUERY = 200, MAX_PICKED = 20_000
 
 /** Title, artist or a few words, with "lyrics" added when it is not there. Null when there is nothing to look for. */
-export function searchUrl(engine: SearchEngine, query: string): string | null {
+export function searchUrl(engine: SearchEngine, query: string, noAds = false): string | null {
   const q = query.replace(/\s+/g, ' ').trim().slice(0, MAX_QUERY)
   if (!q) return null
-  return SEARCH_ENGINES.find((e) => e.id === engine)!.url + encodeURIComponent(/\blyrics?\b/i.test(q) ? q : `${q} lyrics`)
+  return SEARCH_ENGINES.find((e) => e.id === engine)!.url + encodeURIComponent(/\blyrics?\b/i.test(q) ? q : `${q} lyrics`) + (noAds && engine === 'duckduckgo' ? '&k1=-1' : '') // DuckDuckGo's own setting for a page without advertisements
 }
 /** Only ordinary web pages are opened in the panel. */
 export function isWebPage(url: string): boolean {
@@ -29,6 +29,10 @@ export function isResultsPage(url: string): boolean {
   try { const u = new URL(url); return (/(^|\.)google\.[a-z.]+$/.test(u.hostname) || /(^|\.)(bing|duckduckgo)\.com$/.test(u.hostname)) && !/^(sites|books|docs|drive)\./.test(u.hostname) } catch { return false }
 }
 export const hostOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
+
+/** Round 190. `ads`: leave advertisements out. `auto`: the song on a result is looked up as soon as the result is opened. */
+export interface LyricsOptions { ads: boolean; auto: boolean }
+export const isLyricsOptions = (x: unknown): x is LyricsOptions => typeof x === 'object' && x !== null && typeof (x as LyricsOptions).ads === 'boolean' && typeof (x as LyricsOptions).auto === 'boolean'
 
 export interface LyricsPage {
   url: string; title: string; loading: boolean; canBack: boolean; canForward: boolean

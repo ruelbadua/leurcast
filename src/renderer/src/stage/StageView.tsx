@@ -12,6 +12,7 @@ import { CountdownView } from '../components/CountdownView'
 import { Foreground } from '../audience/Audience'
 import { VideoStill } from '../components/VideoStill'
 import { videoCopyStill } from '@shared/mediaFollow'
+import type { StageSong } from '@shared/stageAuto'
 import { DEFAULT_FORMAT } from '@shared/format'
 
 /** Text that shrinks until it fits its box, so long lyrics never overflow and short ones stay as large as the layout allows. */
@@ -42,6 +43,39 @@ function FitText({ text, maxPx, color, bold, align, boxKey, grow = false }: { te
   return (
     <div ref={ref} style={{ width: '100%', height: '100%', overflow: 'hidden', color, fontWeight: bold ? 700 : 400, textAlign: align, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.15, display: 'flex', alignItems: 'center', justifyContent: align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center' }}>
       <span style={{ width: '100%' }}>{text}</span>
+    </div>
+  )
+}
+
+/**
+ * Round 190: the whole song in two columns (one in an upright box), at the largest size that holds all of it. The part being sung is
+ * marked and its slide is the brightest; a part that comes back shows only its name, and its words above are marked too.
+ */
+function FullSong({ song, maxPx, w, h, color, bold, hc }: { song: StageSong; maxPx: number; w: number; h: number; color: string; bold: boolean; hc: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const sig = JSON.stringify(song.parts), cols = w < h * 0.9 ? 1 : 2
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const over = (): boolean => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1
+    let lo = 8, hi = Math.max(9, Math.round(maxPx))
+    el.style.fontSize = `${hi}px`
+    if (!over()) return
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; el.style.fontSize = `${mid}px`; if (over()) hi = mid; else lo = mid }
+    el.style.fontSize = `${lo}px`
+  }, [sig, maxPx, w, h, cols])
+  const accent = hc ? '#ffd400' : '#3aa6ff'
+  return (
+    <div ref={ref} data-full-song={cols} style={{ width: '100%', height: '100%', overflow: 'hidden', columnCount: cols, columnGap: '1.2em', columnFill: 'auto', lineHeight: 1.18, color, fontWeight: bold ? 700 : 400, overflowWrap: 'anywhere' }}>
+      {song.parts.map((p, i) => {
+        const on = i === song.part, words = i === song.words
+        return (
+          <div key={i} data-song-part={on ? 'live' : words ? 'words' : ''} style={{ breakInside: 'avoid', padding: '0.15em 0.4em 0.25em', marginBottom: '0.3em', borderLeft: `0.16em solid ${on || words ? accent : 'transparent'}`, background: on || words ? 'rgba(58,166,255,0.16)' : undefined, opacity: on || words || hc ? 1 : 0.72 }}>
+            {p.label && <div style={{ fontSize: '0.62em', fontWeight: 700, letterSpacing: '0.04em', color: on ? accent : hc ? '#ffffff' : '#9aa4b8' }}>{p.label.toUpperCase()}{on && p.of !== undefined ? ' ◀' : ''}</div>}
+            {p.slides.map((t, n) => <div key={n} style={{ whiteSpace: 'pre-wrap', opacity: words && n !== song.slide && !hc ? 0.75 : 1, ...(words && n === song.slide ? { color: hc ? '#ffd400' : '#ffffff' } : {}) }}>{t}</div>)}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -104,6 +138,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
       case 'section': return fit(feed.section)
       case 'position': return fit(feed.position)
       case 'current': return visualBox() ?? zoomed(fit(feed.current))
+      case 'fullSong': return feed.song ? <FullSong song={feed.song} maxPx={size} w={(width * e.w) / 100} h={(height * e.h) / 100} color={color} bold={bold} hc={hc} /> : visualBox() ?? zoomed(fit(feed.current))
       case 'status': return fit(status)
       case 'videoTime': {
         // How long the playing video or audio has left (counting down). Empty when nothing is playing.

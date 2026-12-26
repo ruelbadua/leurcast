@@ -201,7 +201,8 @@ export interface Settings {
   shortcuts: Record<string, string[]> // overrides of the default key bindings
   songMaxLines: number // lines per slide when auto-splitting lyrics
   stageDisplayId: number | null // null = automatic (a display that is not the main or audience one)
-  stageLayoutId: string
+  stageLayoutId: string // the layout chosen by hand
+  stageAuto: import('./stageAuto').StageAuto // round 190: a layout for each kind of slide, switched by itself
   stageQuick: string[] // the stage layouts offered as quick buttons under the Live monitor (ids, at most six)
   stageLayouts: StageLayout[] // your own stage layouts (the built-in ones are always available)
   timers: TimerDef[]
@@ -248,6 +249,7 @@ export interface Settings {
   ccli: CcliSettings // song credits on screen and the CCLI usage count
   secondLanguage: SecondLanguageSettings // second-language lyrics under the main words
   midi: MidiSettings // MIDI notes and controllers that run macros and live commands
+  extraOutputs: import('./extraOutputs').ExtraOutput[] // round 190: LED side walls and more audience screens
   output2: Output2Settings // the second audience screen (another projector, the lobby, an overflow room)
   audienceLayout: AudienceLayout // where lyrics and the song credit sit on the audience screen (Audience display editor)
   performance: import('./performance').PerformanceSettings // the performance profile and what it turns on and off
@@ -566,7 +568,7 @@ export interface BibleTranslation {
   verseCount: number
   importedAt: string
 }
-export interface BibleVerse { book: number; chapter: number; verse: number; text: string; alt?: string } // alt: the same verse in the second translation, when one is shown
+export interface BibleVerse { book: number; chapter: number; verse: number; text: string; alt?: string; alts?: Record<string, string> } // alts: round 190, in any further versions, by short name. alt: the same verse in the second translation, when one is shown
 export interface BibleHit extends BibleVerse { reference: string }
 /** Inclusive range. v2 = 999 means "to the end of the chapter". */
 export interface BibleRange { c1: number; v1: number; c2: number; v2: number }
@@ -575,6 +577,7 @@ export interface BibleRef { book: number; ranges: BibleRange[] }
 export interface BibleOptions {
   combinePicked?: boolean // several picked verses go on one slide, sized to fit (missing = yes)
   parallel?: string // a second translation (its short name) shown with the first; missing = none
+  parallelMore?: string[] // round 190: further versions to compare (four in all, with the first)
   parallelLayout?: 'side' | 'stacked' // the two translations side by side (default) or one above the other
   versesPerSlide: number // 1..6
   maxChars: number // longest text on one slide; longer verses are split, never cut
@@ -740,7 +743,7 @@ export interface CountdownGradient { type: 'linear' | 'radial'; angle: number; c
 
 export type CountdownAnimation = 'none' | 'pulse' | 'heartbeat' | 'ring' | 'glow' | 'breathe' | 'tick' | 'flip' | 'bounce' | 'zoom' | 'slide' | 'blur' | 'swing' | 'neon' | 'float' | 'rainbow'
 
-export type StageElementKind = 'title' | 'section' | 'current' | 'next' | 'nextItem' | 'timer' | 'clock' | 'message' | 'position' | 'status' | 'notes' | 'chords' | 'videoTime' | 'livePreview' | 'sermon'
+export type StageElementKind = 'title' | 'section' | 'current' | 'next' | 'nextItem' | 'timer' | 'clock' | 'message' | 'position' | 'status' | 'notes' | 'chords' | 'videoTime' | 'livePreview' | 'sermon' | 'fullSong'
 export interface StageElement {
   id: string
   kind: StageElementKind
@@ -780,6 +783,10 @@ export interface StageFeed {
   key: string // the key those chords are in, so they can be shown as Nashville numbers
   chordMode?: 'letters' | 'numbers' // what the song asks the stage to show first (a stage tablet can still choose)
   zoom?: ZoomState // present only while the live slide is zoomed in; the stage's slide text follows it
+  /** Round 190: what kind of slide is live, so the stage can pick its layout by itself. */
+  kind?: import('./stageAuto').StageKindNow
+  /** Round 190: the whole song, part by part, for a Full song box. */
+  song?: import('./stageAuto').StageSong
   sermon?: string // the sermon notes page showing on the stage (stage display only)
   sermonPage?: string // "2 / 5" and the notes' title
   black: boolean

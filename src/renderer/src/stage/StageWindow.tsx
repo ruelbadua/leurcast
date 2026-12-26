@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { clickerAction } from '@shared/clicker'
 import { initialOverlay } from '@shared/overlays'
 import { EMPTY_FEED, layoutById } from '@shared/stage'
+import { stageLayoutNow } from '@shared/stageAuto'
 import type { LiveState, MediaState, OverlayState, Settings, StageFeed } from '@shared/types'
 import { useNow } from '../components/OverlayLayer'
 import { StageSurface } from './StageView'
@@ -39,7 +40,7 @@ export function StageWindow() {
   if (!settings) return <div className="h-screen w-screen bg-black" />
   return (
     <div className="relative h-screen w-screen bg-black" style={{ cursor: 'none' }}>
-      <StageSurface feed={feed} layout={layoutById(settings.stageLayouts, settings.stageLayoutId)} overlay={overlay} settings={settings} now={now} media={media} live={live} />
+      <StageSurface feed={feed} layout={layoutById(settings.stageLayouts, stageLayoutNow(settings, feed.kind))} overlay={overlay} settings={settings} now={now} media={media} live={live} />
       {settings.watermark?.showOnStage && <Watermark cfg={settings.watermark} />}
       <ScreenIdentify role="stage" names={settings.screenNames} />
     </div>

@@ -1,3 +1,4 @@
+import { Layers } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { BackgroundMedia, BibleTranslation, PresentationSummary, PlaylistSummary, SongSummary } from '@shared/types'
 import { buildScriptureSlides } from '@shared/scripture'
@@ -6,6 +7,7 @@ import { Modal } from './Panels'
 import { useRowsInView } from './rowsInView'
 import { useOperator } from './store'
 import { useAddTarget } from './addTarget'
+import { DESIGN_HINT, designTextSlide } from './SlideEditor'
 import { appendToPresentation, passageSlides, presentationSlides, songSlides, textSlide } from './contentSlides'
 import { usePresentations } from './presentationStore'
 import { BgColorInput } from './BgColorInput'
@@ -128,6 +130,19 @@ export function AddSlideDialog() {
   const [media, setMedia] = useState<BackgroundMedia | null>(null)
   const [error, setError] = useState<string | null>(null)
   const chips = useMemo(() => PRESETS, [])
+  const [busy, setBusy] = useState(false)
+  /** Round 190: adds the slide and opens it in the slide designer at once. */
+  const design = async () => {
+    if (!title.trim()) { setError('Give the slide a title so you can find it in the service order.'); return }
+    setBusy(true)
+    const had = new Set(useOperator.getState().playlist?.items.map((i) => i.id))
+    await addSlideItem({ title: title.trim(), text, background: bg, media })
+    const added = useOperator.getState().playlist?.items.find((i) => !had.has(i.id))
+    setBusy(false)
+    if (!added) return // the notice says why
+    setDialog(null)
+    await designTextSlide(added.id)
+  }
   const submit = async () => {
     if (!title.trim()) { setError('Give the slide a title so you can find it in the service order.'); return }
     if (target === 'service') await addSlideItem({ title: title.trim(), text, background: bg, media })
@@ -149,7 +164,8 @@ export function AddSlideDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
-          <button className={primary} onClick={() => void submit()}>{target === 'service' ? 'Add to service' : 'Add slide'}</button>
+          {target === 'service' && <button className={`${btn} flex items-center gap-1.5`} data-add-and-design disabled={busy} title={DESIGN_HINT} onClick={() => void design()}><Layers size={14} aria-hidden /> Add &amp; design…</button>}
+          <button className={primary} disabled={busy} onClick={() => void submit()}>{target === 'service' ? 'Add to service' : 'Add slide'}</button>
         </div>
       </div>
     </Modal>

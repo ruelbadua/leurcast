@@ -184,7 +184,7 @@ function PictureLoop({ url, still, stillUrl, colors, speed, svg = false, look, t
  * The list is asked for when a loop appears and every minute while one is waiting for its video.
  */
 const ROUTE = typeof location !== 'undefined' ? location.hash.replace(/^#\/?/, '') : ''
-let ON_SCREEN = /^(audience|stage|output2)\b/.test(ROUTE)
+let ON_SCREEN = /^(audience|stage|output2|extra)\b/.test(ROUTE)
 /** Round 165: where a window without LeurCast's api (the stream page's countdown frame) asks for the list instead. */
 let loopVideoSource: (() => Promise<Record<string, LoopVideoEntry>>) | null = null
 /**

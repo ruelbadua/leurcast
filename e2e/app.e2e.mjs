@@ -170,7 +170,7 @@ step('Help finds a topic by searching', async () => {
 
 step('Online lyrics opens beside the songs, asks for words, and closes', async () => {
   await op.getByRole('button', { name: 'Songs', exact: true }).first().click()
-  await op.getByRole('button', { name: /Search online/ }).click()
+  await op.getByRole('button', { name: /Find lyrics online|Search online for/ }).click()
   const panel = op.getByRole('complementary', { name: 'Online lyrics' })
   await panel.getByRole('button', { name: 'Search', exact: true }).click() // empty: nothing goes to the internet
   await panel.getByText('Type a title, an artist').waitFor()

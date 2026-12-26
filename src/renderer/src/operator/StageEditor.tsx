@@ -4,6 +4,8 @@ import { resizeBox, type Handle } from '@shared/resize'
 import { ArrowDown, ArrowUp, Copy, Plus, Send, Trash2, Tv, X } from 'lucide-react'
 import { allTimers, DEFAULT_MESSAGE } from '@shared/overlays'
 import { allLayouts, BUILTIN_LAYOUTS, layoutById, SAMPLE_FEED, FRAME_CAPTIONS, STAGE_KIND_LABELS } from '@shared/stage'
+import { STAGE_AUTO_KINDS, stageAutoOn } from '@shared/stageAuto'
+import { useEditedLayout } from './stageNow'
 import type { MessageDef, StageElement, StageElementKind, StageLayout } from '@shared/types'
 import { useNow } from '../components/OverlayLayer'
 import { StageSurface } from '../stage/StageView'
@@ -16,11 +18,31 @@ import { confirmAsk } from './confirm'
 
 const uid = (p: string) => `${p}-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
 const KINDS = Object.keys(STAGE_KIND_LABELS) as StageElementKind[]
+const BIG: StageElementKind[] = ['current', 'chords', 'notes', 'fullSong']
 const CUSTOM_ID = 'stage:custom'
 const TIMER_KIND: Record<string, string> = { countdown: 'countdown', countup: 'elapsed time', toTime: 'countdown to time', clock: 'time of day' }
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 
 interface Drag { id: string; mode: 'move' | Handle; sx: number; sy: number; x: number; y: number; w: number; h: number }
+
+/** Round 190: which layout the stage takes for each kind of slide. */
+export function StageAutoFields() {
+  const { settings, saveSetting } = useOperator()
+  const a = settings.stageAuto, on = stageAutoOn(settings)
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-line bg-base/60 p-3" data-stage-auto-fields>
+      <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => void saveSetting('stageAuto', { ...a, on: e.target.checked })} />
+        <span><b className="block text-sm text-ink">Switch the layout by itself</b>The stage follows what is live. Pressing a layout under Live holds it until you press Auto.</span></label>
+      {STAGE_AUTO_KINDS.map((k) => (
+        <label key={k.id} className="flex items-center justify-between gap-2 text-xs text-muted">{k.label}
+          <select aria-label={`Stage layout for ${k.label}`} disabled={!on} className={`${ed.field} w-[58%] disabled:opacity-50`} value={layoutById(settings.stageLayouts, a[k.id]).id} onChange={(e) => void saveSetting('stageAuto', { ...a, on: true, [k.id]: e.target.value })}>
+            {allLayouts(settings.stageLayouts).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </label>
+      ))}
+    </section>
+  )
+}
 
 /**
  * The stage (confidence monitor) designer: arrange what your band or speaker sees, send them a message, and keep quick messages
@@ -36,7 +58,7 @@ export function StageEditor() {
   const [size, setSize] = useState(100)
   const area = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
-  const layout = layoutById(settings.stageLayouts, settings.stageLayoutId)
+  const { layout, pick, auto } = useEditedLayout()
   const builtin = layout.id.startsWith('builtin:')
   const el = layout.elements.find((e) => e.id === selId) ?? null
   const mine = settings.stageLayouts
@@ -44,9 +66,9 @@ export function StageEditor() {
   const patchLayout = (p: Partial<StageLayout>) => saveLayouts(mine.map((l) => (l.id === layout.id ? { ...l, ...p } : l)))
   const patchEl = (id: string, p: Partial<StageElement>) => patchLayout({ elements: layout.elements.map((e) => (e.id === id ? { ...e, ...p } : e)) })
   const copyOf = (name: string): StageLayout => ({ ...layout, id: uid('layout'), name, elements: layout.elements.map((e) => ({ ...e, id: uid('e') })) })
-  const duplicate = () => { const c = copyOf(builtin ? `${layout.name} (mine)` : `${layout.name} copy`); saveLayouts([...mine, c]); void saveSetting('stageLayoutId', c.id); setSelId(null) }
+  const duplicate = () => { const c = copyOf(builtin ? `${layout.name} (mine)` : `${layout.name} copy`); saveLayouts([...mine, c]); pick(c.id); setSelId(null) }
   const add = (kind: StageElementKind) => {
-    const n: StageElement = { id: uid('e'), kind, x: 10, y: 10, w: kind === 'current' || kind === 'chords' || kind === 'notes' ? 60 : 30, h: kind === 'current' || kind === 'chords' || kind === 'notes' ? 40 : 12, fontScale: 100, color: '#ffffff', align: kind === 'current' ? 'center' : 'left', bold: kind === 'current', timerId: null, showLabel: false }
+    const n: StageElement = { id: uid('e'), kind, x: 10, y: 10, w: BIG.includes(kind) ? 60 : 30, h: BIG.includes(kind) ? 40 : 12, fontScale: 100, color: '#ffffff', align: kind === 'current' ? 'center' : 'left', bold: kind === 'current', timerId: null, showLabel: false }
     patchLayout({ elements: [...layout.elements, n] }); setSelId(n.id)
   }
   const liveNow = useOperator((st) => st.live)
@@ -117,10 +139,12 @@ export function StageEditor() {
         </section>
         <section className="flex flex-col gap-2">
           <h3 className={ed.section}>Stage layout</h3>
+          <StageAutoFields />
+          {auto && <p className="text-xs text-muted">Pick a layout below to look at it or change it. The stage keeps following what is live.</p>}
           <ul aria-label="Stage layouts" className="flex flex-col gap-1">
             {allLayouts(mine).map((l) => (
               <li key={l.id}>
-                <button aria-current={l.id === layout.id} onClick={() => { void saveSetting('stageLayoutId', l.id); setSelId(null) }}
+                <button aria-current={l.id === layout.id} onClick={() => { pick(l.id); setSelId(null) }}
                   className={`flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs ${l.id === layout.id ? 'border-preview bg-preview/10 text-ink' : 'border-line bg-raised text-muted hover:text-ink'}`}>
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>{l.id.startsWith('builtin:') && <span className="text-[10px] uppercase tracking-wide">built in</span>}
                 </button>
@@ -129,7 +153,7 @@ export function StageEditor() {
           </ul>
           <div className="flex gap-2">
             <button className={ed.btn} disabled={allLayouts(mine).length >= 40} onClick={duplicate}><Copy size={13} /> {builtin ? 'Edit a copy' : 'Duplicate'}</button>
-            {!builtin && <button className={`${ed.btn} hover:border-live`} onClick={async () => { if (await confirmAsk(`Delete the layout “${layout.name}”?`)) { saveLayouts(mine.filter((l) => l.id !== layout.id)); void saveSetting('stageLayoutId', BUILTIN_LAYOUTS[0].id); setSelId(null) } }}><Trash2 size={13} /> Delete</button>}
+            {!builtin && <button className={`${ed.btn} hover:border-live`} onClick={async () => { if (await confirmAsk(`Delete the layout “${layout.name}”?`)) { saveLayouts(mine.filter((l) => l.id !== layout.id)); pick(BUILTIN_LAYOUTS[0].id); setSelId(null) } }}><Trash2 size={13} /> Delete</button>}
           </div>
         </section>
       </aside>

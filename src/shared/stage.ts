@@ -1,3 +1,4 @@
+import { buildStageSong, type StageKindNow } from './stageAuto'
 import type { LiveState, MediaState, OutputFrame, Slide, StageElement, StageFeed, StageLayout } from './types'
 
 export const EMPTY_FEED: StageFeed = {
@@ -9,7 +10,13 @@ export const SAMPLE_FEED: StageFeed = {
   hasLive: true, title: 'Morning Light', section: 'Chorus', current: 'Morning light, morning light\nYour kindness new at the break of day',
   next: 'Morning light, morning light\nI will sing as I walk Your way', nextSection: 'Verse 2', nextItem: 'Steadfast Love', position: '2 / 5', notes: 'Band: drop to keys only on the second line.\nPastor prays after this song.',
   chords: '[G]Morning light, [C]morning light\nYour [Em]kindness new at the [D]break of day', key: 'G',
-  black: false, frozen: false, textCleared: false
+  black: false, frozen: false, textCleared: false, kind: 'song',
+  song: { part: 1, slide: 0, words: 1, parts: [
+    { label: 'Verse 1', slides: ['Over the hills the dawn is breaking\nEvery shadow slips away'] },
+    { label: 'Chorus', slides: ['Morning light, morning light\nYour kindness new at the break of day', 'Morning light, morning light\nI will sing as I walk Your way'] },
+    { label: 'Verse 2', slides: ['Through the valley You are with me\nIn the evening You will stay'] },
+    { label: 'Chorus', slides: [], of: 1 },
+    { label: 'Bridge', slides: ['Day by day, day by day\nNew every morning'] }] }
 }
 
 const textOf = (s: Slide | undefined): string => s?.text ?? ''
@@ -32,7 +39,7 @@ export function stageSlideOf(s: Slide): Slide {
  * `list` is the list the live slide came from. The stage always shows the live lyrics, even if the audience text is cleared,
  * so musicians never lose their place.
  */
-export function buildStageFeed(live: LiveState, list: Slide[]): StageFeed {
+export function buildStageFeed(live: LiveState, list: Slide[], kind: StageKindNow = 'other'): StageFeed {
   const cur = live.current
   const base = { black: live.black, frozen: live.frozen !== null, textCleared: live.textCleared }
   if (!cur) return { ...EMPTY_FEED, ...base }
@@ -41,6 +48,7 @@ export function buildStageFeed(live: LiveState, list: Slide[]): StageFeed {
   const group = cur.group ?? ''
   let nextItem = ''
   let position = ''
+  let song: StageFeed['song']
   if (i >= 0) {
     for (let j = i + 1; j < list.length; j++) if ((list[j].group ?? '') !== group) { nextItem = list[j].group ?? ''; break }
     let start = i
@@ -48,6 +56,7 @@ export function buildStageFeed(live: LiveState, list: Slide[]): StageFeed {
     let end = i
     while (end < list.length - 1 && (list[end + 1].group ?? '') === group) end++
     position = `${i - start + 1} / ${end - start + 1}`
+    if (kind === 'song') song = buildStageSong(list.slice(start, end + 1), i - start)
   }
   const sameItem = next && (next.group ?? '') === group
   // Round 104 (user: "the Next Slide box stays empty"): the next slide is the one after the live slide in the list, also when it
@@ -56,7 +65,7 @@ export function buildStageFeed(live: LiveState, list: Slide[]): StageFeed {
   // slide itself goes along so the stage can draw it.
   const nextLabel = next ? (sameItem ? next.label ?? '' : [next.group, next.label].filter((x) => x && x.trim()).join(' · ')) : ''
   return {
-    hasLive: true, title: group, section: cur.label ?? '', current: cur.text, next: next ? textOf(next) || wordlessName(next) : '',
+    hasLive: true, kind, ...(song ? { song } : {}), title: group, section: cur.label ?? '', current: cur.text, next: next ? textOf(next) || wordlessName(next) : '',
     nextSection: nextLabel, nextItem: sameItem ? nextItem : nextItem || (next?.group ?? ''), position,
     ...(next ? { nextSlide: stageSlideOf(next) } : {}),
     // Notes and chords are read from the operator's list, not from the live slide, which never holds them.
@@ -169,6 +178,30 @@ export const BUILTIN_LAYOUTS: StageLayout[] = [
   }
 ]
 
+/** Round 190. */
+BUILTIN_LAYOUTS.splice(5, 0,
+  {
+    // The whole song at once, in two columns, with the part being sung marked: for singers who like to look ahead.
+    id: 'builtin:full-song', name: 'Full song in two columns', background: '#000000', highContrast: false,
+    elements: [
+      el('t', 'title', 2, 2, 60, 7, { fontScale: 60, color: '#9aa4b8' }), el('tm', 'timer', 66, 2, 32, 8, { fontScale: 80, align: 'right', bold: true }),
+      el('fs', 'fullSong', 2, 11, 96, 78, { fontScale: 100, bold: true }),
+      el('m', 'message', 0, 91, 100, 9, { fontScale: 90, align: 'center', bold: true })
+    ]
+  },
+  {
+    // Slide decks and PowerPoint: the slide, what comes next, and the speaker notes large enough to read from.
+    id: 'builtin:slides', name: 'Slides and PowerPoint with speaker notes', background: '#000000', highContrast: false,
+    elements: [
+      el('c', 'current', 2, 3, 46, 44, { fontScale: 90, align: 'center', bold: true, frame: true, frameColor: '#d8dce4' }),
+      el('n', 'next', 52, 3, 27, 44, { fontScale: 60, align: 'center', color: '#f5d742', frame: true, frameColor: '#f5d742' }),
+      el('cl', 'clock', 82, 3, 16, 12, { fontScale: 80, align: 'right', color: '#9aa4b8' }), el('tm', 'timer', 82, 17, 16, 14, { fontScale: 90, align: 'right', bold: true }),
+      el('p', 'position', 82, 36, 16, 9, { fontScale: 65, align: 'right', color: '#9aa4b8' }),
+      el('no', 'notes', 2, 52, 96, 38, { fontScale: 90, color: '#ffffff', showLabel: true }),
+      el('m', 'message', 0, 91, 100, 9, { fontScale: 90, align: 'center', bold: true })
+    ]
+  })
+
 export const DEFAULT_STAGE_LAYOUT_ID = 'builtin:lyrics-next'
 
 export const allLayouts = (custom: StageLayout[]): StageLayout[] => [...BUILTIN_LAYOUTS, ...custom]
@@ -176,13 +209,13 @@ export const layoutById = (custom: StageLayout[], id: string): StageLayout => al
 
 export const STAGE_KIND_LABELS: Record<StageElement['kind'], string> = {
   title: 'Song or presentation title', section: 'Section name', current: 'Current lyrics', next: 'Next slide', nextItem: 'Next song or item',
-  timer: 'Timer', clock: 'Clock', message: 'Stage message', livePreview: 'Live screen (what the audience sees)', position: 'Slide position', status: 'Status (black, frozen)', videoTime: 'Video or audio time left', notes: 'Presenter notes (of the live slide, stage only)', sermon: 'Sermon notes (the page showing; stage only)', chords: 'Chords over the words (live slide; letters or numbers)'
+  fullSong: 'Full song (two columns)', timer: 'Timer', clock: 'Clock', message: 'Stage message', livePreview: 'Live screen (what the audience sees)', position: 'Slide position', status: 'Status (black, frozen)', videoTime: 'Video or audio time left', notes: 'Presenter notes (of the live slide, stage only)', sermon: 'Sermon notes (the page showing; stage only)', chords: 'Chords over the words (live slide; letters or numbers)'
 }
 
 /** The caption a framed box shows when none is typed, as in a broadcast multiview. */
 export const FRAME_CAPTIONS: Record<StageElement['kind'], string> = {
   title: 'TITLE', section: 'SECTION', current: 'CURRENT SLIDE', next: 'NEXT SLIDE', nextItem: 'COMING UP NEXT', timer: 'TIME REMAINING', clock: 'CLOCK',
-  message: 'STAGE MESSAGE', position: 'SLIDE', status: 'STATUS', videoTime: 'VIDEO COUNTDOWN', notes: 'NOTES', sermon: 'SERMON NOTES', chords: 'CHORDS', livePreview: 'LIVE PREVIEW'
+  message: 'STAGE MESSAGE', position: 'SLIDE', status: 'STATUS', videoTime: 'VIDEO COUNTDOWN', notes: 'NOTES', sermon: 'SERMON NOTES', chords: 'CHORDS', fullSong: 'FULL SONG', livePreview: 'LIVE PREVIEW'
 }
 export const frameCaption = (e: StageElement): string => (e.caption?.trim() || FRAME_CAPTIONS[e.kind]).toUpperCase()
 
@@ -191,11 +224,11 @@ export function statusText(f: StageFeed): string {
 }
 
 /** The stage layouts offered as quick buttons under the Live monitor until the operator picks their own. */
-export const DEFAULT_STAGE_QUICK = ['builtin:lyrics-next', 'builtin:chords', 'builtin:sermon']
+export const DEFAULT_STAGE_QUICK = ['builtin:lyrics-next', 'builtin:full-song', 'builtin:chords', 'builtin:slides', 'builtin:sermon']
 export const MAX_STAGE_QUICK = 6
 const SHORT: Record<string, string> = {
   'builtin:lyrics-next': 'Lyrics', 'builtin:current-large': 'Large', 'builtin:band': 'Band', 'builtin:notes': 'Notes', 'builtin:chords': 'Chords',
-  'builtin:presenter': 'Presenter', 'builtin:sermon': 'Sermon', 'builtin:framed': 'Framed', 'builtin:framed-preview': 'Framed + live'
+  'builtin:full-song': 'Full song', 'builtin:slides': 'Slides', 'builtin:presenter': 'Presenter', 'builtin:sermon': 'Sermon', 'builtin:framed': 'Framed', 'builtin:framed-preview': 'Framed + live'
 }
 /** A short name for a quick button: "Lyrics", "Sermon", or the custom layout's own name cut to fit. */
 export const stageShortName = (l: StageLayout): string => SHORT[l.id] ?? (l.name.length > 16 ? `${l.name.slice(0, 15)}…` : l.name)

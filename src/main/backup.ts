@@ -154,6 +154,7 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
     settings = mapSettingsLinks(settings, { theme: here('themes'), presentation: here('presentations'), playlist: here('playlists'), item: here('playlist_items'), slide: (id) => (findSlide(db, id) ? id : null) }).settings
     const o2 = settings.output2 as Record<string, unknown> | undefined
     if (o2 && typeof o2 === 'object') settings.output2 = { ...o2, displayId: null }
+    if (Array.isArray(settings.extraOutputs)) settings.extraOutputs = (settings.extraOutputs as Record<string, unknown>[]).map((o) => ({ ...o, displayId: null }))
   }
   const ownDefault = settings ? listThemes(db).find((t) => t.builtin && t.id === settings?.defaultThemeId) : undefined
   // Bibles: every complete translation, verse by verse.

@@ -1683,6 +1683,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 #hint{position:absolute;right:8px;top:6px;font-size:12px;color:#5c6680;opacity:.7}
 .framed{border:2px solid;border-radius:10px;padding:1.2% 2% 2.2%}
 .fcap{position:absolute;left:50%;bottom:0;transform:translate(-50%,55%);padding:0 .7em;font-weight:800;letter-spacing:.12em;white-space:nowrap;line-height:1}
+.song{width:100%;height:100%;overflow:hidden;column-gap:1.2em;column-fill:auto;line-height:1.18;overflow-wrap:anywhere}.song>div{break-inside:avoid;padding:.15em .4em .25em;margin-bottom:.3em;border-left:.16em solid transparent;opacity:.72}.song>div.on{border-color:#3aa6ff;background:rgba(58,166,255,.16);opacity:1}.song b{display:block;font-size:.62em;letter-spacing:.04em;color:#9aa4b8}.song .live>b{color:#3aa6ff}.song p{margin:0;white-space:pre-wrap}.song .on p{opacity:.75}.song .on p.now{opacity:1;color:#fff}
 #cm{position:absolute;right:8px;bottom:8px;z-index:5;font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid #394150;background:#161b26;color:#e6e9f0}`
 
 const STAGE_JS = `
@@ -1723,12 +1724,28 @@ function fit(box,px){
   var size=Math.max(10,Math.round(px));box.style.fontSize=size+'px';
   for(var i=0;i<40&&size>10&&(box.scrollHeight>box.clientHeight+1||box.scrollWidth>box.clientWidth+1);i++){size=Math.max(10,Math.floor(size*0.93));box.style.fontSize=size+'px'}
 }
+// Round 190: the whole song in two columns (one on an upright box), as large as fits; the part being sung is marked.
+function drawSong(it,host){
+  var s=it.song,d=mk('div','color:'+it.color+';font-weight:'+(it.bold?700:400),host);d.className='song';d.style.columnCount=host.clientWidth<host.clientHeight*0.9?1:2;
+  s.parts.forEach(function(p,i){
+    var q=mk('div',null,d),w=i===s.words;q.className=(i===s.part?'live ':'')+(w||i===s.part?'on':'');
+    if(p.label)mk('b',null,q).textContent=p.label.toUpperCase();
+    p.slides.forEach(function(t,n){var l=mk('p',null,q);l.textContent=t;if(w&&n===s.slide)l.className='now'});
+  });
+  return d;
+}
+function fitSong(d,px){
+  function over(){return d.scrollWidth>d.clientWidth+1||d.scrollHeight>d.clientHeight+1}
+  var lo=8,hi=Math.max(9,Math.round(px));d.style.fontSize=hi+'px';if(!over())return;
+  while(hi-lo>1){var m=(lo+hi)>>1;d.style.fontSize=m+'px';if(over())hi=m;else lo=m}
+  d.style.fontSize=lo+'px';
+}
 function draw(p){
-  var H=window.innerHeight, base=H/13, fits=[];
+  var H=window.innerHeight, base=H/13, fits=[], songs=[];
   document.body.style.background=p.background;
   root.textContent='';
   p.items.forEach(function(it){
-    if(!it.text&&!it.caption&&!it.frame&&!it.media)return;
+    if(!it.text&&!it.caption&&!it.frame&&!it.media&&!it.song)return;
     var box=mk('div','left:'+it.x+'%;top:'+it.y+'%;width:'+it.w+'%;height:'+it.h+'%'+(it.fill?';background:'+it.fill+';padding:0 2%':''),root);box.className='box';
     var size=base*it.sizePct/100, host=box;
     if(it.frame){
@@ -1736,8 +1753,9 @@ function draw(p){
       box.style.overflow='visible';var fr=mk('div','position:absolute;inset:0;border-color:'+it.frame.color,box);fr.className='framed';
       var fc=mk('div','color:'+it.frame.color+';background:'+p.background+';font-size:'+Math.max(9,Math.round(base*0.32))+'px',box);fc.className='fcap';fc.textContent=it.frame.caption;
       host=mk('div','position:absolute;inset:0;overflow:hidden;padding:2% 3% 4%;box-sizing:border-box;display:flex',box);
-      if(!it.text&&!it.caption)return;
+      if(!it.text&&!it.caption&&!it.song)return;
     }
+    if(it.song){songs.push([drawSong(it,host),size]);return}
     if(it.caption){
       host=mk('div',null,box);host.className='col';
       var c=mk('div','font-size:'+Math.max(10,size*0.45)+'px;color:#7f8aa3',host);c.className='cap';c.textContent=it.caption;
@@ -1752,6 +1770,7 @@ function draw(p){
     if(it.zoom&&it.zoom.scale>1){f.style.transform='scale('+it.zoom.scale+')';f.style.transformOrigin=it.zoom.x+'% '+it.zoom.y+'%'}
   });
   fits.forEach(function(x){fit(x[0],x[1])});
+  songs.forEach(function(x){fitSong(x[0],x[1])});
   drawMedia(p);
   syncCm(p);
   idle.style.display=p.hasLive?'none':'block';idle.style.fontSize=(base*0.5)+'px';

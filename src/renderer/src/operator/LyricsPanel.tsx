@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, ClipboardPaste, ExternalLink, FilePlus2, Globe, Maximize2, Minimize2, PanelRightClose, PanelRightOpen, RotateCw, Search, WifiOff, TriangleAlert, X } from 'lucide-react'
-import { hostOf, isSearchEngine, MAX_QUERY, SEARCH_ENGINES } from '@shared/lyricsSearch'
+import { ArrowLeft, ArrowRight, Check, ClipboardPaste, Download, ExternalLink, TextSelect, Globe, Maximize2, Minimize2, PanelRightClose, PanelRightOpen, RotateCw, Search, WifiOff, TriangleAlert, X } from 'lucide-react'
+import { hostOf, isResultsPage, isSearchEngine, MAX_QUERY, SEARCH_ENGINES } from '@shared/lyricsSearch'
 import { LYRICS_W, useLyrics } from './lyricsStore'
 import { ResizeHandle } from './SidebarFold'
 
@@ -10,7 +10,7 @@ const Icon = ({ label, onClick, disabled, children }: { label: string; onClick: 
 
 /**
  * Round 181: finding lyrics on the web without leaving Songs. The search engine's own page is shown beside the songs; the words the
- * operator selects there go to the New song window, to be checked before anything is saved. The page itself is a native view that the
+ * operator selects there go to the import window, to be checked before anything is saved. The page itself is a native view that the
  * main process lays exactly over the empty box below (see main/lyricsBrowser.ts).
  */
 export function LyricsPanel({ room }: { room: number }) {
@@ -27,6 +27,7 @@ export function LyricsPanel({ room }: { room: number }) {
       </aside>
     )
   }
+  const step = !page.ready ? 0 : isResultsPage(page.url) ? 1 : 2
   const width = Math.min(L.width, Math.max(LYRICS_W.min, room - 300))
   const selected = (): void => { void window.api.lyrics.selection().then((t) => L.bring(t, 'page')) }
   const copied = (): void => { void window.api.lyrics.copied().then((t) => L.bring(t, 'copied')) }
@@ -42,6 +43,12 @@ export function LyricsPanel({ room }: { room: number }) {
         <Icon label="Fold to the side" onClick={() => useLyrics.setState({ size: 'folded' })}><PanelRightClose size={16} aria-hidden /></Icon>
         <Icon label="Close online lyrics" onClick={L.close}><X size={16} aria-hidden /></Icon>
       </div>
+      <ol aria-label="Steps" data-lyrics-steps className="flex items-center gap-1.5 px-3 pb-2 text-[11px] text-muted">
+        {['Search', 'Open a result', 'Import and check'].map((t, i) => <li key={t} aria-current={step === i ? 'step' : undefined} className="flex min-w-0 items-center gap-1.5 aria-[current]:font-semibold aria-[current]:text-ink">
+          {i > 0 && <span aria-hidden className="h-px w-3 shrink-0 bg-line" />}
+          <span className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-semibold ${step === i ? 'bg-preview text-onaccent' : 'border border-line'}`}>{step > i ? <Check size={11} aria-label="done" /> : i + 1}</span><span className="truncate">{t}</span>
+        </li>)}
+      </ol>
       <form role="search" className="flex gap-1.5 px-3 pb-2" onSubmit={(e) => { e.preventDefault(); L.search() }}>
         <input ref={box} type="search" aria-label="Search online for lyrics" placeholder="Title, artist or a few words" value={L.query} maxLength={MAX_QUERY} onChange={(e) => useLyrics.setState({ query: e.target.value })} className="min-w-0 flex-1 rounded-lg border border-line bg-base px-3 py-2 text-sm text-ink" />
         <select aria-label="Search with" title="Search with" value={L.engine} onChange={(e) => { const id = e.target.value; if (!isSearchEngine(id)) return; if (L.asked) L.search(L.query || L.asked, id); else L.keep({ engine: id }) }} className="w-[92px] rounded-lg border border-line bg-base px-2 text-xs text-ink">{SEARCH_ENGINES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}</select>
@@ -67,15 +74,27 @@ export function LyricsPanel({ room }: { room: number }) {
             </div>
           </div>
         ) : page.loading ? <p className="m-auto text-sm text-muted">Opening {page.url ? hostOf(page.url) : engine.label}…</p>
-          : <div className="m-auto flex max-w-[330px] flex-col gap-3 p-6 text-sm text-muted">
-            <p className="font-semibold text-ink">Find the words of a song</p>
-            <ol className="flex list-decimal flex-col gap-1.5 pl-5"><li>Search for the title, the artist or a line you remember.</li><li>Open a result and drag over the words.</li><li>Press “Use selected text” and check the song before you create it.</li></ol>
+          : <div className="m-auto flex max-w-[330px] flex-col items-center gap-3 p-6 text-center text-sm text-muted">
+            <span className="grid h-14 w-14 place-items-center rounded-2xl border border-line bg-panel"><Globe size={26} aria-hidden style={{ color: 'var(--ic-blue)' }} /></span>
+            <p className="font-semibold text-ink">Which song are you looking for?</p>
+            <p>Type its title, the artist, or a line you remember, and press Search.</p>
+            <button type="button" className="text-xs underline hover:text-ink" onClick={L.byHand}>Or type or paste the words yourself</button>
           </div>}
       </PageBox>
-      {L.say && <p role="status" className={`border-t border-line px-3 py-2 text-xs ${L.say.bad ? 'text-warn' : 'text-ok'}`}>{L.say.text}</p>}
-      <div className="flex flex-wrap gap-2 border-t border-line p-3">
-        <button type="button" data-use-selection disabled={!page.ready} onClick={selected} className="flex min-w-[150px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-3 py-2 text-xs font-semibold text-onaccent disabled:opacity-45"><FilePlus2 size={14} aria-hidden /> Use selected text</button>
-        <button type="button" data-use-copied onClick={copied} className={`${quiet} min-w-[130px] flex-1`} title="The words you copied, here or in another program"><ClipboardPaste size={14} aria-hidden /> Paste copied text</button>
+      <div className="flex flex-col gap-2 border-t border-line p-3">
+        {L.say && <p role="status" className={`rounded-lg border px-3 py-2 text-xs ${L.say.bad ? 'border-warn bg-warn/15 text-warn' : 'border-line text-ok'}`}>{L.say.text}</p>}
+        {L.work === 'wait' && isResultsPage(page.url) ? (
+          <div role="status" data-import-waiting className="flex items-center gap-3 rounded-xl border border-preview bg-raised px-3 py-2.5 text-xs text-ink">
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-preview" /><span className="flex-1"><b>Now press the result you want.</b> LeurCast opens it and shows you the words to check.</span>
+            <button type="button" className={quiet} onClick={L.stopWaiting}>Cancel</button>
+          </div>
+        ) : (
+          <button type="button" data-import-this-song disabled={!page.ready || !!L.work} onClick={L.importSong} className="flex items-center justify-center gap-2 rounded-xl bg-preview px-4 py-3 text-sm font-semibold text-onaccent"><Download size={16} aria-hidden /> {L.work && page.ready ? 'Looking for the words…' : 'Import this song'}</button>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" data-use-selection disabled={!page.ready} onClick={selected} className={`${quiet} min-w-[130px] flex-1`} title="Only the words you dragged over on the page"><TextSelect size={14} aria-hidden /> Use selected text</button>
+          <button type="button" data-use-copied onClick={copied} className={`${quiet} min-w-[130px] flex-1`} title="The words you copied, here or in another program"><ClipboardPaste size={14} aria-hidden /> Paste copied text</button>
+        </div>
       </div>
     </aside>
   )

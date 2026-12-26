@@ -28,7 +28,7 @@ describe('round 181: looking for lyrics on the web', () => {
   })
   it('keeps lines and gaps, turns headings into sections, and finds the writer', () => {
     const c = cleanLyrics('[Verse 1: Choir]\r\nAmazing grace!\u00a0How sweet\r\nThat saved\r\n\r\n\r\n\r\n(Chorus)\r\nPraise God\r\nYou might also like\r\n12Embed\r\nSongwriters: John Newton / Someone Else\r\n')
-    expect(c).toEqual({ text: '[Verse 1]\nAmazing grace! How sweet\nThat saved\n\n[Chorus]\nPraise God', author: 'John Newton, Someone Else' })
+    expect(c).toEqual({ text: '[Verse 1]\nAmazing grace! How sweet\nThat saved\n\n[Chorus]\nPraise God', author: 'John Newton, Someone Else', copyright: '', ccli: '' })
     expect(parseLyrics(c.text, 4).map((s) => s.label)).toEqual(['Verse 1', 'Chorus'])
   })
   it('does not take ordinary lines away or for headings', () => {

@@ -926,3 +926,11 @@ Done: online lyrics in Songs, live animation preview with Apply and Cancel, move
 348. Google itself could not be opened where this was built (its network does not allow it); the panel was tested with stand-in pages that refuse framing as Google does. Google may ask for consent or for a "not a robot" check in the panel; those are answered there as in any browser. **To check on the church PC.**
 349. Pages that do not let words be selected give nothing to bring in; they are opened in the computer's own browser instead. LeurCast does not work around it. **By design.**
 350. The panel has one page at a time, without tabs. **Open.**
+
+## Round 182
+
+Done: Import this song (find the words on the open page, check, slides, four destinations), buttons around the slide free again.
+
+351. Real lyrics sites and Google could not be opened where this was built; finding the words was tested with stand-in pages built in eight different ways. A site built in yet another way may give nothing, or too much; the words are always shown for checking first. **To check on the church PC.**
+352. LeurCast cannot know whether a church may use a song. It shows the source and asks; it does not look licences up. **By design.**
+353. Chords on a page are not turned into chord charts; only the words are meant to come in. **Open.**

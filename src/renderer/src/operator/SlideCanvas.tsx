@@ -13,6 +13,8 @@ import { resizeBox, snapValue, type Handle } from '@shared/resize'
 const SNAP_PX = 6
 const GUIDE = '#d946ef'
 const PICK = '#3aa6ff'
+/** How far handles may stick out of the slide where other buttons are close (they are 18 px wide). */
+const EDGE = 7
 interface Guides { x: number[]; y: number[] }
 /** Pull a value onto the nearest target within `within` percent; returns the snapped delta and the target hit. */
 function snapAxis(points: number[], targets: number[], within: number): { delta: number; hit: number | null } {
@@ -241,19 +243,33 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
   const bounds = free.length > 0 ? boundsOf(free, aspect) : null
   const single = picked.length === 1 ? picked[0] : null
   const frame = (r: Rect): CSSProperties => ({ position: 'absolute', left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` })
-  const rotateHandle = (id: string, flip: boolean) => (
+  const rotateHandle = (id: string, r: Rect, spot: 'below' | 'above' | 'inside') => (
     <button type="button" tabIndex={-1} aria-label="Turn" title="Drag to turn (Shift: steps of 15°)" data-rotate-handle
       onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); begin(e, id, 'rotate', selectedIds) }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-      style={{ position: 'absolute', left: '50%', ...(flip ? { top: -40 } : { bottom: -40 }), transform: 'translateX(-50%)', width: 26, height: 26, borderRadius: 13, display: 'grid', placeItems: 'center', background: '#fff', color: '#111827', border: `1.5px solid ${PICK}`, boxShadow: '0 1px 4px rgb(0 0 0 / .4)', cursor: 'grab', touchAction: 'none', pointerEvents: 'auto' }}>
+      style={{ position: 'absolute', ...(spot === 'inside' ? { left: `${(((Math.max(0, r.x) + Math.min(100, r.x + r.w)) / 2 - r.x) / r.w) * 100}%`, bottom: `calc(${(Math.max(0, r.y + r.h - 100) / r.h) * 100}% + 14px)` } : { left: '50%', ...(spot === 'above' ? { top: -40 } : { bottom: -40 }) }), transform: 'translateX(-50%)', width: 26, height: 26, borderRadius: 13, display: 'grid', placeItems: 'center', background: '#fff', color: '#111827', border: `1.5px solid ${PICK}`, boxShadow: '0 1px 4px rgb(0 0 0 / .4)', cursor: 'grab', touchAction: 'none', pointerEvents: 'auto' }}>
       <RotateCw size={14} aria-hidden />
     </button>
   )
   const dragging = !!draft || !!marquee
   const keys = (e: ReactKeyboardEvent, el: SlideElement) => {
-    if (e.key === 'Enter') { e.preventDefault(); if (!selectedIds.includes(el.id)) onSelect(withGroups(els, [el.id])); else if (!readOnly && el.kind === 'text' && !el.locked) setEditing(el.id); return }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      // An Enter that picks an object or opens its text is used up: it used to go on and put the slide live as well.
+      if (!selectedIds.includes(el.id)) { e.stopPropagation(); onSelect(withGroups(els, [el.id])) } else if (!readOnly && el.kind === 'text' && !el.locked) { e.stopPropagation(); setEditing(el.id) }
+      return
+    }
     if (!readOnly && objectKey(e, selectedIds.includes(el.id) ? selectedIds : [el.id], onEdit)) e.preventDefault()
   }
   const playing = !!designer?.playing
+  // Round 182: on the Presentations page there are buttons right above and below the slide. An object larger than the slide used to lie
+  // over them, unseen, and took every click. Outside the designer (which has empty room around the slide) nothing reaches further out
+  // than half a handle, and the handles of a large object wait at the edge of the slide instead of far outside.
+  const kept = !designer
+  const turnSpot = (r: Rect, turned = false): 'below' | 'above' | 'inside' => {
+    const px = (area.current?.clientHeight ?? 400) / 100
+    if (designer) return r.y + r.h > 96 && !turned ? 'above' : 'below'
+    return (100 - r.y - r.h) * px > 46 ? 'below' : r.y * px > 46 ? 'above' : 'inside'
+  }
   return (
     <div className="relative w-full select-none" data-design-canvas>
       <div className="rounded-sm ring-1 ring-line">
@@ -262,7 +278,7 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
         </Stage>
       </div>
       {designer?.grid && <div aria-hidden data-canvas-grid className="pointer-events-none absolute inset-0" style={{ backgroundImage: 'linear-gradient(to right, rgba(148,163,184,.4) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,.4) 1px, transparent 1px)', backgroundSize: `${(w * scale) / 24}px ${(w * scale) / 24}px` }} />}
-      <div ref={area} className="absolute inset-0" style={{ touchAction: readOnly ? undefined : 'none', visibility: playing ? 'hidden' : undefined }}
+      <div ref={area} className="absolute inset-0" style={{ touchAction: readOnly ? undefined : 'none', visibility: playing ? 'hidden' : undefined, ...(kept ? { overflow: 'clip', overflowClipMargin: EDGE } : {}) }}
         onPointerDown={(e) => { if (e.button !== 0) return; designer?.setCrop(null); if (!e.shiftKey) onSelect([]); if (!readOnly) begin(e, '', 'marquee', []) }} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
         onContextMenu={(e) => { if (!designer) return; e.preventDefault(); designer.onMenu({ x: e.clientX, y: e.clientY }) }}
         onDragOver={(e) => { if (designer?.onDropAt) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
@@ -311,14 +327,14 @@ export function SlideCanvas({ pres, slide, selectedIds, readOnly, onSelect, onEd
         {/* The handles are above every object, so an object under others keeps its place and can still be resized. */}
         {!readOnly && !cropEl && !editEl && single && !single.locked && (() => { const el = single; return (
           <div key={el.id} style={{ ...frame(el), transform: turnOf(el) ? `rotate(${turnOf(el)}deg)` : undefined, pointerEvents: 'none', zIndex: 15 }}>
-            <ResizeHandles rotation={turnOf(el)} onStart={(e, hd) => { e.stopPropagation(); begin(e, el.id, hd, [el.id]) }} onMove={move} onEnd={end} />
-            {rotateHandle(el.id, el.y + el.h > 96 && Math.abs(turnOf(el)) < 90)}
+            <ResizeHandles rotation={turnOf(el)} within={kept && !turnOf(el) ? el : undefined} onStart={(e, hd) => { e.stopPropagation(); begin(e, el.id, hd, [el.id]) }} onMove={move} onEnd={end} />
+            {rotateHandle(el.id, el, turnSpot(kept && turnOf(el) ? boundsOf([el], aspect)! : el, Math.abs(turnOf(el)) >= 90))}
           </div>
         ) })()}
         {!readOnly && picked.length > 1 && bounds && (
           <div data-group-frame style={{ ...frame(bounds), pointerEvents: 'none', zIndex: 15, outline: `1.5px dashed ${PICK}` }}>
-            <ResizeHandles onStart={(e, hd) => { e.stopPropagation(); begin(e, '', hd, selectedIds) }} onMove={move} onEnd={end} />
-            {rotateHandle('', bounds.y + bounds.h > 96)}
+            <ResizeHandles within={kept ? bounds : undefined} onStart={(e, hd) => { e.stopPropagation(); begin(e, '', hd, selectedIds) }} onMove={move} onEnd={end} />
+            {rotateHandle('', bounds, turnSpot(bounds))}
           </div>
         )}
         {!dragging && designer?.over}

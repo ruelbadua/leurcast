@@ -176,6 +176,13 @@ step('Online lyrics opens beside the songs, asks for words, and closes', async (
   await panel.getByText('Type a title, an artist').waitFor()
   await op.getByText('Morning Hymn').first().waitFor()
   await shot('online-lyrics')
+  // Round 182: the words typed by hand go through the same window: slides at once, and nothing saved by Cancel
+  await panel.getByRole('button', { name: /type or paste the words/ }).click()
+  const imp = op.getByRole('dialog', { name: 'Import this song' })
+  await imp.locator('textarea').fill('One line,\nand two.\n\nThree here,\nand four.\nFive.')
+  await imp.getByRole('radio', { name: '2 lines' }).click()
+  if (!/^\d+ slides/.test(await imp.locator('[data-import-count]').innerText())) throw new Error('No slides in the import window')
+  await imp.getByRole('button', { name: 'Cancel' }).click()
   await panel.getByRole('button', { name: 'Close online lyrics' }).click()
   await panel.waitFor({ state: 'detached' })
 })

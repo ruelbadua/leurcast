@@ -24,6 +24,10 @@ export function searchUrl(engine: SearchEngine, query: string): string | null {
 export function isWebPage(url: string): boolean {
   try { const u = new URL(url); return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password } catch { return false }
 }
+/** A page of results (or the search engine's own start page), not a page with a song. */
+export function isResultsPage(url: string): boolean {
+  try { const u = new URL(url); return (/(^|\.)google\.[a-z.]+$/.test(u.hostname) || /(^|\.)(bing|duckduckgo)\.com$/.test(u.hostname)) && !/^(sites|books|docs|drive)\./.test(u.hostname) } catch { return false }
+}
 export const hostOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 
 export interface LyricsPage {
@@ -51,21 +55,26 @@ export function loadProblem(code: number, desc: string, url: string): LyricsPage
 const NOISE = /^(\d*\s*embed|you might also like|see .{1,60} live|get tickets as low as .*|source:\s.*|lyrics (provided|licensed|powered) by.*|\d+ contributors?.*|translations)$/i
 const CREDIT = /^(?:songwriters?|written by|writers?|authors?|composers?)\s*:?\s+(.{2,150})$/i
 /** Tidies selected words without changing any of them: line breaks and gaps stay, "(Chorus)" and "[Verse 1: Name]" become headings. */
-export function cleanLyrics(raw: string): { text: string; author: string } {
-  let author = ''
+const RIGHTS = /^(?:copyright\b|©|\(c\)\s*\d{4}|℗).{3,300}$/i
+export function cleanLyrics(raw: string): { text: string; author: string; copyright: string; ccli: string } {
+  let author = '', copyright = '', ccli = ''
   const lines = raw.slice(0, MAX_PICKED).replace(/\r\n?|\u2028|\u2029/g, '\n').replace(/[\u00a0\u2007\u202f]/g, ' ').replace(/[\u200b-\u200d\u2060\ufeff]/g, '').split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim())
   const full = lines.filter(Boolean).length
   let seen = 0
   const out = lines.flatMap((l) => {
     if (!l) return ['']
     seen++
+    const no = /\bccli\s*(?:song)?\s*(?:#|no\.?|number)?\s*:?\s*(\d{3,9})\b/i.exec(l)
+    if (no && !/licen[cs]e/i.test(l)) { ccli ||= no[1]; if (!RIGHTS.test(l)) return [] }
+    if (RIGHTS.test(l)) { copyright ||= l; return [] }
+    if (/^ccli\b/i.test(l) || /^all rights reserved\.?$/i.test(l)) return []
     if (NOISE.test(l)) return []
     const c = seen > full - 4 || seen <= 3 ? CREDIT.exec(l) : null
     if (c) { author ||= c[1].replace(/\s*\/\s*/g, ', ').trim(); return [] }
     const inner = /^[[({](.{1,60})[\])}]:?$/.exec(l)?.[1] ?? l, h = parseHeader(inner.split(/\s*[:–—|-]\s+/)[0].replace(/:$/, ''))
     return h && (inner !== l || !/\s[:–—|-]\s/.test(l)) && h.kind !== 'custom' ? ['', `[${h.label}]`] : [l]
   })
-  return { text: out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/(\[[^\]\n]+\])\n\n/g, '$1\n').trim(), author }
+  return { text: out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/(\[[^\]\n]+\])\n\n/g, '$1\n').trim(), author, copyright, ccli }
 }
 export const hasHeadings = (text: string): boolean => text.split('\n').some((l) => parseHeader(l))
 /** For words without headings: the part that comes back is the chorus, the others are Verse 1, 2, … */

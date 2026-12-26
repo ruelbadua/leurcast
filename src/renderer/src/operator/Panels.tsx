@@ -94,11 +94,11 @@ export function Modal({ title, children, width = 460, onClose }: { title: string
   // (the LIVE pulse while a video plays), and on this PC that cost the audience screen about 60% of its video frames.
   // Drawn at the top of the page (a portal), so a dialog opened from inside another dialog sits over it instead of inside its box.
   return createPortal((
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-4" style={{ animation: 'backdrop-in .15s ease both' }}
+    <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center bg-black/55 p-4" style={{ animation: 'backdrop-in .15s ease both' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
       {/* The header stays put and the content scrolls, so a long dialog is never cut off on a small window. */}
       <div ref={box} role="dialog" aria-modal="true" aria-label={title} style={{ width, animation: 'dialog-in .18s ease both' }}
-        className="flex max-h-[calc(100vh-2rem)] max-w-full flex-col overflow-hidden rounded-xl bg-panel shadow-pop">
+        className="flex max-h-full max-w-full flex-col overflow-hidden rounded-xl bg-panel shadow-pop">
         <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
           <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
           <button aria-label="Close" onClick={close} className="rounded-lg p-1.5 text-muted hover:bg-raised hover:text-ink"><X size={16} /></button>

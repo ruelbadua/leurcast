@@ -705,6 +705,16 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 182: Import a song from the web, and free buttons around the slide
+
+- **Import this song** in Songs → Search online lyrics. Search, open a result, press the button (or press it on the results and then press the result you want). LeurCast finds the words on that page, leaves menus and other site text out, and opens them for checking. Three small steps at the top of the panel show where you are.
+- **The import window** has the words on the left, free to edit, and the finished slides on the right. Choose the most lines on a slide, text size, alignment, line spacing, place on the slide and look; the slides change at once. Lines that belong together stay together, and one line is not left alone where that can be avoided.
+- **Import as** a new song, a new presentation, slides added to a presentation, or the words of the open song. Nothing is replaced without a question, and a song you already have is reported first.
+- **Honest about gaps.** The source is shown and kept with the song. If a part looks folded away, cut off or shortened ("repeat chorus"), the window says so. Pages that do not allow copying are left alone; you can paste or type the words instead. Before importing from a page you confirm that your church may use the song.
+- **Fixed:** on the Presentations page an object larger than the slide lay, unseen, over the buttons around it and took their clicks. Its handles now wait at the edge of the slide.
+- **Fixed:** pressing Enter on an object in the slide editor, to pick it or edit its text, also put the slide live.
+- **Fixed:** wide windows ran off the side of a small app window, and tall ones off the bottom when Interface scale is above 100 %.
+
 ## Round 181: Online lyrics, and animations you can see first
 
 - **Songs → Search online lyrics.** Google's own results page (or Bing or DuckDuckGo) in a panel beside the songs. Google refuses to be put in a frame, so the panel is a browser view of its own (`src/main/lyricsBrowser.ts`): nothing is scraped, no page is changed, no search API or key is needed. It has its own cookies, no access to LeurCast, no permissions, downloads, pop-ups or sound, and it is closed with the panel.

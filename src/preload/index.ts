@@ -20,6 +20,7 @@ import type { AudioBinState, AudioPlayerReport, AudioRequest } from '@shared/aud
 import type { RunResult } from '@shared/macros'
 import type { LayeredSlides, PptxImportOptions, PptxImportResult, PptxStartResult, SlideRenderer } from '@shared/importSlides'
 import type { PcoImportResult, PcoPlan, PcoPreview, PcoReply, PcoServiceType, PcoStatus } from '@shared/planningCenter'
+import type { ReadResult } from '@shared/lyricsImport'
 import type { LyricsPage, SearchEngine } from '@shared/lyricsSearch'
 import type { VmixAction, VmixSettings, VmixState } from '@shared/vmix'
 import type { ObsCommand, ObsSettings, ObsState } from '@shared/obs'
@@ -166,6 +167,11 @@ const api = {
     place: (rect: { x: number; y: number; width: number; height: number } | null, dark: boolean): Promise<string | null> => ipcRenderer.invoke('lyrics:place', rect, dark),
     selection: (): Promise<string> => ipcRenderer.invoke('lyrics:selection'),
     copied: (): Promise<string> => ipcRenderer.invoke('lyrics:copied'),
+    /** Round 182: finds the song on the open page; `wait`: read the result that is opened next. */
+    read: (): Promise<ReadResult> => ipcRenderer.invoke('lyrics:read'),
+    wait: (on: boolean): Promise<void> => ipcRenderer.invoke('lyrics:wait', on),
+    onRead: (cb: (r: ReadResult) => void) => on<ReadResult>('lyrics:read', cb),
+    onWaiting: (cb: (on: boolean) => void) => on<boolean>('lyrics:waiting', cb),
     outside: (): Promise<void> => ipcRenderer.invoke('lyrics:outside'),
     close: (): Promise<void> => ipcRenderer.invoke('lyrics:close'),
     onPage: (cb: (p: LyricsPage) => void) => on<LyricsPage>('lyrics:page', cb),

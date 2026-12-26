@@ -1,5 +1,6 @@
 import { clipboard, Menu, net, session, shell, WebContentsView, type BrowserWindow, type IpcMain, type IpcMainInvokeEvent } from 'electron'
-import { isSearchEngine, isWebPage, loadProblem, MAX_PICKED, NO_PAGE, READ_SELECTION, searchUrl, type LyricsPage } from '@shared/lyricsSearch'
+import { findLyrics, parseRawPage, READ_PAGE, type ReadResult } from '@shared/lyricsImport'
+import { isResultsPage, isSearchEngine, isWebPage, loadProblem, MAX_PICKED, NO_PAGE, READ_SELECTION, searchUrl, type LyricsPage } from '@shared/lyricsSearch'
 
 /**
  * Round 181: the browser inside the Songs page (looking up lyrics). Google does not let itself be put in a frame of another page, so
@@ -22,6 +23,9 @@ export class LyricsBrowser {
   private dark: boolean | null = null
   private rest: ReturnType<typeof setTimeout> | null = null
   private resume = ''
+  private asked = ''
+  /** "Import this song" was pressed on the results: the page opened next is read when it is there. */
+  private waiting = false
 
   constructor(private operator: () => BrowserWindow | null, private send: (channel: string, payload: unknown) => void, private o: { live?: () => boolean; move?: (dir: 'next' | 'previous') => void } = {}) {}
 
@@ -51,7 +55,7 @@ export class LyricsBrowser {
     wc.on('will-navigate', (e) => { if (!isWebPage(e.url)) e.preventDefault() })
     wc.on('will-prevent-unload', (e) => e.preventDefault())
     wc.on('did-start-loading', () => this.tell({ loading: true }))
-    wc.on('did-stop-loading', () => this.tell({ loading: false }))
+    wc.on('did-stop-loading', () => { this.tell({ loading: false }); if (this.waiting && this.page.ready && !this.page.problem && !isResultsPage(this.page.url)) { this.waiting = false; void this.read().then((r) => this.send('lyrics:read', r)) } })
     wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) this.tell({ problem: null }) })
     wc.on('did-navigate', (_e, url) => this.tell({ url, ready: true, problem: null }))
     wc.on('did-navigate-in-page', (_e, url, main) => { if (main) this.tell({ url }) })
@@ -67,7 +71,8 @@ export class LyricsBrowser {
     wc.on('context-menu', (_e, p) => {
       Menu.buildFromTemplate([
         { label: 'Use as the words of a song', enabled: !!p.selectionText.trim(), click: () => void this.selection().then((t) => this.send('lyrics:picked', t)) },
-        { type: 'separator' },
+        ...(isWebPage(p.linkURL) && isResultsPage(this.page.url) ? [{ label: 'Import the song from this result', click: () => { this.waiting = true; this.send('lyrics:waiting', true); void this.load(p.linkURL) } }] : []),
+        { type: 'separator' as const },
         { label: 'Copy', role: 'copy', enabled: !!p.selectionText.trim() },
         { label: 'Paste', role: 'paste', visible: p.isEditable },
         { type: 'separator' },
@@ -115,6 +120,8 @@ export class LyricsBrowser {
   search(engine: unknown, query: unknown): boolean {
     const url = isSearchEngine(engine) && typeof query === 'string' ? searchUrl(engine, query) : null
     if (!url) return false
+    this.asked = query as string
+    this.waiting = false
     void this.load(url)
     return true
   }
@@ -166,9 +173,31 @@ export class LyricsBrowser {
     }
     return ''
   }
+  /**
+   * Round 182: finds the song on the page that is open, because the operator pressed the button for it. Only what the page shows is read,
+   * once, in a world of its own that the page's scripts cannot reach; what comes back is treated as words, never as anything else.
+   */
+  async read(): Promise<ReadResult> {
+    const wc = this.view?.webContents, url = this.page.url
+    if (!wc || wc.isDestroyed() || !this.page.ready) return { ok: false, why: 'Open a page with the words of the song first.' }
+    let last: ReadResult = { ok: false, why: 'The words could not be read from this page. Drag over them and press “Use selected text”.' }
+    for (let i = 0; i < 4; i++) { // some pages fill themselves in a moment after they opened
+      if (i) await new Promise((ok) => { setTimeout(ok, 600) })
+      if (wc.isDestroyed() || this.view?.webContents !== wc || this.page.url !== url) return { ok: false, why: 'Another page was opened meanwhile. Press Import this song again.' }
+      const got: unknown = await Promise.race([wc.executeJavaScriptInIsolatedWorld(1882, [{ code: READ_PAGE }]).catch(() => null), new Promise<null>((ok) => { setTimeout(() => ok(null), 5000) })])
+      const raw = parseRawPage(got)
+      if (!raw) continue
+      const r = findLyrics({ ...raw, url }, this.asked)
+      if (r.ok || !last.ok) last = r
+      if (r.ok && (i > 0 || !r.song.doubts.length)) break
+    }
+    return last
+  }
+  /** On the results: wait for the result the operator opens next. */
+  wait(on: unknown): void { this.waiting = on === true }
   /** In the computer's own browser: for a page that will not work here. */
   outside(): void { if (isWebPage(this.page.url)) void shell.openExternal(this.page.url) }
-  close(): void { this.drop(); this.resume = ''; this.page = { ...NO_PAGE }; this.tell() }
+  close(): void { this.drop(); this.waiting = false; this.resume = ''; this.page = { ...NO_PAGE }; this.tell() }
 
   register(ipc: IpcMain, operatorOnly: (e: IpcMainInvokeEvent) => void): void {
     const on = (name: string, fn: (...a: unknown[]) => unknown): void => ipc.handle(`lyrics:${name}`, (e, ...a) => { operatorOnly(e); return fn(...a) })
@@ -176,6 +205,8 @@ export class LyricsBrowser {
     on('go', (w) => this.go(w))
     on('place', (r, dark) => this.place(r, dark))
     on('selection', () => this.selection())
+    on('read', () => this.read())
+    on('wait', (v) => this.wait(v))
     on('copied', async () => (await clipboard.readText()).slice(0, MAX_PICKED))
     on('outside', () => this.outside())
     on('close', () => this.close())

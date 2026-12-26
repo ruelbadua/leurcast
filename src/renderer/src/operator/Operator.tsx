@@ -37,6 +37,7 @@ import { useScheduler } from './Scheduler'
 import { usePerformanceEngine } from './PerfMeter'
 import { migrateLegacyLayout, usePlaylistTab, useLayout, useRail } from './layoutStore'
 import { ACTION_BY_ID, buildLookup, eventToCombo, resolveBindings, type ActionId } from '@shared/shortcuts'
+import { LyricsImportDialog } from './LyricsImport'
 import { useOperator, type Mode } from './store'
 import { Workspace } from './Workspace'
 import { computePlayable } from './store'
@@ -527,6 +528,7 @@ export function Operator() {
       {dialog === 'shortcuts' && <ShortcutsDialog />}
       {dialog === 'support' && <SupportDialog />}
       {dialog === 'newSong' && <NewSongDialog />}
+      {dialog === 'importSong' && <LyricsImportDialog />}
       {dialog === 'newPlaylist' && <NewPlaylistDialog />}
       {dialog === 'addSong' && <AddSongDialog />}
       {dialog === 'addSlide' && <AddSlideDialog />}

@@ -8,7 +8,7 @@ import { History } from '@shared/history'
 import { resolveMedia } from '@shared/media'
 import { applyTheme } from '@shared/themes'
 import { initialLive } from '@shared/liveReducer'
-import { buildSections, parseLyrics, relineSections } from '@shared/lyrics'
+import { buildSections, parseLyrics, relineSections, type ParsedSection } from '@shared/lyrics'
 import * as ops from '@shared/songOps'
 import type {
   BackgroundMedia, BibleOptions, AudienceStatus, DisplayInfo, ItemPatch, LiveCommand, LiveState, NewItem, PlaylistFull, PlaylistItem, PlaylistMeta,
@@ -21,7 +21,7 @@ import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
 /** unsaved: an edit is waiting for its save; saving: it is being written now. */
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error'
-export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | 'support' | 'planningCenter' | 'designCountdown' | 'editOutput2' | null
+export type Dialog = 'settings' | 'help' | 'shortcuts' | 'newPresentation' | 'addPresentation' | 'addBible' | 'newSong' | 'importSong' | 'newPlaylist' | 'addSong' | 'addSlide' | 'transfer' | 'chords' | 'chordEditor' | 'tour' | 'importSlides' | 'addWeb' | 'designSlide' | 'editCountdown' | 'editStage' | 'ccliReport' | 'runSheet' | 'diagnostics' | 'editAudience' | 'remoteDesign' | 'songStudio' | 'addCamera' | 'addCountdown' | 'checklist' | 'editWebLink' | 'support' | 'planningCenter' | 'designCountdown' | 'editOutput2' | null
 export type Mode = 'scratch' | 'songs' | 'playlists' | 'recent' | 'media' | 'themes' | 'bible' | 'presentations' | 'show' | 'control'
 export type WorkTab = 'slides' | 'lyrics'
 type SongMeta = Pick<SongInput, 'title' | 'author' | 'copyright' | 'licenseInfo' | 'ccliNumber' | 'language' | 'tags' | 'key' | 'stageKey' | 'chordMode' | 'background' | 'backgroundMedia' | 'format' | 'arrangements'>
@@ -151,7 +151,11 @@ interface OperatorState {
   editSong: (patch: Partial<SongMeta>) => void
   /** Rewrites the text of every slide in the open song (and optionally its details) as one undoable step: used by the chord settings to transpose or convert. */
   transformSongBodies: (fn: (body: string) => string, patch?: Partial<SongMeta>) => void
-  applyLyrics: (text: string, maxLines?: number) => void
+  applyLyrics: (text: string) => void
+  /** Round 182: a song that is ready made (words, look and all) goes into the library and is opened. */
+  importSong: (input: SongInput) => Promise<void>
+  /** Other words for the open song, already cut into slides. */
+  applySections: (parsed: ParsedSection[]) => void
   /** Re-flows the open song to `n` lines per slide (0 = each stanza on one slide); one step to undo. */
   relineSong: (n: number) => void
   editSlideText: (id: string, patch: Partial<Omit<SongSlide, 'id'>>) => void
@@ -692,6 +696,10 @@ export const useOperator = create<OperatorState>((set, get) => {
       if (themeId !== null) {
         try { const th = await window.api.themes.get(themeId); if (th) input = applyTheme(input, th.data) } catch { /* the default look is used */ }
       }
+      await get().importSong(input)
+    },
+    importSong: async (input) => {
+      await flushSong()
       const created = await window.api.songs.create(input)
       set({ trash: false, songQuery: '', dialog: null })
       adopt(created)
@@ -761,7 +769,9 @@ export const useOperator = create<OperatorState>((set, get) => {
       sections: s.sections.map((sec) => ({ ...sec, slides: sec.slides.map((sl) => { const body = fn(sl.body); return body === sl.body ? sl : { ...sl, body } }) }))
     })),
     editSong: (patch) => mutateSong((s) => ({ ...s, ...patch }), `meta:${Object.keys(patch).join(',')}`),
-    applyLyrics: (text, maxLines = get().settings.songMaxLines) => {
+    applySections: (parsed) => mutateSong((s) => ({ ...s, sections: buildSections(parsed, uid) })),
+    applyLyrics: (text) => {
+      const maxLines = get().settings.songMaxLines
       const parsed = text.trim() ? parseLyrics(text, maxLines) : [{ kind: 'verse', label: 'Verse 1', slides: [''] }]
       mutateSong((s) => ({ ...s, sections: buildSections(parsed, uid) }))
     },

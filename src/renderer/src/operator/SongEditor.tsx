@@ -17,9 +17,7 @@ import { SlideBackgroundControl } from './SlideBackground'
 import { FormatControls } from './FormatControls'
 import { useThemes } from './themeStore'
 import { Modal } from './Panels'
-import { hasHeadings, hostOf, markSections } from '@shared/lyricsSearch'
 import { confirmAsk } from './confirm'
-import { useLyrics } from './lyricsStore'
 import { useOperator } from './store'
 import { BgColorInput } from './BgColorInput'
 import { askBackground } from './bulkBackground'
@@ -396,14 +394,10 @@ export function SongSlideProperties() {
 }
 
 export function NewSongDialog() {
-  const { settings, setDialog, createSong, applyLyrics, song } = useOperator()
-  // Round 181: words brought in from the web are checked here first; nothing is saved or replaced before the button is pressed.
-  const [draft] = useState(() => useLyrics.getState().draft)
-  useEffect(() => () => useLyrics.setState({ draft: null }), [])
-  const [into, setInto] = useState<'new' | 'open'>('new')
-  const [title, setTitle] = useState(draft?.title ?? '')
-  const [author, setAuthor] = useState(draft?.author ?? '')
-  const [lyrics, setLyrics] = useState(draft?.lyrics ?? '')
+  const { settings, setDialog, createSong } = useOperator()
+  const [title, setTitle] = useState('')
+  const [author, setAuthor] = useState('')
+  const [lyrics, setLyrics] = useState('')
   const [maxLines, setMaxLines] = useState(settings.songMaxLines)
   const [dupes, setDupes] = useState<DuplicateMatch[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -411,13 +405,6 @@ export function NewSongDialog() {
   const parsed = useMemo(() => parseLyrics(lyrics, maxLines), [lyrics, maxLines])
   const slideCount = parsed.reduce((n, s) => n + s.slides.length, 0)
 
-  const replace = async () => {
-    if (!song || !lyrics.trim()) { setError('There are no words to put into the song.'); return }
-    const n = flatten(song.sections).length
-    if (!(await confirmAsk(`The ${n} slide${n === 1 ? '' : 's'} of “${song.title}” are replaced by these words. Its title, style and background stay. Undo (Ctrl+Z) brings the old words back.`, { title: `Replace the words of “${song.title}”?`, ok: 'Replace the words', danger: true }))) return
-    applyLyrics(lyrics, maxLines)
-    setDialog('songStudio')
-  }
   const submit = async (force: boolean) => {
     if (!title.trim()) { setError('Enter a title for the song.'); return }
     setBusy(true)
@@ -428,7 +415,6 @@ export function NewSongDialog() {
         if (d.length) { setDupes(d); setBusy(false); return }
       }
       await createSong({ title, author, lyrics, maxLines })
-      if (draft) setDialog('songStudio') // on to the song editor, with the new song open
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -436,18 +422,14 @@ export function NewSongDialog() {
   }
 
   return (
-    <Modal title={draft ? 'Check the song' : 'New song'} width={640}>
+    <Modal title="New song" width={640}>
       <div className="flex flex-col gap-3 text-xs text-muted">
-        {draft && <p data-draft-note className="rounded-lg border border-line bg-raised px-3 py-2">Brought in{draft.from ? <> from <b className="text-ink">{hostOf(draft.from)}</b></> : ' from the clipboard'}. Nothing is saved until you press the button below. Only show songs your church may use (public domain, CCLI or permission).</p>}
-        {draft && song && <div role="radiogroup" aria-label="Where the words go" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-base p-1">
-          {([['new', 'Make a new song'], ['open', `Put into “${song.title}”`]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={into === k} onClick={() => { setInto(k); setDupes(null); setError(null) }} className="truncate rounded-lg px-2 py-1.5 text-muted aria-checked:bg-raised aria-checked:font-semibold aria-checked:text-ink">{l}</button>)}
-        </div>}
-        {into === 'new' && <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">Title<input autoFocus value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); setDupes(null) }} className={field} /></label>
           <label className="flex flex-col gap-1">Author or songwriter<input value={author} maxLength={200} onChange={(e) => setAuthor(e.target.value)} className={field} /></label>
-        </div>}
-        <label className="flex flex-col gap-1">{draft ? 'Lyrics' : 'Lyrics (optional)'}
-          <textarea value={lyrics} rows={draft ? 14 : 10} spellCheck={false} onChange={(e) => { setLyrics(e.target.value); setDupes(null) }}
+        </div>
+        <label className="flex flex-col gap-1">Lyrics (optional)
+          <textarea value={lyrics} rows={10} spellCheck={false} onChange={(e) => { setLyrics(e.target.value); setDupes(null) }}
             placeholder={'Paste lyrics here.\nA blank line starts a new slide.\nStart a section with a line like [Verse 1] or [Chorus].'}
             className={`${field} resize-y font-mono`} />
         </label>
@@ -456,7 +438,6 @@ export function NewSongDialog() {
             <input type="number" min={1} max={12} value={maxLines} onChange={(e) => setMaxLines(Math.min(12, Math.max(1, Number(e.target.value) || 4)))} className={`${field} w-16`} />
           </label>
           {lyrics.trim() && <span>{slideCount} slide{slideCount === 1 ? '' : 's'} in {parsed.length} section{parsed.length === 1 ? '' : 's'}</span>}
-          {draft && lyrics.trim() && !hasHeadings(lyrics) && <button type="button" data-mark-sections className={`${btn} ml-auto`} title="The part that comes back becomes the chorus, the others Verse 1, 2…" onClick={() => setLyrics(markSections(lyrics))}>Mark verses and chorus</button>}
         </div>
         {dupes && (
           <div role="alert" className="rounded-sm border border-warn bg-warn/15 p-2 text-warn">
@@ -467,8 +448,8 @@ export function NewSongDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
-          <button disabled={busy} data-create-song onClick={() => void (into === 'open' ? replace() : submit(dupes !== null))} className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent">
-            {into === 'open' ? 'Replace the words…' : dupes ? 'Create anyway' : 'Create song'}
+          <button disabled={busy} onClick={() => void submit(dupes !== null)} className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent">
+            {dupes ? 'Create anyway' : 'Create song'}
           </button>
         </div>
       </div>

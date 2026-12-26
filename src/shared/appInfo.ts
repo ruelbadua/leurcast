@@ -22,6 +22,18 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 182: import a song from the web, and free buttons around the slide',
+    items: [
+      'Import this song: in Songs, Search online lyrics, open a result and press the button. LeurCast finds the words on the page and shows them for checking, with the finished slides beside them.',
+      'Before importing, choose the most lines on a slide, text size, alignment, line spacing, place and look. Lines that belong together stay together.',
+      'Import as a new song, a new presentation, slides added to a presentation, or the words of the open song. Nothing you have is replaced without a question.',
+      'The source is shown and kept with the song, and the window warns when words seem to be missing. Pages that do not allow copying are left alone; paste or type the words instead.',
+      'Fixed: on the Presentations page, an object larger than the slide covered the buttons around it so they could not be pressed.',
+      'Fixed: pressing Enter on an object in the slide editor also put the slide live.',
+      'Fixed: large windows ran off the edge in a small app window or with Interface scale above 100 %.'
+    ]
+  },
+  {
     title: 'Round 181: online lyrics in Songs, and animations you can see before you choose',
     items: [
       'Search online lyrics: in Songs, the button under the search looks up a title, an artist or a few words with Google (or Bing or DuckDuckGo) beside your songs. Drag over the words on a page, press Use selected text, check the song, and create it. Nothing is saved or replaced before you say so.',

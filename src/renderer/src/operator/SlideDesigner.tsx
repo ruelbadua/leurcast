@@ -74,7 +74,7 @@ export function SlideDesigner() {
     return () => ro.disconnect()
   }, [open])
   const inset = ui.view.rulers ? RULER : 0
-  const fit = Math.max(120, Math.min(room.w - 56 - inset, (room.h - 116) * (w / h)))
+  const fit = Math.max(120, Math.min(room.w - 56 - inset, (room.h - 136) * (w / h)))
   const width = ui.zoom === 0 ? fit : (w * ui.zoom) / 100
   const zoom = (width * 100) / w
 
@@ -189,7 +189,7 @@ export function SlideDesigner() {
             <div className="pointer-events-none absolute inset-x-3 top-2.5 z-30 flex justify-center"><div className="pointer-events-auto max-w-full">{ui.play && !effect ? <button type="button" className="flex items-center gap-1.5 rounded-full bg-preview px-4 py-2 text-xs font-semibold text-onaccent shadow-pop" onClick={ui.stop}><X size={14} aria-hidden /> Stop the preview</button> : <ContextToolbar />}</div></div>
             <div ref={area} data-canvas-area onPointerDownCapture={() => { if (effect) ui.stop() }} className={`flex min-h-0 flex-1 ${ui.zoom === 0 ? 'overflow-hidden' : 'overflow-auto'}`} style={{ background: 'rgb(var(--c-base))' }}
               onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.around !== undefined) { ui.stop(); ui.setCrop(null); P.selectElements([]) } }}>
-              <div data-around className="m-auto px-7 pb-8 pt-[84px]">
+              <div data-around className="m-auto px-7 pb-[52px] pt-[84px]">
                 <div className="relative" style={{ width: width + inset, paddingLeft: inset, paddingTop: inset }}>
                   {ui.view.rulers && <Rulers w={w} h={h} width={width} height={(width * h) / w} />}
                   <div className="relative shadow-[0_6px_30px_rgb(0_0_0/.35)]" style={{ width }} data-slide-stage>

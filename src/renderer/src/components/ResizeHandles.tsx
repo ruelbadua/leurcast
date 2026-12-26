@@ -6,7 +6,7 @@ import { HANDLES, HANDLE_LABELS, handleCursor, isCorner, type Handle } from '@sh
  * Put it inside the box's own element so the handles follow the box (and turn with it). Each handle starts a resize
  * with onStart; pointer capture keeps the drag going when the pointer leaves the handle.
  */
-export function ResizeHandles({ onStart, onMove, onEnd, rotation = 0, color = '#3aa6ff', within }: {
+export function ResizeHandles({ onStart, onMove, onEnd, rotation = 0, color = '#3aa6ff', within, out = [0, 0] }: {
   onStart: (e: React.PointerEvent, handle: Handle) => void
   onMove: (e: React.PointerEvent) => void
   onEnd: (e: React.PointerEvent) => void
@@ -14,6 +14,8 @@ export function ResizeHandles({ onStart, onMove, onEnd, rotation = 0, color = '#
   color?: string
   /** The box in percent of the slide: handles that would lie outside the slide wait at its edge instead. */
   within?: { x: number; y: number; w: number; h: number }
+  /** Pixels further out (across, down), for a box too small to hold eight handles side by side. */
+  out?: readonly [number, number]
 }): React.JSX.Element {
   // Sides first so the corners sit on top where they overlap on a small box.
   const order = [...HANDLES.filter((h) => !isCorner(h)), ...HANDLES.filter(isCorner)]
@@ -28,8 +30,8 @@ export function ResizeHandles({ onStart, onMove, onEnd, rotation = 0, color = '#
         const corner = isCorner(h)
         const horiz = h === 'n' || h === 's' // a bar along the top or bottom
         const pos: React.CSSProperties = {
-          left: `${h.includes('w') ? l : h.includes('e') ? r : (l + r) / 2}%`,
-          top: `${h.includes('n') ? t : h.includes('s') ? b : (t + b) / 2}%`
+          left: `calc(${h.includes('w') ? l : h.includes('e') ? r : (l + r) / 2}% + ${h.includes('w') ? -out[0] : h.includes('e') ? out[0] : 0}px)`,
+          top: `calc(${h.includes('n') ? t : h.includes('s') ? b : (t + b) / 2}% + ${h.includes('n') ? -out[1] : h.includes('s') ? out[1] : 0}px)`
         }
         return (
           <div key={h} aria-label={`Resize from the ${HANDLE_LABELS[h]}`} data-resize-handle={h}

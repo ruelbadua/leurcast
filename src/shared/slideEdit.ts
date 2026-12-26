@@ -64,17 +64,86 @@ export const ungroupElements = (els: Els, ids: readonly string[]): Els => change
 export function moveMany(els: Els, start: ReadonlyMap<string, Rect>, dx: number, dy: number): Els {
   return els.map((e) => { const s = start.get(e.id); return s ? { ...e, ...placeBox({ ...s, x: s.x + dx, y: s.y + dy }) } : e })
 }
-/** Fits objects from one box into another (resizing a selection). Words grow with it when the shape of the box stays the same. */
-export function scaleMany(els: Els, start: ReadonlyMap<string, SlideElement>, from: Rect, to: Rect, words: boolean, baseScale = 100): Els {
+/** Degrees between -180 and 180. */
+const level = (d: number): number => ((((d + 180) % 360) + 360) % 360) - 180
+const turn = (e: SlideElement): number => e.fx?.rotate ?? 0
+/**
+ * Round 191: how far the frame around several objects is turned. Objects that all stand at one angle have a frame at that angle.
+ * Otherwise the frame has turned as far as the objects have turned together since `base` (their angles while the frame was level);
+ * null when they were turned one by one, so there is no such angle.
+ */
+export function commonTurn(els: readonly SlideElement[], base?: ReadonlyMap<string, number>): number | null {
+  if (els.length === 0) return 0
+  const first = turn(els[0])
+  if (els.every((e) => Math.abs(level(turn(e) - first)) < 0.05)) return first
+  if (!base || !els.every((e) => base.has(e.id))) return null
+  const d = level(first - base.get(els[0].id)!)
+  return els.every((e) => Math.abs(level(turn(e) - base.get(e.id)! - d)) < 0.15) ? d : null
+}
+/** The tightest box around objects with its sides turned by `degrees`; to be drawn turned about its own middle, as an object is. */
+export function frameOf(els: readonly SlideElement[], degrees: number, aspect = 16 / 9): Rect | null {
+  if (els.length === 1) return { x: els[0].x, y: els[0].y, w: els[0].w, h: els[0].h }
+  if (els.length === 0 || degrees % 360 === 0) return boundsOf(els, aspect)
+  const t = (degrees * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t)
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const e of els) {
+    const u = (e.x + e.w / 2) * aspect, v = e.y + e.h / 2, lx = u * c + v * s, ly = -u * s + v * c
+    const r = ((turn(e) - degrees) * Math.PI) / 180, rc = Math.abs(Math.cos(r)), rs = Math.abs(Math.sin(r))
+    const hw = (e.w * aspect * rc + e.h * rs) / 2, hh = (e.h * rc + e.w * aspect * rs) / 2
+    x0 = Math.min(x0, lx - hw); x1 = Math.max(x1, lx + hw); y0 = Math.min(y0, ly - hh); y1 = Math.max(y1, ly + hh)
+  }
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, w = (x1 - x0) / aspect, h = y1 - y0
+  return { x: (mx * c - my * s) / aspect - w / 2, y: mx * s + my * c - h / 2, w, h }
+}
+/** An object at a slant inside the frame cannot be stretched one way (it would no longer be a rectangle): such a selection keeps its shape. */
+export const slanted = (els: Iterable<SlideElement>, degrees: number): boolean => [...els].some((e) => { const r = Math.abs(level(turn(e) - degrees)) % 90; return Math.min(r, 90 - r) > 0.5 })
+/**
+ * Fits objects from one box into another (resizing a selection), along the sides of a frame turned by `degrees`. Words grow with it
+ * when the shape of the box stays the same.
+ */
+export function scaleMany(els: Els, start: ReadonlyMap<string, SlideElement>, from: Rect, to: Rect, words: boolean, baseScale = 100, degrees = 0, aspect = 16 / 9): Els {
   const kx = to.w / Math.max(0.1, from.w), ky = to.h / Math.max(0.1, from.h)
+  const t = (degrees * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t)
   return els.map((e) => {
-    const s = start.get(e.id)
-    if (!s) return e
-    const box = placeBox({ x: to.x + (s.x - from.x) * kx, y: to.y + (s.y - from.y) * ky, w: s.w * kx, h: s.h * ky })
-    const scale = s.kind === 'text' && words ? { format: { ...(s.format ?? {}), fontScale: Math.min(2000, Math.max(15, Math.round((s.format?.fontScale ?? baseScale) * ky))) } } : {}
+    const o = start.get(e.id)
+    if (!o) return e
+    const dx = (o.x + o.w / 2 - from.x - from.w / 2) * aspect, dy = o.y + o.h / 2 - from.y - from.h / 2
+    const lx = (dx * c + dy * s) * kx, ly = (-dx * s + dy * c) * ky
+    const r = ((turn(o) - degrees) * Math.PI) / 180, rc = Math.cos(r), rs = Math.sin(r)
+    const w = o.w * Math.hypot(kx * rc, ky * rs), kh = Math.hypot(kx * rs, ky * rc), h = o.h * kh
+    const box = placeBox({ w, h, x: to.x + to.w / 2 + (lx * c - ly * s) / aspect - w / 2, y: to.y + to.h / 2 + lx * s + ly * c - h / 2 })
+    const scale = o.kind === 'text' && words ? { format: { ...(o.format ?? {}), fontScale: Math.min(2000, Math.max(15, Math.round((o.format?.fontScale ?? baseScale) * kh))) } } : {}
     return { ...e, ...box, ...scale }
   })
 }
+
+/** Where the round turn handle stands, in pixels of the slide as shown: `at` is its middle. */
+export type TurnSide = 'bottom' | 'right' | 'left' | 'top' | 'inside'
+export interface Room { l: number; t: number; r: number; b: number }
+export const TURN_R = 13
+/** From the side of the frame to the middle of the turn handle: clear of the resize handle on that side. */
+export const TURN_GAP = 30
+/**
+ * Round 191: the turn handle is at the bottom of the object and goes round with it. Where that place cannot be reached (`room`: how
+ * far around the slide, in pixels, the pointer can go), it is on the right, then left, then top, and for an object larger than
+ * everything it waits just inside. `side` keeps it where it is during a drag.
+ */
+export function turnHandle(box: Rect, degrees: number, W: number, H: number, room: Room, out: readonly [number, number] = [0, 0], side?: TurnSide): { side: TurnSide; at: { x: number; y: number } } {
+  const t = (degrees * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t)
+  const cx = ((box.x + box.w / 2) * W) / 100, cy = ((box.y + box.h / 2) * H) / 100
+  const X = (box.w * W) / 200 + out[0] + TURN_GAP, Y = (box.h * H) / 200 + out[1] + TURN_GAP
+  const put = (k: TurnSide): { x: number; y: number } => { const [lx, ly] = k === 'right' ? [X, 0] : k === 'left' ? [-X, 0] : k === 'top' ? [0, -Y] : [0, Y]; return { x: cx + lx * c - ly * s, y: cy + lx * s + ly * c } }
+  const fits = (p: { x: number; y: number }): boolean => p.x - TURN_R >= -room.l && p.x + TURN_R <= W + room.r && p.y - TURN_R >= -room.t && p.y + TURN_R <= H + room.b
+  const use = side ?? (['bottom', 'right', 'left', 'top'] as const).find((k) => fits(put(k))) ?? 'inside'
+  const p = put(use)
+  if (use !== 'inside') return { side: use, at: p }
+  const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(lo, hi), Math.max(lo, v)), IN = TURN_R + 14
+  // The middle of the part that can be seen, not under the handle that waits at the edge.
+  const b = { l: Math.max(0, (box.x * W) / 100), r: Math.min(W, ((box.x + box.w) * W) / 100) }
+  return { side: 'inside', at: { x: clamp(degrees % 180 === 0 ? (b.l + b.r) / 2 : p.x, IN, W - IN), y: clamp(p.y, IN, H - IN) } }
+}
+/** Pixels to move the resize handles outwards on an object too small for eight of them, so that none covers another. */
+export const handleRoom = (widthPx: number, heightPx: number): [number, number] => [Math.max(0, (38 - widthPx) / 2), Math.max(0, (38 - heightPx) / 2)]
 
 export type AlignTo = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
 /** One object lines up with the slide; several line up with each other (or, with `slide`, with the slide together). */
@@ -187,7 +256,7 @@ export function rotateMany(els: Els, start: ReadonlyMap<string, SlideElement>, a
     const dx = (o.x + o.w / 2 - mx) * aspect, dy = o.y + o.h / 2 - my
     const turn = ((((o.fx?.rotate ?? 0) + degrees + 180) % 360) + 360) % 360 - 180
     const place = start.size === 1 ? {} : placeBox({ w: o.w, h: o.h, x: mx + (dx * c - dy * s) / aspect - o.w / 2, y: my + dx * s + dy * c - o.h / 2 })
-    return { ...e, ...place, fx: { ...e.fx, rotate: Math.round(turn) || undefined } }
+    return { ...e, ...place, fx: { ...e.fx, rotate: Math.round(turn * 10) / 10 || undefined } }
   })
 }
 

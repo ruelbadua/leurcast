@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 191: handles that turn with everything you pick',
+    items: [
+      'Slide designer: the round turn handle is now at the bottom of what you pick, for one object and for several. Where there is no room below, it is at the right side.',
+      'The frame and the eight resize handles around several objects now turn with them, and resizing follows the turned sides.',
+      'Small objects have their handles a little further out, so none covers another, and the small row of buttons keeps off the handles.'
+    ]
+  },
+  {
     title: 'Round 190: LED side walls, and a stage that follows you',
     items: [
       'Extra outputs (Pro): up to four LED side walls or more audience screens, each with its own shape, text position and background. Audience layout, Set up extra outputs.',

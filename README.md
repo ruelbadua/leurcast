@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 191: handles that turn with everything you pick
+- **Turn handle at the bottom** for one object and for several, on the object's own bottom side at every angle. If it cannot be reached there, it goes to the right side, then left, then top (`turnHandle` in `src/shared/slideEdit.ts`). It used to jump to the top near the bottom of the slide.
+- **The frame around several objects turns with them** (`commonTurn`, `frameOf`), and `scaleMany` resizes along the turned sides with the opposite side staying where it is. Objects at a slant to the frame cannot be stretched one way without becoming skewed, so such a selection keeps its proportions.
+- **Handles never cover each other:** an object too small for eight handles has them further out. The row of quick buttons and the size label keep off them.
+- Tests: `tests/round191.test.ts`; checked in the built app with text, line, picture, icon, camera and shape, alone and together.
+
 ## Round 190: extra outputs, a stage that follows, larger compared Bibles, Find lyrics without ads
 - **Extra outputs (Pro, `extraOutputs`).** Up to four windows beyond the audience, stage and second screen (`src/shared/extraOutputs.ts`, `windows.ts`, `audience/ExtraOutput.tsx`, `operator/ExtraOutputsEditor.tsx`). Own shape, text place, width and size, background, messages and videos. "Exact pixels" is a frameless window at its own pixels, so several walls can share an LED processor's display. They never take the operator's display or one in use; an automatic audience, stage or second screen leaves a wall's chosen display alone while another is free.
 - **Find lyrics.** `src/shared/adRules.ts`: requests to known advertising networks are not made and marked advertising is hidden, only in the lyrics browser, with a switch. Opening a result reads the song at once (with a switch); the check window still comes before anything is saved. Nothing is done against pages that refuse or ask for ads.

@@ -1,17 +1,23 @@
+import { isMotionId } from './motionLoops'
 import { parsePlaylistMeta, parseSongInput } from './validate'
-import type { ExportItem, PlaylistExport, PlaylistMeta, SongFull, SongInput } from './types'
+import type { BackgroundMedia, ExportItem, PlaylistExport, PlaylistMeta, SongFull, SongInput } from './types'
 
 export const SONGS_FORMAT = 'worship-presenter/songs'
 export const PLAYLIST_FORMAT = 'worship-presenter/playlist'
 export const FORMAT_VERSION = 1
 
+/** Round 185: a built-in motion loop is in every LeurCast, so a song file can keep it. Pictures, videos, imported and own loops are not. */
+const everywhere = <T extends BackgroundMedia | 'none' | null>(m: T): T | null =>
+  m === 'none' || (m && typeof m === 'object' && m.kind === 'motion' && isMotionId(m.motion) && !/^[au]-/.test(m.motion)) ? m : null
+
 export function toSongInput(s: SongInput | SongFull): SongInput {
   return {
     title: s.title, author: s.author, copyright: s.copyright, licenseInfo: s.licenseInfo, ccliNumber: s.ccliNumber,
-    language: s.language, tags: s.tags, background: s.background, backgroundMedia: null, format: s.format, originalImport: s.originalImport,
+    language: s.language, tags: s.tags, background: s.background, backgroundMedia: everywhere(s.backgroundMedia), format: s.format, originalImport: s.originalImport,
     ...(s.key ? { key: s.key } : {}), ...(s.stageKey ? { stageKey: s.stageKey } : {}), ...(s.chordMode ? { chordMode: s.chordMode } : {}),
-    // Media files are not part of song files (their ids only mean something in this library), so backgrounds are dropped.
-    sections: s.sections.map((sec) => ({ ...sec, slides: sec.slides.map((x) => ({ ...x, media: null })) }))
+    // Media files are not part of song files (their ids only mean something in this library), so pictures and videos are dropped.
+    ...(s.arrangements?.length ? { arrangements: s.arrangements } : {}),
+    sections: s.sections.map((sec) => ({ ...sec, slides: sec.slides.map((x) => ({ ...x, media: everywhere(x.media) })) }))
   }
 }
 

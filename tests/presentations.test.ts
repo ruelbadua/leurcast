@@ -215,7 +215,7 @@ describe('playlist items from presentations, Bible passages and styled text slid
     expect(item.title).toBe('Psalm 23')
     expect(item.slides.map((s) => s.label)).toEqual(['Psalm 23:1–3 (KJVS)', 'Psalm 23:4 (KJVS)', 'Psalm 23:5–6 (KJVS)']) // the 260-character limit decides the split
     expect(item.slides[0].elements?.[1].text).toBe('Psalm 23:1–3 (KJVS)')
-    expect(item.slides[0].id).toBe(`${item.id}:0`)
+    expect(item.slides[0].id).toBe(`${item.id}:v:0`)
     const part = addItem(db, pl.id, { type: 'bible', translation: 'KJVS', reference: 'John 3:16-19', options: DEFAULT_BIBLE_OPTIONS }).items[1]
     expect(part.subtitle).toContain('missing')
     db.prepare('DELETE FROM bible_translations').run()

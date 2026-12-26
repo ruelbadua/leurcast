@@ -21,6 +21,7 @@ export const BACKUP_MAGIC = 'SHEPHERD-BACKUP 1'
 export const MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 
 import { cleanGroup } from './organize'
+import { parseMarkers, type MediaMarker } from './markers'
 export type BackupModule = 'songs' | 'presentations' | 'themes' | 'playlists' | 'usage' | 'settings' | 'bibles' | 'media'
 export const BACKUP_MODULES: { id: BackupModule; label: string; hint: string }[] = [
   { id: 'songs', label: 'Songs', hint: 'Lyrics, chords, keys and formatting' },
@@ -49,6 +50,9 @@ export interface BackupMedia {
   sizeBytes: number
   ext: string
   hasFile: boolean // false when the backup holds only the reference, not the file
+  /** Round 185: its named points; and `slides`: it belongs to an imported presentation and is not shown in the media library. */
+  markers?: MediaMarker[]
+  slides?: boolean
 }
 
 export type BackupPlaylistItem = (
@@ -78,9 +82,16 @@ export interface BackupManifest {
   songs: SongInput[]
   presentations: PresentationInput[]
   themes: { name: string; category: string; data: ThemeData }[]
-  playlists: { meta: PlaylistMeta; items: BackupPlaylistItem[]; group?: string; itemGroups?: string[]; sermon?: { title: string; body: string } }[]
+  playlists: { meta: PlaylistMeta; items: BackupPlaylistItem[]; group?: string; itemGroups?: string[]; sermon?: { title: string; body: string }; order?: number }[]
   /** Group name of each presentation, in the same order as `presentations` ('' = not grouped). Missing in older backups. */
   presentationGroups?: string[]
+  /** Round 185: each presentation's place in a hand-made order (0: none), like `order` of a service. */
+  presentationOrder?: number[]
+  /** Round 185: the library this backup came from, and the numbers its things had there, so settings that point at them can follow. */
+  library?: string
+  ids?: BackupIds
+  /** The name of the theme new songs get, when it is one of the app's own. */
+  defaultTheme?: string
   /** Song usage for CCLI reports. `song` is an index into `songs`, or null for a song that is no longer in the library. Missing in older backups. */
   usage?: BackupUsage[]
   /** App settings by name (each one is checked again when it is restored). Missing in older backups. */
@@ -88,6 +99,9 @@ export interface BackupManifest {
   /** Installed Bible translations. Missing in older backups. */
   bibles?: BackupBible[]
 }
+
+/** In the order of `presentations`, `themes` and `playlists` (with one list of item numbers for each playlist). */
+export interface BackupIds { presentations: number[]; themes: number[]; playlists: number[]; items: number[][] }
 
 export interface BackupBible { abbreviation: string; name: string; language: string; copyright: string; license: string; verses: [number, number, number, string][] }
 
@@ -208,6 +222,21 @@ export function mapSettingsMedia(st: Record<string, unknown>, f: MediaMapper): R
     })
   }
   if (Array.isArray(out.props)) out.props = (out.props as Record<string, unknown>[]).map((p) => (typeof p?.assetId === 'number' ? { ...p, assetId: f(p.assetId) } : p))
+  // Round 185: the rest of the settings that name files. They kept the numbers of the computer the backup came from.
+  for (const k of ['countdownDesigns', 'streamLayout', 'streamLayouts', 'streamScenes', 'camera', 'cameraPresets', 'scratchSlides']) if (k in out) out[k] = mapRefMedia(out[k], f)
+  if (Array.isArray(out.streamScenes)) { // a step without its file is no step
+    out.streamScenes = (out.streamScenes as Record<string, unknown>[]).map((s) => (Array.isArray(s?.items)
+      ? { ...s, items: (s.items as Record<string, unknown>[]).filter((i) => !(i && ((['video', 'picture'].includes(String(i.kind)) && i.assetId === null) || (i.kind === 'loop' && i.motion === null)))) } : s))
+  }
+  const bible = obj('bible')
+  const opts = bible && typeof bible.options === 'object' ? (bible.options as { media?: BackgroundMedia | null } | null) : null
+  if (bible && opts?.media) out.bible = { ...bible, options: { ...opts, media: bg(opts.media, f) } }
+  if (Array.isArray(out.audioPlaylists)) {
+    out.audioPlaylists = (out.audioPlaylists as Record<string, unknown>[]).map((p) => (Array.isArray(p?.trackIds)
+      ? { ...p, trackIds: [...new Set((p.trackIds as number[]).map(f).filter((x): x is number => x !== null))] } : p))
+  }
+  const genres = obj('audioGenres')
+  if (genres) out.audioGenres = Object.fromEntries(Object.entries(genres).flatMap(([k, g]) => { const id = f(Number(k)); return id === null ? [] : [[String(id), g]] }))
   const om = obj('outputMapping')
   if (om) {
     const screen = (x: unknown) => { const m = x as Record<string, unknown> | null; return m && typeof m.maskAssetId === 'number' ? { ...m, maskAssetId: f(m.maskAssetId) } : x }
@@ -237,7 +266,7 @@ export function parseBackupManifest(raw: unknown): Parsed {
     if (!isObj(m) || !isInt(m.id, 1, Number.MAX_SAFE_INTEGER) || !isStr(m.name, 200) || !(CATEGORIES as readonly string[]).includes(m.category as string) ||
       !isStr(m.mime, 100) || typeof m.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(m.sha256) || !isInt(m.sizeBytes, 0, 4 * 1024 ** 3) ||
       typeof m.ext !== 'string' || !/^[a-z0-9]{1,5}$/.test(m.ext) || typeof m.hasFile !== 'boolean') return bad('The backup is damaged (a media entry).')
-    media.push({ id: m.id, name: m.name, category: m.category as MediaCategory, mime: m.mime, sha256: m.sha256, sizeBytes: m.sizeBytes, ext: m.ext, hasFile: m.hasFile })
+    media.push({ id: m.id, name: m.name, category: m.category as MediaCategory, mime: m.mime, sha256: m.sha256, sizeBytes: m.sizeBytes, ext: m.ext, hasFile: m.hasFile, ...(parseMarkers(m.markers).length ? { markers: parseMarkers(m.markers) } : {}), ...(m.slides === true ? { slides: true } : {}) })
   }
 
   if (!Array.isArray(raw.songs) || raw.songs.length > 50000) return bad('The backup is damaged (songs).')
@@ -296,7 +325,7 @@ export function parseBackupManifest(raw: unknown): Parsed {
       }
     }
     const sermon = parseSermonInput(p.sermon)
-    playlists.push({ meta: meta.value, items, group: cleanGroup(p.group), itemGroups, ...(sermon && sermon.body.trim() ? { sermon } : {}) })
+    playlists.push({ meta: meta.value, items, group: cleanGroup(p.group), itemGroups, ...(sermon && sermon.body.trim() ? { sermon } : {}), ...(isInt(p.order, 1, 1e6) ? { order: p.order } : {}) })
   }
   const usage: BackupUsage[] = []
   if (raw.usage !== undefined) {
@@ -325,7 +354,20 @@ export function parseBackupManifest(raw: unknown): Parsed {
       bibles.push({ abbreviation: b.abbreviation, name: b.name, language: b.language, copyright: b.copyright, license: b.license, verses: b.verses as BackupBible['verses'] })
     }
   }
-  return { ok: true, manifest: { format: 'shepherd/backup', version: 1, createdAt: raw.createdAt, modules: raw.modules as BackupModule[], media, songs, presentations, themes, playlists, usage, ...(settings ? { settings } : {}), ...(bibles ? { bibles } : {}), presentationGroups: presentations.map((_p, i) => cleanGroup(Array.isArray(raw.presentationGroups) ? raw.presentationGroups[i] : '')) } }
+  // Numbers are only used when every list has one for each thing; without them those settings are left out of a restore.
+  let ids: BackupIds | undefined
+  if (isObj(raw.ids)) {
+    const list = (x: unknown, n: number): x is number[] => Array.isArray(x) && x.length === n && x.every((v) => isInt(v, 1, Number.MAX_SAFE_INTEGER))
+    const r = raw.ids
+    if (list(r.presentations, presentations.length) && list(r.themes, themes.length) && list(r.playlists, playlists.length) &&
+      Array.isArray(r.items) && r.items.length === playlists.length && r.items.every((x, i) => list(x, playlists[i].items.length))) {
+      ids = { presentations: r.presentations, themes: r.themes, playlists: r.playlists, items: r.items as number[][] }
+    }
+  }
+  const library = typeof raw.library === 'string' && /^[0-9a-f-]{36}$/.test(raw.library) ? raw.library : undefined
+  const order = raw.presentationOrder
+  const presentationOrder = Array.isArray(order) && order.length === presentations.length && order.every((x) => isInt(x, 0, 1e6)) ? (order as number[]) : undefined
+  return { ok: true, manifest: { ...(ids ? { ids } : {}), ...(library ? { library } : {}), ...(isStr(raw.defaultTheme, 80) ? { defaultTheme: raw.defaultTheme } : {}), ...(presentationOrder ? { presentationOrder } : {}), format: 'shepherd/backup', version: 1, createdAt: raw.createdAt, modules: raw.modules as BackupModule[], media, songs, presentations, themes, playlists, usage, ...(settings ? { settings } : {}), ...(bibles ? { bibles } : {}), presentationGroups: presentations.map((_p, i) => cleanGroup(Array.isArray(raw.presentationGroups) ? raw.presentationGroups[i] : '')) } }
 }
 
 /** What a backup holds, for the preview before restoring. */

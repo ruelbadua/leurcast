@@ -37,6 +37,7 @@ import { registerPlanningCenter } from './planningCenterIpc'
 import { LyricsBrowser } from './lyricsBrowser'
 import { PEXELS_API_PAGE, isPexelsUrl, isPlausibleKey, parseSearchRequest, type PexelsReply } from '@shared/pexels'
 import { importFile } from './mediaFiles'
+import { copyItemLinks } from './links'
 import { collectBackup, previewBackup, restoreBackup, writeBackupFile } from './backup'
 import type { AutoBackup } from './autoBackup'
 import { usedMediaIds, type StorageCleanup } from './storageCleanup'
@@ -257,7 +258,9 @@ export function registerIpc(
   ipcMain.handle('playlists:duplicate', (e, v: unknown, o: { name?: unknown; asTemplate?: unknown } | undefined) => {
     operatorOnly(e)
     const name = typeof o?.name === 'string' && o.name.trim() && o.name.length <= 120 ? o.name.trim() : undefined
-    return lists.duplicatePlaylist(db, pid(v), { name, asTemplate: typeof o?.asTemplate === 'boolean' ? o.asTemplate : undefined })
+    const copy = lists.duplicatePlaylist(db, pid(v), { name, asTemplate: typeof o?.asTemplate === 'boolean' ? o.asTemplate : undefined })
+    copyItemLinks(db, settings, pid(v), copy.id)
+    return copy
   })
   ipcMain.handle('playlists:delete', (e, v: unknown) => { operatorOnly(e); lists.deletePlaylist(db, pid(v)) })
   ipcMain.handle('playlists:restore', (e, v: unknown) => { operatorOnly(e); lists.restorePlaylist(db, pid(v)) })

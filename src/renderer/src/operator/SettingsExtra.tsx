@@ -107,7 +107,7 @@ export function ExchangeCards() {
         </Row>
       </Card>
       <Card title="Songs">
-        <Row label="Export all songs" hint="Text: one .txt file per song, with [Verse] and [Chorus] headings, readable anywhere. JSON: one LeurCast file with every detail (formatting, backgrounds, arrangements).">
+        <Row label="Export all songs" hint="Text: one .txt file per song, with [Verse] and [Chorus] headings, readable anywhere. JSON: one LeurCast file with formatting, chords, arrangements and built-in moving backgrounds. Your own pictures and videos go into a backup, not into a song file.">
           <div className="flex gap-2">
             <button className={btn} disabled={!!busy} onClick={() => void run('songs-txt', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'text'); return r ? `${plural(r.count, 'song')} saved as text: ${r.location}` : null })}><FileDown size={14} aria-hidden /> Text (.txt)…</button>
             <button className={btn} disabled={!!busy} onClick={() => void run('songs-json', async () => { await saveNow(); const r = await window.api.transfer.exportSongs('all', 'native'); return r ? `${plural(r.count, 'song')} saved: ${r.location}` : null })}><FileDown size={14} aria-hidden /> JSON…</button>

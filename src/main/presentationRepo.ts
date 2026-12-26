@@ -1,3 +1,4 @@
+import { nextId, slideNamer } from './stableIds'
 import { normalizeCombo } from '@shared/shortcuts'
 import { hasMotion, isTextMotion } from '@shared/textMotion'
 import { isSlideColor } from '@shared/slideColors'
@@ -22,11 +23,11 @@ const json = (s: string): Record<string, unknown> => {
   try { const o = JSON.parse(s); return typeof o === 'object' && o !== null ? (o as Record<string, unknown>) : {} } catch { return {} }
 }
 
-function slideOf(id: number, body: string, formatJson: string): PresSlide {
+function slideOf(id: string, body: string, formatJson: string): PresSlide {
   const o = json(formatJson)
   const pb = o.playback as Record<string, unknown> | null | undefined
   return {
-    id: `s${id}`, name: typeof o.name === 'string' ? o.name : 'Slide',
+    id, name: typeof o.name === 'string' ? o.name : 'Slide',
     background: isBgColor(o.background) ? o.background : null,
     media: o.media === 'none' ? 'none' : parseBackgroundMedia(o.media),
     elements: Array.isArray(o.elements) ? o.elements.filter(isElement) : [],
@@ -58,8 +59,8 @@ export function getPresentation(db: SqlDb, id: number): PresentationFull | null 
   const p = db.prepare('SELECT * FROM presentations WHERE id = ?').get(id) as Row | undefined
   if (!p) return null
   const s = json(p.settings_json)
-  const slides = (db.prepare('SELECT id, body, format_json FROM slides WHERE presentation_id = ? ORDER BY position').all(id) as { id: number; body: string; format_json: string }[])
-    .map((r) => slideOf(Number(r.id), r.body, r.format_json))
+  const slides = (db.prepare('SELECT id, uid, body, format_json FROM slides WHERE presentation_id = ? ORDER BY position').all(id) as { id: number; uid: string | null; body: string; format_json: string }[])
+    .map((r) => slideOf(r.uid ?? `s${r.id}`, r.body, r.format_json))
   return {
     id: Number(p.id), title: p.title, category: (CATS.includes(p.category) ? p.category : 'other') as PresCategory,
     isTemplate: Number(p.is_template) === 1, builtin: Number(p.builtin) === 1, createdAt: p.created_at, updatedAt: p.updated_at,
@@ -77,9 +78,11 @@ export const isDeleted = (db: SqlDb, id: number): boolean =>
 
 const settingsJson = (p: PresentationInput) => JSON.stringify({ background: p.background, media: p.backgroundMedia, format: p.format })
 
-function writeSlides(db: SqlDb, id: number, slides: PresSlide[]): void {
-  const ins = db.prepare('INSERT INTO slides(presentation_id, position, body, format_json) VALUES (?, ?, ?, ?)')
-  slides.forEach((s, i) => ins.run(id, i, elementsText(s.elements), JSON.stringify({
+/** `own`: the names its slides had (saving), or null for a new presentation, whose slides all get new ones. */
+function writeSlides(db: SqlDb, id: number, slides: PresSlide[], own: ReadonlySet<string> | null): void {
+  const nameOf = slideNamer(db, own)
+  const ins = db.prepare('INSERT INTO slides(presentation_id, position, uid, body, format_json) VALUES (?, ?, ?, ?, ?)')
+  slides.forEach((s, i) => ins.run(id, i, nameOf(s.id), elementsText(s.elements), JSON.stringify({
     name: s.name, background: s.background, media: s.media, elements: s.elements, playback: s.playback, notes: s.notes, group: cleanGroup(s.group), advanceSec: s.advanceSec ?? null, transition: s.transition ?? null, ...(isSlideColor(s.color) ? { color: s.color } : {}),
     ...(isTextMotion(s.motion) && hasMotion(s.motion) ? { motion: s.motion } : {}), ...(s.hotkey ? { hotkey: s.hotkey } : {}), ...(s.music ? { music: s.music } : {})
   })))
@@ -88,10 +91,10 @@ function writeSlides(db: SqlDb, id: number, slides: PresSlide[]): void {
 export function createPresentation(db: SqlDb, p: PresentationInput, builtin = false): PresentationFull {
   const id = tx(db, () => {
     const t = now()
-    const r = db.prepare('INSERT INTO presentations(title, category, is_template, builtin, settings_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?)')
-      .run(p.title.trim(), p.category, p.isTemplate ? 1 : 0, builtin ? 1 : 0, settingsJson(p), t, t)
+    const r = db.prepare('INSERT INTO presentations(id, title, category, is_template, builtin, settings_json, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
+      .run(nextId(db, 'presentations'), p.title.trim(), p.category, p.isTemplate ? 1 : 0, builtin ? 1 : 0, settingsJson(p), t, t)
     const pid = Number(r.lastInsertRowid)
-    writeSlides(db, pid, p.slides)
+    writeSlides(db, pid, p.slides, null)
     return pid
   })
   return getPresentation(db, id) as PresentationFull
@@ -106,8 +109,9 @@ export function savePresentation(db: SqlDb, id: number, p: PresentationInput): s
     const t = now()
     db.prepare('UPDATE presentations SET title = ?, category = ?, is_template = ?, settings_json = ?, updated_at = ? WHERE id = ?')
       .run(p.title.trim(), p.category, p.isTemplate ? 1 : 0, settingsJson(p), t, id)
+    const own = new Set((db.prepare('SELECT id, uid FROM slides WHERE presentation_id = ?').all(id) as { id: number; uid: string | null }[]).map((x) => x.uid ?? `s${x.id}`))
     db.prepare('DELETE FROM slides WHERE presentation_id = ?').run(id)
-    writeSlides(db, id, p.slides)
+    writeSlides(db, id, p.slides, own)
     return t
   })
 }

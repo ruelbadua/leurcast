@@ -1,3 +1,4 @@
+import { nextId } from './stableIds'
 import { describeCue, isCountdownCue, lookOf, type CountdownCue } from '@shared/countdownItem'
 import { arrangeSections, arrangementShort } from '@shared/arrangements'
 import { applySlideOrder, cleanGroup, isSlideOrder } from '@shared/organize'
@@ -199,7 +200,7 @@ function buildItemRaw(db: SqlDb, r: ItemRow): PlaylistItem {
       return {
         ...base, type: 'bible', title: passage.reference, missing: false, inTrash: false, custom: null,
         subtitle: `${passage.translation.abbreviation}${passage.missing.length ? ` · missing: ${passage.missing.join('; ')}` : ''}`,
-        slides: buildScriptureSlides(withSecond(passage.verses), passage.translation.abbreviation, opts, `${id}`)
+        slides: buildScriptureSlides(withSecond(passage.verses), passage.translation.abbreviation, opts, `${id}:v`)
       }
     } catch { return gone(`Translation “${abbr}” is not installed`) }
   }
@@ -237,8 +238,8 @@ const itemIds = (db: SqlDb, playlistId: number): number[] =>
 
 export function createPlaylist(db: SqlDb, m: PlaylistMeta): PlaylistFull {
   const t = now()
-  const r = db.prepare('INSERT INTO playlists(name, event_name, service_date, is_template, created_at, updated_at) VALUES (?,?,?,?,?,?)')
-    .run(m.name, m.eventName, m.serviceDate, m.isTemplate ? 1 : 0, t, t)
+  const r = db.prepare('INSERT INTO playlists(id, name, event_name, service_date, is_template, created_at, updated_at) VALUES (?,?,?,?,?,?,?)')
+    .run(nextId(db, 'playlists'), m.name, m.eventName, m.serviceDate, m.isTemplate ? 1 : 0, t, t)
   return must(db, Number(r.lastInsertRowid))
 }
 
@@ -256,12 +257,12 @@ export function duplicatePlaylist(db: SqlDb, id: number, opts: { name?: string; 
   const newId = tx(db, () => {
     const t = now()
     const isTemplate = opts.asTemplate ?? Number(src.is_template) === 1
-    const r = db.prepare('INSERT INTO playlists(name, event_name, service_date, is_template, created_at, updated_at, group_name) VALUES (?,?,?,?,?,?,?)')
-      .run(opts.name ?? `${src.name} (copy)`, src.event_name, opts.asTemplate === true ? null : src.service_date, isTemplate ? 1 : 0, t, t, cleanGroup(src.group_name))
+    const r = db.prepare('INSERT INTO playlists(id, name, event_name, service_date, is_template, created_at, updated_at, group_name) VALUES (?,?,?,?,?,?,?,?)')
+      .run(nextId(db, 'playlists'), opts.name ?? `${src.name} (copy)`, src.event_name, opts.asTemplate === true ? null : src.service_date, isTemplate ? 1 : 0, t, t, cleanGroup(src.group_name))
     const nid = Number(r.lastInsertRowid)
-    db.prepare(`INSERT INTO playlist_items(playlist_id, position, item_type, ref_id, ref_text, operator_notes, group_name, planned_sec, hotkey)
-                SELECT ?, position, item_type, ref_id, ref_text, operator_notes, group_name, planned_sec, hotkey FROM playlist_items WHERE playlist_id = ? ORDER BY position`)
-      .run(nid, id)
+    db.prepare(`INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_id, ref_text, operator_notes, group_name, planned_sec, hotkey)
+                SELECT ? + ROW_NUMBER() OVER (ORDER BY position, id), ?, position, item_type, ref_id, ref_text, operator_notes, group_name, planned_sec, hotkey FROM playlist_items WHERE playlist_id = ? ORDER BY position`)
+      .run(nextId(db, 'playlist_items') - 1, nid, id)
     // The sermon notes come along (a service made from a template starts with the template's outline).
     db.prepare('INSERT INTO sermon_notes(playlist_id, title, body, updated_at) SELECT ?, title, body, ? FROM sermon_notes WHERE playlist_id = ?').run(nid, t, id)
     return nid
@@ -288,17 +289,18 @@ export function addItem(db: SqlDb, playlistId: number, item: NewItem, atIndex?: 
     const ids = itemIds(db, playlistId)
     if (item.type === 'media' && !getAsset(db, item.assetId)) throw new Error('That media file no longer exists.')
     if (item.type === 'presentation' && !getPresentation(db, item.presentationId)) throw new Error('That presentation no longer exists.')
+    const itemId = nextId(db, 'playlist_items')
     const r = item.type === 'song'
-      ? db.prepare("INSERT INTO playlist_items(playlist_id, position, item_type, ref_id) VALUES (?, ?, 'song', ?)").run(playlistId, ids.length, item.songId)
+      ? db.prepare("INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_id) VALUES (?, ?, ?, 'song', ?)").run(itemId, playlistId, ids.length, item.songId)
       : item.type === 'presentation'
-      ? db.prepare("INSERT INTO playlist_items(playlist_id, position, item_type, ref_id, ref_text) VALUES (?, ?, 'presentation', ?, ?)").run(playlistId, ids.length, item.presentationId, item.slides ? JSON.stringify({ pick: item.slides }) : null)
+      ? db.prepare("INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_id, ref_text) VALUES (?, ?, ?, 'presentation', ?, ?)").run(itemId, playlistId, ids.length, item.presentationId, item.slides ? JSON.stringify({ pick: item.slides }) : null)
       : item.type === 'bible'
-      ? db.prepare("INSERT INTO playlist_items(playlist_id, position, item_type, ref_text) VALUES (?, ?, 'bible', ?)")
-          .run(playlistId, ids.length, JSON.stringify({ translation: item.translation, reference: item.reference, options: item.options }))
+      ? db.prepare("INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_text) VALUES (?, ?, ?, 'bible', ?)")
+          .run(itemId, playlistId, ids.length, JSON.stringify({ translation: item.translation, reference: item.reference, options: item.options }))
       : item.type === 'media'
-      ? db.prepare("INSERT INTO playlist_items(playlist_id, position, item_type, ref_id) VALUES (?, ?, 'media', ?)").run(playlistId, ids.length, item.assetId)
-      : db.prepare("INSERT INTO playlist_items(playlist_id, position, item_type, ref_text) VALUES (?, ?, 'slide', ?)")
-          .run(playlistId, ids.length, JSON.stringify({ title: item.title, text: item.text, background: item.background, media: item.media ?? null, ...(item.countdown ? { countdown: item.countdown } : {}) }))
+      ? db.prepare("INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_id) VALUES (?, ?, ?, 'media', ?)").run(itemId, playlistId, ids.length, item.assetId)
+      : db.prepare("INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_text) VALUES (?, ?, ?, 'slide', ?)")
+          .run(itemId, playlistId, ids.length, JSON.stringify({ title: item.title, text: item.text, background: item.background, media: item.media ?? null, ...(item.countdown ? { countdown: item.countdown } : {}) }))
     const newId = Number(r.lastInsertRowid)
     const i = atIndex === undefined ? ids.length : Math.min(Math.max(0, atIndex), ids.length)
     ids.splice(i, 0, newId)

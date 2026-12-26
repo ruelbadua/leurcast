@@ -1,3 +1,4 @@
+import { slideNamer } from './stableIds'
 import { parseArrangements, type SongArrangement } from '@shared/arrangements'
 import { hasMotion, isTextMotion, type TextMotion } from '@shared/textMotion'
 import { isSlideColor } from '@shared/slideColors'
@@ -88,15 +89,15 @@ export function getSong(db: SqlDb, id: number): SongFull | null {
   const secs = db.prepare('SELECT id, kind, label FROM song_sections WHERE song_id = ? ORDER BY position').all(id) as
     { id: number; kind: string; label: string }[]
   const slides = db.prepare(`
-    SELECT sl.id, sl.section_id, sl.body, sl.format_json FROM slides sl
+    SELECT sl.id, sl.uid, sl.section_id, sl.body, sl.format_json FROM slides sl
     JOIN song_sections sc ON sc.id = sl.section_id
     WHERE sl.song_id = ? ORDER BY sc.position, sl.position`).all(id) as
-    { id: number; section_id: number; body: string; format_json: string }[]
+    { id: number; uid: string | null; section_id: number; body: string; format_json: string }[]
   const sections: SongSection[] = secs.map((sec) => ({
     id: String(sec.id), kind: sec.kind, label: sec.label,
     slides: slides
       .filter((x) => Number(x.section_id) === Number(sec.id))
-      .map((x) => ({ id: String(x.id), body: x.body, ...slideExtras(x.format_json) }))
+      .map((x) => ({ id: x.uid ?? String(x.id), body: x.body, ...slideExtras(x.format_json) }))
   }))
   return {
     id: Number(s.id), title: s.title, author: s.author ?? '', copyright: s.copyright ?? '',
@@ -106,13 +107,15 @@ export function getSong(db: SqlDb, id: number): SongFull | null {
   }
 }
 
-function writeSections(db: SqlDb, songId: number, sections: SongSection[]): void {
+/** `own`: the names its slides had (saving), or null for a new song, whose slides all get new ones. */
+function writeSections(db: SqlDb, songId: number, sections: SongSection[], own: ReadonlySet<string> | null): void {
+  const nameOf = slideNamer(db, own)
   const insSec = db.prepare('INSERT INTO song_sections(song_id, kind, label, position) VALUES (?, ?, ?, ?)')
-  const insSlide = db.prepare('INSERT INTO slides(song_id, section_id, position, body, format_json) VALUES (?, ?, ?, ?, ?)')
+  const insSlide = db.prepare('INSERT INTO slides(song_id, section_id, position, uid, body, format_json) VALUES (?, ?, ?, ?, ?, ?)')
   sections.forEach((sec, si) => {
     const secId = Number(insSec.run(songId, sec.kind, sec.label, si).lastInsertRowid)
     sec.slides.forEach((sl, i) =>
-      insSlide.run(songId, secId, i, sl.body, JSON.stringify({
+      insSlide.run(songId, secId, i, nameOf(sl.id), sl.body, JSON.stringify({
         ...(sl.background ? { background: sl.background } : {}), ...(sl.format ? { format: sl.format } : {}), ...(sl.media ? { media: sl.media } : {}),
         ...(sl.alt?.trim() ? { alt: sl.alt } : {}), ...(isSlideColor(sl.color) ? { color: sl.color } : {}),
         ...(isTextMotion(sl.motion) && hasMotion(sl.motion) ? { motion: sl.motion } : {}), ...(sl.notes?.trim() ? { notes: sl.notes } : {})
@@ -129,7 +132,7 @@ export function createSong(db: SqlDb, s: SongInput): SongFull {
       .run(s.title.trim(), s.author, s.copyright, s.licenseInfo, s.ccliNumber, s.language, s.tags, s.key ?? '',
         JSON.stringify({ background: s.background, media: s.backgroundMedia, format: s.format, ...chordFields(s), ...(s.arrangements?.length ? { arrangements: parseArrangements(s.arrangements) } : {}) }), s.originalImport, t, t)
     const songId = Number(r.lastInsertRowid)
-    writeSections(db, songId, s.sections)
+    writeSections(db, songId, s.sections, null)
     return songId
   })
   return getSong(db, id) as SongFull
@@ -144,9 +147,10 @@ export function saveSong(db: SqlDb, id: number, s: SongInput): string {
       .run(s.title.trim(), s.author, s.copyright, s.licenseInfo, s.ccliNumber, s.language, s.tags, s.key ?? '',
         JSON.stringify({ background: s.background, media: s.backgroundMedia, format: s.format, ...chordFields(s), ...(s.arrangements?.length ? { arrangements: parseArrangements(s.arrangements) } : {}) }), t, id)
     if (Number(r.changes) !== 1) throw new Error('That song no longer exists.')
+    const own = new Set((db.prepare('SELECT id, uid FROM slides WHERE song_id = ?').all(id) as { id: number; uid: string | null }[]).map((x) => x.uid ?? String(x.id)))
     db.prepare('DELETE FROM slides WHERE song_id = ?').run(id)
     db.prepare('DELETE FROM song_sections WHERE song_id = ?').run(id)
-    writeSections(db, id, s.sections)
+    writeSections(db, id, s.sections, own)
     return t
   })
 }

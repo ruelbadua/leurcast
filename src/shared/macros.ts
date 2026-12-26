@@ -125,10 +125,12 @@ export function validCues(v: unknown): v is SlideCues {
 /**
  * The key a cue is stored under. Playlist slides are `${itemId}:${slideId}`; the same song slide cues the same way
  * whether it is played from the song list or from a service, so the numeric item prefix is dropped.
+ * Round 185: a text slide ("s"), media file ("m") or Bible slide ("v:0") belongs to its service item, so the item stays in the key.
+ * Without it every text slide in every service shared one cue.
  */
 export function cueKey(slideId: string): string {
   const m = /^\d+:(.+)$/.exec(slideId)
-  return m ? m[1] : slideId
+  return !m ? slideId : /^(?:s|m|v:\d+)$/.test(m[1]) ? `item:${slideId}` : m[1]
 }
 
 // ---------- Planning ----------

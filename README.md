@@ -705,6 +705,17 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 185: Settings stay in place, and backups are complete
+
+- **Fixed: macro cues moved to other slides.** Adding, removing or moving a slide in a song or presentation could move its macro cues to a neighbouring slide, or lose them. A cue now stays with its own slide, also after Undo.
+- **Fixed: one cue for all text slides.** A cue on a text slide or media file in a service ran on every text slide or media file, and a Bible slide shared its cue with other passages. Each now has its own. A cue set on one of these earlier is kept only if there is a single slide it can belong to; otherwise set it again.
+- **Fixed: deleted items passed on their settings.** A new service item could take over the timeline of one just deleted, and a new service the start time of one deleted for good.
+- **Copying a service** (or making one from a template) now copies the timelines and the cues of its items.
+- **Song files (JSON), playlist files and backups** now keep song arrangements. Song files also keep built-in motion loops as backgrounds.
+- **Backups** also keep the named points in videos and sound, the order you gave services and presentations, and which pictures belong to imported slides, so these no longer turn up in the media library.
+- **Restoring settings on another computer.** Music playlists, stream layouts and scenes, camera backgrounds, countdown designs, the Bible look, slideshow props, the default theme, timelines, cues, start times and scheduled items point at the right file, slide or service there. What cannot be found is left out and the result says so. Before, they could show another file or presentation.
+- **Good to know:** backups made before this round do not contain song arrangements. Make a new one after updating. Older backups can still be restored.
+
 ## Round 184: Check songs, and chords in song files
 
 - **Check songs** (Songs, the list button next to Deleted) looks through the whole library for lines the audience would read as words: chords above the words, "(Repeat Chorus)", and parts left empty although their words are in the song. It shows every slide now and afterwards. Only the songs you tick are corrected, after a question, and **Put them back** undoes it until LeurCast is closed. Backgrounds, text style, notes and arrangements stay. A song edited in the meantime is left alone.

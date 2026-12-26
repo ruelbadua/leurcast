@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 185: everything stays where you set it',
+    items: [
+      'Macro cues stay with their own slide when you add, remove or move slides. Each text, media and Bible slide in a service has its own cue: if you set one on such a slide before, please check it.',
+      'A new item or service never takes over the timeline or start time of a deleted one, and a copied service keeps the timelines and cues of its items.',
+      'Song files and backups now keep song arrangements. Backups also keep named points in videos and your order of services and presentations. Make a new backup after this update.',
+      'Settings restored on another computer point at the right pictures, music, slides and services. What is not there is left out, and LeurCast tells you.'
+    ]
+  },
+  {
     title: 'Round 184: check your songs',
     items: [
       'Songs, the list button next to Deleted: Check songs finds chords and “(Repeat Chorus)” lines that the audience would read as words, in the whole library. You see each slide now and afterwards, correct the songs you tick, and can put them back.',

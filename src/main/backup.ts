@@ -5,10 +5,13 @@ import { pipeline } from 'stream/promises'
 import { Transform } from 'stream'
 import type { SqlDb } from './migrate'
 import { getSong, createSong, findSameSong } from './songRepo'
+import { findSlide } from './stableIds'
+import { libraryId } from './links'
+import { mapSettingsLinks, type LinkMaps } from '@shared/links'
 import { createPresentation, getPresentation, listPresentations, setPresentationGroup } from './presentationRepo'
 import { createTheme, listThemes } from './themeRepo'
 import { addItem, createPlaylist, getPlaylist, listPlaylists, setItemGroup, setPlaylistGroup, updateItem } from './playlistRepo'
-import { allLiveAssets, findBySha, getAsset, insertAsset, listAssets, ownerOf, restoreAsset } from './mediaRepo'
+import { allLiveAssets, findBySha, getAsset, insertAsset, listAssets, ownerOf, restoreAsset, setMarkers, setOwner } from './mediaRepo'
 import { assetPath, type MediaDirs } from './mediaFiles'
 import { allUses, importUse } from './usageRepo'
 import { getSermon, saveSermon } from './sermonRepo'
@@ -17,7 +20,7 @@ import { DEFAULT_SETTINGS, parseItemPatch, validateSetting } from '@shared/valid
 import { toSongInput } from '@shared/nativeFormat'
 import {
   BACKUP_MAGIC, LOCAL_SETTINGS, MAX_ITEM_REF, MAX_MANIFEST_BYTES, mapPresentationMedia, mapRefMedia, type BackupItemExtra, mapSettingsMedia, mapSongMedia, mapThemeMedia, parseBackupManifest, previewOf,
-  type BackupBible, type BackupManifest, type BackupMedia, type BackupModule, type BackupPlaylistItem, type BackupPreview, type BackupUsage, type RestoreResult
+  type BackupBible, type BackupIds, type BackupManifest, type BackupMedia, type BackupModule, type BackupPlaylistItem, type BackupPreview, type BackupUsage, type RestoreResult
 } from '@shared/backup'
 import type { BibleOptions, PresentationInput, SongFull, SongInput } from '@shared/types'
 
@@ -43,6 +46,9 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
   const presentations: PresentationInput[] = []
   const presIdx = new Map<number, number>()
   const presentationGroups: string[] = []
+  const presentationOrder: number[] = []
+  const ids: BackupIds = { presentations: [], themes: [], playlists: [], items: [] } // round 185: what settings point at
+  const orderOf = (table: 'playlists' | 'presentations', id: number): number => Number((db.prepare(`SELECT sort_order AS n FROM ${table} WHERE id = ?`).get(id) as { n: number } | undefined)?.n ?? 0)
   const addSong = (id: number): number | null => {
     const have = songIdx.get(id)
     if (have !== undefined) return have
@@ -59,6 +65,8 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
     if (!p || p.builtin) return null // built-in templates come with the app
     presentations.push(presentationInput(p))
     presentationGroups.push(String((db.prepare('SELECT group_name AS g FROM presentations WHERE id = ?').get(id) as { g: string } | undefined)?.g ?? ''))
+    presentationOrder.push(orderOf('presentations', id))
+    ids.presentations.push(id)
     presIdx.set(id, presentations.length - 1)
     return presentations.length - 1
   }
@@ -67,7 +75,7 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
   if (opts.presentationIds) opts.presentationIds.forEach(addPres) // round 180: only these (a design to share)
   else if (want.has('presentations')) for (const p of listPresentations(db, { query: '', templates: false, trashed: false }).concat(listPresentations(db, { query: '', templates: true, trashed: false }))) addPres(p.id)
 
-  const themes = want.has('themes') ? listThemes(db).filter((t) => !t.builtin).map((t) => ({ name: t.name, category: t.category, data: t.data })) : []
+  const themes = want.has('themes') ? listThemes(db).filter((t) => !t.builtin).map((t) => { ids.themes.push(t.id); return t }).map((t) => ({ name: t.name, category: t.category, data: t.data })) : []
 
   const playlists: BackupManifest['playlists'] = []
   if (want.has('playlists')) {
@@ -82,6 +90,7 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
       const specOf = new Map(raw.map((r) => [Number(r.id), r.ref_text]))
       const items: BackupPlaylistItem[] = []
       const itemGroups: string[] = []
+      const itemIds: number[] = []
       const groupOf = new Map(raw.map((r) => [Number(r.id), String(r.group_name ?? '')]))
       for (const it of pl.items) {
         const before = items.length
@@ -114,10 +123,14 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
           if (row?.hotkey) extra.hotkey = row.hotkey
           Object.assign(items[items.length - 1], extra)
           itemGroups.push(groupOf.get(it.id) ?? '')
+          itemIds.push(it.id)
         }
       }
       const notes = getSermon(db, pl.id)
-      playlists.push({ meta: { name: pl.name, eventName: pl.eventName, serviceDate: pl.serviceDate, isTemplate: pl.isTemplate }, items, group: sum.group, itemGroups, ...(notes.body.trim() ? { sermon: { title: notes.title, body: notes.body } } : {}) })
+      ids.playlists.push(pl.id)
+      ids.items.push(itemIds)
+      const order = orderOf('playlists', pl.id)
+      playlists.push({ meta: { name: pl.name, eventName: pl.eventName, serviceDate: pl.serviceDate, isTemplate: pl.isTemplate }, items, group: sum.group, itemGroups, ...(notes.body.trim() ? { sermon: { title: notes.title, body: notes.body } } : {}), ...(order > 0 ? { order } : {}) })
     }
   }
 
@@ -135,9 +148,13 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
   let settings: Record<string, unknown> | undefined
   if (want.has('settings') && appSettings) {
     settings = Object.fromEntries(Object.entries(appSettings).filter(([k]) => !(LOCAL_SETTINGS as readonly string[]).includes(k)))
+    // Round 185: what is still set for things deleted for good is not worth a warning on the other computer.
+    const here = (table: string) => (id: number): number | null => (db.prepare(`SELECT 1 AS x FROM ${table} WHERE id = ?`).get(id) ? id : null)
+    settings = mapSettingsLinks(settings, { theme: here('themes'), presentation: here('presentations'), playlist: here('playlists'), item: here('playlist_items'), slide: (id) => (findSlide(db, id) ? id : null) }).settings
     const o2 = settings.output2 as Record<string, unknown> | undefined
     if (o2 && typeof o2 === 'object') settings.output2 = { ...o2, displayId: null }
   }
+  const ownDefault = settings ? listThemes(db).find((t) => t.builtin && t.id === settings?.defaultThemeId) : undefined
   // Bibles: every complete translation, verse by verse.
   const bibles: BackupBible[] = []
   if (want.has('bibles')) {
@@ -172,10 +189,10 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
     if ((want.has('media') || opts.usedFiles) && a.sha256) {
       try { size = (await fs.stat(assetPath(dirs, a.fileName))).size; has = true } catch { has = false }
     }
-    media.push({ id: a.id, name: a.name, category: a.category, mime: a.mime, sha256: a.sha256, sizeBytes: has ? size : a.sizeBytes, ext: extOfFile(a.fileName), hasFile: has })
+    media.push({ id: a.id, name: a.name, category: a.category, mime: a.mime, sha256: a.sha256, sizeBytes: has ? size : a.sizeBytes, ext: extOfFile(a.fileName), hasFile: has, ...(a.markers?.length ? { markers: a.markers } : {}), ...(ownerOf(db, a.id) === 'slides' ? { slides: true } : {}) })
     if (has && !seen.has(a.sha256)) { seen.add(a.sha256); files.push({ sha: a.sha256, fileName: a.fileName, size }) }
   }
-  return { manifest: { format: 'shepherd/backup', version: 1, createdAt: now.toISOString(), modules, media: media.filter((m) => /^[0-9a-f]{64}$/.test(m.sha256)), songs, presentations, presentationGroups, themes, playlists, usage, ...(settings ? { settings } : {}), ...(want.has('bibles') ? { bibles } : {}) }, files }
+  return { manifest: { format: 'shepherd/backup', version: 1, createdAt: now.toISOString(), modules, media: media.filter((m) => /^[0-9a-f]{64}$/.test(m.sha256)), songs, presentations, presentationGroups, presentationOrder, library: libraryId(db), ids, themes, playlists, usage, ...(settings ? { settings } : {}), ...(settings && ownDefault ? { defaultTheme: ownDefault.name } : {}), ...(want.has('bibles') ? { bibles } : {}) }, files }
 }
 
 /** Writes to a temporary file first, so a failed backup never replaces a good one. Returns the size in bytes. */
@@ -289,6 +306,48 @@ function findSamePresentation(db: SqlDb, p: PresentationInput): number | null {
   return null
 }
 
+const savedSetting = (db: SqlDb, key: string): unknown => {
+  const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined
+  try { return r ? JSON.parse(r.value) : undefined } catch { return undefined }
+}
+
+const goesLive = (a: unknown): boolean => (a as { do?: { type?: string } } | null)?.do?.type === 'goLiveItem'
+/** A backup made before Round 185 does not say which service or item its settings mean: those stay as they are here. */
+const named = (m: BackupManifest): boolean => !!m.library && !!m.ids
+function linkedSettings(m: BackupManifest): Record<string, unknown> {
+  const st = { ...m.settings }
+  if (named(m)) return st
+  delete st.timelines
+  delete st.serviceStarts
+  if (Array.isArray(st.schedule)) st.schedule = st.schedule.filter((a) => !goesLive(a))
+  return st
+}
+
+/**
+ * Round 185: where the things settings point at are now. In the library the backup came from, whatever is still there kept its number
+ * (numbers are never used twice); anything else is what this restore made or found for it.
+ */
+function linkMaps(db: SqlDb, m: BackupManifest, r: { ids: Map<number, number>; songIds: Map<number, number>; presIds: Map<number, number>; themeIds: Map<number, number>; playlistIds: Map<number, number>; itemIds: Map<number, number> }): LinkMaps {
+  // An older backup does not name its library: it is this one when its media files have the same numbers here (two at least).
+  const home = m.library ? m.library === libraryId(db) : r.ids.size >= 2 && [...r.ids].every(([a, b]) => a === b)
+  const alive = (table: string, id: number): number | null => (home && db.prepare(`SELECT 1 AS x FROM ${table} WHERE id = ?`).get(id) ? id : null)
+  const listed = (list: number[] | undefined, made: Map<number, number>) => (id: number): number | null => { const i = list?.indexOf(id) ?? -1; return i < 0 ? null : made.get(i) ?? null }
+  const pres = listed(m.ids?.presentations, r.presIds), theme = listed(m.ids?.themes, r.themeIds)
+  // Slides by their place in the same song or presentation, when it has as many slides here.
+  const slides = new Map<string, string>()
+  const pair = (from: { id: string }[], to: { id: string }[] | undefined): void => { if (to && to.length === from.length) from.forEach((s, i) => slides.set(s.id, to[i].id)) }
+  for (const [i, id] of r.songIds) pair(m.songs[i].sections.flatMap((s) => s.slides), getSong(db, id)?.sections.flatMap((s) => s.slides))
+  for (const [i, id] of r.presIds) pair(m.presentations[i].slides, getPresentation(db, id)?.slides)
+  // The app's own themes have no entry in a backup: the default one is known by its name.
+  return {
+    theme: (id) => alive('themes', id) ?? theme(id) ?? (m.defaultTheme ? listThemes(db).find((t) => t.builtin && t.name === m.defaultTheme)?.id ?? null : null),
+    presentation: (id) => alive('presentations', id) ?? pres(id),
+    playlist: (id) => alive('playlists', id) ?? r.playlistIds.get(id) ?? null,
+    item: (id) => alive('playlist_items', id) ?? r.itemIds.get(id) ?? null,
+    slide: (id) => (home && m.library && findSlide(db, id) ? id : slides.get(id) ?? null)
+  }
+}
+
 /**
  * `asNew` (round 112, playlist import): every playlist in the file comes in as a new one, even when the same one is already here.
  * `placeholders`: a file that is neither in the package nor in this library still gets a library entry (shown as missing), so the
@@ -312,12 +371,19 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   if (want.has('settings') && m.settings) mapSettingsMedia(m.settings, note)
 
   const ids = new Map<number, number>()
+  // Round 185: named points in a video, and the mark of a slide picture (without it, it would turn up in the media library).
+  const details = (a: BackupMedia, id: number, isNew: boolean): void => {
+    if (a.markers?.length && !getAsset(db, id)?.markers?.length) setMarkers(db, id, a.markers)
+    if (isNew && a.slides) setOwner(db, id, 'slides')
+    if (!isNew && !a.slides && want.has('media') && ownerOf(db, id) === 'slides' && m.ids) setOwner(db, id, null)
+  }
   for (const a of m.media) {
     if (!want.has('media') && !needed.has(a.id)) continue
     const have = findBySha(db, a.sha256)
     if (have) {
       if (have.deleted) restoreAsset(db, have.id)
       ids.set(a.id, have.id)
+      details(a, have.id, false)
       res.media.existing++
       continue
     }
@@ -326,6 +392,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
       res.media.missing++
       if (opts.placeholders && /^[0-9a-f]{64}$/.test(a.sha256) && /^[a-z0-9]{1,5}$/.test(a.ext)) {
         ids.set(a.id, insertAsset(db, { category: a.category, name: a.name, fileName: `${a.sha256.slice(0, 16)}.${a.ext}`, sha256: a.sha256, sizeBytes: a.sizeBytes, mime: a.mime }).id)
+        details(a, ids.get(a.id) as number, true)
         res.warnings.push(`“${a.name}” was not in the file. It is listed as missing: use Find missing files… to locate it.`)
       }
       continue
@@ -333,6 +400,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
     try {
       const { fileName } = await restoreBlob(dirs, path, at, a.sha256, a.ext)
       ids.set(a.id, insertAsset(db, { category: a.category, name: a.name, fileName, sha256: a.sha256, sizeBytes: a.sizeBytes, mime: a.mime }).id)
+      details(a, ids.get(a.id) as number, true)
       res.media.added++
     } catch (e) {
       res.media.missing++
@@ -366,6 +434,8 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
     const made = createPresentation(db, p).id
     const g = m.presentationGroups?.[i]
     if (g) setPresentationGroup(db, made, g)
+    const order = m.presentationOrder?.[i]
+    if (order) db.prepare('UPDATE presentations SET sort_order = ? WHERE id = ?').run(order, made)
     presIds.set(i, made)
     res.presentations.added++
     return made
@@ -374,35 +444,45 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   if (want.has('songs')) m.songs.forEach((_s, i) => { const before = res.songs.added; ensureSong(i); if (res.songs.added === before) res.songs.existing++ })
   if (want.has('presentations')) m.presentations.forEach((_p, i) => { const before = res.presentations.added; ensurePres(i); if (res.presentations.added === before) res.presentations.existing++ })
 
+  const themeIds = new Map<number, number>() // the theme's place in the backup → its number here
   if (want.has('themes')) {
-    for (const t of m.themes) {
+    for (const [at, t] of m.themes.entries()) {
       const data = mapThemeMedia(t.data, counting)
-      const same = (db.prepare('SELECT format_json FROM themes WHERE name = ? AND deleted_at IS NULL').get(t.name.trim()) as { format_json: string } | undefined)
-      if (same && JSON.stringify(JSON.parse(same.format_json)) === JSON.stringify(data)) { res.themes.existing++; continue }
+      const same = (db.prepare('SELECT id, format_json FROM themes WHERE name = ? AND deleted_at IS NULL').get(t.name.trim()) as { id: number; format_json: string } | undefined)
+      if (same && JSON.stringify(JSON.parse(same.format_json)) === JSON.stringify(data)) { themeIds.set(at, Number(same.id)); res.themes.existing++; continue }
       let name = t.name.trim()
       for (let n = 1; db.prepare('SELECT 1 AS x FROM themes WHERE name = ?').get(name); n++) name = `${t.name.trim()} (restored${n > 1 ? ` ${n}` : ''})`
-      createTheme(db, name, t.category, data)
+      themeIds.set(at, createTheme(db, name, t.category, data).id)
       res.themes.added++
     }
   }
 
+  const playlistIds = new Map<number, number>() // the number a service or an item had there → its number here
+  const itemIds = new Map<number, number>()
   if (want.has('playlists')) {
     const signature = (name: string, date: string | null, titles: string[]): string => JSON.stringify([name, date, titles])
-    const existing = new Set<string>()
+    const existing = new Map<string, number[]>()
     for (const sum of listPlaylists(db, false)) {
       const pl = getPlaylist(db, sum.id)
-      if (pl) existing.add(signature(pl.name, pl.serviceDate, pl.items.map((x) => `${x.type}:${x.title}`)))
+      if (pl) existing.set(signature(pl.name, pl.serviceDate, pl.items.map((x) => `${x.type}:${x.title}`)), [pl.id, ...pl.items.map((x) => x.id)])
     }
-    for (const p of m.playlists) {
+    for (const [pi, p] of m.playlists.entries()) {
       const titleOf = (it: BackupPlaylistItem): string =>
         it.type === 'song' ? `song:${m.songs[it.song].title}` : it.type === 'presentation' ? `presentation:${m.presentations[it.presentation].title}` :
         it.type === 'slide' ? `slide:${it.title}` : it.type === 'media' ? `media:${m.media.find((x) => x.id === it.mediaId)?.name ?? ''}` : `bible:${it.reference}`
-      if (!opts.asNew && existing.has(signature(p.meta.name, p.meta.serviceDate, p.items.map(titleOf)))) { res.playlists.existing++; continue }
+      const have = opts.asNew ? undefined : existing.get(signature(p.meta.name, p.meta.serviceDate, p.items.map(titleOf)))
+      if (have) {
+        if (m.ids) { playlistIds.set(m.ids.playlists[pi], have[0]); m.ids.items[pi].forEach((id, i) => itemIds.set(id, have[i + 1])) }
+        res.playlists.existing++
+        continue
+      }
       let name = p.meta.name
       const word = opts.asNew ? 'imported' : 'restored'
       for (let n = 1; db.prepare('SELECT 1 AS x FROM playlists WHERE name = ? AND deleted_at IS NULL').get(name); n++) name = `${p.meta.name} (${word}${n > 1 ? ` ${n}` : ''})`.slice(0, 200)
       const pl = createPlaylist(db, { ...p.meta, name })
       if (p.group) setPlaylistGroup(db, pl.id, p.group)
+      if (m.ids) playlistIds.set(m.ids.playlists[pi], pl.id)
+      if (p.order && !opts.asNew) db.prepare('UPDATE playlists SET sort_order = ? WHERE id = ?').run(p.order, pl.id)
       if (p.sermon) saveSermon(db, pl.id, p.sermon.title, p.sermon.body)
       p.items.forEach((it, at) => {
         let after = null as ReturnType<typeof addItem> | null
@@ -415,6 +495,7 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
         } else if (it.type === 'slide') after = addItem(db, pl.id, { type: 'slide', title: it.title, text: it.text, background: it.background, media: it.media && it.media.kind === 'motion' ? it.media : it.media && mapper(it.media.assetId) !== null ? { ...it.media, assetId: mapper(it.media.assetId) as number } : null })
         else after = addItem(db, pl.id, { type: 'bible', translation: it.translation, reference: it.reference, options: it.options })
         const added = after.items[after.items.length - 1]
+        if (m.ids) itemIds.set(m.ids.items[pi][at], added.id)
         const patch: { notes?: string; transpose?: number } = {}
         if (it.notes) patch.notes = it.notes
         if (it.type === 'song' && it.transpose) patch.transpose = it.transpose
@@ -449,7 +530,19 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
   }
   // Settings: each one is checked as if it were changed in Settings; one that does not pass is kept as it is here.
   if (want.has('settings') && m.settings) {
-    const mapped = mapSettingsMedia(m.settings, mapper)
+    const linked = mapSettingsLinks(linkedSettings(m), linkMaps(db, m, { ids, songIds, presIds, themeIds, playlistIds, itemIds }))
+    const mapped = mapSettingsMedia(linked.settings, mapper)
+    // What is set here for other services, items and slides stays; what the backup has for the same ones takes its place.
+    for (const k of ['timelines', 'serviceStarts', 'slideCues'] as const) {
+      if (!(k in mapped)) continue
+      const both = { ...(savedSetting(db, k) as Record<string, unknown> | undefined), ...(mapped[k] as Record<string, unknown>) }
+      if (validateSetting(k, both).ok) mapped[k] = both
+    }
+    if (!named(m) && Array.isArray(mapped.schedule)) {
+      const mine = savedSetting(db, 'schedule'), rest = mapped.schedule as { id?: string }[]
+      mapped.schedule = [...rest, ...(Array.isArray(mine) ? (mine as { id?: string }[]).filter((a) => goesLive(a) && !rest.some((r) => r?.id === a.id)) : [])]
+    }
+    if (linked.lost) res.warnings.push(`${linked.lost} setting${linked.lost === 1 ? '' : 's'} (a cue, timeline, start time, slideshow or default theme) belonged to something that is not in this library and ${linked.lost === 1 ? 'was' : 'were'} left out.`)
     for (const [k, v] of Object.entries(mapped)) {
       if ((LOCAL_SETTINGS as readonly string[]).includes(k) || !(k in DEFAULT_SETTINGS) || !validateSetting(k, v).ok) continue
       res.settings.values[k] = v

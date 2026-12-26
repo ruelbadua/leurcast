@@ -5,6 +5,7 @@ import { basename, join } from 'path'
 import { spawn } from 'node:child_process'
 import { closeDb, openDb } from './db'
 import { SettingsStore } from './settings'
+import { tidyLinks } from './links'
 import { LiveEngine } from './liveEngine'
 import { MicAlarm, silentFor } from '@shared/micWatch'
 import { hiddenFromAudience } from '@shared/overlays'
@@ -177,6 +178,8 @@ app.whenReady().then(async () => {
   cleanIncomplete(db) // a Bible import that never finished is removed, never shown half-done
   const settings = new SettingsStore(db)
   if (settings.oldMicDelay) log('info', `Lip sync: the microphone delay of ${settings.oldMicDelay} ms set by hand in an earlier version starts at 0 again; LeurCast now measures and corrects it`)
+  // Round 185: forget what was set for items and slides that no longer exist.
+  try { const n = tidyLinks(db, settings); if (n) log('info', `Removed ${n} timeline(s), start time(s) or cue(s) of deleted items and slides`) } catch (e) { log('warn', 'Could not tidy timelines and cues', e) }
   // Round 110: countdown items saved before each kept its own look get the look they show today (once).
   try { const n = freezeCountdownLooks(db, settings.get('countdown')); if (n) log('info', `Gave ${n} countdown item(s) their own look`) }
   catch (e) { log('warn', 'Could not give countdown items their own look', e) }

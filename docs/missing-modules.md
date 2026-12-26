@@ -950,3 +950,11 @@ Done: Check songs, chords and repeats in song files, ChordPro import, German and
 357. German minor chords in small letters (a, d, e) are only read in a song that also has an H or a Fis. Without one they could be words. **By design.**
 358. Songs can be read from ChordPro files but not saved as one. **Open.**
 359. Put them back in Check songs works until LeurCast is closed; after that a backup has the old songs. **By design.**
+
+## Round 185
+
+Done: cues, timelines and start times stay with their own slide, item or service; arrangements in song files and backups; complete restore of settings on another computer.
+
+360. Backups made before Round 185 do not contain song arrangements, and do not say which service their timelines and start times belong to: a restore leaves those as they are. **By design:** make a new backup.
+361. When a song already in the library is met again in a backup or playlist package, the library's song is kept as it is, also when only the other one has arrangements. **Open.**
+362. A slideshow prop or scene step that shows one of the app's own templates (not a copy of it) is left out when settings are restored on another computer. **Open.**

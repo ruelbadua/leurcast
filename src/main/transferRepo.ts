@@ -1,3 +1,4 @@
+import { nextId } from './stableIds'
 import { tx, type SqlDb } from './migrate'
 import { createSong, findDuplicates, findSameSong, getSong } from './songRepo'
 import { getPlaylist } from './playlistRepo'
@@ -94,15 +95,15 @@ export function importPlaylist(db: SqlDb, payload: PlaylistExport): PlaylistImpo
   const id = tx(db, () => {
     const t = new Date().toISOString()
     const m = payload.playlist
-    const r = db.prepare('INSERT INTO playlists(name, event_name, service_date, is_template, created_at, updated_at) VALUES (?,?,?,?,?,?)')
-      .run(name, m.eventName, m.serviceDate, m.isTemplate ? 1 : 0, t, t)
+    const r = db.prepare('INSERT INTO playlists(id, name, event_name, service_date, is_template, created_at, updated_at) VALUES (?,?,?,?,?,?,?)')
+      .run(nextId(db, 'playlists'), name, m.eventName, m.serviceDate, m.isTemplate ? 1 : 0, t, t)
     const pid = Number(r.lastInsertRowid)
     payload.items.forEach((it, i) => {
       if (it.type === 'song') {
-        db.prepare("INSERT INTO playlist_items(playlist_id, position, item_type, ref_id, operator_notes) VALUES (?, ?, 'song', ?, ?)").run(pid, i, refs[i], it.notes)
+        db.prepare("INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_id, operator_notes) VALUES (?, ?, ?, 'song', ?, ?)").run(nextId(db, 'playlist_items'), pid, i, refs[i], it.notes)
       } else {
-        db.prepare("INSERT INTO playlist_items(playlist_id, position, item_type, ref_text, operator_notes) VALUES (?, ?, 'slide', ?, ?)")
-          .run(pid, i, JSON.stringify({ title: it.title, text: it.text, background: it.background }), it.notes)
+        db.prepare("INSERT INTO playlist_items(id, playlist_id, position, item_type, ref_text, operator_notes) VALUES (?, ?, ?, 'slide', ?, ?)")
+          .run(nextId(db, 'playlist_items'), pid, i, JSON.stringify({ title: it.title, text: it.text, background: it.background }), it.notes)
       }
     })
     return pid

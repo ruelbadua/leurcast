@@ -117,16 +117,20 @@ export function useServiceClockPublish(): void {
   const p = useOperator((s) => s.playlist)
   const starts = useOperator((s) => s.settings.serviceStarts)
   const clocks = useServiceClock((s) => s.byPlaylist)
+  const liveId = useOperator((s) => s.live.current?.id ?? null)
+  const rehearsal = useOperator((s) => s.live.rehearsal)
+  const videoId = useMedia((s) => videoIdOf(s.playback))
   useEffect(() => {
     const send = () => {
       const now = Date.now()
       const c = p ? currentClock(clocks[p.id], now) : EMPTY_CLOCK
-      void window.api.remote?.setService?.({ name: p?.name ?? '', startsAt: p ? serviceStartsAt(p.serviceDate, starts?.[p.id], now) : null, startedAt: c.startedAt, endedAt: c.endedAt ?? null })?.catch(() => {})
+      const plan = rehearsal ? undefined : planOnAir(), title = planOf?.item.title
+      void window.api.remote?.setService?.({ name: p?.name ?? '', startsAt: p ? serviceStartsAt(p.serviceDate, starts?.[p.id], now) : null, startedAt: c.startedAt, endedAt: c.endedAt ?? null, item: plan && title ? { ...plan, title: title.slice(0, 200) } : null })?.catch(() => {})
     }
     send()
     const t = setInterval(send, 60_000) // the day can change under an idle clock
     return () => clearInterval(t)
-  }, [p, starts, clocks])
+  }, [p, starts, clocks, liveId, rehearsal, videoId])
 }
 
 /** The video on the audience screen (music is none). */

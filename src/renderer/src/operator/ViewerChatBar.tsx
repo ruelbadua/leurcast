@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Eye, Radio } from 'lucide-react'
 import { totalViewers, viewerText, type ViewerChatState } from '@shared/viewerChat'
-import { MAX_QUICK_TEXT } from '@shared/chat'
-import { useOverlays } from './overlayStore'
+import { ScreenButtons, ShowingNow, StaysSelect } from './ScreenMessage'
 import { useOperator } from './store'
 
 const chip = 'rounded-sm border px-2 py-0.5 text-xs border-line bg-raised hover:border-muted'
@@ -13,7 +12,6 @@ const STATE = { off: 'off', connecting: 'connecting…', live: 'reading', error:
 /** Messages from people watching online (YouTube, Twitch, Facebook), and how many are watching. Read only; one click puts a question or prayer request on a screen. */
 export function ViewerChatBar({ floating = false }: { floating?: boolean } = {}) {
   const on = useOperator((s) => s.settings.viewerChat?.on)
-  const quick = useOverlays((s) => s.quick)
   const [chat, setChat] = useState<ViewerChatState>({ messages: [], sources: [] })
   const [stripOpen, setOpen] = useState(false)
   const open = floating || stripOpen
@@ -52,13 +50,12 @@ export function ViewerChatBar({ floating = false }: { floating?: boolean } = {})
                 <span className="w-28 shrink-0 truncate font-semibold text-ink" style={m.color ? { color: m.color } : undefined} title={m.author}>{m.author}</span>
                 <span className="min-w-0 flex-1 wrap-break-word text-ink">{m.text}</span>
                 <span className="flex shrink-0 gap-1">
-                  <button className={chip} title="Show this over the audience screen (it hides itself)" onClick={() => void quick({ text: `${m.author}: ${m.text}`.slice(0, MAX_QUICK_TEXT), target: 'audience' })}>To audience</button>
-                  <button className={chip} title="Show this on the stage display" onClick={() => void quick({ text: `${m.author}: ${m.text}`.slice(0, MAX_QUICK_TEXT), target: 'stage' })}>To stage</button>
+                  <ScreenButtons text={`${m.author}: ${m.text}`} />
                 </span>
               </div>
             ))}
           </div>
-          <div className="flex justify-end"><button className={chip} disabled={chat.messages.length === 0} onClick={() => void window.api.viewerChat.clear()}>Clear</button></div>
+          <div className="flex flex-wrap items-center gap-1.5"><StaysSelect /><ShowingNow /><button className={`${chip} ml-auto`} disabled={chat.messages.length === 0} onClick={() => void window.api.viewerChat.clear()}>Clear</button></div>
         </div>
       )}
     </section>

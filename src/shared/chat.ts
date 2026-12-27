@@ -81,6 +81,8 @@ export const QUICK_POSITIONS: readonly QuickPosition[] = ['lower', 'top', 'cente
 export const QUICK_DURATIONS = [5, 10, 20, 30, 60] as const
 export const DEFAULT_QUICK_SECONDS = 20
 export const MAX_QUICK_TEXT = 200
+/** A chat message may be longer than what fits on a screen: cut with an ellipsis, so it does not look like the end. */
+export const clipQuick = (t: string): string => { const s = t.trim(); return s.length > MAX_QUICK_TEXT ? `${s.slice(0, MAX_QUICK_TEXT - 1).trimEnd()}…` : s }
 
 /** Round 68: `full` puts the words on the audience screen as a full-screen slide (from the phone), instead of a strip over it. */
 export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition; full?: boolean; photo?: number }

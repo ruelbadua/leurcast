@@ -1001,9 +1001,12 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 205
+392. Messages to a screen from Chat always use the lower third; another place is chosen in Timers › Quick overlay. **Open.**
+
 ## Round 204
 390. During a rehearsal the stage display and the service clock stand still, so the planned time cannot be tried out there. **Open.**
-391. The planned time left is not on the phone remote or the technician desk, only on the stage tablets. **Open.**
+391. The planned time left is not on the phone remote or the technician desk, only on the stage tablets. **Done in round 205.**
 
 ## Round 203
 388. The question about a damaged library is only in English: the chosen language is stored in the library itself. **Open.**

@@ -10,12 +10,15 @@ interface OverlayStore {
   setOpen: (o: boolean) => void
   init: () => Promise<void>
   cmd: (c: OverlayCommand) => Promise<void>
+  /** How long an announcement stays, in seconds; 0 = until it is hidden (round 205). */
+  quickSeconds: number
   quick: (req: Partial<QuickRequest> & { text: string }) => Promise<void>
 }
 
 export const useOverlays = create<OverlayStore>((set, get) => ({
   state: initialOverlay,
   open: false,
+  quickSeconds: DEFAULT_QUICK_SECONDS,
   setOpen: (open) => set({ open }),
   init: async () => {
     const accept = (s: OverlayState) => set((p) => (s.revision >= p.state.revision ? { state: s } : p))
@@ -25,10 +28,10 @@ export const useOverlays = create<OverlayStore>((set, get) => ({
   cmd: async (c) => {
     try { await window.api.overlay.command(c) } catch (e) { useOperator.getState().setNotice((e as Error).message) }
   },
-  /** A short announcement typed on the spot (for example "slow down" to the band, or "Parents: room 3" over the screen). It hides itself. */
+  /** A short announcement typed on the spot (for example "slow down" to the band, or "Parents: room 3" over the screen). It hides itself, unless `seconds` is 0. */
   quick: async (req) => {
     const r = parseQuickRequest({ target: 'audience', seconds: DEFAULT_QUICK_SECONDS, position: 'lower', ...req })
     if (!r) return
-    await get().cmd({ type: 'showMessage', message: quickMessage(r, Date.now()) })
+    await get().cmd({ type: 'showMessage', message: { ...quickMessage(r, Date.now()), ...(req.seconds === 0 ? { autoHideSec: 0 } : {}) } })
   }
 }))

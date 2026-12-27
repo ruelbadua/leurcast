@@ -125,7 +125,7 @@ nav button .dot{min-width:16px;height:16px;border-radius:8px;background:var(--li
 main{display:flex;flex-direction:column;gap:16px;min-width:0}
 section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 section>h2,.card>h2{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
-section>h2 .pill,.card>h2 .pill{margin-left:auto;text-transform:none;letter-spacing:0}
+section>h2 .pill,.card>h2 .pill{margin-left:auto;text-transform:none;letter-spacing:0}#sleft:not(.hidden)+#sclock{margin-left:6px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
 h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
@@ -345,7 +345,7 @@ export function deskPage(nonce: string, churchName: string): string {
     <div class="row"><button id="qAud">${I.screen}<span>To audience</span></button><button id="qStage">${I.stage}<span>To stage</span></button><button id="qFull">${I.screen}<span>Full screen on the audience</span></button><span class="grow"></span><button id="qTake" class="hidden">${I.clear}<span>Take it down</span></button></div>
     <div class="note" id="qNote"></div></div>
 </section>
-<section id="s-stage" data-sec="stage" aria-labelledby="h-stage"><h2 id="h-stage">${I.stage}Stage <span class="pill" id="sclock"><i></i><span>--:--</span></span></h2>
+<section id="s-stage" data-sec="stage" aria-labelledby="h-stage"><h2 id="h-stage">${I.stage}Stage <span class="pill hidden" id="sleft"><i></i><span></span></span><span class="pill" id="sclock"><i></i><span>--:--</span></span></h2>
   <div class="box"><div class="lab"><span class="nowl">Now ·</span> <span id="ssec"></span></div><div id="snow" class="big-now"></div></div>
   <div class="box"><div class="lab">Next</div><div id="snext" class="big-next"></div></div>
   <div class="box hidden" id="snotesBox"><div class="lab">${I.notes}Notes</div><div id="snotes" class="nxt"></div></div>
@@ -1151,7 +1151,9 @@ function render(){
 }
 function label(id){for(var i=0;i<LAYOUTS.length;i++)if(LAYOUTS[i].id===id)return LAYOUTS[i].label;return id}
 // The clock on the Stage section, in the main computer's time.
-var skew=0;setInterval(function(){if(!st)return;if(st.service&&st.service.serverNow)skew=st.service.serverNow-Date.now();var dd=new Date(Date.now()+skew);$('sclock').lastChild.textContent=dd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})},1000);
+var skew=0;setInterval(function(){if(!st)return;if(st.service&&st.service.serverNow)skew=st.service.serverNow-Date.now();var dd=new Date(Date.now()+skew);$('sclock').lastChild.textContent=dd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  var it=st.service&&st.service.item,lf=it?it.totalMs-it.spentMs-(it.since===null?0:Math.max(0,dd.getTime()-it.since)):0,a=Math.abs(lf>0?lf+999:lf),ls=Math.floor(a/1000),h=Math.floor(ls/3600),m=Math.floor(ls%3600/60),x=ls%60;
+  pill($('sleft'),lf<0?'bad':'ok',(lf<=-1000?'-':'')+(h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x+(lf<0?' over':' left'));$('sleft').classList.toggle('hidden',!it);if(it)$('sleft').title='Planned time of '+it.title},1000);
 // Positions move between updates (the main computer sends a change, not every second).
 setInterval(function(){if(!st)return;var t=0;if(st.audio.status==='playing'){st.audio.positionMs+=500;t=1}if(st.video&&st.video.playing){st.video.positionMs+=500;t=1}if(t)render()},500);
 applyTheme();applyDevice();fsLabel();setTab(tab);

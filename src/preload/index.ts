@@ -285,7 +285,7 @@ const api = {
     setOutline: (slides: OutlineSlide[]): Promise<void> => invoke('remote:setOutline', slides),
     setNav: (v: { cueId: string | null; back: string | null }): Promise<void> => invoke('remote:setNav', v), // round 158
     /** The open service's clock and start time, for the phones and the stage display (round 40). */
-    setService: (s: { name: string; startsAt: number | null; startedAt: number | null; endedAt: number | null }): Promise<void> => invoke('remote:setService', s)
+    setService: (s: Omit<import('@shared/serviceStart').RemoteService, 'serverNow'>): Promise<void> => invoke('remote:setService', s)
   },
   audio: {
     state: (): Promise<AudioBinState> => invoke('audio:state'),

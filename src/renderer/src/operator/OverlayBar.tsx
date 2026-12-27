@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { activeMessages, allTimers, COUNTDOWN_TIMER, runtimeOf } from '@shared/overlays'
 import { openModule } from './navigation'
-import { DEFAULT_QUICK_SECONDS, MAX_QUICK_TEXT, QUICK_DURATIONS, type QuickPosition } from '@shared/chat'
+import { MAX_QUICK_TEXT, type QuickPosition } from '@shared/chat'
 import { clockText, timerText, useNow } from '../components/OverlayLayer'
 import { useOverlays } from './overlayStore'
 import { useOperator } from './store'
+import { ShowingNow, StaysSelect } from './ScreenMessage'
 import { TimerButtons } from './TimerButtons'
 import { ScoreboardFields } from './ShowSetup'
 
@@ -19,10 +20,9 @@ export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
   const saveSetting = useOperator((s) => s.saveSetting)
   const now = useNow(250)
   const [text, setText] = useState('')
-  const [seconds, setSeconds] = useState<number>(DEFAULT_QUICK_SECONDS)
+  const seconds = useOverlays((s) => s.quickSeconds)
   const [position, setPosition] = useState<QuickPosition>('lower')
   const msgs = activeMessages(state, now)
-  const quickOn = msgs.filter((m) => m.key.startsWith('quick-'))
   const showing = msgs.length + state.props.length
   const timers = allTimers(settings)
   const none = settings.timers.length + settings.messages.length + settings.props.length === 0
@@ -88,11 +88,7 @@ export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
             <input id="quick-msg" value={text} maxLength={MAX_QUICK_TEXT} onChange={(e) => setText(e.target.value)} placeholder="Type, then choose where it shows…"
               className="w-80 rounded-sm border border-line bg-base px-2 py-1 text-sm text-ink" />
             <div className="flex flex-wrap items-center gap-1.5">
-              <label className="flex items-center gap-1 text-muted">Stays
-                <select aria-label="Quick overlay time" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="rounded-sm border border-line bg-base px-1.5 py-1 text-ink">
-                  {QUICK_DURATIONS.map((d) => <option key={d} value={d}>{d} s</option>)}
-                </select>
-              </label>
+              <StaysSelect label="Quick overlay time" />
               <label className="flex items-center gap-1 text-muted">Place
                 <select aria-label="Quick overlay position" value={position} onChange={(e) => setPosition(e.target.value as QuickPosition)} className="rounded-sm border border-line bg-base px-1.5 py-1 text-ink">
                   <option value="lower">Lower third</option><option value="top">Top</option><option value="center">Center</option>
@@ -103,15 +99,7 @@ export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
                   onClick={() => { void quick({ text, target: t, seconds, position }); setText('') }}>{t === 'audience' ? 'To audience' : t === 'stage' ? 'To stage' : 'To both'}</button>
               ))}
             </div>
-            {quickOn.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {quickOn.map((m) => (
-                  <button key={m.key} type="button" title="Hide this announcement now" className={`${chip} border-live bg-live/15 text-live`} onClick={() => void cmd({ type: 'hideMessage', id: m.key })}>
-                    ● {m.def.text.length > 28 ? `${m.def.text.slice(0, 27)}…` : m.def.text} — hide
-                  </button>
-                ))}
-              </div>
-            )}
+            <ShowingNow />
           </form>
         </div>
       )}

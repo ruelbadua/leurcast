@@ -3,6 +3,7 @@
  * service without a date) LeurCast starts the countdown by itself so it reaches zero exactly at the start, and starts the service
  * clock at that minute. The same numbers go to the phones, with the computer's clock, so every screen shows the same time.
  */
+import type { ItemPlan } from './serviceTiming'
 import type { CountdownScreen } from './types'
 
 export const isHhmm = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
@@ -49,6 +50,8 @@ export interface RemoteService {
   startsAt: number | null // the planned start today (ms), if set
   startedAt: number | null // when the service clock started
   endedAt: number | null // End Live: the time stands still
+  /** Round 205: the item on screen and its planned time (null: none planned, or nothing on screen). */
+  item?: (ItemPlan & { title: string }) | null
   serverNow: number
 }
 export const NO_SERVICE: RemoteService = { name: '', startsAt: null, startedAt: null, endedAt: null, serverNow: 0 }
@@ -57,6 +60,8 @@ export function isRemoteServiceInput(v: unknown): v is Omit<RemoteService, 'serv
   if (typeof v !== 'object' || v === null) return false
   const o = v as Record<string, unknown>
   const t = (x: unknown) => x === null || (typeof x === 'number' && Number.isFinite(x) && x >= 0)
+  const i = o.item as Record<string, unknown> | null | undefined
+  if (i !== undefined && i !== null && !(typeof i === 'object' && typeof i.title === 'string' && i.title.length <= 200 && i.totalMs !== null && t(i.totalMs) && i.spentMs !== null && t(i.spentMs) && t(i.since))) return false
   return typeof o.name === 'string' && o.name.length <= 200 && t(o.startsAt) && t(o.startedAt) && t(o.endedAt)
 }
 

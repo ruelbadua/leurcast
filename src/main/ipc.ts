@@ -1282,7 +1282,7 @@ export function registerIpc(
   ipcMain.handle('remote:setService', (e, raw: unknown) => {
     operatorOnly(e)
     if (!isRemoteServiceInput(raw)) throw new Error('Invalid service clock')
-    network.setService({ name: raw.name, startsAt: raw.startsAt, startedAt: raw.startedAt, endedAt: raw.endedAt })
+    network.setService({ name: raw.name, startsAt: raw.startsAt, startedAt: raw.startedAt, endedAt: raw.endedAt, ...(raw.item ? { item: { title: raw.item.title, totalMs: raw.item.totalMs, spentMs: raw.item.spentMs, since: raw.item.since } } : {}) })
   })
 
   // ---- System check (takes about 15 seconds: it encodes a few seconds of test picture) ----

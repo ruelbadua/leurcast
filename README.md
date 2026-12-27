@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 205: messages from the operator to the screens
+
+- **Why the operator could not send one from Chat:** the list drew To audience and To stage only beside messages from phones. The operator's way was Timers › Quick overlay, which nobody looks for in the chat.
+- **Chat** now has the buttons on every message and under the typing box (To audience, To stage, To both). They work with the phone remote off. `ScreenMessage.tsx` holds the buttons, the time and the list of what is showing, for both chats and the Timers panel.
+- **"Until I hide it"** (`quickSeconds: 0`) keeps an announcement; messages over 200 characters are cut with an ellipsis.
+- **Phone remote and technician desk:** the planned time left of the item on screen (`RemoteService.item`), counted on the main computer's clock.
+
 ## Round 204: planned time on the stage display
 
 - **Why TIME REMAINING showed the time of day:** a Timer box with no timer chosen shows the first timer of Timers & messages, which was a clock there. The planned time of an item was only used by the service clock beside the service order; the stage never got it.

@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 205: messages from the operator to the screens',
+    items: [
+      'Chat: type a message and choose To audience, To stage or To both. Your own messages in the list have these buttons too; before, only the phones’ messages had them.',
+      'Choose how long a message stays, also “until I hide it”. What is showing now is listed with a button to hide it.',
+      'LeurCast says so when the screen you chose is closed.',
+      'The phone remote and the technician desk show the planned time left of the item on screen, red when it runs over.'
+    ]
+  },
+  {
     title: 'Round 204: planned time on the stage',
     items: [
       'TIME REMAINING on the stage display now counts down the Planned time of the service item on screen. Past zero it goes on as −0:30.',

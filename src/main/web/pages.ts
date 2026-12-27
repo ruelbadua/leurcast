@@ -1913,7 +1913,7 @@ html{touch-action:manipulation}
 #timebar{display:flex;align-items:center;gap:6px;margin-top:6px;min-height:30px}
 #clock{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;display:flex;align-items:center;gap:5px;flex:none}#clock .ico{width:16px;height:16px;color:var(--muted)}
 .selapsed{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:var(--btn);flex:none}.selapsed small{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.selapsed b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
-.selapsed.ended b{color:var(--muted)}.selapsed.soon{background:#1a7f45;color:#fff}.selapsed.soon small{color:rgba(255,255,255,.85)}
+.selapsed.over{background:#d93f3f;color:#fff}.selapsed.over small{color:rgba(255,255,255,.85)}.selapsed.ended b{color:var(--muted)}.selapsed.soon{background:#1a7f45;color:#fff}.selapsed.soon small{color:rgba(255,255,255,.85)}
 #ttimers{display:flex;gap:5px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}#ttimers::-webkit-scrollbar{display:none}
 #ttimers span{flex:none;font-size:12px;font-weight:700;border-radius:8px;padding:4px 7px;background:var(--btn);font-variant-numeric:tabular-nums;white-space:nowrap}#ttimers span.run{background:#1a7f45;color:#fff}#ttimers span.over{background:#d93f3f;color:#fff}
 #shrink{flex:none;min-height:30px;width:30px;padding:0;border-radius:8px;margin-left:auto}#shrink .ico{width:16px;height:16px}
@@ -2520,7 +2520,9 @@ function tickClock(){var now=Date.now()+skew,d=new Date(now);$('clockv').textCon
   var sv=state&&state.service,box=$('selapsed');if(!box)return;
   if(sv&&sv.startedAt!==null){box.hidden=false;box.className='selapsed'+(sv.endedAt?' ended':'');$('selapsedl').textContent=sv.endedAt?'Service ended':'Service';$('selapsedv').textContent=dur((sv.endedAt||now)-sv.startedAt)}
   else if(sv&&sv.startsAt!==null&&sv.startsAt>now&&sv.startsAt-now<6*3600000){box.hidden=false;box.className='selapsed soon';$('selapsedl').textContent='Starts in';$('selapsedv').textContent=dur(sv.startsAt-now+999)}
-  else box.hidden=true}
+  else box.hidden=true;
+  // Round 205: the planned time left of the item on screen (below zero: how far over).
+  var it=sv&&sv.item,ib=$('sleft');ib.hidden=!it;if(it){var lf=it.totalMs-it.spentMs-(it.since===null?0:Math.max(0,now-it.since));ib.className='selapsed'+(lf<0?' over':'');$('sleftv').textContent=(lf<=-1000?'-':'')+dur(lf<0?-lf:lf+999);ib.title=it.title}}
 
 // ---- Flow and Slides. Flow opens an item's slides to pick from (round 41); an item with one slide goes on screen at once.
 var pickG=null; // the first slide of the item opened from Flow (or with the arrows); null: Slides follows what is live
@@ -2814,7 +2816,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <span id="livebadge" class="badge"><i></i><span>Off air</span></span><button id="gear" aria-label="Settings">${I.gear}<span id="conn"></span></button></header>
 <div id="reconn" role="status" hidden><b>Reconnecting…</b> The last picture stays on screen until LeurCast answers again.</div>
 <div id="dock"><div data-sec="live"><div class="pic" id="pic"><div class="fb">Connecting…</div><span class="sb" hidden></span><div class="st"></div><div class="cap" id="title">Connecting…</div></div></div>
-<div id="timebar"><div id="clock">${I.clock}<span id="clockv">--:--</span></div><div id="selapsed" class="selapsed" hidden><small id="selapsedl">Service</small><b id="selapsedv"></b></div><div id="ttimers"></div>
+<div id="timebar"><div id="clock">${I.clock}<span id="clockv">--:--</span></div><div id="selapsed" class="selapsed" hidden><small id="selapsedl">Service</small><b id="selapsedv"></b></div><div id="sleft" class="selapsed" hidden><small>Left</small><b id="sleftv"></b></div><div id="ttimers"></div>
 <button id="shrink" aria-label="Hide the screen picture" aria-expanded="true">${I.up}</button></div></div>
 </div>
 <div id="flash" class="card" hidden></div>

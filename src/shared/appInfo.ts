@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 206: ready-made messages and a full quality check',
+    items: [
+      'Chat has ready-made messages (“5 minutes na lang po”, “Please wrap up”): one click shows one on the stage, the audience screen or both. Edit makes the list your own.',
+      'A message to the stage can be large across the middle of the screen, or large and flashing, also on stage tablets.',
+      'The whole app was tested as before a release; the report and the list of faults are in the docs folder.'
+    ]
+  },
+  {
     title: 'Round 205: messages from the operator to the screens',
     items: [
       'Chat: type a message and choose To audience, To stage or To both. Your own messages in the list have these buttons too; before, only the phones’ messages had them.',

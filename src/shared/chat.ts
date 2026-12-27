@@ -84,6 +84,19 @@ export const MAX_QUICK_TEXT = 200
 /** A chat message may be longer than what fits on a screen: cut with an ellipsis, so it does not look like the end. */
 export const clipQuick = (t: string): string => { const s = t.trim(); return s.length > MAX_QUICK_TEXT ? `${s.slice(0, MAX_QUICK_TEXT - 1).trimEnd()}…` : s }
 
+/** Round 206: ready-made messages, one click away in Chat. The operator's own list replaces these. */
+export const DEFAULT_READY: readonly string[] = ['5 minutes na lang po', '1 minute na lang po', 'Please wrap up', 'Please move closer to the microphone', 'Please check your microphone']
+export const MAX_READY = 20
+/** What the operator typed, one message a line: empty lines and repeats left out, long ones cut. */
+export function readyList(typed: string): string[] {
+  return [...new Set(typed.split(/\r?\n/).map((l) => clipQuick(cleanText(l, 1000))).filter(Boolean))].slice(0, MAX_READY)
+}
+export const isReadyList = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.length <= MAX_READY && v.every((t) => typeof t === 'string' && t.trim() !== '' && t.length <= MAX_QUICK_TEXT) && new Set(v).size === v.length
+
+/** Round 206: how a message looks on the stage. */
+export type QuickLook = 'normal' | 'big' | 'flash'
+
 /** Round 68: `full` puts the words on the audience screen as a full-screen slide (from the phone), instead of a strip over it. */
 export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition; full?: boolean; photo?: number }
 

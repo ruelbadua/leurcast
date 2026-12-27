@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 206: ready-made messages, attention on the stage, and a full quality check
+
+- **Ready-made messages** (`readyMessages` in the settings, `ReadyMessages` in `ScreenMessage.tsx`): a row in Chat, one click to the stage, the audience screen or both. Edit changes the list, one message on each line (up to 20).
+- **Large or flashing on the stage** (`MessageDef.attention`): such a message lies over every stage layout, also one without a message box, in the stage window and on tablets. `stageMessages` and `ATTENTION_BOX` in `src/shared/stage.ts` decide for both. It changes colour once a second, its words never go away, and a screen set to less motion does not flash. The audience always gets the ordinary strip.
+- **Quality check** of the whole app: `docs/QA-REPORT-ROUND-206.md` and the lasting defect register `docs/qa-defects.md`. The fixes are in a patch of their own, so they can be accepted separately.
+
 ## Round 205: messages from the operator to the screens
 
 - **Why the operator could not send one from Chat:** the list drew To audience and To stage only beside messages from phones. The operator's way was Timers › Quick overlay, which nobody looks for in the chat.

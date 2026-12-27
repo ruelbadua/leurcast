@@ -1001,6 +1001,14 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 206
+393. The large stage message has one size and place; it cannot be moved in the stage editor. **Open.**
+394. The phone remote and the technician desk cannot send a large or flashing message, and have their own quick messages, not the operator's ready-made ones. **Open.**
+395. A mark on the slide card when the text does not fit the screen (Q206-05 in `docs/qa-defects.md`). **Open.**
+396. Song search finds the typed words only as they stand together. **Open.**
+397. The rehearsal on the church PC that the QA report asks for (projector, cameras, mixer, unlisted stream, two hours). **Open.**
+398. The slow memory rise of the audience window (Q206-08). **Open.**
+
 ## Round 205
 392. Messages to a screen from Chat always use the lower third; another place is chosen in Timers › Quick overlay. **Open.**
 

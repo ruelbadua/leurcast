@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { chordSheet, convertText, hasAnyChords } from '@shared/chords'
 import { activeMessages, allTimers, formatTimer } from '@shared/overlays'
-import { stageBoxes, stageTimerText, stageVisual, statusText } from '@shared/stage'
+import { ATTENTION_BOX, stageBoxes, stageMessages, stageTimerText, stageVisual, statusText } from '@shared/stage'
 import { COUNTDOWN_PROP } from '@shared/overlays'
 import { computeView } from '@shared/liveReducer'
 import { frameCaption } from '@shared/stage'
@@ -91,7 +91,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
 }) {
   const hc = layout.highContrast
   const base = height / 13
-  const msgs = activeMessages(overlay, now).filter((m) => m.def.target !== 'audience')
+  const says = stageMessages(activeMessages(overlay, now))
   const status = statusText(feed)
   // Round 77: a still picture of the playing video instead of another copy, when chosen or when the audience screen struggles.
   const stillVideo = videoCopyStill(settings.videoCopies, media && 'heavy' in media ? media : null)
@@ -222,6 +222,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
         )
       }
       case 'message': {
+        const msgs = says.normal // the large ones are drawn over everything, below
         if (msgs.length === 0) return null
         if (e.frame) {
           const t = msgs.map((m) => m.def.text).join('   ·   ')
@@ -254,6 +255,12 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
           </div>
         )
       })}
+      {says.large.length > 0 && (
+        <div data-stage-attention={says.flash ? 'flash' : 'big'} className={says.flash ? 'stage-flash' : undefined}
+          style={{ position: 'absolute', zIndex: 6, left: `${ATTENTION_BOX.x}%`, top: `${ATTENTION_BOX.y}%`, width: `${ATTENTION_BOX.w}%`, height: `${ATTENTION_BOX.h}%`, border: `${Math.max(3, base * 0.08)}px solid #ffffff`, borderRadius: base * 0.3, overflow: 'hidden', boxSizing: 'border-box', background: '#c2410c', padding: '1% 2%' }}>
+          <FitText text={says.large.map((m) => m.def.text).join('   ·   ')} maxPx={base * (ATTENTION_BOX.fontScale / 100)} color="#ffffff" bold align="center" boxKey={`${Math.round(width)}x${Math.round(height)}:attention`} />
+        </div>
+      )}
       {overlay.props.includes(COUNTDOWN_PROP) && settings.countdown.showOn !== 'audience' && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 5 }}><CountdownView cd={settings.countdown} overlay={overlay} now={now} w={width} h={height} designs={settings.countdownDesigns} /></div>
       )}

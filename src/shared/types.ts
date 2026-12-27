@@ -258,6 +258,7 @@ export interface Settings {
   outputMapping: import('./outputMap').OutputMapping
   updates: import('./updates').UpdateSettings
   splashScreen: boolean // the LeurCast splash screen while the app starts
+  readyMessages: string[] // round 206: the operator's ready-made messages in Chat
   setupChecklistDone: boolean // the first-run checklist was dismissed (it stays in Help)
   confirmQuit: boolean // ask before LeurCast closes // automatic updates from GitHub Releases // where the picture goes on each screen, its shape, and edge blending
   schedule: import('./schedule').ScheduledAction[] // actions that run by themselves at set times (countdown, macros, go live…)
@@ -664,6 +665,7 @@ export interface MessageDef {
   color: string
   background: string
   opacity: number // percent, background opacity
+  attention?: 'big' | 'flash' // round 206: how the stage shows it: large across the middle, or large and flashing
 }
 export interface ShownMessage { key: string; def: MessageDef; shownAt: number; hideAt: number | null }
 

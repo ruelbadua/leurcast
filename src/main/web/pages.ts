@@ -1693,6 +1693,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-f
 .cap{flex:none;font-weight:700;letter-spacing:1px}
 .col{display:flex;flex-direction:column;width:100%;height:100%}
 .col>.body{flex:1;min-height:0}
+.big{border:.4vmin solid #fff;border-radius:2vmin;padding:1% 2%;z-index:6}
+.flash{animation:flash 1s linear infinite}
+@keyframes flash{0%,49%{background-color:#c2410c}50%,100%{background-color:#111827}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
 .ticker{display:inline-block;white-space:nowrap;font-weight:700;animation:ticker 14s linear infinite}
 @keyframes ticker{from{transform:translateX(100%)}to{transform:translateX(-100%)}}
 #idle{position:absolute;left:0;right:0;bottom:2%;text-align:center;color:#5c6680;display:none}
@@ -1793,6 +1797,7 @@ function draw(p){
     if(!it.text&&!it.caption&&!it.frame&&!it.media&&!it.song)return;
     var box=mk('div','left:'+it.x+'%;top:'+it.y+'%;width:'+it.w+'%;height:'+it.h+'%'+(it.fill?';background:'+it.fill+';padding:0 2%':''),root);box.className='box';
     var size=base*it.sizePct/100, host=box;
+    if(it.over)box.className='box big'+(it.over==='flash'?' flash':'');
     if(it.frame){
       // The outline and its caption sit outside the clipped box, so the caption can cut into the line.
       box.style.overflow='visible';var fr=mk('div','position:absolute;inset:0;border-color:'+it.frame.color,box);fr.className='framed';

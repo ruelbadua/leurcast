@@ -1,6 +1,6 @@
 import { activeMessages, clockText } from './overlays'
 import { convertText, hasAnyChords, sheetText } from './chords'
-import { frameCaption, stageBoxes, stageVisual, statusText, stageTimerText } from './stage'
+import { ATTENTION_BOX, frameCaption, stageBoxes, stageMessages, stageVisual, statusText, stageTimerText } from './stage'
 import { embedUrl, webLabel } from './web'
 import type { MediaState, OutputFrame, OverlayState, StageElementKind, StageFeed, StageLayout, TimerDef } from './types'
 
@@ -23,6 +23,7 @@ export interface StageItem {
   pref?: 'letters' | 'numbers' // what the song asks to show first when the tablet has no choice of its own
   frame?: { color: string; caption: string } // an outlined box with its caption in the bottom edge
   song?: StageFeed['song'] // round 190: the whole song, drawn in two columns
+  over?: 'big' | 'flash' // round 206: a message over everything else; 'flash' changes its colour once a second
   media?: StageMedia // round 40: a picture, video or web page on air, drawn in this box instead of the words
 }
 
@@ -62,9 +63,9 @@ export interface StagePayload { background: string; hasLive: boolean; items: Sta
  */
 export function buildStagePayload(feed: StageFeed, layout: StageLayout, overlay: OverlayState, timers: readonly TimerDef[], now: number, visual?: StageMedia): StagePayload {
   const hc = layout.highContrast
-  const msgs = activeMessages(overlay, now).filter((m) => m.def.target !== 'audience')
+  const says = stageMessages(activeMessages(overlay, now))
   const status = statusText(feed)
-  const items: StageItem[] = stageBoxes(layout.elements, feed).map((e) => {
+  const items: StageItem[] = [...stageBoxes(layout.elements, feed), ...(says.large.length ? [ATTENTION_BOX] : [])].map((e) => {
     const color = hc ? (e.kind === 'next' || e.kind === 'nextItem' || e.kind === 'notes' ? '#ffd400' : e.kind === 'status' ? '#ff4d4d' : '#ffffff') : e.color
     const base: StageItem = { id: e.id, kind: e.kind, x: e.x, y: e.y, w: e.w, h: e.h, text: '', caption: '', color, bold: hc ? true : e.bold, align: e.align, sizePct: e.fontScale, scroll: false, fill: '', ...(e.frame ? { frame: { color: e.frameColor ?? '#d8dce4', caption: frameCaption(e) } } : {}) }
     switch (e.kind) {
@@ -92,8 +93,9 @@ export function buildStagePayload(feed: StageFeed, layout: StageLayout, overlay:
       case 'notes': return { ...base, text: feed.notes ?? '', caption: e.showLabel && feed.notes ? 'NOTES' : '' }
       case 'sermon': return { ...base, text: feed.sermon ?? '', caption: e.showLabel && feed.sermon ? `SERMON NOTES${feed.sermonPage ? ` · ${feed.sermonPage}` : ''}` : '' }
       case 'message': {
+        const big = e === ATTENTION_BOX, msgs = big ? says.large : says.normal
         if (msgs.length === 0) return { ...base, text: '' }
-        return { ...base, text: msgs.map((m) => m.def.text).join('   ·   '), color: '#ffffff', bold: true, align: 'center', scroll: msgs[0].def.scroll, fill: e.frame ? '' : '#c2410c' }
+        return { ...base, text: msgs.map((m) => m.def.text).join('   ·   '), color: '#ffffff', bold: true, align: 'center', scroll: !big && msgs[0].def.scroll, fill: e.frame ? '' : '#c2410c', ...(big ? { over: says.flash ? 'flash' as const : 'big' as const } : {}) }
       }
       // A picture of the audience screen is drawn only in the app's stage window; a web page (round 195) is one here too.
       case 'livePreview': return visual?.kind === 'web' ? { ...base, media: visual } : { ...base, text: '' }

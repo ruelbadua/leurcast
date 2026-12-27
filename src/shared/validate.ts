@@ -1,4 +1,5 @@
 import { isServiceStarts } from './serviceStart'
+import { DEFAULT_READY, isReadyList } from './chat'
 import { DEFAULT_UPDATES, isUpdateSettings } from './updates'
 import { isCountdownCue } from './countdownItem'
 import { DEFAULT_OUTPUT_MAPPING, isOutputMapping } from './outputMap'
@@ -267,7 +268,7 @@ export const DEFAULT_SETTINGS: Settings = {
   performance: DEFAULT_PERFORMANCE,
   ducking: DEFAULT_DUCKING,
   schedule: [],
-  outputMapping: DEFAULT_OUTPUT_MAPPING, updates: DEFAULT_UPDATES, splashScreen: true, confirmQuit: true, setupChecklistDone: false
+  outputMapping: DEFAULT_OUTPUT_MAPPING, updates: DEFAULT_UPDATES, splashScreen: true, confirmQuit: true, setupChecklistDone: false, readyMessages: [...DEFAULT_READY]
 }
 
 
@@ -324,6 +325,7 @@ export function validateSetting(key: string, value: unknown): Validation {
     case 'outputKey': return isOutputKey(value) ? { ok: true } : bad('Invalid output key.')
     case 'controlKey': return isControlKey(value) ? { ok: true } : bad('Invalid control key.')
     case 'outputMapping': return isOutputMapping(value) ? { ok: true } : bad('Invalid output mapping.')
+    case 'readyMessages': return isReadyList(value) ? { ok: true } : bad('Invalid ready-made messages.')
     case 'setupChecklistDone': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
     case 'confirmQuit': return typeof value === 'boolean' ? { ok: true } : bad('Invalid setting.')
     case 'splashScreen': return typeof value === 'boolean' ? { ok: true } : bad('Invalid splash screen setting.')
@@ -629,7 +631,8 @@ export function isMessageDef(x: unknown): x is MessageDef {
   const m = x as Record<string, unknown>
   return idOk(m.id) && str(m.name, 60) && str(m.text, 500) && ['audience', 'stage', 'both'].includes(m.target as string) &&
     ['lower', 'top', 'center'].includes(m.position as string) && rng(m.autoHideSec, 0, 3600) && typeof m.scroll === 'boolean' &&
-    rng(m.fontScale, 40, 300) && hex(m.color) && hex(m.background) && rng(m.opacity, 0, 100)
+    rng(m.fontScale, 40, 300) && hex(m.color) && hex(m.background) && rng(m.opacity, 0, 100) &&
+    (m.attention === undefined || m.attention === 'big' || m.attention === 'flash')
 }
 export function isPropDef(x: unknown): x is PropDef {
   if (typeof x !== 'object' || x === null) return false

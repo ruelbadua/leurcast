@@ -1,5 +1,5 @@
 import { buildStageSong, FRAMED_NOTES, slideContent, type StageKindNow } from './stageAuto'
-import type { LiveState, MediaState, OutputFrame, OverlayState, Slide, StageElement, StageFeed, StageLayout, TimerDef } from './types'
+import type { LiveState, MediaState, OutputFrame, OverlayState, ShownMessage, Slide, StageElement, StageFeed, StageLayout, TimerDef } from './types'
 import { COUNTDOWN_TIMER, formatTimer, runtimeOf, timerText, timerValue } from './overlays'
 import { planLeftMs } from './serviceTiming'
 
@@ -228,6 +228,18 @@ export function stageBoxes(elements: StageElement[], feed: Pick<StageFeed, 'note
     out[at] = { ...e, w: Math.max(e.w, g.x + g.w - e.x), h: Math.max(e.h, g.y + g.h - e.y) }
   }
   return out
+}
+
+/** Round 206: the box of a message that must be noticed. It lies over the layout's own boxes, also in a layout without a message box. */
+export const ATTENTION_BOX: StageElement = { id: 'attention', kind: 'message', x: 5, y: 27, w: 90, h: 46, fontScale: 300, color: '#ffffff', bold: true, align: 'center', showLabel: false, timerId: null }
+
+/**
+ * Round 206: the stage's messages, by box: the ordinary ones in the layout's message box, the large and the flashing ones in the large
+ * box over everything. One place decides for the stage window and the tablets.
+ */
+export function stageMessages(shown: readonly ShownMessage[]): { normal: ShownMessage[]; large: ShownMessage[]; flash: boolean } {
+  const stage = shown.filter((m) => m.def.target !== 'audience'), large = stage.filter((m) => m.def.attention)
+  return { normal: stage.filter((m) => !m.def.attention), large, flash: large.some((m) => m.def.attention === 'flash') }
 }
 
 export const DEFAULT_STAGE_LAYOUT_ID = 'builtin:lyrics-next'

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, MessageSquare } from 'lucide-react'
 import { MAX_CHAT_TEXT } from '@shared/chat'
 import { useChat } from './chatStore'
-import { ScreenButtons, ShowingNow, StaysSelect } from './ScreenMessage'
+import { LookSelect, ReadyMessages, ScreenButtons, ShowingNow, StaysSelect } from './ScreenMessage'
 import { useOperator } from './store'
 
 const chip = 'rounded-sm border px-2 py-0.5 text-xs border-line bg-raised hover:border-muted'
@@ -53,7 +53,9 @@ export function ChatBar({ floating = false }: { floating?: boolean } = {}) {
             <span className="text-muted">Show on a screen:</span>
             <ScreenButtons text={text} targets={['audience', 'stage', 'both']} onSent={() => setText('')} />
             <StaysSelect />
+            <LookSelect />
           </div>
+          <ReadyMessages />
           <ShowingNow />
         </div>
       )}

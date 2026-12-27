@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 197: the stage picks the right layout for every kind of slide',
+    items: [
+      'Auto now looks at what is on the slide. Framed for PowerPoint, Canva and other web slides, presentations and pictures; Large for videos, websites such as YouTube and Vimeo, and motion loops.',
+      'A line under the stage buttons says what Auto sees and which layout it uses. Choose another layout for each kind under Stage layout.',
+      'PowerPoint and presentations used a layout with speaker notes before. To keep it, choose “Slides and PowerPoint with speaker notes” for them there.',
+      'Motion loops are shown on the stage display, also as the next slide.'
+    ]
+  },
+  {
     title: 'Round 196: Next goes on after a web presentation',
     items: [
       'After the last page of a Canva design, Google Slides or another web slide show, Next goes on to the next slide by itself: keyboard, clicker, phone and buttons.',

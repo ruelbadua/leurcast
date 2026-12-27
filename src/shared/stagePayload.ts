@@ -71,7 +71,7 @@ export function buildStagePayload(feed: StageFeed, layout: StageLayout, overlay:
       case 'title': return { ...base, text: feed.title }
       case 'section': return { ...base, text: feed.section }
       case 'position': return { ...base, text: feed.position }
-      case 'current': return visual && e.media !== false ? { ...base, text: '', media: visual } : { ...base, text: feed.current, ...zoomOf(feed) }
+      case 'current': return visual && e.media !== false ? { ...base, text: '', media: visual } : { ...base, text: feed.current || (feed.kind === 'loop' && e.media !== false ? feed.title || 'Motion loop' : ''), ...zoomOf(feed) } // a browser stage has no loops: its name
       case 'fullSong': return visual ? { ...base, media: visual } : feed.song ? { ...base, song: feed.song } : { ...base, text: feed.current, ...zoomOf(feed) }
       case 'status': return { ...base, text: status }
       case 'clock': return { ...base, text: clockText(now) }

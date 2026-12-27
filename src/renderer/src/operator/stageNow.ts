@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { stageAutoOn, stageLayoutNow, type StageKindNow } from '@shared/stageAuto'
+import { STAGE_AUTO_KINDS, stageAutoOn, stageLayoutNow, type StageKindNow } from '@shared/stageAuto'
 import { layoutById } from '@shared/stage'
 import type { StageLayout } from '@shared/types'
 import { useOperator } from './store'
@@ -8,9 +8,9 @@ import { useOperator } from './store'
 export const useStageNow = create<{ kind: StageKindNow }>(() => ({ kind: 'other' }))
 
 /** The layout on the stage now, and whether it was picked by itself. */
-export function useStageLayoutNow(): { auto: boolean; layout: StageLayout } {
+export function useStageLayoutNow(): { auto: boolean; layout: StageLayout; sees: string } {
   const settings = useOperator((s) => s.settings), kind = useStageNow((s) => s.kind)
-  return { auto: stageAutoOn(settings), layout: layoutById(settings.stageLayouts, stageLayoutNow(settings, kind)) }
+  return { auto: stageAutoOn(settings), sees: STAGE_AUTO_KINDS.find((k) => k.id === kind)?.now ?? '', layout: layoutById(settings.stageLayouts, stageLayoutNow(settings, kind)) }
 }
 /** The layout open in an editor. With Auto on, opening one to edit it does not put it on the stage; without, it does (as it always did). */
 const useEdited = create<{ id: string | null }>(() => ({ id: null }))

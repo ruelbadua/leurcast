@@ -180,8 +180,9 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
       case 'next': {
         // Round 104: a next slide with no words of its own (a picture, a web page, a designed slide with pictures) is drawn as a
         // small still of what the audience will see, as the Current box does; a words slide stays words, big enough to read.
-        const ns = feed.nextSlide
-        if (ns && e.media !== false && stageVisual({ text: ns.text, media: ns.media ?? null, elements: ns.elements ?? null, black: false }, null) === 'slide') {
+        // Round 197: a web page cannot be drawn before it is on screen (only a card with its address): its name, large, says more.
+        const ns = feed.nextSlide, web = !!feed.next && !!ns?.elements?.some((x) => x.kind === 'web')
+        if (ns && !web && e.media !== false && stageVisual({ text: ns.text, media: ns.media ?? null, elements: ns.elements ?? null, black: false }, null) === 'slide') {
           const ow = settings.outputWidth ?? 1920, oh = settings.outputHeight ?? 1080
           const bw = (width * e.w) / 100, bh = (height * e.h) / 100
           const sc = Math.min(bw / ow, bh / oh)

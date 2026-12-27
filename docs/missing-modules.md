@@ -1000,3 +1000,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 ## Round 196
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
+
+## Round 197
+376. A motion loop is a still picture on the stage display, and only its name on a stage tablet, so that no second copy has to be drawn. **Open.**
+377. The Framed layout has no speaker notes. A framed layout with a notes box that appears only when the slide has notes would serve both. **Open.**

@@ -1,7 +1,7 @@
 import type { SqlDb as Db } from './migrate'
 import { migrateLayouts } from '@shared/streamLayout'
 import { OLD_BIBLE_BACKGROUND } from '../shared/bibleDefaults'
-import { AUTO_LAYOUT } from '@shared/stageAuto'
+import { AUTO_LAYOUT, stageAutoFull } from '@shared/stageAuto'
 import type { Settings } from '@shared/types'
 import { DEFAULT_SETTINGS, validateSetting } from '@shared/validate'
 import { transitionFollowUps } from '@shared/animation'
@@ -78,11 +78,11 @@ export class SettingsStore {
 
   set(key: string, value: unknown): Settings {
     // Round 190: the stage layout "auto" (a phone, a macro, a look) means: by itself again. A layout chosen by hand turns that off.
-    if (key === 'stageLayoutId' && value === AUTO_LAYOUT) return this.set('stageAuto', { ...this.cache.stageAuto, on: true })
+    if (key === 'stageLayoutId' && value === AUTO_LAYOUT) return this.set('stageAuto', { ...stageAutoFull(this.cache.stageAuto), on: true })
     const v = validateSetting(key, value)
     if (!v.ok) throw new Error(v.error)
     // Linked settings change together (a transition and its own length), in one step, before anyone is told.
-    const by = key === 'stageLayoutId' ? { stageAuto: { ...this.cache.stageAuto, on: false } } : transitionFollowUps(key, value, this.cache)
+    const by = key === 'stageLayoutId' ? { stageAuto: { ...stageAutoFull(this.cache.stageAuto), on: false } } : transitionFollowUps(key, value, this.cache)
     const follow = Object.entries(by).filter(([k, v]) => validateSetting(k, v).ok)
     this.write(key, value)
     for (const [k, v] of follow) this.write(k, v)

@@ -705,6 +705,23 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 197: Auto stage layout by content
+
+- **Before:** Auto only knew where the live slide came from (Songs, a PowerPoint file, another presentation, the rest). A web link in a service is a presentation of one slide, so Canva and YouTube were both a "slide deck" and got the speaker-notes layout; pictures, videos and loops were "the rest" and got the lyrics layout.
+- **Now** (`src/shared/stageAuto.ts` `slideContent`, `stageKindOf`): a playing video first, then songs, then what is on the slide (web slides, other website, video, picture, motion loop), then where it came from.
+
+| On screen | Layout |
+|---|---|
+| PowerPoint, Canva and other web slides, other presentations, pictures | Framed |
+| Videos, websites (YouTube, Vimeo and others), motion loops | Large |
+| Songs, Bible, text, countdown, camera | Lyrics, as before |
+
+- Words over a picture, video or loop stay text. A picture or video box counts when it covers at least half of the slide, or when there are no words. One deck keeps one layout, except for a web page, video or loop in it.
+- Each of the nine kinds has its own choice under Stage layout. Saved choices from before are kept; only the old standard for PowerPoint and presentations becomes Framed (`stageAutoFull`). The same goes for backups.
+- The line under the stage buttons says what Auto sees ("Web slides → Framed"), and the layout on the stage is always among the buttons.
+- The stage display never drew motion loops; it now shows a still of them, also in Next slide. A stage tablet names them. A coming web page is named in Next slide.
+- Stage tablets: a picture no longer covers the frame and caption after the layout changed.
+
 ## Round 196: Next goes on after the last page of a web presentation
 
 - While a web slide show was live, every Next and Previous (keyboard, clicker, phone, Control API) went to the page, also when it had no further page. The clicker seemed dead at the end. Now LeurCast looks whether the page on the audience screen turned, and **goes on to the next slide by itself** when it is at its last page; Previous on the first page goes back (`src/shared/webTurn.ts`, `src/main/webTurn.ts`, `store.ts` `leaveWeb`).

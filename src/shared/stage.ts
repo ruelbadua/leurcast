@@ -1,4 +1,4 @@
-import { buildStageSong, type StageKindNow } from './stageAuto'
+import { buildStageSong, slideContent, type StageKindNow } from './stageAuto'
 import type { LiveState, MediaState, OutputFrame, Slide, StageElement, StageFeed, StageLayout } from './types'
 
 export const EMPTY_FEED: StageFeed = {
@@ -25,7 +25,8 @@ const textOf = (s: Slide | undefined): string => s?.text ?? ''
 function wordlessName(s: Slide): string {
   if (s.countdown) return 'Countdown'
   if (s.action?.type === 'playMedia') return `▶ ${s.action.asset.title}`
-  return ''
+  // Round 197: a picture, web page or loop by its name, where the stage cannot draw it (a tablet).
+  return slideContent(s) ? s.label?.trim() || s.group?.trim() || '' : ''
 }
 
 /** The next slide as the stage may see it: what the audience will see, without the operator's notes, chords, music or actions. */
@@ -65,7 +66,7 @@ export function buildStageFeed(live: LiveState, list: Slide[], kind: StageKindNo
   // slide itself goes along so the stage can draw it.
   const nextLabel = next ? (sameItem ? next.label ?? '' : [next.group, next.label].filter((x) => x && x.trim()).join(' · ')) : ''
   return {
-    hasLive: true, kind, ...(song ? { song } : {}), title: group, section: cur.label ?? '', current: cur.text, next: next ? textOf(next) || wordlessName(next) : '',
+    hasLive: true, kind, ...(song ? { song } : {}), title: group, section: cur.label ?? '', current: cur.text, next: next ? textOf(next) || (kind === 'song' && sameItem ? '' : wordlessName(next)) : '',
     nextSection: nextLabel, nextItem: sameItem ? nextItem : nextItem || (next?.group ?? ''), position,
     ...(next ? { nextSlide: stageSlideOf(next) } : {}),
     // Notes and chords are read from the operator's list, not from the live slide, which never holds them.
@@ -241,7 +242,7 @@ export const quickLayouts = (custom: StageLayout[], ids: string[] | undefined): 
 /**
  * Round 40: what a Current (or Chords) box on the stage shows besides words. 'video': a video item is playing on the audience screen,
  * so the stage plays the same video in step (muted). 'slide': the live slide is a picture, a video background without words, a
- * web page or a presentation slide with pictures, so the stage draws that slide. 'text': words, as before (a lyrics slide over a
+ * web page, a motion loop without words (round 197: a still of it) or a presentation slide with pictures, so the stage draws that slide. 'text': words, as before (a lyrics slide over a
  * picture or motion background stays words, which is what musicians and speakers read).
  */
 export type StageVisual = 'text' | 'slide' | 'video'
@@ -251,6 +252,6 @@ export function stageVisual(frame: Pick<OutputFrame, 'text' | 'media' | 'element
   const els = frame.elements ?? []
   if (els.some((e) => e.kind === 'web' || e.kind === 'image' || e.kind === 'camera' || (e.kind === 'shape' && (e.fill?.type === 'image' || e.fill?.type === 'video' || e.fill?.type === 'camera')))) return 'slide'
   const words = (frame.text ?? '').trim() !== '' || els.some((e) => e.kind === 'text' && e.text.trim() !== '')
-  if (!words && frame.media && frame.media.kind !== 'motion') return 'slide'
+  if (!words && frame.media && (frame.media.kind !== 'motion' || els.length === 0)) return 'slide'
   return 'text'
 }

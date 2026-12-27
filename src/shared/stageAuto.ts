@@ -1,30 +1,80 @@
 /**
- * Round 190: the stage display chooses its layout by what is live. Songs, slide decks and PowerPoint each have their own layout;
- * everything else (Bible, countdown, video, a single slide) has one more. Choosing a layout by hand (a quick button, a phone, a macro)
- * turns this off until Auto is pressed again, so nothing changes behind the operator's back.
+ * Round 190: the stage display chooses its layout by what is live. Choosing a layout by hand (a quick button, a phone, a macro) turns
+ * this off until Auto is pressed again, so nothing changes behind the operator's back.
+ * Round 197: what is on the slide decides first (a web page, a video, a picture, a motion loop), then where it came from (a song, a
+ * PowerPoint file, a deck). Before, only the second was looked at, so a web slide show and a video both counted as "the rest".
  */
-import type { Settings, Slide } from './types'
+import { isWebPresentationUrl } from './liveNav'
+import type { MediaState, Settings, Slide, SlideElement } from './types'
 
-export type StageKindNow = 'song' | 'slides' | 'powerpoint' | 'other'
-export interface StageAuto { on: boolean | null; song: string; slides: string; powerpoint: string; other: string }
+export type StageKindNow = 'song' | 'slides' | 'powerpoint' | 'webslides' | 'image' | 'video' | 'web' | 'loop' | 'other'
+export type StageAuto = { on: boolean | null } & Record<StageKindNow, string>
+const FRAMED = 'builtin:framed', LARGE = 'builtin:current-large'
 /** `on: null` (nobody has chosen yet): on, unless a layout other than the standard one had been picked before this existed. */
-export const DEFAULT_STAGE_AUTO: StageAuto = { on: null, song: 'builtin:lyrics-next', slides: 'builtin:slides', powerpoint: 'builtin:slides', other: 'builtin:lyrics-next' }
-export const STAGE_AUTO_KINDS: { id: StageKindNow; label: string }[] = [
-  { id: 'song', label: 'Songs' }, { id: 'slides', label: 'Slide decks' }, { id: 'powerpoint', label: 'PowerPoint' }, { id: 'other', label: 'Bible, video and the rest' }
+export const DEFAULT_STAGE_AUTO: StageAuto = {
+  on: null, song: 'builtin:lyrics-next', slides: FRAMED, powerpoint: FRAMED, webslides: FRAMED, image: FRAMED, video: LARGE, web: LARGE, loop: LARGE, other: 'builtin:lyrics-next'
+}
+/** `label` names the kind in the settings, `now` one slide of it (what Auto says it sees). */
+export const STAGE_AUTO_KINDS: { id: StageKindNow; label: string; now: string }[] = [
+  { id: 'song', label: 'Songs', now: 'Song' }, { id: 'powerpoint', label: 'PowerPoint', now: 'PowerPoint' }, { id: 'webslides', label: 'Canva and other web slides', now: 'Web slides' },
+  { id: 'slides', label: 'Other presentations', now: 'Presentation' }, { id: 'image', label: 'Pictures', now: 'Picture' }, { id: 'video', label: 'Videos', now: 'Video' },
+  { id: 'web', label: 'Websites (YouTube, Vimeo…)', now: 'Website' }, { id: 'loop', label: 'Motion loops', now: 'Motion loop' }, { id: 'other', label: 'Bible, text and the rest', now: 'Text' }
 ]
+const ROUND_190: StageKindNow[] = ['song', 'slides', 'powerpoint', 'other']
+
+/** What a slide shows, when that is more than words: it covers at least half of the slide, or there are no words at all. */
+export function slideContent(s: Pick<Slide, 'text' | 'media' | 'elements' | 'action'>): 'webslides' | 'web' | 'video' | 'image' | 'loop' | null {
+  if (s.action?.type === 'playMedia') return s.action.asset.kind === 'video' ? 'video' : null
+  const els = (s.elements ?? []).filter((e) => !e.hidden)
+  const web = els.find((e) => e.kind === 'web')
+  if (web) return isWebPresentationUrl(web.text) ? 'webslides' : 'web'
+  const words = (s.text ?? '').trim() !== '' || els.some((e) => e.kind === 'text' && e.text.trim() !== '')
+  const share = (e: SlideElement): number => Math.max(0, Math.min(100, e.x + e.w) - Math.max(0, e.x)) * Math.max(0, Math.min(100, e.y + e.h) - Math.max(0, e.y)) / 10_000
+  const shows = (of: (e: SlideElement) => boolean): boolean => els.some((e) => of(e) && (!words || share(e) >= 0.5))
+  if (shows((e) => e.kind === 'shape' && e.fill?.type === 'video')) return 'video'
+  if (shows((e) => e.kind === 'image' || (e.kind === 'shape' && e.fill?.type === 'image'))) return 'image'
+  // Behind words a picture, video or loop is only a background; behind other boxes (a camera, a drawing) as well.
+  if (words || els.length > 0 || !s.media) return null
+  return s.media.kind === 'motion' ? 'loop' : s.media.kind
+}
+
+/** Where the live slide was sent from: the songs, a PowerPoint file, another presentation, or anything else. */
+export type StageFrom = 'song' | 'powerpoint' | 'slides' | 'other'
+export function stageKindOf(slide: Slide | null, from: StageFrom, playing?: Pick<MediaState, 'asset' | 'status'> | null): StageKindNow {
+  // A playing video covers the audience screen, whatever slide is under it; when it ends that slide counts again.
+  if (playing?.asset?.kind === 'video' && !['idle', 'ended', 'error'].includes(playing.status)) return 'video'
+  if (!slide) return 'other'
+  if (from === 'song') return 'song' // also its slides without words
+  const what = slideContent(slide)
+  // One deck keeps one layout: a picture among its slides does not change it. A web page, a video or a loop fills the screen, so it does.
+  return from !== 'other' && (what === 'image' || what === null) ? from : what ?? 'other'
+}
+
 /** Where a layout's id is chosen (macros, looks, phones), this word means "by itself". */
 export const AUTO_LAYOUT = 'auto'
 
+const isLayoutId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 80 && v !== AUTO_LAYOUT
+/** Also as it was saved before round 197 (a backup, an older version), without the kinds that came with it. */
 export function isStageAuto(x: unknown): x is StageAuto {
   if (typeof x !== 'object' || x === null) return false
   const a = x as Record<string, unknown>
-  return (a.on === null || typeof a.on === 'boolean') && STAGE_AUTO_KINDS.every((k) => { const v = a[k.id]; return typeof v === 'string' && v.length > 0 && v.length <= 80 && v !== AUTO_LAYOUT })
+  return (a.on === null || typeof a.on === 'boolean') && STAGE_AUTO_KINDS.every((k) => (a[k.id] === undefined && !ROUND_190.includes(k.id)) || isLayoutId(a[k.id]))
+}
+/** The choices with every kind filled in. What was saved before round 197 keeps the layouts chosen by hand and takes the new standard ones for the rest. */
+export function stageAutoFull(a: Partial<StageAuto> | undefined): StageAuto {
+  if (!a) return DEFAULT_STAGE_AUTO
+  const before = a.webslides === undefined, out = { ...DEFAULT_STAGE_AUTO, on: a.on ?? null }
+  for (const { id } of STAGE_AUTO_KINDS) {
+    const v = a[id]
+    if (v !== undefined && !(before && (id === 'slides' || id === 'powerpoint') && v === 'builtin:slides')) out[id] = v
+  }
+  return out
 }
 type Chosen = Pick<Settings, 'stageLayoutId'> & Partial<Pick<Settings, 'stageAuto'>>
 export const stageAutoOn = (s: Chosen): boolean => (s.stageAuto ?? DEFAULT_STAGE_AUTO).on ?? s.stageLayoutId === DEFAULT_STAGE_AUTO.other
 /** The layout the stage shows now. */
 export function stageLayoutNow(s: Chosen, kind: StageKindNow | undefined): string {
-  return stageAutoOn(s) ? (s.stageAuto ?? DEFAULT_STAGE_AUTO)[kind ?? 'other'] : s.stageLayoutId
+  return stageAutoOn(s) ? stageAutoFull(s.stageAuto)[kind ?? 'other'] : s.stageLayoutId
 }
 
 /** One part of a song as it is sung. `of`: the same words as an earlier part, so only its name is shown again. */

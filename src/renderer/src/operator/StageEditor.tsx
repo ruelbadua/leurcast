@@ -4,7 +4,7 @@ import { resizeBox, type Handle } from '@shared/resize'
 import { ArrowDown, ArrowUp, Copy, Plus, Send, Trash2, Tv, X } from 'lucide-react'
 import { allTimers, DEFAULT_MESSAGE } from '@shared/overlays'
 import { allLayouts, BUILTIN_LAYOUTS, layoutById, SAMPLE_FEED, FRAME_CAPTIONS, STAGE_KIND_LABELS } from '@shared/stage'
-import { STAGE_AUTO_KINDS, stageAutoOn } from '@shared/stageAuto'
+import { STAGE_AUTO_KINDS, stageAutoFull, stageAutoOn } from '@shared/stageAuto'
 import { useEditedLayout } from './stageNow'
 import type { MessageDef, StageElement, StageElementKind, StageLayout } from '@shared/types'
 import { useNow } from '../components/OverlayLayer'
@@ -28,7 +28,7 @@ interface Drag { id: string; mode: 'move' | Handle; sx: number; sy: number; x: n
 /** Round 190: which layout the stage takes for each kind of slide. */
 export function StageAutoFields() {
   const { settings, saveSetting } = useOperator()
-  const a = settings.stageAuto, on = stageAutoOn(settings)
+  const a = stageAutoFull(settings.stageAuto), on = stageAutoOn(settings)
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-line bg-base/60 p-3" data-stage-auto-fields>
       <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => void saveSetting('stageAuto', { ...a, on: e.target.checked })} />

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { stageAutoOn } from '@shared/stageAuto'
+import { stageAutoFull } from '@shared/stageAuto'
 import { useStageLayoutNow } from './stageNow'
 import { MonitorSpeaker, WandSparkles, SlidersHorizontal, Check } from 'lucide-react'
 import { MAX_STAGE_QUICK, allLayouts, quickLayouts, stageShortName, DEFAULT_STAGE_QUICK } from '@shared/stage'
@@ -15,8 +15,9 @@ export function StageQuickSwitch() {
   const settings = useOperator((s) => s.settings)
   const saveSetting = useOperator((s) => s.saveSetting)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
-  const auto = stageAutoOn(settings), now = useStageLayoutNow().layout.id
-  const quick = quickLayouts(settings.stageLayouts, settings.stageQuick)
+  const { auto, layout, sees } = useStageLayoutNow(), now = layout.id
+  const mine = quickLayouts(settings.stageLayouts, settings.stageQuick)
+  const quick = mine.some((l) => l.id === now) ? mine : [...mine, layout] // the layout on the stage is always among them, as on the phone
   const chosen = settings.stageQuick ?? DEFAULT_STAGE_QUICK
   const toggle = (id: string) => {
     const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]
@@ -26,7 +27,7 @@ export function StageQuickSwitch() {
     <div className="flex min-w-0 items-center gap-1.5" role="group" aria-label="Stage display layout" data-stage-quick>
       <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted" title="What the stage display shows"><MonitorSpeaker size={13} aria-hidden /> Stage</span>
       <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-        <button aria-pressed={auto} data-stage-auto title="The stage picks its layout by itself: one for songs, one for slide decks, one for PowerPoint. Press a layout to hold it." onClick={() => { if (!auto) void saveSetting('stageAuto', { ...settings.stageAuto, on: true }) }}
+        <button aria-pressed={auto} data-stage-auto title="The stage picks its layout by what is live: songs, PowerPoint, web slides, pictures, videos, websites, motion loops, Bible and text. Choose the layouts under Stage layout. Press a layout to hold it." onClick={() => { if (!auto) void saveSetting('stageAuto', { ...stageAutoFull(settings.stageAuto), on: true }) }}
           className={`flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-1 text-xs transition-colors ${auto ? 'border-preview bg-preview font-semibold text-onaccent' : 'border-line bg-raised text-ink hover:border-muted'}`}><WandSparkles size={12} aria-hidden /> Auto</button>
         {quick.map((l) => {
           const on = now === l.id
@@ -35,6 +36,7 @@ export function StageQuickSwitch() {
               className={`whitespace-nowrap rounded-md border px-2 py-1 text-xs transition-colors ${on ? (auto ? 'border-preview bg-preview/15 font-semibold text-ink' : 'border-preview bg-preview font-semibold text-onaccent') : 'border-line bg-raised text-ink hover:border-muted'}`}>{stageShortName(l)}</button>
           )
         })}
+        {auto && <span data-stage-sees className="w-full truncate text-[11px] text-muted" title="What Auto sees on screen, and the layout it uses for it">{sees} → {stageShortName(layout)}</span>}
       </div>
       <button aria-label="Choose the stage layout buttons" title="Choose which stage layouts appear here" className="shrink-0 rounded-md p-1 text-muted hover:bg-raised hover:text-ink"
         onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.right - 260, y: r.bottom + 4 }) }}><SlidersHorizontal size={14} aria-hidden /></button>

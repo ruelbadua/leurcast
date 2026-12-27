@@ -1,17 +1,18 @@
 import { sermonFeed, useSermon } from './sermonStore'
 import { buildStageFeed } from '@shared/stage'
 import type { Slide } from '@shared/types'
-import type { StageKindNow } from '@shared/stageAuto'
+import { stageKindOf, type StageFrom } from '@shared/stageAuto'
+import { useMedia } from './mediaStore'
 import { useStageNow } from './stageNow'
 import { usePresentations } from './presentationStore'
 import { computePlayable, useOperator } from './store'
 
 let lastList: Slide[] = []
 let lastSent = ''
-let lastKind: StageKindNow = 'other'
+let lastFrom: StageFrom = 'other'
 
-/** Round 190: what the live slide is, from the page or the service item it was sent from. */
-function kindOf(s: ReturnType<typeof useOperator.getState>, id: string): StageKindNow {
+/** Round 190: the page or the service item the live slide was sent from. What is on it counts too (shared/stageAuto stageKindOf). */
+function fromOf(s: ReturnType<typeof useOperator.getState>, id: string): StageFrom {
   if (s.mode === 'songs') return 'song'
   if (s.mode === 'presentations') return usePresentations.getState().pres?.category === 'powerpoint' ? 'powerpoint' : 'slides'
   if (s.mode !== 'playlists') return 'other'
@@ -28,9 +29,9 @@ export function startStageFeedSync(): () => void {
     if (s.live.rehearsal) return // the stage display stays as it was until rehearsal ends
     const list = computePlayable(s.mode, s.slides, s.song, s.playlist, s.extraSlides)
     const cur = s.live.current
-    if (cur && list.some((x) => x.id === cur.id)) { lastList = list; lastKind = kindOf(s, cur.id) }
+    if (cur && list.some((x) => x.id === cur.id)) { lastList = list; lastFrom = fromOf(s, cur.id) }
     // A slide from no list (a quick announcement, a slide sent from a phone) is neither a song nor a deck.
-    const kind = cur && lastList.some((x) => x.id === cur.id) ? lastKind : 'other'
+    const kind = stageKindOf(cur, cur && lastList.some((x) => x.id === cur.id) ? lastFrom : 'other', useMedia.getState().playback)
     if (useStageNow.getState().kind !== kind) useStageNow.setState({ kind })
     const feed = { ...buildStageFeed(s.live, lastList, kind), ...sermonFeed(useSermon.getState()) }
     const key = JSON.stringify(feed)
@@ -41,5 +42,7 @@ export function startStageFeedSync(): () => void {
   push(useOperator.getState())
   const a = useOperator.subscribe((s) => push(s))
   const b = useSermon.subscribe(() => push(useOperator.getState())) // turning a page updates the stage at once
-  return () => { a(); b() }
+  // A video starts, ends or is stopped (not each time its position is told).
+  const c = useMedia.subscribe((s, was) => { if (s.playback.status !== was.playback.status || s.playback.asset?.id !== was.playback.asset?.id) push(useOperator.getState()) })
+  return () => { a(); b(); c() }
 }

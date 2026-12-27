@@ -117,7 +117,8 @@ describe('round 40: pictures, videos and web pages on the stage display', () => 
     expect(stageVisual(frame({ text: 'Amazing grace' }), null)).toBe('text')
     expect(stageVisual(frame({ text: 'Amazing grace', media: { assetId: 3, kind: 'image', dim: 30, fit: 'cover' } }), null)).toBe('text') // lyrics over a picture
     expect(stageVisual(frame({ media: { assetId: 3, kind: 'image', dim: 0, fit: 'cover' } }), null)).toBe('slide')
-    expect(stageVisual(frame({ media: { assetId: 0, kind: 'motion', motion: 'aurora', dim: 0, fit: 'cover' } }), null)).toBe('text')
+    expect(stageVisual(frame({ media: { assetId: 0, kind: 'motion', motion: 'aurora', dim: 0, fit: 'cover' } }), null)).toBe('slide') // round 197: a still of the loop
+    expect(stageVisual(frame({ text: 'Amazing grace', media: { assetId: 0, kind: 'motion', motion: 'aurora', dim: 0, fit: 'cover' } }), null)).toBe('text')
     expect(stageVisual(frame({ elements: [elem({ kind: 'web', text: 'https://www.canva.com/design/x/view' })] }), null)).toBe('slide')
     expect(stageVisual(frame({ elements: [elem({ kind: 'image', assetId: 4 })] }), null)).toBe('slide')
     expect(stageVisual(frame({ text: 'x' }), playing)).toBe('video')

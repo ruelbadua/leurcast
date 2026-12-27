@@ -1728,13 +1728,14 @@ function drawMedia(p){
     if(!it.media)return;var m=it.media,id=it.id+'|'+msig(m),n=mnodes[id];keep[id]=1;
     if(!n){
       n=mk('div','position:absolute',mroot);
-      var hold=mk('div','position:absolute;overflow:hidden;display:grid;place-items:center;inset:'+(it.frame?'2% 3% 4% 3%':'0'),n),inner;
+      var hold=mk('div','position:absolute;overflow:hidden;display:grid;place-items:center;inset:0',n),inner;
       if(m.kind==='image'){inner=mk('img','width:100%;height:100%;object-fit:'+(m.fit||'contain'),hold);inner.src=mediaSrc(m.assetId);inner.alt=''}
       else if(m.kind==='video'){inner=mk('video','width:100%;height:100%;object-fit:contain;background:#000',hold);inner.muted=true;inner.playsInline=true;inner.setAttribute('playsinline','');inner.autoplay=true;inner.loop=!!m.loop;inner.src=mediaSrc(m.assetId)}
       else{webPic(n,hold,m)}
-      n._inner=inner;mnodes[id]=n;
+      n._inner=inner;n._hold=hold;mnodes[id]=n;
     }
     n.style.left=it.x+'%';n.style.top=it.y+'%';n.style.width=it.w+'%';n.style.height=it.h+'%';
+    n._hold.style.inset=it.frame?'2% 3% 4% 3%':'0'; // each time: the same picture may move into a framed layout
     if(m.kind==='video'){var v=n._inner;
       if(m.positionSec!==null&&isFinite(v.duration)&&Math.abs(v.currentTime-m.positionSec)>1.5)try{v.currentTime=m.positionSec+0.5}catch(e){}
       if(m.playing&&v.paused)v.play().catch(function(){});if(!m.playing&&!v.paused)v.pause();

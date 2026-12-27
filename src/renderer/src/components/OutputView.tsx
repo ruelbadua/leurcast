@@ -61,7 +61,7 @@ export function Stage({ w, h, children, className = '' }: { w: number; h: number
     return observeSize(el, apply)
   }, [w])
   return (
-    <div ref={ref} className={`relative w-full overflow-hidden bg-black ${className}`} style={{ aspectRatio: `${w} / ${h}`, contain: 'layout paint' }}>
+    <div ref={ref} dir="ltr" className={`relative w-full overflow-hidden bg-black ${className}`} style={{ aspectRatio: `${w} / ${h}`, contain: 'layout paint' }}>
       <div ref={inner} data-stage-canvas style={{ width: w, height: h, transform: 'scale(0.3)', transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }}>
         {children}
       </div>

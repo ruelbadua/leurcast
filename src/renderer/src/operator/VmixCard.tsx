@@ -146,7 +146,7 @@ export function VmixCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOn
                   const a = VMIX_ACTIONS.find((x) => x.id === id)!
                   const needs = a.needsInput && !st?.input
                   return (
-                    <button key={id} type="button" className={`${btn} ${lit(id) ? 'border-accent text-accent' : ''}`} aria-pressed={lit(id)} disabled={!connected || busy !== null || needs} title={needs ? 'Add LeurCast to vMix first' : a.hint} onClick={() => void run(id)} data-vmix-action={id}>
+                    <button key={id} type="button" className={`${btn} ${lit(id) ? 'border-preview text-preview' : ''}`} aria-pressed={lit(id)} disabled={!connected || busy !== null || needs} title={needs ? 'Add LeurCast to vMix first' : a.hint} onClick={() => void run(id)} data-vmix-action={id}>
                       {lit(id) ? <CircleDot size={13} aria-hidden /> : <Circle size={13} aria-hidden />} {a.label}
                     </button>
                   )

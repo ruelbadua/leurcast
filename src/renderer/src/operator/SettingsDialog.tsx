@@ -560,14 +560,14 @@ export function SettingsDialog() {
               </Card>
               <Card title="Placement">
                 <Row label="Corner"><select className={field} value={wm.corner} onChange={(e) => setWm({ corner: e.target.value as typeof wm.corner })}>{CORNERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
-                <Row label={`Size (${wm.sizePct}% of the screen width)`}><RangeInput min={3} max={40} step={1} value={wm.sizePct} onChange={(e) => setWm({ sizePct: Number(e.target.value) })} /></Row>
-                <Row label={`Opacity (${wm.opacity}%)`}><RangeInput min={10} max={100} step={5} value={wm.opacity} onChange={(e) => setWm({ opacity: Number(e.target.value) })} /></Row>
+                <Row label={`Size (${wm.sizePct}% of the screen width)`}><RangeInput aria-label="Logo size" min={3} max={40} step={1} value={wm.sizePct} onChange={(e) => setWm({ sizePct: Number(e.target.value) })} /></Row>
+                <Row label={`Opacity (${wm.opacity}%)`}><RangeInput aria-label="Logo opacity" min={10} max={100} step={5} value={wm.opacity} onChange={(e) => setWm({ opacity: Number(e.target.value) })} /></Row>
                 <Row label="Also show it on the stage display"><Toggle on={wm.showOnStage} label="Show on the stage display" onChange={(v) => setWm({ showOnStage: v })} /></Row>
               </Card>
             </Page>
           </div>)}
           {show('ccli') && <CcliPage title={t('settings.ccli')} />}
-          {show('midi') && <MidiPage title={t('settings.midi')} />}
+          {show('midi') && <div data-anchor="section-midi" className="scroll-mt-3 pb-6"><MidiPage title={t('settings.midi')} /></div>}
           {show('lighting') && <div data-anchor="section-lighting" className="scroll-mt-3 pb-6"><LightingPage title="Lighting (DMX)" /></div>}
           {show('performance') && <div data-anchor="section-performance" className="scroll-mt-3 pb-6"><PerformancePage /></div>}
           {show('screen') && <div data-anchor="section-screen" className="scroll-mt-3 pb-6"><ScreenLayoutPage /></div>}

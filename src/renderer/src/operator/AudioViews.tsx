@@ -45,7 +45,7 @@ export function Transport() {
         <button className={`${btn} ${audio.loop !== 'off' ? 'border-preview text-ink' : ''}`} onClick={() => void req({ type: 'setLoop', loop: (audio.loop === 'off' ? 'all' : audio.loop === 'all' ? 'one' : 'off') as LoopMode })}
           title="Repeat: off, all tracks, one track">{audio.loop === 'one' ? <Repeat1 size={14} /> : <Repeat size={14} />} Repeat {audio.loop === 'off' ? 'off' : audio.loop === 'all' ? 'all' : 'one'}</button>
         <span className="ml-auto flex items-center gap-2">
-          <button className="text-muted hover:text-ink" aria-label={audio.muted ? 'Unmute' : 'Mute'} onClick={() => void req({ type: 'mute', muted: !audio.muted })}>{audio.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
+          <button className="-m-1.5 rounded-md p-1.5 text-muted hover:bg-raised hover:text-ink" aria-label={audio.muted ? 'Unmute' : 'Mute'} onClick={() => void req({ type: 'mute', muted: !audio.muted })}>{audio.muted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
           <input type="range" aria-label="Volume" min={0} max={100} value={Math.round(audio.volume * 100)} onChange={(e) => void req({ type: 'volume', value: Number(e.target.value) / 100 })} className="w-28" />
         </span>
       </div>

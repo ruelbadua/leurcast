@@ -705,6 +705,16 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 199: text, lengths and buttons
+
+Every page, Settings page, menu and editor was opened with very long names (a 110-letter title, a 49-letter word without spaces) and checked for cut-off words, faint words, and controls that overlap, leave their card or leave the window: 1100x680 to 1440x900, 100 to 160% scale, dark and Daylight, eight languages; the phone remote (360 and 768 wide), the technician desk (360, 768, 1280) and the stage tablet.
+
+- **Readable words:** `accentInk` (the accent as words, at least 4.5:1 on cards and tints) is what `text-preview` uses; white words on red use `--c-live-fill`. Tags, Pro and Save badges, section badges and the phone's green and red buttons follow the same rule.
+- **Classes that did not do what they said:** `*-accent` did not exist (the picked OBS and vMix step was white on nothing), `text-base` is a colour here and not a size, and `bg-raised` won from `bg-preview` on the same button.
+- **`autoTitle.ts`:** one listener for the window gives cut-off names and icon-only buttons a tip.
+- **Right to left:** `rowOverflows` looked only at the right edge, so in Arabic no bar ever became compact and Black screen and Settings were outside the window. Menus and column edges use start/end; `Stage` (every slide preview) is left to right like the real screen.
+- **Small windows:** slide toolbar, song slide header, designer bottom bar, Settings rows, What's New, quick stage messages, desk header and stage timers wrap or shorten instead of running out.
+
 ## Round 198: live cameras on the technician desk; Framed with notes
 
 **Live cameras (`src/main/cameraWall.ts`, `src/shared/cameraWall.ts`, `src/renderer/src/cameraWall.ts`)**

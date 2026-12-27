@@ -52,7 +52,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div role="alert" className="grid h-full place-items-center bg-base p-6 text-ink" data-error-boundary>
         <div className="flex max-w-md flex-col gap-3 rounded-xl border border-line bg-panel p-5 shadow-pop">
-          <b className="text-base">Something went wrong on this screen</b>
+          <b className="text-[16px]">Something went wrong on this screen</b>
           <p className="text-sm text-muted">The audience screen and the stream are not affected. Try again, or reload this window; your songs and services are saved.</p>
           <code className="max-h-24 overflow-auto rounded-sm bg-base p-2 text-xs text-muted">{this.state.error.message}</code>
           <div className="flex gap-2">

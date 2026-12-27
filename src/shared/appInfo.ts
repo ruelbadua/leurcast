@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 199: easier to read, and nothing cut off',
+    items: [
+      'Point at a name that is cut off with “…” to see all of it. Buttons that are only an icon say what they do.',
+      'Blue words on cards and white words on red are clearer, also in the Daylight style, on the phone remote and on the technician desk.',
+      'Toolbars, lists and buttons stay inside their cards in a small window and at a large interface scale.',
+      'In Arabic the whole window fits again, menus open inside it, and slide previews look like the screen.'
+    ]
+  },
+  {
     title: 'Round 198: live cameras on the technician desk, and Framed with notes',
     items: [
       'Technician desk › Cameras shows the live picture of every camera. Tap a picture to put that camera on the stream; Full on stream gives it the whole picture. A red frame marks the cameras on the stream.',

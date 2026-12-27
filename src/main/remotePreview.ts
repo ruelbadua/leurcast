@@ -12,7 +12,8 @@ export function handleRemotePreview(d: { churchName: () => string; design: () =>
     const u = new URL(request.url)
     const nonce = randomBytes(16).toString('base64')
     const preview: RemotePreview = { state: d.state(), outline: d.outline(), screen: u.searchParams.get('screen') === 'login' ? 'login' : 'app' }
-    const html = remotePage(nonce, d.churchName(), d.design(), preview)
+    // The home-screen icon and manifest are the web server's; the preview has neither, and asking for them only filled the log with refusals.
+    const html = remotePage(nonce, d.churchName(), d.design(), preview).replace('<link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/app-icon.png">', '')
     return new Response(html, {
       headers: {
         'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',

@@ -187,12 +187,24 @@ export const iconModeOf = (look: Look): 'accent' | 'function' => (ACCENT_THEMES.
 /** The LeurCast logo's colours, as in its two horizontal logos: a blue mark with dark words on a light background, a white mark with light words on a dark one. */
 export const BRAND_WORD_COLORS = { light: { mark: '#1e88d9', leur: '#0f141c', cast: '#1e88d9' }, dark: { mark: '#ffffff', leur: '#ffffff', cast: '#a9bbd0' } } as const
 
+/**
+ * Round 199: the accent as words. `resolveAccent` makes it readable on the panels; words in the accent also stand on the lighter cards
+ * and on a soft tint of the accent itself (a picked tab), where several themes were too faint (3.7 to 4.0; 4.5 is the usual minimum).
+ */
+export function accentInk(look: Look): RGB {
+  const a = appearanceOf(look.appearance), acc = resolveAccent(look).color
+  return [a.raised, mix(a.panel, acc, 0.15), mix(a.raised, acc, 0.15)].reduce((c, s) => ensureContrast(c, s), acc)
+}
+/** Red behind white words (Go Live's End Live, Start streaming, Delete): the bright red of dark styles gave them only 3 to 1. */
+export const LIVE_FILL: RGB = [214, 44, 44]
+
 export function styleVars(look: Look): Record<string, string> {
   const a = appearanceOf(look.appearance)
   const acc = resolveAccent(look)
   return {
     '--c-base': triple(a.base), '--c-panel': triple(a.panel), '--c-raised': triple(a.raised), '--c-line': triple(a.line),
     '--c-ink': triple(a.ink), '--c-muted': triple(a.muted), '--c-live': triple(a.live), '--c-ok': triple(a.ok), '--c-warn': triple(a.warn),
+    '--accent-ink': triple(accentInk(look)), '--c-live-fill': triple(a.dark ? LIVE_FILL : a.live),
     '--accent-rgb': triple(acc.color), '--on-accent-rgb': triple(acc.onAccent),
     '--accent-fill': acc.stops ? `linear-gradient(135deg, ${acc.stops.map((s) => `rgb(${triple(s)})`).join(', ')})` : 'none',
     ...Object.fromEntries(Object.entries(iconPalette(look.appearance)).map(([h, c]) => [`--ic-${h}`, `rgb(${triple(c)})`])),

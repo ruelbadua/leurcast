@@ -266,7 +266,7 @@ export function SlideCollection(props: Props) {
             {/* The number top left, the section in its colour top right, and the colour along the bottom, as on the reference design. */}
             <span className="absolute left-1.5 top-1.5 grid h-6 min-w-6 place-items-center rounded-md bg-black/75 px-1.5 text-xs font-bold text-white">{i + 1}</span>
             {s.name && <span className="absolute right-1.5 top-1.5 max-w-[65%] truncate rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm"
-              style={{ background: color ? colorVar(color) : 'rgb(0 0 0 / .65)', textShadow: '0 1px 2px rgb(0 0 0 / .45)' }}>{s.name}</span>}
+              style={{ background: color ? `color-mix(in srgb, ${colorVar(color)} 62%, #0b1018)` : 'rgb(0 0 0 / .65)', textShadow: '0 1px 2px rgb(0 0 0 / .45)' }}>{s.name}</span>}
             <span className="absolute bottom-[5px] left-1.5 flex items-center gap-1">{badges}{s.hint && <span className="rounded-sm bg-black/60 px-1 text-white">{s.hint}</span>}</span>
             <span aria-hidden className="block h-[5px] w-full" style={{ background: color ? colorVar(color) : 'rgb(var(--c-line))' }} />
             {kind === 'tile' && s.text && <span className="line-clamp-2 border-t border-line px-2 py-1.5 text-xs text-muted">{s.text}</span>}

@@ -33,6 +33,8 @@ export function ResizeHandle({ side, cssVar, width, min, max, onDone, onReset, l
     // The variable is not inherited (index.css), so what keeps its own width inside the column is told directly.
     for (const el of document.querySelectorAll<HTMLElement>(`[data-follow-width="${cssVar}"]`)) el.style.minWidth = `${live.current}px`
   }
+  // In Arabic the columns change sides, so the edge grows the other way (round 199).
+  const toRight = (): boolean => (side === 'right') !== (document.documentElement.dir === 'rtl')
   const down = (e: PointerEvent<HTMLDivElement>) => {
     e.preventDefault()
     const el = e.currentTarget
@@ -40,7 +42,7 @@ export function ResizeHandle({ side, cssVar, width, min, max, onDone, onReset, l
     const startX = e.clientX, start = width
     const r = root(); r?.setAttribute('data-resizing', '')
     document.body.style.cursor = 'col-resize'
-    const move = (m: globalThis.PointerEvent) => set(start + (side === 'right' ? m.clientX - startX : startX - m.clientX))
+    const move = (m: globalThis.PointerEvent) => set(start + (toRight() ? m.clientX - startX : startX - m.clientX))
     const up = () => {
       window.removeEventListener('pointermove', move, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true)
       document.body.style.cursor = ''
@@ -54,12 +56,12 @@ export function ResizeHandle({ side, cssVar, width, min, max, onDone, onReset, l
     const d = e.key === 'ArrowRight' ? 16 : e.key === 'ArrowLeft' ? -16 : 0
     if (!d) return
     e.preventDefault()
-    set(width + (side === 'right' ? d : -d) * (e.shiftKey ? 3 : 1)); onDone(live.current)
+    set(width + (toRight() ? d : -d) * (e.shiftKey ? 3 : 1)); onDone(live.current)
   }
   return (
     <div role="separator" aria-orientation="vertical" aria-label={label} aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} tabIndex={0}
       title={`${label}: drag to resize, double-click for the usual width`} onPointerDown={down} onDoubleClick={onReset} onKeyDown={key}
-      className={`group absolute top-0 z-40 h-full w-3 cursor-col-resize touch-none outline-hidden ${side === 'right' ? '-right-1.5' : '-left-1.5'}`}>
+      className={`group absolute top-0 z-40 h-full w-3 cursor-col-resize touch-none outline-hidden ${side === 'right' ? '-end-1.5' : '-start-1.5'}`}>
       <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-preview opacity-0 transition-opacity group-hover:opacity-70 group-focus-visible:opacity-100 group-active:opacity-100" />
       {/* Three dots in the middle of the edge, always visible, so it is clear the column can be dragged wider or narrower. */}
       <span aria-hidden data-resize-grip className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col gap-[3px] rounded-full border border-line bg-panel px-[3px] py-1.5 shadow-xs transition-colors group-hover:border-preview group-focus-visible:border-preview">

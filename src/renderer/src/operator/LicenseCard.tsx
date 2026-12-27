@@ -15,7 +15,7 @@ const primaryBtn = 'flex items-center gap-1.5 rounded-lg bg-preview px-3.5 py-2 
 
 /** A small "Pro" or "Studio" mark beside things a plan unlocks. */
 export function ProMark({ tier = 'pro' }: { tier?: PaidPlan }) {
-  return <span className="ml-1 inline-flex shrink-0 items-center rounded-full px-1.5 text-[10px] font-semibold leading-4" style={{ background: 'color-mix(in srgb, var(--ic-yellow) 22%, transparent)', color: 'var(--ic-yellow)' }}>{tier === 'studio' ? 'Studio' : 'Pro'}</span>
+  return <span className="ml-1 inline-flex shrink-0 items-center rounded-full px-1.5 text-[10px] font-semibold leading-4" style={{ background: 'color-mix(in srgb, var(--ic-yellow) 22%, transparent)', color: 'color-mix(in srgb, var(--ic-yellow) 45%, rgb(var(--c-ink)))' }}>{tier === 'studio' ? 'Studio' : 'Pro'}</span>
 }
 
 /** What each plan adds, for the comparison under the Licence card. */
@@ -128,7 +128,7 @@ export function LicenseCard() {
                 <button key={p} role="radio" aria-checked={plan === p} onClick={() => setPlan(p)} data-license-plan-pick={p}
                   className={`flex flex-col items-start gap-0.5 rounded-lg border p-3 text-left transition-colors ${plan === p ? 'border-preview bg-preview/10' : 'border-line bg-raised/40 hover:border-muted'}`}>
                   <span className="flex w-full items-center justify-between gap-2"><b className="text-sm text-ink">{PLAN_NAMES[p]}</b>
-                    <span className="rounded-full px-1.5 text-[10px] font-semibold leading-4" style={{ background: 'color-mix(in srgb, var(--ic-green) 20%, transparent)', color: 'var(--ic-green)' }}>Save {usd(PRICES[p].regular - PRICES[p].sale)}</span></span>
+                    <span className="rounded-full px-1.5 text-[10px] font-semibold leading-4" style={{ background: 'color-mix(in srgb, var(--ic-green) 20%, transparent)', color: 'color-mix(in srgb, var(--ic-green) 45%, rgb(var(--c-ink)))' }}>Save {usd(PRICES[p].regular - PRICES[p].sale)}</span></span>
                   <span className="flex items-baseline gap-1.5"><span className="text-xl font-semibold text-ink" data-price={p}>{usd(PRICES[p].sale)}</span><s className="text-xs">{usd(PRICES[p].regular)}</s><span className="text-xs">one-time</span></span>
                   <span className="text-xs">{p === 'pro' ? 'Second screen, LED side walls and extra outputs, websites and YouTube, stock media, built-in motion loops, background music, more countdowns and Bibles, Planning Center' : 'Everything in Pro, plus automation, premium designs, built-in streaming, PTZ cameras and Stream Deck'}</span>
                 </button>

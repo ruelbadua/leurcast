@@ -4,7 +4,7 @@ import { allTags, SUGGESTED_TAGS, tagList, tagText } from '@shared/songTags'
 import { useOperator } from './store'
 
 /** Tag colours, by name, so the same tag always looks the same in the editor and the song list. */
-export const TAG_HUES = ['bg-ok/20 text-ok', 'bg-preview/20 text-preview', 'bg-warn/20 text-warn', 'bg-live/15 text-live', 'bg-raised text-ink']
+export const TAG_HUES = ['bg-ok/20 text-[color-mix(in_srgb,rgb(var(--c-ok))_60%,rgb(var(--c-ink)))]', 'bg-preview/20 text-[color-mix(in_srgb,rgb(var(--accent-rgb))_60%,rgb(var(--c-ink)))]', 'bg-warn/20 text-[color-mix(in_srgb,rgb(var(--c-warn))_60%,rgb(var(--c-ink)))]', 'bg-live/15 text-[color-mix(in_srgb,rgb(var(--c-live))_60%,rgb(var(--c-ink)))]', 'bg-raised text-ink']
 export const tagHue = (t: string): string => { let h = 0; for (const c of t.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TAG_HUES[h % TAG_HUES.length] }
 
 /**
@@ -34,7 +34,7 @@ export function SongTags({ value, onChange }: { value: string; onChange: (tags: 
             onBlur={() => setTimeout(() => setAdding(false), 150)}
             className="w-36 rounded-full border border-preview bg-base px-3 py-0.5 text-xs text-ink" />
           {offer.length > 0 && (
-            <span role="listbox" className="pop-in absolute left-0 top-full z-20 mt-1 flex w-52 flex-col rounded-xl border border-line bg-panel p-1 shadow-pop">
+            <span role="listbox" className="pop-in absolute start-0 top-full z-20 mt-1 flex w-52 flex-col rounded-xl border border-line bg-panel p-1 shadow-pop">
               {offer.map((t) => <button key={t} role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); add(t) }} className="rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-raised">{t}</button>)}
             </span>
           )}

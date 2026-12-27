@@ -58,7 +58,7 @@ export function WorkHeader({ title, onTitle, readOnly, placeholder, badge, detai
       <div className="flex min-w-0 items-center gap-2">
         <input value={draft ?? title} readOnly={readOnly} maxLength={120} aria-label={placeholder} placeholder={placeholder} spellCheck={false}
           onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(null); (e.target as HTMLInputElement).blur() } }}
-          className={`min-w-[140px] flex-1 truncate rounded-lg border border-transparent bg-transparent px-1.5 font-semibold tracking-tight text-ink outline-hidden transition-colors hover:border-line focus:border-preview focus:bg-base ${compact ? 'py-0.5 text-base' : 'py-1 text-xl'}`} />
+          className={`min-w-[140px] flex-1 truncate rounded-lg border border-transparent bg-transparent px-1.5 font-semibold tracking-tight text-ink outline-hidden transition-colors hover:border-line focus:border-preview focus:bg-base ${compact ? 'py-0.5 text-[16px]' : 'py-1 text-xl'}`} />
         {badge}
         <div className="flex shrink-0 items-center gap-1.5">
           {actions}

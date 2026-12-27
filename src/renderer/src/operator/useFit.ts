@@ -2,18 +2,21 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { flushSync } from 'react-dom'
 
 /**
- * Whether any child laid out in the row runs past the element's right edge. Pop-ups (absolutely positioned) are ignored, so an
+ * Whether any child laid out in the row runs past the element's edges (the left one too: Arabic runs that way, round 199). Pop-ups (absolutely positioned) are ignored, so an
  * open menu or search result list never counts as the bar not fitting.
  */
 export function rowOverflows(el: HTMLElement): boolean {
   const box = el.getBoundingClientRect()
   // Padding is read in the same units as the box (CSS zoom scales the box but not getComputedStyle).
   const scale = el.offsetWidth > 0 ? box.width / el.offsetWidth : 1
-  const right = box.right - parseFloat(getComputedStyle(el).paddingRight || '0') * scale + 1
+  const st = getComputedStyle(el)
+  const right = box.right - parseFloat(st.paddingRight || '0') * scale + 1
+  const left = st.direction === 'rtl' ? box.left + parseFloat(st.paddingLeft || '0') * scale - 1 : -Infinity
   for (const c of Array.from(el.children) as HTMLElement[]) {
     const pos = getComputedStyle(c).position
     if (pos === 'absolute' || pos === 'fixed') continue
-    if (c.getBoundingClientRect().right > right) return true
+    const r = c.getBoundingClientRect()
+    if (r.right > right || r.left < left) return true
   }
   return false
 }

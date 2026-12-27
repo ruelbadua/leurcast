@@ -9,6 +9,8 @@
   --color-muted: rgb(var(--c-muted));
   --color-preview: rgb(var(--accent-rgb));
   --color-onaccent: rgb(var(--on-accent-rgb));
+  /* Round 199: words in the accent colour (text-preview) are a little stronger than its fills and lines, see accentInk. */
+  --text-color-preview: rgb(var(--accent-ink));
   --color-live: rgb(var(--c-live));
   --color-ok: rgb(var(--c-ok));
   --color-warn: rgb(var(--c-warn));
@@ -50,7 +52,7 @@
   --c-base: 14 17 23; --c-panel: 21 25 34; --c-raised: 30 35 49; --c-line: 44 51 69;
   --c-ink: 232 235 244; --c-muted: 139 148 169;
   --c-live: 255 85 85; --c-ok: 62 207 142; --c-warn: 245 165 36;
-  --accent-rgb: 25 201 138; --on-accent-rgb: 15 18 28; --accent-fill: none;
+  --accent-ink: 25 201 138; --c-live-fill: 214 44 44; --accent-rgb: 25 201 138; --on-accent-rgb: 15 18 28; --accent-fill: none;
   color-scheme: dark;
 }
 html, body, #root { height: 100%; margin: 0; }
@@ -71,6 +73,16 @@ select { color-scheme: inherit; }
 button, [role='tab'] { border-radius: 8px; }
 /* The prism accent themes paint their solid accent surfaces as a gradient; every other theme leaves this off. */
 .bg-preview { background-image: var(--accent-fill, none); }
+
+/*
+  Round 199: a button's usual look (bg-raised) comes later in the stylesheet than its lit look (bg-preview), so a class list holding both
+  drew the lit button as an unlit one: "Add the King James Version" was white on nearly white in Daylight. The lit look wins.
+*/
+.bg-preview.text-onaccent { background-color: rgb(var(--accent-rgb)); }
+.bg-raised[class*=' bg-preview/1'] { background-color: rgb(var(--accent-rgb) / .15); }
+
+/* White words on red get a deeper red than red words and dots do. */
+.bg-live.text-white { background-color: rgb(var(--c-live-fill)); }
 
 /* Navigation: the selected tab's underline slides in; buttons give a small press; everything calms down with reduced motion. */
 @keyframes nav-underline { from { transform: scaleX(0); opacity: .4; } to { transform: scaleX(1); opacity: 1; } }

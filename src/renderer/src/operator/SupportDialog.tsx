@@ -38,7 +38,7 @@ export function SupportDialog({ onClose }: { onClose?: () => void } = {}) {
             <span className="grid h-44 w-44 shrink-0 place-items-center rounded-lg border border-dashed border-line text-center text-xs"><span><QrCode size={36} aria-hidden className="mx-auto mb-1.5" />GCash QR code<br />by e-mail</span></span>
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <b className="text-base text-ink">Send a gift with GCash</b>
+            <b className="text-[16px] text-ink">Send a gift with GCash</b>
             {GCASH_QR ? (<>
               <ol className="flex list-decimal flex-col gap-1 pl-4">
                 <li>Open GCash on your phone and tap <b className="text-ink">QR</b>.</li>

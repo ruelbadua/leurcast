@@ -87,7 +87,7 @@ export function Output2Editor() {
             return (
               <button key={l.id} role="radio" aria-checked={on} onClick={() => setLook(l.id)} data-output2-look={l.id}
                 className={`flex items-start gap-3 rounded-xl border p-2.5 text-left transition-colors ${on ? 'border-preview bg-preview/10' : 'border-line bg-raised hover:border-muted'}`}>
-                <span className="relative block w-20 shrink-0 overflow-hidden rounded-md border border-line" style={{ aspectRatio: `${W} / ${H}` }}>
+                <span className="relative block w-20 shrink-0 lg:w-14 2xl:w-20 overflow-hidden rounded-md border border-line" style={{ aspectRatio: `${W} / ${H}` }}>
                   <Stage w={W} h={H}><Output2Sample look={l.id} w={W} h={H} wordsScale={o2.wordsScale} ks={ks} /></Stage>
                 </span>
                 <span className="min-w-0">

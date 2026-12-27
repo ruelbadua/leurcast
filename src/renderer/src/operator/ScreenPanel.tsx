@@ -24,11 +24,11 @@ export function ScreenNameField({ role, className = '' }: { role: ScreenRole; cl
   }
   const shown = screenName(names, role)
   return editing ? (
-    <input autoFocus className={`${field} w-56 text-base font-semibold ${className}`} value={draft} maxLength={MAX_SCREEN_NAME} placeholder={SCREEN_ROLES[role].role}
+    <input autoFocus className={`${field} w-56 text-[16px] font-semibold ${className}`} value={draft} maxLength={MAX_SCREEN_NAME} placeholder={SCREEN_ROLES[role].role}
       aria-label={`Name of the ${SCREEN_ROLES[role].role}`} onChange={(e) => setDraft(cleanScreenName(e.target.value))} onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(names[role]); setEditing(false) } }} data-screen-name-input={role} />
   ) : (
-    <button type="button" className={`group inline-flex min-w-0 items-center gap-1.5 rounded-md text-left text-base font-semibold text-ink hover:text-accent ${className}`} onClick={() => setEditing(true)}
+    <button type="button" className={`group inline-flex min-w-0 items-center gap-1.5 rounded-md text-left text-[16px] font-semibold text-ink hover:text-preview ${className}`} onClick={() => setEditing(true)}
       title="Rename this screen (for example “Main projector” or “Lobby TV”)" data-screen-name={role}>
       <span className="truncate">{shown}</span><Pencil size={13} className="shrink-0 text-muted opacity-60 group-hover:opacity-100" aria-hidden />
     </button>
@@ -134,7 +134,7 @@ export function ScreenEditorSubtitle({ kind }: { kind: ScreenRole }) {
       <ScreenNameField role={kind} className="!text-sm" />
       <span className="rounded-full border border-line px-2 py-px text-[10px] font-medium uppercase tracking-wide">{SCREEN_ROLES[kind].role}</span>
       <span className="inline-flex items-center gap-1"><span className={`h-1.5 w-1.5 rounded-full ${st.open ? (st.warning ? 'bg-warn' : 'bg-ok') : 'bg-muted/50'}`} />{st.open ? (st.mode === 'fullscreen' ? `On ${st.displayLabel ?? 'a display'}` : 'In a window') : 'Closed'}</span>
-      <span className="hidden text-muted/80 md:inline">· Changes are saved as you make them</span>
+      <span className="hidden text-muted/80 md:inline">Changes are saved as you make them</span>
     </span>
   )
 }

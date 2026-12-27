@@ -192,7 +192,7 @@ function StreamStatusCard({ st }: { st: StreamSettings }) {
           <Radio size={20} className={stream.state === 'live' ? 'animate-pulse' : ''} aria-hidden />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <b className="text-base text-ink" data-stream-state={stream.state}>{title}</b>
+          <b className="text-[16px] text-ink" data-stream-state={stream.state}>{title}</b>
           {stream.state === 'live' && stream.startedAt && (
             <span className="text-xs text-muted">{clock(now - stream.startedAt)} · {Math.round(stream.fps)} fps · {Math.round(stream.bitrateKbps)} kbps{stream.dropped > 0 ? ` · ${stream.dropped} frames dropped` : ''} · {places > 1 ? `${places} places` : STREAM_PRESETS.find((p) => p.id === st.preset)?.label}</span>
           )}
@@ -741,7 +741,7 @@ function ProgramFeedCard({ info, net, set }: { info: NetworkInfo; net: NetworkSe
         <h3 className="text-xs font-semibold text-ink">Program feed for OBS and vMix (recommended)</h3>
         <div className="ml-auto inline-flex rounded-sm border border-line p-0.5" role="tablist" aria-label="Steps for">
           {(['obs', 'vmix'] as const).map((a) => (
-            <button key={a} type="button" role="tab" aria-selected={app === a} className={`rounded-sm px-2 py-0.5 text-xs ${app === a ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`} onClick={() => setApp(a)} data-feed-app={a}>{a === 'obs' ? 'OBS' : 'vMix'}</button>
+            <button key={a} type="button" role="tab" aria-selected={app === a} className={`rounded-sm px-2 py-0.5 text-xs ${app === a ? 'bg-preview font-semibold text-onaccent' : 'text-muted hover:text-ink'}`} onClick={() => setApp(a)} data-feed-app={a}>{a === 'obs' ? 'OBS' : 'vMix'}</button>
           ))}
         </div>
       </div>
@@ -829,7 +829,7 @@ function BrowserSourceCard({ info, size, regenerateKey }: { info: NetworkInfo; s
         <h3 className="text-xs font-semibold text-ink">Browser sources for OBS and vMix</h3>
         <div className="ml-auto inline-flex rounded-sm border border-line p-0.5" role="tablist" aria-label="Steps for">
           {(['obs', 'vmix'] as const).map((a) => (
-            <button key={a} type="button" role="tab" aria-selected={app === a} className={`rounded-sm px-2 py-0.5 text-xs ${app === a ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`} onClick={() => setApp(a)} data-source-app={a}>{a === 'obs' ? 'OBS' : 'vMix'}</button>
+            <button key={a} type="button" role="tab" aria-selected={app === a} className={`rounded-sm px-2 py-0.5 text-xs ${app === a ? 'bg-preview font-semibold text-onaccent' : 'text-muted hover:text-ink'}`} onClick={() => setApp(a)} data-source-app={a}>{a === 'obs' ? 'OBS' : 'vMix'}</button>
           ))}
         </div>
       </div>

@@ -49,7 +49,7 @@ export function ShortcutsDialog() {
                 {bindings[a.id].map((k) => (
                   <span key={k} className="flex items-center gap-1 rounded-sm border border-line bg-base px-1.5 py-0.5 text-ink">
                     <kbd>{k}</kbd>
-                    <button aria-label={`Remove ${k} from ${a.label}`} className="text-muted hover:text-live" onClick={() => apply(a.id, bindings[a.id].filter((x) => x !== k))}><X size={12} /></button>
+                    <button aria-label={`Remove ${k} from ${a.label}`} className="-my-0.5 -mr-1 grid h-5 w-5 place-items-center rounded-sm text-muted hover:bg-raised hover:text-live" onClick={() => apply(a.id, bindings[a.id].filter((x) => x !== k))}><X size={12} /></button>
                   </span>
                 ))}
                 {bindings[a.id].length === 0 && <span>Not assigned</span>}

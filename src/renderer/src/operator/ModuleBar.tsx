@@ -34,7 +34,7 @@ function DropMenu({ label, icon, on, align = 'left', iconOnly = false, tight = f
         {icon}{!iconOnly && <span>{label}</span>}<ChevronDown size={13} aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`} />
         {on && underline}
       </button>
-      {open && <div role="menu" className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full z-30 mt-0.5 min-w-[220px] max-w-[calc(100vw-16px)] whitespace-nowrap rounded-xl border border-line bg-panel p-1 shadow-pop`}>{children(() => setOpen(false))}</div>}
+      {open && <div role="menu" className={`absolute ${align === 'right' ? 'end-0' : 'start-0'} top-full z-30 mt-0.5 min-w-[220px] max-w-[calc(100vw-16px)] whitespace-nowrap rounded-xl border border-line bg-panel p-1 shadow-pop`}>{children(() => setOpen(false))}</div>}
     </div>
   )
 }

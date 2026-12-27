@@ -137,7 +137,7 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
         </FloatingMenu>
       )}
     </div>
-    {trailing && <div className="ml-auto flex shrink-0 items-center justify-end gap-2" data-view-tools>{trailing}</div>}
+    {trailing && <div className={`flex items-center gap-2 ${fit >= 5 ? 'min-w-0 flex-wrap' : 'ml-auto shrink-0 justify-end'}`} data-view-tools>{trailing}</div>}
     </div>
     </AddRowFit.Provider>
   )

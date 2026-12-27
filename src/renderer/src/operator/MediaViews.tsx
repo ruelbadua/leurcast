@@ -310,7 +310,7 @@ function MoreTools() {
     <div className="relative">
       <button className={btn} aria-expanded={open} onClick={() => setOpen(!open)}><Wrench size={14} aria-hidden /> Tools</button>
       {open && (
-        <div role="menu" className="pop-in absolute left-0 top-full z-30 mt-1 flex w-60 flex-col rounded-lg border border-line bg-panel p-1 shadow-pop" onMouseLeave={() => setOpen(false)}>
+        <div role="menu" className="pop-in absolute start-0 top-full z-30 mt-1 flex w-60 flex-col rounded-lg border border-line bg-panel p-1 shadow-pop" onMouseLeave={() => setOpen(false)}>
           {[['Check for missing files', () => void m.checkMissing()], ['Find missing files…', () => setFinding(true)], ['Remove unused files…', () => void m.removeUnused()], ['Open the media folder', () => void window.api.media.openFolder()]].map(([label, run]) => (
             <button key={label as string} role="menuitem" onClick={() => { setOpen(false); (run as () => void)() }} className="rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-raised">{label as string}</button>
           ))}

@@ -195,7 +195,7 @@ function GlobalSearch({ compact = false }: { compact?: boolean }) {
         }}
         className="w-full rounded-lg border border-line bg-base py-1.5 pl-8 pr-2 text-xs text-ink placeholder:text-muted" />
       {open && query && (
-        <ul id="global-search-results" role="listbox" className="absolute left-0 top-full z-30 mt-1 max-h-80 w-[360px] overflow-auto rounded-xl border border-line bg-panel p-1 shadow-pop">
+        <ul id="global-search-results" role="listbox" className="absolute start-0 top-full z-30 mt-1 max-h-80 w-[360px] overflow-auto rounded-xl border border-line bg-panel p-1 shadow-pop">
           {hits.length === 0 && <li className="px-3 py-2 text-xs text-muted">Nothing matches “{query}”.</li>}
           {hits.map((h, i) => {
             const Icon = icon[h.kind]

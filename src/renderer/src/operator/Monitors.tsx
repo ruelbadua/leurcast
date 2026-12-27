@@ -297,10 +297,10 @@ export function SlidePager({ area, place }: { area: RefObject<HTMLDivElement | n
   return (
     <div className={`pointer-events-none absolute z-10 flex items-center gap-6 ${drag ? '' : 'transition-[left,top] duration-200'}`} style={style} role="group" aria-label="Move through the slides">
       <button aria-label="Previous slide" title={onAir ? 'Previous slide (also on the audience screen)' : 'Previous slide'} disabled={at <= 0} onClick={() => step(-1)} className={big}><ChevronLeft size={26} strokeWidth={2.5} /></button>
-      <div className="pointer-events-auto flex min-w-[88px] flex-col items-center rounded-xl bg-black/35 px-2 py-0.5 leading-tight text-white backdrop-blur-xs">
+      <div className="pointer-events-auto flex min-w-[88px] flex-col items-center rounded-xl bg-black/55 px-2 py-0.5 leading-tight text-white backdrop-blur-xs">
         <span onPointerDown={startDrag} onDoubleClick={reset} onKeyDown={nudge} tabIndex={0} role="button" aria-label="Move the pager (drag, or arrow keys; double-click to put it back)"
           title="Drag to move the pager anywhere over the slides. Double-click to put it back at the bottom." className="-mb-0.5 cursor-grab touch-none rounded-sm px-2 text-white/60 hover:text-white active:cursor-grabbing"><GripHorizontal size={16} aria-hidden /></span>
-        <span aria-live="polite" className="text-lg font-bold tabular-nums text-white" style={{ textShadow: '0 1px 3px rgb(0 0 0 / .7)' }}>{at < 0 ? '–' : at + 1} / {list.length}</span>
+        <span dir="ltr" aria-live="polite" className="text-lg font-bold tabular-nums text-white" style={{ textShadow: '0 1px 3px rgb(0 0 0 / .7)' }}>{at < 0 ? '–' : at + 1} / {list.length}</span>
       </div>
       <button aria-label="Next slide" title={onAir ? 'Next slide (also on the audience screen)' : 'Next slide'} disabled={at >= list.length - 1} onClick={() => step(1)} className={big}><ChevronRight size={26} strokeWidth={2.5} /></button>
     </div>

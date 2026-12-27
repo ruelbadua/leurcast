@@ -178,7 +178,7 @@ export function ElementsPanel() {
       })}
       {show('frames') && frames.length > 0 && <>
         <Head>Picture frames</Head>
-        <div className="grid grid-cols-5 gap-1.5">{frames.map((s) => <button key={s} type="button" aria-label={`Picture frame: ${SHAPES.find((x) => x.id === s)?.label}`} title="Picture frame: drop a picture into it" draggable onDragStart={(e) => C.carry(e, (at) => C.addFrame(s, at))} onClick={() => C.addFrame(s)} className={`${tile} relative`}><ShapeIcon shape={s} size={34} className="opacity-60" /><ImageIcon size={12} aria-hidden className="absolute text-base" /></button>)}</div>
+        <div className="grid grid-cols-5 gap-1.5">{frames.map((s) => <button key={s} type="button" aria-label={`Picture frame: ${SHAPES.find((x) => x.id === s)?.label}`} title="Picture frame: drop a picture into it" draggable onDragStart={(e) => C.carry(e, (at) => C.addFrame(s, at))} onClick={() => C.addFrame(s)} className={`${tile} relative`}><ShapeIcon shape={s} size={34} className="opacity-60" /><ImageIcon size={12} aria-hidden className="absolute text-[16px]" /></button>)}</div>
         <button type="button" className={`${ed.btn} py-2`} onClick={() => C.addCamera()}><Camera size={15} aria-hidden /> Live camera in a frame</button>
       </>}
       {show('groups') && (['Content blocks', 'Photo layouts', 'Decorations', 'Labels', ...(t ? ['Headings' as const] : [])] as const).map((g) => groups.some((c) => c.group === g) && <div key={g} className="flex flex-col gap-2"><Head>{g}</Head>
@@ -324,7 +324,7 @@ export function StylesPanel() {
       <Head>Fonts</Head>
       <div className="grid grid-cols-2 gap-2">{FONT_PAIRS.map((f) => (
         <button key={f.id} type="button" title={`${f.head} and ${f.body}`} className={`${card} px-2.5 py-2`} onClick={() => apply((s, pr) => ({ ...s, elements: applyFonts(s.elements, f, pr.format) }))}>
-          <span className="block truncate text-base leading-tight text-ink" style={{ fontFamily: f.head, fontWeight: f.weight }}>{f.name}</span><span className="block truncate text-[11px] text-muted" style={{ fontFamily: f.body }}>{f.body}</span>
+          <span className="block truncate text-[16px] leading-tight text-ink" style={{ fontFamily: f.head, fontWeight: f.weight }}>{f.name}</span><span className="block truncate text-[11px] text-muted" style={{ fontFamily: f.body }}>{f.body}</span>
         </button>
       ))}</div>
       <Head>Themes</Head>

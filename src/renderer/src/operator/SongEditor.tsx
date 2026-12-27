@@ -71,9 +71,9 @@ export function SongBody() {
         )}
       </div>
       {!trash && <ArrangementBar song={song} />}
-      <div className="flex items-center gap-3 border-b border-line pb-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line pb-2">
         <h3 className="text-sm font-semibold text-ink">Slides</h3>
-        <span className="text-xs text-muted">Double-click to go live · the pencil opens the slide in the song editor · drag to reorder</span>
+        <span className="min-w-[200px] flex-1 text-xs text-muted">Double-click to go live · the pencil opens the slide in the song editor · drag to reorder</span>
         {!trash && !service && <LinesPerSlide />}
       </div>
       <SlideSections />

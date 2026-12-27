@@ -49,7 +49,7 @@ export function AudioWidget({ compact = false }: { compact?: boolean }) {
           className="ml-1 grid h-8 w-8 place-items-center rounded-full border border-line text-ink hover:border-muted">{playing ? <Pause size={13} /> : <Play size={13} />}</button>
       )}
       {open && (
-        <div role="dialog" aria-label="Background music" className="pop-in absolute right-0 top-full z-50 mt-2 flex max-h-[calc(100vh-80px)] w-[480px] max-w-[calc(100vw-24px)] flex-col gap-3 rounded-xl border border-line bg-panel p-3 shadow-pop">
+        <div role="dialog" aria-label="Background music" className="pop-in absolute end-0 top-full z-50 mt-2 flex max-h-[calc(100vh-80px)] w-[480px] max-w-[calc(100vw-24px)] flex-col gap-3 rounded-xl border border-line bg-panel p-3 shadow-pop">
           <div className="-mb-1 flex items-center justify-between text-xs text-muted">
             <span className="font-semibold uppercase tracking-wider">Background music</span>
             <button className="flex items-center gap-1 rounded-md border border-line px-2 py-1 text-ink hover:border-muted" aria-pressed={mini}

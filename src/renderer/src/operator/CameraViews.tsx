@@ -36,7 +36,7 @@ export function LayoutPreview({ scene, size = 'normal' }: { scene: CameraScene; 
     <div className={`relative shrink-0 overflow-hidden rounded-sm border border-line bg-base ${size === 'big' ? 'h-[180px] w-[320px]' : size === 'small' ? 'h-[45px] w-[80px]' : 'h-[90px] w-[160px]'}`} role="img" aria-label={`Preview of the layout: ${scene.layout}`}
       style={r.backdrop ? (() => { const b = equalBg(scene); return { background: b.kind === 'gradient' ? `linear-gradient(${b.angle}deg, ${b.color}, ${b.color2})` : b.kind === 'color' ? b.color : '#1e293b' } })() : undefined}>
       {r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={box(r.camera)}><Camera size={12} /></div>}
-      <div className={`absolute flex items-center justify-center text-[10px] text-ink ${r.slidesVisible ? 'bg-[#12304a]' : 'border border-dashed border-muted'} ${r.slidesOnTop || r.backdrop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={{ ...box(r.slides), ...(r.secondCamera ? { background: '#0a7a2a' } : {}) }}>{r.secondCamera ? <Camera size={12} /> : r.slidesVisible ? 'Slides' : ''}</div>
+      <div className={`absolute flex items-center justify-center text-[10px] ${r.slidesVisible ? 'bg-[#12304a] text-white' : 'text-ink border border-dashed border-muted'} ${r.slidesOnTop || r.backdrop ? 'rounded-sm shadow-md ring-1 ring-white/30' : ''}`} style={{ ...box(r.slides), ...(r.secondCamera ? { background: '#0a7a2a' } : {}) }}>{r.secondCamera ? <Camera size={12} /> : r.slidesVisible ? 'Slides' : ''}</div>
       {!r.slidesOnTop && r.camera && <div className="absolute flex items-center justify-center bg-[#0a7a2a] text-[10px] text-white" style={{ ...box(r.camera), borderRadius: r.rounded ? 4 : 0 }}><Camera size={12} /></div>}
       {r.lowerThird && <div className="absolute bottom-[6%] left-[15%] right-[15%] rounded-sm bg-black/60 text-center text-[9px] text-white">Words</div>}
     </div>
@@ -154,7 +154,7 @@ export function CameraTab() {
     <div className="flex flex-col gap-4 text-sm">
       <div className="flex gap-4">
         <div className="relative aspect-video w-[320px] shrink-0 overflow-hidden rounded-sm border border-line bg-black" aria-label="Camera preview">
-          {stream ? <CameraVideo stream={stream} mirror={cam.mirror} /> : <div className="flex h-full items-center justify-center p-3 text-center text-xs text-muted">{held ? 'The stream is using the camera now, so its picture is not opened a second time here. The Live monitor of the stream shows it.' : error ?? 'Opening the camera…'}</div>}
+          {stream ? <CameraVideo stream={stream} mirror={cam.mirror} /> : <div className="flex h-full items-center justify-center p-3 text-center text-xs text-white/80">{held ? 'The stream is using the camera now, so its picture is not opened a second time here. The Live monitor of the stream shows it.' : error ?? 'Opening the camera…'}</div>}
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label className="flex flex-col gap-1 text-xs text-muted">Camera or capture card
@@ -174,7 +174,7 @@ export function CameraTab() {
               {askError && <p role="alert" className="text-xs text-warn">{askError}</p>}
             </div>
           )}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 items-end gap-2">
             <label className="flex flex-col gap-1 text-xs text-muted">Size
               <select className={field} value={`${cam.width}x${cam.height}`} onChange={(e) => { const [w, h] = e.target.value.split('x').map(Number); update({ width: w, height: h }) }}>
                 {CAMERA_SIZES.map(([w, h]) => <option key={w} value={`${w}x${h}`}>{h}p</option>)}

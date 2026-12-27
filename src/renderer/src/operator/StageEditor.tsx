@@ -124,9 +124,9 @@ export function StageEditor() {
           <h3 className={ed.section}>Quick messages</h3>
           <div className="flex flex-wrap gap-1.5">
             {stageMsgs.map((m) => (
-              <span key={m.id} className="flex items-center overflow-hidden rounded-lg border border-line bg-raised text-xs">
-                <button aria-pressed={shown(m.id)} onClick={() => void cmd(shown(m.id) ? { type: 'hideMessage', id: m.id } : { type: 'showMessage', message: m })} className={`px-2.5 py-1.5 ${shown(m.id) ? 'bg-preview font-semibold text-onaccent' : 'text-ink hover:bg-base'}`}>{m.text.slice(0, 28) || m.name}</button>
-                <button aria-label={`Remove ${m.name}`} onClick={() => { void cmd({ type: 'hideMessage', id: m.id }); saveMsgs(settings.messages.filter((x) => x.id !== m.id)) }} className="px-1.5 text-muted hover:text-live"><X size={12} /></button>
+              <span key={m.id} className="flex max-w-full items-center overflow-hidden rounded-lg border border-line bg-raised text-xs">
+                <button title={m.text || m.name} aria-pressed={shown(m.id)} onClick={() => void cmd(shown(m.id) ? { type: 'hideMessage', id: m.id } : { type: 'showMessage', message: m })} className={`min-w-0 truncate px-2.5 py-1.5 ${shown(m.id) ? 'bg-preview font-semibold text-onaccent' : 'text-ink hover:bg-base'}`}>{m.text || m.name}</button>
+                <button aria-label={`Remove ${m.name}`} onClick={() => { void cmd({ type: 'hideMessage', id: m.id }); saveMsgs(settings.messages.filter((x) => x.id !== m.id)) }} className="grid shrink-0 self-stretch place-items-center px-2 text-muted hover:text-live"><X size={12} /></button>
               </span>
             ))}
             {stageMsgs.length === 0 && <p className="text-xs text-muted">No quick messages yet.</p>}

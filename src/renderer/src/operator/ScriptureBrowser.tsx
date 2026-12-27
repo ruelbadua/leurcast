@@ -29,7 +29,7 @@ function Popover({ open, onClose, children, width = 340, align = 'right' }: { op
   }, [open, onClose])
   if (!open) return null
   return (
-    <div ref={ref} role="dialog" style={{ width }} className={`absolute top-full z-40 mt-2 max-h-[70vh] overflow-auto rounded-xl border border-line bg-panel p-4 shadow-pop ${align === 'right' ? 'right-0' : 'left-0'}`}>
+    <div ref={ref} role="dialog" style={{ width }} className={`absolute top-full z-40 mt-2 max-h-[70vh] overflow-auto rounded-xl border border-line bg-panel p-4 shadow-pop ${align === 'right' ? 'end-0' : 'start-0'}`}>
       {children}
     </div>
   )

@@ -119,7 +119,7 @@ export function FormatControls({ value, onChange }: { value: TextFormat; onChang
             return (
               <button key={fx} role="radio" aria-checked={on} onClick={() => onChange({ effect: fx })} data-effect={fx}
                 className={`flex flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 ${on ? 'border-preview bg-preview/10 text-ink' : 'border-line text-muted hover:text-ink'}`}>
-                <span className="text-base font-bold leading-none text-ink" style={effectSample(fx)}>Ag</span>
+                <span className="text-[16px] font-bold leading-none text-ink" style={effectSample(fx)}>Ag</span>
                 <span className="text-[11px]">{TEXT_EFFECT_NAMES[fx]}</span>
               </button>
             )

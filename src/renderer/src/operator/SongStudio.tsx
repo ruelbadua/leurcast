@@ -81,7 +81,7 @@ export function SongStudio() {
       <div className="flex min-h-0 w-full flex-col">
         {/* Song details and tags */}
         <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2.5">
-          <input aria-label="Title" value={song.title} maxLength={200} onChange={(e) => editSong({ title: e.target.value })} className={`${ed.field} min-w-[220px] flex-1 text-base font-semibold`} />
+          <input aria-label="Title" value={song.title} maxLength={200} onChange={(e) => editSong({ title: e.target.value })} className={`${ed.field} min-w-[220px] flex-1 text-[16px] font-semibold`} />
           <input aria-label="Author" placeholder="Author" value={song.author} maxLength={200} onChange={(e) => editSong({ author: e.target.value })} className={`${ed.field} w-56`} />
           <input aria-label="CCLI song number" placeholder="CCLI #" value={song.ccliNumber} maxLength={40} onChange={(e) => editSong({ ccliNumber: e.target.value })} className={`${ed.field} w-32`} />
           <button className={`${ed.btn} border-preview/60 text-preview`} onClick={() => setDialog('chordEditor')}><Music2 size={14} /> Chords</button>

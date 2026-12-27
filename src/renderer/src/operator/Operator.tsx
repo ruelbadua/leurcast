@@ -1,3 +1,4 @@
+import { startAutoTitles } from './autoTitle'
 import { DeskPairPrompt } from './DeskViews'
 import { StandInSound } from './StandInSound'
 import { ExtraOutputsEditor } from './ExtraOutputsEditor'
@@ -250,7 +251,7 @@ function FoldedSidebar({ onOpen, flip }: { onOpen: () => void; flip: boolean }) 
   const { title, count } = useSidebarTitle()
   return (
     <button onClick={onOpen} aria-label={`Show the list: ${title}${count !== null ? ` (${count})` : ''}`} title={`Show ${title}`} data-folded-strip
-      className="group absolute inset-y-0 left-0 z-10 flex w-11 min-h-0 flex-col items-center gap-3 overflow-hidden border-r border-line bg-panel py-2 text-muted hover:bg-raised hover:text-ink">
+      className="group absolute inset-y-0 start-0 z-10 flex w-11 min-h-0 flex-col items-center gap-3 overflow-hidden border-r border-line bg-panel py-2 text-muted hover:bg-raised hover:text-ink">
       <span className="rounded-lg p-2 group-hover:bg-raised"><PanelLeftClose size={17} aria-hidden className={`fold-icon is-folded ${flip ? 'fold-flip' : ''}`} /></span>
       <span className="whitespace-nowrap text-[12px] font-bold uppercase tracking-[0.14em]" style={{ writingMode: 'vertical-rl' }}>{title}</span>
       {count !== null && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-preview px-1 text-[11px] font-bold text-onaccent">{count}</span>}
@@ -392,6 +393,7 @@ export function Operator() {
   useAppearance()
   useHeavyVideoNote()
   useEffect(() => startLicense(), [])
+  useEffect(() => startAutoTitles(), [])
   usePtzUsb()
   useAppMessages()
   useAutoAdvance()

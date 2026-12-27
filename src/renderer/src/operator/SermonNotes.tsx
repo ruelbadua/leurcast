@@ -26,7 +26,7 @@ export function SermonNotesDialog({ playlistId, onClose }: { playlistId: number;
     <Modal title="Sermon notes" width={1100} onClose={close}>
       <div className="flex min-h-0 gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <input aria-label="Sermon title" className={`${field} text-base font-semibold`} value={s.title} maxLength={120} placeholder="Title, like “Hope that holds”" onChange={(e) => s.edit({ title: e.target.value })} />
+          <input aria-label="Sermon title" className={`${field} text-[16px] font-semibold`} value={s.title} maxLength={120} placeholder="Title, like “Hope that holds”" onChange={(e) => s.edit({ title: e.target.value })} />
           <textarea aria-label="Sermon notes" className={`${field} h-[52vh] resize-none font-mono leading-relaxed`} value={s.body} maxLength={50000}
             placeholder={'# Opening\n- Welcome\n- Read Psalm 23\n---\n# Point one: the Lord is my shepherd\n- He knows us by name\n**Story:** the lost sheep'}
             onChange={(e) => s.edit({ body: e.target.value })} />

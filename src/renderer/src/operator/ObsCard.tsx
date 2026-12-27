@@ -127,7 +127,7 @@ export function ObsCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOnO
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">LeurCast in OBS</span>
             <div className="flex flex-wrap gap-1.5">
-              <button type="button" className={`${btn} ${st?.sourceOn ? 'border-accent text-accent' : ''}`} aria-pressed={!!st?.sourceOn} disabled={!connected || busy !== null || !st?.inScene} title={st?.inScene ? hint('sourceToggle') : 'Add LeurCast to this scene first'} onClick={() => void run({ action: 'sourceToggle' })} data-obs-action="sourceToggle">
+              <button type="button" className={`${btn} ${st?.sourceOn ? 'border-preview text-preview' : ''}`} aria-pressed={!!st?.sourceOn} disabled={!connected || busy !== null || !st?.inScene} title={st?.inScene ? hint('sourceToggle') : 'Add LeurCast to this scene first'} onClick={() => void run({ action: 'sourceToggle' })} data-obs-action="sourceToggle">
                 {st?.sourceOn ? <CircleDot size={13} aria-hidden /> : <Circle size={13} aria-hidden />} {label('sourceToggle')}</button>
               {st?.studioMode && <button type="button" className={btn} disabled={!connected || busy !== null} title={hint('transition')} onClick={() => void run({ action: 'transition' })} data-obs-action="transition"><Circle size={13} aria-hidden /> {label('transition')}</button>}
             </div>
@@ -155,7 +155,7 @@ export function ObsCard({ outputOn, turnOnOutput }: { outputOn: boolean; turnOnO
             <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">OBS stream and recording</span>
             <div className="flex flex-wrap gap-1.5">
               {([st?.streaming ? 'stopStreaming' : 'startStreaming', st?.recording ? 'stopRecording' : 'startRecording'] as ObsAction[]).map((id) => (
-                <button key={id} type="button" className={`${btn} ${id.startsWith('stop') ? 'border-accent text-accent' : ''}`} disabled={!connected || busy !== null} title={hint(id)} onClick={() => void run({ action: id })} data-obs-action={id}>
+                <button key={id} type="button" className={`${btn} ${id.startsWith('stop') ? 'border-preview text-preview' : ''}`} disabled={!connected || busy !== null} title={hint(id)} onClick={() => void run({ action: id })} data-obs-action={id}>
                   {id.startsWith('stop') ? <CircleDot size={13} aria-hidden /> : <Circle size={13} aria-hidden />} {label(id)}</button>
               ))}
             </div>

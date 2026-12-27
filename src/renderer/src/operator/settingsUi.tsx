@@ -25,7 +25,7 @@ export const Row = ({ label, hint, children }: { label: string; hint?: string; c
   <div className="flex items-center justify-between gap-4">
     <div className="min-w-0"><div className="text-sm font-medium text-ink">{label}</div>{hint && <div className="mt-0.5 text-xs text-muted [overflow-wrap:anywhere]">{hint}</div>}</div>
     {/* Round 161: a wide control (a long list) takes at most half the row, so the label keeps room instead of one word a line. */}
-    <div className="min-w-0 max-w-[50%] shrink-0">{children}</div>
+    <div className="min-w-0 max-w-[50%] shrink-0 [&>input]:max-w-full [&>select]:max-w-full">{children}</div>
   </div>
 )
 export const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => (

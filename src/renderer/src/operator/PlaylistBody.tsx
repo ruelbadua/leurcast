@@ -226,7 +226,7 @@ function KeyControl({ item }: { item: PlaylistItem | null }) {
       <button aria-label="Up one half step" disabled={!ok} onClick={() => set(t + 1)} className={`${cell} text-ink hover:bg-base`}><Plus size={15} /></button>
     </div>
       {open && ok && (
-        <div role="dialog" aria-label="Play in" className="absolute left-0 top-full z-50 mt-2 w-64 rounded-xl border border-line bg-panel p-3 shadow-pop">
+        <div role="dialog" aria-label="Play in" className="absolute start-0 top-full z-50 mt-2 w-64 rounded-xl border border-line bg-panel p-3 shadow-pop">
           <div className="mb-2 text-xs text-muted">{base ? `Saved in ${base}. Play it in:` : 'This song has no key yet, so it moves by half steps.'}</div>
           {base && (
             <div className="grid grid-cols-4 gap-1">

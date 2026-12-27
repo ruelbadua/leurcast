@@ -8,6 +8,7 @@ import type { LiveState, MediaState, OverlayState, Settings, StageFeed } from '@
 import { useNow } from '../components/OverlayLayer'
 import { StageSurface } from './StageView'
 import { Watermark } from '../components/OutputView'
+import { WebPictureContext } from '../components/WebPicture'
 
 /** The stage display window. It only listens: nothing typed or clicked here can change what the audience sees. */
 export function StageWindow() {
@@ -40,7 +41,8 @@ export function StageWindow() {
   if (!settings) return <div className="h-screen w-screen bg-black" />
   return (
     <div className="relative h-screen w-screen bg-black" style={{ cursor: 'none' }}>
-      <StageSurface feed={feed} layout={layoutById(settings.stageLayouts, stageLayoutNow(settings, feed.kind))} overlay={overlay} settings={settings} now={now} media={media} live={live} />
+      {/* Round 195: a web page is shown as the audience screen has it now, not as a second copy that stays on its first page. */}
+      <WebPictureContext.Provider value="picture"><StageSurface feed={feed} layout={layoutById(settings.stageLayouts, stageLayoutNow(settings, feed.kind))} overlay={overlay} settings={settings} now={now} media={media} live={live} /></WebPictureContext.Provider>
       {settings.watermark?.showOnStage && <Watermark cfg={settings.watermark} />}
       <ScreenIdentify role="stage" names={settings.screenNames} />
     </div>

@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 195: the stage follows the web page
+
+- A web page on a slide (a presentation made online, for example) showed only its first page on the stage display. The stage window and stage tablets each loaded **their own copy** of the page, and turning pages only reached the audience screen's copy. They now show a **live picture of the page on the audience screen**, so they are always on the same page, whether it was turned with the controls under Live, the phone, a clicker or a mouse on the audience screen (`src/main/webPictures.ts`, `components/WebPicture.tsx`).
+- The stage window: the Current, Chords, Full song and Live screen boxes. Stage tablets: the same boxes, the Live screen box included. The page's sound no longer plays a second time from the stage window.
+- **Extra outputs** show the web page too (they left it out before). Live cameras still stay on the audience screen.
+- One capture of the audience window serves the stage, tablets, extra outputs and the stream. It runs only while something shows the page, and about four times a second while the page stands still. The stream's picture and rate are unchanged.
+- While no audience screen is open there is nothing to follow: the stage loads the page itself, as before, and extra outputs show a card with the site's name.
+
 ## Round 194: old words leave with the transition
 - **Audience screen:** with Crossfade, Wipe, Cover, Drop and Circle the old words now go as the new slide arrives. Before, they stayed whole until the transition ended and then vanished (`words` in `transitionAnimations`, `src/shared/animation.ts`). The stream page already looked right and is unchanged.
 - Tests: `tests/round194.test.ts`; each transition compared between the audience window and the stream page, early and late, with the same and with a new background. Not tried on Windows.

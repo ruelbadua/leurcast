@@ -125,8 +125,8 @@ export function pixelBounds(display: { bounds: { x: number; y: number }; scaleFa
 
 const MARGIN = 4
 const isText = (e: SlideElement): boolean => e.kind === 'text' && plainText(e.text).trim() !== ''
-/** Live pictures and web pages stay on the audience screen: a camera can only be opened once, and a web page would load again here. */
-const HERE = (e: SlideElement): boolean => e.kind !== 'camera' && e.kind !== 'web'
+/** Live cameras stay on the audience screen: a camera can only be opened once. (Round 195: a web page shows as a picture of the audience screen's.) */
+const HERE = (e: SlideElement): boolean => e.kind !== 'camera'
 
 /** Whether the words are laid out again for this screen (otherwise the slide is shown as it was designed, whole). */
 export function laysOutWords(frame: OutputFrame, o: Pick<ExtraOutput, 'show' | 'place'>): boolean {

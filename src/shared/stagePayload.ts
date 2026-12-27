@@ -95,7 +95,8 @@ export function buildStagePayload(feed: StageFeed, layout: StageLayout, overlay:
         if (msgs.length === 0) return { ...base, text: '' }
         return { ...base, text: msgs.map((m) => m.def.text).join('   ·   '), color: '#ffffff', bold: true, align: 'center', scroll: msgs[0].def.scroll, fill: e.frame ? '' : '#c2410c' }
       }
-      case 'livePreview': return { ...base, text: '' } // a picture of the audience screen is drawn only in the app's stage window
+      // A picture of the audience screen is drawn only in the app's stage window; a web page (round 195) is one here too.
+      case 'livePreview': return visual?.kind === 'web' ? { ...base, media: visual } : { ...base, text: '' }
     }
   })
   return { background: hc ? '#000000' : layout.background, hasLive: feed.hasLive, items }

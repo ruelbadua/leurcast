@@ -51,10 +51,10 @@ describe('extra outputs: what they show', () => {
     const y = (p: ExtraOutput['place']): number => extraFrames(frame(), wall({ place: p })).main.elements![0].y
     expect(y('top-left')).toBeLessThan(y('middle-left')); expect(y('middle-left')).toBeLessThan(y('bottom-left'))
   })
-  it('shows a designed slide whole, without its camera or web page', () => {
+  it('shows a designed slide whole, without its camera (a web page is a picture there since round 195)', () => {
     const at = { x: 0, y: 0, w: 50, h: 50 }, els = [blankElement('t', 'text', at), blankElement('s', 'shape', at), blankElement('c', 'camera', at), blankElement('u', 'web', at)]
     els[0].text = 'Hello'
-    expect(extraFrames(frame({ elements: els }), wall()).inset!.elements!.map((e) => e.id)).toEqual(['t', 's'])
+    expect(extraFrames(frame({ elements: els }), wall()).inset!.elements!.map((e) => e.id)).toEqual(['t', 's', 'u'])
     expect(extraFrames(frame({ elements: els }), wall({ show: 'words' })).main.elements!.map((e) => e.text)).toEqual(['Hello'])
   })
   it('has its own background, shows none of the words when asked, and goes black with the rest', () => {

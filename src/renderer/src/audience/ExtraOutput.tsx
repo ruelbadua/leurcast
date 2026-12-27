@@ -9,6 +9,7 @@ import { IDENTIFY_MS } from '@shared/screenNames'
 import type { LiveState, MediaState, OutputFrame, OverlayState, Settings } from '@shared/types'
 import { AudienceLayoutContext, OutputView, ShowTransparencyContext, Stage } from '../components/OutputView'
 import { OutputSoundContext } from '../components/LiveInput'
+import { WebPictureContext } from '../components/WebPicture'
 import { OverlayLayer, useNow } from '../components/OverlayLayer'
 import { Foreground } from './Audience'
 
@@ -80,8 +81,8 @@ export function ExtraOutput({ id }: { id: string }) {
         <div className="flex h-screen w-screen items-center justify-center overflow-hidden bg-black" style={{ cursor: 'none' }} data-extra-output={id}>
           <div style={{ width: `min(100vw, calc(100vh * ${o.width / o.height}))` }}>
             <Stage w={o.width} h={o.height}>
-              <ExtraPicture o={o} frame={frame} settings={settings} cut={live.cut} covered={covered}
-                foreground={<>{covered && <Video black={live.black} fit={o.videos === 'cover' ? 'cover' : 'contain'} />}{o.messages && <Messages overlay={overlay} settings={settings} w={o.width} h={o.height} />}</>} />
+              <WebPictureContext.Provider value="only"><ExtraPicture o={o} frame={frame} settings={settings} cut={live.cut} covered={covered}
+                foreground={<>{covered && <Video black={live.black} fit={o.videos === 'cover' ? 'cover' : 'contain'} />}{o.messages && <Messages overlay={overlay} settings={settings} w={o.width} h={o.height} />}</>} /></WebPictureContext.Provider>
             </Stage>
           </div>
         </div>

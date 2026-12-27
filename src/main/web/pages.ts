@@ -1697,6 +1697,31 @@ var root=document.getElementById('root'), idle=document.getElementById('idle'), 
 var mroot=document.getElementById('mroot'), mnodes={};
 function msig(m){return m.kind+':'+(m.kind==='web'?m.url:m.assetId)}
 function mediaSrc(id){return '/media/'+id+'?key='+encodeURIComponent(key)}
+// Round 195: a web page is the audience screen's own page as a picture, so the tablet shows the page the audience is on. It asks for the
+// next picture and is answered when there is one. Only while no audience screen is open does the tablet load the page itself.
+function webPic(n,hold,m){
+  var im=mk('img','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none',null),seen='',own=null;im.alt='';hold.style.background='#0b1220';
+  var card=mk('div','color:#cbd5e1;font-size:4vh;text-align:center;padding:4%',hold);card.textContent='Web page · '+m.label;hold.appendChild(im);
+  function later(ms){n._t=setTimeout(ask,ms)}
+  function ask(){
+    if(!n.isConnected)return;
+    n._stop=window.AbortController?new AbortController():null;
+    fetch('/api/stage/web.jpg?key='+encodeURIComponent(key)+'&n='+seen,{cache:'no-store',signal:n._stop?n._stop.signal:undefined}).then(function(r){
+      if(r.status===200){var s=r.headers.get('X-Picture')||'';return r.blob().then(function(b){show(b,s)})}
+      if(r.status===204)return later(50);
+      if(r.status===404&&!own){im.style.display='none';seen='';own=mk('iframe','position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff',hold);own.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');own.setAttribute('referrerpolicy','strict-origin-when-cross-origin');own.setAttribute('allow','autoplay; fullscreen; encrypted-media');own.title=m.label;own.src=m.url}
+      later(3000);
+    }).catch(function(){if(n.isConnected)later(3000)});
+  }
+  function show(b,s){
+    var f=new FileReader();
+    f.onerror=function(){later(1000)};
+    f.onload=function(){var t=new Image();t.onerror=function(){later(1000)};
+      t.onload=function(){if(!n.isConnected)return;seen=s;im.src=t.src;im.style.display='block';card.style.display='none';if(own){own.remove();own=null}later(90)};t.src=f.result};
+    f.readAsDataURL(b);
+  }
+  ask();
+}
 function drawMedia(p){
   var keep={};
   p.items.forEach(function(it){
@@ -1706,7 +1731,7 @@ function drawMedia(p){
       var hold=mk('div','position:absolute;overflow:hidden;display:grid;place-items:center;inset:'+(it.frame?'2% 3% 4% 3%':'0'),n),inner;
       if(m.kind==='image'){inner=mk('img','width:100%;height:100%;object-fit:'+(m.fit||'contain'),hold);inner.src=mediaSrc(m.assetId);inner.alt=''}
       else if(m.kind==='video'){inner=mk('video','width:100%;height:100%;object-fit:contain;background:#000',hold);inner.muted=true;inner.playsInline=true;inner.setAttribute('playsinline','');inner.autoplay=true;inner.loop=!!m.loop;inner.src=mediaSrc(m.assetId)}
-      else{inner=mk('iframe','width:100%;height:100%;border:0;background:#fff',hold);inner.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');inner.setAttribute('referrerpolicy','strict-origin-when-cross-origin');inner.setAttribute('allow','autoplay; fullscreen; encrypted-media');inner.title=m.label;inner.src=m.url}
+      else{webPic(n,hold,m)}
       n._inner=inner;mnodes[id]=n;
     }
     n.style.left=it.x+'%';n.style.top=it.y+'%';n.style.width=it.w+'%';n.style.height=it.h+'%';
@@ -1716,7 +1741,7 @@ function drawMedia(p){
       v.onloadedmetadata=function(){if(m.positionSec)try{v.currentTime=m.positionSec+0.5}catch(e){}};
     }
   });
-  Object.keys(mnodes).forEach(function(id){if(!keep[id]){var n=mnodes[id];if(n._inner&&n._inner.pause)try{n._inner.pause();n._inner.removeAttribute('src');n._inner.load()}catch(e){};n.remove();delete mnodes[id]}});
+  Object.keys(mnodes).forEach(function(id){if(!keep[id]){var n=mnodes[id];if(n._inner&&n._inner.pause)try{n._inner.pause();n._inner.removeAttribute('src');n._inner.load()}catch(e){};clearTimeout(n._t);if(n._stop)n._stop.abort();n.remove();delete mnodes[id]}});
 }
 function mk(tag,css,parent){var e=document.createElement(tag);if(css)e.style.cssText=css;if(parent)parent.appendChild(e);return e}
 function justify(a){return a==='left'?'flex-start':a==='right'?'flex-end':'center'}

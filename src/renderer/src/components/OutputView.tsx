@@ -7,6 +7,7 @@ import { textFxCss } from '@shared/design'
 import { elementDraw as ED } from '@shared/elementDraw'
 import { ICONS } from '@shared/slideIcons'
 import { LiveInput } from './LiveInput'
+import { WebCard, WebPicture, WebPictureContext } from './WebPicture'
 import { RestContext, REST_CSS } from './restContext'
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLayout'
@@ -283,13 +284,15 @@ function FillMedia({ e, still, h }: { e: SlideElement; still: boolean; h: number
 const Drawing = ({ svg }: { svg: string }) => svg ? <div aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }} dangerouslySetInnerHTML={{ __html: svg }} /> : null
 
 /** What one object looks like, without its place and its movement. `w` and `h` are the slide's size. */
-function ElementBody({ e, f, ts, w, h, still, motion }: { e: SlideElement; f: TextFormat; ts: TimelineState; w: number; h: number; still: boolean; motion?: MotionPlay }) {
+function ElementBody({ e, f, ts, w, h, still, motion, firstWeb = true }: { e: SlideElement; f: TextFormat; ts: TimelineState; w: number; h: number; still: boolean; motion?: MotionPlay; /** The slide's first web page: the one the audience screen's picture is of. */ firstWeb?: boolean }) {
+  const webAs = useContext(WebPictureContext)
   const uid = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`
   const pw = (w * e.w) / 100, ph = (h * e.h) / 100, k = h / 1080
   if (e.kind === 'web') {
     return still
-      ? <div style={{ width: '100%', height: '100%', background: '#0b1220', color: '#cbd5e1', display: 'grid', placeItems: 'center', fontSize: Math.max(14, h * 0.05), textAlign: 'center', padding: '4%', boxSizing: 'border-box', border: '2px dashed #475569' }}>{`Web page · ${webLabel(e.text)}`}</div>
-      : <WebFrame url={e.text} h={h} />
+      ? <WebCard url={e.text} h={h} />
+      : webAs === 'copy' ? <WebFrame url={e.text} h={h} />
+        : firstWeb ? <WebPicture url={e.text} h={h} copy={() => (webAs === 'picture' ? <WebFrame url={e.text} h={h} /> : <WebCard url={e.text} h={h} />)} /> : <WebCard url={e.text} h={h} />
   }
   if (e.kind === 'text') {
     if (e.fx?.curve) return <Drawing svg={ED.curvedSvg(e, f, parseRich(e.text), pw, ph, h, uid)} />
@@ -324,6 +327,7 @@ export const ReplayContext = createContext<{ ids: string[]; n: number } | null>(
  */
 export function SlideElementsView({ elements, format, w, h, animate = false, build = Infinity, still = true, textMotion }: { elements: SlideElement[]; format: TextFormat; w: number; h: number; animate?: boolean; build?: number; still?: boolean; textMotion?: MotionPlay }) {
   const again = useContext(ReplayContext)
+  const web = elements.find((e) => e.kind === 'web')?.id
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h }}>
       {elements.map((e) => {
@@ -337,7 +341,7 @@ export function SlideElementsView({ elements, format, w, h, animate = false, bui
         return (
           <div key={again?.ids.includes(e.id) ? `${e.id}#${again.n}` : e.id} data-el={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%`, ...(ED.outerCss(e, ts) as CSSProperties) }}>
             <div style={{ position: 'relative', width: '100%', height: '100%', boxSizing: 'border-box', display: 'flex', alignItems: vAlign(f), justifyContent: 'center', ...(ts.underline ? { textDecoration: 'underline', textDecorationThickness: '0.08em', textUnderlineOffset: '0.12em' } : {}), ...(ED.innerCss(e, h / 1080) as CSSProperties) }}>
-              <ElementBody e={shown} f={f} ts={ts} w={w} h={h} still={still} motion={textMotion} />
+              <ElementBody e={shown} f={f} ts={ts} w={w} h={h} still={still} motion={textMotion} firstWeb={e.id === web} />
             </div>
           </div>
         )

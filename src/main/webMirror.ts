@@ -20,12 +20,15 @@ export interface MirrorViewer { frame(jpeg: Buffer): void; end(): void }
  * someone watches, and only one audience window is watched however many viewers there are.
  */
 export class WebMirror {
-  private viewers = new Set<MirrorViewer>()
+  /** Each viewer, and whether it takes the picture only without the screen's own camera in it (the stream: see camSame). */
+  private viewers = new Map<MirrorViewer, boolean>()
   private win: BrowserWindow | null = null
   private rect: { x: number; y: number; width: number; height: number; vw?: number; cam?: boolean } | null = null
   private lastRectAt = 0
   private missing = 0
   private last: Buffer | null = null
+  private changedAt = 0
+  private turn = 0
   private timer: ReturnType<typeof setInterval> | null = null
   private busy = false
   /** Pictures sent (for the log and tests). */
@@ -41,20 +44,24 @@ export class WebMirror {
 
   get watching(): boolean { return this.win !== null }
 
-  private usable(r: { cam?: boolean } | null): boolean { return !!r && (!r.cam || this.camSame()) }
+  private usable(r: { cam?: boolean } | null, strict = true): boolean { return !!r && (!strict || !r.cam || this.camSame()) }
 
-  /** Starts watching; null when no audience window shows a web page now (the caller then shows its own copy or a card). */
-  async watch(v: MirrorViewer): Promise<(() => void) | null> {
+  /**
+   * Starts watching; null when no audience window shows a web page now (the caller then shows its own copy or a card).
+   * Round 195: `strict` false (the stage, extra outputs) takes the page as the audience sees it, the screen's own camera included.
+   */
+  async watch(v: MirrorViewer, strict = true): Promise<(() => void) | null> {
     if (!this.win) {
       let found: BrowserWindow | null = null
       for (const w of this.windows()) {
         const r = await frameRect(w.webContents)
-        if (r && this.usable(r)) { found = w; this.rect = r; this.lastRectAt = Date.now(); break }
+        if (r && this.usable(r, strict)) { found = w; this.rect = r; this.lastRectAt = Date.now(); break }
       }
       if (!found) return null
       if (!this.win) this.begin(found)
     }
-    this.viewers.add(v)
+    else if (strict && !this.usable(this.rect)) return null
+    this.viewers.set(v, strict)
     if (this.last) v.frame(this.last)
     return () => { if (this.viewers.delete(v) && this.viewers.size === 0) this.stop() }
   }
@@ -69,6 +76,7 @@ export class WebMirror {
     this.win = w
     this.missing = 0
     this.last = null
+    this.changedAt = Date.now()
     this.timer = setInterval(() => { void this.tick() }, Math.round(1000 / this.fps))
     void this.tick()
   }
@@ -77,6 +85,9 @@ export class WebMirror {
     const w = this.win
     if (!w || this.busy) return
     if (w.isDestroyed()) { this.end(); return }
+    // Round 195: with only the stage and extra outputs watching, a page that has stood still for two seconds is looked at four times a
+    // second until it moves. The stream keeps its full rate.
+    if (++this.turn % 3 && Date.now() - this.changedAt > 2000 && ![...this.viewers.values()].includes(true)) return
     this.busy = true
     try {
       // Where the page sits is looked up again twice a second (a new slide layout, a window moved to another display).
@@ -84,8 +95,10 @@ export class WebMirror {
         this.lastRectAt = Date.now()
         const r = await frameRect(w.webContents)
         if (!r) { if (++this.missing >= 4) { this.end(); return } } // the web page left the screen
-        else if (!this.usable(r)) { this.end(); return } // the screen's own camera now lies over the page (see camSame)
-        else { this.missing = 0; this.rect = r }
+        else {
+          this.missing = 0; this.rect = r
+          if (!this.usable(r)) { this.end((strict) => strict); if (this.win !== w) return } // the screen's own camera now lies over the page (see camSame)
+        }
       }
       const r = this.rect
       if (!r || this.win !== w) return
@@ -97,16 +110,17 @@ export class WebMirror {
       const jpeg = (s.width > this.maxWidth ? img.resize({ width: this.maxWidth, quality: 'good' }) : img).toJPEG(82)
       if (this.last && jpeg.equals(this.last)) return // the same picture again (the page repainted without changing): nothing to send
       this.last = jpeg
+      this.changedAt = Date.now()
       this.sent++
-      for (const v of this.viewers) { try { v.frame(jpeg) } catch { /* that viewer has gone */ } }
+      for (const v of this.viewers.keys()) { try { v.frame(jpeg) } catch { /* that viewer has gone */ } }
     } catch { /* the window closed while copying */ } finally { this.busy = false }
   }
 
   /** The page is no longer on the audience screen: every viewer is told, and watching stops. */
-  private end(): void {
-    const vs = [...this.viewers]
-    this.viewers.clear()
-    this.stop()
+  private end(which: (strict: boolean) => boolean = () => true): void {
+    const vs = [...this.viewers].filter(([, strict]) => which(strict)).map(([v]) => v)
+    for (const v of vs) this.viewers.delete(v)
+    if (!this.viewers.size) this.stop()
     for (const v of vs) { try { v.end() } catch { /* gone */ } }
   }
 

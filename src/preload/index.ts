@@ -81,6 +81,12 @@ const api = {
     // Round 86: the live page's sound state, shared with the phone remote.
     muted: (): Promise<boolean> => ipcRenderer.invoke('web:muted'),
     onMuted: (cb: (muted: boolean) => void): (() => void) => on<boolean>('web:mutedChanged', cb),
+    /** Round 195: the live web page as the audience screen shows it (stage and extra outputs): pictures, or why there is none. */
+    follow: (cb: (p: { jpeg: Uint8Array } | 'wait' | 'none') => void): (() => void) => {
+      const off = on<{ jpeg: Uint8Array } | 'wait' | 'none'>('web:picture', cb)
+      ipcRenderer.send('web:follow', true)
+      return () => { off(); ipcRenderer.send('web:follow', false) }
+    },
     /** Round 102: a web page on a slide did not load, and why. */
     onProblem: (cb: (p: { url: string; message: string }) => void): (() => void) => on<{ url: string; message: string }>('web:problem', cb)
   },

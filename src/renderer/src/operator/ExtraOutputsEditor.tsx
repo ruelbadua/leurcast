@@ -49,7 +49,7 @@ export function ExtraOutputsEditor() {
     <EditorShell title="Extra Outputs" icon={<PanelsTopLeft size={17} />} onClose={() => setDialog(null)} responsive
       subtitle="LED side walls and more audience screens. Changes are saved as you make them."
       headerExtra={<button className={ed.btn} onClick={() => void window.api.screens.identify('all')} title="Shows each open screen's name on it"><ScanEye size={14} aria-hidden /> Identify</button>}
-      footer={<><span className="text-xs text-muted">These screens follow the audience screen, without sound. Black and rehearsal hold them too. A live camera or a web page stays on the audience screen.</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
+      footer={<><span className="text-xs text-muted">These screens follow the audience screen, without sound. Black and rehearsal hold them too. A web page shows as the audience screen has it, while that is open. A live camera stays on the audience screen.</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
       <aside aria-label="Extra outputs" className="flex w-full shrink-0 flex-col gap-2 border-b border-line bg-panel p-4 lg:w-[clamp(220px,20%,260px)] lg:overflow-auto lg:border-b-0 lg:border-r">
         {list.map((x) => {
           const s = extra[x.id]

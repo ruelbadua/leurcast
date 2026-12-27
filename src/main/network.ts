@@ -113,7 +113,7 @@ export interface NetworkDeps {
    * real clicks, keys and scrolling to the audience window, `snapshot` is a JPEG of the page as the audience sees it, `muted` is the
    * shared sound state (see webControl.ts WebMute).
    */
-  web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean; mirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null> }
+  web?: { control(c: WebControlCommand): Promise<WebControlResult>; snapshot(): Promise<Buffer | null>; muted(url: string | null): boolean; mirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null>; pictures?: import('./webPictures').WebPictures }
   interfaces(): Ifaces
   /** Round 137: the program feed for OBS and vMix (see StreamController.feedTap), and how many programs read it now. */
   programFeed?(sink: { write(chunk: Uint8Array): void; congested(): boolean }, end: () => void, who?: string): (() => void) | string
@@ -214,6 +214,7 @@ export class NetworkManager {
       web: d.web ? (c) => d.web!.control(c) : undefined,
       webSnapshot: d.web ? () => d.web!.snapshot() : undefined,
       webMirror: d.web?.mirror ? (v) => d.web!.mirror!(v) : undefined,
+      webPictures: d.web?.pictures,
       programFeed: d.programFeed ? (sink, end, who) => d.programFeed!(sink, end, who) : undefined,
       auth: this.auth,
       desk: {

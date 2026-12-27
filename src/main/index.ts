@@ -105,6 +105,7 @@ import { remoteVideo, DEFAULT_SRT_PORT, DEFAULT_SRT_LATENCY_MS } from '@shared/r
 import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMirrors, webMute } from './webControl'
 import { liveWebUrl } from '@shared/webControl'
 import { sameCameraPlace, WebMirror } from './webMirror'
+import { WebPictures } from './webPictures'
 import { computeView } from '@shared/liveReducer'
 import { routeAddress } from './lanRoute'
 import { LicenseManager, registerLicense } from './license'
@@ -760,6 +761,21 @@ app.whenReady().then(async () => {
   }
   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
   const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
+  // Round 195: the same picture for the stage window, stage tablets and extra outputs, which follow whatever page the audience is on.
+  const webPictures = new WebPictures(webMirror, () => windows.outputWindows().length > 0)
+  const webFollows = new Map<number, () => void>()
+  ipcMain.on('web:follow', (e, on: unknown) => {
+    const wc = e.sender
+    if (!windows.isStage(wc) && !windows.extraOf(wc)) return
+    webFollows.get(wc.id)?.()
+    webFollows.delete(wc.id)
+    if (on !== true) return
+    const stop = webPictures.follow((p) => { if (!wc.isDestroyed()) wc.send('web:picture', typeof p === 'object' ? { jpeg: p.jpeg } : p) })
+    const done = (): void => { stop(); wc.removeListener('destroyed', done); wc.removeListener('did-navigate', done); if (webFollows.get(wc.id) === done) webFollows.delete(wc.id) }
+    wc.once('destroyed', done)
+    wc.once('did-navigate', done)
+    webFollows.set(wc.id, done)
+  })
   network = new NetworkManager({
     streamOwn: () => streamOwnOf(streamProgram.get(), lyricsOf),
     streamProgram,
@@ -818,7 +834,8 @@ app.whenReady().then(async () => {
       snapshot: () => phoneWebPicture(() => snapshotWeb(windows.outputWindows(), 960)),
       muted: (url) => webMute.mutedFor(url),
       // Round 98: the stream (and OBS/vMix) shows a live picture of the web page on the audience screen itself.
-      mirror: (v) => webMirror.watch(v)
+      mirror: (v) => webMirror.watch(v),
+      pictures: webPictures
     },
     // Round 137: the program feed for OBS and vMix: LeurCast's own stream (already drawn and encoded), read over HTTP.
     programFeed: (sink, end, who) => streamController.feedTap(sink, end, who),

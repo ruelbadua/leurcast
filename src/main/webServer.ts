@@ -1,4 +1,5 @@
 import { MIRROR_END_JPEG } from './webMirror'
+import { WebPicturePoll, type WebPictures } from './webPictures'
 import { LOOP_VIDEO_FILE, type LoopVideoEntry } from '../shared/loopVideo'
 import { fontMime } from '@shared/fonts'
 import type { RemoteDesign } from '../shared/remoteDesign'
@@ -79,6 +80,8 @@ export interface WebServerDeps {
   web?(c: WebControlCommand): Promise<WebControlResult>
   webSnapshot?(): Promise<Buffer | null>
   /** Round 98: a live picture of the web page on the audience screen, for the stream and OBS/vMix; null when none is showing. */
+  /** Round 195: the live web page as the audience screen shows it, for stage tablets. */
+  webPictures?: Pick<WebPictures, 'follow'>
   webMirror?(v: { frame(jpeg: Buffer): void; end(): void }): Promise<(() => void) | null>
   /**
    * Round 137: the program feed (/feed/program.ts): a reader of LeurCast's own encoded stream (MPEG-TS). `congested` says the reader
@@ -231,6 +234,7 @@ export class WebServer {
   }
 
   async stop(): Promise<void> {
+    this.webPoll?.stop()
     if (this.keepAlive) clearInterval(this.keepAlive)
     this.keepAlive = null
     if (this.stageTicker) clearInterval(this.stageTicker)
@@ -399,6 +403,7 @@ export class WebServer {
     }
     return kept?.jpg ?? null
   }
+  private webPoll: WebPicturePoll | null = null
   private snapshot(): Promise<Buffer | null> {
     const now = Date.now()
     if (this.shot && (this.shot.busy || now - this.shot.at <= WebServer.SHOT_SHARE_MS)) return this.shot.p
@@ -971,6 +976,22 @@ export class WebServer {
       if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
       const nonce = randomBytes(16).toString('base64')
       return this.html(res, nonce, stagePage(nonce), 'https')
+    }
+    if (path === '/api/stage/web.jpg' && method === 'GET') {
+      // Round 195: the live web page as the audience screen shows it, one picture at a time. The tablet names the picture it has (n) and
+      // is answered when there is a newer one, so a still page sends nothing and a slow Wi-Fi simply asks less often. This works in every
+      // tablet's browser (moving JPEGs do not in all). 204: nothing new, ask again. 404: no audience screen is open, load the page itself.
+      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
+      if (!this.deps.webPictures) return this.fail(res, 404, 'No audience screen is open.')
+      const poll = (this.webPoll ??= new WebPicturePoll(this.deps.webPictures))
+      if (poll.busy >= MAX_SSE_CLIENTS) return this.fail(res, 503, 'Too many viewers.')
+      const n = url.searchParams.get('n') ?? ''
+      const p = await poll.next(/^\d{1,12}$/.test(n) ? Number(n) : -1, (cb) => res.on('close', cb))
+      if (res.destroyed) return
+      if (p === 'none') return this.fail(res, 404, 'No audience screen is open.')
+      if (!p || typeof p === 'string') { res.writeHead(204, this.baseHeaders({ 'Cache-Control': 'no-store' })); return void res.end() }
+      res.writeHead(200, this.baseHeaders({ 'Content-Type': 'image/jpeg', 'Content-Length': p.jpeg.length, 'Cache-Control': 'no-store', 'X-Picture': String(p.seq) }))
+      return void res.end(p.jpeg)
     }
     if (path === '/api/stage/events' && method === 'GET') {
       if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')

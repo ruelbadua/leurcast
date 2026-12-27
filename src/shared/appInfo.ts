@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 203: safer files',
+    items: [
+      'If the library file is damaged, LeurCast asks which backup to use, instead of not opening. The damaged file is kept.',
+      'A backup to a drive that is full or was unplugged now stops and says so. Before, it could wait forever, and no automatic backup was made after it.',
+      'A full drive is named as the reason when something could not be saved.',
+      'Backup and export files carry the local date, and a wrong computer clock no longer stops automatic backups.',
+      'Black screen stays in reach in a small window with a large interface.'
+    ]
+  },
+  {
     title: 'Round 202: more of LeurCast in your language',
     items: [
       'The buttons beside Black screen, New song, New service, Deleted, Find lyrics online, Service order, Services and Send to stream are now translated in the 13 other languages.',

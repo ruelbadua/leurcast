@@ -1,3 +1,5 @@
+import { Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { createHash } from 'crypto'
 import { createReadStream, createWriteStream, promises as fs } from 'fs'
 import { basename, extname, join } from 'path'
@@ -28,17 +30,8 @@ const friendly = (e: unknown): string => FRIENDLY[(e as { code?: string }).code 
 
 async function copyWithHash(src: string, dest: string): Promise<string> {
   const hash = createHash('sha256')
-  const out = createWriteStream(dest)
-  await new Promise<void>((resolve, reject) => {
-    const rs = createReadStream(src)
-    rs.on('data', (chunk) => {
-      hash.update(chunk)
-      if (!out.write(chunk)) { rs.pause(); out.once('drain', () => rs.resume()) }
-    })
-    rs.on('end', () => out.end(() => resolve()))
-    rs.on('error', reject)
-    out.on('error', reject)
-  })
+  // Round 203: one pipeline. A drive that became full in the last piece gave a cut-off file that was taken for a whole one.
+  await pipeline(createReadStream(src), new Transform({ transform(chunk, _enc, done) { hash.update(chunk); done(null, chunk) } }), createWriteStream(dest))
   return hash.digest('hex')
 }
 
@@ -206,4 +199,24 @@ export async function saveMeta(db: SqlDb, dirs: MediaDirs, id: number, m: MediaM
   if (!thumbRel) { const had = thumbnailPath(db, id); if (had && await fs.stat(join(dirs.thumbs, basename(had))).catch(() => null)) thumbRel = had }
   setMeta(db, id, { width: m.width, height: m.height, durationMs: m.durationMs, thumbnailPath: thumbRel, probeError: m.probeError })
   return getAsset(db, id) as MediaAsset
+}
+
+/**
+ * Round 203: after the library was started anew, lists the files of the media folder it does not know (their names were in the old
+ * library, so they get a plain one). A file whose contents do not match its name is damaged and left alone. Returns how many.
+ */
+export async function adoptFiles(db: SqlDb, dirs: MediaDirs): Promise<number> {
+  let n = 0
+  for (const file of (await fs.readdir(dirs.root)).sort()) {
+    const m = /^([0-9a-f]{16})\.([a-z0-9]{1,5})$/.exec(file), info = m ? MEDIA_EXTENSIONS[m[2]] : undefined
+    if (!m || !info || db.prepare('SELECT 1 FROM media_assets WHERE relative_path = ?').get(file)) continue
+    const hash = createHash('sha256')
+    let size = 0
+    try { for await (const chunk of createReadStream(assetPath(dirs, file))) { hash.update(chunk as Buffer); size += (chunk as Buffer).length } } catch { continue }
+    const sha = hash.digest('hex')
+    if (!sha.startsWith(m[1]) || findBySha(db, sha)) continue
+    n++
+    insertAsset(db, { category: info.type, name: `Recovered ${info.type === 'image' ? 'picture' : info.type === 'audio' ? 'sound' : 'video'} ${n}`, fileName: file, sha256: sha, sizeBytes: size, mime: info.mime })
+  }
+  return n
 }

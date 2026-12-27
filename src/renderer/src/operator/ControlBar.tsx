@@ -125,7 +125,7 @@ export function ControlBar() {
       <FloatingToolButtons compact={fit >= 2} />
       <button onClick={() => cmd({ type: 'black' })} aria-pressed={live.black} title="Black screen: cover the audience screen at once. Press again to bring it back (B)"
         aria-label={live.black ? t('ctl.blackOn') : t('ctl.black')}
-        className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border-2 ${fit >= 3 ? 'px-3' : 'px-5'} py-2 text-sm font-bold transition-colors ${live.black ? 'border-live bg-live text-white' : 'border-live text-live hover:bg-live/15'}`}>
+        className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border-2 ${fit >= 3 ? 'sticky end-0 z-10 px-3' : 'px-5'} py-2 text-sm font-bold transition-colors ${live.black ? 'border-live bg-live text-white' : 'border-live bg-panel text-live hover:bg-raised'}`}>
         <EyeOff size={16} aria-hidden /> {fit < 3 && (live.black ? t('ctl.blackOn') : t('ctl.black'))}
       </button>
     </footer>

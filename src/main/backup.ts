@@ -39,8 +39,9 @@ export interface Collected { manifest: BackupManifest; files: { sha: string; fil
 
 /** `settings`: the app's settings, for the Settings module (the caller owns them). */
 /** `usedFiles` (round 43, presentation export): also carry the files the collected things use, without the rest of the library. */
+/** `listMedia` (round 203, automatic backups): the names of all media, also when their files are not in the backup. */
 /** `playlistIds` (round 112, playlist export): only these playlists (with the songs, presentations and files they use). */
-export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date(), appSettings?: Record<string, unknown>, opts: { usedFiles?: boolean; playlistIds?: number[]; presentationIds?: number[] } = {}): Promise<Collected> {
+export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupModule[], now = new Date(), appSettings?: Record<string, unknown>, opts: { usedFiles?: boolean; listMedia?: boolean; playlistIds?: number[]; presentationIds?: number[] } = {}): Promise<Collected> {
   const want = new Set(modules)
   const songs: SongInput[] = []
   const songIdx = new Map<number, number>()
@@ -180,7 +181,7 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
     if (it.ref) mapRefMedia(it.ref, note) // countdown looks, background music, service backgrounds, imported loops
   }))
   // The whole library, plus the slide pictures that imported presentations need.
-  const assets = want.has('media') ? [...listAssets(db, { query: '', type: null, category: null, trashed: false }), ...allLiveAssets(db).filter((a) => used.has(a.id) && ownerOf(db, a.id) === 'slides')] : [...used].map((id) => getAsset(db, id)).filter((a) => a !== null && !a.deleted)
+  const assets = want.has('media') || opts.listMedia ? [...listAssets(db, { query: '', type: null, category: null, trashed: false }), ...allLiveAssets(db).filter((a) => used.has(a.id) && ownerOf(db, a.id) === 'slides')] : [...used].map((id) => getAsset(db, id)).filter((a) => a !== null && !a.deleted)
   const media: BackupMedia[] = []
   const files: Collected['files'] = []
   const seen = new Set<string>()
@@ -197,38 +198,34 @@ export async function collectBackup(db: SqlDb, dirs: MediaDirs, modules: BackupM
   return { manifest: { format: 'shepherd/backup', version: 1, createdAt: now.toISOString(), modules, media: media.filter((m) => /^[0-9a-f]{64}$/.test(m.sha256)), songs, presentations, presentationGroups, presentationOrder, library: libraryId(db), ids, themes, playlists, usage, ...(settings ? { settings } : {}), ...(settings && ownDefault ? { defaultTheme: ownDefault.name } : {}), ...(want.has('bibles') ? { bibles } : {}) }, files }
 }
 
-/** Writes to a temporary file first, so a failed backup never replaces a good one. Returns the size in bytes. */
+/**
+ * Writes to a temporary file first, so a failed backup never replaces a good one. Returns the size in bytes.
+ * Round 203: through one pipeline. Before, a drive that became full left the backup waiting forever (and every automatic backup behind
+ * it), and one that became full in the very last piece gave a cut-off file that was taken for a good one.
+ */
 export async function writeBackupFile(path: string, c: Collected, dirs: MediaDirs): Promise<number> {
   const tmp = `${path}.partial`
-  const out = createWriteStream(tmp)
-  const write = (chunk: Buffer | string): Promise<void> => new Promise((res, rej) => { out.write(chunk, (e) => (e ? rej(e) : res())) })
-  try {
+  async function* parts(): AsyncGenerator<Buffer> {
     const json = Buffer.from(JSON.stringify(c.manifest), 'utf8')
-    await write(`${BACKUP_MAGIC}\nM ${json.length}\n`)
-    await write(json)
-    await write('\n')
+    yield Buffer.from(`${BACKUP_MAGIC}\nM ${json.length}\n`)
+    yield json
+    yield Buffer.from('\n')
     for (const f of c.files) {
-      await write(`B ${f.sha} ${f.size}\n`)
+      yield Buffer.from(`B ${f.sha} ${f.size}\n`)
       let sent = 0
-      await new Promise<void>((resolve, reject) => {
-        const rs = createReadStream(assetPath(dirs, f.fileName))
-        rs.on('data', (chunk) => {
-          sent += (chunk as Buffer).length
-          if (!out.write(chunk)) { rs.pause(); out.once('drain', () => rs.resume()) }
-        })
-        rs.on('end', resolve)
-        rs.on('error', reject)
-      })
+      for await (const chunk of createReadStream(assetPath(dirs, f.fileName))) { sent += (chunk as Buffer).length; yield chunk as Buffer }
       if (sent !== f.size) throw new Error('A media file changed while the backup was being written. Try again.')
-      await write('\n')
+      yield Buffer.from('\n')
     }
-    await new Promise<void>((resolve, reject) => { out.end(() => resolve()); out.on('error', reject) })
+  }
+  try {
+    await pipeline(parts, createWriteStream(tmp))
     await fs.rename(tmp, path)
     return (await fs.stat(path)).size
   } catch (e) {
-    out.destroy()
-    await fs.rm(tmp, { force: true })
-    throw e
+    await fs.rm(tmp, { force: true }).catch(() => undefined)
+    const code = (e as { code?: string }).code
+    throw code === 'ENOSPC' ? new Error('There is not enough free space on that drive.') : code === 'ENOENT' ? new Error('The folder could not be found. Is the drive still connected?') : e
   }
 }
 
@@ -390,6 +387,14 @@ export async function restoreBackup(db: SqlDb, dirs: MediaDirs, path: string, mo
       continue
     }
     const at = blobs.get(a.sha256)
+    // Round 203: a backup without media files, on the computer it was made on: the file is still in the media folder.
+    const own = /^[0-9a-f]{64}$/.test(a.sha256) && /^[a-z0-9]{1,5}$/.test(a.ext) ? `${a.sha256.slice(0, 16)}.${a.ext}` : ''
+    if (!at && own && (await fs.stat(assetPath(dirs, own)).catch(() => null))?.size === a.sizeBytes) {
+      ids.set(a.id, insertAsset(db, { category: a.category, name: a.name, fileName: own, sha256: a.sha256, sizeBytes: a.sizeBytes, mime: a.mime }).id)
+      details(a, ids.get(a.id) as number, true)
+      res.media.added++
+      continue
+    }
     if (!a.hasFile || !at) {
       res.media.missing++
       if (opts.placeholders && /^[0-9a-f]{64}$/.test(a.sha256) && /^[a-z0-9]{1,5}$/.test(a.ext)) {

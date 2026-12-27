@@ -1,3 +1,4 @@
+import { localDay } from '@shared/ccli'
 import { dialog, type BrowserWindow } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
@@ -41,7 +42,7 @@ async function freePath(dir: string, base: string, ext: string): Promise<string>
   }
 }
 
-const today = (): string => new Date().toISOString().slice(0, 10)
+const today = (): string => localDay(new Date())
 
 /** Every presentation and template, plus the pictures and videos they use, in one file another LeurCast can import. */
 export async function exportPresentations(db: SqlDb, dirs: MediaDirs, win: BrowserWindow): Promise<TransferOutcome | null> {

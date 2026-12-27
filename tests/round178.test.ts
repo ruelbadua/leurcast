@@ -144,7 +144,7 @@ describe('Round 178: the check\'s window', () => {
   })
   it('the window never names a file to check or change', () => {
     const p = readFileSync('src/preload/index.ts', 'utf8')
-    expect(p).toContain("ipcRenderer.invoke('sync:fix')"); expect(p).toContain("ipcRenderer.invoke('sync:check', last)")
+    expect(p).toContain("invoke('sync:fix')"); expect(p).toContain("invoke('sync:check', last)")
   })
 })
 

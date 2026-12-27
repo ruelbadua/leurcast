@@ -3,6 +3,7 @@ import { parseStreamProgramCommand, type StreamProgramEngine } from './streamPro
 import { BIBLE_CATALOG } from '@shared/bibleCatalog'
 import { isDefaultRouting } from '@shared/audioRoutes'
 import { log } from './log'
+import { localDay } from '@shared/ccli'
 import { isRemoteServiceInput } from '@shared/serviceStart'
 import { BrowserWindow, app, dialog, ipcMain, shell } from 'electron'
 import { promises as fs } from 'fs'
@@ -319,7 +320,7 @@ export function registerIpc(
     operatorOnly(e)
     const modules = backupModules(raw)
     const r = await dialog.showSaveDialog(win(), {
-      title: 'Save backup', defaultPath: `LeurCast backup ${new Date().toISOString().slice(0, 10)}.shepbackup`,
+      title: 'Save backup', defaultPath: `LeurCast backup ${localDay(new Date())}.shepbackup`,
       filters: [{ name: 'LeurCast backup', extensions: ['shepbackup'] }]
     })
     if (r.canceled || !r.filePath) return null

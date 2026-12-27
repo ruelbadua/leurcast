@@ -1,3 +1,4 @@
+import { localDay } from '@shared/ccli'
 import { useEffect, useState } from 'react'
 import { CalendarCheck, CheckCircle2, FilePlus2, KeyRound, Library, Square } from 'lucide-react'
 import type { PcoPlan, PcoPreview, PcoServiceType, PcoStatus } from '@shared/planningCenter'
@@ -87,7 +88,7 @@ export function PlanningCenterDialog() {
     showInfo(`Service imported${n ? `, with ${n} new song${n === 1 ? '' : 's'}` : ''}.${b ? ` ${b} item${b === 1 ? ' is a blank slide' : 's are blank slides'} to fill in (see each item's notes).` : ''}`)
   }
 
-  const upcoming = (p: PcoPlan) => !p.sortDate || p.sortDate.slice(0, 10) >= new Date().toISOString().slice(0, 10)
+  const upcoming = (p: PcoPlan) => !p.sortDate || p.sortDate.slice(0, 10) >= localDay(new Date())
   const icon = (b: PcoPreview['rows'][number]['becomes']) => b === 'library' ? <Library size={14} className="shrink-0 text-ok" aria-label="In your library" /> : b === 'new' ? <FilePlus2 size={14} className="shrink-0 text-preview" aria-label="New song" /> : <Square size={14} className="shrink-0 text-muted" aria-label="Blank slide" />
 
   return (

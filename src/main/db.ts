@@ -15,13 +15,18 @@ const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as { Data
 
 export function openDb(path: string): Db {
   const db = new DatabaseSync(path, { enableForeignKeyConstraints: true })
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA foreign_keys = ON')
-  // Another LeurCast process (or a backup tool) holding the file briefly waits instead of failing at once.
-  db.exec('PRAGMA busy_timeout = 3000')
-  db.exec('PRAGMA synchronous = NORMAL') // safe with WAL: a power cut can lose the last moment of work but never corrupts
-  migrate(db, bundledMigrations())
-  return db
+  try {
+    db.exec('PRAGMA journal_mode = WAL')
+    db.exec('PRAGMA foreign_keys = ON')
+    // Another LeurCast process (or a backup tool) holding the file briefly waits instead of failing at once.
+    db.exec('PRAGMA busy_timeout = 3000')
+    db.exec('PRAGMA synchronous = NORMAL') // safe with WAL: a power cut can lose the last moment of work but never corrupts
+    migrate(db, bundledMigrations())
+    return db
+  } catch (e) {
+    db.close() // Round 203: Windows does not let anyone rename a file that is still open, and a damaged library has to be put aside
+    throw e
+  }
 }
 
 /** Writes the WAL back into the database file and closes it (on quit), so the library is one tidy file. */

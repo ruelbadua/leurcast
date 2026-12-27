@@ -146,7 +146,7 @@ export class StorageCleanup {
     const tick = (): void => {
       if (!this.settings().auto) return
       const last = this.state.lastRunAt
-      if (last !== null && this.now() - last < 23 * 60 * 60 * 1000) return
+      if (last !== null && last <= this.now() && this.now() - last < 23 * 60 * 60 * 1000) return
       void this.run().catch((e: Error) => log('warn', `Storage cleanup failed: ${e.message}`))
     }
     void this.load().then(() => { setTimeout(tick, 10 * 60 * 1000).unref?.() })

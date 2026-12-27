@@ -17,7 +17,7 @@ export function tx<T>(db: SqlDb, fn: () => T): T {
     db.exec('COMMIT')
     return r
   } catch (e) {
-    db.exec('ROLLBACK')
+    try { db.exec('ROLLBACK') } catch { /* Round 203: on a full drive SQLite has undone it already; this error would hide the real one */ }
     throw e
   }
 }

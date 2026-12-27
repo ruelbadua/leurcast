@@ -1,11 +1,11 @@
 import './appIdentity' // first: the app's name and where its data lives
 import { CameraWall } from './cameraWall'
 import { parseSeen, parseStreamShots, type WallOpen } from '@shared/cameraWall'
-import { app, session, BrowserWindow, ipcMain, net, powerSaveBlocker, webFrameMain } from 'electron'
+import { app, dialog, session, BrowserWindow, ipcMain, net, powerSaveBlocker, webFrameMain } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'path'
 import { spawn } from 'node:child_process'
-import { closeDb, openDb } from './db'
+import { closeDb } from './db'
 import { SettingsStore } from './settings'
 import { tidyLinks } from './links'
 import { LiveEngine } from './liveEngine'
@@ -38,7 +38,7 @@ import { ensurePresets } from './themeRepo'
 import { cleanIncomplete } from './bibleRepo'
 import { phoneBible } from './phoneBible'
 import { ensureBuiltInTemplates } from './presentationRepo'
-import { log } from './log'
+import { log, logFile } from './log'
 import { freezeCountdownLooks } from './playlistRepo'
 import { EMBED_URLS, YOUTUBE_PAGE_URLS, frameProblem, relaxFraming, withEmbedReferer, youtubePlayerFor } from './frameHeaders'
 import { AudioController } from './audioController'
@@ -57,6 +57,10 @@ import { ObsLink } from './obs'
 import { DmxOutput } from './dmxOutput'
 import { scheduleActions } from '@shared/streamSchedule'
 import { PexelsService } from './pexels'
+import { lastBackupFolder, newestBackup, openLibrary, type Answer, type FoundBackup } from './libraryStart'
+import { restoreBackup } from './backup'
+import { plainMessage } from '@shared/plainError'
+import { localDay } from '@shared/ccli'
 import { StreamController, type CaptureHandle } from './streamController'
 import { CaptureHub } from './captureHub'
 import { AppAudioFeed } from './appAudioFeed'
@@ -87,7 +91,7 @@ import { drawSvgFrames } from './loopFrames'
 import { motionAssetId, SVG_MOTIONS, USER_ID } from '@shared/motionDesigns'
 import { readFile } from 'node:fs/promises'
 import * as mediaRepo from './mediaRepo'
-import { assetPath } from './mediaFiles'
+import { adoptFiles, assetPath } from './mediaFiles'
 import { EMPTY_FEED } from '@shared/stage'
 import { LipCheck } from './lipCheck'
 import { CAM_NOTE, CameraDelay, parseCameraNote } from '@shared/liveSync'
@@ -152,8 +156,21 @@ app.whenReady().then(async () => {
     app.exit(r?.ok ? 0 : 1)
     return
   }
-  const db = openDb(join(app.getPath('userData'), 'library.db'))
   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
+  // Round 203: a damaged library is asked about, instead of a LeurCast that runs without a window.
+  const backups = join(app.getPath('userData'), 'Backups'), backupState = join(app.getPath('userData'), 'auto-backup.json')
+  const opened = await openLibrary({
+    path: join(app.getPath('userData'), 'library.db'), log,
+    backup: () => newestBackup([...new Set([backups, ...lastBackupFolder(backupState)])]),
+    ask: askAboutLibrary,
+    restore: async (fresh, path) => {
+      const res = await restoreBackup(fresh, dirs, path, ['songs', 'presentations', 'themes', 'playlists', 'usage', 'settings', 'bibles', 'media'])
+      const store = new SettingsStore(fresh)
+      for (const [k, v] of Object.entries(res.settings.values)) { try { store.set(k, v) } catch { /* a setting this version does not know */ } }
+    }
+  })
+  if (!opened) return app.exit(0)
+  const db = opened.db
   handleMediaProtocol(db, dirs, () => normalizeUiPrefs(settings.get('ui')).media.folders, (id) => posters.get(id), (id) => previews.pathFor(id), join(dirs.root, 'loop-videos'))
   // Round 161: small preview copies of large videos for the Live monitor, Preview monitor, slide cards and stage display, so they
   // stop decoding the full original again next to the audience screen (src/main/videoPreview.ts). Made only while nothing plays.
@@ -191,6 +208,11 @@ app.whenReady().then(async () => {
   // The LeurCast splash screen plays while everything below gets ready (Settings > General can turn it off).
   const splash = settings.get('splashScreen') !== false ? new Splash() : null
   splash?.open()
+  // Round 203: a backup made without media files, or an empty library, does not know every file in the media folder: they are listed again.
+  if (opened.recovered) {
+    try { const n = await adoptFiles(db, dirs); if (n) log('info', `Listed ${n} media file(s) again that the library did not know`) }
+    catch (e) { log('warn', 'Could not list the media files again', e) }
+  }
   const engine = new LiveEngine()
   const recovery = trackSession(settings) // read before the engine overwrites the saved slide below
 
@@ -661,7 +683,7 @@ app.whenReady().then(async () => {
           portIsFree, serverRunningOn: () => (network.serverRunning ? network.info().port : null),
           lanAddresses: () => lanAddresses(networkInterfaces() as never), resolveHost: canResolve
         })
-        return { items, report: formatReport(items, { app: app.getVersion(), os: `${osType()} ${release()}`, when: new Date().toISOString().slice(0, 16).replace('T', ' ') }) }
+        return { items, report: formatReport(items, { app: app.getVersion(), os: `${osType()} ${release()}`, when: `${localDay(new Date())} ${new Date().toTimeString().slice(0, 5)}` }) }
       } finally { checking = null }
     })()
     return checking
@@ -940,7 +962,7 @@ app.whenReady().then(async () => {
 
   // Round 69: automatic backups and storage cleanup.
   const autoBackup = new AutoBackup({
-    db, dirs, stateFile: join(app.getPath('userData'), 'auto-backup.json'), defaultFolder: join(app.getPath('userData'), 'Backups'),
+    db, dirs, stateFile: backupState, defaultFolder: backups,
     settings: () => settings.get('autoBackup') ?? DEFAULT_AUTO_BACKUP, appSettings: () => settings.all() as unknown as Record<string, unknown>,
     busy: () => streamWasActive || isRecording(recorder.get()),
     onChange: () => windows.sendOperator('autoBackup:changed', null)
@@ -1048,9 +1070,32 @@ app.whenReady().then(async () => {
   setTimeout(() => windows.openExtrasAtStart(license.can('extraOutputs')), 2500) // after the operator window, so it keeps the front
   windows.createOperator(splash ? (show) => splash.handOver(show) : undefined)
   log('info', `Started v${app.getVersion()}`)
+}).catch((e: Error) => {
+  // Round 203: whatever keeps LeurCast from starting is said, and it ends (or the next start would find this one still running).
+  log('error', 'LeurCast could not start', e)
+  dialog.showErrorBox('LeurCast could not start', `${plainMessage(e.message)}\n\nIf this stays, send this file to support:\n${logFile()}`)
+  app.exit(1)
 })
 
 app.on('window-all-closed', () => app.quit())
+}
+
+/** Round 203: the question when the library file is damaged (see libraryStart.ts). */
+async function askAboutLibrary(newest: FoundBackup | null, problem: string | null): Promise<Answer> {
+  for (;;) {
+    const choices: { label: string; answer: Answer | 'choose' }[] = [
+      ...(newest ? [{ label: `Use the backup of ${newest.at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`, answer: { do: 'restore', path: newest.path } as Answer }] : []),
+      { label: 'Choose a backup…', answer: 'choose' }, { label: 'Start with an empty library', answer: { do: 'empty' } }, { label: 'Quit', answer: { do: 'quit' } }]
+    const r = await dialog.showMessageBox({
+      type: 'warning', title: 'LeurCast', noLink: true, buttons: choices.map((c) => c.label), defaultId: 0, cancelId: choices.length - 1,
+      message: problem ? 'That backup could not be used' : 'LeurCast’s library file is damaged',
+      detail: `${problem ? `${plainMessage(problem)}\n\n` : 'This can happen after a power cut or when a drive is failing. '}Songs, presentations, services and settings can come back from a backup. Your pictures and videos are not affected. The damaged file is kept beside the new one.`
+    })
+    const a = choices[r.response]?.answer ?? { do: 'quit' }
+    if (a !== 'choose') return a
+    const f = await dialog.showOpenDialog({ title: 'Choose a backup', properties: ['openFile'], filters: [{ name: 'LeurCast backup', extensions: ['shepbackup'] }] })
+    if (!f.canceled && f.filePaths[0]) return { do: 'restore', path: f.filePaths[0] }
+  }
 }
 
 /** End-to-end tests only (CUEDECK_E2E=1): a stand-in Planning Center on this computer. Never anything but a loopback address. */

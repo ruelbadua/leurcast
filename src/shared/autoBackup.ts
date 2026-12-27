@@ -26,12 +26,15 @@ export function isAutoBackupSettings(x: unknown): x is AutoBackupSettings {
 export const autoBackupModules = (s: AutoBackupSettings): BackupModule[] =>
   ['songs', 'presentations', 'themes', 'playlists', 'usage', 'settings', 'bibles', ...(s.media ? (['media'] as const) : [])]
 
-const DAY = 24 * 60 * 60 * 1000
+const DAY = 24 * 60 * 60 * 1000, HOUR = 60 * 60 * 1000
 export const intervalMs = (s: AutoBackupSettings): number => (s.every === 'week' ? 7 * DAY : DAY)
 
 /** Whether a backup is due now. A failed attempt waits an hour before the next try (not a whole day). */
 export function backupDue(s: AutoBackupSettings, lastAt: number | null, lastTryAt: number | null, now: number): boolean {
   if (!s.enabled) return false
+  // Round 203: a time in the future (the computer's clock was wrong then) does not count, or no backup would be made until that day.
+  if (lastAt !== null && lastAt > now + HOUR) lastAt = null
+  if (lastTryAt !== null && lastTryAt > now + HOUR) lastTryAt = null
   if (lastTryAt !== null && now - lastTryAt < 60 * 60 * 1000 && (lastAt === null || lastTryAt > lastAt)) return false
   return lastAt === null || now - lastAt >= intervalMs(s) - 5 * 60 * 1000 // a few minutes early is fine: "every day" stays daily
 }

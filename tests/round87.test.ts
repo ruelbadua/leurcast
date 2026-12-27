@@ -172,6 +172,6 @@ describe('round 87: why a phone cannot reach this computer (the computer cannot 
     const ipc = read('src/main/ipc.ts')
     expect(ipc).toMatch(/ipcMain\.handle\('network:check', async \(e, phone: unknown\) => \{\s*operatorOnly\(e\)/)
     expect(ipc).toMatch(/ipcMain\.handle\('network:fix', async \(e, id: unknown\) => \{\s*operatorOnly\(e\)\s*if \(id !== 'firewall' && id !== 'inboundRules' && id !== 'private'\)/)
-    expect(read('src/preload/index.ts')).toContain("check: (phone?: string): Promise<NetCheckReport> => ipcRenderer.invoke('network:check', phone ?? null)")
+    expect(read('src/preload/index.ts')).toContain("check: (phone?: string): Promise<NetCheckReport> => invoke('network:check', phone ?? null)")
   })
 })

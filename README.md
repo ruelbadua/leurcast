@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 203: a check for system faults (full drive, damaged library, wrong clock)
+
+- **Damaged library (`src/main/libraryStart.ts`):** LeurCast ran without a window and without a word. It now checks the file at the start (`quick_check`, about 30 ms for 30 MB) and asks: the newest automatic backup, another backup, an empty library, or quit. The damaged file is only renamed ("library damaged DATE.db"). Files in the media folder that the new library does not know are listed again (`adoptFiles`); automatic backups now carry the names of all media, also without the files.
+- **Backups (`writeBackupFile`) and media copies (`copyWithHash`)** go through one `pipeline`. A full or unplugged drive made a backup wait forever, with every later automatic backup behind it; space ending in the last piece gave a cut-off file that was taken for a whole one.
+- **Full drive under the library:** the failing `ROLLBACK` hid the real reason (`tx`). Errors of the main process pass once through `src/shared/plainError.ts` in the preload, without "Error invoking remote method…".
+- **Clock:** file names used the UTC date (yesterday's, before 8 am in the Philippines). A last backup or cleanup dated in the future no longer blocks the next one.
+- **Small window, large interface:** Black screen stays in view while the bottom bar scrolls; at the last step the top bar leaves out its search, the version and Undo/Redo (Ctrl+Z and Ctrl+Shift+Z still work).
+- **Checked without a fault:** wrong values into every operator call and setting, about 2,100 random clicks, wrong requests to the phone and desk server, damaged files at every import, a hard stop while saving, backup and restore into a new library, songs and services deleted while live, a crashed audience window.
+
 ## Round 202: publishing without a collision; more words translated
 
 - **"422 Published releases must have a valid tag":** electron-builder uploads the installer and its blockmap at the same moment, and each made the release `v0.9.8`; GitHub refused the second. (`PublishManager.getOrCreatePublisher` waits before it remembers the publisher, so two are made.) The tag was pushed as well, so the Release workflow published 0.9.8 completely a few minutes later; its installer and `latest.yml` were compared and match.

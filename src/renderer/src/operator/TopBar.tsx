@@ -344,7 +344,7 @@ export function TopBar() {
   const presUndo = usePresentations((s) => s.canUndo)
   const presRedo = usePresentations((s) => s.canRedo)
   const bar = useRef<HTMLElement>(null)
-  const fit = useFit(bar, 8, headerOverflows, `${settings.churchName}|${settings.uiScale}|${settings.language}`)
+  const fit = useFit(bar, 9, headerOverflows, `${settings.churchName}|${settings.uiScale}|${settings.language}`)
   const editing = (mode === 'songs' && !!song) || mode === 'presentations'
   const undoOn = mode === 'presentations' ? presUndo : canUndo
   const redoOn = mode === 'presentations' ? presRedo : canRedo
@@ -363,13 +363,13 @@ export function TopBar() {
           {/* The LeurCast logo at its full size, with the version beside it on the same line (the church's name is in the tooltip). */}
           <span className="flex items-center gap-2 leading-none" title={`LeurCast ${versionLabel(appInfo?.version ?? '')}${settings.churchName ? ` · ${settings.churchName}` : ''}`} data-brand>
             {fit >= 6 ? <BrandIcon size={26} /> : <BrandLockup height={26} />}
-            <span className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-muted" data-version>{versionLabel(appInfo?.version ?? '')}</span>
+            {fit < 9 && <span className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] font-medium tabular-nums leading-none text-muted" data-version>{versionLabel(appInfo?.version ?? '')}</span>}
           </span>
           <UpdateLink />
         </div>
         <ServiceModeSwitch compact={fit >= 5} />
         <SaveStatus compact={fit >= 5} />
-        <GlobalSearch compact={fit >= 7} />
+        {fit < 9 && <GlobalSearch compact={fit >= 7} />}
         {/* Round 202: with no room at all it covered the screen buttons; the Playlists page has the same list. */}
         {fit < 8 && <PlaylistPicker compact={fit >= 7} />}
       </div>
@@ -417,8 +417,8 @@ export function TopBar() {
         <StreamButton compact={fit >= 5} />
         <LiveBadge compact={fit >= 7} />
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        {!serviceMode && <button aria-label={t('top.undo')} title={`${t('top.undo')} (Ctrl+Z)`} disabled={!editing || !undoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().undo() : undoSong())} className={icon}><Undo2 size={16} /></button>}
-        {!serviceMode && <button aria-label={t('top.redo')} title={`${t('top.redo')} (Ctrl+Shift+Z)`} disabled={!editing || !redoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().redo() : redoSong())} className={icon}><Redo2 size={16} /></button>}
+        {!serviceMode && fit < 9 && <button aria-label={t('top.undo')} title={`${t('top.undo')} (Ctrl+Z)`} disabled={!editing || !undoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().undo() : undoSong())} className={icon}><Undo2 size={16} /></button>}
+        {!serviceMode && fit < 9 && <button aria-label={t('top.redo')} title={`${t('top.redo')} (Ctrl+Shift+Z)`} disabled={!editing || !redoOn} onClick={() => (mode === 'presentations' ? usePresentations.getState().redo() : redoSong())} className={icon}><Redo2 size={16} /></button>}
         <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />
         <AppMenu className={icon} label={t('top.settings')} />
         <HelpMenu className={icon.replace('p-2', 'p-1.5')} label={t('top.help')} />

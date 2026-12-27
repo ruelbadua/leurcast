@@ -13,7 +13,7 @@ import {
   type AutoBackupFile, type AutoBackupSettings, type AutoBackupStatus
 } from '@shared/autoBackup'
 
-interface State { lastAt: number | null; lastTryAt: number | null; lastError: string | null }
+interface State { lastAt: number | null; lastTryAt: number | null; lastError: string | null; folder?: string } // folder: where to look when the library is damaged (libraryStart.ts)
 
 export class AutoBackup {
   private state: State = { lastAt: null, lastTryAt: null, lastError: null }
@@ -91,19 +91,20 @@ export class AutoBackup {
         let name = autoBackupName(new Date(this.now()))
         const existing = await fs.readdir(dir).catch(() => [] as string[])
         if (existing.includes(name)) name = autoBackupName(new Date(this.now() + 60_000)) // two in the same minute
-        const c = await collectBackup(this.o.db, this.o.dirs, autoBackupModules(s), new Date(this.now()), this.o.appSettings())
+        const c = await collectBackup(this.o.db, this.o.dirs, autoBackupModules(s), new Date(this.now()), this.o.appSettings(), { listMedia: true })
         const part = join(dir, `.${name}.part`)
         const bytes = await writeBackupFile(part, c, this.o.dirs)
         await fs.rename(part, join(dir, name))
         this.state.lastAt = this.now()
         this.state.lastError = null
+        this.state.folder = dir
         for (const old of toPrune(await fs.readdir(dir), s.keep)) await fs.rm(join(dir, old), { force: true }).catch(() => undefined)
         log('info', `Automatic backup saved: ${name} (${Math.round(bytes / 1024)} KB)`)
         return { name, bytes, at: this.state.lastAt }
       } catch (e) {
         this.state.lastError = `The automatic backup could not be saved: ${(e as Error).message}`
         log('warn', this.state.lastError)
-        for (const n of await fs.readdir(dir).catch(() => [] as string[])) if (n.endsWith('.part') && n.startsWith('.LeurCast auto backup')) await fs.rm(join(dir, n), { force: true }).catch(() => undefined)
+        for (const n of await fs.readdir(dir).catch(() => [] as string[])) if (/\.part(\.partial)?$/.test(n) && n.startsWith('.LeurCast auto backup')) await fs.rm(join(dir, n), { force: true }).catch(() => undefined)
         throw new Error(this.state.lastError)
       } finally {
         await this.save().catch(() => undefined)

@@ -24,7 +24,7 @@ import { formatDiagnostics, recentLogProblems, recoveryOffer, type DiagnosticsIn
 /** Remembers whether the app closed normally, so a crash or power cut can be told apart from a normal quit. */
 export function trackSession(settings: SettingsStore): RecoveryOffer | null {
   const offer = recoveryOffer(settings.getInternal('session.lastLive'), settings.getInternal('session.cleanExit'), Date.now())
-  settings.setInternal('session.cleanExit', false)
+  try { settings.setInternal('session.cleanExit', false) } catch (e) { log('warn', 'Could not note that LeurCast is running', e) } // Round 203: a full drive must not keep it from starting
   atQuit(() => { try { settings.setInternal('session.cleanExit', true) } catch { /* closing anyway */ } })
   if (offer) log('warn', `LeurCast did not close normally last time; offering to restore "${offer.title}"`)
   return offer

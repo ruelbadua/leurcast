@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 208: slides move in the song editor, and the technician desk shows what the audience sees
+
+- **Drag slides in the song editor** (`SongStudio.tsx`): by the grip, with mouse, pen or finger; the line shows the place and names the section. The list scrolls near its ends, Escape cancels, the arrow keys on the grip do the same. `placeAt` and `stepSlide` in `src/shared/songOps.ts` decide; one move is one Undo.
+- **Delete icons are red** in every icon colour setting. The old rule named a class the icon does not have. On a red or accent-coloured button the icon keeps the button's text colour.
+- **Web pages on the desk** (Q208-01): the monitor (`/output?…&desk=1`) and the live slide card show the audience screen's own picture of the page (`/api/stage/web.jpg` with the desk's sign-in), at most about 4 a second while only desks look.
+- **Videos on the desk** (Q208-02): the monitor plays a small muted copy (`/media/ID?small=1`, desks only) in step with the audience. Before, it showed the poster, taken 1 second in. Posters now skip pictures of one plain colour (`src/shared/plainPicture.ts`); an old plain one is made again when it is next needed.
+- **Camera pictures** (Q208-04): 66 ms apart for a desk (33 ms for one camera without a stream) instead of 200, and sent after 8 ms instead of 40. `wallPace` slows down when pictures are not fetched. While streaming, the stream's page rests at least twice as long as the pictures took. Phones and the operator's panel stay at 5 a second.
+- **Music library on the desk** (Q208-03): 8 pixels under the search box, and both headings on one line.
+
 ## Round 207: a warning for slides with too much text, and the memory question answered
 
 - **"Text too long"** (Q206-05): `TextFitMeter` in `src/renderer/src/operator/TextFit.tsx` draws each slide's words once, out of sight, with the audience screen's own renderer and words area, and measures the lines; `src/shared/textFit.ts` decides. Six slides at a time, and the answer is kept until the words, the style or the layout change. The mark is on slide cards and lists; the editors say what to do. Text is never made smaller by itself.

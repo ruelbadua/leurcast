@@ -4,6 +4,29 @@ One list for all faults found by testing. A fault gets a number once and keeps i
 
 Severity: **CRITICAL** stops a service or loses data. **HIGH** disturbs a service and the operator is not told. **MEDIUM** a feature fails or misleads, with a way around it. **LOW** small.
 
+## Round 208 (reported by the user, build tested: Round 207)
+
+| ID | Module | Severity | In short | Status |
+|---|---|---|---|---|
+| Q208-01 | Technician desk | MEDIUM | A web presentation stays on its first slide in the monitor and on the slide card | Fixed in Round 208, retest passed with a local test page (Canva itself cannot be reached from the test computer) |
+| Q208-02 | Technician desk | MEDIUM | The monitor is white while a video plays that begins white | Fixed in Round 208, retest passed. The user's own video was not available, so that this was their cause is likely, not proven |
+| Q208-03 | Technician desk | LOW | The search box of the music library touches the list under it | Fixed in Round 208, retest passed at four screen sizes |
+| Q208-04 | Technician desk | MEDIUM | Camera pictures move in five steps a second | Fixed in Round 208, measured below |
+| Q208-05 | Icons | LOW | Delete icons are not red: the colour rule named a class that does not exist | Fixed in Round 208, retest passed |
+
+Q208-04, three test cameras at 30 pictures a second, desk and LeurCast on one Linux computer:
+
+| | Round 207 | Round 208 |
+|---|---|---|
+| Pictures a second, each camera | 5 | 15 |
+| The same while streaming | 4.8 to 5 | 14.5 to 14.9 |
+| One camera, no stream | not measured | 30 |
+| From LeurCast to the desk's screen (middle / 95 %) | 43 / 47 ms | 13 / 17 ms |
+| Desk that needs 0.4 s for every request | not measured | slows to 5 made a second, back above 12 when the delay ends |
+| Stream while the desk looks: pictures sent in 5 s / waits / lost | 150 / 0 / 0 | 150 / 0 / 0 |
+
+The tests are in `tests/round208.test.ts`.
+
 ## Round 206 (build tested: Round 205)
 
 | ID | Module | Severity | In short | Status |
@@ -86,7 +109,8 @@ The tests for the fixes are in `tests/round206fixes.test.ts`.
   | 7.9 | 781 | 39 | 134 MB | 195 MB |
   | 9 (end) | 889 | 44 | 135 MB | 201 MB |
 
-- **Limits:** the full hour had not been repeated without the recorder when this was written; the nine minutes loaded more videos (44) than that hour did (24). Measured on Linux, with the audience window open and no phones or stage. On Windows, the System page shows the memory of each window.
+- **The full hour without the recorder** (finished after Round 207): 1,439 slides, 24 videos, none failed. 112 MB at the start, 133 MB after 7.5 minutes, 136 MB after 60 minutes: level.
+- **Limits:** measured on Linux, with the audience window open and no phones or stage. On Windows, the System page shows the memory of each window.
 - **In LeurCast:** the recorder is never switched on. The two places that use the browser's debugger (control of web pages, the lyrics browser) only send clicks, keys and the dark-mode hint.
 - **Correction:** Round 206 suspected media players that are tidied late. That was wrong. No code was changed for this item.
 

@@ -3,10 +3,12 @@ import { openCamera } from './lib/camera'
 
 /**
  * Round 198: the hidden window behind the technician desk's camera pictures. It opens the cameras it is told to and hands over a small
- * picture of each a few times a second; nothing is drawn here. A camera that fails is tried again every 4 s.
+ * picture of each up to 15 times a second (round 208: at the pace main asks for); nothing is drawn here. A camera that fails is tried again every 4 s.
  */
 interface Reader { read(): Promise<{ done: boolean; value?: VideoFrame }>; cancel(): Promise<void> }
 type Processor = new (o: { track: MediaStreamTrack; maxBufferSize?: number }) => { readable: { getReader(): Reader } }
+
+let every = WALL_EVERY_MS
 
 class Cam {
   private off = false
@@ -34,8 +36,8 @@ class Cam {
       const { done, value: f } = await r.read().catch(() => ({ done: true, value: undefined }))
       if (done || !f || this.off) { f?.close(); break }
       const now = performance.now()
-      // A little early counts: at 30 pictures a second every sixth one is due just before its time.
-      if (busy || now - last < WALL_EVERY_MS - 10) { f.close(); continue }
+      // Half a picture early counts: a camera's pictures never come exactly on time (20, 25 or 30 a second).
+      if (busy || now - last < every - 16) { f.close(); continue }
       last = now; busy = true
       const h = Math.max(2, Math.round((WALL_WIDTH * f.displayHeight) / f.displayWidth))
       if (!canvas || canvas.height !== h) canvas = new OffscreenCanvas(WALL_WIDTH, h)
@@ -61,6 +63,7 @@ class Cam {
 }
 
 const cams = new Map<string, Cam>()
+window.api.cameraWall.onPace((ms) => { every = ms })
 window.api.cameraWall.onPlan(async ({ n, cams: want }) => {
   const same = (a: WallOpen, b: WallOpen): boolean => JSON.stringify(a) === JSON.stringify(b)
   const closing = [...cams].filter(([k, c]) => !want.some((w) => w.key === k && same(w, c.c))).map(([k, c]) => { cams.delete(k); return c.close() })

@@ -24,7 +24,7 @@ export function CameraPictures({ cam, target }: { cam: CameraSettings; target: C
           if (off) return
           for (const c of list) if (c.jpg) pics.set(c.id, { n: c.n, jpg: c.jpg })
           setCams(list.map((c) => ({ ...c, jpg: pics.get(c.id)?.jpg })))
-          await wait(30)
+          await wait(150)
         } catch { await wait(2000) }
       }
     })()

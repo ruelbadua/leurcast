@@ -12,7 +12,8 @@ export type WebPicture = { jpeg: Buffer; seq: number } | 'wait' | 'none'
  * yet (still loading, or the audience screen opens later) is looked for again until it comes.
  */
 export class WebPictures {
-  private followers = new Set<(p: WebPicture) => void>()
+  /** Each follower, and whether calm pictures (at most four a second) are enough for it (round 208: the technician desk). */
+  private followers = new Map<(p: WebPicture) => void, boolean>()
   private now: WebPicture = 'wait'
   private seq = 0
   private leave: (() => void) | null = null
@@ -25,8 +26,8 @@ export class WebPictures {
   get following(): number { return this.followers.size }
 
   /** Follows the page; the state of the moment comes at once. Returns how to stop. */
-  follow(f: (p: WebPicture) => void): () => void {
-    this.followers.add(f)
+  follow(f: (p: WebPicture) => void, calm = false): () => void {
+    this.followers.set(f, calm)
     if (this.followers.size === 1) { this.run++; this.now = this.audienceOpen() ? 'wait' : 'none'; f(this.now); void this.look(this.run) }
     else f(this.now)
     return () => {
@@ -42,7 +43,7 @@ export class WebPictures {
   private tell(p: WebPicture): void {
     if (typeof p === 'string' && p === this.now) return
     this.now = p
-    for (const f of [...this.followers]) { try { f(p) } catch { /* that follower has gone */ } }
+    for (const f of [...this.followers.keys()]) { try { f(p) } catch { /* that follower has gone */ } }
   }
 
   private async look(run: number): Promise<void> {
@@ -52,7 +53,8 @@ export class WebPictures {
     if (this.now === 'none') this.tell('wait')
     const leave = await this.mirror.watch({
       frame: (jpeg) => { if (run === this.run) this.tell({ jpeg, seq: ++this.seq }) },
-      end: () => { if (run !== this.run) return; this.leave = null; this.tell(this.audienceOpen() ? 'wait' : 'none'); again() }
+      end: () => { if (run !== this.run) return; this.leave = null; this.tell(this.audienceOpen() ? 'wait' : 'none'); again() },
+      calm: () => ![...this.followers.values()].includes(false)
     }, false).catch(() => null)
     if (run !== this.run) { leave?.(); return }
     if (leave) this.leave = leave

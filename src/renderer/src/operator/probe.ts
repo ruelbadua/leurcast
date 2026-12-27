@@ -1,4 +1,5 @@
 import { describeMediaError } from '@shared/media'
+import { isPlain, POSTER_TIMES } from '@shared/plainPicture'
 import type { MediaAsset, MediaMeta } from '@shared/types'
 import { mediaUrl } from '../components/OutputView'
 
@@ -16,7 +17,7 @@ function waitFor(el: HTMLElement, ok: string, ms: number): Promise<void> {
   })
 }
 
-function snapshot(src: unknown, w: number, h: number): string | null {
+function snapshot(src: unknown, w: number, h: number, plain?: { is: boolean }): string | null {
   if (!w || !h) return null
   try {
     const c = document.createElement('canvas')
@@ -26,6 +27,7 @@ function snapshot(src: unknown, w: number, h: number): string | null {
     const ctx = c.getContext('2d')
     if (!ctx) return null
     ctx.drawImage(src as CanvasImageSource, 0, 0, c.width, c.height)
+    if (plain) plain.is = isPlain(ctx.getImageData(0, 0, c.width, c.height).data)
     return c.toDataURL('image/jpeg', 0.8)
   } catch { return null } // the preview image is optional; the file itself may still be fine
 }
@@ -60,9 +62,15 @@ export async function probeAsset(a: MediaAsset): Promise<MediaMeta> {
     if (a.type === 'audio') return { width: null, height: null, durationMs, thumbnail: null, probeError: null }
     let thumbnail: string | null = null
     try {
-      el.currentTime = Math.min(1, (el.duration || 2) / 2)
-      await waitFor(el, 'seeked', 20000)
-      thumbnail = snapshot(el, el.videoWidth, el.videoHeight)
+      // Round 208: a video that fades in from white or black gets a picture from further on, not a plain white one.
+      const last = (el.duration || 2) / 2
+      for (const at of POSTER_TIMES.filter((t, i) => i === 0 || (t > 0 && t <= last))) {
+        el.currentTime = Math.min(at, last)
+        await waitFor(el, 'seeked', 20000)
+        const plain = { is: false }, pic = snapshot(el, el.videoWidth, el.videoHeight, plain)
+        if (!thumbnail || !plain.is) thumbnail = pic
+        if (!plain.is) break
+      }
     } catch { /* no thumbnail, but the video opens */ }
     return { width: el.videoWidth || null, height: el.videoHeight || null, durationMs, thumbnail, probeError: null }
   } catch (e) {

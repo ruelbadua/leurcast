@@ -12,8 +12,8 @@ describe('round 98: the stream shows the web page on the audience screen itself'
 
   it('the stream page asks for the audience screen’s picture first, and keeps a fallback', () => {
     expect(page).toContain("im.src='/api/output/webmirror?'+cred")
-    expect(page).toContain('if(THUMB||!webWant)return false') // a phone’s live screen keeps the card
-    expect(page).toContain('if(i===0)webMirror(n);else webFallback(n)')
+    expect(page).toContain('if((THUMB&&!DESK)||!webWant)return false') // a phone’s live screen keeps the card
+    expect(page).toContain('else if(i===0)webMirror(n);else webFallback(n)')
     // the fallback: LeurCast’s stream window loads its own copy, OBS or vMix show the card
     expect(page).toContain("if(window.leurcastCapture){var f=document.createElement('iframe')")
     expect(page).toContain('placeholder(c,n.e)')

@@ -47,7 +47,7 @@ describe('Round 160: web pages show their own picture', () => {
     expect(ws).toContain('static readonly WEBPIC_SETTLE_MS = 2500')
     expect(ws).toContain('static readonly WEBPIC_MAX = 40')
     expect(ws).toMatch(/if \(live === u && this\.liveWebSeen && now - this\.liveWebSeen\.since >= WebServer\.WEBPIC_SETTLE_MS[\s\S]{0,120}const jpg = await this\.snapshot\(\)/)
-    expect(ws).toMatch(/\(this\.deps\.liveWebUrl\?\.\(\) \?\? null\) === u\)/)
+    expect(ws).toMatch(/\(this\.deps\.liveWebUrl\?\.\(\) \?\? null\) === u && !this\.deps\.plainPicture\?\.\(jpg\)\)/)
     // signed in (a picture element sends the token in the address), and a miss is never cached
     expect(ws).toMatch(/path === '\/api\/webpic'[\s\S]{0,900}this\.accessFor\(/)
     expect(ws).toContain("res.writeHead(404, this.baseHeaders({ 'Cache-Control': 'no-store' }))")

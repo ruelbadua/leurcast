@@ -1001,6 +1001,13 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 208
+401. The desk's monitor has no sound, and a video in it can be a fraction of a second beside the audience screen. **Open.**
+402. With the audience screen closed, the desk shows a card for a web page instead of its picture: there is no page to picture then. **Open.**
+403. The phone remote still shows videos by their poster, and cameras at 5 pictures a second, to keep phones and Wi-Fi light. **Open.**
+404. The camera pictures were measured with test cameras on one computer. The church PC with its two cameras and an iPad over Wi-Fi is not measured. **Open.**
+405. Several slides at once cannot be dragged in the song editor; the song's page can do that. **Open.**
+
 ## Round 207
 399. “Text too long” is not checked for text that lies partly outside the slide, or is turned or curved, and not on the phone remote, the technician desk or a second screen with another layout. **Open.**
 400. The mark cannot split a long slide by itself; Lines per slide does it for songs only. **Open.**

@@ -7,7 +7,7 @@ import { sceneUsesCamera, type CameraScene, type CameraSettings } from '../share
 export const MIRROR_END_JPEG = Buffer.from('/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYwLjMxLjEwMgD/2wBDAAg+Pkk+SVVVVVVVVWRdZGhoaGRkZGRoaGhwcHCDg4NwcHBoaHBwfHyDg4+Tj4eHg4eTk5ubm7q6srLZ2eD/////xABLAAEBAAAAAAAAAAAAAAAAAAAACAEBAAAAAAAAAAAAAAAAAAAAABABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIAAQABAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AJ/AB//Z', 'base64')
 
 /** Whoever watches the picture: each new JPEG, then `end` once when there is no picture any more. */
-export interface MirrorViewer { frame(jpeg: Buffer): void; end(): void }
+export interface MirrorViewer { frame(jpeg: Buffer): void; end(): void; /** Round 208: true while a few pictures a second are enough. */ calm?(): boolean }
 
 /**
  * Round 98 (user: "the stream captures only the first slide, although the Canva presentation has 10"): the stream showed its own
@@ -87,7 +87,8 @@ export class WebMirror {
     if (w.isDestroyed()) { this.end(); return }
     // Round 195: with only the stage and extra outputs watching, a page that has stood still for two seconds is looked at four times a
     // second until it moves. The stream keeps its full rate.
-    if (++this.turn % 3 && Date.now() - this.changedAt > 2000 && ![...this.viewers.values()].includes(true)) return
+    // Round 208: with only technician desks watching, never more than that: a capture competes with a video playing on the page.
+    if (++this.turn % 3 && ![...this.viewers.values()].includes(true) && (Date.now() - this.changedAt > 2000 || [...this.viewers.keys()].every((v) => v.calm?.()))) return
     this.busy = true
     try {
       // Where the page sits is looked up again twice a second (a new slide layout, a window moved to another display).

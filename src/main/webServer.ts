@@ -52,6 +52,10 @@ export interface WebServerDeps {
   chatPost(client: string, name: unknown, text: unknown): PhoneChatResult
   /** Shows a short announcement over the screens. May throw with a message the phone can show. */
   quick(req: QuickRequest, byPerson?: boolean): void
+  /** Round 208: the small copy of a video (640 wide) for the technician desk's monitor; null when there is none (yet). */
+  smallVideo?(id: number): Promise<MediaFile | null>
+  /** Round 208: whether a picture is one plain colour (a page that has not drawn anything yet). */
+  plainPicture?(jpeg: Buffer): boolean
   media(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null> // thumb: a video's poster picture (phone thumbnails)
   /** Round 69: the media library's photos, for Quick show on the phone. */
   photos?(q: string): { list: { id: number; name: string; kind: 'image' | 'video' }[]; total: number }
@@ -401,7 +405,8 @@ export class WebServer {
     if (live === u && this.liveWebSeen && now - this.liveWebSeen.since >= WebServer.WEBPIC_SETTLE_MS && (!kept || now - kept.at > WebServer.WEBPIC_FRESH_MS)) {
       const jpg = await this.snapshot()
       // Still the same page on screen after the picture was taken (a slide change meanwhile would label the wrong page).
-      if (jpg && jpg.length < 600_000 && (this.deps.liveWebUrl?.() ?? null) === u) {
+      // Round 208: a page still blank while it loads is not kept: its preview would stay an empty white card for a minute.
+      if (jpg && jpg.length < 600_000 && (this.deps.liveWebUrl?.() ?? null) === u && !this.deps.plainPicture?.(jpg)) {
         this.webPics.delete(u); this.webPics.set(u, { at: Date.now(), jpg })
         while (this.webPics.size > WebServer.WEBPIC_MAX) this.webPics.delete(this.webPics.keys().next().value as string)
         return jpg
@@ -410,6 +415,7 @@ export class WebServer {
     return kept?.jpg ?? null
   }
   private webPoll: WebPicturePoll | null = null
+  private deskWebPoll: WebPicturePoll | null = null
   private snapshot(): Promise<Buffer | null> {
     const now = Date.now()
     if (this.shot && (this.shot.busy || now - this.shot.at <= WebServer.SHOT_SHARE_MS)) return this.shot.p
@@ -495,6 +501,11 @@ export class WebServer {
   private phoneOk(url: URL): boolean {
     const t = (url.searchParams.get('t') ?? '').slice(0, 200)
     return t !== '' && this.deps.network().remoteEnabled && this.accessFor(t) !== null
+  }
+  /** Round 208: the address carries the sign-in of a technician desk (not of a phone). */
+  private deskToken(url: URL): boolean {
+    const t = (url.searchParams.get('t') ?? '').slice(0, 200)
+    return t !== '' && deskOn(this.deps.network()) && this.accessFor(t) !== null && !!this.deps.desk?.pairing.deviceOf(t)
   }
   private keyOrPhone(url: URL): boolean { return this.keyOk(url) || this.phoneOk(url) }
 
@@ -718,7 +729,7 @@ export class WebServer {
       if (!WebServer.can(a, 'camera')) return this.fail(res, 403, 'Your access does not include the cameras.')
       if (net.deskPictures === false) return this.fail(res, 404, 'Camera pictures are turned off in LeurCast.')
       if (wall.busy >= 12) return this.fail(res, 503, 'Too many viewers.')
-      const cams = await wall.next(parseSeen(url.searchParams.get('n')), (cb) => res.on('close', cb))
+      const cams = await wall.next(parseSeen(url.searchParams.get('n')), (cb) => res.on('close', cb), !phone)
       if (res.destroyed) return
       return this.json(res, 200, { cams })
     }
@@ -1002,9 +1013,12 @@ export class WebServer {
       // Round 195: the live web page as the audience screen shows it, one picture at a time. The tablet names the picture it has (n) and
       // is answered when there is a newer one, so a still page sends nothing and a slow Wi-Fi simply asks less often. This works in every
       // tablet's browser (moving JPEGs do not in all). 204: nothing new, ask again. 404: no audience screen is open, load the page itself.
-      if (!this.keyOk(url)) return this.fail(res, 404, 'Not found.')
+      // Round 208: the technician desk's monitor too (signed in with its own token). It asks for calm pictures: at most four a second.
+      const desk = !this.keyOk(url) && this.deskToken(url)
+      if (!desk && !this.keyOk(url)) return this.fail(res, 404, 'Not found.')
       if (!this.deps.webPictures) return this.fail(res, 404, 'No audience screen is open.')
-      const poll = (this.webPoll ??= new WebPicturePoll(this.deps.webPictures))
+      const pictures = this.deps.webPictures
+      const poll = desk ? (this.deskWebPoll ??= new WebPicturePoll({ follow: (f) => pictures.follow(f, true) })) : (this.webPoll ??= new WebPicturePoll(pictures))
       if (poll.busy >= MAX_SSE_CLIENTS) return this.fail(res, 503, 'Too many viewers.')
       const n = url.searchParams.get('n') ?? ''
       const p = await poll.next(/^\d{1,12}$/.test(n) ? Number(n) : -1, (cb) => res.on('close', cb))
@@ -1131,11 +1145,14 @@ export class WebServer {
       const keyed = this.keyOk(url)
       if (!keyed && !this.phoneOk(url)) return this.fail(res, 404, 'Not found.')
       const thumb = url.searchParams.get('thumb') === '1'
-      let file = await this.deps.media(Number(mm[1]), thumb)
+      // Round 208: a desk's monitor plays the small copy (640 wide, at most 1.5 Mbit/s) the operator's own previews use; never the whole file.
+      const small = !keyed && url.searchParams.get('small') === '1'
+      if (small && !this.deskToken(url)) return this.fail(res, 404, 'Not found.')
+      let file = small ? await (this.deps.smallVideo?.(Number(mm[1])) ?? null) : await this.deps.media(Number(mm[1]), thumb)
       // Round 85: a phone (signed in with its token, not the browser-source key) gets a video's poster, never the video itself.
       // Streaming whole videos to phones over Wi-Fi came out of the process that also feeds the audience screen its video, and
       // made the room's video stutter while a phone was connected. OBS, vMix and the stream page (key=) still get the video.
-      if (file && !keyed && !thumb && file.mime.startsWith('video/')) file = await this.deps.media(Number(mm[1]), true)
+      if (file && !keyed && !small && !thumb && file.mime.startsWith('video/')) file = await this.deps.media(Number(mm[1]), true)
       if (!file || (!keyed && file.mime.startsWith('audio/'))) return this.fail(res, 404, 'Not found.') // music is only for the stream page
       let size: number, etag: string
       try { const st = statSync(file.path); size = st.size; etag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"` } catch { return this.fail(res, 404, 'Not found.') }

@@ -15,7 +15,21 @@ export interface WallShot { id: string; name: string; mirror: boolean; state: Wa
 export interface WallOpen { key: string; deviceId: string; deviceLabel: string; width: number; height: number; fps: number }
 
 export const WALL_WIDTH = 480
+/** The time between two pictures of a camera when nobody needs them faster (a phone, the operator's panel). */
 export const WALL_EVERY_MS = 200
+/**
+ * Round 208: the time between two pictures while a technician desk looks. It was 200 ms, so the pictures moved in five steps a second
+ * however good the network was. Several cameras: 15 a second each (every second picture at 30). One camera alone: every picture, but
+ * not while a stream runs, which comes first.
+ */
+export const WALL_FAST_MS = 66
+export const WALL_ALONE_MS = 33
+export const wallFast = (cameras: number, streaming: boolean): number => (cameras <= 1 && !streaming ? WALL_ALONE_MS : WALL_FAST_MS)
+/** The next pace: slower while more than half of the pictures are never fetched (a slow tablet or network), faster again when all are. */
+export function wallPace(now: number, made: number, missed: number, fastest = WALL_FAST_MS): number {
+  if (missed * 2 > made) return Math.min(WALL_EVERY_MS, Math.round(now * 1.5))
+  return Math.max(fastest, missed === 0 ? Math.round(now / 1.5) : now)
+}
 /** The one camera of a computer without named cameras. */
 export const ONLY_CAMERA = 'main'
 

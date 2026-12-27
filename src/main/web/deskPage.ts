@@ -128,6 +128,8 @@ section>h2,.card>h2{margin:0;font-size:13px;letter-spacing:.08em;text-transform:
 section>h2 .pill,.card>h2 .pill{margin-left:auto;text-transform:none;letter-spacing:0}#sleft:not(.hidden)+#sclock{margin-left:6px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 h3{margin:4px 0 0;font-size:12px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
+/* Round 208: side by side, the two lists start on one line, with room between the search box and the list under it. */
+.grid2>div>h3{min-height:36px;margin:0 0 8px}
 h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .list{min-width:0;overflow-x:hidden;overflow-y:auto}.list>div>button{flex:none}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.row.end{justify-content:flex-end}
@@ -158,6 +160,7 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .cw .bar{display:flex;align-items:center;gap:8px;padding:8px 10px}.cw .bar b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw .bar button{flex:none}
 .mini{margin-left:auto;padding:3px 10px;min-height:26px;font-size:12px}
 .strmon{max-width:480px}.strmon img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tc .lw{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 [data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
 [data-hold]{position:relative;overflow:hidden;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}[data-hold].holding::after{content:'';position:absolute;inset:0;background:currentColor;opacity:.28;transform-origin:left center;animation:holdfill 1s linear forwards;animation-delay:var(--hd,0ms);pointer-events:none}@keyframes holdfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -624,7 +627,7 @@ function connect(){
   es.onmessage=function(e){var s;try{s=JSON.parse(e.data)}catch(x){return}apply(s)};
   // Round 157: after the whole state, only the parts that changed come (a part that is gone comes as null).
   es.addEventListener('patch',function(e){if(!st)return;var p;try{p=JSON.parse(e.data)}catch(x){return}var n={},k;for(k in st)n[k]=st[k];for(k in p)n[k]=p[k];apply(n)});
-  if(!$('mon').getAttribute('src'))$('mon').src='/output?t='+encodeURIComponent(token);
+  if(!$('mon').getAttribute('src'))$('mon').src='/output?t='+encodeURIComponent(token)+'&desk=1';
 }
 // Round 157: when the network drops, a banner says so after two seconds (a short blip shows nothing). The monitor keeps the
 // last picture it drew and is marked as such; the browser reconnects by itself and everything comes back with the next state.
@@ -783,6 +786,7 @@ function drawSlides(gs,gi,active){
     if(id===active)activeEl=b;
   });
   requestAnimationFrame(fitThumbs);
+  if(active!==lastActive)webNow=null;webCard();
   if(activeEl&&active!==lastActive)activeEl.scrollIntoView({block:'nearest'});
   // Round 160: a web page that just went live: draw its card again once the main computer has its picture (it keeps it then).
   var al=active&&byId[active]&&byId[active].look;
@@ -791,6 +795,13 @@ function drawSlides(gs,gi,active){
 }
 function cdText(){var t=(st&&st.timers||[]).filter(function(x){return x.id==='cd:main'})[0];return t&&t.text?(t.running?'':'Paused · ')+t.text:''}
 function tickCountdown(){var c=$('cdLive');if(!c)return;var t=cdText();if(c.textContent!==t)c.textContent=t;c.classList.toggle('hidden',!t)}
+// Round 208: the live web page's card shows the page as it is on the audience screen now (the monitor gets the picture and hands it on).
+var webNow=null;
+window.lcWebPic=function(u,src){webNow={u:u,src:src};webCard()};
+function webCard(){
+  if(!webNow)return;var l=document.querySelectorAll('#slides .sl.cur [data-web]');
+  for(var i=0;i<l.length;i++)if(l[i].getAttribute('data-web')===webNow.u){var im=l[i].querySelector('.lw');if(!im){im=mk('img','lw',undefined,l[i]);im.alt=''}im.src=webNow.src;return}
+}
 var thumbW=0,webT=0;
 function fitThumbs(){
   var first=document.querySelector('#slides .th');if(!first)return;var w=first.clientWidth;if(!w)return;thumbW=w;
@@ -911,7 +922,7 @@ function wallTick(){
   var n=Object.keys(wallSeen).map(function(k){return k+'.'+wallSeen[k]}).join(',');
   fetch('/api/desk/cameras?n='+n,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:wallStop?wallStop.signal:undefined}).then(function(r){
     if(r.status!==200)throw 0;return r.json();
-  }).then(function(j){wallBusy=false;wallDraw(j.cams||[]);setTimeout(wallTick,30)}).catch(function(){wallBusy=false;setTimeout(wallTick,2000)});
+  }).then(function(j){wallBusy=false;wallDraw(j.cams||[]);setTimeout(wallTick,0)}).catch(function(){wallBusy=false;setTimeout(wallTick,2000)});
 }
 setInterval(function(){if(wallBusy&&Date.now()-wallAt>10000&&wallStop)wallStop.abort();wallTick()},2000);
 document.addEventListener('visibilitychange',wallTick);

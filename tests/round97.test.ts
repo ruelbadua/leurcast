@@ -23,7 +23,7 @@ describe('round 97: web pages on a slide are drawn in the stream', () => {
   })
   it('the frames are kept between redraws, so a page does not load again when the slide is drawn again', () => {
     expect(page).toContain('webWant=[];var next=build(o.frame);var ww=webWant;webWant=null;syncWeb(ww);')
-    expect(page).toContain("if(!keep[id]){var n=webNodes[id];clearTimeout(n.retry);clearInterval(n.watch);if(n.im)n.im.src='';n.remove();delete webNodes[id]}")
+    expect(page).toContain("if(!keep[id]){var n=webNodes[id];clearTimeout(n.retry);clearInterval(n.watch);if(n.stop)n.stop.abort();if(n.im)n.im.src='';n.remove();delete webNodes[id]}")
   })
 
   it('a web control reaches the stream’s drawing while streaming, and not otherwise', () => {

@@ -138,3 +138,30 @@ export function placeSlides(sections: SongSection[], ids: readonly string[], toS
   const same = next.length === sections.length && next.every((sec, k) => sec.id === sections[k].id && sec.slides.length === sections[k].slides.length && sec.slides.every((x, j) => x === sections[k].slides[j]))
   return same ? sections : next
 }
+
+/**
+ * Round 208: the song editor's list, one row a slide. Where a slide belongs that is let go between the rows `at - 1` and `at`: `after`
+ * says it was nearer to the row above (then it follows that row, in that row's section), else it goes before the row below, in that
+ * one's section. So a slide can go to the end of one section or to the start of the next. Null: it stays where it is.
+ */
+export function placeAt(sections: readonly SongSection[], id: string, at: number, after: boolean): { sectionId: string; beforeId: string | null } | null {
+  const flat = sections.flatMap((s) => s.slides.map((x) => ({ s: s.id, id: x.id })))
+  const above = flat[at - 1], below = flat[at]
+  const row = (after || !below) && above ? above : below
+  if (!row || row.id === id) return null
+  if (row === below) return { sectionId: row.s, beforeId: row.id }
+  return { sectionId: row.s, beforeId: below?.s === row.s ? below.id : null }
+}
+
+/** One step up or down in that list (the arrow keys on the grip): past the section's end the slide goes into the next section. */
+export function stepSlide(sections: readonly SongSection[], id: string, dir: 1 | -1): { sectionId: string; beforeId: string | null } | null {
+  const k = sections.findIndex((s) => s.slides.some((x) => x.id === id))
+  if (k < 0) return null
+  const own = sections[k].slides, i = own.findIndex((x) => x.id === id)
+  if (dir === -1) {
+    if (i > 0) return { sectionId: sections[k].id, beforeId: own[i - 1].id }
+    return k > 0 ? { sectionId: sections[k - 1].id, beforeId: null } : null
+  }
+  if (i < own.length - 1) return { sectionId: sections[k].id, beforeId: own[i + 2]?.id ?? null }
+  return k < sections.length - 1 ? { sectionId: sections[k + 1].id, beforeId: sections[k + 1].slides[0]?.id ?? null } : null
+}

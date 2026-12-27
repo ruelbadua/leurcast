@@ -84,6 +84,9 @@ export interface NetworkDeps {
   macros: MacroRunner
   feed(): StageFeed
   mediaFile(id: number, thumb?: boolean): MediaFile | null | Promise<MediaFile | null>
+  /** Round 208: a video's small copy for the desk's monitor; whether a picture is one plain colour. */
+  smallVideo?(id: number): Promise<MediaFile | null>
+  plainPicture?(jpeg: Buffer): boolean
   /** Round 69: the photos in the media library (newest first), for Quick show on the phone. */
   photos?(q: string): { list: { id: number; name: string; kind: 'image' | 'video' }[]; total: number }
   photo?(id: number): { id: number; name: string; kind: 'image' | 'video' } | null
@@ -191,6 +194,8 @@ export class NetworkManager {
       chatPost: (client, name, text) => d.chat.fromPhone(client, name, text),
       quick: (q, byPerson) => this.quick(q, byPerson),
       media: (id, thumb) => d.mediaFile(id, thumb),
+      smallVideo: d.smallVideo,
+      plainPicture: d.plainPicture,
       photos: d.photos ? (q) => d.photos!(q) : undefined,
       fontPath: (f) => d.fontPath?.(f) ?? null,
       builtinMotionPath: (f) => d.builtinMotionPath?.(f) ?? null,

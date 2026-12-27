@@ -215,7 +215,6 @@ button, [role='tab'] { border-radius: 8px; }
 @keyframes el-turn { from { rotate: var(--r1); animation-timing-function: linear } to { rotate: calc(var(--r1) + 360deg) } }
 
 /* Prism Slate: icons coloured by what they do. Applies to lucide icons everywhere, except on a filled accent button (the text colour stays readable there). */
-:root[data-icons="function"] svg.lucide-trash2:not(.bg-preview *),
 :root[data-icons="function"] svg.lucide-xcircle:not(.bg-preview *),
 :root[data-icons="function"] svg.lucide-radio:not(.bg-preview *),
 :root[data-icons="function"] svg.lucide-square:not(.bg-preview *),
@@ -291,6 +290,10 @@ button, [role='tab'] { border-radius: 8px; }
 :root[data-icons="function"] svg.lucide-refresh-cw:not(.bg-preview *),
 :root[data-icons="function"] svg.lucide-eraser:not(.bg-preview *),
 :root[data-icons="function"] svg.lucide-copy:not(.bg-preview *) { color: var(--ic-violet); }
+/* Round 208: every delete icon is red, whatever the icon colours are set to (the rule above never matched: the icon's own class is
+   lucide-trash-2). On a button that is itself red or in the accent colour it keeps the button's text colour, so it can be seen. */
+svg.lucide-trash { color: rgb(var(--c-live)); }
+.bg-live svg.lucide-trash, .bg-preview svg.lucide-trash, .hover\:bg-live:hover svg.lucide-trash { color: inherit; }
 /* The music dock's sliders: a thin track filled with the theme's accent up to the value, and a round knob. */
 .music-range { -webkit-appearance: none; appearance: none; height: 16px; background: transparent; cursor: pointer; }
 .music-range:disabled { cursor: default; opacity: .45; }

@@ -1,13 +1,13 @@
 import { TooLongMark, TooLongNote } from './TextFit'
 import { ChordChartDialog } from './ChordChartDialog'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronLeft, ChevronRight, Copy, Image as ImageIcon, Layers, Music, Music2, Plus, Printer, Redo2, Trash2, Undo2, Wand2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronLeft, ChevronRight, Copy, GripVertical, Image as ImageIcon, Layers, Music, Music2, Plus, Printer, Redo2, Trash2, Undo2, Wand2 } from 'lucide-react'
 import { stripChords } from '@shared/chords'
 import { resolveFormat } from '@shared/format'
 import { resolveMedia } from '@shared/media'
 import { SECTION_KINDS } from '@shared/lyrics'
 import { colorVar, isSlideColor, sectionColor, type SlideColor } from '@shared/slideColors'
-import { flatten } from '@shared/songOps'
+import { flatten, placeAt, stepSlide } from '@shared/songOps'
 import { TEXT_MOTION_CSS, type MotionFx, type TextMotion } from '@shared/textMotion'
 import type { TextFormat } from '@shared/types'
 import { Backdrop, SlideText, Stage, type MotionPlay } from '../components/OutputView'
@@ -32,6 +32,10 @@ type Tab = 'style' | 'motion' | 'notes' | 'song'
 export function SongStudio() {
   const { song, editSong, editSlideText, applySlideBackground, patchAllSongSlides, addSongSlide, dupSlide, delSlide, undoSong, redoSong, canUndo, canRedo, settings, setDialog, applyThemeToSong, selectedId, select } = useOperator()
   const [chart, setChart] = useState(false)
+  // Round 208: dragging a slide in the list on the right. `at`: the row it would go before, `to` its section.
+  const [drag, setDrag] = useState<{ id: string; at: number; to: string } | null>(null)
+  const [moved, setMoved] = useState('')
+  const list = useRef<HTMLUListElement>(null)
   const themes = useThemes((s) => s.themes)
   useEffect(() => { void useThemes.getState().load() }, [])
   const flat = useMemo(() => (song ? flatten(song.sections) : []), [song])
@@ -57,6 +61,58 @@ export function SongStudio() {
   const go = (i: number) => { const f = flat[Math.max(0, Math.min(flat.length - 1, i))]; if (f) { setCurrent(f.slide.id); select(f.slide.id) } }
   const label = (i: number) => { const f = flat[i]; const s = song.sections.find((x) => x.id === f.sectionId); return s && s.slides.length > 1 ? `${f.sectionLabel} (${f.indexInSection + 1})` : f.sectionLabel }
   const colorOf = (i: number): SlideColor | null => { const f = flat[i]; const s = song.sections.find((x) => x.id === f.sectionId); return isSlideColor(f.slide.color) ? f.slide.color : sectionColor(s?.kind ?? '', s?.label) }
+  const { placeSongSlides } = useOperator.getState()
+  /** Follows the finger or the mouse from the grip: the slide is only moved when it is let go. Near the list's ends the list scrolls. */
+  const startDrag = (e: PointerEvent<HTMLButtonElement>, id: string): void => {
+    const ul = list.current
+    if (!ul || e.button !== 0) return
+    e.preventDefault(); e.currentTarget.focus()
+    const from = flat.findIndex((f) => f.slide.id === id), y0 = e.clientY
+    let y = y0, at = from, after = false, going = false, raf = 0
+    const look = (): void => {
+      const items = [...ul.children] as HTMLElement[]
+      // Between the middles of two rows; the nearer one of them says which section it goes to (placeAt).
+      const k = items.findIndex((li) => { const r = li.getBoundingClientRect(); return y < r.top + r.height / 2 })
+      at = k < 0 ? items.length : k
+      after = at > 0 && y < items[at - 1].getBoundingClientRect().bottom
+      const secs = useOperator.getState().song?.sections ?? [], to = placeAt(secs, id, at, after)
+      setDrag({ id, at: to ? at : -1, to: secs.find((s) => s.id === to?.sectionId)?.label ?? '' })
+    }
+    const tick = (): void => {
+      const r = ul.getBoundingClientRect(), edge = 44
+      const by = y < r.top + edge ? -Math.min(14, (r.top + edge - y) / 4) : y > r.bottom - edge ? Math.min(14, (y - r.bottom + edge) / 4) : 0
+      if (by) { const was = ul.scrollTop; ul.scrollTop += by; if (ul.scrollTop !== was) look() }
+      raf = requestAnimationFrame(tick)
+    }
+    const move = (ev: globalThis.PointerEvent): void => {
+      if (ev.pointerId !== e.pointerId) return
+      y = ev.clientY
+      if (!going) { if (Math.abs(y - y0) < 4) return; going = true; raf = requestAnimationFrame(tick) }
+      look()
+    }
+    const end = (keep: boolean): void => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); window.removeEventListener('keydown', key, true)
+      setDrag(null)
+      if (!keep || !going) return
+      const to = placeAt(useOperator.getState().song?.sections ?? [], id, at, after)
+      if (to) { placeSongSlides([id], to.sectionId, to.beforeId); setCurrent(id); select(id) }
+    }
+    const up = (ev: globalThis.PointerEvent): void => { if (ev.pointerId === e.pointerId) end(true) }
+    const cancel = (ev: globalThis.PointerEvent): void => { if (ev.pointerId === e.pointerId) end(false) }
+    const key = (ev: globalThis.KeyboardEvent): void => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); end(false) } }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel); window.addEventListener('keydown', key, true)
+  }
+  const gripKey = (e: KeyboardEvent<HTMLButtonElement>, id: string): void => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    e.preventDefault(); e.stopPropagation()
+    const to = stepSlide(song.sections, id, e.key === 'ArrowUp' ? -1 : 1)
+    if (!to) return
+    placeSongSlides([id], to.sectionId, to.beforeId); setCurrent(id); select(id)
+    const now = flatten(useOperator.getState().song?.sections ?? []), n = now.findIndex((f) => f.slide.id === id)
+    setMoved(`Slide ${n + 1} of ${now.length}, in ${now[n]?.sectionLabel ?? ''}`)
+    requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-grip="${id}"]`)?.focus())
+  }
   const { outputWidth: w, outputHeight: h } = settings
   const format: TextFormat = resolveFormat(song.format, slide?.format)
   const media = slide ? resolveMedia(slide.media, song.backgroundMedia) : null
@@ -217,12 +273,18 @@ export function SongStudio() {
               </select>
               <button className={`${tool} hover:border-live hover:text-live`} aria-label="Delete this slide" disabled={!slide} onClick={async () => { if (slide && (await confirmAsk(`Delete this slide (${label(idx)})?`))) delSlide(slide.id) }}><Trash2 size={15} /></button>
             </div>
-            <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            {flat.length > 1 && <p className="px-3 pb-2 text-[11px] text-muted">Drag <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move a slide, also into another section.</p>}
+            <p role="status" className="sr-only">{moved}</p>
+            <ul ref={list} data-studio-slides className={`min-h-0 flex-1 overflow-y-auto px-2 pb-2 ${drag ? 'select-none' : ''}`}>
               {flat.map((f, i) => {
                 const on = f.slide.id === current
                 const c = colorOf(i)
                 return (
-                  <li key={f.slide.id} className={`group mb-1 flex items-center gap-2 rounded-lg border px-2.5 py-2 ${on ? 'border-preview bg-preview/10' : 'border-transparent hover:bg-raised'}`}>
+                  <li key={f.slide.id} data-studio-slide={f.slide.id} className={`group relative mb-1 flex items-center gap-1.5 rounded-lg border py-2 pl-1 pr-2 ${on ? 'border-preview bg-preview/10' : 'border-transparent hover:bg-raised'} ${drag?.id === f.slide.id ? 'opacity-40' : ''}`}>
+                    {drag && drag.at === i && <DropLine to={drag.to} className="-top-[3px]" />}
+                    {drag && drag.at === flat.length && i === flat.length - 1 && <DropLine to={drag.to} className="-bottom-[3px]" />}
+                    <button data-grip={f.slide.id} aria-label={`Move ${label(i)}`} title="Drag to move this slide (or press the up and down arrow keys here)" onPointerDown={(e) => startDrag(e, f.slide.id)} onKeyDown={(e) => gripKey(e, f.slide.id)}
+                      className="grid h-8 w-5 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted hover:text-ink active:cursor-grabbing"><GripVertical size={14} aria-hidden /></button>
                     <span aria-hidden className="h-3 w-3 shrink-0 rounded-xs" style={{ background: c ? colorVar(c) : 'rgb(var(--c-line))' }} />
                     <button className="min-w-0 flex-1 text-left" onClick={() => go(i)}>
                       <span className="block truncate text-sm font-semibold text-ink">{label(i)}</span>
@@ -239,5 +301,14 @@ export function SongStudio() {
         </div>
       </div>
     </EditorShell>
+  )
+}
+
+/** Where the dragged slide would go, with the name of the section it would be in. */
+function DropLine({ to, className }: { to: string; className: string }) {
+  return (
+    <span aria-hidden data-drop-line={to} className={`pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-preview ${className}`}>
+      {to && <span className="absolute right-1 top-1/2 max-w-[70%] -translate-y-1/2 truncate rounded-full bg-preview px-2 text-[10px] font-bold leading-4 text-onaccent">{to}</span>}
+    </span>
   )
 }

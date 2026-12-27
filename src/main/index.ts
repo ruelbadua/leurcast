@@ -1,7 +1,7 @@
 import './appIdentity' // first: the app's name and where its data lives
 import { CameraWall } from './cameraWall'
 import { parseSeen, parseStreamShots, type WallOpen } from '@shared/cameraWall'
-import { app, dialog, session, BrowserWindow, ipcMain, net, powerSaveBlocker, webFrameMain } from 'electron'
+import { app, dialog, session, BrowserWindow, ipcMain, nativeImage, net, powerSaveBlocker, webFrameMain } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'path'
 import { spawn } from 'node:child_process'
@@ -83,7 +83,8 @@ import { gainOf, mixOf } from '@shared/streamMix'
 import { browserMediaOf, lyricsOf } from '@shared/browserOutput'
 import { findFfmpeg, listAudioInputs } from './ffmpegLocator'
 import { PosterMaker, makePoster } from './videoPoster'
-import { PreviewCopies } from './videoPreview'
+import { PREVIEW_MIN_SOURCE_WIDTH, PreviewCopies } from './videoPreview'
+import { isPlain } from '../shared/plainPicture'
 import { LoopVideos } from './loopVideos'
 import { LOOP_VIDEO_FILE } from '@shared/loopVideo'
 import { InputTester } from './inputTest'
@@ -184,11 +185,14 @@ app.whenReady().then(async () => {
     busy: () => { try { return previewsBusy() } catch { return true } },
     log: (l, m) => log(l, m)
   })
+  // Round 208: a picture of one plain colour is no poster (a video that fades in from white), and no picture of a web page (still loading).
+  const plainImage = (img: Electron.NativeImage): boolean => !img.isEmpty() && isPlain(img.toBitmap())
+  const posterSeen = new Set<number>() // looked at once a run: a video that is one colour throughout keeps its plain poster
   // Round 71: a poster picture for a video that has none, made with ffmpeg when the phone first asks for it.
   const posters = new PosterMaker(async (id) => {
     const a = mediaRepo.getAsset(db, id)
     if (!a || a.type !== 'video') return null
-    const name = await makePoster({ ffmpeg: findFfmpeg(settings.get('stream').ffmpegPath ?? ''), input: assetPath(dirs, a.fileName), thumbsDir: dirs.thumbs, id, run: runProcess })
+    const name = await makePoster({ ffmpeg: findFfmpeg(settings.get('stream').ffmpegPath ?? ''), input: assetPath(dirs, a.fileName), thumbsDir: dirs.thumbs, id, run: runProcess, plain: async (f) => plainImage(nativeImage.createFromPath(f)) })
     if (name) mediaRepo.setThumbnail(db, id, `thumbs/${name}`)
     return name
   })
@@ -363,12 +367,14 @@ app.whenReady().then(async () => {
     open: () => {
       let ready = false, plan: { n: number; cams: WallOpen[] } | null = null
       const win = windows.openCameraWall(() => cameraWall.lost()), wc = win.webContents
+      let pace = 0
       const tell = (): void => { if (ready && plan && !win.isDestroyed()) wc.send('cameraWall:plan', plan) }
-      wc.ipc.on('cameraWall:ready', () => { ready = true; tell() })
+      const tellPace = (): void => { if (ready && pace && !win.isDestroyed()) wc.send('cameraWall:pace', pace) }
+      wc.ipc.on('cameraWall:ready', () => { ready = true; tell(); tellPace() })
       wc.ipc.on('cameraWall:done', (_e, n: unknown) => { if (typeof n === 'number') cameraWall.done(n) })
       wc.ipc.on('cameraWall:picture', (_e, key: unknown, jpeg: unknown) => { if (typeof key === 'string' && jpeg instanceof Uint8Array && jpeg.length < 300_000) cameraWall.picture(key, Buffer.from(jpeg)) })
       wc.ipc.on('cameraWall:failed', (_e, key: unknown, why: unknown) => { if (typeof key === 'string' && typeof why === 'string') cameraWall.failed(key, why.slice(0, 400)) })
-      return { plan: (n, cams) => { plan = { n, cams }; tell() }, close: () => { if (!win.isDestroyed()) win.destroy() } }
+      return { plan: (n, cams) => { plan = { n, cams }; tell() }, pace: (ms) => { pace = ms; tellPace() }, close: () => { if (!win.isDestroyed()) win.destroy() } }
     },
     push: () => network.pushOutput(),
     log: (m) => log('info', m)
@@ -863,6 +869,14 @@ app.whenReady().then(async () => {
     slideshow: { rev: (id) => presentationRev(db, id), slides: (id) => { const p = getPresentation(db, id); return p ? p.slides.map((x) => liveSlideOf(p, x)) : null } },
     photos: (q) => mediaRepo.picturesFor(db, q),
     photo: (id) => mediaRepo.pictureFor(db, id),
+    plainPicture: (jpeg) => plainImage(nativeImage.createFromBuffer(jpeg)),
+    smallVideo: async (id) => {
+      const a = mediaRepo.getAsset(db, id)
+      if (!a || a.deleted || a.type !== 'video') return null
+      const copy = await previews.pathFor(id)
+      if (copy) return { path: copy, mime: 'video/mp4' }
+      return a.width !== null && a.width <= PREVIEW_MIN_SOURCE_WIDTH ? { path: assetPath(dirs, a.fileName), mime: a.mime || 'video/mp4' } : null
+    },
     mediaFile: (id, thumb) => {
       const a = mediaRepo.getAsset(db, id)
       // Round 175: music too. The stream page plays the background music into the stream from here; it was refused, so none was heard.
@@ -871,7 +885,13 @@ app.whenReady().then(async () => {
         // A video's poster picture (made when it was imported), for the phone's slide thumbnails.
         const t = mediaRepo.thumbnailPath(db, id)
         const p = t ? join(dirs.root, basename(t) === t ? t : join('thumbs', basename(t))) : null
-        if (p && existsSync(p)) return { path: p, mime: 'image/jpeg' }
+        if (p && existsSync(p)) {
+          if (posterSeen.has(id)) return { path: p, mime: 'image/jpeg' }
+          posterSeen.add(id)
+          // Round 208: posters made before, one second in, can be plain white: a better one is looked for once.
+          if (!plainImage(nativeImage.createFromPath(p))) return { path: p, mime: 'image/jpeg' }
+          return posters.get(id).then((name) => ({ path: name ? join(dirs.thumbs, name) : p, mime: 'image/jpeg' }))
+        }
         // Round 71: none yet (or its file is gone): made with ffmpeg once, then kept like the others.
         return posters.get(id).then((name) => (name ? { path: join(dirs.thumbs, name), mime: 'image/jpeg' } : null))
       }

@@ -22,6 +22,17 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 208: move slides in the song editor, and a truer technician desk',
+    items: [
+      'Song editor: drag a slide by its dots in the list on the right, also into another section. With the keyboard: the up and down arrows on the dots. Undo brings it back.',
+      'Every delete icon is red, with any icon colours.',
+      'Technician desk: the audience monitor and the slide card follow the slides of a Canva or other web presentation.',
+      'Technician desk: a video plays in the monitor. It used to show one still picture, which stayed white for a video that begins white.',
+      'Technician desk: the camera pictures move smoothly, about 15 a second each (30 with one camera and no stream), instead of 5. A slow tablet gets fewer, and the stream always comes first.',
+      'Technician desk: room under the search box of the music library.'
+    ]
+  },
+  {
     title: 'Round 207: a warning for slides with too much text',
     items: [
       'A slide whose words run off the audience screen has the mark “Text too long”, in the service, on the song and presentation pages and in the editors. Nothing is changed by itself.',

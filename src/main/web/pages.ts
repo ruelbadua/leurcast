@@ -119,6 +119,7 @@ function placeholder(b,e){
   // the main computer kept of the page when it was on screen (any site: Canva, Vimeo, Google Slides…), Vimeo's picture of the
   // video. The card with the site's name stays when none loads (a page not yet shown, no internet on the phone).
   if(!THUMB||e.kind!=='web')return;
+  b.setAttribute('data-web',e.text);
   var yt=ytId(e.text),vm=yt?'':vmRef(e.text),list=[];
   if(yt)list.push('https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg');
   list.push('/api/webpic?u='+encodeURIComponent(e.text)+'&'+credQ());
@@ -165,7 +166,7 @@ function fillMedia(b,f){
   if(!f||!f.assetId)return;
   var at='position:absolute;inset:0;width:100%;height:100%;object-fit:'+(f.type==='image'&&f.fit==='contain'?'contain':'cover');
   if(f.type==='image'){var im=el('img',at,b);im.src=mediaUrl(f.assetId)}
-  else if(f.type==='video'){var v;if(THUMB){v=el('img',at,b);v.src=thumbUrl(f.assetId)}else{v=el('video',at,b);v.src=mediaUrl(f.assetId);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','')}}
+  else if(f.type==='video'){var v;if(THUMB){v=el('img',at,b);v.src=thumbUrl(f.assetId);if(typeof deskVideo==='function')deskVideo(v,f.assetId)}else{v=el('video',at,b);v.src=mediaUrl(f.assetId);v.muted=true;v.loop=true;v.autoplay=true;v.playsInline=true;v.setAttribute('muted','')}}
 }
 function el(tag,css,parent){var e=document.createElement(tag);if(css)e.style.cssText=css;if(parent)parent.appendChild(e);return e}
 // Round 180: the letter size as the projector works it out: whole pixels at the size of the audience screen, then scaled. Rounding at
@@ -430,6 +431,7 @@ function build(frame){
       else if(m.kind==='video'){node=el('video','object-fit:'+fit,L);node.src=mediaUrl(m.assetId);node.muted=true;node.loop=true;node.autoplay=true;node.playsInline=true;node.setAttribute('muted','')}
       else{node=el('img','object-fit:'+fit,L);node.src=mediaUrl(m.assetId)}
       node.className='media';put(node,ED.bgCss(m,H()/1080));
+      if(m.kind==='video'&&THUMB&&typeof deskVideo==='function')deskVideo(node,m.assetId);
       if(m.dim>0)el('div','background:'+ED.dimCss(m),L).className='dim';
     }
   }
@@ -538,6 +540,9 @@ var q=new URLSearchParams(location.search), key=q.get('key')||'', tok=q.get('t')
 // kept seeking to stay in step, and that work came out of the same process that feeds the audience screen its video, so the room's
 // video stuttered whenever a phone was connected. A phone shows each video's poster picture instead (its remote has the play bar).
 var cred=tok?'t='+encodeURIComponent(tok):'key='+encodeURIComponent(key), phone=!!tok, THUMB=phone;
+// Round 208: the technician desk's monitor (desk=1) is a phone's live screen that also moves: a video plays in its small copy, and a
+// web page shows the audience screen's own picture of it, so a page turned there (Canva, Slides) turns here too.
+var DESK=phone&&q.get('desk')==='1';
 var mode=q.get('mode')==='lyrics'?'lyrics':'frame';
 var transparent=q.get('bg')==='transparent'||mode==='lyrics';
 var plate=q.get('plate')==='1', pos=q.get('pos')||'bottom', size=Number(q.get('size'))||100;
@@ -632,7 +637,7 @@ function thumbUrl(id){return '/media/'+id+'?'+cred+'&thumb=1'}
 var embedUrl=${embedUrl.toString()};
 var webWant=null, webRoot=null, webNodes={}, mirrorSeq=0;
 function liveWeb(e){
-  if(THUMB||!webWant)return false;
+  if((THUMB&&!DESK)||!webWant)return false;
   try{if(new URL(e.text).protocol!=='https:')return false}catch(x){return false}
   webWant.push({url:embedUrl(e.text),x:e.x,y:e.y,w:e.w,h:e.h,e:e});return true;
 }
@@ -654,6 +659,56 @@ function webMirror(n){
   if(n.im)n.im.remove();n.im=im;n.appendChild(im);
   im.src='/api/output/webmirror?'+cred+'&n='+(++mirrorSeq);
 }
+// Round 208: the desk asks for one picture at a time and gets it when there is a newer one: this works in every tablet's browser (moving
+// JPEGs do not), and a still page sends nothing. Its card stands until the first picture, and again when no audience screen is open.
+function webPoll(n,seen){
+  if(!n.isConnected)return;
+  var again=function(ms,x){n.retry=setTimeout(function(){webPoll(n,x)},ms)};
+  if(document.hidden)return again(1000,seen);
+  var a=window.AbortController?new AbortController():null;n.stop=a;var t=setTimeout(function(){if(a)a.abort()},20000);
+  fetch('/api/stage/web.jpg?'+cred+'&n='+seen,{cache:'no-store',signal:a?a.signal:undefined}).then(function(r){
+    clearTimeout(t);
+    if(r.status===204)return again(150,seen);
+    if(r.status!==200){if(n.im){n.im.remove();n.im=null}webFallback(n);return again(3000,'')}
+    var no=r.headers.get('X-Picture')||'';
+    return r.blob().then(function(b){var f=new FileReader();f.onload=function(){
+      if(!n.isConnected)return;
+      if(!n.im){n.im=document.createElement('img');n.im.alt='';n.im.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:fill';n.appendChild(n.im)}
+      n.im.onload=function(){if(n.fb){n.fb.remove();n.fb=null}};n.im.src=f.result;
+      try{if(window.parent!==window&&window.parent.lcWebPic)window.parent.lcWebPic(n.e.text,f.result)}catch(x){}
+      again(120,no);
+    };f.onerror=function(){again(1000,seen)};f.readAsDataURL(b)});
+  }).catch(function(){clearTimeout(t);if(n.isConnected)again(2000,seen)});
+}
+// Round 208: the desk's monitor plays a video's small copy over its poster. The poster stays when there is no copy (yet) or the tablet
+// does not play it (its low-power mode). The live video (at) follows the room's; one that slips more than 1.5 s jumps, at most every 6 s.
+var deskVids=[];
+function deskVideo(im,id){
+  if(!DESK)return null;
+  var d={im:im,id:id,v:null,m:null,got:0,sought:0,next:0};deskVids.push(d);deskStep(d);return d;
+}
+function deskFree(d){if(!d.v)return;var v=d.v;d.v=null;v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.remove()}
+function deskStep(d){
+  if(document.hidden||W()<2){deskFree(d);return}
+  if(!d.v){
+    if(!d.im.parentNode||Date.now()<d.next)return;
+    var v=d.v=document.createElement('video');v.muted=true;v.playsInline=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.style.visibility='hidden';
+    v.onplaying=v.onseeked=function(){if(d.v!==v||v.readyState<2)return;v.className=d.im.className;v.style.cssText=d.im.style.cssText};
+    v.onerror=function(){deskFree(d);d.next=Date.now()+20000};
+    v.src='/media/'+d.id+'?'+cred+'&small=1'+(mrev[d.id]?'&r='+mrev[d.id]:'');
+    d.im.parentNode.insertBefore(v,d.im.nextSibling);
+  }
+  var x=d.v,m=d.m;x.loop=m?!!m.loop:true;
+  if(m&&x.readyState>0){
+    // The time since the report came is counted on this device's own clock: a tablet's clock is often seconds away from the computer's.
+    var want=(m.positionMs+(m.playing?Date.now()-d.got:0))/1000,dur=x.duration;
+    if(isFinite(dur)&&dur>0)want=m.loop?want%dur:Math.min(want,Math.max(0,dur-0.1));
+    if(Math.abs(x.currentTime-want)>(m.playing?1.5:0.15)&&Date.now()-d.sought>(m.playing?6000:700)){d.sought=Date.now();try{x.currentTime=want}catch(e){}}
+  }
+  if(m&&!m.playing){if(!x.paused)x.pause()}
+  else if(x.paused&&!x.ended){var p=x.play();if(p&&p.catch)p.catch(function(){})}
+}
+if(DESK)setInterval(function(){deskVids=deskVids.filter(function(d){if(d.im.isConnected){deskStep(d);return true}deskFree(d);return false})},1000);
 function syncWeb(list){
   if(!webRoot){webRoot=document.createElement('div');webRoot.id='wroot';webRoot.style.cssText='position:absolute;inset:0;z-index:1;pointer-events:none';slidesEl.appendChild(webRoot)}
   var keep={};
@@ -661,10 +716,10 @@ function syncWeb(list){
     var id=i+'|'+w.url,n=webNodes[id];keep[id]=1;
     if(!n){n=document.createElement('div');n.style.cssText='position:absolute;overflow:hidden';n.url=w.url;n.e=w.e;webRoot.appendChild(n);webNodes[id]=n;
       // Only the first page on a slide can be pictured (the audience screen's first one); any other shows the fallback.
-      if(i===0)webMirror(n);else webFallback(n)}
+      if(i===0&&DESK){webFallback(n);webPoll(n,'')}else if(i===0)webMirror(n);else webFallback(n)}
     n.style.left=w.x+'%';n.style.top=w.y+'%';n.style.width=w.w+'%';n.style.height=w.h+'%';
   });
-  Object.keys(webNodes).forEach(function(id){if(!keep[id]){var n=webNodes[id];clearTimeout(n.retry);clearInterval(n.watch);if(n.im)n.im.src='';n.remove();delete webNodes[id]}});
+  Object.keys(webNodes).forEach(function(id){if(!keep[id]){var n=webNodes[id];clearTimeout(n.retry);clearInterval(n.watch);if(n.stop)n.stop.abort();if(n.im)n.im.src='';n.remove();delete webNodes[id]}});
 }
 ${SLIDE_JS}
 // Round 165: which motion loops have their seamless video (asked at the start and once a minute; nothing for a phone).
@@ -687,17 +742,19 @@ function fgRelease(v){
   var end=function(){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}};
   if(ptEl)setTimeout(end,ptFadeMs+250);else end();
 }
+var fgDesk=null;
 function syncMedia(m){
   // The full-screen video the operator plays from the media bar. Muted: browser sources carry no sound.
   if(transparent||!m){
     if(fgVid){fgRelease(fgVid);fgVid=null}
     fgStopAud();
-    if(fgId!==null){fgEl.textContent='';fgId=null}
+    if(fgId!==null){fgEl.textContent='';fgId=null;fgDesk=null}
     return;
   }
   if(phone){
     // Round 85: a phone's live screen shows the video's poster, not the video (see THUMB above).
-    if(fgId!==m.assetId){fgEl.textContent='';var pi=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);pi.alt='';pi.onerror=function(){pi.style.visibility='hidden'};pi.src=thumbUrl(m.assetId);fgId=m.assetId}
+    if(fgId!==m.assetId){fgEl.textContent='';var pi=el('img','position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000',fgEl);pi.alt='';pi.onerror=function(){pi.style.visibility='hidden'};pi.src=thumbUrl(m.assetId);fgId=m.assetId;fgDesk=deskVideo(pi,m.assetId)}
+    if(fgDesk){if(!fgDesk.m||fgDesk.m.seekToken!==m.seekToken||fgDesk.m.playing!==m.playing)fgDesk.sought=0;fgDesk.m=m;fgDesk.got=Date.now();deskStep(fgDesk)}
     return;
   }
   fgLast=m;
@@ -2153,7 +2210,7 @@ function camAsk(){
   var a=camBusy=new AbortController();camAt=Date.now();
   var n=Object.keys(camSeen).map(function(k){return k+'.'+camSeen[k]}).join(',');
   fetch('/api/cameras?n='+n,{headers:{Authorization:'Bearer '+tok},cache:'no-store',signal:a.signal}).then(function(r){if(r.status!==200)throw 0;return r.json()}).then(function(j){
-    if(camBusy!==a)return;camBusy=null;camDraw(j.cams||[]);setTimeout(camAsk,80);
+    if(camBusy!==a)return;camBusy=null;camDraw(j.cams||[]);setTimeout(camAsk,150);
   }).catch(function(){if(camBusy===a)camBusy=null});
 }
 // Also starts again after an error, and gives up on a question that never got an answer.

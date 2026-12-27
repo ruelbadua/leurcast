@@ -101,6 +101,7 @@ const api = {
   /** Round 198: only for the hidden window behind the technician desk's camera pictures (main/cameraWall.ts). */
   cameraWall: {
     onPlan: (cb: (p: { n: number; cams: WallOpen[] }) => void) => { const off = on<{ n: number; cams: WallOpen[] }>('cameraWall:plan', cb); ipcRenderer.send('cameraWall:ready'); return off },
+    onPace: (cb: (ms: number) => void) => on<number>('cameraWall:pace', cb),
     done: (n: number): void => ipcRenderer.send('cameraWall:done', n),
     picture: (key: string, jpeg: Uint8Array): void => ipcRenderer.send('cameraWall:picture', key, jpeg),
     failed: (key: string, why: string): void => ipcRenderer.send('cameraWall:failed', key, why),

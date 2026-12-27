@@ -517,7 +517,7 @@ export interface MediaAsset {
 
 export interface MediaListQuery { query: string; type: MediaType | null; category: MediaCategory | null; trashed: boolean }
 export interface MediaMeta { width: number | null; height: number | null; durationMs: number | null; thumbnail: string | null; probeError: string | null }
-export interface MediaUsage { songs: string[]; themes: string[]; playlists: string[]; total: number }
+export interface MediaUsage { songs: string[]; themes: string[]; playlists: string[]; presentations: string[]; total: number }
 /** Round 84: a video's smooth copy: why it was heavy (empty when it already played easily) and the library entry afterwards. */
 export interface MediaSmoothResult { asset: MediaAsset; reasons: string[]; changed: boolean }
 export interface MediaImportResult {

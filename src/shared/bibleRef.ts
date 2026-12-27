@@ -1,4 +1,4 @@
-import { bookAbbr, bookName, findBook } from './bibleBooks'
+import { bookAbbr, bookName, findBook, ONE_CHAPTER_BOOKS } from './bibleBooks'
 import type { BibleRange, BibleRef, BibleVerse } from './types'
 
 export const END = 999 // "to the end of the chapter"
@@ -41,6 +41,8 @@ export function parseReference(input: string): RefResult {
     else {
       const c1 = num(r[1])
       const c2 = r[2] ? num(r[2]) : c1
+      // Round 206: “Jude 3” and “Philemon 4-6” are verses: these books have one chapter. “Jude 1” alone stays the whole of it.
+      if (ONE_CHAPTER_BOOKS.has(book) && (c2 > 1 || verseContext)) { chapter = 1; verseContext = true; ranges.push({ c1: 1, v1: c1, c2: 1, v2: c2 }); continue }
       ranges.push({ c1, v1: 1, c2, v2: END })
       chapter = c2
       verseContext = false

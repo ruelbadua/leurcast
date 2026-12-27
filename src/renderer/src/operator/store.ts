@@ -392,7 +392,10 @@ export const useOperator = create<OperatorState>((set, get) => {
     if (open) set({ selectedId: to.id })
     sendSlide(to, false, !open)
   }
+  /** Round 206: the slides sent by Next/Previous from another page that the live state may not have caught up with yet. */
+  let onTheWay: { ids: string[]; at: number } | null = null
   const sendSlide = (slide: Slide, cut = false, fromLiveList = false) => {
+    onTheWay = null
     ensureAudience()
     if (fromLiveList) {
       // Round 129: moved within the live presentation from another page: the service's place moves with it (no detour).
@@ -1208,8 +1211,11 @@ export const useOperator = create<OperatorState>((set, get) => {
           if (dir === 1 && live0.build < maxBuildStep(cur0.elements)) { send({ type: 'build', delta: 1 }); return }
           if (dir === -1 && live0.build > 0) { send({ type: 'build', delta: -1 }); return }
         }
-        const to = stepInList(get().liveList, cur0.id, dir)
-        if (to) sendSlide(to, false, true)
+        // Round 206: presses that come in together (a phone on a slow Wi-Fi) each count: the next one goes on from the slide just
+        // sent, not from the one the live state still shows.
+        const way = onTheWay && Date.now() - onTheWay.at < 1500 && onTheWay.ids.includes(cur0.id) ? onTheWay.ids : [cur0.id]
+        const to = stepInList(get().liveList, way[way.length - 1], dir)
+        if (to) { sendSlide(to, false, true); onTheWay = { ids: [...way, to.id], at: Date.now() } }
         return
       }
       if (!pl.length) return

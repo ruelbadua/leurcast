@@ -8,16 +8,16 @@ Severity: **CRITICAL** stops a service or loses data. **HIGH** disturbs a servic
 
 | ID | Module | Severity | In short | Status |
 |---|---|---|---|---|
-| Q206-01 | Phone remote / navigation | MEDIUM | Next presses that arrive together count as one when the service page is not open | Open. Fix ready |
-| Q206-02 | PowerPoint import | MEDIUM | A deck of 301 to 500 slides is read and then refused | Open. Fix ready |
-| Q206-03 | Scripture | LOW | "Jude 3" finds nothing | Open. Fix ready |
-| Q206-04 | Media library | MEDIUM | "Used in" does not name presentations | Open. Fix ready |
+| Q206-01 | Phone remote / navigation | MEDIUM | Next presses that arrive together count as one when the service page is not open | Fixed in Round 206, retest passed |
+| Q206-02 | PowerPoint import | MEDIUM | A deck of 301 to 500 slides is read and then refused | Fixed in Round 206, retest passed |
+| Q206-03 | Scripture | LOW | "Jude 3" finds nothing | Fixed in Round 206, retest passed |
+| Q206-04 | Media library | MEDIUM | "Used in" does not name presentations | Fixed in Round 206, retest passed |
 | Q206-05 | Presentation engine | MEDIUM | A very long text runs off the audience screen without a warning | Open. Needs a decision |
-| Q206-06 | Media playback | HIGH | A video that cannot play looks like an ordinary paused video | Open. Fix ready |
-| Q206-07 | Streaming status | MEDIUM | The upload speed shows 0 kbps every other moment | Open. Fix ready |
+| Q206-06 | Media playback | HIGH | A video that cannot play looks like an ordinary paused video | Fixed in Round 206, retest passed |
+| Q206-07 | Streaming status | MEDIUM | The upload speed shows 0 kbps every other moment | Fixed in Round 206, retest passed |
 | Q206-08 | Audience window | LOW | Memory rises slowly while slides, videos and music follow each other | Open. Cause not fully known |
 
-"Fix ready" means: the fix is in the separate patch `leurcast-round206-fixes.patch`. It was tested, and it is used only when that patch is applied.
+The tests for the fixes are in `tests/round206fixes.test.ts`.
 
 ### Q206-01 Next presses that arrive together are lost
 - **Precondition:** a presentation is live, and the operator has another page open (Songs, Media).

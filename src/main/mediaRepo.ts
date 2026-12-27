@@ -1,6 +1,7 @@
 import { parseMarkers, type MediaMarker } from '@shared/markers'
 import type { SqlDb } from './migrate'
 import { parseBackgroundMedia } from '@shared/media'
+import { collectRefIds } from '@shared/storageCleanup'
 import type { MediaAsset, MediaCategory, MediaListQuery, MediaMeta, MediaType, MediaUsage } from '@shared/types'
 
 interface Row {
@@ -96,11 +97,19 @@ export function references(db: SqlDb): Ref[] {
   return out
 }
 
+/** Round 206: the presentations that show a file, on a slide or behind it, in any of the ways a slide can name one. */
+function presentationsUsing(db: SqlDb, id: number): string[] {
+  const rows = db.prepare(`SELECT p.title AS title, p.settings_json AS j FROM presentations p WHERE p.settings_json LIKE ?
+    UNION ALL SELECT p.title, sl.format_json FROM slides sl JOIN presentations p ON p.id = sl.presentation_id WHERE sl.format_json LIKE ?`)
+    .all(...Array<string>(2).fill(`%${id}%`)) as { title: string; j: string }[]
+  return [...new Set(rows.filter((r) => collectRefIds(r.j).has(id)).map((r) => r.title))]
+}
+
 export function usage(db: SqlDb, id: number): MediaUsage {
   const refs = references(db).filter((r) => r.assetId === id)
   const names = (k: Ref['kind']) => [...new Set(refs.filter((r) => r.kind === k).map((r) => r.name))]
-  const u = { songs: names('song'), themes: names('theme'), playlists: names('playlist'), total: 0 }
-  u.total = u.songs.length + u.themes.length + u.playlists.length
+  const u = { songs: names('song'), themes: names('theme'), playlists: names('playlist'), presentations: presentationsUsing(db, id), total: 0 }
+  u.total = u.songs.length + u.themes.length + u.playlists.length + u.presentations.length
   return u
 }
 

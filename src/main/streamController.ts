@@ -180,6 +180,7 @@ interface Sender {
   token: number
   attempt: number // extra destinations only (the main one is counted in the status)
   warned: boolean
+  sentKbps?: number // round 206: measured over at least half a second
   last: { at: number; sizeKb: number } | null // the previous progress report, to measure what actually went out
   congested: boolean // its own queue is too long
   lagging: boolean // what it has sent trails what it was given (its connection cannot keep up)
@@ -1363,7 +1364,7 @@ export class StreamController {
   private spawnSender(s: Sender, ipv4?: string): void {
     s.tail = ''
     s.up = false
-    s.last = null
+    s.last = null; s.sentKbps = undefined
     s.base = null; s.lagging = false; s.congested = false
     s.blocks = new ProgressBlocks(); s.movedAt = 0; s.line = ''; s.fedAt = this.now(); s.fedBytes = 0; s.reports = 0
     let child: ChildLike
@@ -1427,9 +1428,12 @@ export class StreamController {
       this.armSenderWatchdog(s, child)
       // What really went out since the last report (ffmpeg's own figure is an average since the sender started).
       const now = (this.d.now ?? Date.now)()
-      const kbps = s.last && now > s.last.at ? Math.max(0, (sp.sizeKb - s.last.sizeKb) * 8 * 1000 / (now - s.last.at)) : 0
+      // Round 206: ffmpeg reports each second twice (its status line and its progress block, a moment apart, with the same size), so
+      // every other figure was 0 kbps. The speed is measured over half a second or more; in between, the last figure stands.
       const first = !s.last
-      s.last = { at: now, sizeKb: sp.sizeKb }
+      if (!s.last) s.last = { at: now, sizeKb: sp.sizeKb }
+      else if (now - s.last.at >= 500) { s.sentKbps = Math.max(0, (sp.sizeKb - s.last.sizeKb) * 8 * 1000 / (now - s.last.at)); s.last = { at: now, sizeKb: sp.sizeKb } }
+      const kbps = s.sentKbps ?? this.kbps
       // How far behind this connection is: stream time handed to it minus stream time it has sent. Both are the stream's own
       // timestamps, so a computer that encodes a little slower than real time is never mistaken for a slow internet.
       // Round 91: only while this connection gets the picture. ffmpeg 7 and later report as "sent" the stream furthest behind;

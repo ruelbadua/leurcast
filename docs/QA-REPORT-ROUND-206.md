@@ -4,7 +4,7 @@ Tested build: Round 205. Date: 27 December 2026. The faults are in `docs/qa-defe
 
 ## 1. Executive summary
 
-LeurCast held up well. No test crashed it or lost data. One fault can be seen by the audience: very long text is cut off (Q206-05). Eight faults were found: one HIGH, five MEDIUM, two LOW, none CRITICAL. Six have a tested fix in a separate patch; one needs a decision and one needs a longer look.
+LeurCast held up well. No test crashed it or lost data. One fault can be seen by the audience: very long text is cut off (Q206-05). Eight faults were found: one HIGH, five MEDIUM, two LOW, none CRITICAL. Six are fixed in the Round 206 fixes and passed their retest; one needs a decision and one needs a longer look.
 
 **Decision: CONDITIONAL GO.** The conditions are in section 20.
 
@@ -157,7 +157,7 @@ About 2,470 tests in 268 files, and 10 end-to-end tests that drive the real app.
 
 **CONDITIONAL GO.** Before relying on it in a service:
 
-1. Apply the fixes patch (above all for Q206-06).
+1. Use a build with the Round 206 fixes (done in the source; above all for Q206-06).
 2. Hold one rehearsal of two hours or more on the church PC, with the projector, cameras and mixer. Unplug the projector once and plug it in again.
 3. Stream that rehearsal to an **unlisted** YouTube event and watch it on another device.
 4. During the rehearsal, note the memory of the audience window on the System page at the start and at the end (Q206-08).

@@ -709,7 +709,8 @@ Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduc
 
 - **Ready-made messages** (`readyMessages` in the settings, `ReadyMessages` in `ScreenMessage.tsx`): a row in Chat, one click to the stage, the audience screen or both. Edit changes the list, one message on each line (up to 20).
 - **Large or flashing on the stage** (`MessageDef.attention`): such a message lies over every stage layout, also one without a message box, in the stage window and on tablets. `stageMessages` and `ATTENTION_BOX` in `src/shared/stage.ts` decide for both. It changes colour once a second, its words never go away, and a screen set to less motion does not flash. The audience always gets the ordinary strip.
-- **Quality check** of the whole app: `docs/QA-REPORT-ROUND-206.md` and the lasting defect register `docs/qa-defects.md`. The fixes are in a patch of their own, so they can be accepted separately.
+- **Quality check** of the whole app: `docs/QA-REPORT-ROUND-206.md` and the lasting defect register `docs/qa-defects.md`. The fixes are in a commit of their own.
+- **Fixes from that check:** Next presses that arrive together (`onTheWay` in `store.ts`), presentations up to 500 slides (`MAX_PRESENTATION_SLIDES`), one-chapter books (`ONE_CHAPTER_BOOKS`), presentations in "Used in", a video error that stays visible (`mediaReducer.ts`), and a steady upload speed (`sentKbps`).
 
 ## Round 205: messages from the operator to the screens
 

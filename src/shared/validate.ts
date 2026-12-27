@@ -601,6 +601,9 @@ function isPresSlide(x: unknown): x is PresSlide {
     (pb === null || (typeof pb === 'object' && typeof pb.id === 'number' && Number.isInteger(pb.id) && pb.id > 0 && (pb.kind === 'video' || pb.kind === 'audio') && str(pb.title, 200)))
 }
 
+/** Round 206: as many as the PowerPoint import promises (it was 300, so a longer deck was read and then refused). */
+export const MAX_PRESENTATION_SLIDES = 500
+
 export function parsePresentationInput(x: unknown): { ok: true; value: PresentationInput } | { ok: false; error: string } {
   const bad = (error: string) => ({ ok: false as const, error })
   if (typeof x !== 'object' || x === null) return bad('Invalid presentation.')
@@ -611,7 +614,8 @@ export function parsePresentationInput(x: unknown): { ok: true; value: Presentat
   if (!isBgColor(p.background)) return bad('Invalid background color.')
   if (p.backgroundMedia !== null && parseBackgroundMedia(p.backgroundMedia) === null) return bad('Invalid background media.')
   if (parseFormat(p.format) === null) return bad('Invalid text format.')
-  if (!Array.isArray(p.slides) || p.slides.length > 300 || !p.slides.every(isPresSlide)) return bad('Invalid slides.')
+  if (!Array.isArray(p.slides) || !p.slides.every(isPresSlide)) return bad('Invalid slides.')
+  if (p.slides.length > MAX_PRESENTATION_SLIDES) return bad(`A presentation can have up to ${MAX_PRESENTATION_SLIDES} slides. Split it into two.`)
   return { ok: true, value: p as unknown as PresentationInput }
 }
 

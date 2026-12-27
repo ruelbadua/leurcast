@@ -860,6 +860,9 @@ export function registerIpc(
     if (!windows.isAudience(e.sender)) throw new Error('Not permitted')
     const r = parseMediaReport(raw)
     if (!r) return
+    // Round 206: the player calls a file that is gone “not supported”; the operator is told what is really wrong.
+    const failed = r.status === 'error' ? mediaRepo.getAsset(db, media.get().asset?.id ?? 0) : null
+    if (failed && !existsSync(assetPath(dirs, failed.fileName))) r.error = 'The file is missing from the media folder. Media library › Tools › Find missing files… can bring it back.'
     // Round 82: a video the audience screen cannot play is written to the log with its reason (Settings › Application › Logs).
     if (r.status === 'error' && r.error && media.get().status !== 'error') log('error', `Audience screen could not play "${media.get().asset?.title ?? '?'}": ${r.error}`)
     media.report(r)

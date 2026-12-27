@@ -494,7 +494,7 @@ export function MediaProperties() {
         {a.durationMs && <><dt>Length</dt><dd className="text-ink">{formatDuration(a.durationMs)}</dd></>}
         <dt>Added</dt><dd className="text-ink">{a.createdAt.slice(0, 10)}</dd>
         <dt>Used in</dt>
-        <dd className="text-ink">{usage === null ? '…' : usage.total === 0 ? 'Nothing yet' : [...usage.songs.map((s) => `Song: ${s}`), ...usage.themes.map((s) => `Theme: ${s}`), ...usage.playlists.map((s) => `Playlist: ${s}`)].join('; ')}</dd>
+        <dd className="text-ink">{usage === null ? '…' : usage.total === 0 ? 'Nothing yet' : [...usage.songs.map((s) => `Song: ${s}`), ...usage.themes.map((s) => `Theme: ${s}`), ...usage.playlists.map((s) => `Playlist: ${s}`), ...usage.presentations.map((s) => `Presentation: ${s}`)].join('; ')}</dd>
       </dl>
       <div className="grid grid-cols-2 gap-2">
         {a.type !== 'image' && (

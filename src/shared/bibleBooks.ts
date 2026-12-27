@@ -39,3 +39,5 @@ export function findBook(text: string): number | null {
 }
 export const bookName = (n: number): string => BOOKS[n - 1]?.name ?? `Book ${n}`
 export const bookAbbr = (n: number): string => BOOKS[n - 1]?.abbr ?? `Book ${n}`
+/** Books with a single chapter: a bare number after them is a verse. Obadiah, Philemon, 2 John, 3 John, Jude. */
+export const ONE_CHAPTER_BOOKS: ReadonlySet<number> = new Set([31, 57, 63, 64, 65])

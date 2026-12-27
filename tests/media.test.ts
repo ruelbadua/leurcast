@@ -306,7 +306,7 @@ describe('media library', () => {
     createTheme(db, 'Themed', 'x', { background: '#000000', media: m(themeUse.id), format: DEFAULT_FORMAT })
     const p = createPlaylist(db, { name: 'Svc', eventName: '', serviceDate: null, isTemplate: false })
     addItem(db, p.id, { type: 'media', assetId: listUse.id })
-    expect(usage(db, used.id)).toEqual({ songs: ['With bg'], themes: [], playlists: [], total: 1 })
+    expect(usage(db, used.id)).toEqual({ songs: ['With bg'], themes: [], playlists: [], presentations: [], total: 1 })
     expect(usage(db, themeUse.id).themes).toEqual(['Themed'])
     expect(usage(db, listUse.id).playlists).toEqual(['Svc'])
     expect(previewUnused(db).map((a) => a.id)).toEqual([lonely.id])

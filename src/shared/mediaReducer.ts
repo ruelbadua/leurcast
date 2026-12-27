@@ -41,6 +41,9 @@ export const HEAVY_DROP_RATE = 0.25
 export function applyReport(s: MediaState, r: MediaReport): MediaState {
   if (!s.asset) return s
   const failed = r.status === 'error'
+  // Round 206: after an error LeurCast pauses the player, and the player then reports “paused”. That report hid the error, so the
+  // operator saw an ordinary paused video. The error stays until something is played, loaded or stopped.
+  if (s.status === 'error' && !s.playing && r.status === 'paused') return s
   const rate = typeof r.dropRate === 'number' ? r.dropRate : undefined
   const heavy = !!s.heavy || (rate !== undefined && r.status === 'playing' && rate >= HEAVY_DROP_RATE && (s.dropRate ?? 0) >= HEAVY_DROP_RATE)
   return {

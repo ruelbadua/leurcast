@@ -13,7 +13,7 @@ import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLa
 import { DEFAULT_FORMAT, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
 import { parseRich } from '@shared/richText'
 import { motionCss, TEXT_MOTION_CSS, unitOf, type MotionFx, type TextMotion, hasMotion, outDurationMs } from '@shared/textMotion'
-import { timelineState, transitionAnimations, type TimelineState } from '@shared/animation'
+import { HOLE_MASK, timelineState, transitionAnimations, type TimelineState } from '@shared/animation'
 import type { BackgroundMedia, OutputFrame, SecondLanguageSettings, SlideElement, TextFormat, TransitionType, WatermarkSettings, ZoomState } from '@shared/types'
 import { DEFAULT_SECOND_LANGUAGE } from '@shared/validate'
 
@@ -461,7 +461,7 @@ function useLayers<T>(value: T, sig: string, fadeMs: number, mode: TransitionTyp
     if (layers.length < 2 || trans === 'none') return {}
     const a = transitionAnimations(trans, fadeMs) // the leaving layer (0) and the arriving one (1)
     const animation = i === 0 ? a.out ?? (words ? a.words : undefined) : a.in
-    return animation ? { animation } : {}
+    return animation ? { animation, ...(i === 0 && words && trans === 'circle' ? { maskImage: HOLE_MASK } : {}) } : {}
   }
   return { layers, styleFor }
 }

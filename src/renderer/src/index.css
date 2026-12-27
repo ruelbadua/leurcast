@@ -168,6 +168,11 @@ button, [role='tab'] { border-radius: 8px; }
 @keyframes splitout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0, 50% 100%, 50% 100%, 50% 0, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0, 0 100%, 100% 100%, 100% 0, 0 0) } }
 @keyframes diagonalout { from { clip-path: polygon(0 0, 300% 0, 300% 100%, -100% 100%) } to { clip-path: polygon(200% 0, 300% 0, 300% 100%, 100% 100%) } }
 @keyframes diamondout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% -50%, 150% 50%, 50% 150%, -50% 50%, 50% -50%, 0 0) } }
+@keyframes wipeout { from { clip-path: inset(0 0 0 0) } to { clip-path: inset(0 0 0 100%) } }
+@keyframes coverout { from { clip-path: inset(0 0 0 0) } to { clip-path: inset(0 100% 0 0) } }
+@keyframes dropout { from { clip-path: inset(0 0 0 0) } to { clip-path: inset(100% 0 0 0) } }
+@property --hole { syntax: '<percentage>'; inherits: false; initial-value: 0% }
+@keyframes circleout { from { --hole: 0% } to { --hole: 106.07% } }
 @keyframes turnin { from { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(80deg); opacity: 0 } 35% { opacity: 1 } to { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(0deg); opacity: 1 } }
 @keyframes el-tilt-up { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(20%) rotateX(-70deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(0) rotateX(0deg) } }
 @keyframes el-turn-over { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(90deg) } 60% { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(-12deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(0deg) } }

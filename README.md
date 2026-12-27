@@ -705,6 +705,10 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 194: old words leave with the transition
+- **Audience screen:** with Crossfade, Wipe, Cover, Drop and Circle the old words now go as the new slide arrives. Before, they stayed whole until the transition ended and then vanished (`words` in `transitionAnimations`, `src/shared/animation.ts`). The stream page already looked right and is unchanged.
+- Tests: `tests/round194.test.ts`; each transition compared between the audience window and the stream page, early and late, with the same and with a new background. Not tried on Windows.
+
 ## Round 193: more designs, elements, styles and animations
 - **Designs:** 53 more ready slides (88 in all) and new groups for Christmas, Easter, baptism and communion, and children and youth (`src/shared/designsMore.ts`, helpers in `designParts.ts`). All drawn for LeurCast; Bible words are from the World English Bible and the King James Version.
 - **Elements:** 45 more shapes, 9 more lines (wavy, zigzag, double, dash and dot), 14 more picture frames, 41 more ready blocks and 186 more icons. Buttons at the top show one kind at a time; the search looks through all of them.

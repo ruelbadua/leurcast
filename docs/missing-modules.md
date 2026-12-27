@@ -988,7 +988,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 ## Round 193
 369. Glow, block, long shadow and pressed letters do not show on curved words (outline, sticker and hollow do). **Open** (small).
 370. A slide that uses a new shape, effect or transition needs this version or later on any other computer it is opened on. **By design.**
-371. Audience screen: with the older Crossfade, Wipe, Cover, Drop and Circle transitions the old words stay until the transition ends, then vanish. The new transitions take them away as they go. **Open** (changes how existing slides look, so it needs a decision).
+371. Audience screen: with the older Crossfade, Wipe, Cover, Drop and Circle transitions the old words stay until the transition ends, then vanish. The new transitions take them away as they go. **Done in Round 194.**
 
 ## Round 192
 368. The phone preview in Phone remote design logs a blocked home-screen icon (`app-icon.png`). Nothing is missing on screen. **Open** (small).

@@ -63,15 +63,15 @@ export function transitionAnimations(type: TransitionType, ms: number): { out?: 
   if (type === 'cut' || ms <= 0) return {}
   const half = Math.round(ms / 2)
   switch (type) {
-    case 'dissolve': return { in: `fadein ${ms}ms ease both` }
+    case 'dissolve': return { in: `fadein ${ms}ms ease both`, words: `fadeout ${ms}ms ease both` }
     case 'fade': return { out: `fadeout ${half}ms ease both`, in: `fadein ${half}ms ease ${half}ms both` }
     case 'push': return { out: `pushout ${ms}ms ease both`, in: `pushin ${ms}ms ease both` }
     case 'rise': return { out: `fadeout ${ms}ms ease both`, in: `risein ${ms}ms ease both` }
     case 'zoom': return { out: `fadeout ${ms}ms ease both`, in: `zoomin ${ms}ms ease both` }
-    case 'wipe': return { in: `wipein ${ms}ms ease both` }
-    case 'cover': return { in: `pushin ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
-    case 'drop': return { in: `dropin ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
-    case 'circle': return { in: `circlein ${ms}ms ease-in-out both` }
+    case 'wipe': return { in: `wipein ${ms}ms ease both`, words: `wipeout ${ms}ms ease both` }
+    case 'cover': return { in: `pushin ${ms}ms cubic-bezier(.2,.7,.2,1) both`, words: `coverout ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
+    case 'drop': return { in: `dropin ${ms}ms cubic-bezier(.2,.7,.2,1) both`, words: `dropout ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
+    case 'circle': return { in: `circlein ${ms}ms ease-in-out both`, words: `circleout ${ms}ms ease-in-out both` }
     case 'back': return { out: `backout ${ms}ms ease both`, in: `backin ${ms}ms ease both` }
     case 'lift': return { out: `liftout ${ms}ms ease both`, in: `liftin ${ms}ms ease both` }
     case 'split': return { in: `splitin ${ms}ms ease-in-out both`, words: `splitout ${ms}ms ease-in-out both` }
@@ -82,6 +82,9 @@ export function transitionAnimations(type: TransitionType, ms: number): { out?: 
     case 'turn': return { out: `fadeout ${ms}ms ease both`, in: `turnin ${ms}ms cubic-bezier(.2,.7,.2,1) both` }
   }
 }
+
+/** Round 194: the opening circle in the leaving words ('circleout' makes it larger; 106.07% of the way to the corners is circle(75%), where 'circlein' ends). */
+export const HOLE_MASK = 'radial-gradient(circle farthest-corner at 50% 50%, transparent var(--hole), #000 var(--hole))'
 
 // ---------- Per-element build animations (presentation text boxes and pictures) ----------
 
@@ -534,6 +537,11 @@ export const ANIMATION_KEYFRAMES_CSS = `
 @keyframes splitout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0, 50% 100%, 50% 100%, 50% 0, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0, 0 100%, 100% 100%, 100% 0, 0 0) } }
 @keyframes diagonalout { from { clip-path: polygon(0 0, 300% 0, 300% 100%, -100% 100%) } to { clip-path: polygon(200% 0, 300% 0, 300% 100%, 100% 100%) } }
 @keyframes diamondout { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 0 0) } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% -50%, 150% 50%, 50% 150%, -50% 50%, 50% -50%, 0 0) } }
+@keyframes wipeout { from { clip-path: inset(0 0 0 0) } to { clip-path: inset(0 0 0 100%) } }
+@keyframes coverout { from { clip-path: inset(0 0 0 0) } to { clip-path: inset(0 100% 0 0) } }
+@keyframes dropout { from { clip-path: inset(0 0 0 0) } to { clip-path: inset(100% 0 0 0) } }
+@property --hole { syntax: '<percentage>'; inherits: false; initial-value: 0% }
+@keyframes circleout { from { --hole: 0% } to { --hole: 106.07% } }
 @keyframes turnin { from { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(80deg); opacity: 0 } 35% { opacity: 1 } to { transform: perspective(calc(var(--sw, 1920) * 1.25px)) rotateY(0deg); opacity: 1 } }
 @keyframes el-tilt-up { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(20%) rotateX(-70deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) translateY(0) rotateX(0deg) } }
 @keyframes el-turn-over { from { opacity: 0; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(90deg) } 60% { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(-12deg) } to { opacity: 1; transform: perspective(calc(var(--sw, 1920) * .625px)) rotateX(0deg) } }

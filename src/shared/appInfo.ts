@@ -22,6 +22,10 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 194: cleaner slide transitions',
+    items: ['Audience screen: with Crossfade, Wipe, Cover, Drop and Circle, the old words now leave as the new slide arrives.']
+  },
+  {
     title: 'Round 193: more to design with',
     items: [
       'Slide designer: 53 more ready designs, with new groups for Christmas, Easter, baptism and communion, and children and youth.',

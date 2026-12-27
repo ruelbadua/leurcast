@@ -12,10 +12,10 @@ Severity: **CRITICAL** stops a service or loses data. **HIGH** disturbs a servic
 | Q206-02 | PowerPoint import | MEDIUM | A deck of 301 to 500 slides is read and then refused | Fixed in Round 206, retest passed |
 | Q206-03 | Scripture | LOW | "Jude 3" finds nothing | Fixed in Round 206, retest passed |
 | Q206-04 | Media library | MEDIUM | "Used in" does not name presentations | Fixed in Round 206, retest passed |
-| Q206-05 | Presentation engine | MEDIUM | A very long text runs off the audience screen without a warning | Open. Needs a decision |
+| Q206-05 | Presentation engine | MEDIUM | A very long text runs off the audience screen without a warning | Fixed in Round 207 (a warning), retest passed |
 | Q206-06 | Media playback | HIGH | A video that cannot play looks like an ordinary paused video | Fixed in Round 206, retest passed |
 | Q206-07 | Streaming status | MEDIUM | The upload speed shows 0 kbps every other moment | Fixed in Round 206, retest passed |
-| Q206-08 | Audience window | LOW | Memory rises slowly while slides, videos and music follow each other | Open. Cause not fully known |
+| Q206-08 | Audience window | LOW | Memory rises slowly while slides, videos and music follow each other | Closed in Round 207: not a fault of LeurCast, the test tool caused it |
 
 The tests for the fixes are in `tests/round206fixes.test.ts`.
 
@@ -51,7 +51,8 @@ The tests for the fixes are in `tests/round206fixes.test.ts`.
 ### Q206-05 Very long text runs off the screen
 - **Steps:** put about 600 characters of lyrics on one slide and show it. **Expected:** the words stay on the screen, or the operator is warned. **Actual:** the first and last lines are cut off on the audience screen. The operator gets no warning.
 - **Way around:** Lines per slide (1 to 4), or a smaller text size.
-- **Recommendation:** a small "Text does not fit" mark on the slide card. Making the text smaller by itself would change how existing slides look, so this waits for the owner's choice.
+- **Fix (Round 207):** the mark "Text too long" on slide cards and a note in the song editor, slide editor and slide designer. The words are still shown as they were: LeurCast warns and does not make them smaller.
+- **Retest:** no mark on short slides, a mark on the long song slide and the long presentation slide; it goes away with smaller text and comes back; it follows the words area of the audience screen; 300 slides are measured without a mark. Not checked: text partly outside the slide, turned or curved text.
 
 ### Q206-06 A video that cannot play looks paused
 - **Precondition:** the video file is missing from the media folder, or is damaged.
@@ -73,9 +74,21 @@ The tests for the fixes are in `tests/round206fixes.test.ts`.
 - **Steps:** one hour with a slide every 2.5 s, a video loaded and music started every 2.5 minutes, audience and stage open, 4 phones. **Expected:** the memory levels off. **Actual:** the audience window goes from 145 MB (after 4 minutes) to 248 MB, about 100 MB an hour, without coming down.
 - **Effect seen:** none. No command failed and no error was reported. It matters on a computer with little memory in a long service.
 - **Log:** nothing is written.
-- **What is known:** 6,480 slide changes alone level off at 133 MB and return almost to the start after a clean-up. 92 video loads alone stay at about 150 MB. With slides, videos and music mixed quickly, the memory rises. After 80 seconds a forced clean-up freed most of it; after 9 minutes (6,334 slide changes, about 105 video loads) it freed only 10 of 90 MB.
-- **Cause:** not confirmed. The evidence points to media players that the browser tidies late.
-- **Recommendation:** find the cause in a round of its own, and measure it on the church PC (System page) first. No fix was tried, because this code keeps videos on screen.
+- **Cause (confirmed in Round 207): the test tool, not LeurCast.** The tool that drives the app in these tests also records the network traffic of every window. The recorder keeps a copy of each file the window loads, inside that window's memory: a 4.1 MB video 24 times in an hour is about 98 MB, the rise that was measured.
+- **Proof:** the same work (a slide every 0.6 s, a video and music every 12 s) run twice at the same time, driven from inside the app without the tool:
+
+  | Minute | Slides | Videos | LeurCast alone | Recorder on |
+  |---|---|---|---|---|
+  | 0 | 1 | 0 | 112 MB | 115 MB |
+  | 1.1 | 111 | 6 | 161 MB | 176 MB |
+  | 2.3 | 223 | 11 | 134 MB | 152 MB |
+  | 4.5 | 447 | 22 | 133 MB | 173 MB |
+  | 7.9 | 781 | 39 | 134 MB | 195 MB |
+  | 9 (end) | 889 | 44 | 135 MB | 201 MB |
+
+- **Limits:** the full hour had not been repeated without the recorder when this was written; the nine minutes loaded more videos (44) than that hour did (24). Measured on Linux, with the audience window open and no phones or stage. On Windows, the System page shows the memory of each window.
+- **In LeurCast:** the recorder is never switched on. The two places that use the browser's debugger (control of web pages, the lyrics browser) only send clicks, keys and the dark-mode hint.
+- **Correction:** Round 206 suspected media players that are tidied late. That was wrong. No code was changed for this item.
 
 ## Checked and not a fault
 - The phone's badge "SLIDE 1" on slide 9 came from the test itself. With a slide chosen in the app it says 9 / 12.

@@ -42,6 +42,7 @@ import { ACTION_BY_ID, buildLookup, eventToCombo, resolveBindings, type ActionId
 import { LyricsImportDialog } from './LyricsImport'
 import { useOperator, type Mode } from './store'
 import { Workspace } from './Workspace'
+import { TextFitMeter } from './TextFit'
 import { computePlayable } from './store'
 import { SupportDialog } from './SupportDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
@@ -570,6 +571,7 @@ export function Operator() {
       <StickyNotes />
       <MusicMiniPlayer />
       <Toasts />
+      <TextFitMeter />
       <ShrinkProgress />
     </div>
     </AudienceLayoutContext.Provider>

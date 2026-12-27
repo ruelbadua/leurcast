@@ -1,3 +1,4 @@
+import { TooLongMark, TooLongNote } from './TextFit'
 import { ChordChartDialog } from './ChordChartDialog'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronLeft, ChevronRight, Copy, Image as ImageIcon, Layers, Music, Music2, Plus, Printer, Redo2, Trash2, Undo2, Wand2 } from 'lucide-react'
@@ -169,6 +170,7 @@ export function SongStudio() {
                 {slide && <SlideText key={preview?.key ?? 0} text={words} format={format} w={w} h={h} motion={preview} still={false} />}
               </Stage>
             </div></div>
+            <TooLongNote slide={slide ? { text: words, format, alt: slide.alt ? stripChords(slide.alt) : undefined } : null} tip="Make the text smaller under Style, or move some lines to a new slide." />
             {slide && (
               <>
                 <label className="flex flex-col gap-1 text-xs text-muted">Words on this slide (chords in square brackets, like [G]Amazing; the audience never sees them)
@@ -226,6 +228,7 @@ export function SongStudio() {
                       <span className="block truncate text-sm font-semibold text-ink">{label(i)}</span>
                       <span className="block truncate text-[11px] text-muted">{stripChords(f.slide.body).split('\n')[0] || '(empty)'}{f.slide.motion ? ' · ✦' : ''}</span>
                     </button>
+                    <TooLongMark small slide={{ text: stripChords(f.slide.body), format: resolveFormat(song.format, f.slide.format), alt: f.slide.alt ? stripChords(f.slide.alt) : undefined }} />
                     <button className="grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-base hover:text-ink" aria-label={`Duplicate ${label(i)}`} title="Duplicate" onClick={() => dupSlide(f.slide.id)}><Copy size={13} /></button>
                     <button className="grid h-7 w-7 place-items-center rounded-full text-ok hover:bg-ok/15" aria-label={`New slide after ${label(i)}`} title="New slide after this one" onClick={() => { const id = addSongSlide(f.slide.id); if (id) setCurrent(id) }}><Plus size={14} /></button>
                   </li>

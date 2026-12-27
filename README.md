@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 207: a warning for slides with too much text, and the memory question answered
+
+- **"Text too long"** (Q206-05): `TextFitMeter` in `src/renderer/src/operator/TextFit.tsx` draws each slide's words once, out of sight, with the audience screen's own renderer and words area, and measures the lines; `src/shared/textFit.ts` decides. Six slides at a time, and the answer is kept until the words, the style or the layout change. The mark is on slide cards and lists; the editors say what to do. Text is never made smaller by itself.
+- **Song search** (`listSongs`): every typed word must be in the title, author, tags or lyrics, in any order; songs with the exact words come first, and chords inside words do not get in the way.
+- **Memory of the audience window** (Q206-08): the rise came from the network recorder of the test tool, which LeurCast never uses. No code was changed. The measurements are in `docs/qa-defects.md`.
+
 ## Round 206: ready-made messages, attention on the stage, and a full quality check
 
 - **Ready-made messages** (`readyMessages` in the settings, `ReadyMessages` in `ScreenMessage.tsx`): a row in Chat, one click to the stage, the audience screen or both. Edit changes the list, one message on each line (up to 20).

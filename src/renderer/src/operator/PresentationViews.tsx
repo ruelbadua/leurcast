@@ -1,3 +1,4 @@
+import { TooLongNote } from './TextFit'
 import { useT } from './useT'
 import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
 import { useEffect, useState } from 'react'
@@ -277,6 +278,7 @@ export function PresentationBody() {
         <div>
           <h2 className="mb-2 text-sm font-semibold">Edit slide <span className="font-normal text-muted">— drag a box to move it, drag any of its eight handles to resize, and edit its text in the panel on the right</span></h2>
           <SlideCanvas pres={pres} slide={slide} selectedIds={P.selectedIds} readOnly={readOnly} onSelect={P.selectElements} onEdit={(fn, key, pick) => P.editElements(slide.id, fn, key, pick)} />
+          <div className="mt-2 empty:hidden"><TooLongNote slide={liveSlideOf(pres, slide)} tip="Make the text smaller or its box wider, or share the words over two slides." /></div>
           {!readOnly && (
             <div className="mt-2 flex gap-2">
               <button className={btn} onClick={() => P.addElement(slide.id, 'text')}><Type size={14} /> Add text box</button>

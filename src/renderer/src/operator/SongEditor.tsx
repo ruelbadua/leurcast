@@ -1,3 +1,4 @@
+import { TooLongMark } from './TextFit'
 import { useT } from './useT'
 import { ArrangementBar } from './ArrangementBar'
 import { openSettingsAt } from './SettingsDialog'
@@ -186,6 +187,7 @@ function SlideSections() {
                         {sl.media && sl.media !== 'none' && <span title="This slide has its own image or video" aria-label="Own image or video"><Film size={12} aria-hidden /></span>}
                         {sl.background && <span className="inline-block h-2.5 w-2.5 rounded-xs border border-line" style={{ background: sl.background }} title="This slide has its own color" />}
                       </span>
+                      <TooLongMark small slide={{ text: stripChords(sl.body), format: resolveFormat(song.format, sl.format), alt: sl.alt ? stripChords(sl.alt) : undefined }} />
                       {isLive && <span className="font-bold text-live">LIVE</span>}
                     </div>
                   </button>

@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 207: a warning for slides with too much text',
+    items: [
+      'A slide whose words run off the audience screen has the mark “Text too long”, in the service, on the song and presentation pages and in the editors. Nothing is changed by itself.',
+      'Song search finds a song when all the words you type are in it, in any order: “river holy” finds “the holy river”.',
+      'The slow rise in memory reported in Round 206 came from the test tool, not from LeurCast. Measured without that tool, the audience window stays level.'
+    ]
+  },
+  {
     title: 'Round 206: ready-made messages and a full quality check',
     items: [
       'Chat has ready-made messages (“5 minutes na lang po”, “Please wrap up”): one click shows one on the stage, the audience screen or both. Edit makes the list your own.',

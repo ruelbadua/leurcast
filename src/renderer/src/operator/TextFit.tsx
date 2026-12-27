@@ -1,0 +1,117 @@
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { TriangleAlert } from 'lucide-react'
+import { fitKey, leaves, measuredBoxes, type WordsOf } from '@shared/textFit'
+import { AudienceLayoutContext, SlideText } from '../components/OutputView'
+import { useOperator } from './store'
+
+/**
+ * Round 207 (Q206-05): "Text too long" on a slide whose words run off the audience screen.
+ * The words are drawn once, out of sight, by the very component that draws them on the audience screen, and the place of every line
+ * is read back. Each look is measured once; cards only read the answer. A few at a time, so a long song list stays quick.
+ */
+const known = new Map<string, boolean>()
+const waiting = new Map<string, WordsOf>()
+const heard = new Set<() => void>()
+const tell = (): void => heard.forEach((f) => f())
+const listen = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f) } }
+const AT_ONCE = 6
+
+/** True when the words of this slide do not fit on the audience screen (false until it has been measured). */
+export function useTooLong(slide: WordsOf | null | undefined): boolean {
+  const lang = useOperator((s) => s.settings.secondLanguage)
+  const words: WordsOf | null = slide ? { text: slide.text, format: slide.format, elements: slide.elements, alt: lang.show ? slide.alt : undefined } : null
+  const key = words ? fitKey(words) : ''
+  const answer = useSyncExternalStore(listen, () => (key ? known.get(key) : false))
+  useEffect(() => {
+    if (!key || !words || answer !== undefined || waiting.has(key)) return
+    waiting.set(key, words)
+    tell()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, answer])
+  return answer === true
+}
+
+let batchNow: [string, WordsOf][] = []
+/** The next few to measure: the same list until they are done. */
+const batch = (): [string, WordsOf][] => {
+  if (batchNow.length === 0 && waiting.size > 0) batchNow = [...waiting].slice(0, AT_ONCE)
+  return batchNow
+}
+
+/** The place where the words are measured. Once in the operator window; it draws nothing when there is nothing to measure. */
+export function TextFitMeter() {
+  const w = useOperator((s) => s.settings.outputWidth), h = useOperator((s) => s.settings.outputHeight)
+  const lang = useOperator((s) => s.settings.secondLanguage)
+  const area = useContext(AudienceLayoutContext).textArea
+  const jobs = useSyncExternalStore(listen, batch)
+  const host = useRef<HTMLDivElement>(null)
+  // Another screen size, words area, look of the second language, or a font that has just arrived: everything is measured afresh.
+  const setup = JSON.stringify([w, h, area, lang])
+  useEffect(() => {
+    const fresh = (): void => { if (known.size) { known.clear(); tell() } }
+    fresh()
+    document.fonts.addEventListener('loadingdone', fresh)
+    return () => document.fonts.removeEventListener('loadingdone', fresh)
+  }, [setup])
+  useLayoutEffect(() => {
+    const el = host.current
+    if (!el || jobs.length === 0) return
+    const at = requestAnimationFrame(() => {
+      const range = document.createRange()
+      /** Where each line of words is (only the words: a box around them says nothing). */
+      const linesIn = (box: Node): DOMRect[] => {
+        const out: DOMRect[] = [], walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
+        while (walk.nextNode()) { if (!walk.currentNode.nodeValue?.trim()) continue; range.selectNodeContents(walk.currentNode); out.push(...range.getClientRects()) }
+        return out
+      }
+      jobs.forEach(([key, words], i) => {
+        const box = el.children[i] as HTMLElement | undefined
+        if (!box) return
+        const b = box.getBoundingClientRect(), z = b.width / w || 1
+        // Lyrics stay inside the words area of the Audience display editor; boxes and full-screen words inside the screen.
+        const a = !words.elements && area ? { left: b.left + (b.width * area.x) / 100, top: b.top + (b.height * area.y) / 100, right: b.left + (b.width * (area.x + area.w)) / 100, bottom: b.top + (b.height * (area.y + area.h)) / 100 } : { left: b.left, top: b.top, right: b.left + w * z, bottom: b.top + h * z }
+        known.set(key, leaves(linesIn(box), a))
+        waiting.delete(key)
+      })
+      if (known.size > 6000) known.clear()
+      batchNow = []
+      tell()
+    })
+    return () => cancelAnimationFrame(at)
+  }, [jobs, w, h, area])
+  if (jobs.length === 0) return null
+  return (
+    <div ref={host} data-text-fit aria-hidden style={{ position: 'fixed', left: 0, top: 0, width: 0, height: 0, overflow: 'hidden', visibility: 'hidden', pointerEvents: 'none' }}>
+      {jobs.map(([key, s]) => (
+        <div key={key} dir="ltr" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, contain: 'layout style' }}>
+          <SlideText text={s.text} format={s.format} elements={s.elements ? measuredBoxes(s.elements) : undefined} w={w} h={h} alt={s.alt} altStyle={lang} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const WHY = 'The words run off the audience screen. Make the text smaller, or share the words over more slides.'
+
+/** The small mark on a slide card. */
+export const TooLongMark = memo(function TooLongMark({ slide, small = false }: { slide: WordsOf; small?: boolean }) {
+  const long = useTooLong(slide)
+  if (!long) return null
+  return (
+    <span data-too-long title={WHY} className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-black">
+      <TriangleAlert size={11} aria-hidden style={{ color: '#000' }} />{small ? <span className="sr-only">Text too long</span> : 'Text too long'}
+    </span>
+  )
+})
+
+/** A line under the picture in the editors, with what to do about it. */
+export function TooLongNote({ slide, tip }: { slide: WordsOf | null; tip: string }) {
+  const s = useMemo(() => slide, [slide])
+  const long = useTooLong(s)
+  if (!long) return null
+  return (
+    <p role="status" data-too-long-note className="flex items-start gap-2 rounded-lg border border-warn/60 bg-warn/10 px-3 py-2 text-xs text-ink">
+      <TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0 text-warn" /><span><b>Text too long.</b> The words run off the audience screen. {tip}</span>
+    </p>
+  )
+}

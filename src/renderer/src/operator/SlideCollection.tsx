@@ -1,5 +1,6 @@
 import { FloatingMenu, MenuDivider, MenuIcon, MenuLabel, menuItem } from './FloatingMenu'
 import { useServiceMode } from './serviceMode'
+import { TooLongMark } from './TextFit'
 import { AddRowFit } from './AddContentBar'
 import { openWebLink } from './WebLinkDialog'
 import { useOperator } from './store'
@@ -230,6 +231,7 @@ export function SlideCollection(props: Props) {
         {isLive && <span className="rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>}
         {isPrev && !isLive && <span className="rounded-sm bg-preview px-1.5 py-0.5 text-[10px] font-bold text-onaccent">PREVIEW</span>}
         {isPicked && <span className="grid h-4 w-4 place-items-center rounded-full bg-preview text-onaccent" title="Picked for a group action"><Check size={11} aria-hidden /></span>}
+        {!s.countdown && !s.action?.asset && <TooLongMark slide={s} />}
       </>
     )
     const dnd = arranging

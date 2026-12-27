@@ -1,3 +1,5 @@
+import { liveSlideOf } from '@shared/slideElements'
+import { TooLongMark } from '../TextFit'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Clipboard, Copy, CopyPlus, Film, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { copyElements } from '@shared/slideEdit'
@@ -50,6 +52,7 @@ export function SlideStrip({ wall = false }: { wall?: boolean }) {
             <SlideThumb slide={s} pres={pres} />
             <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[10px] font-semibold text-white">{i + 1}</span>
             {(s.transition || s.elements.some((e) => e.animation)) && <span className="absolute bottom-0.5 right-0.5 rounded bg-black/70 p-0.5 text-white" title="Has animations"><Film size={10} aria-hidden /></span>}
+            <span className="absolute left-0.5 top-0.5 flex"><TooLongMark small slide={liveSlideOf(pres, s)} /></span>
             {live === s.id && <span className="absolute right-0.5 top-0.5 rounded bg-live px-1 text-[9px] font-bold text-white">LIVE</span>}
           </button>
           {wall && <span className="block truncate pt-1.5 text-xs text-ink">{s.name}</span>}

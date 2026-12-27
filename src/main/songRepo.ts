@@ -57,24 +57,33 @@ function slideExtras(json: string): { background: string | null; media: Backgrou
 }
 
 export function listSongs(db: SqlDb, q: SongListQuery): SongSummary[] {
-  const like = `%${escapeLike(q.query.trim())}%`
+  const typed = q.query.trim()
+  // Round 207: every word must be somewhere in the song (title, author, tags or lyrics), in any order and on any slide. Songs with
+  // the words exactly as typed come first.
+  const parts = typed ? [typed, ...(/\s/.test(typed) ? [...new Set(typed.split(/\s+/))].slice(0, 12) : [])] : []
   // Chords sit between the words, so a phrase from the lyrics can only be found after taking them out.
-  const needle = normalize(q.query)
-  const chordIds: number[] = []
-  if (needle) {
+  const needles = parts.map(normalize)
+  const chordIds: Set<number>[] = parts.map(() => new Set())
+  if (typed) {
     const withChords = db.prepare(`SELECT sl.song_id AS id, sl.body FROM slides sl JOIN songs s ON s.id = sl.song_id
       WHERE (s.deleted_at IS NOT NULL) = ? AND sl.body LIKE '%[%'`).all(q.trashed ? 1 : 0) as { id: number; body: string }[]
-    for (const r of withChords) if (normalize(r.body).includes(needle) && !chordIds.includes(Number(r.id))) chordIds.push(Number(r.id))
+    for (const r of withChords) {
+      const body = normalize(r.body)
+      needles.forEach((n, i) => { if (n && body.includes(n)) chordIds[i].add(Number(r.id)) })
+    }
   }
+  const has = parts.map((_, i) => `(s.title LIKE ? ESCAPE '\\' OR s.author LIKE ? ESCAPE '\\' OR s.tags LIKE ? ESCAPE '\\'
+           OR EXISTS (SELECT 1 FROM slides sl WHERE sl.song_id = s.id AND sl.body LIKE ? ESCAPE '\\')
+           ${chordIds[i].size ? `OR s.id IN (${[...chordIds[i]].join(',')})` : ''})`)
+  const args = parts.map((p) => Array<string>(4).fill(`%${escapeLike(p)}%`))
+  const anyOrder = has.length > 1 ? `OR (${has.slice(1).join(' AND ')})` : ''
   const rows = db.prepare(`
     SELECT s.id, s.title, s.author, s.tags, s.updated_at,
-           (SELECT COUNT(*) FROM slides sl WHERE sl.song_id = s.id) AS slide_count
+           (SELECT COUNT(*) FROM slides sl WHERE sl.song_id = s.id) AS slide_count${has.length > 1 ? `, ${has[0]} AS exact` : ''}
     FROM songs s
     WHERE (s.deleted_at IS NOT NULL) = ?
-      AND (? = '' OR s.title LIKE ? ESCAPE '\\' OR s.author LIKE ? ESCAPE '\\' OR s.tags LIKE ? ESCAPE '\\'
-           OR EXISTS (SELECT 1 FROM slides sl WHERE sl.song_id = s.id AND sl.body LIKE ? ESCAPE '\\')
-           ${chordIds.length ? `OR s.id IN (${chordIds.map(() => '?').join(',')})` : ''})
-    ORDER BY s.title COLLATE NOCASE`).all(q.trashed ? 1 : 0, q.query.trim(), like, like, like, like, ...chordIds) as
+      ${has.length ? `AND (${has[0]} ${anyOrder})` : ''}
+    ORDER BY ${has.length > 1 ? 'exact DESC, ' : ''}s.title COLLATE NOCASE`).all(...(has.length > 1 ? args[0] : []), q.trashed ? 1 : 0, ...args.flat()) as
     { id: number; title: string; author: string | null; tags: string; updated_at: string; slide_count: number }[]
   return rows.map((r) => ({
     id: Number(r.id), title: r.title, author: r.author ?? '', tags: r.tags,

@@ -1,3 +1,4 @@
+import { TooLongNote } from './TextFit'
 import { baseSlideId } from '@shared/arrangements'
 import { useEffect, useState } from 'react'
 import { Check, Layers, Loader2 } from 'lucide-react'
@@ -197,6 +198,7 @@ function SongSlideEditor({ item, slideKey, focus, onDone }: { item: PlaylistItem
       </div>
       <div className="flex flex-col gap-3">
         <div className="overflow-hidden rounded-lg border border-line"><Stage w={w} h={h}><SlideFrame text={stripChords(slide.body)} background={slide.background ?? song.background} format={format} media={resolveMedia(slide.media, song.backgroundMedia)} w={w} h={h} alt={settings.secondLanguage.show && slide.alt ? stripChords(slide.alt) : undefined} altStyle={settings.secondLanguage} /></Stage></div>
+        <TooLongNote slide={{ text: stripChords(slide.body), format, alt: slide.alt ? stripChords(slide.alt) : undefined }} tip="Make the text smaller, or move some lines to another slide." />
         <p className="text-xs text-muted">What is on the audience screen changes when you next send this slide.</p>
         <div className="mt-auto flex justify-end gap-2"><button className={secondary} onClick={onDone}>Cancel</button><button className={primary} disabled={busy} onClick={() => void save()}>{busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save</button></div>
       </div>

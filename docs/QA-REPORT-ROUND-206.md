@@ -8,6 +8,8 @@ LeurCast held up well. No test crashed it or lost data. One fault can be seen by
 
 **Decision: CONDITIONAL GO.** The conditions are in section 20.
 
+**Added in Round 207.** Q206-05 is fixed (slides with too much text are marked). Q206-08 was not a fault of LeurCast: the test tool kept a copy of every video in the window's memory. Without it the audience window stays level (`docs/qa-defects.md`). So conditions 4 and 5 in section 20 no longer apply; the others do. The rest of this report is left as it was written.
+
 **What this test cannot say.** It ran on Linux in a virtual machine with a virtual screen, not on Windows with a projector. The stream went to a private receiver on the same machine, not to YouTube or Facebook. The long run lasted one hour, not two, four or eight.
 
 ## 2. System architecture overview

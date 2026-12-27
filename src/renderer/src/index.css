@@ -81,6 +81,9 @@ button, [role='tab'] { border-radius: 8px; }
 .bg-preview.text-onaccent { background-color: rgb(var(--accent-rgb)); }
 .bg-raised[class*=' bg-preview/1'] { background-color: rgb(var(--accent-rgb) / .15); }
 
+/* Round 200: in the Arabic window a cut-off English name kept its end and lost its beginning. Each name now runs its own way. */
+[dir='rtl'] .truncate { unicode-bidi: plaintext; }
+
 /* White words on red get a deeper red than red words and dots do. */
 .bg-live.text-white { background-color: rgb(var(--c-live-fill)); }
 

@@ -18,7 +18,7 @@ export interface CameraWallDeps {
 interface Shot { n: number; jpg: string; at: number }
 
 /**
- * Round 198: the cameras' live pictures for the technician desk. Nothing runs while no desk looks: the first question opens the hidden
+ * Round 198: the cameras' live pictures for the technician desk and (round 200) the operator's Camera panel. Nothing runs while nobody looks: the first question opens the hidden
  * window, and it is closed (every camera let go) a few seconds after the last one.
  */
 export class CameraWall {
@@ -80,7 +80,7 @@ export class CameraWall {
   private start(): void {
     this.win = this.d.open()
     this.planned = ''
-    this.d.log?.('Camera pictures: a technician desk is looking')
+    this.d.log?.('Camera pictures: someone is looking at them')
     void this.loop(++this.run)
   }
 
@@ -161,7 +161,7 @@ export class CameraWall {
     const w = this.win
     this.win = null
     this.clear()
-    if (w) { w.close(); this.d.log?.('Camera pictures: no desk is looking any more; the cameras are let go') }
+    if (w) { w.close(); this.d.log?.('Camera pictures: nobody is looking any more; the cameras are let go') }
   }
   private clear(): void {
     this.run++

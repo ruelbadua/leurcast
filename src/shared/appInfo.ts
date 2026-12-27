@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 200: live camera pictures for the operator',
+    items: [
+      'Camera button › Show pictures: the live picture of every camera. Click one to switch to it; Full picture gives it the whole stream or projector picture. The marks say which camera is on the stream and on the projector.',
+      'The cameras are opened only while you look at the pictures, and the stream always comes first. LeurCast remembers whether you want them.',
+      'The slide designer opens one side panel at a time when the window is small or the interface is large, so the slide keeps its room.',
+      'In Arabic, a long English name now shows its beginning.'
+    ]
+  },
+  {
     title: 'Round 199: easier to read, and nothing cut off',
     items: [
       'Point at a name that is cut off with “…” to see all of it. Buttons that are only an icon say what they do.',

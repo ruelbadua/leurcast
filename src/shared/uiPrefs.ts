@@ -79,6 +79,7 @@ export interface UiPrefs {
   notes: StickyNote[]
   notesShown: boolean
   media: MediaView
+  cameraPictures: boolean // round 200: live pictures of the cameras in the Camera panel
   compactHeader: boolean // the service / presentation header folded to one slim line
   serviceMode: boolean // Service mode: editing is locked during worship (Prepare mode when false)
 }
@@ -86,7 +87,7 @@ export interface UiPrefs {
 export const DEFAULT_UI: UiPrefs = {
   sidebarWidth: {}, sidebarCollapsed: false, railWidth: null, railCollapsed: false, pager: {},
   icons: { mode: 'theme', custom: false, colors: {} }, hidden: [], strips: [...STRIP_IDS], notes: [], notesShown: true,
-  media: { view: 'grid', sort: 'newest', folders: [] }, compactHeader: false, serviceMode: false
+  media: { view: 'grid', sort: 'newest', folders: [] }, cameraPictures: false, compactHeader: false, serviceMode: false
 }
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -130,6 +131,7 @@ export function normalizeUiPrefs(x: unknown): UiPrefs {
       sort: md.sort === 'oldest' || md.sort === 'type' || md.sort === 'name' ? md.sort : 'newest',
       folders: Array.isArray(md.folders) ? [...new Set(md.folders.filter((f): f is string => typeof f === 'string' && f.length > 0 && f.length <= 1000))].slice(0, 20) : []
     },
+    cameraPictures: o.cameraPictures === true,
     compactHeader: o.compactHeader === true,
     serviceMode: o.serviceMode === true
   }

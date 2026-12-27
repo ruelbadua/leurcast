@@ -1,6 +1,6 @@
 import './appIdentity' // first: the app's name and where its data lives
 import { CameraWall } from './cameraWall'
-import { parseStreamShots, type WallOpen } from '@shared/cameraWall'
+import { parseSeen, parseStreamShots, type WallOpen } from '@shared/cameraWall'
 import { app, session, BrowserWindow, ipcMain, net, powerSaveBlocker, webFrameMain } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'path'
@@ -1015,6 +1015,8 @@ app.whenReady().then(async () => {
   registerAppInfo((e) => windows.isOperator(e.sender))
   registerLicense(license, (e) => windows.isOperator(e.sender))
   ipcMain.handle('updates:state', () => updater.get())
+  // Round 200: the same camera pictures for the operator's Camera panel. An answer comes at the latest after a second and a half.
+  ipcMain.handle('cameraWall:shots', (e, seen: unknown) => { fromOperator(e); return cameraWall.next(parseSeen(typeof seen === 'string' ? seen : null), () => undefined) })
   ipcMain.handle('updates:check', (e) => { fromOperator(e); return updater.check() })
   ipcMain.handle('updates:download', (e) => { fromOperator(e); return updater.download() })
   ipcMain.handle('updates:install', (e) => { fromOperator(e); updater.install() })

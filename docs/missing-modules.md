@@ -1001,15 +1001,18 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 200
+384. The live camera pictures are in the operator window and on the technician desk, not on the phone remote. **Open.**
+
 ## Round 199
-380. The slide designer has very little room left for the slide in a 1100-pixel window at 160% interface scale with both side panels open; closing a panel helps. It could close one by itself. **Open.**
-381. English names in the Arabic interface are cut at their beginning, not their end. **Open.**
+380. The slide designer has very little room left for the slide in a 1100-pixel window at 160% interface scale with both side panels open; closing a panel helps. It could close one by itself. **Done in round 200.**
+381. English names in the Arabic interface are cut at their beginning, not their end. **Done in round 200.**
 382. Many newer labels are only in English in the other 13 languages. **Open.**
 383. A focused column edge cannot be moved with the arrow keys: they belong to Next and Previous (clickers), also there. Dragging and double-click work. **Open.**
 
 ## Round 198
 378. Live camera pictures on the technician desk were tested with test cameras on Linux only. Real USB cameras on Windows (several on one hub, a camera OBS has) are to be tried on the church computer. **Open.**
-379. The same live pictures could stand in the operator window (Camera on bar) and on the phone remote. **Open.**
+379. The same live pictures could stand in the operator window (Camera on bar) and on the phone remote. **Done in round 200 for the operator window; the phone remote is 384.**
 
 ## Round 197
 376. A motion loop is a still picture on the stage display, and only its name on a stage tablet, so that no second copy has to be drawn. **Open.**

@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 200: camera pictures for the operator; a test that failed on a busy computer
+
+- **Camera pictures (`CameraPictures.tsx`):** the operator's Camera panel can show what the technician desk shows, from the same `CameraWall` (IPC `cameraWall:shots`, operator window only). Off until asked for (`ui.cameraPictures`); closing the panel or hiding the pictures lets go of the cameras a few seconds later.
+- **The failing check on GitHub (`tests/round148.test.ts`):** "no step of a whole check takes long" measured single steps with the clock, and a busy computer can pause the process inside any of them (52 ms instead of the 40 allowed). Each step now counts with its shortest time of three runs; the limit is the same. The longest step was real, though: all pictures were prepared at once. `probeFramesSteps` pauses there too, so a lip sync check gives way to the OBS/vMix feed from its first moment.
+- `vitest.config.ts` is now `vitest.config.mts`: no more warning about the coming default of Vite.
+- **Slide designer:** one side panel at a time when the slide would have less than 360 px (`noRoomForBoth`). **Arabic:** `unicode-bidi: plaintext` on cut-off names.
+
 ## Round 199: text, lengths and buttons
 
 Every page, Settings page, menu and editor was opened with very long names (a 110-letter title, a 49-letter word without spaces) and checked for cut-off words, faint words, and controls that overlap, leave their card or leave the window: 1100x680 to 1440x900, 100 to 160% scale, dark and Daylight, eight languages; the phone remote (360 and 768 wide), the technician desk (360, 768, 1280) and the stage tablet.

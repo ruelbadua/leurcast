@@ -34,6 +34,13 @@ export function streamCameraKeys(c: CameraSettings): string[] {
   return [cameraKey(c), ...(second ? [cameraKey(second)] : [])]
 }
 
+/** Round 200: where a camera is seen now (the marks on its picture in the operator window). */
+export function wallMarks(c: CameraSettings, id: string): { chosen: boolean; stream: boolean; screen: boolean } {
+  const w = wallCameras(c).find((x) => x.id === id)
+  const chosen = !!w && (id === ONLY_CAMERA || w.deviceId === c.deviceId)
+  return { chosen, stream: sceneUsesCamera(c.stream) && (chosen || secondCameraOf(c, c.stream)?.id === id), screen: sceneUsesCamera(c.screen) && (chosen || secondCameraOf(c, c.screen)?.id === id) }
+}
+
 /** The cameras the hidden window opens now: none that the stream shows, wants or still has. */
 export function wallOpens(c: CameraSettings, streaming: boolean, held: ReadonlySet<string>): WallOpen[] {
   const no = new Set([...(streaming ? streamCameraKeys(c) : []), ...held])

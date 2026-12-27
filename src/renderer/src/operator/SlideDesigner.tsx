@@ -8,7 +8,7 @@ import { objectKey, picksAll, SlideCanvas } from './SlideCanvas'
 import { usePresentations } from './presentationStore'
 import { useOperator } from './store'
 import * as C from './design/designCommands'
-import { useDesignUi, type RailTab } from './design/designUi'
+import { noRoomForBoth, useDesignUi, type RailTab } from './design/designUi'
 import { DesignPreview } from './design/DesignPreview'
 import { AnimatePanel, MovePaths } from './design/AnimatePanel'
 import { applyTrial, cancelTrial, leaveTrial } from './design/tryout'
@@ -73,6 +73,16 @@ export function SlideDesigner() {
     ro.observe(a); setRoom({ w: a.clientWidth, h: a.clientHeight })
     return () => ro.disconnect()
   }, [open])
+  // Round 200: a small window or a large interface scale has no room for both side panels and the slide: then one is open at a time.
+  const bodyRef = useRef<HTMLElement>(null), [body, setBody] = useState(9999)
+  useLayoutEffect(() => {
+    const b = bodyRef.current?.parentElement
+    if (!b) return
+    const ro = new ResizeObserver(() => setBody(b.clientWidth))
+    ro.observe(b); setBody(b.clientWidth)
+    return () => ro.disconnect()
+  }, [open])
+  const propsShown = ui.view.props && !(ui.tab !== null && noRoomForBoth(body))
   const inset = ui.view.rulers ? RULER : 0
   const fit = Math.max(120, Math.min(room.w - 56 - inset, (room.h - 136) * (w / h)))
   const width = ui.zoom === 0 ? fit : (w * ui.zoom) / 100
@@ -168,7 +178,7 @@ export function SlideDesigner() {
         <button type="button" onClick={goLive} data-designer-live className="flex items-center gap-1.5 rounded-lg bg-live px-3 py-1.5 text-xs font-semibold text-white" title="Show this slide on the audience screen now"><Radio size={14} aria-hidden style={{ color: '#fff' }} /> Go Live</button>
         <button type="button" onClick={close} className="rounded-lg bg-preview px-3.5 py-1.5 text-xs font-semibold text-onaccent">Done</button>
       </>}>
-      <nav aria-label="Design tools" className="flex w-[74px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-line bg-panel py-2">
+      <nav ref={bodyRef} aria-label="Design tools" className="flex w-[74px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-line bg-panel py-2">
         {RAIL.map((r) => (
           <button key={r.id} type="button" data-rail={r.id} aria-pressed={ui.tab === r.id} title={r.blurb} disabled={ro && r.id !== 'layers'} onClick={() => ui.setTab(ui.tab === r.id ? null : r.id)}
             className="group/r flex w-full flex-col items-center gap-1 py-1.5 text-[10px] text-muted hover:text-ink disabled:opacity-40 aria-pressed:text-ink">
@@ -217,12 +227,12 @@ export function SlideDesigner() {
         {ui.view.strip && !ui.wall && <SlideStrip />}
         <BottomBar shownZoom={zoom} index={index} count={pres.slides.length} />
       </main>
-      {!ro && !ui.wall && (ui.view.props
+      {!ro && !ui.wall && (propsShown
         ? <aside aria-label="Properties" className="flex w-[290px] shrink-0 flex-col border-l border-line bg-panel max-xl:w-[256px]">
           <div className="flex justify-end px-2 pt-1.5"><IconBtn label="Hide the properties" onClick={() => ui.toggle('props', false)}><PanelRightClose size={16} /></IconBtn></div>
           <div className="-mt-6 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-5"><Properties /></div>
         </aside>
-        : <div className="shrink-0 border-l border-line bg-panel p-1"><IconBtn label="Show the properties" onClick={() => ui.toggle('props', true)}><PanelRightOpen size={16} /></IconBtn></div>)}
+        : <div className="shrink-0 border-l border-line bg-panel p-1"><IconBtn label="Show the properties" onClick={() => { if (noRoomForBoth(body)) ui.setTab(null); ui.toggle('props', true) }}><PanelRightOpen size={16} /></IconBtn></div>)}
       {menu && <ObjectMenu anchor={menu} onClose={() => setMenu(null)} />}
     </EditorShell>
   )

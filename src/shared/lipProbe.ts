@@ -19,10 +19,13 @@ const PX = PROBE_W * PROBE_H
 
 /** Frames made comparable: each with its mean taken away and scaled to length 1 (so brightness and contrast do not matter). */
 export interface ProbeFrames { pts: number[]; px: Float32Array[] }
-export function probeFrames(gray: Uint8Array, pts: number[]): ProbeFrames {
+export function probeFrames(gray: Uint8Array, pts: number[]): ProbeFrames { return runSteps(probeFramesSteps(gray, pts)) }
+/** Round 200: a few frames between pauses; preparing all of them at once was the longest step of a check on a slow computer. */
+function* probeFramesSteps(gray: Uint8Array, pts: number[]): Steps<ProbeFrames> {
   const n = Math.min(pts.length, Math.floor(gray.length / PX))
   const px: Float32Array[] = []
   for (let k = 0; k < n; k++) {
+    if (k % 16 === 15) yield
     const f = new Float32Array(PX)
     let m = 0
     for (let i = 0; i < PX; i++) { f[i] = gray[k * PX + i]; m += f[i] }
@@ -115,7 +118,7 @@ type Lead = { lead: number; pictures: number; soundScore: number } | { fail: str
 export function measureLead(o: LeadInput): Lead { return runSteps(measureLeadSteps(o)) }
 /** Round 148: the same, as steps (see runSliced in avSync.ts): the main process runs it in slices of a few milliseconds. */
 export function* measureLeadSteps(o: LeadInput): Steps<Lead> {
-  const pic = yield* pictureOffsetSteps(probeFrames(o.outGray, o.outPts), probeFrames(o.refGray, o.refPts))
+  const pic = yield* pictureOffsetSteps(yield* probeFramesSteps(o.outGray, o.outPts), yield* probeFramesSteps(o.refGray, o.refPts))
   if (!pic) return { fail: 'the picture could not be matched with the video file (a still picture, or the video not filling the screen)' }
   const snd = yield* soundOffsetSteps(o.outSound, o.outSoundStart, o.refSound, o.refSoundStart)
   if (!snd) return { fail: 'the sound could not be matched with the video file (too quiet, or too much other sound mixed in)' }

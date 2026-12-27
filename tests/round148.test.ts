@@ -100,10 +100,17 @@ describe('Round 148: the lip sync check gives way to the feed', () => {
     const mk = (n: number, off: number): Uint8Array => { const g = new Uint8Array(n * fr); for (let i = 0; i < n; i++) for (let k = 0; k < fr; k++) g[i * fr + k] = (((i + off) * 37) ^ (k * 13)) & 255; return g }
     const ref = noise(20 * SYNC_RATE, 2)
     const o = { outGray: mk(120, 30), outPts: Array.from({ length: 120 }, (_, i) => 10 + i / 30), refGray: mk(240, 0), refPts: Array.from({ length: 240 }, (_, i) => 9 + i / 30), outSound: ref.slice(10 * SYNC_RATE, 14 * SYNC_RATE), outSoundStart: 10, refSound: ref, refSoundStart: 0 }
-    const g = measureLeadSteps(o)
-    let longest = 0
-    for (;;) { const t = performance.now(); const r = g.next(); longest = Math.max(longest, performance.now() - t); if (r.done) { expect(r.value).toEqual(measureLead(o)); break } }
-    expect(longest).toBeLessThan(40) // a single step; before, the whole check (about 1 s here) was one block
+    // Round 200: a busy test computer can stop this process in the middle of any step (52 ms once on GitHub), and that says nothing
+    // about the step. The check runs the same steps every time, so each step counts with its shortest time of three runs.
+    const want = measureLead(o)
+    const once = (): number[] => {
+      const g = measureLeadSteps(o), took: number[] = []
+      for (;;) { const t = performance.now(); const r = g.next(); took.push(performance.now() - t); if (r.done) { expect(r.value).toEqual(want); return took } }
+    }
+    const runs = [once(), once(), once()]
+    expect(new Set(runs.map((r) => r.length)).size).toBe(1)
+    expect(runs[0].length).toBeGreaterThan(250) // before, the whole check (about 1 s here) was one block
+    expect(Math.max(...runs[0].map((_, i) => Math.min(...runs.map((r) => r[i]))))).toBeLessThan(40)
   })
   it('the main process runs the check in slices', () => {
     const s = src('src/main/lipProbe.ts')

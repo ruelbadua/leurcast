@@ -12,6 +12,8 @@ import { btn, field } from './controlUi'
 import { useOperator } from './store'
 import { useStreamHasCamera } from './controlStore'
 import { TwoCameraCheckBox } from './TwoCameraCheck'
+import { CameraPictures } from './CameraPictures'
+import { updateUi, useUi } from './uiPrefs'
 import { twoCamerasAllowed } from '@shared/twoCamera'
 import { cameraPresetFor, isCameraPresets, withCameraScene } from '@shared/presets'
 
@@ -407,6 +409,7 @@ export function CameraStrip() {
   const cam = useOperator((s) => s.settings.camera)
   const save = useOperator((s) => s.saveSetting)
   const [target, setTarget] = useState<CameraTarget>('stream')
+  const pictures = useUi().cameraPictures
   const cams = stripCameras(cam)
   const savedList = useOperator((s) => s.settings.cameraPresets)
   const presets = isCameraPresets(savedList) ? savedList : []
@@ -417,11 +420,15 @@ export function CameraStrip() {
   const corner = cornerOf(cam, target)
   const chip = (on: boolean): string => `rounded-sm border px-2.5 py-1 hover:border-muted ${on ? 'border-live bg-raised text-ink' : 'border-line bg-raised text-muted'}`
   return (
+    <>
+    {pictures && <CameraPictures cam={cam} target={target} />}
     <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 text-xs" aria-label="Camera">
       <span className="text-muted">Camera on</span>
       <select aria-label="Which output to change" className="rounded-sm border border-line bg-base px-1.5 py-1 text-xs text-ink" value={target} onChange={(e) => setTarget(e.target.value as CameraTarget)}>
         <option value="stream">the stream</option><option value="screen">the projector</option><option value="both">both</option>
       </select>
+      <button aria-pressed={pictures} data-camera-pictures title={pictures ? 'Hide the live pictures and let go of the cameras nobody else uses' : 'See the live picture of every camera here, and click the one you want'}
+        onClick={() => updateUi((u) => ({ ...u, cameraPictures: !u.cameraPictures }), 0)} className={`${chip(false)} flex items-center gap-1`}><Camera size={13} aria-hidden /> {pictures ? 'Hide pictures' : 'Show pictures'}</button>
       {cams.length > 0 && (
         <span role="group" aria-label="Which camera" className="flex items-center gap-1 border-r border-line pr-2">
           {cams.map((s) => (
@@ -459,5 +466,6 @@ export function CameraStrip() {
         ))}
       </span>
     </div>
+    </>
   )
 }

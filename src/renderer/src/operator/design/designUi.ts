@@ -57,3 +57,6 @@ export const useDesignUi = create<DesignUi>((set, get) => ({
   notice: null, say: (text, bad, act) => set({ notice: { text, bad, act, n: ++n } }),
   wall: false, setWall: (wall) => set({ wall, crop: null, editing: null, play: null })
 }))
+
+/** Round 200: whether the slide would have less than 360 px between the tools (74), the tool panel (264) and the properties (256). */
+export const noRoomForBoth = (width: number): boolean => width - 74 - 264 - 256 < 360

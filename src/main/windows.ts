@@ -62,6 +62,7 @@ export class WindowManager {
   private output2Placing = false
   private output2DisplayId: number | null = null
   private extras = new Map<string, ExtraWindow>()
+  private cameraWall: BrowserWindow | null = null
   /** Round 70: full screen on the main display now (only an explicit request puts it there). */
   private output2OnMain = false
 
@@ -208,6 +209,7 @@ export class WindowManager {
       this.audience?.destroy()
       this.stage?.destroy()
       this.output2?.destroy()
+      this.cameraWall?.destroy()
       for (const x of [...this.extras.values()]) x.win.destroy()
       app.quit()
     })
@@ -552,6 +554,17 @@ export class WindowManager {
   private pushExtras(): void { this.send(this.operator, 'extra:status', this.extraStatus()) }
 
   /** The list changed: a removed output closes, the others take their new place. */
+  /** Round 198: the hidden window that opens cameras for the technician desk's pictures. It goes with the operator window. */
+  openCameraWall(gone: () => void): BrowserWindow {
+    const win = new BrowserWindow({ show: false, width: 320, height: 200, frame: false, skipTaskbar: true, title: 'LeurCast cameras', webPreferences: { ...this.webPrefs(), backgroundThrottling: false } })
+    this.harden(win)
+    win.webContents.on('render-process-gone', (_e, d) => { log('error', `Camera pictures renderer gone: ${d.reason}`); win.destroy() })
+    win.on('closed', () => { if (this.cameraWall === win) this.cameraWall = null; gone() })
+    this.cameraWall = win
+    this.load(win, 'cameras')
+    return win
+  }
+
   private syncExtras(): void {
     const ids = new Set(this.extraList().map((o) => o.id))
     for (const [id, x] of [...this.extras]) if (!ids.has(id)) x.win.close()

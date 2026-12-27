@@ -650,7 +650,7 @@ export function isStageElement(x: unknown): x is StageElement {
   return idOk(e.id) && KINDS.includes(e.kind as string) && rng(e.x, 0, 100) && rng(e.y, 0, 100) && rng(e.w, 1, 100) && rng(e.h, 1, 100) &&
     rng(e.fontScale, 30, 400) && hex(e.color) && ['left', 'center', 'right'].includes(e.align as string) && typeof e.bold === 'boolean' &&
     (e.timerId === null || idOk(e.timerId)) && typeof e.showLabel === 'boolean' &&
-    (e.frame === undefined || typeof e.frame === 'boolean') && (e.frameColor === undefined || hex(e.frameColor)) && (e.caption === undefined || (str(e.caption, 40) && !/[<>]/.test(e.caption))) &&
+    (e.frame === undefined || typeof e.frame === 'boolean') && (e.hideEmpty === undefined || typeof e.hideEmpty === 'boolean') && (e.frameColor === undefined || hex(e.frameColor)) && (e.caption === undefined || (str(e.caption, 40) && !/[<>]/.test(e.caption))) &&
     (e.media === undefined || typeof e.media === 'boolean')
 }
 export function isStageLayout(x: unknown): x is StageLayout {

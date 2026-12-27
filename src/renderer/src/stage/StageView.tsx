@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { chordSheet, convertText, hasAnyChords } from '@shared/chords'
 import { activeMessages, allTimers, formatTimer } from '@shared/overlays'
-import { stageVisual, statusText } from '@shared/stage'
+import { stageBoxes, stageVisual, statusText } from '@shared/stage'
 import { COUNTDOWN_PROP } from '@shared/overlays'
 import { computeView } from '@shared/liveReducer'
 import { frameCaption } from '@shared/stage'
@@ -241,7 +241,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
   }
   return (
     <div style={{ position: 'relative', width, height, background: hc ? '#000000' : layout.background, overflow: 'hidden', fontFamily: '"Segoe UI", system-ui, sans-serif' }}>
-      {layout.elements.map((e) => {
+      {stageBoxes(layout.elements, feed).map((e) => {
         if (!e.frame) return <div key={e.id} style={{ position: 'absolute', left: `${e.x}%`, top: `${e.y}%`, width: `${e.w}%`, height: `${e.h}%` }}>{render(e)}</div>
         // A framed box: a rounded outline, and its caption set into the bottom edge (the background behind the caption cuts the line).
         const fc = hc ? '#ffffff' : e.frameColor ?? '#d8dce4'

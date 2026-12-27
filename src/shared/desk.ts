@@ -77,7 +77,7 @@ export interface DeskExtras {
   record: DeskRecord
   system: DeskSystem | null
   /** The audience screen's camera layout and the stream's, with the second camera of Equal (round 152). */
-  cameras: { twoCamerasOk: boolean; streamSecond: string | null; transitions: { id: string; name: string }[]; transition: { type: string; ms: number } | null }
+  cameras: { twoCamerasOk: boolean; streamSecond: string | null; /** Round 198: live pictures of the cameras. */ pictures?: boolean; transitions: { id: string; name: string }[]; transition: { type: string; ms: number } | null }
   device: { id: string; name: string } | null
   operator: { connected: boolean }
   /** Round 159: the stream's sound mixer and sound device (see deskSound.ts). */

@@ -1,6 +1,6 @@
 import { activeMessages, clockText, COUNTDOWN_TIMER, timerText } from './overlays'
 import { convertText, hasAnyChords, sheetText } from './chords'
-import { frameCaption, stageVisual, statusText } from './stage'
+import { frameCaption, stageBoxes, stageVisual, statusText } from './stage'
 import { embedUrl, webLabel } from './web'
 import type { MediaState, OutputFrame, OverlayState, StageElementKind, StageFeed, StageLayout, TimerDef } from './types'
 
@@ -64,7 +64,7 @@ export function buildStagePayload(feed: StageFeed, layout: StageLayout, overlay:
   const hc = layout.highContrast
   const msgs = activeMessages(overlay, now).filter((m) => m.def.target !== 'audience')
   const status = statusText(feed)
-  const items: StageItem[] = layout.elements.map((e) => {
+  const items: StageItem[] = stageBoxes(layout.elements, feed).map((e) => {
     const color = hc ? (e.kind === 'next' || e.kind === 'nextItem' || e.kind === 'notes' ? '#ffd400' : e.kind === 'status' ? '#ff4d4d' : '#ffffff') : e.color
     const base: StageItem = { id: e.id, kind: e.kind, x: e.x, y: e.y, w: e.w, h: e.h, text: '', caption: '', color, bold: hc ? true : e.bold, align: e.align, sizePct: e.fontScale, scroll: false, fill: '', ...(e.frame ? { frame: { color: e.frameColor ?? '#d8dce4', caption: frameCaption(e) } } : {}) }
     switch (e.kind) {

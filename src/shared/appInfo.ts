@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 198: live cameras on the technician desk, and Framed with notes',
+    items: [
+      'Technician desk › Cameras shows the live picture of every camera. Tap a picture to put that camera on the stream; Full on stream gives it the whole picture. A red frame marks the cameras on the stream.',
+      'The cameras are opened only while someone looks at that page, and the stream always comes first. Turn the pictures off under Phone, OBS and vMix › Technician desk if this computer is busy.',
+      'New stage layout “Framed with notes”: the slide’s notes stand beside the next slide while it has notes; without notes it looks like Framed. Auto uses it for PowerPoint, Canva and other web slides, presentations and pictures.',
+      'In your own stage layouts, a notes box can hide while there are no notes, and the box next to it takes the place.'
+    ]
+  },
+  {
     title: 'Round 197: the stage picks the right layout for every kind of slide',
     items: [
       'Auto now looks at what is on the slide. Framed for PowerPoint, Canva and other web slides, presentations and pictures; Large for videos, websites such as YouTube and Vimeo, and motion loops.',

@@ -1,4 +1,6 @@
 import './appIdentity' // first: the app's name and where its data lives
+import { CameraWall } from './cameraWall'
+import { parseStreamShots, type WallOpen } from '@shared/cameraWall'
 import { app, session, BrowserWindow, ipcMain, net, powerSaveBlocker, webFrameMain } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'path'
@@ -327,7 +329,30 @@ app.whenReady().then(async () => {
   }
   const autoSync = (): boolean => settings.get('stream').autoSync !== false
   const cameraNow = (): number => (autoSync() ? cameraDelay.value(performance.now()) : 0)
-  const pageNote = (t: string): boolean => streamLoops.take(t) || sourceLevels.take(t) || t.startsWith(GAP_NOTE) || takeCamera(t)
+  // Round 198: the cameras' live pictures on the technician desk (cameraWall.ts).
+  const drawing = (): boolean => drawers.size + captureHub.windows + recordHub.windows > 0
+  const cameraWall = new CameraWall({
+    camera: () => settings.get('camera'),
+    streaming: () => drawing() || network.outsidePages > 0,
+    streamShots: async () => {
+      const said = await Promise.all([...[...drawers].map((h) => h.cameras?.() ?? Promise.resolve('')), ...captureHub.cameras(), ...recordHub.cameras()])
+      return said.every(Boolean) ? said.flatMap(parseStreamShots) : null
+    },
+    open: () => {
+      let ready = false, plan: { n: number; cams: WallOpen[] } | null = null
+      const win = windows.openCameraWall(() => cameraWall.lost()), wc = win.webContents
+      const tell = (): void => { if (ready && plan && !win.isDestroyed()) wc.send('cameraWall:plan', plan) }
+      wc.ipc.on('cameraWall:ready', () => { ready = true; tell() })
+      wc.ipc.on('cameraWall:done', (_e, n: unknown) => { if (typeof n === 'number') cameraWall.done(n) })
+      wc.ipc.on('cameraWall:picture', (_e, key: unknown, jpeg: unknown) => { if (typeof key === 'string' && jpeg instanceof Uint8Array && jpeg.length < 300_000) cameraWall.picture(key, Buffer.from(jpeg)) })
+      wc.ipc.on('cameraWall:failed', (_e, key: unknown, why: unknown) => { if (typeof key === 'string' && typeof why === 'string') cameraWall.failed(key, why.slice(0, 400)) })
+      return { plan: (n, cams) => { plan = { n, cams }; tell() }, close: () => { if (!win.isDestroyed()) win.destroy() } }
+    },
+    push: () => network.pushOutput(),
+    log: (m) => log('info', m)
+  })
+  atQuit(() => cameraWall.stop())
+  const pageNote = (t: string): boolean => { cameraWall.heard(t); return streamLoops.take(t) || sourceLevels.take(t) || t.startsWith(GAP_NOTE) || takeCamera(t) }
   const drawers = new Set<CaptureHandle>()
   const drawer = (h: CaptureHandle): CaptureHandle => { const stop = h.stop; drawers.add(h); h.stop = () => { drawers.delete(h); stop() }; return h }
   const captureHub = new CaptureHub((w, h, fps, onFrame, onAudio) => startOffscreenCapture(network.internalOutputUrl(), w, h, fps, onFrame, onAudio, undefined, (t) => { if (!t.startsWith('LCSYNC ') && !pageNote(t)) log('info', t) }))
@@ -864,6 +889,7 @@ app.whenReady().then(async () => {
     micState: () => ({ level: streamController.micLevel() ?? recorder.micLevel(), silentSec: micAlarm.since === null ? 0 : silentFor(Date.now() - micAlarm.since) }),
     // Round 175: what the stream shows, and its other sources' levels
     streamPicture: () => streamController.picture(),
+    cameraWall, streamCamera: () => cameraWall.forStream(settings.get('camera')),
     sourceLevels: () => sourceLevels.read(streamController.programRunning || isRecording(recorder.get())),
     deskAsks: (waiting) => { const op = windows.getOperator(); if (op && !op.isDestroyed()) op.webContents.send('desk:asks', waiting) }
   })

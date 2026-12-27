@@ -19,7 +19,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   let gone = false
   // Round 175: questions to the process ('p' a small picture, 'm' what it uses); no answer in 2 s, or a process that ended, is null.
   const waiting = new Map<string, { p: Promise<Buffer | null>; done: (b: Buffer | null) => void }>()
-  const ask = (type: 'p' | 'm'): Promise<Buffer | null> => {
+  const ask = (type: 'p' | 'm' | 'q'): Promise<Buffer | null> => {
     const w = waiting.get(type)
     if (w) return w.p
     if (!ctl || ctl.destroyed || stopped) return Promise.resolve(null)
@@ -47,6 +47,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
       if (type === 'R' && body.length === 2) ev.ready(`tcp://127.0.0.1:${body.readUInt16LE(0)}`)
       else if (type === 'F' && body.length === 8) ev.frames(body.readUInt32LE(0), body.readUInt32LE(4))
       else if (type === 'J') waiting.get('p')?.done(body.length > 0 ? Buffer.from(body) : null)
+      else if (type === 'Q') waiting.get('q')?.done(Buffer.from(body))
       else if (type === 'M' && body.length < 1000) waiting.get('m')?.done(Buffer.from(body))
       else if (type === 'P' && body.length === 8) ev.pictureOffset?.(body.readDoubleLE(0))
       else if (type === 'A' && ev.audio) { const f = floats(body); if (f) ev.audio(f) }
@@ -95,6 +96,7 @@ export function startCaptureProcess(url: string, width: number, height: number, 
   return {
     stop,
     picture: () => ask('p'),
+    cameras: () => ask('q').then((b) => b?.toString('utf8') ?? ''),
     usage: async () => {
       const b = await ask('m')
       try { const u = b && (JSON.parse(b.toString('utf8')) as { memMB?: unknown; cpuSec?: unknown }); return u && typeof u.memMB === 'number' && typeof u.cpuSec === 'number' ? { memMB: u.memMB, cpuSec: u.cpuSec } : null } catch { return null }

@@ -74,7 +74,7 @@ describe('extra outputs: what they show', () => {
 describe('the stage that switches by itself', () => {
   it('follows what is live until a layout is chosen by hand', () => {
     const s = { stageLayoutId: DEFAULT_STAGE_AUTO.other, stageAuto: DEFAULT_STAGE_AUTO }
-    expect(stageAutoOn(s)).toBe(true); expect(stageLayoutNow(s, 'slides')).toBe('builtin:framed'); expect(stageLayoutNow(s, 'song')).toBe('builtin:lyrics-next')
+    expect(stageAutoOn(s)).toBe(true); expect(stageLayoutNow(s, 'slides')).toBe('builtin:framed-notes'); expect(stageLayoutNow(s, 'song')).toBe('builtin:lyrics-next')
     expect(stageLayoutNow({ stageLayoutId: 'builtin:chords', stageAuto: DEFAULT_STAGE_AUTO }, 'slides')).toBe('builtin:chords')
     expect(stageLayoutNow({ stageLayoutId: 'builtin:chords', stageAuto: { ...DEFAULT_STAGE_AUTO, on: true, powerpoint: 'mine' } }, 'powerpoint')).toBe('mine')
     expect(isStageAuto({ ...DEFAULT_STAGE_AUTO, song: 5 })).toBe(false); expect(AUTO_LAYOUT).toBe('auto')

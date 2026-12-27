@@ -54,6 +54,8 @@ export function DeskCard({ net, info, set }: { net: NetworkSettings; info: Netwo
         <span>Turn on the technician desk<br /><span className="text-xs text-muted">{net.remoteEnabled ? 'Off signs every desk out at once. The phone remote is not affected.' : 'Turn on the phone remote first: the desk uses its sign-in (the PIN or a person’s access code).'}</span></span></label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={net.deskApproval !== false} disabled={!on} data-desk-approval onChange={(e) => set({ deskApproval: e.target.checked })} />
         <span>Ask me before a new computer connects (recommended)<br /><span className="text-xs text-muted">The first time a computer signs in, you allow it here. After that it connects by itself until you remove it.</span></span></label>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={net.deskPictures !== false} disabled={!on} data-desk-pictures onChange={(e) => set({ deskPictures: e.target.checked })} />
+        <span>Show the cameras’ live pictures on the desk<br /><span className="text-xs text-muted">Small pictures, about five a second, to pick a camera by what it sees. The cameras are opened only while someone looks at Cameras on a desk, and the stream comes first. Turn this off if this computer is busy.</span></span></label>
       {on && info && (info.deskUrls?.length ?? 0) > 0 && (
         <div className="flex items-start gap-4">
           <QrImage text={info.deskUrls![0]} />

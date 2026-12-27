@@ -1,3 +1,4 @@
+import type { CameraWall } from './cameraWall'
 import { NO_LEVELS, type SourceLevels } from '@shared/streamLevels'
 import { remoteStreamContent, streamContentCommand, type StreamOwn, type StreamProgramCommand, type StreamProgramState } from '@shared/streamProgram'
 import { srtCallerUrl, type SrtConfig } from './srtOutput'
@@ -132,6 +133,9 @@ export interface NetworkDeps {
   micState?(): DeskMic
   /** Round 175: a small JPEG of what the stream shows (null: nothing runs), and how loud its other sources are. */
   streamPicture?(): Promise<Buffer | null>
+  /** Round 198: the cameras' live pictures for the desk, and the camera settings the output pages get (held back while a camera is let go). */
+  cameraWall?: Pick<CameraWall, 'next' | 'busy'>
+  streamCamera?(): CameraSettings
   sourceLevels?(): SourceLevels
   encoderUsed?(): string | null
   /** The computers waiting for the operator's answer changed (the operator window shows them). */
@@ -204,6 +208,7 @@ export class NetworkManager {
       motionDesignSvg: (id) => this.motionDesignSvg(id),
       bible: d.bible,
       snapshot: d.snapshot ? () => d.snapshot!() : undefined,
+      cameraWall: d.cameraWall,
       streamPicture: d.streamPicture ? () => d.streamPicture!() : undefined,
       liveWebUrl: () => {
         const l = d.live.get()
@@ -268,6 +273,7 @@ export class NetworkManager {
       cameras: {
         twoCamerasOk: this.d.settings.get('twoCameraCheck')?.verdict === 'ok',
         streamSecond: cam.stream.second ?? null,
+        pictures: this.d.settings.get('network').deskPictures !== false,
         transitions: (this.d.settings.get('transitionPresets') ?? []).map((p) => ({ id: p.id, name: p.name })),
         transition: this.d.settings.get('streamTransition') ?? null
       },
@@ -329,14 +335,15 @@ export class NetworkManager {
 
   output(): BrowserOutput {
     const s = this.d.settings
+    const camera = this.d.streamCamera?.() ?? s.get('camera')
     const own = this.d.streamOwn?.() ?? null
     // Round 145: the countdown screen, for the audience screen (and so a stream following it) and for a stream showing its own.
     const ov = this.audienceOverlay(), cds = s.get('countdown')
     const onAudience = countdownOnAudience(ov, cds)
-    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false, camera: s.get('camera') }) : null
+    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false, camera }) : null
     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
-      media: this.d.media.get(), camera: s.get('camera'), creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
+      media: this.d.media.get(), camera, creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
       props: s.get('props'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), now: Date.now(), fonts: this.d.fonts?.() ?? [], motionDesigns: s.get('motionDesigns'),
       streamOwn: own, replaced: this.replaced, slideCamera: this.d.screensOpen?.() === false,
       slideshowRev: (id) => this.d.slideshow?.rev(id) ?? null,
@@ -416,6 +423,8 @@ export class NetworkManager {
   /** Round 175: another file is behind this number now; the stream page and browser sources use it the next time they show it. */
   mediaReplaced(replaced: Record<number, number>): void { this.replaced = { ...replaced }; this.pushOutput() }
 
+  /** Round 198: output pages open on this computer (LeurCast's own and browser sources of other programs): they open the stream's camera too. */
+  get outsidePages(): number { return this.server.outsidePages }
   pushOutput(): void { this.server.pushOutput(); this.server.pushStage() }
 
   private lastMedia = ''

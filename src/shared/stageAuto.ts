@@ -8,11 +8,13 @@ import { isWebPresentationUrl } from './liveNav'
 import type { MediaState, Settings, Slide, SlideElement } from './types'
 
 export type StageKindNow = 'song' | 'slides' | 'powerpoint' | 'webslides' | 'image' | 'video' | 'web' | 'loop' | 'other'
-export type StageAuto = { on: boolean | null } & Record<StageKindNow, string>
-const FRAMED = 'builtin:framed', LARGE = 'builtin:current-large'
+/** `rev`: saved since round 198, when Framed for slides became Framed with notes. */
+export type StageAuto = { on: boolean | null; rev?: number } & Record<StageKindNow, string>
+export const FRAMED_NOTES = 'builtin:framed-notes'
+const FRAMED = FRAMED_NOTES, LARGE = 'builtin:current-large'
 /** `on: null` (nobody has chosen yet): on, unless a layout other than the standard one had been picked before this existed. */
 export const DEFAULT_STAGE_AUTO: StageAuto = {
-  on: null, song: 'builtin:lyrics-next', slides: FRAMED, powerpoint: FRAMED, webslides: FRAMED, image: FRAMED, video: LARGE, web: LARGE, loop: LARGE, other: 'builtin:lyrics-next'
+  on: null, rev: 198, song: 'builtin:lyrics-next', slides: FRAMED, powerpoint: FRAMED, webslides: FRAMED, image: FRAMED, video: LARGE, web: LARGE, loop: LARGE, other: 'builtin:lyrics-next'
 }
 /** `label` names the kind in the settings, `now` one slide of it (what Auto says it sees). */
 export const STAGE_AUTO_KINDS: { id: StageKindNow; label: string; now: string }[] = [
@@ -58,14 +60,16 @@ const isLayoutId = (v: unknown): v is string => typeof v === 'string' && v.lengt
 export function isStageAuto(x: unknown): x is StageAuto {
   if (typeof x !== 'object' || x === null) return false
   const a = x as Record<string, unknown>
-  return (a.on === null || typeof a.on === 'boolean') && STAGE_AUTO_KINDS.every((k) => (a[k.id] === undefined && !ROUND_190.includes(k.id)) || isLayoutId(a[k.id]))
+  return (a.on === null || typeof a.on === 'boolean') && (a.rev === undefined || a.rev === 198) && STAGE_AUTO_KINDS.every((k) => (a[k.id] === undefined && !ROUND_190.includes(k.id)) || isLayoutId(a[k.id]))
 }
-/** The choices with every kind filled in. What was saved before round 197 keeps the layouts chosen by hand and takes the new standard ones for the rest. */
+/** The choices with every kind filled in. What was saved before round 197 keeps the layouts chosen by hand and takes the new standard ones for the rest.
+ * Round 198: Framed as it was given in round 197 becomes Framed with notes (the same picture until a slide has notes); Framed chosen since then stays. */
 export function stageAutoFull(a: Partial<StageAuto> | undefined): StageAuto {
   if (!a) return DEFAULT_STAGE_AUTO
   const before = a.webslides === undefined, out = { ...DEFAULT_STAGE_AUTO, on: a.on ?? null }
   for (const { id } of STAGE_AUTO_KINDS) {
     const v = a[id]
+    if (a.rev === undefined && v === 'builtin:framed' && DEFAULT_STAGE_AUTO[id] === FRAMED) continue
     if (v !== undefined && !(before && (id === 'slides' || id === 'powerpoint') && v === 'builtin:slides')) out[id] = v
   }
   return out

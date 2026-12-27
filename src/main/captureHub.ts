@@ -24,6 +24,9 @@ export class CaptureHub {
   /** Round 175: a small picture of what the first window drew last. */
   picture(): Promise<Buffer | null> { for (const f of this.feeds.values()) return f.handle.picture?.() ?? Promise.resolve(null); return Promise.resolve(null) }
 
+  /** Round 198: the cameras of every window (see CaptureHandle.cameras). */
+  cameras(): Promise<string>[] { return [...this.feeds.values()].map((f) => f.handle.cameras?.() ?? Promise.resolve('')) }
+
   /** Returns a function that stops this subscription. */
   subscribe(width: number, height: number, fps: number, onFrame: (frame: Uint8Array) => void, onAudio?: (samples: Float32Array) => void): () => void {
     const key = `${width}x${height}@${fps}`

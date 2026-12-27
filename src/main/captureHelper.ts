@@ -156,6 +156,8 @@ export function runCaptureHelper(o: CaptureOptions): void {
       else if (type === 'r') capture?.refresh?.()
       // Round 175: a small picture for the technician desk, and what this process uses, for LeurCast's log.
       else if (type === 'p') void (capture?.picture?.() ?? Promise.resolve(null)).catch(() => null).then((j) => send('J', j ?? undefined))
+      // Round 198: the pictures of the cameras the page has open, for the technician desk.
+      else if (type === 'q') void (capture?.cameras?.() ?? Promise.resolve('')).catch(() => '').then((t) => send('Q', Buffer.from(t, 'utf8')))
       else if (type === 'm') send('M', Buffer.from(JSON.stringify(ownUsage()), 'utf8'))
       // Round 168: a recording stops: no more pictures, and those waiting still reach ffmpeg before the connection closes.
       else if (type === 'E') { pacer.stop(); capture?.stop(); if (stats) clearInterval(stats); stats = null; sock?.end() }

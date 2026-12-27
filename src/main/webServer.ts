@@ -1,3 +1,5 @@
+import type { CameraWall } from './cameraWall'
+import { parseSeen } from '../shared/cameraWall'
 import { MIRROR_END_JPEG } from './webMirror'
 import { WebPicturePoll, type WebPictures } from './webPictures'
 import { LOOP_VIDEO_FILE, type LoopVideoEntry } from '../shared/loopVideo'
@@ -74,6 +76,8 @@ export interface WebServerDeps {
   snapshot?(): Promise<Buffer | null>
   /** Round 175: a small picture of what the stream shows now, for the technician desk. */
   streamPicture?(): Promise<Buffer | null>
+  /** Round 198: the cameras' live pictures, for a desk. */
+  cameraWall?: Pick<CameraWall, 'next' | 'busy'>
   /** Round 160: the address of the web page on the live slide (null when none, or the screen is black). */
   liveWebUrl?(): string | null
   /** Round 86: Control the audience screen from a phone: a control for the live web page, and a picture of that page. */
@@ -186,6 +190,8 @@ export function parseRange(header: string | undefined, size: number): { start: n
 export class WebServer {
   private server: http.Server | null = null
   private sse = new Set<http.ServerResponse>()
+  private localPages = new Set<http.ServerResponse>() // round 198: output pages on this computer: LeurCast's own and browser sources
+  get outsidePages(): number { return this.localPages.size }
   private phoneOut = new Map<http.ServerResponse, string>() // phone live screens on the output stream, with the token that opened each
   private stageSse = new Set<http.ServerResponse>()
   /** Phones that get the remote's state pushed to them (with the token they signed in with, and what they were last sent). */
@@ -701,6 +707,20 @@ export class WebServer {
       // Only the lists this person may use.
       return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [], photosTotal: WebServer.can(a, 'announce') ? lib.photosTotal ?? 0 : 0 })
     }
+    if (path === '/api/desk/cameras' && method === 'GET') {
+      // Round 198: the cameras with a new small picture of each. One question at a time for all of them (a browser keeps only six
+      // connections to a computer), answered when there is something newer than what the desk has.
+      const wall = this.deps.cameraWall
+      if (!deskOn(net) || !this.deps.desk || !wall) return this.fail(res, 404, 'Not found.')
+      const a = this.access(req)
+      if (!a || !this.deps.desk.pairing.deviceOf(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      if (!WebServer.can(a, 'camera')) return this.fail(res, 403, 'Your access does not include the cameras.')
+      if (net.deskPictures === false) return this.fail(res, 404, 'Camera pictures are turned off in LeurCast.')
+      if (wall.busy >= 12) return this.fail(res, 503, 'Too many viewers.')
+      const cams = await wall.next(parseSeen(url.searchParams.get('n')), (cb) => res.on('close', cb))
+      if (res.destroyed) return
+      return this.json(res, 200, { cams })
+    }
     if (path === '/api/desk/stream.jpg' && method === 'GET') {
       // Round 175: an <img> sends no header, so the token may come in the address (as for /api/live.jpg).
       if (!deskOn(net)) return this.fail(res, 404, 'Not found.')
@@ -1016,6 +1036,7 @@ export class WebServer {
       res.writeHead(200, this.baseHeaders({ 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' }))
       res.write(`retry: 2000\ndata: ${this.outputJson()}\n\n`)
       this.sse.add(res)
+      if (phoneToken === null && /^(::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress ?? '')) { this.localPages.add(res); req.on('close', () => this.localPages.delete(res)) }
       if (phoneToken !== null) this.phoneOut.set(res, phoneToken)
       req.on('close', () => { this.sse.delete(res); this.phoneOut.delete(res) })
       return

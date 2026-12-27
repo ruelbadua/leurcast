@@ -99,6 +99,8 @@ export function startOffscreenCapture(url: string, width: number, height: number
   void win.loadURL(url)
   return {
     picture: () => Promise.resolve(latest && !latest.isEmpty() ? latest.resize({ width: 480, quality: 'good' }).toJPEG(65) : null),
+    // Round 198: the pictures of the cameras this page has (see window.lcCams in web/pages.ts), or '' when it has none to say.
+    cameras: () => (win.isDestroyed() ? Promise.resolve('') : wc.executeJavaScript('window.lcCams?window.lcCams():""').then((t) => (typeof t === 'string' ? t : ''), () => '')),
     web: (c) => { if (c.type !== 'mute' && !win.isDestroyed()) void controlWeb([win], c).catch(() => undefined) },
     stop: () => { if (timer) clearTimeout(timer); timer = null; pending = null; latest = null; if (!win.isDestroyed()) win.destroy() },
     refresh: () => { if (!win.isDestroyed()) wc.invalidate() },

@@ -1,3 +1,4 @@
+import { WALL_WIDTH } from '../../shared/cameraWall'
 import { BRAND_ICON_URI } from '@shared/brand'
 import { ANIMATION_KEYFRAMES_CSS, makeTimeline } from '../../shared/animation'
 import { makeElementDraw } from '../../shared/elementDraw'
@@ -1100,6 +1101,24 @@ function camFind(c){
     return c.deviceId||'';
   },function(){return c.deviceId||''});
 }
+// Round 198: a small picture of each camera this page has open, for the technician desk (LeurCast asks a few times a second, and only while
+// a desk looks at its cameras). A camera without a picture yet is named too: LeurCast then leaves it to this page.
+var shotCv=null;
+window.lcCams=function(){
+  var l=[];function add(k,s,v){var t=s&&s.getVideoTracks()[0];if(t&&t.readyState==='live'&&!l.some(function(x){return x.t.label===t.label}))l.push({k:k,t:t,v:v})}
+  add(camDev,camStream,camVid);add(cam2Key.split('|').slice(0,-3).join('|'),cam2Stream,cam2Vid);
+  Object.keys(objCams).forEach(function(k){var q=objCams[k];if(!q.s)return;add(k,q.s,[].filter.call(document.querySelectorAll('[data-slide-cam]'),function(v){return v.srcObject===q.s})[0])});
+  return Promise.all(l.map(function(x){return new Promise(function(done){
+    function end(j){done({k:x.k,label:x.t.label||'',jpg:j})}
+    try{
+      if(!x.v||x.v.readyState<2||!x.v.videoWidth)return end('');
+      var w=${WALL_WIDTH},h=Math.max(2,Math.round(w*x.v.videoHeight/x.v.videoWidth));
+      if(!shotCv)shotCv=document.createElement('canvas');if(shotCv.width!==w)shotCv.width=w;if(shotCv.height!==h)shotCv.height=h;
+      shotCv.getContext('2d',{alpha:false,willReadFrequently:true}).drawImage(x.v,0,0,w,h);
+      shotCv.toBlob(function(b){if(!b)return end('');var f=new FileReader();f.onload=function(){end(String(f.result).split(',')[1]||'')};f.onerror=function(){end('')};f.readAsDataURL(b)},'image/jpeg',0.6);
+    }catch(e){end('')}
+  })})).then(function(r){return JSON.stringify(r)});
+};
 // Round 123: what happened to the stream's camera goes to LeurCast's log (only in LeurCast's own stream window).
 var camSaid='';
 // ---- Round 180: a camera placed on a slide. The stream page showed only its name; now it shows the camera, when no audience or second

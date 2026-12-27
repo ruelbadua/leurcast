@@ -762,6 +762,8 @@ export interface StageElement {
   frame?: boolean
   frameColor?: string // #rrggbb; the caption takes the same colour
   caption?: string // the caption on the frame ('' or missing = the box's usual name)
+  /** Round 198: a notes box with nothing in it is left out, and the box above it or to its left takes its place. */
+  hideEmpty?: boolean
   /** Current / Chords boxes: show the live picture, video or web page when the slide on screen is one (missing = yes; false = words only). */
   media?: boolean
 }

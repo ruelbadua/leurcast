@@ -146,6 +146,16 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .list>div span{flex:1;min-width:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}.list>div button{padding:4px 10px;min-height:28px;font-size:12px}
 .empty{padding:10px;color:var(--muted);font-size:12px}
 .mon{position:relative;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.wall{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}html[data-device=phone] .wall{grid-template-columns:minmax(0,1fr)}.wall.one{max-width:640px}
+.cw{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:var(--raised);min-width:0}
+.cw.on{border-color:var(--accent)}.cw.air{border-color:var(--live);box-shadow:0 0 0 1px var(--live)}
+.cw .pic{display:block;position:relative;width:100%;aspect-ratio:16/9;min-height:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden}
+.cw .pic:disabled{opacity:1;cursor:default}.cw .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.cw .pic img.mir{transform:scaleX(-1)}
+.cw .pic.old img{filter:grayscale(.7) brightness(.45)}
+.cw .say{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px 16px;text-align:center;font-size:12px;line-height:1.35;color:#d5dbe6;white-space:normal}
+.cw .tags{position:absolute;left:8px;top:8px;display:flex;gap:6px}.cw .tag{font-size:11px;padding:3px 8px}.cw .tag.pr{background:#0369a1}
+.cw .bar{display:flex;align-items:center;gap:8px;padding:8px 10px}.cw .bar b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw .bar button{flex:none}
+.mini{margin-left:auto;padding:3px 10px;min-height:26px;font-size:12px}
 .strmon{max-width:480px}.strmon img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 [data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
@@ -406,7 +416,9 @@ export function deskPage(nonce: string, churchName: string): string {
 <section id="s-cameras" data-sec="cameras" aria-labelledby="h-cam"><h2 id="h-cam">${I.camera}Cameras <span id="cam-pill" class="pill"><i></i><span>–</span></span></h2>
   <div id="cam-lock" class="lock hidden">Your access does not include the cameras.</div>
   <div id="cam-none" class="lock hidden">No camera is set up in LeurCast yet (Settings › Camera on the main computer).</div>
-  <h3>${I.camera}Camera</h3><div class="row" id="cam-sources"></div>
+  <h3>${I.camera}Camera <button id="cam-pics" class="mini hidden" type="button">${I.camera}<span>Hide pictures</span></button></h3>
+  <div id="cam-wall" class="wall hidden"></div><div class="note hidden" id="cam-hint"></div>
+  <div class="row" id="cam-sources"></div>
   <div class="grid2">
     <div class="box"><div class="hd">${I.stream}On the stream</div><div class="row" id="cam-stream"></div></div>
     <div class="box"><div class="hd">${I.screen}On the audience screen</div><div class="row" id="cam-screen"></div></div>
@@ -563,6 +575,7 @@ function setTab(t){
   Array.prototype.forEach.call(document.querySelectorAll('main>section'),function(s){s.classList.toggle('hidden',s.dataset.sec!==t)});
   if(t==='chat'){unread=0;drawUnread()}
   if(t==='bible')loadBible();
+  if(t==='cameras')wallTick();
   slideSig='';flowSig='';
   render();
 }
@@ -886,6 +899,58 @@ EFFECTS.forEach(function(t){var o=document.createElement('option');o.value=t.id;
 // A choice not yet used is kept (the current transition shows again after Use, or after 20 seconds).
 var trDirty=false,trT=null;['tr-type','tr-ms'].forEach(function(id){$(id).addEventListener('change',function(){trDirty=true;clearTimeout(trT);trT=setTimeout(function(){trDirty=false;render()},20000)})});
 $('tr-set').addEventListener('click',function(){trDirty=false;cmd({type:'streamTransition',transition:{type:$('tr-type').value,ms:Number($('tr-ms').value)}}).then(function(ok){if(ok)toast('Stream transition changed.',true)})});
+// Round 198: the cameras' live pictures: tap the one you want. One question at a time, answered when there is a newer picture; none at all
+// while another section is open, the page is hidden, or the pictures are turned off here or on the main computer.
+var wall={},wallBusy=false,wallAt=0,wallStop=null,wallSeen={},wallShown='';
+function wallMay(){var d=st&&st.desk;return !!(d&&d.cameras.pictures&&can('camera')&&st.camera.configured)}
+function wallOn(){return wallMay()&&store.camPics!==false}
+function wallTick(){
+  if(wallBusy||!token||tab!=='cameras'||document.hidden||!wallOn())return;
+  wallBusy=true;wallAt=Date.now();wallStop=window.AbortController?new AbortController():null;
+  var n=Object.keys(wallSeen).map(function(k){return k+'.'+wallSeen[k]}).join(',');
+  fetch('/api/desk/cameras?n='+n,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:wallStop?wallStop.signal:undefined}).then(function(r){
+    if(r.status!==200)throw 0;return r.json();
+  }).then(function(j){wallBusy=false;wallDraw(j.cams||[]);setTimeout(wallTick,30)}).catch(function(){wallBusy=false;setTimeout(wallTick,2000)});
+}
+setInterval(function(){if(wallBusy&&Date.now()-wallAt>10000&&wallStop)wallStop.abort();wallTick()},2000);
+document.addEventListener('visibilitychange',wallTick);
+$('cam-pics').addEventListener('click',function(){store.camPics=store.camPics===false;save();render();wallTick()});
+function wallPick(id,full){
+  if(!st||!can('camera'))return;var c=st.camera;
+  var p=c.active===id||id==='main'?Promise.resolve(true):cmd({type:'cameraSource',id:id});
+  if(full)p.then(function(ok){if(ok)cmd({type:'camera',target:'stream',layout:'full'})});
+}
+function wallDraw(cams){
+  var box=$('cam-wall'),ids=cams.map(function(c){return c.id}).join(',');
+  if(ids!==wallShown){wallShown=ids;box.textContent='';wall={};wallSeen={};box.classList.toggle('one',cams.length===1);
+    cams.forEach(function(c){
+      var card=mk('div','cw',undefined,box),b=mk('button','pic',undefined,card);b.type='button';b.dataset.cam=c.id;
+      var im=mk('img','hidden',undefined,b);im.alt='';var say=mk('span','say','',b),tags=mk('span','tags',undefined,b),bar=mk('div','bar',undefined,card),nm=mk('b','','',bar);
+      var full=btn('Full on stream',false,function(){wallPick(c.id,true)},'','stream');full.title='Put this camera on the whole stream picture';bar.appendChild(full);
+      b.addEventListener('click',function(){wallPick(c.id,false)});
+      wall[c.id]={card:card,b:b,im:im,say:say,tags:tags,nm:nm,full:full};
+    })}
+  cams.forEach(function(c){
+    var w=wall[c.id];if(!w)return;
+    if(c.jpg){w.im.src='data:image/jpeg;base64,'+c.jpg;w.im.classList.remove('hidden');wallSeen[c.id]=c.n}
+    w.im.classList.toggle('mir',!!c.mirror);w.b.classList.toggle('old',c.state!=='live');
+    w.say.textContent=c.state==='live'?'':c.note;w.nm.textContent=c.name;w.nm.title=c.name;w.name=c.name;
+  });
+  wallMark();
+}
+// Which camera is on the stream and on the audience screen (from the state every desk gets).
+function wallMark(){
+  var on=wallOn(),d=st&&st.desk;$('cam-wall').classList.toggle('hidden',!on||!wallShown);$('cam-pics').classList.toggle('hidden',!wallMay());
+  setLabel($('cam-pics'),on?'Hide pictures':'Show pictures');$('cam-sources').classList.toggle('hidden',on&&!!wallShown);
+  if(!st)return;var c=st.camera,h=$('cam-hint');h.classList.toggle('hidden',!on||!wallShown);
+  h.textContent=c.stream==='off'?'Tap a picture to choose that camera. The stream shows no camera now: press Full on stream, or a layout below.':'Tap a picture to put that camera on the stream.';
+  Object.keys(wall).forEach(function(id){
+    var w=wall[id],act=id==='main'||c.active===id,air=c.stream!=='off'&&(act||(c.stream==='equal'&&d&&d.cameras.streamSecond===id)),scr=c.screen!=='off'&&act;
+    w.card.classList.toggle('on',act);w.card.classList.toggle('air',air);w.b.setAttribute('aria-pressed',act?'true':'false');
+    w.b.setAttribute('aria-label',(w.name||'Camera')+(air?', on the stream':act?', chosen':''));w.full.disabled=!can('camera')||(act&&c.stream==='full');w.b.disabled=!can('camera')||id==='main';
+    fill(w.tags,[air,scr,act],function(el){if(air)mk('span','tag','STREAM',el);if(scr)mk('span','tag pr','SCREEN',el);if(act&&!air&&!scr)mk('span','tag pv','CHOSEN',el)});
+  });
+}
 // ----- Audio
 function au(r){return cmd({type:'audio',request:r})}
 $('au-prev').addEventListener('click',function(){au({type:'previous'})});$('au-next').addEventListener('click',function(){au({type:'next'})});
@@ -1054,6 +1119,7 @@ function render(){
   $('cam-lock').classList.toggle('hidden',camOk);$('cam-none').classList.toggle('hidden',c.configured);
   pill($('cam-pill'),c.configured?(c.stream==='off'&&c.screen==='off'?'':'ok'):'',!c.configured?'Not set up':c.stream==='off'&&c.screen==='off'?'Off':'Stream: '+label(c.stream)+' · Screen: '+label(c.screen));
   fill($('cam-sources'),[c.sources,c.active,camOk],function(el){if(!c.sources.length){mk('span','note','One camera (set in Settings › Camera).',el);return}c.sources.forEach(function(x){var b=btn(x.name,c.active===x.id,function(){cmd({type:'cameraSource',id:x.id})},'','camera');b.disabled=!camOk;el.appendChild(b)})});
+  wallMark();
   ['stream','screen'].forEach(function(t){fill($('cam-'+t),[c[t],camOk,c.configured],function(el){LAYOUTS.forEach(function(l){var b=btn(l.id==='off'?'Camera off':l.label,c[t]===l.id,function(){cmd({type:'camera',target:t,layout:l.id})},'',l.id==='off'?'blank':'layout');b.title=l.hint;b.disabled=!camOk||!c.configured;el.appendChild(b)})})});
   fill($('cam-saved'),[c.saved||[],c.savedStream,camOk],function(el){var l=c.saved||[];if(!l.length){mk('span','note','No saved camera layouts.',el);return}l.forEach(function(x){var b=btn(x.name,c.savedStream===x.id,function(){cmd({type:'cameraPreset',id:x.id,target:$('cam-target').value})},'','layout');b.disabled=!camOk;el.appendChild(b)})});
   var trs=d?d.cameras.transitions:[];fill($('tr-saved'),[trs,camOk],function(el){trs.forEach(function(x){var b=btn(x.name,false,function(){cmd({type:'streamTransition',preset:x.id}).then(function(ok){if(ok)toast('Stream transition: '+x.name,true)})},'','fade');b.disabled=!camOk;el.appendChild(b)})});

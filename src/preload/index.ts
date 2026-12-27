@@ -1,3 +1,4 @@
+import type { WallOpen } from '@shared/cameraWall'
 import type { GpuSample, SystemInfo } from '@shared/systemInfo'
 import type { SongCheckResult, SongFixResult } from '@shared/songCheck'
 import type { StreamProgramCommand, StreamProgramState } from '@shared/streamProgram'
@@ -91,6 +92,13 @@ const api = {
     },
     /** Round 102: a web page on a slide did not load, and why. */
     onProblem: (cb: (p: { url: string; message: string }) => void): (() => void) => on<{ url: string; message: string }>('web:problem', cb)
+  },
+  /** Round 198: only for the hidden window behind the technician desk's camera pictures (main/cameraWall.ts). */
+  cameraWall: {
+    onPlan: (cb: (p: { n: number; cams: WallOpen[] }) => void) => { const off = on<{ n: number; cams: WallOpen[] }>('cameraWall:plan', cb); ipcRenderer.send('cameraWall:ready'); return off },
+    done: (n: number): void => ipcRenderer.send('cameraWall:done', n),
+    picture: (key: string, jpeg: Uint8Array): void => ipcRenderer.send('cameraWall:picture', key, jpeg),
+    failed: (key: string, why: string): void => ipcRenderer.send('cameraWall:failed', key, why)
   },
   system: {
     /** Font families installed on this computer (Windows: from the registry; elsewhere: fontconfig). */

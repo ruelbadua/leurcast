@@ -37,6 +37,8 @@ export interface NetworkSettings {
   deskEnabled?: boolean
   /** Round 154: a computer signing in for the first time waits for the operator to allow it (missing = yes). */
   deskApproval?: boolean
+  /** Round 198: the desk may show the cameras' live pictures (missing = yes). */
+  deskPictures?: boolean
   /** Round 154: computers the operator allowed. */
   deskDevices?: import('./desk').DeskDevice[]
 }
@@ -57,7 +59,7 @@ export function isNetworkSettings(x: unknown): x is NetworkSettings {
     (n.quickSeconds === undefined || (QUICK_DURATIONS as readonly number[]).includes(n.quickSeconds as number)) &&
     (n.srtOn === undefined || typeof n.srtOn === 'boolean') &&
     (n.srtPort === undefined || (typeof n.srtPort === 'number' && Number.isInteger(n.srtPort) && n.srtPort >= 1024 && n.srtPort <= 65535)) &&
-    (n.deskEnabled === undefined || typeof n.deskEnabled === 'boolean') && (n.deskApproval === undefined || typeof n.deskApproval === 'boolean') &&
+    (n.deskEnabled === undefined || typeof n.deskEnabled === 'boolean') && (n.deskApproval === undefined || typeof n.deskApproval === 'boolean') && (n.deskPictures === undefined || typeof n.deskPictures === 'boolean') &&
     (n.deskDevices === undefined || areDeskDevices(n.deskDevices)) &&
     (n.srtLatencyMs === undefined || (typeof n.srtLatencyMs === 'number' && Number.isInteger(n.srtLatencyMs) && n.srtLatencyMs >= 20 && n.srtLatencyMs <= 8000))
 }

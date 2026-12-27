@@ -15,13 +15,14 @@ import { ErrorBoundary, watchWindowErrors } from './components/ErrorBoundary'
 
 const route = window.location.hash.replace(/^#\/?/, '')
 const extra = extraIdOf(route)
-const where = route === 'audience' || route === 'output2' || route === 'stage' ? route : extra ? 'extra' : 'operator'
+const where = route === 'audience' || route === 'output2' || route === 'stage' || route === 'cameras' ? route : extra ? 'extra' : 'operator'
 watchWindowErrors(where)
-window.api.media.onReplaced(setReplacedFiles)
-void window.api.media.replacedFiles().then(setReplacedFiles).catch(() => undefined)
+if (route !== 'cameras') window.api.media.onReplaced(setReplacedFiles)
+if (route !== 'cameras') void window.api.media.replacedFiles().then(setReplacedFiles).catch(() => undefined)
 
 // Round 52: a fault in one screen no longer blanks the window. Output windows stay dark and retry; the operator can try again.
+if (route === 'cameras') void import('./cameraWall') // Round 198: a hidden window without anything to draw
 const screen = route === 'audience' ? <Audience /> : route === 'output2' ? <Audience second /> : route === 'stage' ? <StageWindow /> : extra ? <ExtraOutput id={extra} /> : <Operator />
-createRoot(document.getElementById('root') as HTMLElement).render(
+if (route !== 'cameras') createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode><ErrorBoundary where={where} mode={where === 'operator' ? 'panel' : 'quiet'}><AddedFonts /><MotionDesignsSync /><Suspense fallback={null}>{screen}</Suspense></ErrorBoundary></StrictMode>
 )

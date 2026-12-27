@@ -44,6 +44,8 @@ export interface CaptureHandle {
   videoClock?(c: VideoClock | null): void
   /** Round 175: a small JPEG of the picture drawn last (for the technician desk), or null. Made only when asked for. */
   picture?(): Promise<Buffer | null>
+  /** Round 198: small pictures of the cameras the page has open (JSON, see shared/cameraWall.ts), or ''. */
+  cameras?(): Promise<string>
   usage?(): Promise<HelperUsage | null>
 }
 /**

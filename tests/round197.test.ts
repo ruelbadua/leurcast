@@ -17,10 +17,10 @@ const layout = (s: Slide | null, from: StageFrom = 'other', playing: Parameters<
 describe('round 197: Auto picks the stage layout by what is live', () => {
   it('Framed: PowerPoint, web slides, presentations, pictures', () => {
     const words = slide({ elements: [el('text', 90, 30, { text: 'Point one' })] }), pic = slide({ elements: [el('image', 100, 100, { assetId: 4 })] })
-    expect([words, pic].map((s) => layout(s, 'powerpoint'))).toEqual(['framed', 'framed']); expect([words, pic].map((s) => layout(s, 'slides'))).toEqual(['framed', 'framed'])
-    for (const u of ['https://www.canva.com/design/x/view', 'https://docs.google.com/presentation/d/x/edit', 'https://prezi.com/view/x']) for (const f of ['slides', 'other'] as const) expect(layout(web(u), f)).toBe('framed')
-    expect(layout(pic)).toBe('framed'); expect(layout(slide({ media: bg('image') }))).toBe('framed')
-    expect(layout(slide({ elements: [el('shape', 100, 100, { fill: { type: 'image', assetId: 4 } as never })] }))).toBe('framed')
+    expect([words, pic].map((s) => layout(s, 'powerpoint'))).toEqual(['framed-notes', 'framed-notes']); expect([words, pic].map((s) => layout(s, 'slides'))).toEqual(['framed-notes', 'framed-notes'])
+    for (const u of ['https://www.canva.com/design/x/view', 'https://docs.google.com/presentation/d/x/edit', 'https://prezi.com/view/x']) for (const f of ['slides', 'other'] as const) expect(layout(web(u), f)).toBe('framed-notes')
+    expect(layout(pic)).toBe('framed-notes'); expect(layout(slide({ media: bg('image') }))).toBe('framed-notes')
+    expect(layout(slide({ elements: [el('shape', 100, 100, { fill: { type: 'image', assetId: 4 } as never })] }))).toBe('framed-notes')
   })
   it('Large: videos, websites, motion loops, also inside a presentation', () => {
     for (const f of ['slides', 'other', 'powerpoint'] as const) {
@@ -43,7 +43,7 @@ describe('round 197: Auto picks the stage layout by what is live', () => {
   })
   it('a playing video wins until it ends', () => {
     expect(layout(web('https://www.canva.com/design/x/view'), 'slides', video)).toBe('current-large'); expect(layout(null, 'other', { ...video, status: 'paused' })).toBe('current-large')
-    for (const status of ['ended', 'idle', 'error'] as const) expect(layout(web('https://www.canva.com/design/x/view'), 'slides', { ...video, status })).toBe('framed')
+    for (const status of ['ended', 'idle', 'error'] as const) expect(layout(web('https://www.canva.com/design/x/view'), 'slides', { ...video, status })).toBe('framed-notes')
     expect(layout(slide({ text: 'Hi' }), 'other', { ...video, asset: { id: 1, kind: 'audio', title: 'x' } })).toBe('lyrics-next')
   })
   it('keeps choices saved before, in the settings and in a backup, except the old standard for decks', () => {
@@ -52,7 +52,7 @@ describe('round 197: Auto picks the stage layout by what is live', () => {
     expect(stageAutoFull(old)).toEqual({ ...DEFAULT_STAGE_AUTO, on: true, song: 'builtin:chords', powerpoint: 'mine', other: 'builtin:band' })
     const chosen = { ...DEFAULT_STAGE_AUTO, powerpoint: 'builtin:slides' }; expect(stageAutoFull(chosen)).toEqual(chosen) // chosen since: stays
     const s = new SettingsStore(testDb()); s.set('stageAuto', old); s.set('stageLayoutId', 'builtin:sermon')
-    expect(s.get('stageAuto')).toMatchObject({ on: false, slides: 'builtin:framed', powerpoint: 'mine', webslides: 'builtin:framed' }); s.set('stageLayoutId', 'auto'); expect(s.get('stageAuto').on).toBe(true)
+    expect(s.get('stageAuto')).toMatchObject({ on: false, slides: 'builtin:framed-notes', powerpoint: 'mine', webslides: 'builtin:framed-notes' }); s.set('stageLayoutId', 'auto'); expect(s.get('stageAuto').on).toBe(true)
     for (const k of STAGE_AUTO_KINDS) expect(layoutById([], DEFAULT_STAGE_AUTO[k.id]).id).toBe(DEFAULT_STAGE_AUTO[k.id])
   })
   it('a tablet names a loop, and what comes next when it cannot draw it', () => {

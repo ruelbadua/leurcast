@@ -1,4 +1,4 @@
-import { buildStageSong, slideContent, type StageKindNow } from './stageAuto'
+import { buildStageSong, FRAMED_NOTES, slideContent, type StageKindNow } from './stageAuto'
 import type { LiveState, MediaState, OutputFrame, Slide, StageElement, StageFeed, StageLayout } from './types'
 
 export const EMPTY_FEED: StageFeed = {
@@ -179,6 +179,13 @@ export const BUILTIN_LAYOUTS: StageLayout[] = [
   }
 ]
 
+/** Round 198: Framed, with the slide's notes beside the next slide while it has notes. The other boxes stay exactly where they are. */
+BUILTIN_LAYOUTS.splice(BUILTIN_LAYOUTS.findIndex((l) => l.id === 'builtin:framed') + 1, 0, {
+  ...BUILTIN_LAYOUTS.find((l) => l.id === 'builtin:framed')!, id: FRAMED_NOTES, name: 'Framed with notes',
+  elements: BUILTIN_LAYOUTS.find((l) => l.id === 'builtin:framed')!.elements.flatMap((e) => (e.kind !== 'next' ? [e] : [
+    { ...e, w: 23 }, el('no', 'notes', 28, e.y, 35, e.h, { fontScale: 75, frame: true, frameColor: '#3aa6ff', hideEmpty: true })]))
+})
+
 /** Round 190. */
 BUILTIN_LAYOUTS.splice(5, 0,
   {
@@ -202,6 +209,24 @@ BUILTIN_LAYOUTS.splice(5, 0,
       el('m', 'message', 0, 91, 100, 9, { fontScale: 90, align: 'center', bold: true })
     ]
   })
+
+/**
+ * Round 198: the boxes to draw now. A box marked `hideEmpty` that has nothing to say is left out, and its place goes to the box right
+ * above it (as wide) or to its left (as tall), so the stage has no hole. A box drawn over others simply goes away.
+ */
+export function stageBoxes(elements: StageElement[], feed: Pick<StageFeed, 'notes' | 'sermon'>): StageElement[] {
+  const empty = (e: StageElement): boolean => !!e.hideEmpty && ((e.kind === 'notes' && !feed.notes?.trim()) || (e.kind === 'sermon' && !feed.sermon?.trim()))
+  const gone = elements.filter(empty)
+  if (!gone.length) return elements
+  const out = elements.filter((e) => !empty(e)), near = (a: number, b: number): boolean => Math.abs(a - b) < 1, gap = (d: number): boolean => d > -1 && d <= 10
+  for (const g of gone) {
+    const at = out.findIndex((e) => (near(e.x, g.x) && near(e.w, g.w) && gap(g.y - e.y - e.h)) || (near(e.y, g.y) && near(e.h, g.h) && gap(g.x - e.x - e.w)))
+    if (at < 0) continue
+    const e = out[at]
+    out[at] = { ...e, w: Math.max(e.w, g.x + g.w - e.x), h: Math.max(e.h, g.y + g.h - e.y) }
+  }
+  return out
+}
 
 export const DEFAULT_STAGE_LAYOUT_ID = 'builtin:lyrics-next'
 
@@ -229,7 +254,7 @@ export const DEFAULT_STAGE_QUICK = ['builtin:lyrics-next', 'builtin:full-song', 
 export const MAX_STAGE_QUICK = 6
 const SHORT: Record<string, string> = {
   'builtin:lyrics-next': 'Lyrics', 'builtin:current-large': 'Large', 'builtin:band': 'Band', 'builtin:notes': 'Notes', 'builtin:chords': 'Chords',
-  'builtin:full-song': 'Full song', 'builtin:slides': 'Slides', 'builtin:presenter': 'Presenter', 'builtin:sermon': 'Sermon', 'builtin:framed': 'Framed', 'builtin:framed-preview': 'Framed + live'
+  'builtin:full-song': 'Full song', 'builtin:slides': 'Slides', 'builtin:presenter': 'Presenter', 'builtin:sermon': 'Sermon', 'builtin:framed': 'Framed', [FRAMED_NOTES]: 'Framed + notes', 'builtin:framed-preview': 'Framed + live'
 }
 /** A short name for a quick button: "Lyrics", "Sermon", or the custom layout's own name cut to fit. */
 export const stageShortName = (l: StageLayout): string => SHORT[l.id] ?? (l.name.length > 16 ? `${l.name.slice(0, 15)}…` : l.name)

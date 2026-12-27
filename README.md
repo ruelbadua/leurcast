@@ -705,6 +705,22 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 198: live cameras on the technician desk; Framed with notes
+
+**Live cameras (`src/main/cameraWall.ts`, `src/shared/cameraWall.ts`, `src/renderer/src/cameraWall.ts`)**
+
+- Technician desk › Cameras shows a small live picture (480 wide, about 5 a second) of each named camera. Tap one to choose it; Full on stream also sets the stream to that camera alone. The buttons stay behind Hide pictures.
+- Windows gives a camera to one program at a time, and the stream is drawn by a process of its own. So cameras the stream has give their picture from the stream page (`window.lcCams`, messages `q`/`Q`), and only the others are opened by LeurCast, in a hidden window that exists only while a desk looks.
+- The stream comes first: when it is to show a camera the hidden window has, the output pages keep their settings until that camera is let go (`CameraWall.forStream`), at most 1.5 s. If a page still finds a camera in use, every camera is let go for 15 s.
+- Cameras are opened at the size set in LeurCast and made small afterwards. Chromium keeps the size of whoever opens a camera first: a small preview would have made the audience screen's camera small too (measured: 640x480 instead of 1920x1080).
+- One question for all cameras (`GET /api/desk/cameras`), answered when there is a newer picture; needs a paired desk and the camera permission. `network.deskPictures: false` turns it off.
+- Measured here with three 720p test cameras: 0.3 to 0.5 of one processor core while a desk looks, nothing otherwise; the stream's own drawing did not change.
+
+**Framed with notes (`builtin:framed-notes`)**
+
+- Framed, with the notes of the live slide beside the next slide. Without notes the box is left out and Next has its full width; the other boxes never move (`stageBoxes`, element setting `hideEmpty`, also for your own layouts). Stage window and tablets.
+- Auto uses it for PowerPoint, web slides, presentations and pictures. Choices that stood on Framed since round 197 follow; Framed chosen from now on stays.
+
 ## Round 197: Auto stage layout by content
 
 - **Before:** Auto only knew where the live slide came from (Songs, a PowerPoint file, another presentation, the rest). A web link in a service is a presentation of one slide, so Canva and YouTube were both a "slide deck" and got the speaker-notes layout; pictures, videos and loops were "the rest" and got the lyrics layout.

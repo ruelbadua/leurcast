@@ -35,6 +35,6 @@ export const useOverlays = create<OverlayStore>((set, get) => ({
   quick: async (req) => {
     const r = parseQuickRequest({ target: 'audience', seconds: DEFAULT_QUICK_SECONDS, position: 'lower', ...req })
     if (!r) return
-    await get().cmd({ type: 'showMessage', message: { ...quickMessage(r, Date.now()), ...(req.seconds === 0 ? { autoHideSec: 0 } : {}), ...(req.look && req.look !== 'normal' && r.target !== 'audience' ? { attention: req.look } : {}) } })
+    await get().cmd({ type: 'showMessage', message: { ...quickMessage(r, Date.now()), ...(req.seconds === 0 ? { autoHideSec: 0 } : {}) } })
   }
 }))

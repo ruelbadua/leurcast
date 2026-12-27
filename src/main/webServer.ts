@@ -311,7 +311,7 @@ export class WebServer {
     const dev = token ? this.deps.desk?.pairing.deviceOf(token) ?? null : null
     const desk = dev && this.deps.desk ? { desk: this.deps.desk.extras(a, dev) } : {}
     // The page shows only what this person may use; the server checks every command again anyway.
-    return { ...st, ...desk, access: a, quick: { ...st.quick, allowed: WebServer.can(a, 'announce') }, stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') }, chatRev: this.chatRev(a) }
+    return { ...st, ...desk, access: a, quick: WebServer.quickFor(st.quick, a), stream: { ...st.stream, allowed: WebServer.can(a, 'stream') }, record: { ...st.record, allowed: WebServer.can(a, 'stream') }, chatRev: this.chatRev(a) }
   }
   /** Round 155: the chat's position (no messages), so a page asks for the chat only after it changed. */
   private chatRev(a: RemoteAccess): string {
@@ -368,9 +368,14 @@ export class WebServer {
       res.write(`data: ${WebServer.joinState(restJson, tail)}\n\n`)
     }
   }
+  /** Round 209: Announce on screen for one client; the ready-made messages go only to those who may show them. */
+  static quickFor(quick: RemoteState['quick'], a: RemoteAccess): RemoteState['quick'] {
+    const { ready, ...rest } = quick, allowed = WebServer.can(a, 'announce')
+    return { ...rest, allowed, ...(allowed && ready ? { ready } : {}) }
+  }
   /** One client's own part of the state, as the end of a JSON object (each key starts with a comma). */
   static stateTail(quick: RemoteState['quick'], stream: RemoteState['stream'], record: RemoteState['record'], a: RemoteAccess, desk: unknown, chatRev: string): string {
-    return `,"quick":${JSON.stringify({ ...quick, allowed: WebServer.can(a, 'announce') })},"stream":${JSON.stringify({ ...stream, allowed: WebServer.can(a, 'stream') })},"record":${JSON.stringify({ ...record, allowed: WebServer.can(a, 'stream') })},"access":${JSON.stringify(a)},"chatRev":${JSON.stringify(chatRev)}${desk ? `,"desk":${JSON.stringify(desk)}` : ''}`
+    return `,"quick":${JSON.stringify(WebServer.quickFor(quick, a))},"stream":${JSON.stringify({ ...stream, allowed: WebServer.can(a, 'stream') })},"record":${JSON.stringify({ ...record, allowed: WebServer.can(a, 'stream') })},"access":${JSON.stringify(a)},"chatRev":${JSON.stringify(chatRev)}${desk ? `,"desk":${JSON.stringify(desk)}` : ''}`
   }
   /** Round 157: the shared state in parts; the service is compared without its clock, which alone is no reason to send. */
   static restParts(rest: Record<string, unknown>): Parts {
@@ -378,7 +383,7 @@ export class WebServer {
   }
   /** Round 157: one client's own part in parts (the same keys and values as stateTail). */
   static tailParts(quick: RemoteState['quick'], stream: RemoteState['stream'], record: RemoteState['record'], a: RemoteAccess, desk: unknown, chatRev: string): Parts {
-    return partsOf({ quick: { ...quick, allowed: WebServer.can(a, 'announce') }, stream: { ...stream, allowed: WebServer.can(a, 'stream') }, record: { ...record, allowed: WebServer.can(a, 'stream') }, access: a, chatRev, ...(desk ? { desk } : {}) })
+    return partsOf({ quick: WebServer.quickFor(quick, a), stream: { ...stream, allowed: WebServer.can(a, 'stream') }, record: { ...record, allowed: WebServer.can(a, 'stream') }, access: a, chatRev, ...(desk ? { desk } : {}) })
   }
   /** The shared state's JSON object with one client's part added before its closing brace. */
   static joinState(restJson: string, tail: string): string {

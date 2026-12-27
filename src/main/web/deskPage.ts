@@ -139,6 +139,7 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .stat{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}.stat small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
 .stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat b.good{color:var(--ok-ink)}.stat b.busy{color:var(--warn-ink)}.stat b.bad{color:var(--bad-ink)}
+.qopts{font-size:13px;color:var(--muted);gap:6px 16px}#qReady button{max-width:100%}#qReady button span{overflow-wrap:anywhere;text-align:left}
 .note{font-size:12px;color:var(--muted)}.note.warn{color:var(--warn-ink)}.note.bad{color:var(--bad-ink)}.note.good{color:var(--ok-ink)}
 .meter{height:8px;background:var(--raised);border-radius:999px;overflow:hidden}.meter>div{height:100%;width:0;background:var(--ok);transition:width .2s}
 .box{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;background:rgba(255,255,255,.015)}
@@ -346,6 +347,8 @@ export function deskPage(nonce: string, churchName: string): string {
   <div class="box" data-need="announce"><div class="hd">${I.megaphone}Announce on screen</div>
     <textarea id="qtext" maxlength="200" rows="2" placeholder="Short announcement" autocomplete="off" aria-label="Announcement"></textarea>
     <div class="row"><button id="qAud">${I.screen}<span>To audience</span></button><button id="qStage">${I.stage}<span>To stage</span></button><button id="qFull">${I.screen}<span>Full screen on the audience</span></button><span class="grow"></span><button id="qTake" class="hidden">${I.clear}<span>Take it down</span></button></div>
+    <div class="row qopts"><label>On stage <select id="qLook" aria-label="How it looks on the stage"><option value="normal">normal</option><option value="big">large</option><option value="flash">large, flashing</option></select></label><span id="qToBox"><label>Ready-made go to <select id="qTo" aria-label="Ready-made messages go to"><option value="stage">stage</option><option value="audience">audience</option><option value="both">both</option></select></label></span></div>
+    <div class="row" id="qReady"></div>
     <div class="note" id="qNote"></div></div>
 </section>
 <section id="s-stage" data-sec="stage" aria-labelledby="h-stage"><h2 id="h-stage">${I.stage}Stage <span class="pill hidden" id="sleft"><i></i><span></span></span><span class="pill" id="sclock"><i></i><span>--:--</span></span></h2>
@@ -738,8 +741,8 @@ function hideText(){if(st&&st.live.textCleared&&st.live.liveSlideId)cmd({type:'g
 $('clearBtn').addEventListener('click',function(){confirmClick(this,'Click again to clear the screen',function(){cmd({type:'clear',what:'all'})})});
 [['zIn','in'],['zOut','out'],['zReset','reset'],['zL','left'],['zR','right'],['zU','up'],['zD','down']].forEach(function(z){$(z[0]).addEventListener('click',function(){cmd({type:'zoom',step:z[1]})})});
 $('sermonPrev').addEventListener('click',function(){cmd({type:'sermon',op:'previous'})});$('sermonNext').addEventListener('click',function(){cmd({type:'sermon',op:'next'})});
-function quick(target,full){var t=$('qtext').value.trim();if(!t)return toast('Type the announcement first.');var secs=(st&&st.quick&&st.quick.seconds)||20;
-  api('/api/quick',{method:'POST',body:{text:t,target:target,seconds:secs,position:'lower',full:!!full}}).then(function(r){if(r.status!==200){toast(r.body.error||'Could not show it.');return}$('qtext').value='';toast(full?'On the audience screen until the next slide.':'Shown for '+secs+' seconds.',true)},function(){toast('The main computer did not answer.')})}
+function quick(target,full,ready){var t=ready||$('qtext').value.trim();if(!t)return toast('Type the announcement first.');var secs=(st&&st.quick&&st.quick.seconds)||20;
+  api('/api/quick',{method:'POST',body:{text:t,target:target,seconds:secs,position:'lower',full:!!full,look:$('qLook').value}}).then(function(r){if(r.status!==200){toast(r.body.error||'Could not show it.');return}if(!ready)$('qtext').value='';toast(full?'On the audience screen until the next slide.':'Shown for '+secs+' seconds.',true)},function(){toast('The main computer did not answer.')})}
 $('qAud').addEventListener('click',function(){quick('audience')});$('qStage').addEventListener('click',function(){quick('stage')});$('qFull').addEventListener('click',function(){quick('audience',true)});
 $('qTake').addEventListener('click',function(){cmd({type:'quickClear'})});
 
@@ -1057,6 +1060,8 @@ function render(){
     list('timers',[st.timers],st.timers,function(t,p){p.appendChild(btn((t.running?'Pause ':'Start ')+t.name+(t.text?' · '+t.text:''),t.running,function(){cmd({type:'timer',op:t.running?'pause':'start',id:t.id})},'',t.running?'pause':'play'))},'No timers.');
     list('messages',[st.messages],st.messages,function(m,p){p.appendChild(btn(m.name,m.showing,function(){cmd({type:'message',op:m.showing?'hide':'show',id:m.id})},'','message'))},'No messages.');
     list('props',[st.props],st.props,function(m,p){p.appendChild(btn(m.name,m.showing,function(){cmd({type:'prop',op:'toggle',id:m.id})},'','layers'))},'No props.');
+    var rd=(st.quick&&st.quick.ready)||[];$('qToBox').classList.toggle('hidden',!rd.length);$('qReady').classList.toggle('hidden',!rd.length);
+    list('qReady',[rd],rd,function(m,p){p.appendChild(btn(m,false,function(){quick($('qTo').value,false,m)},'','message'))},'');
     var qs=st.quickShown||{slide:false,announcements:0};$('qTake').classList.toggle('hidden',!(qs.slide||qs.announcements>0));
     $('qNote').textContent='To audience and To stage show it over the screen for '+((st.quick&&st.quick.seconds)||20)+' seconds. Full screen stays until the next slide.';
   }

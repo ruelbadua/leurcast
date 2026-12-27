@@ -242,7 +242,7 @@ export interface RemoteState {
   props: { id: string; name: string; showing: boolean }[]
   audio: { status: AudioBinState['status']; track: string; playlist: string; volume: number; positionMs: number; durationMs: number; loop: AudioBinState['loop']; shuffle: boolean; error: string | null }
   zoom: ZoomState
-  quick: { allowed: boolean; seconds?: number }
+  quick: { allowed: boolean; seconds?: number; ready?: string[] } // ready: round 209, the operator's ready-made messages (only for those who may announce)
   stream: { state: StreamStatus['state']; message: string | null; allowed: boolean }
   record: { state: RecordStatus['state']; message: string | null; allowed: boolean }
   sermon: { on: boolean; page: string; text: string }
@@ -313,6 +313,7 @@ export interface RemoteStateInput {
   allowStream: boolean
   allowOverlay: boolean
   quickSeconds?: number // Round 76: how long a phone announcement stays
+  readyMessages?: readonly string[] // round 209
   zoom?: ZoomState // the live slide's zoom; absent means whole slide
   liveSlideId: string | null
   outlineRev: number
@@ -349,7 +350,7 @@ export function buildRemoteState(i: RemoteStateInput): RemoteState {
       loop: i.audio.loop, shuffle: i.audio.shuffle, error: i.audio.error
     },
     zoom: i.zoom ?? NO_ZOOM,
-    quick: { allowed: i.allowOverlay, seconds: i.quickSeconds ?? DEFAULT_QUICK_SECONDS },
+    quick: { allowed: i.allowOverlay, seconds: i.quickSeconds ?? DEFAULT_QUICK_SECONDS, ready: [...(i.readyMessages ?? [])] },
     stream: { state: i.stream.state, message: i.stream.message, allowed: i.allowStream },
     record: { state: i.record.state, message: i.record.message, allowed: i.allowStream },
     sermon: { on: !!i.feed.sermon, page: i.feed.sermonPage ?? '', text: i.feed.sermon ?? '' },

@@ -1,6 +1,6 @@
 import { TooLongMark, TooLongNote } from './TextFit'
 import { ChordChartDialog } from './ChordChartDialog'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronLeft, ChevronRight, Copy, GripVertical, Image as ImageIcon, Layers, Music, Music2, Plus, Printer, Redo2, Trash2, Undo2, Wand2 } from 'lucide-react'
 import { stripChords } from '@shared/chords'
 import { resolveFormat } from '@shared/format'
@@ -33,7 +33,10 @@ export function SongStudio() {
   const { song, editSong, editSlideText, applySlideBackground, patchAllSongSlides, addSongSlide, dupSlide, delSlide, undoSong, redoSong, canUndo, canRedo, settings, setDialog, applyThemeToSong, selectedId, select } = useOperator()
   const [chart, setChart] = useState(false)
   // Round 208: dragging a slide in the list on the right. `at`: the row it would go before, `to` its section.
-  const [drag, setDrag] = useState<{ id: string; at: number; to: string } | null>(null)
+  const [drag, setDrag] = useState<{ ids: readonly string[]; at: number; to: string } | null>(null)
+  // Round 209: several slides picked with Ctrl+Click or Shift+Click; the grip of one of them moves them all.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const anchor = useRef<string | null>(null)
   const [moved, setMoved] = useState('')
   const list = useRef<HTMLUListElement>(null)
   const themes = useThemes((s) => s.themes)
@@ -51,6 +54,8 @@ export function SongStudio() {
     if (!flat.length) { setCurrent(null); return }
     if (!current || !flat.some((f) => f.slide.id === current)) setCurrent(flat.find((f) => f.slide.id === selectedId)?.slide.id ?? flat[0].slide.id)
   }, [flat, current, selectedId])
+  // Slides that are gone (deleted, undone, another song) are not picked any more.
+  useEffect(() => { setPicked((p) => ([...p].every((id) => flat.some((f) => f.slide.id === id)) ? p : new Set([...p].filter((id) => flat.some((f) => f.slide.id === id))))) }, [flat])
   if (!song) {
     return <EditorShell title="Song editor" icon={<Music size={17} />} onClose={() => setDialog(null)}><p className="m-auto text-sm text-muted">Open a song first.</p></EditorShell>
   }
@@ -62,12 +67,28 @@ export function SongStudio() {
   const label = (i: number) => { const f = flat[i]; const s = song.sections.find((x) => x.id === f.sectionId); return s && s.slides.length > 1 ? `${f.sectionLabel} (${f.indexInSection + 1})` : f.sectionLabel }
   const colorOf = (i: number): SlideColor | null => { const f = flat[i]; const s = song.sections.find((x) => x.id === f.sectionId); return isSlideColor(f.slide.color) ? f.slide.color : sectionColor(s?.kind ?? '', s?.label) }
   const { placeSongSlides } = useOperator.getState()
+  /** The slides a grip moves: all picked ones when it is the grip of one of them, else its own; in the song's order. */
+  const group = (id: string): string[] => (picked.has(id) ? flat.filter((f) => picked.has(f.slide.id)).map((f) => f.slide.id) : [id])
+  const pick = (e: MouseEvent, i: number): void => {
+    const id = flat[i].slide.id
+    if (e.shiftKey) {
+      const a = Math.max(0, flat.findIndex((f) => f.slide.id === (anchor.current ?? current)))
+      setPicked(new Set(flat.slice(Math.min(a, i), Math.max(a, i) + 1).map((f) => f.slide.id)))
+      return
+    }
+    anchor.current = id
+    if (!e.ctrlKey && !e.metaKey) { setPicked(new Set()); go(i); return }
+    // As on the song's page: the first Ctrl+Click keeps the slide that is open, so two are picked.
+    const next = new Set(picked.size || !current ? picked : [current])
+    if (next.has(id) && !(picked.size === 0 && id === current)) next.delete(id); else next.add(id)
+    setPicked(next)
+  }
   /** Follows the finger or the mouse from the grip: the slide is only moved when it is let go. Near the list's ends the list scrolls. */
   const startDrag = (e: PointerEvent<HTMLButtonElement>, id: string): void => {
     const ul = list.current
     if (!ul || e.button !== 0) return
     e.preventDefault(); e.currentTarget.focus()
-    const from = flat.findIndex((f) => f.slide.id === id), y0 = e.clientY
+    const from = flat.findIndex((f) => f.slide.id === id), y0 = e.clientY, ids = group(id)
     let y = y0, at = from, after = false, going = false, raf = 0
     const look = (): void => {
       const items = [...ul.children] as HTMLElement[]
@@ -75,8 +96,8 @@ export function SongStudio() {
       const k = items.findIndex((li) => { const r = li.getBoundingClientRect(); return y < r.top + r.height / 2 })
       at = k < 0 ? items.length : k
       after = at > 0 && y < items[at - 1].getBoundingClientRect().bottom
-      const secs = useOperator.getState().song?.sections ?? [], to = placeAt(secs, id, at, after)
-      setDrag({ id, at: to ? at : -1, to: secs.find((s) => s.id === to?.sectionId)?.label ?? '' })
+      const secs = useOperator.getState().song?.sections ?? [], to = placeAt(secs, ids, at, after)
+      setDrag({ ids, at: to ? at : -1, to: secs.find((s) => s.id === to?.sectionId)?.label ?? '' })
     }
     const tick = (): void => {
       const r = ul.getBoundingClientRect(), edge = 44
@@ -95,8 +116,8 @@ export function SongStudio() {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); window.removeEventListener('keydown', key, true)
       setDrag(null)
       if (!keep || !going) return
-      const to = placeAt(useOperator.getState().song?.sections ?? [], id, at, after)
-      if (to) { placeSongSlides([id], to.sectionId, to.beforeId); setCurrent(id); select(id) }
+      const to = placeAt(useOperator.getState().song?.sections ?? [], ids, at, after)
+      if (to) { placeSongSlides(ids, to.sectionId, to.beforeId); setCurrent(id); select(id) }
     }
     const up = (ev: globalThis.PointerEvent): void => { if (ev.pointerId === e.pointerId) end(true) }
     const cancel = (ev: globalThis.PointerEvent): void => { if (ev.pointerId === e.pointerId) end(false) }
@@ -106,11 +127,12 @@ export function SongStudio() {
   const gripKey = (e: KeyboardEvent<HTMLButtonElement>, id: string): void => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
     e.preventDefault(); e.stopPropagation()
-    const to = stepSlide(song.sections, id, e.key === 'ArrowUp' ? -1 : 1)
+    const ids = group(id)
+    const to = stepSlide(song.sections, ids, e.key === 'ArrowUp' ? -1 : 1)
     if (!to) return
-    placeSongSlides([id], to.sectionId, to.beforeId); setCurrent(id); select(id)
+    placeSongSlides(ids, to.sectionId, to.beforeId); setCurrent(id); select(id)
     const now = flatten(useOperator.getState().song?.sections ?? []), n = now.findIndex((f) => f.slide.id === id)
-    setMoved(`Slide ${n + 1} of ${now.length}, in ${now[n]?.sectionLabel ?? ''}`)
+    setMoved(`${ids.length > 1 ? `${ids.length} slides moved. ` : ''}Slide ${n + 1} of ${now.length}, in ${now[n]?.sectionLabel ?? ''}`)
     requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-grip="${id}"]`)?.focus())
   }
   const { outputWidth: w, outputHeight: h } = settings
@@ -132,7 +154,7 @@ export function SongStudio() {
   const aligns = [['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as const
   const valigns = [['top', AlignVerticalJustifyStart], ['middle', AlignVerticalJustifyCenter], ['bottom', AlignVerticalJustifyEnd]] as const
   return (
-    <EditorShell title={song.title || 'Song editor'} icon={<Music size={17} />} onClose={() => setDialog(null)}
+    <EditorShell title={song.title || 'Song editor'} icon={<Music size={17} />} onClose={() => setDialog(null)} onEscape={() => { if (!picked.size) return false; setPicked(new Set()); return true }}
       footer={<><span className="text-xs text-muted">{flat.length} slide{flat.length === 1 ? '' : 's'} · {song.sections.length} section{song.sections.length === 1 ? '' : 's'}</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
       <style>{TEXT_MOTION_CSS}</style>
       <div className="flex min-h-0 w-full flex-col">
@@ -273,20 +295,22 @@ export function SongStudio() {
               </select>
               <button className={`${tool} hover:border-live hover:text-live`} aria-label="Delete this slide" disabled={!slide} onClick={async () => { if (slide && (await confirmAsk(`Delete this slide (${label(idx)})?`))) delSlide(slide.id) }}><Trash2 size={15} /></button>
             </div>
-            {flat.length > 1 && <p className="px-3 pb-2 text-[11px] text-muted">Drag <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move a slide, also into another section.</p>}
+            {flat.length > 1 && (picked.size > 1
+              ? <p className="flex items-center gap-2 px-3 pb-2 text-[11px] text-muted" data-studio-picked><span className="mr-auto"><b className="text-ink">{picked.size} slides</b> picked. Drag one <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move them.</span><button className="shrink-0 rounded-md border border-line px-2 py-0.5 text-ink hover:border-muted" onClick={() => setPicked(new Set())}>Clear</button></p>
+              : <p className="px-3 pb-2 text-[11px] text-muted">Drag <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move a slide, also into another section. Ctrl+Click picks several.</p>)}
             <p role="status" className="sr-only">{moved}</p>
             <ul ref={list} data-studio-slides className={`min-h-0 flex-1 overflow-y-auto px-2 pb-2 ${drag ? 'select-none' : ''}`}>
               {flat.map((f, i) => {
                 const on = f.slide.id === current
                 const c = colorOf(i)
                 return (
-                  <li key={f.slide.id} data-studio-slide={f.slide.id} className={`group relative mb-1 flex items-center gap-1.5 rounded-lg border py-2 pl-1 pr-2 ${on ? 'border-preview bg-preview/10' : 'border-transparent hover:bg-raised'} ${drag?.id === f.slide.id ? 'opacity-40' : ''}`}>
+                  <li key={f.slide.id} data-studio-slide={f.slide.id} className={`group relative mb-1 flex items-center gap-1.5 rounded-lg border py-2 pl-1 pr-2 ${on ? 'border-preview bg-preview/10' : picked.has(f.slide.id) ? 'border-preview/50 bg-preview/15' : 'border-transparent hover:bg-raised'} ${drag?.ids.includes(f.slide.id) ? 'opacity-40' : ''}`}>
                     {drag && drag.at === i && <DropLine to={drag.to} className="-top-[3px]" />}
                     {drag && drag.at === flat.length && i === flat.length - 1 && <DropLine to={drag.to} className="-bottom-[3px]" />}
                     <button data-grip={f.slide.id} aria-label={`Move ${label(i)}`} title="Drag to move this slide (or press the up and down arrow keys here)" onPointerDown={(e) => startDrag(e, f.slide.id)} onKeyDown={(e) => gripKey(e, f.slide.id)}
                       className="grid h-8 w-5 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted hover:text-ink active:cursor-grabbing"><GripVertical size={14} aria-hidden /></button>
                     <span aria-hidden className="h-3 w-3 shrink-0 rounded-xs" style={{ background: c ? colorVar(c) : 'rgb(var(--c-line))' }} />
-                    <button className="min-w-0 flex-1 text-left" onClick={() => go(i)}>
+                    <button className="min-w-0 flex-1 text-left" aria-pressed={picked.size > 0 ? picked.has(f.slide.id) : undefined} onClick={(e) => pick(e, i)}>
                       <span className="block truncate text-sm font-semibold text-ink">{label(i)}</span>
                       <span className="block truncate text-[11px] text-muted">{stripChords(f.slide.body).split('\n')[0] || '(empty)'}{f.slide.motion ? ' · ✦' : ''}</span>
                     </button>

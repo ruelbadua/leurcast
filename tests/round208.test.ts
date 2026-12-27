@@ -15,23 +15,23 @@ const secs = [
 
 describe('Round 208: moving slides in the song editor', () => {
   it('a drop goes next to the nearer row, in that row’s section', () => {
-    expect(placeAt(secs, 'c2', 2, true)).toEqual({ sectionId: 'v', beforeId: null }) // under the last verse slide
-    expect(placeAt(secs, 'c2', 2, false)).toEqual({ sectionId: 'c', beforeId: 'c1' }) // above the first chorus slide
-    expect(placeAt(secs, 'v1', 4, true)).toEqual({ sectionId: 'c', beforeId: null })
-    expect(placeAt(secs, 'c1', 0, false)).toEqual({ sectionId: 'v', beforeId: 'v1' })
-    expect(placeAt(secs, 'c1', 1, true)).toEqual({ sectionId: 'v', beforeId: 'v2' })
+    expect(placeAt(secs, ['c2'], 2, true)).toEqual({ sectionId: 'v', beforeId: null }) // under the last verse slide
+    expect(placeAt(secs, ['c2'], 2, false)).toEqual({ sectionId: 'c', beforeId: 'c1' }) // above the first chorus slide
+    expect(placeAt(secs, ['v1'], 4, true)).toEqual({ sectionId: 'c', beforeId: null })
+    expect(placeAt(secs, ['c1'], 0, false)).toEqual({ sectionId: 'v', beforeId: 'v1' })
+    expect(placeAt(secs, ['c1'], 1, true)).toEqual({ sectionId: 'v', beforeId: 'v2' })
   })
   it('on itself it stays', () => {
-    expect(placeAt(secs, 'v1', 0, false)).toBeNull()
-    expect(placeAt(secs, 'v2', 2, true)).toBeNull()
+    expect(placeAt(secs, ['v1'], 0, false)).toBeNull()
+    expect(placeAt(secs, ['v2'], 2, true)).toBeNull()
   })
   it('the arrow keys go one step, and over the border of a section', () => {
-    expect(stepSlide(secs, 'v1', 1)).toEqual({ sectionId: 'v', beforeId: null })
-    expect(stepSlide(secs, 'v2', 1)).toEqual({ sectionId: 'c', beforeId: 'c1' })
-    expect(stepSlide(secs, 'c1', -1)).toEqual({ sectionId: 'v', beforeId: null })
-    expect(stepSlide(secs, 'c2', -1)).toEqual({ sectionId: 'c', beforeId: 'c1' })
-    expect(stepSlide(secs, 'v1', -1)).toBeNull()
-    expect(stepSlide(secs, 'c2', 1)).toBeNull()
+    expect(stepSlide(secs, ['v1'], 1)).toEqual({ sectionId: 'v', beforeId: null })
+    expect(stepSlide(secs, ['v2'], 1)).toEqual({ sectionId: 'c', beforeId: 'c1' })
+    expect(stepSlide(secs, ['c1'], -1)).toEqual({ sectionId: 'v', beforeId: null })
+    expect(stepSlide(secs, ['c2'], -1)).toEqual({ sectionId: 'c', beforeId: 'c1' })
+    expect(stepSlide(secs, ['v1'], -1)).toBeNull()
+    expect(stepSlide(secs, ['c2'], 1)).toBeNull()
   })
 })
 

@@ -96,9 +96,10 @@ export const isReadyList = (v: unknown): v is string[] =>
 
 /** Round 206: how a message looks on the stage. */
 export type QuickLook = 'normal' | 'big' | 'flash'
+export const QUICK_LOOKS: readonly QuickLook[] = ['normal', 'big', 'flash']
 
 /** Round 68: `full` puts the words on the audience screen as a full-screen slide (from the phone), instead of a strip over it. */
-export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition; full?: boolean; photo?: number }
+export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition; full?: boolean; photo?: number; look?: QuickLook }
 
 /** Round 69: like cleanText, but keeps up to six lines (for words shown full screen). */
 export function cleanLines(v: unknown, max: number): string {
@@ -120,7 +121,9 @@ export function parseQuickRequest(x: unknown): QuickRequest | null {
   const position = QUICK_POSITIONS.includes(o.position as QuickPosition) ? (o.position as QuickPosition) : 'lower'
   const s = Number(o.seconds)
   const seconds = Number.isFinite(s) ? Math.min(120, Math.max(3, Math.round(s))) : DEFAULT_QUICK_SECONDS
-  return { text, target, seconds, position, ...(o.full === true ? { full: true } : {}) }
+  // Round 209: large or flashing on the stage, also from a phone or the technician desk. The audience always gets the ordinary strip.
+  const look = o.full !== true && target !== 'audience' && o.look !== 'normal' && QUICK_LOOKS.includes(o.look as QuickLook) ? (o.look as QuickLook) : undefined
+  return { text, target, seconds, position, ...(o.full === true ? { full: true } : {}), ...(look ? { look } : {}) }
 }
 
 let seq = 0
@@ -129,6 +132,7 @@ export function quickMessage(r: QuickRequest, now: number): MessageDef {
   seq = (seq + 1) % 1_000_000
   return {
     id: `quick-${now.toString(36)}-${seq}`, name: 'Quick overlay', text: r.text, ...DEFAULT_MESSAGE,
-    target: r.target, position: r.position, autoHideSec: r.seconds
+    target: r.target, position: r.position, autoHideSec: r.seconds,
+    ...(r.look && r.look !== 'normal' && r.target !== 'audience' ? { attention: r.look } : {})
   }
 }

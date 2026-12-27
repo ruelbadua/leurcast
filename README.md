@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 209: ready-made messages on the phone and the desk, and several slides at once in the song editor
+
+- **Ready-made messages** (`readyMessages`): under Announce on screen on the phone remote and the technician desk, for the stage, the audience screen or both. They are sent only to devices that may announce (`WebServer.quickFor`); a changed list arrives by itself.
+- **Large or flashing** from there too: `look` in `QuickRequest`, checked in `parseQuickRequest`. It is left out for the audience alone and for a full screen.
+- **Several slides in the song editor** (`SongStudio.tsx`): Ctrl+Click, Shift+Click, then the grip or its arrow keys move them all in one step (one Undo). Slides let go on themselves stay. Escape ends picking first, then closes the editor.
+- **Icon colours:** seven rules named classes that the icons do not have, two named icons that do not exist. `tests/round209.test.ts` now checks every name.
+
 ## Round 208: slides move in the song editor, and the technician desk shows what the audience sees
 
 - **Drag slides in the song editor** (`SongStudio.tsx`): by the grip, with mouse, pen or finger; the line shows the place and names the section. The list scrolls near its ends, Escape cancels, the arrow keys on the grip do the same. `placeAt` and `stepSlide` in `src/shared/songOps.ts` decide; one move is one Undo.

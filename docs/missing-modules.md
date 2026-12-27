@@ -1001,12 +1001,17 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 209
+406. The phone remote and the technician desk show the ready-made messages but cannot change the list; that is done in Chat on the main computer. **By design.**
+407. The song editor deletes and duplicates one slide at a time, also when several are picked. **Open.**
+408. Picking several slides in the song editor needs a keyboard (Ctrl or Shift); on a touch screen they are moved one by one. **Open.**
+
 ## Round 208
 401. The desk's monitor has no sound, and a video in it can be a fraction of a second beside the audience screen. **Open.**
 402. With the audience screen closed, the desk shows a card for a web page instead of its picture: there is no page to picture then. **Open.**
 403. The phone remote still shows videos by their poster, and cameras at 5 pictures a second, to keep phones and Wi-Fi light. **Open.**
 404. The camera pictures were measured with test cameras on one computer. The church PC with its two cameras and an iPad over Wi-Fi is not measured. **Open.**
-405. Several slides at once cannot be dragged in the song editor; the song's page can do that. **Open.**
+405. ~~Several slides at once cannot be dragged in the song editor.~~ Done in Round 209.
 
 ## Round 207
 399. “Text too long” is not checked for text that lies partly outside the slide, or is turned or curved, and not on the phone remote, the technician desk or a second screen with another layout. **Open.**
@@ -1014,7 +1019,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 206
 393. The large stage message has one size and place; it cannot be moved in the stage editor. **Open.**
-394. The phone remote and the technician desk cannot send a large or flashing message, and have their own quick messages, not the operator's ready-made ones. **Open.**
+394. ~~The phone remote and the technician desk cannot send a large or flashing message or the operator's ready-made ones.~~ Done in Round 209.
 395. A mark on the slide card when the text does not fit the screen (Q206-05 in `docs/qa-defects.md`). **Done in round 207.**
 396. Song search finds the typed words only as they stand together. **Done in round 207.**
 397. The rehearsal on the church PC that the QA report asks for (projector, cameras, mixer, unlisted stream, two hours). **Open.**

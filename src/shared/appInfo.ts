@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 209: ready-made messages on the phone and the technician desk',
+    items: [
+      'Phone remote and technician desk: your ready-made messages from Chat are under Announce on screen. One tap shows one on the stage, the audience screen or both.',
+      'Both can also show a message large, or large and flashing, on the stage. The audience always gets the ordinary strip.',
+      'Song editor: pick several slides with Ctrl+Click or Shift+Click and drag them together, also into another section.',
+      'More icons have their own colour again: undo, redo, music, volume, settings, rows and repeat one.'
+    ]
+  },
+  {
     title: 'Round 208: move slides in the song editor, and a truer technician desk',
     items: [
       'Song editor: drag a slide by its dots in the list on the right, also into another section. With the keyboard: the up and down arrows on the dots. Undo brings it back.',

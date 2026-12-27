@@ -140,24 +140,30 @@ export function placeSlides(sections: SongSection[], ids: readonly string[], toS
 }
 
 /**
- * Round 208: the song editor's list, one row a slide. Where a slide belongs that is let go between the rows `at - 1` and `at`: `after`
- * says it was nearer to the row above (then it follows that row, in that row's section), else it goes before the row below, in that
- * one's section. So a slide can go to the end of one section or to the start of the next. Null: it stays where it is.
+ * Round 208: the song editor's list, one row a slide. Where the slides `ids` belong that are let go between the rows `at - 1` and `at`:
+ * `after` says they were nearer to the row above (then they follow that row, in that row's section), else they go before the row below,
+ * in that one's section. So slides can go to the end of one section or to the start of the next. Null: everything stays where it is.
  */
-export function placeAt(sections: readonly SongSection[], id: string, at: number, after: boolean): { sectionId: string; beforeId: string | null } | null {
+export function placeAt(sections: SongSection[], ids: readonly string[], at: number, after: boolean): { sectionId: string; beforeId: string | null } | null {
   const flat = sections.flatMap((s) => s.slides.map((x) => ({ s: s.id, id: x.id })))
   const above = flat[at - 1], below = flat[at]
   const row = (after || !below) && above ? above : below
-  if (!row || row.id === id) return null
-  if (row === below) return { sectionId: row.s, beforeId: row.id }
-  return { sectionId: row.s, beforeId: below?.s === row.s ? below.id : null }
+  if (!row) return null
+  // Let go on itself: slides that already stand together stay, also when they reach over the border of a section.
+  if (ids.includes(row.id)) {
+    const first = flat.findIndex((f) => ids.includes(f.id))
+    if (ids.every((_, i) => ids.includes(flat[first + i]?.id))) return null
+  }
+  const to = { sectionId: row.s, beforeId: row === below ? row.id : below?.s === row.s ? below.id : null }
+  return placeSlides(sections, ids, to.sectionId, to.beforeId) === sections ? null : to
 }
 
-/** One step up or down in that list (the arrow keys on the grip): past the section's end the slide goes into the next section. */
-export function stepSlide(sections: readonly SongSection[], id: string, dir: 1 | -1): { sectionId: string; beforeId: string | null } | null {
-  const k = sections.findIndex((s) => s.slides.some((x) => x.id === id))
-  if (k < 0) return null
-  const own = sections[k].slides, i = own.findIndex((x) => x.id === id)
+/** One step up or down in that list (the arrow keys on the grip): past the section's end the slides go into the next section. Several slides come together. */
+export function stepSlide(sections: readonly SongSection[], ids: readonly string[], dir: 1 | -1): { sectionId: string; beforeId: string | null } | null {
+  const flat = sections.flatMap((s, k) => s.slides.map((x, i) => ({ k, i, id: x.id }))).filter((x) => ids.includes(x.id))
+  const f = dir === -1 ? flat[0] : flat[flat.length - 1]
+  if (!f) return null
+  const { k, i } = f, own = sections[k].slides
   if (dir === -1) {
     if (i > 0) return { sectionId: sections[k].id, beforeId: own[i - 1].id }
     return k > 0 ? { sectionId: sections[k - 1].id, beforeId: null } : null

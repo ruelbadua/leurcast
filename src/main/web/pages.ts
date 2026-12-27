@@ -1929,7 +1929,10 @@ button{font:inherit;color:inherit;border:0;border-radius:12px;background:var(--b
 button:active{filter:brightness(1.25);transform:scale(.98)}button:disabled{opacity:.4}
 button.on{background:#2f6f4f;color:#fff}button.pre{box-shadow:inset 0 0 0 2px #2f6f4f}button.warn{background:#7a2b2b;color:#fff}button.go{background:var(--accent,#2a5db0);color:#fff;font-weight:700}
 input,select,textarea{font:inherit;font-size:16px;color:var(--text);background:var(--card,#171e27);border:1px solid var(--border,#243040);border-radius:10px;padding:9px 10px;width:100%;min-width:0}
-select{padding:8px 6px}select.inline{width:auto;display:inline-block;padding:2px 6px;font-size:15px}
+select{padding:8px 6px}
+/* Round 209: the ready-made messages and how they look on the stage. */
+.qopts{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}.qready{display:flex;flex-wrap:wrap;gap:8px}.qopts[hidden],.qready[hidden]{display:none}.qready button{width:auto;flex:0 1 auto;max-width:100%;overflow-wrap:anywhere;text-align:left}
+select.inline{width:auto;display:inline-block;padding:2px 6px;font-size:15px}
 h1{font-size:15px;margin:14px 0 8px;color:var(--head);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 #login{max-width:340px;margin:16vh auto 0;text-align:center;padding:0 16px}#login img{border-radius:14px}
 #pin{font-size:28px;letter-spacing:.3em;text-align:center;border-width:2px;padding:14px}#err{color:#ff8a8a;min-height:1.4em;margin:8px 0}
@@ -2145,7 +2148,7 @@ function send(cmd){
 // ok: a confirmation (green); otherwise a problem (red).
 // Round 76: how long To audience / To stage stays, as the operator chose it (Phone, OBS and vMix).
 // Round 77: the phone may pick a shorter time (remembered on this phone); never longer than the operator's.
-var quickSecs=20,quickMax=0,QUICK_DURS=${JSON.stringify(QUICK_DURATIONS)};
+var readyKey='',quickSecs=20,quickMax=0,QUICK_DURS=${JSON.stringify(QUICK_DURATIONS)};
 function secsText(n){return n>=60&&n%60===0?(n===60?'1 minute':(n/60)+' minutes'):n+' seconds'}
 function quickPick(){var v=0;try{v=Number(localStorage.getItem('cd.quickSecs'))||0}catch(e){}return v}
 function quickTimes(max){if(max===quickMax)return;quickMax=max;var sel=$('qSecSel'),want=quickPick()||max;sel.textContent='';
@@ -2369,6 +2372,8 @@ function draw(s){
     section('props',s.props,function(m,p){btn(m.name,m.showing?'on':'',function(){send({type:'prop',op:'toggle',id:m.id})},p)});
     $('quickBox').hidden=!(s.quick&&s.quick.allowed);
     if(s.quick&&s.quick.seconds)quickTimes(s.quick.seconds);
+    var rd=(s.quick&&s.quick.ready)||[],rk=JSON.stringify(rd);
+    if(rk!==readyKey){readyKey=rk;var rb=$('qReady');rb.textContent='';rb.hidden=$('qToBox').hidden=!rd.length;rd.forEach(function(t){btn(t,'',function(){sendQuick($('qTo').value,false,t)},rb)})}
     // Round 74: take down what Announce on screen put up (the announcements over the screen, a full-screen text or photo).
     var qs=s.quickShown||{slide:false,announcements:0},qt=$('qTake');qt.hidden=!(qs.slide||qs.announcements>0);
     qt.lastChild.textContent=qs.slide&&qs.announcements?'Take down the announcement and the full screen':qs.slide?'Take down the full screen':(qs.announcements>1?'Take down the announcements':'Take down the announcement');
@@ -2782,9 +2787,10 @@ function showPhotos(q){
     box.hidden=false
   }).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
-function sendQuick(target,full){
-  var t=$('qtext').value.trim();if(!t)return;
-  api('/api/quick',{text:t,target:target,seconds:quickSecs,position:'lower',full:!!full}).then(function(){$('qtext').value='';flash(full?'On the screen until the next slide':'Shown for '+secsText(quickSecs),true)}).catch(function(e){if(e.message!=='auth')flash(e.message)});
+// Round 209: ready = one of the operator's ready-made messages; the words being typed stay.
+function sendQuick(target,full,ready){
+  var t=ready||$('qtext').value.trim();if(!t)return;
+  api('/api/quick',{text:t,target:target,seconds:quickSecs,position:'lower',full:!!full,look:$('qLook').value}).then(function(){if(!ready)$('qtext').value='';flash(full?'On the screen until the next slide':'Shown for '+secsText(quickSecs),true)}).catch(function(e){if(e.message!=='auth')flash(e.message)});
 }
 
 // ---- Keeping up with LeurCast: pushed state (a change shows within a quarter of a second), with polling as the fallback
@@ -2900,7 +2906,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div data-sec="timers" hidden><div class="h">${I.timer}Timers</div><div id="timers" class="row"></div></div>
 <div data-sec="messages" hidden><div class="h">${I.message}Messages</div><div id="messages" class="row"></div></div>
 <div data-sec="props" hidden><div class="h">${I.layers}Props</div><div id="props" class="row"></div></div>
-<div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><textarea id="qtext" maxlength="200" rows="2" placeholder="Short announcement (a new line stays a new line in Full screen)" autocomplete="off"></textarea><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="g2 gap"><button id="qFull">${I.screen}Full screen on the audience</button><button id="qPhoto">${I.screen}A photo or video…</button></div><div id="qPhotoFind" class="gap" hidden><input id="qPhotoQ" type="search" maxlength="100" placeholder="Find a photo or video" aria-label="Find a photo or video by name"><div id="qPhotoN" class="muted" role="status"></div></div><div id="qPhotos" class="photos gap" hidden></div><button id="qTake" class="warn full gap" hidden>${I.clear}<span>Take it down</span></button><div class="muted gap">To audience and To stage show it over the screen for <select id="qSecSel" class="inline" aria-label="How long it stays" data-phone-quick-time><option value="20">20 seconds</option></select> (the longest the operator allows is <span id="qSecs">20 seconds</span>). Full screen puts the words on the whole audience screen until the next slide. A photo or video… lists the media library: tap a photo to show it, or a video (▶) to play it with its sound.</div></div></div>
+<div id="quickBox" data-sec="quick" hidden><div class="h">${I.megaphone}Announce on screen</div><div class="card"><textarea id="qtext" maxlength="200" rows="2" placeholder="Short announcement (a new line stays a new line in Full screen)" autocomplete="off"></textarea><div class="g2 gap"><button id="qAud">${I.screen}To audience</button><button id="qStage">${I.stage}To stage</button></div><div class="qopts gap muted"><label>On stage <select id="qLook" class="inline" aria-label="How it looks on the stage"><option value="normal">normal</option><option value="big">large</option><option value="flash">large, flashing</option></select></label><span id="qToBox"><label>Ready-made go to <select id="qTo" class="inline" aria-label="Ready-made messages go to"><option value="stage">stage</option><option value="audience">audience</option><option value="both">both</option></select></label></span></div><div id="qReady" class="qready gap" hidden></div><div class="g2 gap"><button id="qFull">${I.screen}Full screen on the audience</button><button id="qPhoto">${I.screen}A photo or video…</button></div><div id="qPhotoFind" class="gap" hidden><input id="qPhotoQ" type="search" maxlength="100" placeholder="Find a photo or video" aria-label="Find a photo or video by name"><div id="qPhotoN" class="muted" role="status"></div></div><div id="qPhotos" class="photos gap" hidden></div><button id="qTake" class="warn full gap" hidden>${I.clear}<span>Take it down</span></button><div class="muted gap">To audience and To stage show it over the screen for <select id="qSecSel" class="inline" aria-label="How long it stays" data-phone-quick-time><option value="20">20 seconds</option></select> (the longest the operator allows is <span id="qSecs">20 seconds</span>). Full screen puts the words on the whole audience screen until the next slide. A photo or video… lists the media library: tap a photo to show it, or a video (▶) to play it with its sound.</div></div></div>
 <div data-sec="audio"><div class="h">${I.music}Background music</div><div class="card" id="audio"></div></div>
 <div data-sec="stream" hidden><div class="h">${I.stream}Stream and recording</div><div id="stream"></div></div>
 <div data-sec="obs" hidden><div class="h">${I.camera}OBS</div><div id="obsst" class="muted"></div><div id="obs" class="row"></div><div id="obsscenes" class="row"></div><div id="obsrec" class="row gap"></div></div>

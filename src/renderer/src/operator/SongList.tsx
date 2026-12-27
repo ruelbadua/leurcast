@@ -1,3 +1,4 @@
+import { useT } from './useT'
 import { FoldButton } from './SidebarFold'
 import { useMemo, useState, type MouseEvent } from 'react'
 import { Globe, Image as ImageIcon, ListChecks, Music, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react'
@@ -13,6 +14,7 @@ import { useOperator } from './store'
  * The song library. Click opens a song; Ctrl+Click picks several and Shift+Click a run of them, to give them one background.
  */
 export function SongList() {
+  const tr = useT()
   const { songs, songQuery, setSongQuery, trash, setTrash, song, openSong, setDialog, deleteSongsById, restoreSongById, purgeSongById, deletedSongs } = useOperator()
   const edit = (id: number) => void openSong(id).then(() => setDialog('songStudio'))
   const remove = async (ids: number[]) => {
@@ -55,12 +57,12 @@ export function SongList() {
         <div className="flex items-center gap-1.5">
           <FoldButton className="-ml-0.5" />
           <input id="song-search" type="search" value={songQuery} onChange={(e) => setSongQuery(e.target.value)}
-            placeholder="Search titles, authors, lyrics (Ctrl+F)" aria-label="Search songs"
+            placeholder={tr('ui.searchSongs')} aria-label="Search songs"
             className="min-w-0 flex-1 rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink" />
         </div>
         {!trash && <button type="button" data-online-lyrics aria-pressed={online} onClick={() => (online && !typed ? closeOnline() : findOnline(typed || undefined))} title="Look up the words of a song on the web and bring them in"
           className={`flex min-w-0 items-center justify-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs font-semibold ${online ? 'border-preview text-ink' : 'border-line text-ink hover:border-preview'}`}>
-          <Globe size={14} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} /> <span className="truncate">{typed ? `Search online for “${typed}”` : 'Find lyrics online'}</span>
+          <Globe size={14} aria-hidden className="shrink-0" style={{ color: 'var(--ic-blue)' }} /> <span className="truncate">{typed ? `Search online for “${typed}”` : tr('ui.findLyrics')}</span>
         </button>}
         {tags.length > 0 && (
           <select aria-label="Show songs with the tag" value={tag} onChange={(e) => setTag(e.target.value)} className="rounded-sm border border-line bg-base px-2 py-1.5 text-xs text-ink">
@@ -70,11 +72,11 @@ export function SongList() {
         )}
         <div className="flex gap-2">
           <button onClick={() => setDialog('newSong')} className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
-            <Plus size={14} /> New song
+            <Plus size={14} className="shrink-0" /> <span className="truncate">{tr('ui.newSong')}</span>
           </button>
           <button onClick={() => { setPicked([]); setTrash(!trash) }} aria-pressed={trash} title="Show deleted songs"
             className={`flex items-center gap-1.5 rounded-sm border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}>
-            <Trash2 size={14} /> Deleted
+            <Trash2 size={14} className="shrink-0" /> {tr('ui.deleted')}
           </button>
           {!trash && <button type="button" data-check-songs onClick={() => setDialog('checkSongs')} aria-label="Check songs" title="Check songs: find chords and “repeat” notes that the audience would see as words"
             className="flex items-center rounded-sm border border-line px-2 py-1.5 text-muted hover:text-ink"><ListChecks size={14} aria-hidden /></button>}

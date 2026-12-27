@@ -82,7 +82,7 @@ describe('Round 53: Windows workflows', () => {
   })
   it('checks a release before publishing exactly those files, and can refuse unsigned releases', () => {
     expect(rel.indexOf('check-packaged.mjs')).toBeGreaterThan(0)
-    expect(rel.indexOf('check-packaged.mjs')).toBeLessThan(rel.indexOf('electron-builder publish'))
+    expect(rel.indexOf('check-packaged.mjs')).toBeLessThan(rel.indexOf('publish-release.mjs'))
     expect(rel).toContain('REQUIRE_SIGNED_RELEASES')
     expect(rel).toContain('signing.mjs --require')
     for (const f of [ci, rel]) expect(f).not.toMatch(/echo .*secrets\./) // secrets are never printed

@@ -1,3 +1,4 @@
+import { useT } from './useT'
 import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
 import { useEffect, useState } from 'react'
 import { useServiceMode } from './serviceMode'
@@ -61,6 +62,7 @@ function sortPresentations<T extends { title: string; updatedAt: string; slideCo
 }
 
 export function PresentationSidebar() {
+  const tr = useT()
   const { list: allList, templates: allTemplates, category, query, setQuery, trash, setTrash, pres, open, renameById, duplicateById, removeById, setGroupOf, reorderList } = usePresentations()
   const setDialog = useOperator((s) => s.setDialog)
   const entry = (p: { id: number; title: string; slideCount: number; builtin: boolean; category: PresCategory; group: string }): ListEntry => ({ id: p.id, title: p.title, subtitle: `${p.category === 'powerpoint' ? 'PowerPoint · ' : ''}${p.slideCount} slide${p.slideCount === 1 ? '' : 's'}${p.builtin ? ' · built in' : ''}`, group: p.group, locked: p.builtin })
@@ -87,12 +89,12 @@ export function PresentationSidebar() {
           </select>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => setDialog('newPresentation')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent"><Plus size={14} /> New</button>
+          <button onClick={() => setDialog('newPresentation')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent"><Plus size={14} className="shrink-0" /> <span className="truncate">{tr('ui.new')}</span></button>
           <button onClick={() => { useAddTarget.getState().set('presentation'); setDialog('importSlides') }} title="Bring in a PowerPoint or PDF file, or photos as a slideshow" className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-xs text-ink hover:bg-raised"><FileUp size={14} aria-hidden /> Import…</button>
-          <button onClick={() => setTrash(!trash)} aria-pressed={trash} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}><Trash2 size={14} /> Deleted</button>
+          <button onClick={() => setTrash(!trash)} aria-pressed={trash} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}><Trash2 size={14} className="shrink-0" /> {tr('ui.deleted')}</button>
         </div>
       </div>
-      <GroupedList label="Presentations" storageKey="presentations" heading={trash ? 'Deleted' : category ? `${PRES_CATEGORIES.find((c) => c.id === category)?.label ?? ''} presentations` : 'Presentations'}
+      <GroupedList label="Presentations" storageKey="presentations" heading={trash ? tr('ui.deleted') : category ? `${PRES_CATEGORIES.find((c) => c.id === category)?.label ?? ''} presentations` : tr('nav.presentations')}
         entries={list} activeId={pres?.id ?? null} onOpen={(id) => void open(id)} onRename={edit ? renameById : undefined} onDuplicate={edit ? duplicateById : undefined}
         onDelete={edit ? removeById : undefined} onGroup={edit ? setGroupOf : undefined} onReorder={edit && sort === 'manual' ? reorderList : undefined}
         onArrange={edit && sort === 'manual' ? (next, changed) => usePresentations.getState().arrangeList(next.order, changed) : undefined}
@@ -164,12 +166,13 @@ export function PresentationBody() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   const { selectedId, select, goLive, live, settings, playlist, addPresentationItem } = useOperator()
+  const tr = useT()
   const [kind, setKind] = useState<SlideKind>('text')
   const reorderMode = usePresentations((s) => s.reorderMode)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [anchor, setAnchor] = useState<string | null>(null)
   const service = useServiceMode()
-  if (!pres) return <p className="text-sm text-muted">Select a presentation or template from the list, or choose New presentation.</p>
+  if (!pres) return <p className="text-sm text-muted">{tr('ui.pickPresentation')}</p>
   const { outputWidth: w, outputHeight: h } = settings
   const readOnly = pres.builtin || service // built-in templates, and everything in Service mode
   const slide = pres.slides.find((s) => s.id === selectedId) ?? null

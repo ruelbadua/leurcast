@@ -1,3 +1,4 @@
+import { useT } from './useT'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { Blend, Cast, Clapperboard, EyeOff, LayoutTemplate, Link2, Pause, Play, Repeat, RotateCcw, Send, Settings2, Square, Timer } from 'lucide-react'
@@ -100,6 +101,7 @@ function StreamVideoControls({ v }: { v: StreamVideo }) {
  * screen goes on with the service. "Follow audience" brings the stream back to what the room sees.
  */
 export function StreamProgramBar() {
+  const word = useT()
   useEffect(listen, [])
   const s = useStreamProgram((x) => x.s)
   const preview = usePreviewSlide()
@@ -194,7 +196,7 @@ export function StreamProgramBar() {
       <div className="flex gap-1.5">
         <button className={btn()} disabled={!preview || !!problem} data-send-stream
           title={problem ?? (preview ? 'Show the Preview slide on the stream, the feed for OBS and vMix and the recording only. The audience screen does not change.' : 'Pick a slide first')}
-          onClick={() => preview && void run({ type: 'send', slide: preview })}><Send size={14} aria-hidden /> <span className="truncate">Send to stream</span></button>
+          onClick={() => preview && void run({ type: 'send', slide: preview })}><Send size={14} aria-hidden /> <span className="truncate">{word('ui.sendToStream')}</span></button>
         <button className={`${btn(own && !!s.countdown)} !w-9 !flex-none`} data-stream-countdown aria-label="Countdown on the stream" aria-pressed={own && !!s.countdown}
           title={`Show the countdown screen on the stream only (as set up in the Countdown window). The audience screen does not change.${countdownFallback(settings.countdown, true) ? ' ' + countdownFallback(settings.countdown, true) : ''}`}
           onClick={() => void run({ type: 'countdown' })}><Timer size={14} aria-hidden /></button>

@@ -1,3 +1,4 @@
+import { useT } from './useT'
 import { ArrangementBar } from './ArrangementBar'
 import { openSettingsAt } from './SettingsDialog'
 import { useServiceMode } from './serviceMode'
@@ -31,10 +32,11 @@ const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-l
 export function SongBody() {
   const { song, trash: inTrash, duplicateSong, deleteSong, restoreSong, purgeSongById, playlist, addSongItem, setDialog } = useOperator()
   const service = useServiceMode()
+  const tr = useT()
   const trash = inTrash
   const [chart, setChart] = useState(false)
   if (!song) {
-    return <p className="text-sm text-muted">Select a song from the list, or choose New song to paste lyrics.</p>
+    return <p className="text-sm text-muted">{tr('ui.pickSong')}</p>
   }
   return (
     <section aria-label="Song editor" className="flex min-h-0 flex-col gap-3">

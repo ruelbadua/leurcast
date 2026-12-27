@@ -1001,6 +1001,10 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 202
+386. The translations were written without a native reader. Churches that use them can send better words. **Open.**
+387. In the smallest window (1100 pixels) at an interface scale of 160%, the top bar's search and mode switch still lie under the screen buttons, and the bottom bar must be scrolled. **Open.**
+
 ## Round 201
 385. A fine-grained GitHub token that can see the releases repository but not write to it is only noticed when the upload starts: GitHub does not say it beforehand. **Open.**
 
@@ -1010,7 +1014,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 ## Round 199
 380. The slide designer has very little room left for the slide in a 1100-pixel window at 160% interface scale with both side panels open; closing a panel helps. It could close one by itself. **Done in round 200.**
 381. English names in the Arabic interface are cut at their beginning, not their end. **Done in round 200.**
-382. Many newer labels are only in English in the other 13 languages. **Open.**
+382. Many newer labels are only in English in the other 13 languages. Round 202 translated 18 of the most used ones. **Open.**
 383. A focused column edge cannot be moved with the arrow keys: they belong to Next and Previous (clickers), also there. Dragging and double-click work. **Open.**
 
 ## Round 198

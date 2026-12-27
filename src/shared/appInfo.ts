@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 202: more of LeurCast in your language',
+    items: [
+      'The buttons beside Black screen, New song, New service, Deleted, Find lyrics online, Service order, Services and Send to stream are now translated in the 13 other languages.',
+      'In a small window with a large interface, the playlist chooser no longer covers the screen buttons.',
+      'Settings › Updates tells you in plain words what is new in an update.',
+      'An update is shown to churches only when all its files are ready.'
+    ]
+  },
+  {
     title: 'Round 201: camera pictures on the phone',
     items: [
       'Phone remote › Camera on the stream › Show the camera pictures: the live picture of every camera. Tap one to choose it; Full on stream gives it the whole stream picture.',

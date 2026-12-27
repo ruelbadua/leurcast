@@ -23,7 +23,7 @@
     "website:plans": "node tools/website-plans.mjs",
     "license-maker": "electron tools/license-maker/main.mjs",
     "license-maker:dist": "node tools/license-maker/build.mjs",
-    "release": "node scripts/release-check.mjs --publish && npm run build && electron-builder --win nsis --publish always",
+    "release": "node scripts/release-check.mjs --publish && npm run build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release-notes.mjs && electron-builder --win nsis --publish never -c.releaseInfo.releaseNotesFile=dist/release-notes.md && node scripts/publish-release.mjs",
     "verify:package": "node scripts/verify-package.mjs",
     "check:package": "node scripts/check-packaged.mjs",
     "signing": "node scripts/signing.mjs --explain",

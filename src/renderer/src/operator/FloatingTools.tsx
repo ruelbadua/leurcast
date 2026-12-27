@@ -1,3 +1,4 @@
+import { useT } from './useT'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import { Mic, MicOff, MessageSquare, Radio, Timer, Video, X, Zap } from 'lucide-react'
@@ -65,6 +66,7 @@ function ChatTabs() {
  * (one at a time; click again, press Escape or the × to fold it away). Badges show what needs attention while folded.
  */
 export function FloatingToolButtons({ compact }: { compact: boolean }) {
+  const tr = useT()
   const available = useAvailable()
   const open = useFloating((s) => s.open)
   const toggle = useFloating((s) => s.toggle)
@@ -74,12 +76,12 @@ export function FloatingToolButtons({ compact }: { compact: boolean }) {
   const showing = activeMessages(ov, Date.now()).length + ov.props.length
   if (available.length === 0) return null
   const meta: Record<FloatingTool, { icon: ReactNode; short: string; badge: number }> = {
-    quick: { icon: <Zap size={16} aria-hidden />, short: 'Quick', badge: 0 },
-    overlays: { icon: <Timer size={16} aria-hidden />, short: 'Timers', badge: showing },
-    chat: { icon: <MessageSquare size={16} aria-hidden />, short: 'Chat', badge: unread },
-    viewerChat: { icon: <Radio size={16} aria-hidden />, short: 'Viewers', badge: 0 },
-    camera: { icon: <Video size={16} aria-hidden />, short: 'Camera', badge: 0 },
-    mic: { icon: mic.device ? <Mic size={16} aria-hidden className={mic.view.use !== 'none' ? 'text-live' : undefined} /> : <MicOff size={16} aria-hidden />, short: 'Mic', badge: mic.view.found === false || mic.silent ? 1 : 0 }
+    quick: { icon: <Zap size={16} aria-hidden />, short: tr('ui.quick'), badge: 0 },
+    overlays: { icon: <Timer size={16} aria-hidden />, short: tr('ui.timers'), badge: showing },
+    chat: { icon: <MessageSquare size={16} aria-hidden />, short: tr('ui.chat'), badge: unread },
+    viewerChat: { icon: <Radio size={16} aria-hidden />, short: tr('ui.viewers'), badge: 0 },
+    camera: { icon: <Video size={16} aria-hidden />, short: tr('ui.camera'), badge: 0 },
+    mic: { icon: mic.device ? <Mic size={16} aria-hidden className={mic.view.use !== 'none' ? 'text-live' : undefined} /> : <MicOff size={16} aria-hidden />, short: tr('ui.mic'), badge: mic.view.found === false || mic.silent ? 1 : 0 }
   }
   return (
     <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Floating tools" data-floating-tools>

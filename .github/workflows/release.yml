@@ -54,15 +54,13 @@ jobs:
         shell: bash
         run: |
           mapfile -t SIGN_ARGS < <(node scripts/signing.mjs)
-          npx electron-builder --win nsis --x64 --publish never "${SIGN_ARGS[@]}"
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release-notes.mjs # Round 202: from What’s New
+          npx electron-builder --win nsis --x64 --publish never -c.releaseInfo.releaseNotesFile=dist/release-notes.md "${SIGN_ARGS[@]}"
       - name: Check it before publishing (install, smoke test, uninstall, tamper refusal, signatures)
         shell: bash
         run: node scripts/check-packaged.mjs --out "$RUNNER_TEMP/leurcast-check" $([ "$SIGN_MODE" != none ] && echo --signed)
       - name: Publish exactly the files that were checked
-        shell: bash
-        run: |
-          v=$(node -p "require('./package.json').version")
-          npx electron-builder publish -p always -v "$v" -f "dist/LeurCast Setup $v.exe" -f "dist/LeurCast Setup $v.exe.blockmap" -f dist/latest.yml
+        run: node scripts/publish-release.mjs # Round 202: hidden until every file is there
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN || secrets.GITHUB_TOKEN }} # RELEASES_TOKEN: a token that can write to the releases repository in electron-builder.yml
       - name: Keep the check reports

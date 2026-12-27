@@ -332,7 +332,7 @@ const headerOverflows = (el: HTMLElement): boolean => {
  * The top bar. When there is not room for every label, it steps down one small step at a time (round 42; the old steps dropped the
  * logo and five labels at once, leaving a wide empty gap): the screen buttons become icons, then Notes and Remote, then Music,
  * then Rehearsal, then the stream label with the mode and save text, then the logo becomes the icon, and last the Live badge and
- * the narrowest search and picker. Every icon-only button keeps its tooltip and accessible name.
+ * the narrowest search and picker (round 202: then no picker). Every icon-only button keeps its tooltip and accessible name.
  */
 export function TopBar() {
   const t = useT()
@@ -344,7 +344,7 @@ export function TopBar() {
   const presUndo = usePresentations((s) => s.canUndo)
   const presRedo = usePresentations((s) => s.canRedo)
   const bar = useRef<HTMLElement>(null)
-  const fit = useFit(bar, 7, headerOverflows, `${settings.churchName}|${settings.uiScale}|${settings.language}`)
+  const fit = useFit(bar, 8, headerOverflows, `${settings.churchName}|${settings.uiScale}|${settings.language}`)
   const editing = (mode === 'songs' && !!song) || mode === 'presentations'
   const undoOn = mode === 'presentations' ? presUndo : canUndo
   const redoOn = mode === 'presentations' ? presRedo : canRedo
@@ -370,7 +370,8 @@ export function TopBar() {
         <ServiceModeSwitch compact={fit >= 5} />
         <SaveStatus compact={fit >= 5} />
         <GlobalSearch compact={fit >= 7} />
-        <PlaylistPicker compact={fit >= 7} />
+        {/* Round 202: with no room at all it covered the screen buttons; the Playlists page has the same list. */}
+        {fit < 8 && <PlaylistPicker compact={fit >= 7} />}
       </div>
       <div className="flex shrink-0 items-center gap-2" role="group" aria-label="Screens">
         <button data-tour="audience" aria-pressed={audience.open} aria-label={t('mod.audience')} onClick={() => void toggleAudience()} title={`${named('audience')}${audienceText}. Click to ${audience.open ? 'close' : 'open'} the audience screen.`}

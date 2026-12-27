@@ -10,7 +10,7 @@ secrets. Until then the builds work exactly as before, just unsigned.
 | Workflow | When | What it does |
 | --- | --- | --- |
 | `.github/workflows/windows.yml` (Windows check) | every push to master/main, every pull request, or by hand | audit, typecheck, tests, build, the installer (signed if set up), `scripts/check-packaged.mjs`, the Licence Maker and its fuses. Nothing is published; the installer and reports are kept as a workflow artifact for 14 days. |
-| `.github/workflows/release.yml` (Release) | a `v*.*.*` tag | the same checks, then publishes **exactly the installer that was checked** (`electron-builder publish`). |
+| `.github/workflows/release.yml` (Release) | a `v*.*.*` tag | the same checks, then publishes **exactly the installer that was checked** (`scripts/publish-release.mjs`). |
 
 `scripts/check-packaged.mjs` on Windows:
 

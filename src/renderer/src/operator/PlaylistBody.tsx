@@ -1,3 +1,4 @@
+import { useT } from './useT'
 import { firstColor } from './BgColorInput'
 import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
 import { SermonNotesDialog } from './SermonNotes'
@@ -54,11 +55,12 @@ function removeNote(item: PlaylistItem): string {
 }
 
 export function PlaylistBody() {
+  const tr = useT()
   const { playlist: p, playlistTrash, updatePlaylistMeta, duplicatePlaylist, deletePlaylist, restorePlaylist, purgePlaylist, setDialog } = useOperator()
   const [chart, setChart] = useState(false)
   const [notes, setNotes] = useState(false)
   const hiddenParts = useUi().hidden
-  if (!p) return <p className="text-sm text-muted">Select a playlist from the list, or choose New playlist to plan a service.</p>
+  if (!p) return <p className="text-sm text-muted">{tr('ui.pickService')}</p>
   return (
     <section aria-label="Playlist" className="flex min-h-0 flex-col gap-3">
       <WorkHeader title={p.name} placeholder="Service name" readOnly={playlistTrash} onTitle={(v) => void updatePlaylistMeta({ name: v })}
@@ -125,6 +127,7 @@ export function ItemIcon({ item, size = 16 }: { item: PlaylistItem; size?: numbe
  * Up/Down select, Alt+Up/Down move, Delete removes from the service (never from the library), Ctrl+click picks several.
  */
 export function ServiceOrderList() {
+  const tr = useT()
   const { playlist: p, playlistTrash, selectedId, selectedItemId, live, selectItem, goLive, moveItem, removeItem, groupItems, arrangeItems } = useOperator()
   const service = useServiceMode()
   // Round 81: a video item never puts a slide on the screen, so its row is "live" while its video is on the audience screen.
@@ -152,7 +155,7 @@ export function ServiceOrderList() {
   }
   const edit = !playlistTrash && !service // Service mode: nothing in the order can be moved, grouped or removed
   return (
-    <GroupedList label="Service order" heading="Service order" count storageKey={`order-${p.id}`} entries={entries} mode="runs" numbered compact
+    <GroupedList label="Service order" heading={tr('ui.serviceOrder')} count storageKey={`order-${p.id}`} entries={entries} mode="runs" numbered compact
       activeId={sel?.id ?? null} onOpen={(id) => selectItem(id)} onActivate={(id) => { selectItem(id); goLive() }}
       onGroup={edit ? (ids, g) => groupItems(ids, g) : undefined}
       onBackground={edit ? (ids) => setItemsBackgroundAsk(ids) : undefined}

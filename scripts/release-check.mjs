@@ -4,9 +4,11 @@
  *   exist" and builds an installer without those files (0.9.7: the lip sync check and Cut out the person were missing);
  * - every file electron-builder.yml puts beside the app exists;
  * - with --publish: a GitHub token is there, GitHub accepts it, and this version is not already published.
+ *   Round 202: and that the version's tag was not pushed: GitHub is then building and publishing it already.
  * check-packaged.mjs uses fileProblems to look for the same files in the finished app.
  * The token is only ever sent to api.github.com and never written anywhere.
  */
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -54,6 +56,12 @@ export const releaseRepo = (yml) => {
   return { owner: get('owner'), repo: get('repo') }
 }
 
+/** Whether the tag of this version is on GitHub, in the project's own repository (false when that cannot be asked). */
+export function tagPushed(root, version) {
+  const r = spawnSync('git', ['ls-remote', '--tags', 'origin', `refs/tags/v${version}`], { cwd: root, encoding: 'utf8', timeout: 20_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' } })
+  return r.status === 0 && r.stdout.includes(`refs/tags/v${version}`)
+}
+
 const HOW = (r) => [
   'To publish from this computer:',
   '  1. On GitHub: Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token.',
@@ -90,6 +98,10 @@ async function main() {
   if (gone.length) stop(['These files belong beside the app and are not here:', ...gone.map((x) => `- ${x}`)])
   if (args.includes('--publish')) {
     const { version } = json(join(root, 'package.json')), r = releaseRepo(readFileSync(join(root, 'electron-builder.yml'), 'utf8'))
+    if (process.env.RELEASE_HERE !== '1' && tagPushed(root, version)) stop([
+      `The tag v${version} is already on GitHub, so GitHub builds and publishes LeurCast ${version} by itself. Nothing more to do here.`,
+      'See how far it is: the Actions tab of the project on GitHub, workflow "Release" (it can take a while).',
+      'Only if that failed, publish from this computer instead: $env:RELEASE_HERE = "1", then npm run release'])
     const bad = await publishProblem({ token: tokenOf(process.env), ...r, version, note: (t) => console.log(`! ${t}`) })
     if (bad) stop(bad)
   }

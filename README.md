@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 202: publishing without a collision; more words translated
+
+- **"422 Published releases must have a valid tag":** electron-builder uploads the installer and its blockmap at the same moment, and each made the release `v0.9.8`; GitHub refused the second. (`PublishManager.getOrCreatePublisher` waits before it remembers the publisher, so two are made.) The tag was pushed as well, so the Release workflow published 0.9.8 completely a few minutes later; its installer and `latest.yml` were compared and match.
+- **`scripts/publish-release.mjs`** replaces that upload in `npm run release` and in the Release workflow: a draft, one file after the other, `latest.yml` last, then shown. It finishes a half release, tries again after a broken upload, checks the installer against `latest.yml` first, and never replaces a published installer with another.
+- **How to release:** raise the version, commit, push, push the tag `vX.Y.Z`. That is all: GitHub tests, builds and publishes, and no token is needed on the computer. `npm run release` now stops when it sees that tag (`$env:RELEASE_HERE = "1"` overrides it, for when the workflow failed).
+- **Release notes** come from What's New (`scripts/release-notes.mjs`). A `build/release-notes.md` kept by hand is no longer read.
+- **Translations:** 18 more texts (`ui.*` in `src/shared/i18n`), among them the hints that name a button.
+- **Top bar:** in a small window at 125% and more, the playlist chooser covered the screen buttons. It now leaves the bar when nothing else can shrink; the Playlists page has the same list.
+
 ## Round 201: a look before the installer is built; camera pictures on the phone
 
 - **`npm run release` stopped after the whole build** because no GitHub token was set (`GH_TOKEN`), and **the installer was not complete**: `@mediapipe/tasks-vision` was not installed on that computer, which electron-builder only notes ("file source doesn't exist"). The lip sync check of a video file and Cut out the person need it.

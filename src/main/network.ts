@@ -385,7 +385,7 @@ export class NetworkManager {
     const s = this.d.settings
     const st = buildRemoteState({
       feed: this.d.feed(), macros: s.get('macros'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), messages: s.get('messages'), props: s.get('props'),
-      overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), cameraPresets: s.get('cameraPresets'), allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), zoom: this.d.live.get().zoom,
+      overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), cameraPresets: s.get('cameraPresets'), cameraPictures: s.get('network').deskPictures !== false, allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), zoom: this.d.live.get().zoom,
       liveSlideId: this.nav.cueId ?? this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
     })
     return this.nav.back ? { ...st, back: this.nav.back } : st

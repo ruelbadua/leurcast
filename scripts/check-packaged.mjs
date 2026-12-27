@@ -18,7 +18,8 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileProblems } from './release-check.mjs'
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback }
 const dist = resolve(arg('--dist', 'dist'))
@@ -79,6 +80,8 @@ try {
   execFileSync(process.execPath, [join('scripts', 'verify-package.mjs'), exe], { stdio: 'pipe' })
   record('fuses and archive hash', true, 'sealed')
 } catch (e) { record('fuses and archive hash', false, String(e.stdout ?? e.message).trim().split('\n').filter((l) => l.startsWith('FAIL')).join('; ')) }
+const lost = fileProblems(process.cwd(), join(dirname(exe), process.platform === 'darwin' ? '../Resources' : 'resources')) // Round 201
+record('files beside the app', lost.length === 0, lost.length ? `missing: ${lost.join(', ')}` : 'all there')
 await smoke('unpacked', exe)
 
 if (win) {

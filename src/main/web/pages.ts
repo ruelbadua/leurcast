@@ -1871,6 +1871,14 @@ select{padding:8px 6px}select.inline{width:auto;display:inline-block;padding:2px
 h1{font-size:15px;margin:14px 0 8px;color:var(--head);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
 #login{max-width:340px;margin:16vh auto 0;text-align:center;padding:0 16px}#login img{border-radius:14px}
 #pin{font-size:28px;letter-spacing:.3em;text-align:center;border-width:2px;padding:14px}#err{color:#ff8a8a;min-height:1.4em;margin:8px 0}
+.cwall{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));font-size:13px}.cwall[hidden]{display:none}
+.cw{border:2px solid var(--line,#2a3644);border-radius:12px;overflow:hidden;min-width:0;display:flex;flex-direction:column}.cw.on{border-color:var(--accent,#2a5db0)}.cw.air{border-color:#d92d20}
+.cw .cp{position:relative;display:block;width:100%;aspect-ratio:16/9;min-height:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden}.cw .cp:disabled{opacity:1}
+.cw img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.cw img.mir{transform:scaleX(-1)}.cw.old img{opacity:.35}
+.cw .cs{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;font-size:12px;line-height:1.3;color:#fff;white-space:normal;text-align:center}
+.cw .ct{position:absolute;left:6px;top:6px;background:#c4281c;color:#fff;font-size:11px;font-weight:700;border-radius:5px;padding:2px 6px}.cw .ct[hidden]{display:none}
+.cw .cn{position:absolute;left:0;right:0;bottom:0;padding:3px 8px;background:rgba(0,0,0,.65);color:#fff;font-size:13px;font-weight:600;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cw .cf{border-radius:0;width:100%}
 .full{width:100%}.muted{color:var(--muted,#8798a8);font-size:12px}.gap{margin-top:8px}.tight{margin-top:6px}
 #app{min-height:100vh}
 .ico{width:20px;height:20px;flex:none}
@@ -2057,7 +2065,7 @@ function api(path,body){
   if(body){o.headers['Content-Type']='application/json';o.body=JSON.stringify(body)}
   return fetch(path,o).then(function(r){if(r.status===401){logout();throw new Error('auth')}return r.json().then(function(j){if(!r.ok)throw new Error(j.error||'Failed');return j})});
 }
-function stopAll(){clearInterval(webT);webT=null;clearInterval(poll);clearInterval(picT);clearInterval(chatT);clearInterval(clockT);poll=picT=chatT=clockT=null;if(es){es.close();es=null}var fr=$('pic').querySelector('iframe');if(fr)fr.remove()}
+function stopAll(){camStop();clearInterval(webT);webT=null;clearInterval(poll);clearInterval(picT);clearInterval(chatT);clearInterval(clockT);poll=picT=chatT=clockT=null;if(es){es.close();es=null}var fr=$('pic').querySelector('iframe');if(fr)fr.remove()}
 function logout(){tok='';sessionStorage.removeItem('shepherd-token');stopAll();$('app').hidden=true;$('login').hidden=false;$('sheet').hidden=true}
 function login(code){
   if(PREVIEW){start();return}
@@ -2128,6 +2136,54 @@ function buildPtz(c){
   c.presets.forEach(function(p){btn(p.name,'',function(){ptzSend({op:'preset',action:'recall',slot:p.slot})},pr)});
 }
 
+// ---- Round 201: the live picture of every camera, as on the technician desk. Off until asked for on this phone; asked only while this
+// part is on the screen, one question at a time, so nothing is sent and no camera is open for a phone nobody looks at.
+var camOn=false,camBusy=null,camAt=0,camSeen={},camUi={},camIds='';try{camOn=localStorage.getItem('cd-campics')==='1'}catch(e){}
+function camMay(){return !PREVIEW&&!!state&&state.camera.pictures===true&&state.camera.configured&&can('camera')}
+function camLook(){if(!camOn||!camMay()||!tok||tab!=='actions'||document.hidden)return false;var r=$('camera').parentNode.getBoundingClientRect();return r.height>0&&r.bottom>0&&r.top<innerHeight}
+function camStop(){if(camBusy){camBusy.abort();camBusy=null}}
+function camAsk(){
+  if(!camLook()){camStop();return}
+  if(camBusy)return;
+  var a=camBusy=new AbortController();camAt=Date.now();
+  var n=Object.keys(camSeen).map(function(k){return k+'.'+camSeen[k]}).join(',');
+  fetch('/api/cameras?n='+n,{headers:{Authorization:'Bearer '+tok},cache:'no-store',signal:a.signal}).then(function(r){if(r.status!==200)throw 0;return r.json()}).then(function(j){
+    if(camBusy!==a)return;camBusy=null;camDraw(j.cams||[]);setTimeout(camAsk,80);
+  }).catch(function(){if(camBusy===a)camBusy=null});
+}
+// Also starts again after an error, and gives up on a question that never got an answer.
+setInterval(function(){if(camBusy&&Date.now()-camAt>8000)camStop();camAsk()},1000);
+function camPick(id,full){
+  if(id!=='main'&&state.camera.active!==id)send({type:'cameraSource',id:id});
+  if(full)send({type:'camera',target:'stream',layout:'full'});
+}
+function camDraw(cams){
+  var box=$('camwall'),ids=cams.map(function(c){return c.id}).join(',');
+  if(ids!==camIds){camIds=ids;box.textContent='';camUi={};camSeen={};cams.forEach(function(c){
+    var w=mk('div','cw',undefined,box),b=mk('button','cp',undefined,w),im=mk('img',undefined,undefined,b);im.alt='';im.hidden=true;
+    var say=mk('span','cs','',b),tag=mk('span','ct','STREAM',b),nm=mk('span','cn','',b);b.onclick=function(){camPick(c.id,false)};b.disabled=c.id==='main';
+    var f=btn('Full on stream','cf',function(){camPick(c.id,true)},w);camUi[c.id]={w:w,b:b,im:im,say:say,tag:tag,nm:nm,f:f};
+  })}
+  cams.forEach(function(c){var u=camUi[c.id];if(!u)return;
+    if(c.jpg){u.im.src='data:image/jpeg;base64,'+c.jpg;u.im.hidden=false;camSeen[c.id]=c.n}
+    u.im.classList.toggle('mir',!!c.mirror);u.w.classList.toggle('old',c.state!=='live');u.say.textContent=c.state==='live'?'':c.note;u.nm.textContent=c.name;u.name=c.name;
+  });
+  camMark();
+}
+function camMark(){
+  var c=state.camera;Object.keys(camUi).forEach(function(id){
+    var u=camUi[id],act=id==='main'||c.active===id,air=c.stream!=='off'&&(act||c.streamSecond===id);
+    u.w.classList.toggle('on',act);u.w.classList.toggle('air',air);u.tag.hidden=!air;u.b.setAttribute('aria-pressed',act?'true':'false');
+    u.b.setAttribute('aria-label',(u.name||'Camera')+(air?', on the stream':act?', chosen':''));u.f.disabled=act&&c.stream==='full';
+  });
+}
+function camWall(){
+  var may=camMay(),b=$('campics'),on=may&&camOn;b.hidden=!may;b.textContent=camOn?'Hide the camera pictures':'Show the camera pictures';b.setAttribute('aria-expanded',on?'true':'false');
+  b.onclick=function(){camOn=!camOn;try{localStorage.setItem('cd-campics',camOn?'1':'0')}catch(e){}if(!camOn){camStop();camIds='';camUi={};camSeen={};$('camwall').textContent=''}camWall()};
+  $('camwall').hidden=!on;if(on){$('camsrc').hidden=true;if(!camIds)$('camwall').textContent='Opening the cameras…';camMark()}
+  camAsk();
+}
+
 // ---- Who may do what. A part this person may not use is hidden (the server refuses it anyway).
 var NEED={controls:'slides',slides:'slides',flow:'slides',bible:'slides',sclick:'slides',zoom:'slides',screen:'screen',video:['screen','announce'],camera:'camera',macros:'macros',timers:'overlays',messages:'overlays',props:'overlays',quick:'announce',chat:'chat',audio:'audio',stream:'stream',stage:'stage',vmix:'camera',obs:'camera',streamContent:'screen'};
 var can=function(p){var a=state&&state.access;return !a||(a.permissions||[]).indexOf(p)>=0};
@@ -2152,6 +2208,7 @@ function firstTab(presenter){
 }
 function show(t){
   tab=t;try{sessionStorage.setItem('cd-tab',t)}catch(e){}
+  camAsk();
   if(t!=='actions'&&webUi&&webUi.pad)webPad(false); // round 86: no pictures of the page while its pad is out of sight
   var secs=document.querySelectorAll('[data-tab]');for(var i=0;i<secs.length;i++)secs[i].hidden=secs[i].getAttribute('data-tab')!==t;
   var bs=document.querySelectorAll('[data-tabbtn]');for(var j=0;j<bs.length;j++){var on=bs[j].getAttribute('data-tabbtn')===t;bs[j].classList.toggle('cur',on);bs[j].setAttribute('aria-current',on?'page':'false')}
@@ -2241,6 +2298,7 @@ function draw(s){
     saved.forEach(function(p){btn(p.name,s.camera.savedStream===p.id?'on':'',function(){send({type:'cameraPreset',id:p.id,target:'stream'})},sv)});
     var cs=$('camsrc');cs.hidden=s.camera.sources.length<2;cs.textContent='';
     s.camera.sources.forEach(function(c){btn(c.name,s.camera.active===c.id?'on':'',function(){send({type:'cameraSource',id:c.id})},cs)});
+    camWall();
     buildPtz(s.camera);
     var sm=$('sermon');sm.hidden=!s.sermon.on;if(s.sermon.on){$('sermonpage').textContent=s.sermon.page;$('sermontext').textContent=s.sermon.text}
     section('macros',s.macros,function(m,p){var b=btn(m.name,'',function(){send({type:'macro',id:m.id})},p);b.style.borderLeft='6px solid '+m.color});
@@ -2772,7 +2830,7 @@ export function remotePage(nonce: string, churchName: string, design?: RemoteDes
 <div id="sermon" hidden><div class="h">${I.notes}Sermon notes</div><div id="sermonpage" class="muted"></div><div id="sermontext"></div>
 <div class="g2 gap"><button id="sermonprev">${I.left}Page</button><button id="sermonnext">Page${I.right}</button></div></div>
 <div data-sec="stage" hidden><div class="h">${I.stage}Stage display</div><div id="stagebtns" class="row"></div></div>
-<div data-sec="camera" hidden><div class="h">${I.camera}Camera on the stream</div><div id="camera" class="row"></div><div id="camsaved" class="row gap" hidden></div><div id="camsrc" class="row gap" hidden></div>
+<div data-sec="camera" hidden><div class="h">${I.camera}Camera on the stream</div><div id="camera" class="row"></div><div id="camsaved" class="row gap" hidden></div><div id="camsrc" class="row gap" hidden></div><button id="campics" class="full gap" hidden></button><div id="camwall" class="cwall gap" hidden></div>
 <div id="ptz" hidden><div class="h">Move the camera</div><div id="ptzpad" class="row three hold"></div><div id="ptzzoom" class="row two gap hold"></div><div id="ptzpre" class="row gap"></div></div></div>
 <div data-sec="macros" hidden><div class="h">${I.actions}Macros</div><div id="macros" class="row"></div></div>
 <div data-sec="timers" hidden><div class="h">${I.timer}Timers</div><div id="timers" class="row"></div></div>

@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 201: camera pictures on the phone',
+    items: [
+      'Phone remote › Camera on the stream › Show the camera pictures: the live picture of every camera. Tap one to choose it; Full on stream gives it the whole stream picture.',
+      'The pictures come only while that part of the phone is on the screen, so no camera stays open for a phone in a pocket. The switch is in Remote › Technician desk, together with the desk.',
+      'If an installer was built without the files for the lip sync check or Cut out the person, LeurCast now says so.'
+    ]
+  },
+  {
     title: 'Round 200: live camera pictures for the operator',
     items: [
       'Camera button › Show pictures: the live picture of every camera. Click one to switch to it; Full picture gives it the whole stream or projector picture. The marks say which camera is on the stream and on the projector.',

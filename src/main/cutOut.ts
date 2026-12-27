@@ -1,6 +1,6 @@
-import { app, BrowserWindow, session } from 'electron'
+import { BrowserWindow, session } from 'electron'
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { needVisionFiles, visionFile } from './visionFiles'
 
 /**
  * Round 180: where the person is in a picture (MediaPipe Selfie Segmenter, Apache 2.0, resources/lips), for "Cut out the person" in the
@@ -12,10 +12,6 @@ const FILES: Record<string, [string, string]> = {
   '/wasm/vision_wasm_internal.js': ['wasm/vision_wasm_internal.js', 'text/javascript'],
   '/wasm/vision_wasm_internal.wasm': ['wasm/vision_wasm_internal.wasm', 'application/wasm'],
   '/person.tflite': ['selfie_segmenter.tflite', 'application/octet-stream']
-}
-function part(name: string): string {
-  if (app.isPackaged) return join(process.resourcesPath, 'lips', name)
-  return name.endsWith('.tflite') ? join(app.getAppPath(), 'resources', 'lips', name) : join(app.getAppPath(), 'node_modules', '@mediapipe', 'tasks-vision', name)
 }
 const PAGE_JS = `import {FilesetResolver,ImageSegmenter} from './vision.mjs';
 async function run(){
@@ -35,6 +31,7 @@ let busy = false
 /** `rgba`: the small copy of the picture. Gives 0 (room) to 255 (person) for each of its points. */
 export async function personMask(rgba: Uint8Array, w: number, h: number): Promise<Uint8Array> {
   if (busy) throw new Error('Another picture is being cut out. Try again in a moment.')
+  needVisionFiles(Object.values(FILES).map((f) => f[0]), 'cutting out a person')
   busy = true
   let win: BrowserWindow | null = null, timer: ReturnType<typeof setTimeout> | null = null
   const ses = session.fromPartition('cut-out')
@@ -49,7 +46,7 @@ export async function personMask(rgba: Uint8Array, w: number, h: number): Promis
       if (path === '/picture') return new Response(new Uint8Array(rgba), { headers: { 'x-w': String(w), 'x-h': String(h) } })
       if (path === '/mask' && q.method === 'POST') { const b = new Uint8Array(await q.arrayBuffer()); if (b.length === w * h) mask = b; return new Response('ok') }
       const f = FILES[path]
-      return f ? new Response(new Uint8Array(await fs.readFile(part(f[0]))), { headers: { 'content-type': f[1] } }) : new Response(null, { status: 404 })
+      return f ? new Response(new Uint8Array(await fs.readFile(visionFile(f[0]))), { headers: { 'content-type': f[1] } }) : new Response(null, { status: 404 })
     })
     win = new BrowserWindow({ show: false, width: 320, height: 200, webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

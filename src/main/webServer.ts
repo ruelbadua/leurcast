@@ -707,13 +707,14 @@ export class WebServer {
       // Only the lists this person may use.
       return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [], photosTotal: WebServer.can(a, 'announce') ? lib.photosTotal ?? 0 : 0 })
     }
-    if (path === '/api/desk/cameras' && method === 'GET') {
+    if ((path === '/api/desk/cameras' || path === '/api/cameras') && method === 'GET') {
       // Round 198: the cameras with a new small picture of each. One question at a time for all of them (a browser keeps only six
       // connections to a computer), answered when there is something newer than what the desk has.
-      const wall = this.deps.cameraWall
-      if (!deskOn(net) || !this.deps.desk || !wall) return this.fail(res, 404, 'Not found.')
+      // Round 201: the phone remote asks at its own address, with a phone's sign-in.
+      const wall = this.deps.cameraWall, phone = path === '/api/cameras'
+      if (!(phone ? net.remoteEnabled : deskOn(net) && this.deps.desk) || !wall) return this.fail(res, 404, 'Not found.')
       const a = this.access(req)
-      if (!a || !this.deps.desk.pairing.deviceOf(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
+      if (!a || (!phone && !this.deps.desk?.pairing.deviceOf(this.bearer(req)))) return this.fail(res, 401, 'Sign in again.')
       if (!WebServer.can(a, 'camera')) return this.fail(res, 403, 'Your access does not include the cameras.')
       if (net.deskPictures === false) return this.fail(res, 404, 'Camera pictures are turned off in LeurCast.')
       if (wall.busy >= 12) return this.fail(res, 503, 'Too many viewers.')

@@ -4,7 +4,7 @@ import { parsePtzCommand, type PtzCommand } from './ptz'
 import { isVmixAction, type VmixAction, type VmixState } from './vmix'
 import { parseObsCommand, type ObsCommand, type ObsState } from './obs'
 import { cameraPresetFor, type CameraPreset } from './presets'
-import { activeSource, isCameraLayout, isCameraSourceId, isCameraTarget, type CameraLayout, type CameraSettings, type CameraTarget } from './camera'
+import { activeSource, isCameraLayout, isCameraSourceId, isCameraTarget, secondCameraOf, type CameraLayout, type CameraSettings, type CameraTarget } from './camera'
 import { parseAudioRequest, type AudioBinState, type AudioRequest } from './audioBin'
 import type { Macro } from './macros'
 import type { RecordStatus } from './record'
@@ -37,7 +37,7 @@ export interface NetworkSettings {
   deskEnabled?: boolean
   /** Round 154: a computer signing in for the first time waits for the operator to allow it (missing = yes). */
   deskApproval?: boolean
-  /** Round 198: the desk may show the cameras' live pictures (missing = yes). */
+  /** Round 198: the desk (and since round 201 the phone remote) may show the cameras' live pictures (missing = yes). */
   deskPictures?: boolean
   /** Round 154: computers the operator allowed. */
   deskDevices?: import('./desk').DeskDevice[]
@@ -252,7 +252,9 @@ export interface RemoteState {
   access?: import('./remoteUsers').RemoteAccess // who is signed in and what they may do (added per phone by the server)
   camera: { configured: boolean; stream: CameraLayout; screen: CameraLayout; sources: { id: string; name: string }[]; active: string | null; ptz: boolean; presets: { name: string; slot: number }[]
     /** Round 151: saved camera layouts, and the one on the stream now (null: none of them). */
-    saved: { id: string; name: string }[]; savedStream: string | null }
+    saved: { id: string; name: string }[]; savedStream: string | null
+    /** Round 201: the phone may show the cameras' live pictures, and the second camera of the stream's Equal layout. */
+    pictures?: boolean; streamSecond?: string | null }
   vmix?: VmixState // round 58: vMix's program, preview, overlay, stream and recording, when LeurCast is linked to vMix
   obs?: ObsState // round 59: OBS's scenes, Studio Mode, LeurCast's source, stream and recording, when LeurCast is linked to OBS
   quickShown?: QuickOnScreen // round 74
@@ -305,6 +307,7 @@ export interface RemoteStateInput {
   stream: StreamStatus
   record: RecordStatus
   camera: CameraSettings
+  cameraPictures?: boolean // round 201: missing = yes
   /** Round 151: saved camera layouts. */
   cameraPresets?: CameraPreset[]
   allowStream: boolean
@@ -354,7 +357,8 @@ export function buildRemoteState(i: RemoteStateInput): RemoteState {
       configured: i.camera.deviceId !== '' || (i.camera.sources ?? []).length > 0, stream: i.camera.stream.layout, screen: i.camera.screen.layout,
       sources: (i.camera.sources ?? []).map((s) => ({ id: s.id, name: s.name })), active: activeSource(i.camera)?.id ?? null,
       ptz: !!i.camera.ptz && i.camera.ptz.mode !== 'off', presets: (i.camera.ptz?.presets ?? []).map((p) => ({ name: p.name, slot: p.slot })),
-      saved: (i.cameraPresets ?? []).map((p) => ({ id: p.id, name: p.name })), savedStream: cameraPresetFor(i.cameraPresets ?? [], i.camera.stream)?.id ?? null
+      saved: (i.cameraPresets ?? []).map((p) => ({ id: p.id, name: p.name })), savedStream: cameraPresetFor(i.cameraPresets ?? [], i.camera.stream)?.id ?? null,
+      pictures: i.cameraPictures !== false, streamSecond: secondCameraOf(i.camera, i.camera.stream)?.id ?? null
     }
   }
 }

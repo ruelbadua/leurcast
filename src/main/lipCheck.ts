@@ -1,10 +1,11 @@
-import { app, BrowserWindow, session } from 'electron'
+import { BrowserWindow, session } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, promises as fs, unlinkSync } from 'node:fs'
 import { constants as osConstants, setPriority } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import { AUDIO_RATE, fit, type Fit, LIP_FPS, type Lips, type LipVerdict, shiftArgs, shiftedName, verdict } from '@shared/lipLag'
 import { parseSavedFile } from '@shared/record'
+import { needVisionFiles, visionFile } from './visionFiles'
 
 /**
  * Round 178: checks the lip sync of a video file: a recording, or any other video with someone speaking. ffmpeg reads stretches of 10 s
@@ -25,11 +26,6 @@ export interface LipProgress { file: string; done: number; faceSec: number }
 export type LipCheckResult = { file: string; name: string; seconds: number } & LipVerdict
 
 const low = (c: ChildProcess): void => { try { if (c.pid) setPriority(c.pid, osConstants.priority.PRIORITY_LOW) } catch { /* it runs as it is */ } }
-/** The tracker's files: beside the app when installed, from node_modules and resources in development. */
-function part(name: string): string {
-  if (app.isPackaged) return join(process.resourcesPath, 'lips', name)
-  return name.endsWith('.task') ? join(app.getAppPath(), 'resources', 'lips', name) : join(app.getAppPath(), 'node_modules', '@mediapipe', 'tasks-vision', name)
-}
 const FILES: Record<string, [string, string]> = {
   '/vision.mjs': ['vision_bundle.mjs', 'text/javascript'],
   '/wasm/vision_wasm_internal.js': ['wasm/vision_wasm_internal.js', 'text/javascript'],
@@ -138,6 +134,7 @@ export class LipCheck {
     if (busy) throw new Error(busy)
     if (this.job) throw new Error('Another file is being checked.')
     if (!existsSync(file)) throw new Error('The file is not there any more.')
+    needVisionFiles(Object.values(FILES).map((f) => f[0]), 'the lip sync check')
     const kids = new Set<ChildProcess>()
     let win: BrowserWindow | null = null, stopped = false, interrupted = false, pics: Pictures | null = null
     const cancel = (): void => { stopped = true; for (const k of [...kids]) try { k.kill('SIGKILL') } catch { /* gone */ } if (win && !win.isDestroyed()) win.destroy() }
@@ -172,7 +169,7 @@ export class LipCheck {
         if (u.pathname === '/') return text('<!doctype html><meta charset="utf-8"><script type="module" src="/page.js"></script>', 'text/html')
         if (u.pathname === '/page.js') return text(PAGE_JS, 'text/javascript')
         const f = FILES[u.pathname]
-        if (f) return new Response(new Uint8Array(await fs.readFile(part(f[0]))), { headers: { 'content-type': f[1] } })
+        if (f) return new Response(new Uint8Array(await fs.readFile(visionFile(f[0]))), { headers: { 'content-type': f[1] } })
         if (this.d.busy()) { interrupted = true; cancel(); return none(410) } // a stream or a recording began: it comes first
         if (u.pathname === '/probe') {
           const i = Number(u.search.slice(1))

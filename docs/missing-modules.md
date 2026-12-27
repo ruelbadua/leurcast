@@ -996,3 +996,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 ## Round 195
 372. The stage and extra outputs follow a web page only while an audience screen is open. Without one, the stage shows its own copy, which stays on the first page. **By design.**
 373. When a slide holds more than one web page, only the first is followed; the others show a card on the stage and extra outputs. **Open.**
+
+## Round 196
+374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
+375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**

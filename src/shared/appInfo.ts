@@ -22,6 +22,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 196: Next goes on after a web presentation',
+    items: [
+      'After the last page of a Canva design, Google Slides or another web slide show, Next goes on to the next slide by itself: keyboard, clicker, phone and buttons.',
+      'Previous on its first page goes back to the slide before it.'
+    ]
+  },
+  {
     title: 'Round 195: the stage follows web pages',
     items: [
       'Stage display and stage tablets: a web page now shows the page the audience is on, not only its first page.',

@@ -74,6 +74,8 @@ const api = {
   web: {
     /** Clicks, scrolling, keys, reload, back, sound and video play/pause on the web page live on the audience screens. */
     control: (c: WebControlCommand): Promise<WebControlResult> => ipcRenderer.invoke('web:control', c),
+    /** Round 196: Next / Previous on a live web slide show: whether it turned, or has no further page. */
+    turn: (dir: 1 | -1): Promise<{ result: 'turned' | 'end' | 'maybe'; message?: string }> => ipcRenderer.invoke('web:turn', dir),
     /** A picture of that page as the audience sees it (null when no web page is live). */
     snapshot: (large = false): Promise<WebSnapshot | null> => ipcRenderer.invoke('web:snapshot', large ? 1600 : 960),
     /** Sound for web pages in this window's own previews (off unless turned on). */

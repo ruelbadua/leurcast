@@ -106,6 +106,7 @@ import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMirrors, webMute } fro
 import { liveWebUrl } from '@shared/webControl'
 import { sameCameraPlace, WebMirror } from './webMirror'
 import { WebPictures } from './webPictures'
+import { WebTurner } from './webTurn'
 import { computeView } from '@shared/liveReducer'
 import { routeAddress } from './lanRoute'
 import { LicenseManager, registerLicense } from './license'
@@ -762,6 +763,17 @@ app.whenReady().then(async () => {
   // Round 98: a live picture of the web page on the audience screen, for the stream (see webMirror.ts).
   const webMirror = new WebMirror(() => windows.outputWindows(), 12, 1280, () => sameCameraPlace(settings.get('camera')))
   // Round 195: the same picture for the stage window, stage tablets and extra outputs, which follow whatever page the audience is on.
+  // Round 196: Next / Previous on a live web slide show, and whether it has a further page (see @shared/webTurn).
+  const webTurner = new WebTurner(() => windows.outputWindows(), (dir) => controlLiveWeb(windows.outputWindows(), { type: 'key', key: dir === 1 ? 'ArrowRight' : 'ArrowLeft' }, liveWebUrl(computeView(engine.output()))))
+  let turnFor = ''
+  engine.subscribe((s) => { const k = `${s.current?.id ?? ''}|${s.black}`; if (k !== turnFor) { turnFor = k; webTurner.reset() } })
+  webMirrors.add((c) => { if (c.type === 'reload') webTurner.reset() })
+  ipcMain.handle('web:turn', async (e, dir: unknown) => {
+    if (!windows.isOperator(e.sender)) throw new Error('Not permitted')
+    const r = await webTurner.turn(dir === -1 ? -1 : 1)
+    // With no audience screen the stream or a recording may be showing its own copy, which took the key: it cannot be seen from here.
+    return r.result !== 'turned' && !windows.outputWindows().length && (streamController.get().state === 'live' || recorder.get().state === 'recording') ? { result: 'turned' } : r
+  })
   const webPictures = new WebPictures(webMirror, () => windows.outputWindows().length > 0)
   const webFollows = new Map<number, () => void>()
   ipcMain.on('web:follow', (e, on: unknown) => {

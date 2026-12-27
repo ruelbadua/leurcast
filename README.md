@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 196: Next goes on after the last page of a web presentation
+
+- While a web slide show was live, every Next and Previous (keyboard, clicker, phone, Control API) went to the page, also when it had no further page. The clicker seemed dead at the end. Now LeurCast looks whether the page on the audience screen turned, and **goes on to the next slide by itself** when it is at its last page; Previous on the first page goes back (`src/shared/webTurn.ts`, `src/main/webTurn.ts`, `store.ts` `leaveWeb`).
+- How it knows: the page's picture on the audience screen, the words and pictures on it, and its own counter ("3 / 10") once that has moved with a turn. The key is sent at once, so turning is as quick as before; the end is known about a second after the press (half a second with a counter).
+- It does not leave too early: animations inside a page play first, a press within three seconds of going live or while pictures load never leaves, and of several quick presses only the last is judged. When it cannot be sure (a last page that moves all the time, a design of one page, no audience screen open) it says so, and one more press goes on (two more on a page that has moved all the time from the start).
+- Next item (Ctrl+Page Down) still leaves the web page at any time.
+
 ## Round 195: the stage follows the web page
 
 - A web page on a slide (a presentation made online, for example) showed only its first page on the stage display. The stage window and stage tablets each loaded **their own copy** of the page, and turning pages only reached the audience screen's copy. They now show a **live picture of the page on the audience screen**, so they are always on the same page, whether it was turned with the controls under Live, the phone, a clicker or a mouse on the audience screen (`src/main/webPictures.ts`, `components/WebPicture.tsx`).

@@ -384,6 +384,14 @@ export const useOperator = create<OperatorState>((set, get) => {
       })
     } else if (st.returnTo) set({ detour: true })
   }
+  /** Round 196: on from a web slide show that has no further page, to the slide after (before) it in the open list or the live one. */
+  const leaveWeb = (from: Slide, dir: 1 | -1): void => {
+    const pl = playable(), open = pl.some((x) => x.id === from.id)
+    const to = stepInList(open ? pl : get().liveList, from.id, dir)
+    if (!to) { flash(dir === 1 ? 'That was the last slide.' : 'That was the first slide.'); return }
+    if (open) set({ selectedId: to.id })
+    sendSlide(to, false, !open)
+  }
   const sendSlide = (slide: Slide, cut = false, fromLiveList = false) => {
     ensureAudience()
     if (fromLiveList) {
@@ -1182,10 +1190,15 @@ export const useOperator = create<OperatorState>((set, get) => {
       // on every screen and the stream, from the keyboard, a clicker, the phone or the Control API. Leave it with Next item or a slide.
       // Round 158: the technician desk moves on (opts.move); it turns the page's slides with its own Web page buttons.
       if (cur0 && cur0 === live0.current && !live0.black && !opts?.move && webPresentationOf(cur0)) {
-        window.api.web.control({ type: 'key', key: dir === 1 ? 'ArrowRight' : 'ArrowLeft' })
-          .then((r) => { if (!r.ok && r.message) flash(r.message) })
-          .catch(() => undefined)
-        if (webHintFor !== cur0.id) { webHintFor = cur0.id; flash('Next and Previous now turn the slides of the live web presentation. To move on, pick the next slide or use Next item (Ctrl+Page Down).') }
+        // Round 196: at its last (first) page LeurCast goes on by itself, instead of sending keys to a page that has nowhere to go.
+        void window.api.web.turn(dir).then((r) => {
+          if (get().live.current?.id !== cur0.id || get().live.black) return // something else went live meanwhile
+          if (r.result === 'end') return leaveWeb(cur0, dir)
+          const again = `press ${dir === 1 ? 'Next' : 'Previous'} again to go on.`
+          if (r.result === 'maybe') flash(r.message ? `${r.message} To leave the page, ${again}` : `The web page did not turn. If this is its ${dir === 1 ? 'last' : 'first'} page, ${again}`)
+          else if (r.message) flash(r.message)
+        }).catch(() => undefined)
+        if (webHintFor !== cur0.id) { webHintFor = cur0.id; flash('Next and Previous turn the pages of this web presentation, then go on to the next slide.') }
         return
       }
       const pl = playable()

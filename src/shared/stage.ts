@@ -1,5 +1,7 @@
 import { buildStageSong, FRAMED_NOTES, slideContent, type StageKindNow } from './stageAuto'
-import type { LiveState, MediaState, OutputFrame, Slide, StageElement, StageFeed, StageLayout } from './types'
+import type { LiveState, MediaState, OutputFrame, OverlayState, Slide, StageElement, StageFeed, StageLayout, TimerDef } from './types'
+import { COUNTDOWN_TIMER, formatTimer, runtimeOf, timerText, timerValue } from './overlays'
+import { planLeftMs } from './serviceTiming'
 
 export const EMPTY_FEED: StageFeed = {
   hasLive: false, title: '', section: '', current: '', next: '', nextSection: '', nextItem: '', position: '', notes: '', chords: '', key: '', black: false, frozen: false, textCleared: false
@@ -10,7 +12,7 @@ export const SAMPLE_FEED: StageFeed = {
   hasLive: true, title: 'Morning Light', section: 'Chorus', current: 'Morning light, morning light\nYour kindness new at the break of day',
   next: 'Morning light, morning light\nI will sing as I walk Your way', nextSection: 'Verse 2', nextItem: 'Steadfast Love', position: '2 / 5', notes: 'Band: drop to keys only on the second line.\nPastor prays after this song.',
   chords: '[G]Morning light, [C]morning light\nYour [Em]kindness new at the [D]break of day', key: 'G',
-  black: false, frozen: false, textCleared: false, kind: 'song',
+  black: false, frozen: false, textCleared: false, kind: 'song', plan: { totalMs: 600_000, spentMs: 215_000, since: null },
   song: { part: 1, slide: 0, words: 1, parts: [
     { label: 'Verse 1', slides: ['Over the hills the dawn is breaking\nEvery shadow slips away'] },
     { label: 'Chorus', slides: ['Morning light, morning light\nYour kindness new at the break of day', 'Morning light, morning light\nI will sing as I walk Your way'] },
@@ -244,6 +246,32 @@ export const FRAME_CAPTIONS: Record<StageElement['kind'], string> = {
   message: 'STAGE MESSAGE', position: 'SLIDE', status: 'STATUS', videoTime: 'VIDEO COUNTDOWN', notes: 'NOTES', sermon: 'SERMON NOTES', chords: 'CHORDS', fullSong: 'FULL SONG', livePreview: 'LIVE PREVIEW'
 }
 export const frameCaption = (e: StageElement): string => (e.caption?.trim() || FRAME_CAPTIONS[e.kind]).toUpperCase()
+
+/** A Timer box that shows only the planned time of the service item on screen. */
+export const PLAN_TIMER = 'item:plan'
+export const AUTO_TIMER_LABEL = 'Automatic: planned time, else the first timer', PLAN_TIMER_LABEL = 'Planned time of the item on screen'
+
+/**
+ * Round 204: what a Timer box says. A timer chosen for the box is always that timer. Automatic (nothing chosen): the time left of the
+ * item on screen when a time is planned for it, except while the operator runs the first timer by hand; without a planned time, the
+ * first timer. A clock is no answer in a box that says TIME REMAINING, so there it stays empty. `timers` begins with the Countdown
+ * screen's own (allTimers).
+ */
+export function stageTimerText(e: StageElement, plan: StageFeed['plan'], timers: readonly TimerDef[], overlay: OverlayState, now: number): string {
+  const left = plan ? planLeftMs(plan, now) : 0
+  const planned = plan ? formatTimer({ ms: left, done: left <= 0, direction: 'down' }) : ''
+  if (e.timerId === PLAN_TIMER) return planned
+  const chosen = e.timerId ? timers.find((t) => t.id === e.timerId) : undefined
+  if (chosen) return timerText(chosen, overlay, now)
+  const first = timers.find((t) => t.id !== COUNTDOWN_TIMER) ?? timers[0]
+  if (plan) {
+    const rt = first && first.id !== COUNTDOWN_TIMER && (first.kind === 'countdown' || first.kind === 'countup') ? runtimeOf(overlay, first.id) : null
+    const byHand = !!rt && rt.status !== 'stopped' && !(first.overrun === 'stop' && timerValue(first, rt, now).done)
+    if (!byHand) return planned
+  }
+  if (first?.kind === 'clock' && e.frame && !e.caption?.trim()) return ''
+  return timerText(first, overlay, now)
+}
 
 export function statusText(f: StageFeed): string {
   return f.black ? 'BLACK SCREEN' : f.frozen ? 'FROZEN' : f.textCleared ? 'TEXT CLEARED' : ''

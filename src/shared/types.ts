@@ -756,7 +756,7 @@ export interface StageElement {
   color: string
   align: 'left' | 'center' | 'right'
   bold: boolean
-  timerId: string | null // timer elements
+  timerId: string | null // timer elements: null = automatic (planned time, else the first timer), PLAN_TIMER = planned time only
   showLabel: boolean // small caption such as NEXT
   /** A rounded outline around the box, with its caption set into the bottom edge ("CURRENT SLIDE", "CLOCK"…). */
   frame?: boolean
@@ -790,6 +790,8 @@ export interface StageFeed {
   kind?: import('./stageAuto').StageKindNow
   /** Round 190: the whole song, part by part, for a Full song box. */
   song?: import('./stageAuto').StageSong
+  /** Round 204: the planned time of the service item on screen, for the Timer box. */
+  plan?: import('./serviceTiming').ItemPlan
   sermon?: string // the sermon notes page showing on the stage (stage display only)
   sermonPage?: string // "2 / 5" and the notes' title
   black: boolean

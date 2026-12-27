@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Hourglass, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { allTimers, countdownTimer, COUNTDOWN_PROP, COUNTDOWN_TIMER, DEFAULT_MESSAGE, DEFAULT_PROP, DEFAULT_TIMER } from '@shared/overlays'
-import { allLayouts, BUILTIN_LAYOUTS, SAMPLE_FEED, STAGE_KIND_LABELS } from '@shared/stage'
+import { allLayouts, BUILTIN_LAYOUTS, SAMPLE_FEED, STAGE_KIND_LABELS, AUTO_TIMER_LABEL, PLAN_TIMER, PLAN_TIMER_LABEL } from '@shared/stage'
 import type { MessageDef, PropDef, StageElement, StageElementKind, StageLayout, TimerDef } from '@shared/types'
 import { Stage as ScaledStage } from '../components/OutputView'
 import { OverlayLayer, timerText, useNow } from '../components/OverlayLayer'
@@ -421,7 +421,7 @@ function StageTab() {
                 {(e.kind === 'next' || e.kind === 'nextItem' || e.kind === 'notes') && <label className="flex items-center gap-1.5"><input type="checkbox" checked={e.showLabel} onChange={(e2) => patchEl(e.id, { showLabel: e2.target.checked })} /> {e.kind === 'notes' ? '“NOTES”' : '“NEXT”'} caption</label>}
                 {e.kind === 'timer' && (
                   <label className="flex flex-col gap-1">Timer
-                    <select value={e.timerId ?? ''} className={field} onChange={(e2) => patchEl(e.id, { timerId: e2.target.value || null })}><option value="">First timer</option>{allTimers(settings).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                    <select value={e.timerId ?? ''} className={field} onChange={(e2) => patchEl(e.id, { timerId: e2.target.value || null })}><option value="">{AUTO_TIMER_LABEL}</option><option value={PLAN_TIMER}>{PLAN_TIMER_LABEL}</option>{allTimers(settings).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
                   </label>
                 )}
                 {(['x', 'y', 'w', 'h'] as const).map((k) => (

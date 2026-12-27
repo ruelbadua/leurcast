@@ -2,6 +2,8 @@
  * Service timing: how long each item is planned to take, when the service started, how long the item on screen has been running,
  * and whether the service is ahead of or behind its plan.
  */
+import { itemShowsVideo } from './mediaReducer'
+
 export interface TimingItem { id: number; plannedSec: number | null }
 export interface ServiceClockState {
   startedAt: number | null // when the service started (first Go Live, or Start)
@@ -91,4 +93,23 @@ export function driftText(sec: number | null): string {
   if (sec === null) return ''
   const m = Math.round(Math.abs(sec) / 60)
   return m === 0 ? 'on time' : `${m} min ${sec > 0 ? 'behind' : 'ahead'}`
+}
+
+/** Round 204: the planned time of the item on screen, for the stage. It counts by itself: `spentMs` up to `since`, and on from there (null: standing still). */
+export interface ItemPlan { totalMs: number; spentMs: number; since: number | null }
+export const planLeftMs = (p: ItemPlan, now: number): number => p.totalMs - p.spentMs - (p.since === null ? 0 : Math.max(0, now - p.since))
+
+/** The service item on the audience screen: a playing video's own item, else the one the live slide belongs to. The same video twice: the one on the clock, then the next one after it. */
+export function itemOnAir<T extends { id: number; type: string; refId: number | null }>(items: T[], liveSlideId: string | null, videoAssetId: number | null, currentId: number | null): T | undefined {
+  if (videoAssetId !== null) {
+    const at = items.findIndex((i) => i.id === currentId)
+    return [items[at], ...items.slice(at + 1), ...items].find((i) => itemShowsVideo(i, videoAssetId))
+  }
+  return liveSlideId ? items.find((i) => liveSlideId.startsWith(`${i.id}:`)) : undefined
+}
+
+/** The plan of an item as the clock has it now; undefined when no time is planned for it. */
+export function itemPlan(item: TimingItem | undefined, s: ServiceClockState): ItemPlan | undefined {
+  if (!item?.plannedSec) return undefined
+  return { totalMs: item.plannedSec * 1000, spentMs: s.spentMs[item.id] ?? 0, since: s.currentId === item.id ? s.currentSince : null }
 }

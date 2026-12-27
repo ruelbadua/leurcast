@@ -13,7 +13,7 @@ const item = (p: ReturnType<typeof buildStagePayload>, kind: string) => p.items.
 
 describe('stage payload', () => {
   it('resolves every box of the layout to its words', () => {
-    const p = buildStagePayload(SAMPLE_FEED, lyrics, initialOverlay, timers, NOW)
+    const p = buildStagePayload({ ...SAMPLE_FEED, plan: undefined }, lyrics, initialOverlay, timers, NOW)
     expect(p.items).toHaveLength(lyrics.elements.length)
     expect(item(p, 'title').text).toBe(SAMPLE_FEED.title)
     expect(item(p, 'current').text).toBe(SAMPLE_FEED.current)

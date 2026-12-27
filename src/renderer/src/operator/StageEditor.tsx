@@ -3,7 +3,7 @@ import { ResizeHandles } from '../components/ResizeHandles'
 import { resizeBox, type Handle } from '@shared/resize'
 import { ArrowDown, ArrowUp, Copy, Plus, Send, Trash2, Tv, X } from 'lucide-react'
 import { allTimers, DEFAULT_MESSAGE } from '@shared/overlays'
-import { allLayouts, BUILTIN_LAYOUTS, layoutById, SAMPLE_FEED, FRAME_CAPTIONS, STAGE_KIND_LABELS } from '@shared/stage'
+import { allLayouts, BUILTIN_LAYOUTS, layoutById, SAMPLE_FEED, FRAME_CAPTIONS, STAGE_KIND_LABELS, AUTO_TIMER_LABEL, PLAN_TIMER, PLAN_TIMER_LABEL } from '@shared/stage'
 import { STAGE_AUTO_KINDS, stageAutoFull, stageAutoOn } from '@shared/stageAuto'
 import { useEditedLayout } from './stageNow'
 import type { MessageDef, StageElement, StageElementKind, StageLayout } from '@shared/types'
@@ -222,9 +222,9 @@ export function StageEditor() {
             {el.kind === 'timer' && (
               <label className={ed.label}>Which timer
                 <select className={ed.field} value={el.timerId ?? ''} onChange={(e) => patchEl(el.id, { timerId: e.target.value || null })}>
-                  <option value="">First timer</option>{allTimers(settings).map((t) => <option key={t.id} value={t.id}>{t.name} ({TIMER_KIND[t.kind]})</option>)}
+                  <option value="">{AUTO_TIMER_LABEL}</option><option value={PLAN_TIMER}>{PLAN_TIMER_LABEL}</option>{allTimers(settings).map((t) => <option key={t.id} value={t.id}>{t.name} ({TIMER_KIND[t.kind]})</option>)}
                 </select>
-                {settings.timers.length === 0 && <span>No timers yet. Make one in the Countdown workspace.</span>}
+                <span>Set the planned time of an item in its details on the Playlists page. More timers: Timers & messages.</span>
               </label>
             )}
             <div className="grid grid-cols-4 gap-2">

@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { AlarmClock, Clock3, Flag, Keyboard, ListOrdered, Play, RotateCcw, Timer } from 'lucide-react'
-import { currentClock, driftSec, driftText, EMPTY_CLOCK, endService, expectedEnd, fmtClockDuration, fmtMinutes, itemLive, serviceElapsedMs, spentOn, totalPlannedSec, type ServiceClockState } from '@shared/serviceTiming'
+import { currentClock, driftSec, driftText, EMPTY_CLOCK, endService, expectedEnd, fmtClockDuration, fmtMinutes, itemLive, itemOnAir, itemPlan, serviceElapsedMs, spentOn, totalPlannedSec, type ItemPlan, type ServiceClockState } from '@shared/serviceTiming'
 import { countdownLeadMs, countdownStartedAt, serviceStartsAt, startStep } from '@shared/serviceStart'
 import { COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
 import { useOverlays } from './overlayStore'
 import { normalizeCombo, RESERVED_KEYS, resolveBindings } from '@shared/shortcuts'
-import type { PlaylistItem } from '@shared/types'
+import type { MediaState, PlaylistItem } from '@shared/types'
+import { videoOnAir } from '@shared/mediaReducer'
+import { useMedia } from './mediaStore'
 import { useOperator } from './store'
 import { NextScheduled } from './Scheduler'
 
@@ -127,16 +129,45 @@ export function useServiceClockPublish(): void {
   }, [p, starts, clocks])
 }
 
-/** Follows what goes live: the service item it belongs to is timed. */
+/** The video on the audience screen (music is none). */
+const videoIdOf = (m: MediaState): number | null => (videoOnAir(m) ? m.asset?.id ?? null : null)
+
+/**
+ * Follows what goes live: the service item it belongs to is timed. Round 204: a video item too (it puts no slide up), and an item that
+ * is on screen already when the clock is started by hand.
+ */
 export function useServiceClockTracking(): void {
   const liveId = useOperator((s) => s.live.current?.id ?? null)
   const rehearsal = useOperator((s) => s.live.rehearsal)
+  const p = useOperator((s) => s.playlist)
+  const videoId = useMedia((s) => videoIdOf(s.playback))
+  const waiting = useServiceClock((s) => { const c = p ? s.byPlaylist[p.id] : undefined; return !!c && c.startedAt !== null && !c.endedAt && c.currentId === null })
+  const pid = p?.id ?? null
+  const was = useRef<{ liveId: string | null; videoId: number | null }>({ liveId: null, videoId: null })
   useEffect(() => {
-    if (!liveId || rehearsal) return
-    const p = useOperator.getState().playlist
-    const item = p?.items.find((i) => liveId.startsWith(`${i.id}:`))
-    if (p && item) useServiceClock.getState().live(p.id, item.id)
-  }, [liveId, rehearsal])
+    const before = was.current
+    was.current = { liveId, videoId }
+    const open = useOperator.getState().playlist
+    if (rehearsal || !open) return
+    const clock = openServiceClock()
+    // End Live takes the video down a moment before the slide under it: that is not the service going on.
+    const cameUp = (liveId !== null && liveId !== before.liveId) || (videoId !== null && videoId !== before.videoId)
+    if (clock.endedAt && !cameUp) return
+    const item = itemOnAir(open.items, liveId, videoId, clock.currentId)
+    if (item) useServiceClock.getState().live(open.id, item.id)
+  }, [liveId, videoId, rehearsal, waiting, pid])
+}
+
+let planOf: { playlistId: number; item: PlaylistItem } | null = null
+/** Round 204: the planned time of the item on screen, for the stage. It stays while another service is opened to look at. */
+export function planOnAir(): ItemPlan | undefined {
+  const { live, playlist } = useOperator.getState()
+  const liveId = live.current?.id ?? null, videoId = videoIdOf(useMedia.getState().playback)
+  const clocks = useServiceClock.getState().byPlaylist, now = Date.now()
+  const found = playlist ? itemOnAir(playlist.items, liveId, videoId, currentClock(clocks[playlist.id], now).currentId) : undefined
+  if (playlist && found) planOf = { playlistId: playlist.id, item: found }
+  else if (!planOf || planOf.playlistId === playlist?.id || !itemOnAir([planOf.item], liveId, videoId, null)) planOf = null
+  return planOf ? itemPlan({ id: planOf.item.id, plannedSec: planOf.item.plannedSec ?? null }, currentClock(clocks[planOf.playlistId], now)) : undefined
 }
 
 function useNow(ms = 1000): number {

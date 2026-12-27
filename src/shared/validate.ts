@@ -689,6 +689,11 @@ export function parseStageFeed(x: unknown): StageFeed | null {
   if (f.chordMode !== undefined && f.chordMode !== 'letters' && f.chordMode !== 'numbers') return null
   if (f.sermon !== undefined && !str(f.sermon, 12000)) return null
   if (f.sermonPage !== undefined && !str(f.sermonPage, 200)) return null
+  if (f.plan !== undefined) {
+    const p = f.plan as Record<string, unknown> | null
+    const ms = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0
+    if (typeof p !== 'object' || p === null || !ms(p.totalMs) || !ms(p.spentMs) || !(p.since === null || ms(p.since))) return null
+  }
   if (f.zoom !== undefined) {
     const z = f.zoom as Record<string, unknown> | null
     const ok = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi

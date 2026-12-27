@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { chordSheet, convertText, hasAnyChords } from '@shared/chords'
 import { activeMessages, allTimers, formatTimer } from '@shared/overlays'
-import { stageBoxes, stageVisual, statusText } from '@shared/stage'
+import { stageBoxes, stageTimerText, stageVisual, statusText } from '@shared/stage'
 import { COUNTDOWN_PROP } from '@shared/overlays'
 import { computeView } from '@shared/liveReducer'
 import { frameCaption } from '@shared/stage'
 import { SlideFrame } from '../components/OutputView'
 import type { LiveState, MediaState, OverlayState, Settings, StageElement, StageFeed, StageLayout } from '@shared/types'
-import { clockText, timerText } from '../components/OverlayLayer'
+import { clockText } from '../components/OverlayLayer'
 import { CountdownView } from '../components/CountdownView'
 import { Foreground } from '../audience/Audience'
 import { VideoStill } from '../components/VideoStill'
@@ -146,7 +146,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
         return fit(left === null ? '' : `${e.showLabel ? `${media?.asset?.title ?? 'Video'}  ` : ''}${formatTimer({ ms: left, done: left === 0, direction: 'down' })}`)
       }
       case 'clock': return fit(clockText(now))
-      case 'timer': { const list = allTimers(settings); return fit(timerText(list.find((t) => t.id === e.timerId) ?? settings.timers[0] ?? list[0], overlay, now)) }
+      case 'timer': return fit(stageTimerText(e, feed.plan, allTimers(settings), overlay, now))
       case 'chords': {
         const raw = feed.chords && hasAnyChords(feed.chords) ? feed.chords : ''
         if (!raw) return visualBox() ?? zoomed(fit(feed.current))

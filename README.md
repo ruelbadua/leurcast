@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 204: planned time on the stage display
+
+- **Why TIME REMAINING showed the time of day:** a Timer box with no timer chosen shows the first timer of Timers & messages, which was a clock there. The planned time of an item was only used by the service clock beside the service order; the stage never got it.
+- **Now** the stage feed carries the plan of the item on screen (`StageFeed.plan`: planned, spent, since when), and `stageTimerText` in `src/shared/stage.ts` decides for the stage window and the tablets alike: a timer chosen for the box; else the planned time left (unless the first timer was started by hand); else the first timer. A clock is not shown in a box that says TIME REMAINING.
+- **Which timer** in the stage editor also offers "Planned time of the item on screen" (`PLAN_TIMER`).
+- **Service clock:** a video item is timed too, and an item already on screen starts counting when the clock is started by hand.
+
 ## Round 203: a check for system faults (full drive, damaged library, wrong clock)
 
 - **Damaged library (`src/main/libraryStart.ts`):** LeurCast ran without a window and without a word. It now checks the file at the start (`quick_check`, about 30 ms for 30 MB) and asks: the newest automatic backup, another backup, an empty library, or quit. The damaged file is only renamed ("library damaged DATE.db"). Files in the media folder that the new library does not know are listed again (`adoptFiles`); automatic backups now carry the names of all media, also without the files.

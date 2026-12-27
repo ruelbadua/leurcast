@@ -1,6 +1,6 @@
-import { activeMessages, clockText, COUNTDOWN_TIMER, timerText } from './overlays'
+import { activeMessages, clockText } from './overlays'
 import { convertText, hasAnyChords, sheetText } from './chords'
-import { frameCaption, stageBoxes, stageVisual, statusText } from './stage'
+import { frameCaption, stageBoxes, stageVisual, statusText, stageTimerText } from './stage'
 import { embedUrl, webLabel } from './web'
 import type { MediaState, OutputFrame, OverlayState, StageElementKind, StageFeed, StageLayout, TimerDef } from './types'
 
@@ -75,7 +75,7 @@ export function buildStagePayload(feed: StageFeed, layout: StageLayout, overlay:
       case 'fullSong': return visual ? { ...base, media: visual } : feed.song ? { ...base, song: feed.song } : { ...base, text: feed.current, ...zoomOf(feed) }
       case 'status': return { ...base, text: status }
       case 'clock': return { ...base, text: clockText(now) }
-      case 'timer': return { ...base, text: timerText(timers.find((t) => t.id === e.timerId) ?? timers.find((t) => t.id !== COUNTDOWN_TIMER) ?? timers[0], overlay, now) }
+      case 'timer': return { ...base, text: stageTimerText(e, feed.plan, timers, overlay, now) }
       case 'nextItem': return { ...base, text: feed.nextItem ? `${e.showLabel ? 'NEXT UP: ' : ''}${feed.nextItem}` : '' }
       case 'next': return { ...base, text: feed.next, caption: e.showLabel && feed.next ? `NEXT${feed.nextSection ? ` · ${feed.nextSection}` : ''}` : '' }
       // A song with chords shows them over the words, always left-aligned so the columns line up; any other slide shows its plain words.

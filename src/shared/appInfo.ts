@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 204: planned time on the stage',
+    items: [
+      'TIME REMAINING on the stage display now counts down the Planned time of the service item on screen. Past zero it goes on as −0:30.',
+      'It works by itself in every stage layout, on stage tablets too. In the stage editor, a Timer box can also be set to the planned time only, or to one of your timers.',
+      'Without a planned time, the box shows your first timer as before, but no longer a clock under the words TIME REMAINING.',
+      'Video items in a service are timed as well.'
+    ]
+  },
+  {
     title: 'Round 203: safer files',
     items: [
       'If the library file is damaged, LeurCast asks which backup to use, instead of not opening. The damaged file is kept.',

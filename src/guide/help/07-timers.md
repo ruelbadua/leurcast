@@ -46,7 +46,7 @@ Under Background, Motion loop… puts any of the built-in moving backgrounds beh
 id: countdown-templates
 find: countdown template design animated ring hex neon orbit christmas forest night storm sunrise synthwave liquid golden rays classic tiles minutes colours words premium live aurora bokeh embers gold dust milky way mountains new year nebula planetrise prism storm clouds underwater stage beams deep ocean scene colour photo colour brightness hue lighter light mode frame rate fps slow computer sparks
 
-Timers & messages › Countdown editor… › Templates. Twelve built-in animated countdowns, in two groups: Modern (Classic Tiles, Ring, Orbit, Golden Rays, Hex Neon, Liquid, Synthwave) and Scenes (Christmas, Forest, Night Lake, Storm, Sunrise). Plain goes back to the countdown made on the other tabs.
+Timers & messages › Countdown editor… › Template. Twelve built-in animated countdowns, in two groups: Modern (Classic Tiles, Ring, Orbit, Golden Rays, Hex Neon, Liquid, Synthwave) and Scenes (Christmas, Forest, Night Lake, Storm, Sunrise). Plain goes back to the countdown made on the other tabs.
 
 Premium (Studio): Premium scenes are twelve photo designs (Aurora Sky, City Bokeh, Embers, Gold Dust, Milky Way, Misty Mountains, New Year, Nebula, Planetrise, Prism, Storm Clouds, Underwater). Premium live are five designs drawn fresh every moment (Aurora Ribbons, Golden Bokeh, Nebula Swirl, Stage Beams, Deep Ocean): a glowing ring empties around the time, the digits roll, flip or zoom, the last ten seconds send out waves and zero ends in a burst. Change their two colours and the words above the time (empty by default), pick any length, and use Customise in the designer as with the others. Scene colour (a slider under the colours, −180° to 180°) turns the live scene’s own sky and light colours round the colour wheel, and Scene brightness (40% to 160%) makes it darker or brighter; the ring keeps its two colours, and Original colours puts everything back. The premium photo designs have Photo colour and Photo brightness instead, which change only their photos (not the digits or the colours above). The drawn Scenes (Christmas, Forest, Night Lake, Storm, Sunrise) have Scene colour and Scene brightness for the whole picture; the digits and the words keep their colours.
 
@@ -54,7 +54,7 @@ Settings › Screens › Live countdowns decides how hard the live designs work:
 
 Each template is one design that runs for any length: press 1, 3, 5, 10 or 15 min, or set another length, a target time or the clock on the Timer tab. The animation follows the real timer, so pausing, resuming and screens that join late stay in step.
 
-Change any colour of the template, and the words in it (STARTING SOON, MIN, SEC…), at any time. Original colours puts them back. Templates are drawn on the audience and stage screens; the web/OBS page shows the plain countdown.
+Change any colour of the template, and the words in it (STARTING SOON, MIN, SEC…), at any time. Original colours puts them back. Templates show on the audience and stage screens, on the stream and on the pages for OBS and vMix.
 
 ## Countdown designer: make your own countdown
 id: countdown-designer

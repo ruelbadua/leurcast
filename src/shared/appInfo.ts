@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 216: the User Manual, Screens, Timers and Countdowns',
+    items: [
+      'Three more chapters in Help › Manual: Screens and stage, Timers and messages, and Countdowns, with fifteen new pictures.',
+      'Fixed: after you closed the audience screen, Go Live sometimes did not open it again.',
+      'Fixed: Identify said the name shows for 5 seconds; it shows for a moment.',
+      'Fixed: the audience layout editor called lower thirds, scoreboards and announcement loops “Clock prop”, and sent you to a page that does not exist for props and messages.'
+    ]
+  },
+  {
     title: 'Round 215: the User Manual, Media library and Live control',
     items: [
       'Two more chapters in Help › Manual: Media library (files, markers, motion loops, backgrounds) and Live control (Quick show, the playback bar, web pages, macros, looks and the timeline), with ten new pictures.',

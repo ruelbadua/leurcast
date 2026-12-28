@@ -27,6 +27,20 @@ function toWindow(win: BrowserWindow, bounds: Electron.Rectangle): void {
   win.setFullScreen(false)
 }
 
+/**
+ * Round 216: closes a window and waits until it is gone. A window closes a moment after close(), so a status read at once still
+ * said "open"; when that answer reached the operator after the notice "closed", the screen counted as open and Go Live did not
+ * open it. A window that a page keeps open (or that hangs) is not waited for longer than a second.
+ */
+function closeAndWait(win: BrowserWindow | null | undefined): Promise<void> {
+  if (!win || win.isDestroyed()) return Promise.resolve()
+  return new Promise((done) => {
+    const late = setTimeout(done, 1000)
+    win.once('closed', () => { clearTimeout(late); done() })
+    win.close()
+  })
+}
+
 /** Round 190: an open extra output. `bare`: its window has no frame (it is placed by exact pixels, perhaps beside another one). */
 interface ExtraWindow { win: BrowserWindow; bare: boolean; windowed: boolean; placing: boolean; status: AudienceStatus; displayId: number | null }
 const CLOSED: AudienceStatus = { open: false, mode: 'closed', displayLabel: null, warning: null }
@@ -316,8 +330,8 @@ export class WindowManager {
     return this.status()
   }
 
-  closeAudience(): AudienceStatus {
-    this.audience?.close()
+  async closeAudience(): Promise<AudienceStatus> {
+    await closeAndWait(this.audience)
     return this.status()
   }
 
@@ -432,8 +446,8 @@ export class WindowManager {
     return this.stageStatus()
   }
 
-  closeStage(): AudienceStatus {
-    this.stage?.close()
+  async closeStage(): Promise<AudienceStatus> {
+    await closeAndWait(this.stage)
     return this.stageStatus()
   }
 
@@ -533,8 +547,8 @@ export class WindowManager {
     return this.output2Status()
   }
 
-  closeOutput2(): AudienceStatus {
-    this.output2?.close()
+  async closeOutput2(): Promise<AudienceStatus> {
+    await closeAndWait(this.output2)
     return this.output2Status()
   }
 
@@ -667,7 +681,7 @@ export class WindowManager {
     // A new window takes the keyboard; the operator gets it back.
     if (this.extras.size) setTimeout(() => { if (this.operator && !this.operator.isDestroyed()) this.operator.focus() }, 1500)
   }
-  closeExtra(id: string): Record<string, AudienceStatus> { this.extras.get(id)?.win.close(); return this.extraStatus() }
+  async closeExtra(id: string): Promise<Record<string, AudienceStatus>> { await closeAndWait(this.extras.get(id)?.win); return this.extraStatus() }
   setExtraFullscreen(id: string, on: boolean): Record<string, AudienceStatus> {
     const x = this.extras.get(id)
     if (x) { x.windowed = !on; this.placeExtraOutputs() }

@@ -22,6 +22,7 @@ interface Drag { key: Key; mode: 'move' | Handle; sx: number; sy: number; box: B
 const SAMPLE = 'Amazing grace, how sweet the sound\nThat saved a wretch like me'
 const SAMPLE_CREDIT = '“Amazing Grace” John Newton · © Public Domain · CCLI Song #22025'
 const CORNERS = [['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']] as const
+const PROP_NOTE: Record<PropDef['kind'], string> = { image: 'Picture prop', text: 'Text prop', timer: 'Timer prop', clock: 'Clock prop', lowerThird: 'Lower third', scoreboard: 'Scoreboard', slideshow: 'Announcement loop' }
 const CREDIT_LABEL: Record<CreditMode, string> = { off: 'Never', first: 'First slide', last: 'Last slide', firstLast: 'First and last', all: 'Every slide' }
 
 /** Where a corner-placed logo sits, as a box (the same 2% / 2.5% inset the audience screen uses). */
@@ -113,7 +114,7 @@ export function AudienceEditor() {
     { key: 'text', label: 'Lyrics and text', icon: Type, note: lay.textArea ? 'Own area' : 'Whole screen' },
     { key: 'credit', label: 'Song credit (CCLI)', icon: Copyright, note: lay.creditArea ? 'Own area' : 'Along the bottom' },
     { key: 'logo', label: 'Logo', icon: ImageIcon, note: wm.enabled && wm.assetId ? (typeof wm.x === 'number' ? 'Placed freely' : 'In a corner') : 'Off' },
-    ...props.map((p) => ({ key: `prop:${p.id}` as Key, label: p.name || 'Prop', icon: Layers, note: p.kind === 'image' ? 'Picture prop' : p.kind === 'text' ? 'Text prop' : p.kind === 'timer' ? 'Timer prop' : 'Clock prop' }))
+    ...props.map((p) => ({ key: `prop:${p.id}` as Key, label: p.name || 'Prop', icon: Layers, note: PROP_NOTE[p.kind] }))
   ], [lay, wm, props])
 
   const selBox = boxOf(sel)
@@ -147,8 +148,8 @@ export function AudienceEditor() {
             </li>
           ))}
         </ul>
-        {props.length === 0 && <p className="text-xs text-muted">Props (logos, text, timers and clocks over the slides) are made in Audience display → Props, and can be placed here.</p>}
-        <p className="text-xs text-muted">Messages keep their own position (lower third, top or centre), set in Audience display → Messages.</p>
+        {props.length === 0 && <p className="text-xs text-muted">Props (logos, text, timers and clocks over the slides) are made in Timers & messages › Props, and can be placed here.</p>}
+        <p className="text-xs text-muted">Messages keep their own position (lower third, top or centre), set in Timers & messages › Messages.</p>
       </aside>
 
       {/* centre: the screen */}

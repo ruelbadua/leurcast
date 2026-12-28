@@ -12,7 +12,7 @@ Settings › Screens › Shape & mapping switches 16:9 and 4:3 for older project
 id: audience-editor
 find: audience screen layout arrange lyrics area lower third credit logo props position editor
 
-Audience display > Open the audience editor. Pick what to place on the left (lyrics and text, the song credit, the logo, each prop), then drag its box on the preview and drag any of its eight handles (corners and sides) to resize it; Shift keeps the proportions, Alt resizes around the middle, and a logo always keeps its shape. Arrow keys nudge it; Shift moves further. The right side has exact numbers and presets such as Lower third or Left half for the lyrics.
+{at:audience} > **Edit the audience layout**. Pick what to place on the left (lyrics and text, the song credit, the logo, each prop), then drag its box on the preview and drag any of its eight handles (corners and sides) to resize it; Shift keeps the proportions, Alt resizes around the middle, and a logo always keeps its shape. Arrow keys nudge it; Shift moves further. The right side has exact numbers and presets such as Lower third or Left half for the lyrics.
 
 The layout is used for songs and text slides on the audience screen, Screen 2 and the OBS / vMix page. Presentation and Scripture slides keep their own boxes. Reset the layout puts the lyrics, credit and logo back.
 
@@ -24,7 +24,7 @@ The three editors share one layout: the screen’s name, what it is and whether 
 
 Guides above the preview draws the safe margins and the centre lines, to line things up. They never show on the real screen.
 
-The Second Screen editor (Audience workspace › Second Screen, or Settings › Screens › Second screen) shows each look with a preview: the same picture, slides only, big words, or fill and key for a vision mixer, with the text size and key style beside it. It is part of LeurCast Pro.
+The Second Screen editor ({at:audience} > **Edit the second screen**, or Settings › Screens › Second screen) shows each look with a preview: the same picture, slides only, big words, or fill and key for a vision mixer, with the text size and key style beside it. It is part of LeurCast Pro.
 
 ## Naming the screens and Identify
 id: screen-names
@@ -86,7 +86,7 @@ Send it to a wired second or third monitor, or to phones and tablets on the same
 id: stage-framed
 find: stage display layout frame caption current slide next slide clock time remaining stage message live preview multiview confidence monitor
 
-Stage display → Open the stage editor offers two framed layouts: "Framed: current, next, message, clock, timer" and "Framed with live screen", where each box has an outline with its name in the bottom edge (CURRENT SLIDE, NEXT SLIDE, CLOCK, TIME REMAINING, STAGE MESSAGE, LIVE PREVIEW).
+{at:stage} > **Edit the stage layout** offers two framed layouts: "Framed: current, next, message, clock, timer" and "Framed with live screen", where each box has an outline with its name in the bottom edge (CURRENT SLIDE, NEXT SLIDE, CLOCK, TIME REMAINING, STAGE MESSAGE, LIVE PREVIEW).
 
 Choose Edit a copy to change one: drag a box to move it, drag any of its eight handles (corners and sides) to resize (Shift keeps the proportions, Alt resizes around the middle), or pick it and use the arrow keys (Shift for bigger steps, Alt to resize). For each box, Frame with a caption turns the outline on, with its own colour and caption. Live screen shows exactly what the audience sees. Tablets using the stage page get the same frames.
 

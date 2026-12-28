@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 216: the User Manual, Screens, Timers and Countdowns
+
+- **Three more chapters** in `src/guide/manual`: Screens and stage, Timers and messages, Countdowns. `tests/manual.test.ts` now also watches their screens.
+- **Fifteen new pictures** from `scripts/manual-pictures.mjs`, with practice timers, messages, props and scheduled actions made by the script.
+- Fixed: Identify said “5 seconds”, but the name shows for 2.5 (`ScreenPanel.tsx`).
+- Fixed: the audience layout editor labelled lower thirds, scoreboards and announcement loops “Clock prop”, and pointed to “Audience display → Props”, which does not exist; they are under Timers & messages (`AudienceEditor.tsx`).
+- Fixed: after closing the audience screen, LeurCast could still count it as open (23 of 249 closes in a test under load), and then Go Live did not open it. Closing the audience, stage, second screen or an extra output now answers when the window is really gone (`closeAndWait` in `src/main/windows.ts`).
+- Fixed: two Help articles used old button names, and said that the OBS page shows only the plain countdown; it shows the countdown design too.
+
 ## Round 215: the User Manual, Media library and Live control
 
 - **Two more chapters** in `src/guide/manual`: Media library and Live control. `tests/manual.test.ts` now also watches their screens.

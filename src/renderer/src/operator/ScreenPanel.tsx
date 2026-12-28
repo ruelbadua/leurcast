@@ -54,7 +54,7 @@ export function ScreenPanel({ kind, variant = 'full' }: { kind: ScreenRole; vari
   const name = screenName(settings.screenNames, kind)
   const identify = async (): Promise<void> => {
     const shown = await window.api.screens.identify(kind).catch(() => [] as string[])
-    toast(shown.length ? `“${name}” is showing its name for 5 seconds` : `Open the ${role.role} first, then Identify shows its name on it`, shown.length ? 'ok' : 'info')
+    toast(shown.length ? `“${name}” is showing its name now` : `Open the ${role.role} first, then Identify shows its name on it`, shown.length ? 'ok' : 'info')
   }
   const status = st.open ? (st.mode === 'fullscreen' ? `Full screen on ${st.displayLabel ?? 'a display'}` : 'Open in a window') : 'Closed'
   return (
@@ -71,7 +71,7 @@ export function ScreenPanel({ kind, variant = 'full' }: { kind: ScreenRole; vari
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button aria-pressed={st.open} onClick={() => void toggle()} className={`${btn} ${st.open ? 'border-ok text-ok' : ''}`}><Power size={14} aria-hidden />{st.open ? 'Close' : 'Open'}</button>
-          <button className={btn} onClick={() => void identify()} title="Shows this screen’s name on it for 5 seconds" data-identify={kind}><ScanEye size={14} aria-hidden /> Identify</button>
+          <button className={btn} onClick={() => void identify()} title="Shows this screen’s name on it for a moment" data-identify={kind}><ScanEye size={14} aria-hidden /> Identify</button>
         </div>
       </div>}
       {variant !== 'compact' && (
@@ -119,7 +119,7 @@ export function ScreenNamesEditor() {
         )
       })}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={btn} onClick={async () => { const shown = await window.api.screens.identify('all').catch(() => [] as string[]); toast(shown.length ? 'Each open screen shows its name for 5 seconds' : 'No screen is open yet', shown.length ? 'ok' : 'info') }}><ScanEye size={14} aria-hidden /> Identify open screens</button>
+        <button type="button" className={btn} onClick={async () => { const shown = await window.api.screens.identify('all').catch(() => [] as string[]); toast(shown.length ? 'Each open screen shows its name now' : 'No screen is open yet', shown.length ? 'ok' : 'info') }}><ScanEye size={14} aria-hidden /> Identify open screens</button>
         <span className="text-xs text-muted">Names show in the editors, on the top bar and on the screen itself for a few seconds when it opens.</span>
       </div>
     </div>
@@ -147,7 +147,7 @@ export function ScreenEditorActions({ kind }: { kind: ScreenRole }) {
   const name = screenName(settings.screenNames, kind)
   return (
     <>
-      <button className={`${btn} hidden sm:inline-flex`} onClick={async () => { const shown = await window.api.screens.identify(kind).catch(() => [] as string[]); toast(shown.length ? `“${name}” is showing its name for 5 seconds` : `Open the ${SCREEN_ROLES[kind].role} first`, shown.length ? 'ok' : 'info') }} title="Shows this screen’s name on it for 5 seconds" data-identify={kind}><ScanEye size={14} aria-hidden /> Identify</button>
+      <button className={`${btn} hidden sm:inline-flex`} onClick={async () => { const shown = await window.api.screens.identify(kind).catch(() => [] as string[]); toast(shown.length ? `“${name}” is showing its name now` : `Open the ${SCREEN_ROLES[kind].role} first`, shown.length ? 'ok' : 'info') }} title="Shows this screen’s name on it for a moment" data-identify={kind}><ScanEye size={14} aria-hidden /> Identify</button>
       <button aria-pressed={st.open} className={`${btn} ${st.open ? 'border-ok text-ok' : ''}`} onClick={() => void toggle()} title={st.open ? `Close ${name}` : `Open ${name}`}><Power size={14} aria-hidden /><span className="hidden sm:inline">{st.open ? 'Close screen' : 'Open screen'}</span></button>
     </>
   )

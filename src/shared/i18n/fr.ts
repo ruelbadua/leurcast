@@ -16,6 +16,7 @@ export const fr: Dict = {
   'ctl.resetZoom': 'Réinitialiser', 'ctl.transition': 'Transition', 'ctl.black': 'Écran noir', 'ctl.blackOn': 'Écran noir ACTIVÉ',
   'ctl.onAir': 'En direct : diapositive {n} sur {total}', 'ctl.onAirOther': 'En direct : une diapositive d’une autre liste', 'ctl.nothingOnAir': 'Rien en direct',
   'banner.rehearsal': 'RÉPÉTITION — rien de ce que vous faites ici n’atteint l’écran du public, l’écran de scène ni les sources du navigateur.', 'banner.exit': 'Quitter la répétition',
+  'banner.rehearsalStage': 'RÉPÉTITION — l’écran de scène vous suit. L’écran du public et les sources du navigateur ne changent pas.', 'banner.stageToo': 'Écran de scène aussi',
   'pane.preview': 'APERÇU — pas sur l’écran du public', 'pane.rehearsal': 'RÉPÉTITION — le public ne voit pas ceci', 'pane.live': 'EN DIRECT — ce que voit le public', 'pane.nothing': 'EN DIRECT — rien à l’écran',
   'settings.language': 'Langue', 'settings.languageHint': 'Change la fenêtre de l’opérateur. Les paroles, le texte biblique, les articles d’aide et l’écran du public ne sont pas traduits.',
   'settings.title': 'Paramètres', 'settings.general': 'Général', 'settings.screens': 'Écrans', 'settings.playback': 'Lecture', 'settings.appearance': 'Apparence', 'settings.theme': 'Thème', 'settings.themeDark': 'Sombre', 'settings.themeLight': 'Clair', 'settings.themeSystem': 'Selon le système',

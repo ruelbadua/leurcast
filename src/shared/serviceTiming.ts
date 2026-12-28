@@ -113,3 +113,10 @@ export function itemPlan(item: TimingItem | undefined, s: ServiceClockState): It
   if (!item?.plannedSec) return undefined
   return { totalMs: item.plannedSec * 1000, spentMs: s.spentMs[item.id] ?? 0, since: s.currentId === item.id ? s.currentSince : null }
 }
+
+/** Round 224: what a rehearsal took, said when it ends. Nothing for a try of less than a minute. */
+export function rehearsalText(s: ServiceClockState | undefined, plannedSec: number): string {
+  const ms = s ? serviceElapsedMs(s, s.endedAt ?? 0) : null
+  if (ms === null || ms < 60_000) return ''
+  return `The rehearsal took ${fmtMinutes(ms / 1000)}.${plannedSec ? ` The plan is ${fmtMinutes(plannedSec)}.` : ''}`
+}

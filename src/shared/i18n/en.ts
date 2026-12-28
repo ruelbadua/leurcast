@@ -65,6 +65,7 @@ export const en = {
   'ctl.nothingOnAir': 'Off air',
   'banner.rehearsal': 'REHEARSAL — the audience, stage and browser screens stay as they are.',
   'banner.exit': 'Exit rehearsal',
+  'banner.rehearsalStage': 'REHEARSAL — the stage display follows you. The audience and browser screens stay as they are.', 'banner.stageToo': 'Stage display too',
   'pane.preview': 'PREVIEW — not on the audience screen',
   'pane.rehearsal': 'REHEARSAL — the audience is not seeing this',
   'pane.live': 'LIVE',

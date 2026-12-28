@@ -248,7 +248,7 @@ interface OperatorState {
   goLiveInLiveList: (slide: Slide) => void
   jump: (where: 'first' | 'last') => void
   cmd: (c: LiveCommand) => void
-  setRehearsal: (on: boolean) => void // practise without the audience, stage or browser screens following
+  setRehearsal: (on: boolean, stageToo?: boolean) => void // practise without the audience or browser screens following; the stage display does when asked (round 224)
   saveSetting: (key: keyof Settings, value: unknown) => Promise<void>
   refreshDisplays: () => Promise<void>
   toggleAudience: () => Promise<void>
@@ -256,6 +256,8 @@ interface OperatorState {
 
 /** Round 212: the messages and props there were when rehearsal began, and whether the service's own countdown started meanwhile. */
 export const practice: { before: import('@shared/types').OverlayState | null; countdownIsReal: boolean } = { before: null, countdownIsReal: false }
+/** Round 224: where the service was when rehearsal began. Next and Previous go on from there after it, not from what was practised. */
+let servicePlace: Pick<OperatorState, 'cue' | 'liveList' | 'livePlaylist' | 'selectedId' | 'selectedItemId'> | null = null
 
 let scratchTimer: ReturnType<typeof setTimeout> | null = null
 let songTimer: ReturnType<typeof setTimeout> | null = null
@@ -1208,7 +1210,8 @@ export const useOperator = create<OperatorState>((set, get) => {
       // Round 129: a slide-show web page on air (Canva, Google Slides, PowerPoint for the web…): Next / Previous turn its own slides,
       // on every screen and the stream, from the keyboard, a clicker, the phone or the Control API. Leave it with Next item or a slide.
       // Round 158: the technician desk moves on (opts.move); it turns the page's slides with its own Web page buttons.
-      if (cur0 && cur0 === live0.current && !live0.black && !opts?.move && webPresentationOf(cur0)) {
+      // Round 224: not in a rehearsal: the page on the audience screen is not the practised one, and must not get the key.
+      if (cur0 && cur0 === live0.current && !live0.black && !live0.rehearsal && !opts?.move && webPresentationOf(cur0)) {
         // Round 196: at its last (first) page LeurCast goes on by itself, instead of sending keys to a page that has nowhere to go.
         void window.api.web.turn(dir).then((r) => {
           if (get().live.current?.id !== cur0.id || get().live.black) return // something else went live meanwhile
@@ -1256,12 +1259,18 @@ export const useOperator = create<OperatorState>((set, get) => {
       if (get().live.current) sendSlide(slide)
     },
     cmd: send,
-    setRehearsal: (on) => {
+    setRehearsal: (on, stageToo) => {
       const change = async (): Promise<void> => {
         const overlay = await window.api.overlay.state()
-        if (on) { if (!get().live.rehearsal) { practice.before = overlay; practice.countdownIsReal = false } }
+        if (on) { if (!get().live.rehearsal) { practice.before = overlay; practice.countdownIsReal = false; const { cue, liveList, livePlaylist, selectedId, selectedItemId } = get(); servicePlace = { cue, liveList, livePlaylist, selectedId, selectedItemId } } }
         else if (get().live.rehearsal) for (const c of afterRehearsal(practice.before, overlay, practice.countdownIsReal)) await window.api.overlay.command(c)
-        await window.api.live.setRehearsal(on)
+        const now = await window.api.live.setRehearsal(on, stageToo)
+        if (on || !servicePlace) return
+        const { selectedId, selectedItemId, ...place } = servicePlace
+        servicePlace = null
+        // The slide on the screens is selected again, else the one from before; another page or service opened meanwhile keeps its own.
+        const here = [now.current?.id, selectedId].find((id) => id && playable().some((x) => x.id === id))
+        set({ ...place, ...(here ? { selectedId: here, selectedItemId } : {}) })
       }
       change().catch((e: Error) => set({ notice: `Could not change rehearsal mode: ${e.message}` }))
     },

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { AlarmClock, Clock3, Flag, Keyboard, ListOrdered, Play, RotateCcw, Timer } from 'lucide-react'
-import { currentClock, driftSec, driftText, EMPTY_CLOCK, endService, expectedEnd, fmtClockDuration, fmtMinutes, itemLive, itemOnAir, itemPlan, serviceElapsedMs, spentOn, totalPlannedSec, type ItemPlan, type ServiceClockState } from '@shared/serviceTiming'
+import { currentClock, driftSec, driftText, EMPTY_CLOCK, rehearsalText, endService, expectedEnd, fmtClockDuration, fmtMinutes, itemLive, itemOnAir, itemPlan, serviceElapsedMs, spentOn, totalPlannedSec, type ItemPlan, type ServiceClockState } from '@shared/serviceTiming'
 import { countdownLeadMs, countdownStartedAt, serviceStartsAt, startStep } from '@shared/serviceStart'
 import { COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
 import { useOverlays } from './overlayStore'
@@ -26,15 +26,15 @@ interface Clock {
 }
 const KEY = 'shepherd.serviceClock'
 const load = (): Record<string, ServiceClockState> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, ServiceClockState> } catch { return {} } }
-const save = (v: Record<string, ServiceClockState>) => { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { /* the clock still runs */ } }
-export const useServiceClock = create<Clock>((set, get) => {
+const save = (v: Record<string, ServiceClockState>): void => { try { localStorage.setItem(KEY, JSON.stringify(v)) } catch { /* the clock still runs */ } }
+const clockStore = (first: Record<string, ServiceClockState>, save: (v: Record<string, ServiceClockState>) => void) => create<Clock>((set, get) => {
   const put = (pid: number, c: ServiceClockState | null) => {
     const all = { ...get().byPlaylist }
     if (c) all[pid] = c; else delete all[pid]
     save(all); set({ byPlaylist: all })
   }
   return {
-    byPlaylist: load(),
+    byPlaylist: first,
     // A clock from another day, or from a service that ended more than three minutes ago, does not carry over (round 40).
     live: (pid, itemId) => {
       const cur = get().byPlaylist[pid]
@@ -47,6 +47,10 @@ export const useServiceClock = create<Clock>((set, get) => {
     reset: (pid) => put(pid, null)
   }
 })
+export const useServiceClock = clockStore(load(), save)
+/** Round 224: the clock of a rehearsal. It is another one, so practising never touches the service's; it starts from zero each time. */
+export const useRehearsalClock = clockStore({}, () => {})
+const clockNow = (): typeof useServiceClock => (useOperator.getState().live.rehearsal ? useRehearsalClock : useServiceClock)
 
 /** The service clock of the open service, as it is now (nothing carried over from an earlier service). */
 export function openServiceClock(now = Date.now()): ServiceClockState {
@@ -57,7 +61,7 @@ export function openServiceClock(now = Date.now()): ServiceClockState {
 /** End Live ends the service: its time stands still, and the next service starts from zero. */
 export function endServiceClock(): void {
   const p = useOperator.getState().playlist
-  if (p && !useOperator.getState().live.rehearsal) useServiceClock.getState().end(p.id)
+  if (p) clockNow().getState().end(p.id)
 }
 
 const DONE_KEY = 'shepherd.serviceStartDone'
@@ -146,27 +150,66 @@ export function useServiceClockTracking(): void {
   const rehearsal = useOperator((s) => s.live.rehearsal)
   const p = useOperator((s) => s.playlist)
   const videoId = useMedia((s) => videoIdOf(s.playback))
-  const waiting = useServiceClock((s) => { const c = p ? s.byPlaylist[p.id] : undefined; return !!c && c.startedAt !== null && !c.endedAt && c.currentId === null })
+  const isWaiting = (s: Clock): boolean => { const c = p ? s.byPlaylist[p.id] : undefined; return !!c && c.startedAt !== null && !c.endedAt && c.currentId === null }
+  const waiting = useServiceClock(isWaiting), practiceWaiting = useRehearsalClock(isWaiting)
   const pid = p?.id ?? null
   const was = useRef<{ liveId: string | null; videoId: number | null }>({ liveId: null, videoId: null })
+  const left = useRef(false) // a rehearsal has just ended
   useEffect(() => {
     const before = was.current
+    if (rehearsal) { left.current = true; return }
     was.current = { liveId, videoId }
-    const open = useOperator.getState().playlist
-    if (rehearsal || !open) return
+    const open = useOperator.getState().playlist, back = left.current
+    left.current = false
+    if (!open) return
     const clock = openServiceClock()
     // End Live takes the video down a moment before the slide under it: that is not the service going on.
     const cameUp = (liveId !== null && liveId !== before.liveId) || (videoId !== null && videoId !== before.videoId)
-    if (clock.endedAt && !cameUp) return
+    if ((clock.endedAt || back) && !cameUp) return
     const item = itemOnAir(open.items, liveId, videoId, clock.currentId)
     if (item) useServiceClock.getState().live(open.id, item.id)
   }, [liveId, videoId, rehearsal, waiting, pid])
+
+  // Round 224: a rehearsal's own clock. It starts with the first item practised (what was on screen before does not count), and knows
+  // a video or countdown item from what was pressed, because neither plays while rehearsing.
+  const cue = useOperator((s) => s.cue)
+  const practised = useRef<{ liveId: string | null; cue: typeof cue } | null>(null)
+  useEffect(() => {
+    if (!rehearsal) {
+      if (practised.current) endRehearsal()
+      practised.current = null
+      return
+    }
+    if (!practised.current) { practised.current = { liveId, cue }; useRehearsalClock.setState({ byPlaylist: {} }); return }
+    const before = practised.current
+    practised.current = { liveId, cue }
+    const open = useOperator.getState().playlist
+    if (!open) return
+    const clock = currentClock(useRehearsalClock.getState().byPlaylist[open.id], Date.now())
+    const cameUp = (liveId !== null && liveId !== before.liveId) || (cue !== null && cue !== before.cue)
+    if (!cameUp && (clock.startedAt === null || clock.endedAt)) return
+    const item = (cue && open.items.find((i) => i.slides.some((x) => x.id === cue.slide.id))) || itemOnAir(open.items, liveId, null, clock.currentId)
+    if (item) useRehearsalClock.getState().live(open.id, item.id)
+  }, [liveId, cue, rehearsal, practiceWaiting, pid])
+}
+
+/** Leaving a rehearsal: how long it took, beside the plan. */
+function endRehearsal(): void {
+  const { playlist, showInfo } = useOperator.getState()
+  if (!playlist) return
+  useRehearsalClock.getState().end(playlist.id)
+  const text = rehearsalText(useRehearsalClock.getState().byPlaylist[playlist.id], totalPlannedSec(playlist.items.map((i) => ({ id: i.id, plannedSec: i.plannedSec ?? null }))))
+  if (text) showInfo(text)
 }
 
 let planOf: { playlistId: number; item: PlaylistItem } | null = null
 /** Round 204: the planned time of the item on screen, for the stage. It stays while another service is opened to look at. */
 export function planOnAir(): ItemPlan | undefined {
   const { live, playlist } = useOperator.getState()
+  if (live.rehearsal) {
+    const c = playlist ? currentClock(useRehearsalClock.getState().byPlaylist[playlist.id], Date.now()) : EMPTY_CLOCK, item = playlist?.items.find((i) => i.id === c.currentId)
+    return itemPlan(item && { id: item.id, plannedSec: item.plannedSec ?? null }, c)
+  }
   const liveId = live.current?.id ?? null, videoId = videoIdOf(useMedia.getState().playback)
   const clocks = useServiceClock.getState().byPlaylist, now = Date.now()
   const found = playlist ? itemOnAir(playlist.items, liveId, videoId, currentClock(clocks[playlist.id], now).currentId) : undefined
@@ -188,10 +231,13 @@ const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeri
  */
 export function ServiceClockPanel() {
   const p = useOperator((s) => s.playlist)
-  const clocks = useServiceClock((s) => s.byPlaylist)
-  const { start, reset, resume } = useServiceClock()
+  const rehearsal = useOperator((s) => s.live.rehearsal)
+  const real = useServiceClock((s) => s.byPlaylist), practised = useRehearsalClock((s) => s.byPlaylist)
+  const clocks = rehearsal ? practised : real
+  const { start, reset, resume } = (rehearsal ? useRehearsalClock : useServiceClock).getState()
   const now = useNow()
   if (!p) return null
+  const service = rehearsal ? serviceElapsedMs(currentClock(real[p.id], now), now) : null, serviceRuns = rehearsal && !!real[p.id]?.startedAt && !real[p.id]?.endedAt
   const c = currentClock(clocks[p.id], now)
   const ended = !!c.endedAt
   const items = p.items.map((i) => ({ id: i.id, plannedSec: i.plannedSec ?? null }))
@@ -206,7 +252,7 @@ export function ServiceClockPanel() {
   const bar = !target ? 'bg-muted' : ratio >= 1 ? 'bg-live' : ratio >= 0.85 ? 'bg-warn' : 'bg-ok'
   const driftTone = drift === null ? '' : drift > 120 ? 'bg-live/15 text-live' : drift > 30 ? 'bg-warn/15 text-warn' : 'bg-ok/15 text-ok'
   return (
-    <section aria-label="Service clock" className="flex flex-col gap-2 border-b border-line px-3 py-2.5">
+    <section aria-label="Service clock" data-rehearsal-clock={rehearsal || undefined} className="flex flex-col gap-2 border-b border-line px-3 py-2.5">
       <div className="flex items-center gap-3">
         <div className="flex items-baseline gap-1.5"><Clock3 size={14} aria-hidden className="self-center text-muted" /><span className="text-lg font-bold tabular-nums text-ink">{time(now)}</span></div>
         <div className="ml-auto flex items-center gap-1.5">
@@ -217,6 +263,7 @@ export function ServiceClockPanel() {
           {c.startedAt && <button onClick={() => reset(p.id)} aria-label="Reset the service clock" title="Reset the service clock" className="grid h-6 w-6 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><RotateCcw size={13} /></button>}
         </div>
       </div>
+      {rehearsal && <p className="text-[11px] font-semibold text-warn">Rehearsal time. {serviceRuns && service !== null ? `The service clock goes on: ${fmtClockDuration(service)}.` : 'The service clock is not touched.'}</p>}
       {drift !== null && <div className={`self-start rounded-full px-2 py-0.5 text-[11px] font-semibold ${driftTone}`}>{driftText(drift)}</div>}
       {cur && (
         <div className="flex flex-col gap-1">

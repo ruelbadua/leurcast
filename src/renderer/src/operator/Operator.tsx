@@ -436,6 +436,7 @@ export function Operator() {
   }, [ready, checklistDone, dialog])
   const t = useT()
   const rehearsing = useOperator((s) => s.live.rehearsal)
+  const stageToo = useOperator((s) => s.live.stageToo === true)
   const setRehearsal = useOperator((s) => s.setRehearsal)
   useEffect(() => {
     void init()
@@ -523,8 +524,11 @@ export function Operator() {
         )}
         {rehearsing && (
           <div role="status" className="flex items-center gap-3 border-b border-warn bg-warn/20 px-4 py-1.5 text-sm font-semibold text-warn">
-            <span>{t('banner.rehearsal')}</span>
-            <button className="ml-auto rounded-sm border border-warn px-3 py-0.5 hover:bg-warn/20" onClick={() => setRehearsal(false)}>{t('banner.exit')}</button>
+            <span className="min-w-0 flex-1">{t(stageToo ? 'banner.rehearsalStage' : 'banner.rehearsal')}</span>
+            <label className="flex shrink-0 items-center gap-1.5" title="The stage display shows what you practise, with the times of the plan. The audience screen, OBS and the stream stay as they are.">
+              <input type="checkbox" data-rehearsal-stage checked={stageToo} onChange={(e) => { setRehearsal(true, e.target.checked); e.target.blur() /* the space bar must not switch it */ }} /> {t('banner.stageToo')}
+            </label>
+            <button className="shrink-0 rounded-sm border border-warn px-3 py-0.5 hover:bg-warn/20" onClick={() => setRehearsal(false)}>{t('banner.exit')}</button>
           </div>
         )}
       </div>

@@ -16,6 +16,7 @@ export const hi: Dict = {
   'ctl.resetZoom': 'रीसेट', 'ctl.transition': 'ट्रांज़िशन', 'ctl.black': 'काली स्क्रीन', 'ctl.blackOn': 'काली स्क्रीन चालू',
   'ctl.onAir': 'लाइव: {total} में से स्लाइड {n}', 'ctl.onAirOther': 'लाइव: किसी दूसरी सूची की स्लाइड', 'ctl.nothingOnAir': 'कुछ भी लाइव नहीं',
   'banner.rehearsal': 'पूर्वाभ्यास — यहाँ आप जो भी करते हैं वह श्रोताओं की स्क्रीन, मंच की स्क्रीन या ब्राउज़र स्रोतों तक नहीं पहुँचता।', 'banner.exit': 'पूर्वाभ्यास से बाहर निकलें',
+  'banner.rehearsalStage': 'पूर्वाभ्यास — मंच की स्क्रीन आपके साथ चलती है। श्रोताओं की स्क्रीन और ब्राउज़र स्रोत वैसे ही रहते हैं।', 'banner.stageToo': 'मंच की स्क्रीन भी',
   'pane.preview': 'पूर्वावलोकन — श्रोताओं की स्क्रीन पर नहीं', 'pane.rehearsal': 'पूर्वाभ्यास — श्रोता इसे नहीं देख रहे', 'pane.live': 'लाइव — श्रोता अभी जो देख रहे हैं', 'pane.nothing': 'लाइव — कुछ भी प्रदर्शित नहीं',
   'settings.language': 'भाषा', 'settings.languageHint': 'ऑपरेटर विंडो बदलती है। गीतों के बोल, बाइबल का पाठ, सहायता लेख और श्रोताओं की स्क्रीन का अनुवाद नहीं किया जाता।',
   'settings.title': 'सेटिंग्स', 'settings.general': 'सामान्य', 'settings.screens': 'स्क्रीन', 'settings.playback': 'प्लेबैक', 'settings.appearance': 'दिखावट', 'settings.theme': 'थीम', 'settings.themeDark': 'गहरा', 'settings.themeLight': 'हल्का', 'settings.themeSystem': 'सिस्टम के अनुसार',

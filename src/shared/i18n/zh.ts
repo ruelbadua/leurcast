@@ -16,6 +16,7 @@ export const zh: Dict = {
   'ctl.resetZoom': '重置', 'ctl.transition': '转场', 'ctl.black': '黑屏', 'ctl.blackOn': '黑屏已开启',
   'ctl.onAir': '正在上屏：第 {n} 张，共 {total} 张', 'ctl.onAirOther': '正在上屏：来自其他列表的幻灯片', 'ctl.nothingOnAir': '没有上屏内容',
   'banner.rehearsal': '彩排 — 您在这里的任何操作都不会出现在观众屏幕、舞台屏幕或浏览器源上。', 'banner.exit': '退出彩排',
+  'banner.rehearsalStage': '彩排 — 舞台屏幕会跟随您的操作。观众屏幕和浏览器源保持不变。', 'banner.stageToo': '舞台屏幕也跟随',
   'pane.preview': '预览 — 未显示在观众屏幕上', 'pane.rehearsal': '彩排 — 观众看不到这里', 'pane.live': '直播中 — 观众现在看到的画面', 'pane.nothing': '直播中 — 没有内容',
   'settings.language': '语言', 'settings.languageHint': '更改操作员窗口的语言。歌词、圣经经文、帮助文章和观众屏幕不会被翻译。',
   'settings.title': '设置', 'settings.general': '常规', 'settings.screens': '屏幕', 'settings.playback': '播放', 'settings.appearance': '外观', 'settings.theme': '主题', 'settings.themeDark': '深色', 'settings.themeLight': '浅色', 'settings.themeSystem': '跟随系统',

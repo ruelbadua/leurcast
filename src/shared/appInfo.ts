@@ -21,6 +21,12 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 224: rehearse with the clock and the stage display', items: [
+    'Rehearsal has its own clock. You see if you are ahead or behind the plan, and the time of the real service is not touched.',
+    'Tick “Stage display too” in the Rehearsal bar: the speaker and the band see the slides and the planned time. The audience and the stream see nothing.',
+    'When you leave the rehearsal, LeurCast says how long it took.',
+    'Corrected: after a rehearsal, Next goes on from the slide on the screen, not from the one you practised.'
+  ] },
   { title: 'Round 223: web slide shows follow your clicker better', items: [
     'You can press Next quickly through Canva, Google Slides and other web slide shows. At the last page, one more press goes on with the service.',
     'The first Next on a second web slide show was sometimes lost. This is fixed.'

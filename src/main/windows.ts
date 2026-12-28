@@ -82,7 +82,8 @@ export class WindowManager {
 
   constructor(engine: LiveEngine, private settings: SettingsStore) {
     // Audience and stage follow the published state; the operator follows its own (they differ only in rehearsal).
-    engine.subscribe((s) => { this.send(this.audience, 'live:state', s); this.send(this.stage, 'live:state', s); this.send(this.output2, 'live:state', s); this.sendExtras('live:state', s) })
+    engine.subscribe((s) => { this.send(this.audience, 'live:state', s); this.send(this.output2, 'live:state', s); this.sendExtras('live:state', s) })
+    engine.subscribeStage((s) => this.send(this.stage, 'live:state', s)) // round 224: may follow a rehearsal
     engine.subscribeWorking((s) => this.send(this.operator, 'live:state', s))
     settings.onChange((key, all) => {
       this.broadcast('settings:changed', all)
@@ -362,9 +363,9 @@ export class WindowManager {
   }
 
   /** The screens the audience and the band can see (not the operator window). */
-  sendOutputs(channel: string, payload: unknown): void {
+  sendOutputs(channel: string, payload: unknown, stagePayload: unknown = payload): void {
     this.send(this.audience, channel, payload)
-    this.send(this.stage, channel, payload)
+    this.send(this.stage, channel, stagePayload)
     this.send(this.output2, channel, payload)
     this.sendExtras(channel, payload)
   }

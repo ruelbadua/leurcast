@@ -419,9 +419,10 @@ export class NetworkManager {
   }
 
   stage(): StagePayload {
-    const s = this.d.settings
-    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), stageLayoutNow(this.stageChoice(), this.d.feed().kind)), this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now(),
-      stageMediaOf(computeView(this.d.live.get()), this.d.media.get()))
+    // Round 224: the stage pages follow a rehearsal only when the stage display does. A practised web page is not on the audience screen, so there is no picture of it.
+    const s = this.d.settings, live = this.d.live.get(), follows = !live.rehearsal || !!live.stageToo
+    const seen = stageMediaOf(computeView(follows ? live : this.d.live.output()), this.d.media.get()), media = live.rehearsal && follows && seen?.kind === 'web' ? undefined : seen
+    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), stageLayoutNow(this.stageChoice(), this.d.feed().kind)), follows ? this.d.overlay.get() : this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now(), media)
   }
 
   private replaced: Record<number, number> = {}

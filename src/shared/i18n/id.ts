@@ -16,6 +16,7 @@ export const id: Dict = {
   'ctl.resetZoom': 'Atur ulang', 'ctl.transition': 'Transisi', 'ctl.black': 'Layar hitam', 'ctl.blackOn': 'Layar hitam AKTIF',
   'ctl.onAir': 'Tayang: slide {n} dari {total}', 'ctl.onAirOther': 'Tayang: slide dari daftar lain', 'ctl.nothingOnAir': 'Tidak ada yang tayang',
   'banner.rehearsal': 'LATIHAN — apa pun yang Anda lakukan di sini tidak sampai ke layar jemaat, layar panggung, atau sumber peramban.', 'banner.exit': 'Keluar dari latihan',
+  'banner.rehearsalStage': 'LATIHAN — layar panggung mengikuti Anda. Layar jemaat dan sumber peramban tidak berubah.', 'banner.stageToo': 'Layar panggung juga',
   'pane.preview': 'PRATINJAU — tidak di layar jemaat', 'pane.rehearsal': 'LATIHAN — jemaat tidak melihat ini', 'pane.live': 'TAYANG — yang dilihat jemaat sekarang', 'pane.nothing': 'TAYANG — tidak ada yang tampil',
   'settings.language': 'Bahasa', 'settings.languageHint': 'Mengubah jendela operator. Lirik lagu, teks Alkitab, artikel bantuan, dan layar jemaat tidak diterjemahkan.',
   'settings.title': 'Pengaturan', 'settings.general': 'Umum', 'settings.screens': 'Layar', 'settings.playback': 'Pemutaran', 'settings.appearance': 'Tampilan', 'settings.theme': 'Tema', 'settings.themeDark': 'Gelap', 'settings.themeLight': 'Terang', 'settings.themeSystem': 'Ikuti sistem',

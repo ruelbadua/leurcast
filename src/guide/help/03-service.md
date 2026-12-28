@@ -98,7 +98,7 @@ find: service clock elapsed timer reset end restart new service carry over resum
 
 The service clock starts with the first Go Live (or at the start time) and shows how long the service has run.
 
-End Live ends the service: the clock stops and shows "Ended · 1:05:10". If you ended by mistake, Resume continues it; going live again within 3 minutes also continues it. After that, or on another day, the next service starts from 0:00, so nothing carries over. Rehearsal never touches the clock.
+End Live ends the service: the clock stops and shows "Ended · 1:05:10". If you ended by mistake, Resume continues it; going live again within 3 minutes also continues it. After that, or on another day, the next service starts from 0:00, so nothing carries over. A rehearsal has its own clock and never touches this one.
 
 Phones with the remote show the elapsed time next to the computer's time, taken from the computer, so the phone and LeurCast always agree even when the phone's own clock is wrong.
 

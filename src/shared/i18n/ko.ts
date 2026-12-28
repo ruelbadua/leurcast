@@ -16,6 +16,7 @@ export const ko: Dict = {
   'ctl.resetZoom': '초기화', 'ctl.transition': '전환 효과', 'ctl.black': '검은 화면', 'ctl.blackOn': '검은 화면 켜짐',
   'ctl.onAir': '송출 중: {total}장 중 {n}번째 슬라이드', 'ctl.onAirOther': '송출 중: 다른 목록의 슬라이드', 'ctl.nothingOnAir': '송출 중인 것 없음',
   'banner.rehearsal': '리허설 — 여기서 하는 어떤 작업도 회중 화면, 무대 화면, 브라우저 소스에 나타나지 않습니다.', 'banner.exit': '리허설 종료',
+  'banner.rehearsalStage': '리허설 — 무대 화면은 따라갑니다. 회중 화면과 브라우저 소스는 그대로입니다.', 'banner.stageToo': '무대 화면도',
   'pane.preview': '미리보기 — 회중 화면에 나가지 않음', 'pane.rehearsal': '리허설 — 회중에게 보이지 않음', 'pane.live': '송출 중 — 지금 회중이 보는 화면', 'pane.nothing': '송출 중 — 표시 내용 없음',
   'settings.language': '언어', 'settings.languageHint': '운영자 창이 바뀝니다. 찬양 가사, 성경 본문, 도움말 문서, 회중 화면은 번역되지 않습니다.',
   'settings.title': '설정', 'settings.general': '일반', 'settings.screens': '화면', 'settings.playback': '재생', 'settings.appearance': '화면 모양', 'settings.theme': '테마', 'settings.themeDark': '어둡게', 'settings.themeLight': '밝게', 'settings.themeSystem': '시스템에 맞춤',

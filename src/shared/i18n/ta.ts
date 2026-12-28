@@ -16,6 +16,7 @@ export const ta: Dict = {
   'ctl.resetZoom': 'மீட்டமை', 'ctl.transition': 'மாற்றம்', 'ctl.black': 'கருப்புத் திரை', 'ctl.blackOn': 'கருப்புத் திரை இயங்குகிறது',
   'ctl.onAir': 'நேரலை: {total} இல் ஸ்லைடு {n}', 'ctl.onAirOther': 'நேரலை: வேறொரு பட்டியலின் ஸ்லைடு', 'ctl.nothingOnAir': 'நேரலையில் எதுவும் இல்லை',
   'banner.rehearsal': 'ஒத்திகை — இங்கே நீங்கள் செய்யும் எதுவும் சபையின் திரை, மேடைத் திரை அல்லது உலாவி மூலங்களைச் சென்றடையாது.', 'banner.exit': 'ஒத்திகையிலிருந்து வெளியேறு',
+  'banner.rehearsalStage': 'ஒத்திகை — மேடைத் திரை உங்களைப் பின்தொடர்கிறது. சபையின் திரையும் உலாவி மூலங்களும் மாறாது.', 'banner.stageToo': 'மேடைத் திரையும்',
   'pane.preview': 'முன்னோட்டம் — சபையின் திரையில் இல்லை', 'pane.rehearsal': 'ஒத்திகை — சபை இதைப் பார்க்கவில்லை', 'pane.live': 'நேரலை — சபை இப்போது பார்ப்பது', 'pane.nothing': 'நேரலை — எதுவும் காட்டப்படவில்லை',
   'settings.language': 'மொழி', 'settings.languageHint': 'இயக்குநர் சாளரத்தை மாற்றுகிறது. பாடல் வரிகள், வேத வசனங்கள், உதவிக் கட்டுரைகள் மற்றும் சபையின் திரை மொழிபெயர்க்கப்படாது.',
   'settings.title': 'அமைப்புகள்', 'settings.general': 'பொது', 'settings.screens': 'திரைகள்', 'settings.playback': 'இயக்கம்', 'settings.appearance': 'தோற்றம்', 'settings.theme': 'தீம்', 'settings.themeDark': 'இருண்ட', 'settings.themeLight': 'ஒளி', 'settings.themeSystem': 'கணினியைப் பின்பற்று',

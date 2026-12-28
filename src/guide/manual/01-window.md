@@ -92,6 +92,7 @@ The second bar opens the pages. What you had open on a page is still there when 
 = Background music | Plays music under the service. Needs Pro. {read:background-music}
 = Remote: phone remote and OBS | The addresses and the PIN for phones, stage tablets, OBS and vMix.
 = {ui:top.rehearsal} | Practise with everything, while the real screens and the stream stay as they are. {read:rehearsal} | Off
+= {ui:banner.stageToo} | In the bar that shows during a rehearsal. The stage display follows you, with the planned times, for the speaker and the band. The audience and the stream see nothing. | Off
 = {ui:top.rehearsalOn} / Exit rehearsal | Ends the practice. What the screens really show comes back. | Hidden
 = Start stream / Stop stream | Starts and stops the live stream. Set it up first in {at:control:stream}. Needs Studio. | Off
 = (Off air, LIVE) | A sign, not a button: {ui:live.clear}, {ui:live.live}, {ui:live.black}, {ui:live.frozen} or {ui:live.test}.

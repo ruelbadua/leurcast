@@ -27,7 +27,7 @@ describe('Round 158: Next / Previous from the desk go on through every kind of s
     expect(desk).toContain("cmd({type:'previous',move:true})")
     expect(desk).not.toContain("cmd({type:'next'})")
     const store = src('src/renderer/src/operator/store.ts')
-    expect(store).toMatch(/cur0 === live0\.current && !live0\.black && !opts\?\.move && webPresentationOf\(cur0\)/)
+    expect(store).toMatch(/cur0 === live0\.current && !live0\.black && !live0\.rehearsal && !opts\?\.move && webPresentationOf\(cur0\)/)
     const op = src('src/renderer/src/operator/Operator.tsx')
     expect(op).toContain("s.step(c.type === 'next' ? 1 : -1, { move: c.move === true })")
   })

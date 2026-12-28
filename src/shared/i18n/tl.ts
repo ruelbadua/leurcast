@@ -16,6 +16,7 @@ export const tl: Dict = {
   'ctl.resetZoom': 'I-reset', 'ctl.transition': 'Transition', 'ctl.black': 'Itim na screen', 'ctl.blackOn': 'NAKA-ON ang itim na screen',
   'ctl.onAir': 'Naka-live: slide {n} sa {total}', 'ctl.onAirOther': 'Naka-live: slide mula sa ibang listahan', 'ctl.nothingOnAir': 'Walang naka-live',
   'banner.rehearsal': 'PAG-EENSAYO — walang makararating sa screen ng kongregasyon, sa entablado, o sa mga browser source ang anumang gagawin mo rito.', 'banner.exit': 'Lumabas sa pag-eensayo',
+  'banner.rehearsalStage': 'PAG-EENSAYO — sumusunod sa iyo ang screen sa entablado. Mananatili ang screen ng kongregasyon at ang mga browser source.', 'banner.stageToo': 'Pati ang entablado',
   'pane.preview': 'PREVIEW — wala sa screen ng kongregasyon', 'pane.rehearsal': 'PAG-EENSAYO — hindi ito nakikita ng kongregasyon', 'pane.live': 'LIVE — ang nakikita ng kongregasyon ngayon', 'pane.nothing': 'LIVE — walang naka-display',
   'settings.language': 'Wika', 'settings.languageHint': 'Binabago ang window ng operator. Hindi isinasalin ang mga titik ng awit, teksto ng Biblia, mga artikulo ng Tulong, at screen ng kongregasyon.',
   'settings.title': 'Mga Setting', 'settings.general': 'Pangkalahatan', 'settings.screens': 'Mga Screen', 'settings.playback': 'Pag-play', 'settings.appearance': 'Hitsura', 'settings.theme': 'Tema', 'settings.themeDark': 'Madilim', 'settings.themeLight': 'Maliwanag', 'settings.themeSystem': 'Ayon sa system',

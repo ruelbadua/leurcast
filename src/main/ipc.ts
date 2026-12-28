@@ -104,6 +104,7 @@ import { systemFonts } from './systemFonts'
 import { controlLiveWeb, setOperatorWebSound, snapshotWeb, webMute } from './webControl'
 import { liveWebUrl, parseWebControl } from '@shared/webControl'
 import { computeView } from '@shared/liveReducer'
+import { hiddenFromAudience } from '@shared/overlays'
 
 export function registerIpc(
   engine: LiveEngine, settings: SettingsStore, windows: WindowManager, db: SqlDb, ctx: {
@@ -133,7 +134,7 @@ export function registerIpc(
   const { dirs, media, overlay, audio, macros, network, secrets, extraKeys, ptz, stream, record } = ctx
   let feed: StageFeed = EMPTY_FEED
   // Read-only channels: operator and audience windows may call these.
-  ipcMain.handle('live:get', (e) => (windows.isOperator(e.sender) ? engine.get() : engine.output()))
+  ipcMain.handle('live:get', (e) => (windows.isOperator(e.sender) ? engine.get() : windows.isStage(e.sender) ? engine.stage() : engine.output()))
   ipcMain.handle('settings:get', () => settings.all())
   ipcMain.handle('displays:list', () => windows.listDisplays())
   ipcMain.handle('system:fonts', () => systemFonts())
@@ -177,10 +178,10 @@ export function registerIpc(
     return ctx.streamProgram.dispatch(c, 'from the operator window')
   })
   // Rehearsal: the operator works as normal, but the audience, stage and browser screens stop following.
-  ipcMain.handle('live:rehearsal', (e, on: unknown) => {
+  ipcMain.handle('live:rehearsal', (e, on: unknown, stageToo: unknown) => {
     operatorOnly(e)
-    if (typeof on !== 'boolean') throw new Error('Invalid request')
-    const state = engine.setRehearsal(on)
+    if (typeof on !== 'boolean' || (stageToo !== undefined && typeof stageToo !== 'boolean')) throw new Error('Invalid request')
+    const state = engine.setRehearsal(on, on && stageToo === true)
     ctx.onRehearsalChanged?.(on)
     return state
   })
@@ -970,7 +971,11 @@ export function registerIpc(
   ipcMain.handle('presentations:purge', (e, v: unknown) => { operatorOnly(e); return pres.purgePresentation(db, id(v)) })
 
   // ---- Overlays (timers, messages, props) ----
-  ipcMain.handle('overlay:state', () => overlay.get())
+  ipcMain.handle('overlay:state', (e) => {
+    // Round 224: a screen that opens during a rehearsal gets what the others have: no practised messages.
+    const live = engine.get()
+    return !live.rehearsal || windows.isOperator(e.sender) || (live.stageToo && windows.isStage(e.sender)) ? overlay.get() : hiddenFromAudience(overlay.get())
+  })
   ipcMain.handle('overlay:cmd', (e, raw: unknown) => {
     operatorOnly(e)
     const c = parseOverlayCommand(raw)

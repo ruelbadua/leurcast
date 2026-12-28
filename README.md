@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 224: a rehearsal with its own clock
+
+- **Rehearsal clock:** `useRehearsalClock` (`ServiceTiming.tsx`) is a second clock, in memory only, empty at each start. The service clock panel shows it while rehearsing, and says so. It starts with the first item practised; video and countdown items are known from `cue`, because they do not play. `rehearsalText` says at the end how long it took.
+- **Stage display too:** `LiveState.stageToo`, set with `live.setRehearsal(true, true)`. The stage reads `LiveEngine.stage()`; the audience, the second screen, extra outputs, OBS and the stream still read `output()`. `stageFeedSync` keeps the feed from before the rehearsal and gives it back. A practised web page is a card on the stage: it is not on the audience screen, so there is no picture of it.
+- **Corrected:** stage tablets were given the picture or web page of a practised slide; a screen opened during a rehearsal got the practised messages; after a rehearsal, Next went on from what was practised (`servicePlace` in `store.ts`); Next on a practised web slide show sent its key to the page on the audience screen.
+
 ## Round 223: web slide shows follow quick presses
 
 - **Lost first key** (a defect of Round 222): with one web presentation kept out of sight, the first key for the next one was lost now and then. `pageHasKeys` (`src/main/webControl.ts`) waits until the page itself says that it has the keyboard, at most 0.25 s, before the key is sent.

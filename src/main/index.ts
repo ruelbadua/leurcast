@@ -242,10 +242,11 @@ app.whenReady().then(async () => {
   windows.onScreens = () => { if (windows.screensOpen === screensWere) return; screensWere = windows.screensOpen; network?.pushOutput() } // round 180: a camera on a slide
   let feed: StageFeed = EMPTY_FEED
   let network!: NetworkManager // created below; the pieces that need each other are connected through these closures
-  // While rehearsing, the audience and stage screens get overlays with no messages or props.
+  // While rehearsing, the audience and stage screens get overlays with no messages or props (the stage has them when it follows).
   const sendOverlay = (s: OverlayState): void => {
     windows.sendOperator('overlay:state', s)
-    windows.sendOutputs('overlay:state', engine.get().rehearsal ? hiddenFromAudience(s) : s)
+    const live = engine.get()
+    windows.sendOutputs('overlay:state', live.rehearsal ? hiddenFromAudience(s) : s, live.rehearsal && !live.stageToo ? hiddenFromAudience(s) : s)
   }
   const overlay = new OverlayController((s) => { sendOverlay(s); network?.pushOutput() })
   const chat = new ChatService((s) => windows.sendOperator('chat:update', s))

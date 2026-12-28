@@ -4,9 +4,9 @@ import { webLabel } from '@shared/web'
 /**
  * Round 195: how this window draws the live web page: 'copy' loads the page (the audience screen, previews); 'picture' shows the audience
  * screen's own page as a live picture, and loads the page only while no audience screen is open (the stage); 'only' never loads it
- * (extra outputs).
+ * (extra outputs). 'card': a card with its name (Round 224: a practised page is not on the audience screen).
  */
-export const WebPictureContext = createContext<'copy' | 'picture' | 'only'>('copy')
+export const WebPictureContext = createContext<'copy' | 'picture' | 'only' | 'card'>('copy')
 
 type State = { jpeg: Uint8Array } | 'wait' | 'none'
 // One subscription for the window, however many boxes show the page.

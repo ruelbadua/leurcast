@@ -16,6 +16,7 @@ export const it: Dict = {
   'ctl.resetZoom': 'Ripristina', 'ctl.transition': 'Transizione', 'ctl.black': 'Schermo nero', 'ctl.blackOn': 'Schermo nero ATTIVO',
   'ctl.onAir': 'In diretta: diapositiva {n} di {total}', 'ctl.onAirOther': 'In diretta: una diapositiva di un’altra lista', 'ctl.nothingOnAir': 'Niente in diretta',
   'banner.rehearsal': 'PROVA — nulla di ciò che fai qui raggiunge lo schermo del pubblico, il palco o le sorgenti browser.', 'banner.exit': 'Esci dalla prova',
+  'banner.rehearsalStage': 'PROVA — lo schermo del palco ti segue. Lo schermo del pubblico e le sorgenti browser non cambiano.', 'banner.stageToo': 'Anche il palco',
   'pane.preview': 'ANTEPRIMA — non sullo schermo del pubblico', 'pane.rehearsal': 'PROVA — il pubblico non vede questo', 'pane.live': 'IN DIRETTA — ciò che vede il pubblico ora', 'pane.nothing': 'IN DIRETTA — niente sullo schermo',
   'settings.language': 'Lingua', 'settings.languageHint': 'Cambia la finestra dell’operatore. Testi dei canti, testo biblico, articoli della guida e schermo del pubblico non vengono tradotti.',
   'settings.title': 'Impostazioni', 'settings.general': 'Generale', 'settings.screens': 'Schermi', 'settings.playback': 'Riproduzione', 'settings.appearance': 'Aspetto', 'settings.theme': 'Tema', 'settings.themeDark': 'Scuro', 'settings.themeLight': 'Chiaro', 'settings.themeSystem': 'Come il sistema',

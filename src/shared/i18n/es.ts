@@ -16,6 +16,7 @@ export const es: Dict = {
   'ctl.resetZoom': 'Restablecer', 'ctl.transition': 'Transición', 'ctl.black': 'Pantalla negra', 'ctl.blackOn': 'Pantalla negra ACTIVA',
   'ctl.onAir': 'En vivo: diapositiva {n} de {total}', 'ctl.onAirOther': 'En vivo: una diapositiva de otra lista', 'ctl.nothingOnAir': 'Nada en vivo',
   'banner.rehearsal': 'ENSAYO — nada de lo que haga aquí llega a la pantalla del público, al escenario ni a las fuentes del navegador.', 'banner.exit': 'Salir del ensayo',
+  'banner.rehearsalStage': 'ENSAYO — la pantalla del escenario le sigue. La pantalla del público y las fuentes del navegador no cambian.', 'banner.stageToo': 'También el escenario',
   'pane.preview': 'VISTA PREVIA — no está en la pantalla del público', 'pane.rehearsal': 'ENSAYO — el público no ve esto', 'pane.live': 'EN VIVO — lo que ve el público ahora', 'pane.nothing': 'EN VIVO — nada en pantalla',
   'settings.language': 'Idioma', 'settings.languageHint': 'Cambia la ventana del operador. La letra de las canciones, el texto bíblico, los artículos de ayuda y la pantalla del público no se traducen.',
   'settings.title': 'Ajustes', 'settings.general': 'General', 'settings.screens': 'Pantallas', 'settings.playback': 'Reproducción', 'settings.appearance': 'Apariencia', 'settings.theme': 'Tema', 'settings.themeDark': 'Oscuro', 'settings.themeLight': 'Claro', 'settings.themeSystem': 'Según el sistema',

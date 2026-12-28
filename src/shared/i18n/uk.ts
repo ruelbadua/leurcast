@@ -16,6 +16,7 @@ export const uk: Dict = {
   'ctl.resetZoom': 'Скинути', 'ctl.transition': 'Перехід', 'ctl.black': 'Чорний екран', 'ctl.blackOn': 'Чорний екран УВІМК.',
   'ctl.onAir': 'В ефірі: слайд {n} з {total}', 'ctl.onAirOther': 'В ефірі: слайд з іншого списку', 'ctl.nothingOnAir': 'В ефірі нічого немає',
   'banner.rehearsal': 'РЕПЕТИЦІЯ — ніщо з того, що ви робите тут, не потрапляє на екран для залу, екран сцени чи джерела браузера.', 'banner.exit': 'Вийти з репетиції',
+  'banner.rehearsalStage': 'РЕПЕТИЦІЯ — екран сцени слідує за вами. Екран для залу та джерела браузера не змінюються.', 'banner.stageToo': 'І екран сцени',
   'pane.preview': 'ПОПЕРЕДНІЙ ПЕРЕГЛЯД — не на екрані для залу', 'pane.rehearsal': 'РЕПЕТИЦІЯ — зал цього не бачить', 'pane.live': 'В ЕФІРІ — те, що зараз бачить зал', 'pane.nothing': 'В ЕФІРІ — нічого немає',
   'settings.language': 'Мова', 'settings.languageHint': 'Змінює вікно оператора. Слова пісень, текст Біблії, статті довідки та екран для залу не перекладаються.',
   'settings.title': 'Налаштування', 'settings.general': 'Загальні', 'settings.screens': 'Екрани', 'settings.playback': 'Відтворення', 'settings.appearance': 'Вигляд', 'settings.theme': 'Тема', 'settings.themeDark': 'Темна', 'settings.themeLight': 'Світла', 'settings.themeSystem': 'Як у системі',

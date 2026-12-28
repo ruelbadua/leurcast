@@ -179,6 +179,10 @@ The time of the item turns yellow near its end, and red when it is over.
 
 > Give at least the sermon a planned time. Without planned times the clock can only show how long you are running.
 
+### In a rehearsal
+
+The clock then counts the rehearsal, from zero, and leaves the time of the service alone. When you leave the rehearsal, LeurCast says how long it took and how long the plan is. {read:rehearsal}
+
 ## The run sheet
 
 A list of the service for the team: what comes when, how long, in which key, and your notes. {show:run-sheet}

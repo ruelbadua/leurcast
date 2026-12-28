@@ -6,9 +6,9 @@ A short run with the band and the speaker finds almost every surprise.
 
 ## Practise without showing anything
 
-Press **Rehearsal** at the top. You can go through every slide, and the audience screen, the stage display and OBS stay as they are. Videos and sounds do not start. Press it again when you are done. {show:rehearsal}
+Press **Rehearsal** at the top. You can go through every slide, and the audience screen, the stage display and OBS stay as they are. Videos do not start. Press it again when you are done, and LeurCast says how long it took. {show:rehearsal}
 
-> To practise with the band, leave Rehearsal off: they need to see the stage screen, and nobody is in the room yet.
+> To practise with the band or the speaker, tick {ui:banner.stageToo} in the bar that shows. They see the words and the planned time; the audience sees nothing. To try videos and sound, leave Rehearsal off while nobody is in the room.
 
 ## Go through the service once
 

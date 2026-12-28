@@ -293,7 +293,7 @@ function ElementBody({ e, f, ts, w, h, still, motion, firstWeb = true }: { e: Sl
   const uid = `d${useId().replace(/[^A-Za-z0-9]/g, '')}`
   const pw = (w * e.w) / 100, ph = (h * e.h) / 100, k = h / 1080
   if (e.kind === 'web') {
-    return still
+    return still || webAs === 'card'
       ? <WebCard url={e.text} h={h} />
       : webAs === 'copy' ? <WebFrame url={e.text} h={h} id={e.id} />
         : firstWeb ? <WebPicture url={e.text} h={h} copy={() => (webAs === 'picture' ? <WebFrame url={e.text} h={h} id={e.id} /> : <WebCard url={e.text} h={h} />)} /> : <WebCard url={e.text} h={h} />

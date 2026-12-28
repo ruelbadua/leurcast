@@ -167,6 +167,7 @@ export interface LiveState {
   build: number // animation clicks played on the live slide; reset by every new slide
   zoom: ZoomState // magnification of the live slide; reset by every new slide
   rehearsal: boolean // true only in the operator's view: outputs are not following the operator
+  stageToo?: boolean // round 224: rehearsing, and the stage display follows the operator (the audience and browser screens do not)
   revision: number
 }
 

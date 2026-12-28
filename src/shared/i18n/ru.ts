@@ -16,6 +16,7 @@ export const ru: Dict = {
   'ctl.resetZoom': 'Сбросить', 'ctl.transition': 'Переход', 'ctl.black': 'Чёрный экран', 'ctl.blackOn': 'Чёрный экран ВКЛ',
   'ctl.onAir': 'В эфире: слайд {n} из {total}', 'ctl.onAirOther': 'В эфире: слайд из другого списка', 'ctl.nothingOnAir': 'В эфире ничего нет',
   'banner.rehearsal': 'РЕПЕТИЦИЯ — ничто из того, что вы делаете здесь, не попадает на экран для зала, экран сцены или источники браузера.', 'banner.exit': 'Выйти из репетиции',
+  'banner.rehearsalStage': 'РЕПЕТИЦИЯ — экран сцены следует за вами. Экран для зала и источники браузера не меняются.', 'banner.stageToo': 'И экран сцены',
   'pane.preview': 'ПРЕДПРОСМОТР — не на экране для зала', 'pane.rehearsal': 'РЕПЕТИЦИЯ — зал этого не видит', 'pane.live': 'В ЭФИРЕ — то, что сейчас видит зал', 'pane.nothing': 'В ЭФИРЕ — ничего нет',
   'settings.language': 'Язык', 'settings.languageHint': 'Меняет окно оператора. Слова песен, текст Библии, статьи справки и экран для зала не переводятся.',
   'settings.title': 'Настройки', 'settings.general': 'Общие', 'settings.screens': 'Экраны', 'settings.playback': 'Воспроизведение', 'settings.appearance': 'Внешний вид', 'settings.theme': 'Тема', 'settings.themeDark': 'Тёмная', 'settings.themeLight': 'Светлая', 'settings.themeSystem': 'Как в системе',

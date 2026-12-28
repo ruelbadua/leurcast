@@ -63,7 +63,7 @@ const api = {
   live: {
     get: (): Promise<LiveState> => invoke('live:get'),
     dispatch: (c: LiveCommand): Promise<LiveState> => invoke('live:dispatch', c),
-    setRehearsal: (on: boolean): Promise<LiveState> => invoke('live:rehearsal', on),
+    setRehearsal: (on: boolean, stageToo?: boolean): Promise<LiveState> => invoke('live:rehearsal', on, stageToo),
     onState: (cb: (s: LiveState) => void) => on<LiveState>('live:state', cb)
   },
   /** Round 142: the stream's own content ("Send to stream", Follow audience). */

@@ -42,7 +42,7 @@ export function StageWindow() {
   return (
     <div className="relative h-screen w-screen bg-black" style={{ cursor: 'none' }}>
       {/* Round 195: a web page is shown as the audience screen has it now, not as a second copy that stays on its first page. */}
-      <WebPictureContext.Provider value="picture"><StageSurface feed={feed} layout={layoutById(settings.stageLayouts, stageLayoutNow(settings, feed.kind))} overlay={overlay} settings={settings} now={now} media={media} live={live} /></WebPictureContext.Provider>
+      <WebPictureContext.Provider value={live?.rehearsal ? 'card' : 'picture'}><StageSurface feed={feed} layout={layoutById(settings.stageLayouts, stageLayoutNow(settings, feed.kind))} overlay={overlay} settings={settings} now={now} media={media} live={live} /></WebPictureContext.Provider>
       {settings.watermark?.showOnStage && <Watermark cfg={settings.watermark} />}
       <ScreenIdentify role="stage" names={settings.screenNames} />
     </div>

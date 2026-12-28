@@ -1001,6 +1001,10 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. ~~Open.~~ Done in Round 222.
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 224
+444. During a rehearsal, phones and the technician desk still show the clock of the service, not the one of the rehearsal. **Open.**
+445. Practising a countdown item restarts the main countdown's timer, because there is one for both. While the audience is looking at that countdown, do not practise one. **Open.**
+
 ## Round 223
 441. The first Next on a second web slide show was lost now and then, since Round 222 keeps the one before it open: the page's own process had not yet heard that it has the keyboard. LeurCast now waits for the page's answer, a few thousandths of a second as a rule and 0.25 s at most. **Done in Round 223.**
 442. Next pressed quickly through a web slide show left LeurCast unsure at the last page. The page a quick press finds now tells whether the press before it turned. **Done in Round 223.** Like 437, tried with test pages only.
@@ -1090,7 +1094,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 392. Messages to a screen from Chat always use the lower third; another place is chosen in Timers › Quick overlay. **By design.**
 
 ## Round 204
-390. During a rehearsal the stage display and the service clock stand still, so the planned time cannot be tried out there. **Open.**
+390. During a rehearsal the stage display and the service clock stand still, so the planned time cannot be tried out there. **Done in Round 224.**
 391. The planned time left is not on the phone remote or the technician desk, only on the stage tablets. **Done in round 205.**
 
 ## Round 203

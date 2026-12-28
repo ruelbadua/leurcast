@@ -71,7 +71,7 @@ export function SongList() {
           </select>
         )}
         <div className="flex gap-2">
-          <button onClick={() => setDialog('newSong')} className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
+          <button data-part="new-song" onClick={() => setDialog('newSong')} className="flex flex-1 items-center justify-center gap-1.5 rounded-sm bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
             <Plus size={14} className="shrink-0" /> <span className="truncate">{tr('ui.newSong')}</span>
           </button>
           <button onClick={() => { setPicked([]); setTrash(!trash) }} aria-pressed={trash} title="Show deleted songs"

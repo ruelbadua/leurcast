@@ -101,7 +101,7 @@ export function BibleStandardView() {
         <p className="text-muted">No Bible translation is installed yet. The King James Version, the World English Bible, the American Standard Version, Reina-Valera 1909 and Louis Segond come with LeurCast and are added in a moment, without the internet. More public-domain Bibles (Luther 1912, Almeida, Synodal and others) can be downloaded, or import one you are licensed to use (a .json file; an .xml file in Zefania, OSIS, USFX, OpenSong or Holy Bible XML format, which is how NIV, NKJV, ESV and other translations are usually shared; USFM book files (.usfm, choose all the books together); or a one-verse-per-line .txt file).</p>
         {b.message && <p className="text-ok">{b.message}</p>}
         {b.error && <p role="alert" className="text-live">{b.error}</p>}
-        <div className="flex gap-2">
+        <div className="flex gap-2" data-part="add-bible">
           <button className={`${btn} border-preview bg-preview text-onaccent`} disabled={b.busy !== null} onClick={() => void b.addIncluded(FIRST_BIBLE)} data-add-kjv>Add the King James Version</button>
           <button className={btn} disabled={b.busy !== null} onClick={() => setCatalog(true)}><Download size={14} aria-hidden /> More Bibles…</button>
           <button className={btn} disabled={b.busy !== null} onClick={() => void b.importFile()}>Import translation…</button>

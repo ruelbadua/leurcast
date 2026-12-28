@@ -118,7 +118,7 @@ export function FloatingToolPanel() {
       className="fixed bottom-[76px] right-4 z-40 flex max-h-[min(60vh,520px)] w-[min(720px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl motion-safe:animate-[fadein_.15s_ease]">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2">
         <b className="text-sm text-ink">{TITLE[shown]}</b>
-        <button aria-label={`Close ${TITLE[shown]}`} title="Close (Esc)" onClick={close} className="ml-auto rounded-lg p-1 text-muted hover:bg-raised hover:text-ink"><X size={16} /></button>
+        <button data-tool-close aria-label={`Close ${TITLE[shown]}`} title="Close (Esc)" onClick={close} className="ml-auto rounded-lg p-1 text-muted hover:bg-raised hover:text-ink"><X size={16} /></button>
       </div>
       <div className="min-h-0 overflow-auto py-1">
         {shown === 'quick' && <QuickShow />}

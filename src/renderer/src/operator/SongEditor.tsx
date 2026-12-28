@@ -432,11 +432,11 @@ export function NewSongDialog() {
     <Modal title="New song" width={640}>
       <div className="flex flex-col gap-3 text-xs text-muted">
         <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1">Title<input autoFocus value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); setDupes(null) }} className={field} /></label>
+          <label className="flex flex-col gap-1">Title<input data-part="song-title" autoFocus value={title} maxLength={200} onChange={(e) => { setTitle(e.target.value); setDupes(null) }} className={field} /></label>
           <label className="flex flex-col gap-1">Author or songwriter<input value={author} maxLength={200} onChange={(e) => setAuthor(e.target.value)} className={field} /></label>
         </div>
         <label className="flex flex-col gap-1">Lyrics (optional)
-          <textarea value={lyrics} rows={10} spellCheck={false} onChange={(e) => { setLyrics(e.target.value); setDupes(null) }}
+          <textarea data-part="song-words" value={lyrics} rows={10} spellCheck={false} onChange={(e) => { setLyrics(e.target.value); setDupes(null) }}
             placeholder={'Paste lyrics here.\nA blank line starts a new slide.\nStart a section with a line like [Verse 1] or [Chorus].'}
             className={`${field} resize-y font-mono`} />
         </label>
@@ -456,7 +456,7 @@ export function NewSongDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
-          <button disabled={busy} onClick={() => void submit(dupes !== null)} className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent">
+          <button data-part="song-create" disabled={busy} onClick={() => void submit(dupes !== null)} className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent">
             {dupes ? 'Create anyway' : 'Create song'}
           </button>
         </div>

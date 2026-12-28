@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TOUR_STEPS } from '@shared/help'
 import { BrandLockup } from '../components/Brand'
+import { runTutorial } from './helpStore'
 import { useOperator } from './store'
 import { tourCardPlace, type TourBox as Box } from '@shared/tourPlace'
 import { pageZoom } from './FloatingMenu'
@@ -88,6 +89,7 @@ export function Tour() {
           <button className="text-xs text-muted hover:text-ink" onClick={close}>{last ? 'Close' : 'Skip tour'}</button>
           <span className="ml-auto" />
           <button className="rounded-sm border border-line bg-raised px-3 py-1.5 text-xs hover:border-muted disabled:opacity-40" disabled={i === 0} onClick={() => setI(i - 1)}>Back</button>
+          {last && <button data-tour-try className="rounded-sm border border-ok/60 bg-ok/10 px-3 py-1.5 text-xs hover:border-ok" onClick={() => { close(); runTutorial('first-song') }}>Try it: your first song</button>}
           <button className="rounded-sm bg-preview px-4 py-1.5 text-xs font-semibold text-onaccent" autoFocus onClick={() => (last ? close() : setI(i + 1))}>{last ? 'Finish' : 'Next'}</button>
         </div>
       </div>

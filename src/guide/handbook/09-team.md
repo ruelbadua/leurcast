@@ -23,9 +23,11 @@ Give each person a role, so that nobody can press the wrong button. {show:remote
 
 1. Read “The one page”.
 2. Take the tour in the help menu. {show:setup-checklist}
-3. Practise a whole service with Rehearsal on. {show:rehearsal}
-4. Sit beside an experienced operator for one service.
-5. Do the songs yourself, then the whole service.
+3. Do the first three tutorials: {try:first-song} {try:show-slides} {try:first-service}
+4. Practise a whole service with Rehearsal on. {show:rehearsal}
+5. Sit beside an experienced operator for one service.
+6. Do the songs yourself, then the whole service.
+7. Once a month: {try:emergency}
 
 ## Our own notes
 

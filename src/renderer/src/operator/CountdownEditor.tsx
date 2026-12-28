@@ -167,7 +167,7 @@ export function CountdownEditor() {
           </Stage>
         </div></div>
         <div className="flex gap-2">
-          <button className={`${ed.primary} flex-1 py-3 text-sm`} onClick={() => void (live ? cmd({ type: 'hideProp', id: COUNTDOWN_PROP }) : goLive())}>{live ? <><EyeOff size={16} /> Hide from screens</> : <><Eye size={16} /> Go Live</>}</button>
+          <button data-part="countdown-live" className={`${ed.primary} flex-1 py-3 text-sm`} onClick={() => void (live ? cmd({ type: 'hideProp', id: COUNTDOWN_PROP }) : goLive())}>{live ? <><EyeOff size={16} /> Hide from screens</> : <><Eye size={16} /> Go Live</>}</button>
           {cd.mode === 'duration' && (
             <>
               <TimerButtons timer={countdownTimer(cd)} labels />

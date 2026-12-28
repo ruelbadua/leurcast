@@ -114,7 +114,7 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
       </button>
       {fit < 4 && <span className="mx-0.5 h-5 w-px bg-line" aria-hidden />}
       {fit < 4 && quick.map((a) => (
-        <button key={a.id} disabled={off(a)} onClick={() => run(a.id)} title={off(a) ? (blocked ?? '') : a.hint} aria-label={a.label}
+        <button key={a.id} data-part={`add-${a.id}`} disabled={off(a)} onClick={() => run(a.id)} title={off(a) ? (blocked ?? '') : a.hint} aria-label={a.label}
           className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs text-ink transition-colors hover:bg-raised disabled:opacity-40 disabled:hover:bg-transparent">
           <a.icon size={15} aria-hidden /> {labels && <span>{a.label}</span>}
         </button>
@@ -126,7 +126,7 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
               <div key={g.name} className="flex flex-col gap-0.5">
                 <MenuLabel>{g.name}</MenuLabel>
                 {ACTIONS.filter((a) => g.ids.includes(a.id)).map((a) => (
-                  <button key={a.id} role="menuitem" disabled={off(a)} title={off(a) ? (a.id === 'countdown' && target !== 'service' ? 'A countdown is added to a service' : blocked ?? '') : undefined} className={`${menuItem} items-start`} onClick={() => { setAnchor(null); run(a.id) }}>
+                  <button key={a.id} role="menuitem" data-part={`add-${a.id}`} disabled={off(a)} title={off(a) ? (a.id === 'countdown' && target !== 'service' ? 'A countdown is added to a service' : blocked ?? '') : undefined} className={`${menuItem} items-start`} onClick={() => { setAnchor(null); run(a.id) }}>
                     <MenuIcon><a.icon size={15} aria-hidden /></MenuIcon>
                     <span className="min-w-0"><span className="block font-medium">{a.label}{a.id === 'web' && !webOk && <ProMark />}</span><span className="block text-[11px] leading-snug text-muted">{a.hint}</span></span>
                   </button>

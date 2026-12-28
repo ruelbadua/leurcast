@@ -54,7 +54,7 @@ export function NewPlaylistDialog() {
   return (
     <Modal title="New playlist" width={500}>
       <div className="flex flex-col gap-3 text-xs text-muted">
-        <label className="flex flex-col gap-1">Name<input autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className={field} /></label>
+        <label className="flex flex-col gap-1">Name<input data-part="service-name" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className={field} /></label>
         <label className="flex flex-col gap-1">Event (optional)<input value={eventName} maxLength={120} onChange={(e) => setEventName(e.target.value)} className={field} /></label>
         {!isTemplate && <label className="flex flex-col gap-1">Service date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>}
         <label className="flex flex-col gap-1">Start from
@@ -70,7 +70,7 @@ export function NewPlaylistDialog() {
         <div className="flex justify-end gap-2">
           <button className={`${btn} mr-auto`} onClick={() => setDialog('planningCenter')} title="Make this service from a plan in Planning Center Services, with its songs" data-from-pco>From Planning Center…</button>
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
-          <button className={primary} disabled={busy} onClick={() => void submit()}>Create playlist</button>
+          <button data-part="service-create" className={primary} disabled={busy} onClick={() => void submit()}>Create playlist</button>
         </div>
       </div>
     </Modal>
@@ -98,7 +98,7 @@ export function AddSongDialog() {
       <div className="flex flex-col gap-3 text-xs text-muted">
         <input autoFocus type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles, authors, lyrics"
           aria-label="Search songs" className={field} />
-        <ul ref={view.ref} onScroll={view.onScroll} className="max-h-[320px] overflow-auto rounded-sm border border-line">
+        <ul data-part="add-song-list" ref={view.ref} onScroll={view.onScroll} className="max-h-[320px] overflow-auto rounded-sm border border-line">
           {view.before > 0 && <li aria-hidden style={{ height: view.before }} />}
           {view.rows.map((s, i) => (
             <li key={s.id} style={{ height: view.height(s) }} aria-setsize={results.length} aria-posinset={view.first + i + 1} className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0">
@@ -113,7 +113,7 @@ export function AddSongDialog() {
           {view.after > 0 && <li aria-hidden style={{ height: view.after }} />}
           {results.length === 0 && <li className="px-3 py-4">{query ? 'No songs match.' : 'Your library is empty. Create songs in the Songs view first.'}</li>}
         </ul>
-        <div className="flex justify-end"><button className={primary} onClick={() => setDialog(null)}>Done</button></div>
+        <div className="flex justify-end"><button data-part="add-song-done" className={primary} onClick={() => setDialog(null)}>Done</button></div>
       </div>
     </Modal>
   )
@@ -152,7 +152,7 @@ export function AddSlideDialog() {
   return (
     <Modal title="Add text slide" width={500}>
       <div className="flex flex-col gap-3 text-xs text-muted">
-        <div className="flex flex-wrap gap-1.5">
+        <div data-part="add-slide-ideas" className="flex flex-wrap gap-1.5">
           {chips.map((c) => <button key={c} className={btn} onClick={() => { setTitle(c); if (!text) setText(c) }}>{c}</button>)}
         </div>
         <label className="flex flex-col gap-1">Title (shown to you only)<input autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
@@ -165,7 +165,7 @@ export function AddSlideDialog() {
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
           {target === 'service' && <button className={`${btn} flex items-center gap-1.5`} data-add-and-design disabled={busy} title={DESIGN_HINT} onClick={() => void design()}><Layers size={14} aria-hidden /> Add &amp; design…</button>}
-          <button className={primary} disabled={busy} onClick={() => void submit()}>{target === 'service' ? 'Add to service' : 'Add slide'}</button>
+          <button data-part="add-slide-add" className={primary} disabled={busy} onClick={() => void submit()}>{target === 'service' ? 'Add to service' : 'Add slide'}</button>
         </div>
       </div>
     </Modal>

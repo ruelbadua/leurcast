@@ -3,11 +3,9 @@ import { createPortal } from 'react-dom'
 import { HELP_TOPICS } from '@shared/help'
 import { pointerCardPlace, type TourBox } from '@shared/tourPlace'
 import { pageZoom } from './FloatingMenu'
-import { openHandbook, openHelp, useHelp, type HelpPoint } from './helpStore'
+import { openHandbook, openHelp, sameBox, useHelp, type HelpPoint } from './helpStore'
 import { PlacePath } from './HelpPanel'
 import { useUi } from './uiPrefs'
-
-const same = (a: TourBox | null, b: TourBox | null): boolean => a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height)
 
 /**
  * Round 210: what "Show me" draws: a frame around the part and a small card beside it. Nothing is covered or blocked: the frame lets
@@ -39,7 +37,7 @@ function Pointer({ point }: { point: HelpPoint }) {
       const left = r ? Math.max(lim.l, r.left / z) : 0, top = r ? Math.max(lim.t, r.top / z) : 0
       const b = r && r.width > 0 && r.height > 0 ? { left, top, width: Math.min(lim.r, r.right / z) - left, height: Math.min(lim.b, r.bottom / z) - top } : null
       const shown = b && b.width > 4 && b.height > 4 ? b : null
-      setBox((o) => (same(o, shown) ? o : shown))
+      setBox((o) => (sameBox(o, shown) ? o : shown))
       const c = card.current?.getBoundingClientRect()
       if (c) setSize((o) => (o.w === c.width / z && o.h === c.height / z && o.vw === vw && o.vh === vh ? o : { w: c.width / z, h: c.height / z, vw, vh }))
     }

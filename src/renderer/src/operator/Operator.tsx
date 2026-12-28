@@ -3,7 +3,7 @@ import { DeskPairPrompt } from './DeskViews'
 import { StandInSound } from './StandInSound'
 import { ExtraOutputsEditor } from './ExtraOutputsEditor'
 import { Output2Editor } from './Output2Editor'
-import { clickerAction, type KeyFocus } from '@shared/liveNav'
+import { clickerAction, plainStep, type KeyFocus } from '@shared/liveNav'
 import { ShrinkProgress } from './ShrinkProgress'
 import { CountdownDesigner } from './CountdownDesigner'
 import { PlanningCenterDialog } from './PlanningCenterDialog'
@@ -56,6 +56,7 @@ import { useHelp } from './helpStore'
 import { useT } from './useT'
 import { isRtl, pickLanguage } from '@shared/i18n'
 import { Tour, tourSeen } from './Tour'
+import { TutorialCard } from './TutorialCard'
 import { SetupChecklist } from './SetupChecklist'
 import { FirewallNotice } from './FirewallNotice'
 import { WebLinkDialog } from './WebLinkDialog'
@@ -191,7 +192,7 @@ function HelpHost() {
   const over = useHelp((s) => s.over)
   // The window under it was closed (a clicker, the phone): Help goes with it.
   useEffect(() => { if (over && (!dialog || dialog === 'help')) useHelp.getState().set({ over: false }) }, [over, dialog])
-  return <>{(dialog === 'help' || (over && dialog)) && <HelpPanel />}<HelpPointer /></>
+  return <>{(dialog === 'help' || (over && dialog)) && <HelpPanel />}<HelpPointer /><TutorialCard /></>
 }
 
 /** Key handling uses the (possibly customized) bindings. Plain keys never fire while typing; only Ctrl combos marked for it do. */
@@ -207,7 +208,9 @@ function useShortcuts() {
       const id = lookup.get(combo)
       // Round 130: Next and Previous are decided in onClicker alone. When it leaves the key (a list, a slider, words being typed),
       // the key belongs to that control, so it must not turn the slide here either.
-      if (id === 'next' || id === 'previous') return
+      // Round 212: Space, and a key of one's own for Next or Previous, are no clicker keys: they are decided here, as every other
+      // shortcut is (Round 130 had left them with nobody, so Space did nothing). Lists, tabs and menus keep their Space.
+      if ((id === 'next' || id === 'previous') && !plainStep(e.key, keyFocus(e.target))) return
       if (s.dialog) return
       if (!id) { if (!isTyping(e.target) && runHotkey(combo, s)) e.preventDefault(); return }
       if (isTyping(e.target) && !(ACTION_BY_ID[id].whileTyping && combo.includes('Ctrl+'))) return

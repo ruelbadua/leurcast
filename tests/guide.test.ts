@@ -1,3 +1,4 @@
+import { TUTORIALS, tutorialOf } from '../src/shared/tutorials'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -14,13 +15,14 @@ import { resolveBindings } from '../src/shared/shortcuts'
 const keys = resolveBindings({}), en = { lang: 'en', keys }
 const TEXTS: { file: string; blocks: Block[] }[] = [
   ...HELP_FILES.flatMap((f) => parseTopics(f.raw).map((t) => ({ file: `${f.file} › ${t.title}`, blocks: t.blocks }))),
-  ...HANDBOOK.map((c) => ({ file: c.file, blocks: c.blocks }))
+  ...HANDBOOK.map((c) => ({ file: c.file, blocks: c.blocks })),
+  ...TUTORIALS.flatMap((t) => [{ file: t.file, blocks: t.intro }, ...t.steps.map((s) => ({ file: `${t.file} › ${s.title}`, blocks: s.blocks }))])
 ]
 const isTopic = (id: string): boolean => HELP_TOPICS.some((t) => t.id === id)
 
 describe('the guide fits the app', () => {
   it('every filled-in name exists: keys, buttons, pages, articles', () => {
-    expect(TEXTS.flatMap((x) => guideProblems(x.blocks.flatMap(blockTexts), isTopic, (id) => !!spotOf(id)).map((p) => `${x.file}: ${p}`))).toEqual([])
+    expect(TEXTS.flatMap((x) => guideProblems(x.blocks.flatMap(blockTexts), isTopic, (id) => !!spotOf(id), (id) => !!tutorialOf(id)).map((p) => `${x.file}: ${p}`))).toEqual([])
   })
   it('every name in ** ** is still a word on the screen', () => {
     const all = (dir: string): string[] => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return p.includes('guide') && statSync(p).isDirectory() ? [] : statSync(p).isDirectory() ? all(p) : /\.tsx?$/.test(f) ? [readFileSync(p, 'utf8')] : [] })

@@ -46,8 +46,8 @@ export function ControlBar() {
   return (
     <footer ref={bar} className={`col-span-full flex min-w-0 items-center gap-2 border-t ${fit >= 3 ? 'overflow-x-auto' : ''} border-line bg-panel px-4`} aria-label="Playback controls" data-tour="controls">
       <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Navigation">
-        <button className={btn()} onClick={() => step(-1)} title="Previous slide (Left arrow)"><SkipBack size={16} aria-hidden /> {named(t('ctl.previous'), 2)}</button>
-        <button className={btn()} onClick={() => step(1)} title="Next slide (Space or Right arrow)"><SkipForward size={16} aria-hidden /> {named(t('ctl.next'), 2)}</button>
+        <button data-part="previous" className={btn()} onClick={() => step(-1)} title="Previous slide (Left arrow)"><SkipBack size={16} aria-hidden /> {named(t('ctl.previous'), 2)}</button>
+        <button data-part="next" className={btn()} onClick={() => step(1)} title="Next slide (Space or Right arrow)"><SkipForward size={16} aria-hidden /> {named(t('ctl.next'), 2)}</button>
         {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(-1)} title="Previous service item (Ctrl+Page Up)" aria-label={`${t('ctl.item')} −`}><ChevronsLeft size={16} aria-hidden /></button>}
         {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(1)} title="Next service item (Ctrl+Page Down)" aria-label={`${t('ctl.item')} +`}><ChevronsRight size={16} aria-hidden /></button>}
       </div>
@@ -84,8 +84,8 @@ export function ControlBar() {
       <span className="mx-1 h-7 w-px shrink-0 bg-line" aria-hidden />
       <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="What is on the screen">
         <button className={btn()} disabled={nothingLive} onClick={() => cmd({ type: 'clearBackground' })} title="Clear background (keeps the text)"><ImageOff size={16} aria-hidden /> {label(t('ctl.clearBackground'))}</button>
-        <button className={btn()} disabled={nothingLive} onClick={() => cmd({ type: 'clearText' })} title="Clear text (keeps the background) (C)"><Type size={16} aria-hidden /> {label(t('ctl.clearText'))}</button>
-        <button className={btn(live.frozen ? on : '')} onClick={() => cmd({ type: 'freeze' })} aria-pressed={!!live.frozen} title="Freeze: hold what the audience sees while you prepare the next slide (F)"><Snowflake size={16} aria-hidden /> {label(live.frozen ? t('ctl.unfreeze') : t('ctl.freeze'))}</button>
+        <button data-part="clear-text" className={btn()} disabled={nothingLive} onClick={() => cmd({ type: 'clearText' })} title="Clear text (keeps the background) (C)"><Type size={16} aria-hidden /> {label(t('ctl.clearText'))}</button>
+        <button data-part="freeze" className={btn(live.frozen ? on : '')} onClick={() => cmd({ type: 'freeze' })} aria-pressed={!!live.frozen} title="Freeze: hold what the audience sees while you prepare the next slide (F)"><Snowflake size={16} aria-hidden /> {label(live.frozen ? t('ctl.unfreeze') : t('ctl.freeze'))}</button>
       </div>
       {live.current?.elements?.some((e) => e.kind === 'camera' && e.input?.audio) && (
         <button className={btn(settings.cameraAudioMuted ? '' : 'border-ok bg-ok/15 text-ok')} aria-pressed={!settings.cameraAudioMuted} onClick={() => void saveSetting('cameraAudioMuted', !settings.cameraAudioMuted)}
@@ -123,7 +123,7 @@ export function ControlBar() {
       )}
       <span className={`ml-2 flex-1 truncate text-xs text-muted ${fit >= 2 ? 'min-w-0' : 'min-w-[60px]'}`} aria-live="polite" title={progress}>{progress}</span>
       <FloatingToolButtons compact={fit >= 2} />
-      <button onClick={() => cmd({ type: 'black' })} aria-pressed={live.black} title="Black screen: cover the audience screen at once. Press again to bring it back (B)"
+      <button data-part="black" onClick={() => cmd({ type: 'black' })} aria-pressed={live.black} title="Black screen: cover the audience screen at once. Press again to bring it back (B)"
         aria-label={live.black ? t('ctl.blackOn') : t('ctl.black')}
         className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border-2 ${fit >= 3 ? 'sticky end-0 z-10 px-3' : 'px-5'} py-2 text-sm font-bold transition-colors ${live.black ? 'border-live bg-live text-white' : 'border-live bg-panel text-live hover:bg-raised'}`}>
         <EyeOff size={16} aria-hidden /> {fit < 3 && (live.black ? t('ctl.blackOn') : t('ctl.black'))}

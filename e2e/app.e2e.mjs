@@ -225,6 +225,22 @@ step('Settings opens on its pages, and the licence page shows the Free plan', as
   await op.keyboard.press('Escape')
 })
 
+step('a guided tutorial points, waits and goes on, in Rehearsal', async () => {
+  await op.evaluate(() => window.api.live.dispatch({ type: 'clearAll' })) // a tutorial does not start while something is live
+  await op.locator('[data-help-menu]').click()
+  await op.getByRole('menuitem', { name: 'Guided tutorials' }).click()
+  await op.locator('[data-tutorial-start="quick-message"]').click()
+  const at = (n) => op.locator(`[data-tutorial="quick-message"][data-tutorial-step="${n}"]`).waitFor()
+  await at(0)
+  await op.locator('[data-tutorial-frame]').waitFor()
+  await op.locator('[data-tour="rehearsal"]').click()
+  await at(1)
+  await shot('tutorial')
+  await op.locator('[data-tutorial-stop]').click()
+  await op.locator('[data-tutorial]').waitFor({ state: 'detached' })
+  await op.locator('[data-tour="rehearsal"]').click()
+})
+
 step('keeps the library after a restart, without the tour', async () => {
   await quit()
   await launch()

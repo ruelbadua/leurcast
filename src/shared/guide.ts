@@ -16,11 +16,12 @@ export type Seg =
   | { t: 'at'; place: string } // {at:settings:audio}: where a page is
   | { t: 'show'; topic: string } // {show:audio-settings}: a Show me button
   | { t: 'read'; topic: string } // {read:lip-sync}: a link to a help topic
+  | { t: 'try'; tutorial: string } // {try:first-song}: a button that starts a tutorial
 export type Block =
-  | { t: 'p' | 'note' | 'h3' | 'h4' | 'write'; text: string }
+  | { t: 'p' | 'note' | 'h3' | 'h4' | 'write' | 'copy'; text: string }
   | { t: 'steps' | 'list' | 'checks'; items: string[] }
 
-const TOKEN = /\*\*(?=\S)(.+?)(?<=\S)\*\*|\{(key|ui|at|show|read):([A-Za-z0-9.:-]+)\}/g
+const TOKEN = /\*\*(?=\S)(.+?)(?<=\S)\*\*|\{(key|ui|at|show|read|try):([A-Za-z0-9.:-]+)\}/g
 
 export function parseInline(text: string): Seg[] {
   const out: Seg[] = []
@@ -31,6 +32,7 @@ export function parseInline(text: string): Seg[] {
     else if (m[2] === 'key') out.push({ t: 'key', id: m[3] })
     else if (m[2] === 'ui') out.push({ t: 'ui', key: m[3] })
     else if (m[2] === 'at') out.push({ t: 'at', place: m[3] })
+    else if (m[2] === 'try') out.push({ t: 'try', tutorial: m[3] })
     else out.push({ t: m[2] as 'show' | 'read', topic: m[3] })
     last = m.index + m[0].length
   }
@@ -50,7 +52,11 @@ export function parseBlocks(lines: string[]): Block[] {
   for (const line of lines) {
     if (!line.trim()) { open = null; continue }
     const item = ITEM.find(([re]) => re.test(line)), one = LINE.find(([re]) => re.test(line))
-    if (item) {
+    if (/^\| ?/.test(line)) { // words to copy keep their lines
+      const text = line.replace(/^\| ?/, '')
+      if (open?.t === 'copy') open.text += `\n${text}`
+      else { open = { t: 'copy', text }; out.push(open) }
+    } else if (item) {
       const text = line.replace(item[0], '')
       if (open && open.t === item[1]) (open as { items: string[] }).items.push(text)
       else { open = { t: item[1], items: [text] }; out.push(open) }
@@ -84,13 +90,13 @@ export function segText(s: Seg, n: GuideNames, titleOf: (id: string) => string =
     case 'ui': return translate(n.lang, s.key as Key)
     case 'at': return placeText(s.place, n.lang)
     case 'read': { const w = titleOf(s.topic); return w ? `“${w}”` : '' }
-    case 'show': return ''
+    case 'show': case 'try': return ''
   }
 }
 export const plainText = (text: string, n: GuideNames, titleOf?: (id: string) => string): string => parseInline(text).map((s) => segText(s, n, titleOf)).join('').replace(/ {2,}/g, ' ').trim()
 
 /** What is wrong in a text, in words that say what to correct. The tests print these with the name of the file. */
-export function guideProblems(texts: string[], isTopic: (id: string) => boolean, canShow: (id: string) => boolean): string[] {
+export function guideProblems(texts: string[], isTopic: (id: string) => boolean, canShow: (id: string) => boolean, isTutorial: (id: string) => boolean = () => true): string[] {
   const out: string[] = []
   for (const text of texts) {
     for (const s of parseInline(text)) {
@@ -98,10 +104,11 @@ export function guideProblems(texts: string[], isTopic: (id: string) => boolean,
       if (s.t === 'ui' && !(s.key in en)) out.push(`{ui:${s.key}} is not a name in src/shared/i18n/en.ts`)
       if (s.t === 'at' && !(s.place in PLACES)) out.push(`{at:${s.place}} is not a place (see PLACES in src/shared/helpCenter.ts)`)
       if (s.t === 'read' && !isTopic(s.topic)) out.push(`{read:${s.topic}} is not a help topic`)
+      if (s.t === 'try' && !isTutorial(s.tutorial)) out.push(`{try:${s.tutorial}} is not a tutorial`)
       if (s.t === 'show' && !canShow(s.topic)) out.push(`{show:${s.topic}} is not a help topic with a place to point at`)
     }
     const rest = text.replace(TOKEN, '')
-    if (/\{(key|ui|at|show|read)\b|\*\*/.test(rest)) out.push(`a { } or ** is not closed in: ${text.slice(0, 80)}`)
+    if (/\{(key|ui|at|show|read|try)\b|\*\*/.test(rest)) out.push(`a { } or ** is not closed in: ${text.slice(0, 80)}`)
   }
   return out
 }

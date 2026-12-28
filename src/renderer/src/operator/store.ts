@@ -16,7 +16,7 @@ import type {
 } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/validate'
 import { applyCue, cueText, lookOf, type CountdownCue } from '@shared/countdownItem'
-import { COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
+import { afterRehearsal, COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
 import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
 /** unsaved: an edit is waiting for its save; saving: it is being written now. */
@@ -248,6 +248,9 @@ interface OperatorState {
   refreshDisplays: () => Promise<void>
   toggleAudience: () => Promise<void>
 }
+
+/** Round 212: the messages and props there were when rehearsal began, and whether the service's own countdown started meanwhile. */
+export const practice: { before: import('@shared/types').OverlayState | null; countdownIsReal: boolean } = { before: null, countdownIsReal: false }
 
 let scratchTimer: ReturnType<typeof setTimeout> | null = null
 let songTimer: ReturnType<typeof setTimeout> | null = null
@@ -1241,7 +1244,13 @@ export const useOperator = create<OperatorState>((set, get) => {
     },
     cmd: send,
     setRehearsal: (on) => {
-      window.api.live.setRehearsal(on).catch((e: Error) => set({ notice: `Could not change rehearsal mode: ${e.message}` }))
+      const change = async (): Promise<void> => {
+        const overlay = await window.api.overlay.state()
+        if (on) { if (!get().live.rehearsal) { practice.before = overlay; practice.countdownIsReal = false } }
+        else if (get().live.rehearsal) for (const c of afterRehearsal(practice.before, overlay, practice.countdownIsReal)) await window.api.overlay.command(c)
+        await window.api.live.setRehearsal(on)
+      }
+      change().catch((e: Error) => set({ notice: `Could not change rehearsal mode: ${e.message}` }))
     },
 
     saveSetting: async (key, value) => {

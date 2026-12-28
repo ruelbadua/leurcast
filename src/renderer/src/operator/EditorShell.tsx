@@ -34,7 +34,7 @@ export function EditorShell({ title, icon, onClose, children, footer, subtitle, 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {headerExtra}
             <HelpButton what={title} />
-            <button aria-label="Close" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-ink"><X size={18} /></button>
+            <button data-part="editor-close" aria-label="Close" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-ink"><X size={18} /></button>
           </div>
         </header>
         <div className={responsive ? 'flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden' : 'flex min-h-0 flex-1'}>{children}</div>

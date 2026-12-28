@@ -50,7 +50,7 @@ export function PlaylistSidebar() {
   const { tab, setTab } = usePlaylistTab()
   const shown: Tab = playlist ? tab : 'services'
   const tabBtn = (t: Tab, label: string, Icon: typeof Plus) => (
-    <button role="tab" aria-selected={shown === t} disabled={t === 'order' && !playlist} onClick={() => setTab(t)}
+    <button role="tab" data-part={`tab-${t}`} aria-selected={shown === t} disabled={t === 'order' && !playlist} onClick={() => setTab(t)}
       className={`flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold disabled:opacity-40 ${shown === t ? 'bg-preview text-onaccent' : 'text-muted hover:text-ink'}`}>
       <Icon size={14} aria-hidden /> {label}
     </button>

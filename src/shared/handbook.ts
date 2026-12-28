@@ -43,6 +43,7 @@ function blockHtml(b: Block, n: GuideNames): string {
     case 'h3': return `<h2>${t(b.text)}</h2>`
     case 'h4': return `<h3>${t(b.text)}</h3>`
     case 'note': return `<div class="tip">${t(b.text)}</div>`
+    case 'copy': return `<pre>${esc(b.text)}</pre>`
     case 'write': return `<div class="write"><span>${t(b.text)}</span><i></i></div>`
     case 'steps': return `<ol>${b.items.map((i) => `<li>${t(i)}</li>`).join('')}</ol>`
     case 'list': return `<ul>${b.items.map((i) => `<li>${t(i)}</li>`).join('')}</ul>`

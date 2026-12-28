@@ -116,6 +116,20 @@ export function timerText(def: TimerDef | undefined, overlay: OverlayState, now:
 /** What a screen the audience can see gets while the operator is rehearsing: no messages or props. Timers keep running. */
 export const hiddenFromAudience = (o: OverlayState): OverlayState => ({ ...o, messages: [], props: [] })
 
+/**
+ * Round 212: what has to happen when rehearsal ends, so that the screens go on with what they had: messages and props put up while
+ * practising come down (they went on the projector at that moment), and a prop taken down while practising returns. A countdown that
+ * started by itself for the service meanwhile is real and stays.
+ */
+export function afterRehearsal(before: OverlayState | null, now: OverlayState, countdownIsReal: boolean): OverlayCommand[] {
+  const had = new Set(before?.messages.map((m) => m.key)), props = before?.props ?? []
+  return [
+    ...now.messages.filter((m) => !had.has(m.key)).map((m): OverlayCommand => ({ type: 'hideMessage', id: m.key })),
+    ...now.props.filter((p) => !props.includes(p) && !(countdownIsReal && p === COUNTDOWN_PROP)).map((id): OverlayCommand => ({ type: 'hideProp', id })),
+    ...props.filter((p) => !now.props.includes(p) && p !== COUNTDOWN_PROP).map((id): OverlayCommand => ({ type: 'showProp', id }))
+  ]
+}
+
 /** The countdown screen is switched on and off like a prop, under this id; its timer runs under COUNTDOWN_TIMER. */
 export const COUNTDOWN_PROP = '__countdown'
 export const COUNTDOWN_TIMER = 'cd:main'

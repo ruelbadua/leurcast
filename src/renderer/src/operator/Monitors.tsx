@@ -202,7 +202,7 @@ export function LiveControls() {
   return (
     <div className="flex gap-2">
       <button aria-label="Black screen" aria-pressed={live.black} title="Hide everything: black screen (toggle)" className={ctl(live.black)} onClick={() => cmd({ type: 'black' })}><EyeOff size={18} /></button>
-      <button aria-label={live.textCleared ? 'Show the words again' : 'Hide the words'} aria-pressed={live.textCleared} title={live.textCleared ? 'Show the words again' : 'Hide the words, keep the background'} className={ctl(live.textCleared)} disabled={!live.current}
+      <button data-part="words-button" aria-label={live.textCleared ? 'Show the words again' : 'Hide the words'} aria-pressed={live.textCleared} title={live.textCleared ? 'Show the words again' : 'Hide the words, keep the background'} className={ctl(live.textCleared)} disabled={!live.current}
         onClick={() => (live.textCleared && live.current ? goLiveSlide(live.current) : cmd({ type: 'clearText' }))}>{live.textCleared ? <CaptionsOff size={18} /> : <Captions size={18} />}</button>
     </div>
   )

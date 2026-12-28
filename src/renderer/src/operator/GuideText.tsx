@@ -1,9 +1,13 @@
 import { Fragment } from 'react'
-import { Check, Lightbulb, MousePointerClick } from 'lucide-react'
+import { Check, Copy, GraduationCap, Lightbulb, MousePointerClick } from 'lucide-react'
 import { keyNames, parseInline, placeText, type Block } from '@shared/guide'
 import { helpTitle } from '@shared/handbook'
 import { resolveBindings } from '@shared/shortcuts'
 import type { Key } from '@shared/i18n'
+import { tutorialOf } from '@shared/tutorials'
+import { runTutorial } from './helpStore'
+import { toast } from './Toasts'
+import { whyNotNow } from './tutorialStore'
 import { useOperator } from './store'
 import { useT } from './useT'
 
@@ -33,6 +37,8 @@ function Inline({ text, read, show }: Links & { text: string }) {
               : <Fragment key={i}>{keys.map((k, n) => <Fragment key={k}>{n > 0 && ' or '}<kbd className="whitespace-nowrap rounded-md border border-line bg-raised px-1.5 py-px font-sans text-[0.92em] font-semibold text-ink">{k}</kbd></Fragment>)}</Fragment>
           }
           case 'read': return <button key={i} type="button" data-guide-read={s.topic} onClick={() => read(s.topic)} className="text-left text-preview underline decoration-preview/40 underline-offset-2 hover:decoration-preview">{helpTitle(s.topic)}</button>
+          case 'try': return <button key={i} type="button" data-guide-try={s.tutorial} title={tutorialOf(s.tutorial)?.about} onClick={() => { const why = whyNotNow(); if (why) toast(why, 'info'); else runTutorial(s.tutorial) }}
+            className="ml-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-ok/50 bg-ok/10 px-2 py-px align-baseline text-xs font-semibold text-ink hover:border-ok"><GraduationCap size={12} aria-hidden /> {tutorialOf(s.tutorial)?.title}</button>
           case 'show': return show && <button key={i} type="button" data-guide-show={s.topic} onClick={() => show(s.topic)} title={`Show me: ${helpTitle(s.topic)}. Nothing is pressed or sent live.`} aria-label={`Show me: ${helpTitle(s.topic)}`}
             className="ml-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-preview/50 bg-preview/10 px-2 py-px align-baseline text-xs font-semibold text-ink hover:border-preview hover:bg-preview/20"><MousePointerClick size={12} aria-hidden /> Show me</button>
         }
@@ -52,6 +58,12 @@ export function GuideText({ blocks, ticks, ...links }: Links & { blocks: Block[]
           case 'h4': return <h5 key={i} data-guide-block={i} className="mb-1.5 mt-4 text-sm font-semibold text-ink first:mt-0">{line(b.text)}</h5>
           case 'p': return <p key={i} className="mb-2.5 leading-relaxed">{line(b.text)}</p>
           case 'note': return <p key={i} className="my-3 flex gap-2.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 leading-relaxed"><Lightbulb size={16} aria-hidden className="mt-1 shrink-0 text-warn" /><span>{line(b.text)}</span></p>
+          case 'copy': return (
+            <div key={i} className="relative mb-3 rounded-lg border border-line bg-base">
+              <pre className="max-h-32 overflow-auto whitespace-pre-wrap px-3 py-2 font-mono text-xs leading-snug text-ink">{b.text}</pre>
+              <button type="button" data-guide-copy onClick={() => void navigator.clipboard.writeText(b.text).then(() => toast('Copied. Press Ctrl+V in the field.'))} className="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink hover:border-muted"><Copy size={12} aria-hidden /> Copy</button>
+            </div>
+          )
           case 'write': return <p key={i} className="mb-1.5 flex items-end gap-2"><span>{line(b.text)}</span><span aria-hidden className="min-w-16 flex-1 border-b border-line" /></p>
           case 'steps': return (
             <ol key={i} className="mb-3 flex flex-col gap-1.5">

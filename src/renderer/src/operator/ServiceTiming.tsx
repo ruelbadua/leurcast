@@ -9,7 +9,7 @@ import { normalizeCombo, RESERVED_KEYS, resolveBindings } from '@shared/shortcut
 import type { MediaState, PlaylistItem } from '@shared/types'
 import { videoOnAir } from '@shared/mediaReducer'
 import { useMedia } from './mediaStore'
-import { useOperator } from './store'
+import { practice, useOperator } from './store'
 import { NextScheduled } from './Scheduler'
 
 /**
@@ -97,6 +97,7 @@ export function useServiceStart(): void {
           await cmd({ type: 'timerReset', id: COUNTDOWN_TIMER })
           const at = countdownStartedAt(startsAt, c)
           await cmd(at === undefined ? { type: 'timerStart', id: COUNTDOWN_TIMER } : { type: 'timerStart', id: COUNTDOWN_TIMER, startedAt: at })
+          practice.countdownIsReal = true // also when the operator is still rehearsing
           await cmd({ type: 'showProp', id: COUNTDOWN_PROP }) // shown on the audience screen, the stage or both, as set in the Countdown window
           if (c.showOn !== 'stage') useOperator.getState().ensureAudience()
         }

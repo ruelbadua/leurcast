@@ -5,7 +5,7 @@ import { ServiceModeSwitch, useServiceMode } from './serviceMode'
 import { FloatingMenu, MenuIcon, menuItem, type MenuAnchor } from './FloatingMenu'
 import { useUpdates } from './UpdatesCard'
 import { openSettingsAt } from './SettingsDialog'
-import { BookOpen, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone, Heart, KeyRound, PanelsTopLeft, ClipboardList } from 'lucide-react'
+import { BookOpen, GraduationCap, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone, Heart, KeyRound, PanelsTopLeft, ClipboardList } from 'lucide-react'
 import { openExtrasEditor } from './openEditors'
 import { sectionsOf } from '@shared/organize'
 import type { MediaAsset, PresentationSummary, SongSummary } from '@shared/types'
@@ -30,7 +30,7 @@ import { useControl } from './controlStore'
 import { isActive } from '@shared/stream'
 import { confirmAsk } from './confirm'
 import { useControlTab } from './ControlViews'
-import { openHandbook, openHelp } from './helpStore'
+import { openHandbook, openHelp, openTutorials } from './helpStore'
 import { useOperator } from './store'
 
 /** Saved, Saving or Unsaved changes, so the operator always knows whether leaving now would lose work. */
@@ -110,6 +110,7 @@ function HelpMenu({ className, label }: { className: string; label: string }) {
         <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Help" width={260}>
           {item('Help topics', BookOpen, () => openHelp(), 'Search every topic (?)')}
           {item('Operator handbook', ClipboardList, () => openHandbook(), 'A service from preparing to shutting down, with checklists')}
+          {item('Guided tutorials', GraduationCap, () => openTutorials(), 'Learn by doing: a card points, waits and goes on')}
           {item('Keyboard shortcuts', Keyboard, () => setDialog('shortcuts'), 'See and change the keys')}
           {item('Getting started tour', Sparkles, () => setDialog('tour'), 'A one-minute tour of a service')}
           {item('Setup checklist', ListChecks, () => setDialog('checklist'), 'Screens, stream, sound, chat and backup')}
@@ -383,7 +384,7 @@ export function TopBar() {
         {audience.open && displays.length > 1 && (
           <button onClick={() => void setAudienceFullscreen(audience.mode !== 'fullscreen')} title={audience.mode === 'fullscreen' ? t('top.exitFullscreen') : t('top.returnFullscreen')} className={icon} aria-label={audience.mode === 'fullscreen' ? t('top.exitFullscreen') : t('top.returnFullscreen')}><Tv size={15} /></button>
         )}
-        <button aria-pressed={stage.open} aria-label={t('mod.stage')} onClick={() => void toggleStage()} title={`${named('stage')}${stageText}. Click to ${stage.open ? 'close' : 'open'} the stage screen.`}
+        <button data-part="stage-button" aria-pressed={stage.open} aria-label={t('mod.stage')} onClick={() => void toggleStage()} title={`${named('stage')}${stageText}. Click to ${stage.open ? 'close' : 'open'} the stage screen.`}
           className={`${screenChip} ${stage.open ? 'border-ok bg-ok/15 text-ok' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
           <Tv size={14} aria-hidden />{fit < 1 && <span data-screen-label="stage">{own('stage') || t('mod.stage')}</span>}
         </button>

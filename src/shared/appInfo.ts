@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 212: guided tutorials',
+    items: [
+      'Help has Tutorials: nine short lessons you do in LeurCast itself. A card points at what to press, waits until you have done it, and goes on. It never presses anything for you.',
+      'First song, showing slides, planning a service, a Bible verse, a quick message, a countdown, the screens, the phone remote, and what to do when something goes wrong.',
+      'What goes live is practised in Rehearsal, so nothing reaches the screens. A tutorial does not start while something is live or the stream is running.',
+      'Corrected: messages and props put up during Rehearsal went on the projector the moment you left Rehearsal. They come down now.',
+      'Corrected: Space did not go to the next slide, and a key of your own for Next or Previous did nothing. Both work again.'
+    ]
+  },
+  {
     title: 'Round 211: the Operator Handbook',
     items: [
       'Help has a Handbook: a whole service from preparing to switching off, in nine short chapters, with what to do when something goes wrong. Also in the help menu at the top right.',

@@ -74,6 +74,10 @@ export function clickerMove(input: { type?: string; key: string; control?: boole
  */
 export type KeyFocus = { kind: 'multiline' | 'text' | 'arrows' | 'capture' | 'other'; empty?: boolean }
 
+const CLICKER_KEYS = new Set(['PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'])
+/** Round 212: whether a key bound to Next / Previous that no clicker sends (Space, a letter) moves the slides from this focus. */
+export const plainStep = (key: string, focus: KeyFocus): boolean => !CLICKER_KEYS.has(key) && focus.kind === 'other'
+
 /**
  * Round 130: whether a clicker key (Page Down / Page Up, and the Right / Left arrows) moves the live presentation, wherever the
  * focus is and whatever menu, pop-up or dialog is open. The safeguards keep typing and the app's own controls working:

@@ -16,7 +16,7 @@ find: help center tutorial show me where find tulong menu gear settings backup i
 
 The ? beside More (or the ? key) opens Help at the screen you are on; every editor and Settings has one too. Search in English or Tagalog, also when you are not sure of the spelling. Show me opens the screen a topic is about and points at the part: it never presses anything, so it is safe during a service. It closes with a click anywhere or Escape.
 
-The menu at the top right: Help topics, Keyboard shortcuts, the tour, the setup checklist and what is new. The gear: Settings, Backup & import, and Application (version, updates, logs).
+The menu at the top right: Help topics, Guided tutorials (a card points at what to press and waits for you), the handbook, Keyboard shortcuts, the tour, the setup checklist and what is new. The gear: Settings, Backup & import, and Application (version, updates, logs).
 
 Start stream / Stop stream (top) is the live stream; Go Live / End Live (bottom) is the audience screen. End Live clears everything (also Shift+C). Look (bottom) holds the live zoom and the transition.
 

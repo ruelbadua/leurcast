@@ -39,7 +39,7 @@ function EditorCard({ title, blurb, action, onOpen, mark }: { title: string; blu
   return (
     <div data-help={mark} className="flex items-center gap-4 rounded-xl border border-line bg-panel p-4">
       <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">{title}</h3><p className="text-xs text-muted">{blurb}</p></div>
-      <button className="shrink-0 rounded-lg bg-preview px-4 py-2 text-sm font-semibold text-onaccent" onClick={onOpen}>{action}</button>
+      <button data-open-editor className="shrink-0 rounded-lg bg-preview px-4 py-2 text-sm font-semibold text-onaccent" onClick={onOpen}>{action}</button>
     </div>
   )
 }
@@ -56,7 +56,7 @@ export function ShowSetupBody() {
         <>
           <div role="tablist" aria-label="Timers, messages and props" className="flex gap-1 border-b border-line">
             {TABS.map((t) => (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+              <button key={t.id} role="tab" data-part={`timers-tab-${t.id}`} aria-selected={tab === t.id} onClick={() => setTab(t.id)}
                 className={`px-4 py-2 text-sm ${tab === t.id ? 'border-b-2 border-preview font-semibold text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>
             ))}
           </div>

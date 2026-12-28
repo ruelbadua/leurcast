@@ -93,7 +93,7 @@ export function ModuleBar() {
     return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', close) }
   }, [hideMenu])
   const moduleTab = (m: { id: ModuleId; key: Key; icon: typeof Music }, level: number) => isHidden(m.id) ? null : (
-    <button key={m.id} aria-current={current === m.id ? 'page' : undefined} aria-label={t(m.key)} title={t(m.key)} onClick={() => void openModule(m.id)} onContextMenu={menuFor(m.id)} className={tab(current === m.id, tight)}>
+    <button key={m.id} data-module={m.id} aria-current={current === m.id ? 'page' : undefined} aria-label={t(m.key)} title={t(m.key)} onClick={() => void openModule(m.id)} onContextMenu={menuFor(m.id)} className={tab(current === m.id, tight)}>
       {hoverPill}<m.icon size={16} aria-hidden className={`relative transition-transform duration-200 group-hover:scale-110 ${current === m.id ? 'text-preview' : ''}`} />{shows(m.id, level) && <span className="relative">{t(m.key)}</span>}{current === m.id && underline}
     </button>
   )

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { PLACES, screenIdOf, spotOf, type HelpSpot, type PlaceId, type ScreenId } from '@shared/helpCenter'
+import type { TourBox } from '@shared/tourPlace'
 import { useControlTab } from './ControlViews'
 import { showSidebar, usePlaylistTab, useRail } from './layoutStore'
 import { useMedia } from './mediaStore'
@@ -18,10 +19,12 @@ interface HelpState {
   wanted: string | null
   /** The handbook opens at this chapter (and, coming back from Show me, at the line it was pressed in); read once. */
   book: { chapter: string | null; line?: string } | null
+  /** Help opens on the list of tutorials; read once. */
+  learn: boolean
   point: HelpPoint | null
-  set: (p: Partial<Pick<HelpState, 'over' | 'wanted' | 'book' | 'point'>>) => void
+  set: (p: Partial<Pick<HelpState, 'over' | 'wanted' | 'book' | 'learn' | 'point'>>) => void
 }
-export const useHelp = create<HelpState>((set) => ({ over: false, wanted: null, book: null, point: null, set: (p) => set(p) }))
+export const useHelp = create<HelpState>((set) => ({ over: false, wanted: null, book: null, learn: false, point: null, set: (p) => set(p) }))
 
 /** The page of Settings that is open (Settings itself keeps it up to date). */
 export const settingsPage: { now: string | null } = { now: null }
@@ -37,12 +40,21 @@ export function screenNow(): ScreenId {
 /** Opens the Help Center for the screen in front, or at a topic. Over an editor or Settings it opens on top, so nothing there is closed. */
 export function openHelp(topicId: string | null = null, book: HelpState['book'] = null): void {
   const s = useOperator.getState()
-  useHelp.getState().set({ wanted: topicId, book, point: null })
+  useHelp.getState().set({ wanted: topicId, book, learn: false, point: null })
   if (s.dialog && s.dialog !== 'help') useHelp.getState().set({ over: true })
   else s.setDialog('help')
 }
 
 export const openHandbook = (chapter: string | null = null, line?: string): void => openHelp(null, { chapter, line })
+
+export function openTutorials(): void { openHelp(); useHelp.getState().set({ learn: true }) }
+/** Closes Help and starts a tutorial. */
+export function runTutorial(id: string): void {
+  useHelp.getState().set({ over: false, point: null })
+  useOperator.getState().setDialog(null)
+  void import('./tutorialStore').then((m) => m.useTutorial.getState().start(id))
+}
+export const sameBox = (a: TourBox | null, b: TourBox | null): boolean => a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height)
 
 const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()))
 
@@ -54,7 +66,7 @@ async function railShown(spot: HelpSpot): Promise<void> {
 }
 
 /** Opens a place in the app. It only changes what the operator sees: nothing goes to the audience, the stage or the stream. */
-async function openPlace(spot: HelpSpot, anchor?: string): Promise<void> {
+export async function openPlace(spot: HelpSpot, anchor?: string): Promise<void> {
   const [id, part] = spot.place.split(':') as [string, string | undefined]
   switch (id) {
     case 'top': case 'bottom': return

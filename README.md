@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 212: guided tutorials
+
+- **Tutorials** (tab in Help, help menu, end of the tour, **Practise this** on articles, `{try:…}` in the handbook): nine lessons in `src/guide/tutorials`, one text file each. How to write one: `src/guide/README.md`.
+- **The card** (`TutorialCard.tsx`): a frame around the part, and a card that keeps out of its way. It looks at the app about eight times a second, only while a tutorial runs, and goes on when the step is done. It never presses anything, and takes no keys and no focus. When the part is not there it says why, and can open the page.
+- **What it can point at and notice** is one table in `src/shared/tutorials.ts`; `tests/tutorials.test.ts` fails when a text names something that is not in it, or puts something live outside Rehearsal.
+- Fixed: what was put up in Rehearsal (messages, props, the countdown) appeared on the projector when Rehearsal ended (`afterRehearsal`). A countdown that the service started by itself stays.
+- Fixed: Space and own keys for Next and Previous did nothing since Round 130 (`plainStep`). Clicker keys are as they were.
+
 ## Round 211: the Live Event Operator Handbook
 
 - **Handbook** (`HandbookView.tsx`, tab Handbook in Help, and in the help menu): nine chapters from preparing to shutting down, with checklists, Show me and links to help topics. Ticks are kept for one day. The Help search finds its headings too.

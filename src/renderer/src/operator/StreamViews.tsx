@@ -686,7 +686,7 @@ export function NetworkTab() {
       {net.remoteEnabled && info && info.remoteUrls.length > 0 && (
         <section className="flex flex-col gap-2 rounded-sm border border-line p-3">
           <h3 className="text-xs font-semibold text-ink">Phone remote</h3>
-          <div className="flex items-start gap-4">
+          <div data-part="phone-code" className="flex items-start gap-4">
             <QrImage text={info.remoteUrls[0]} />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <p className="text-xs text-muted">Point the phone’s camera at the code, or type the address. Then enter the PIN.</p>
@@ -694,7 +694,7 @@ export function NetworkTab() {
               {info.remoteUrls.length > 1 && <p className="text-xs text-muted">The code uses the first address: the network this computer uses to reach its router. The others belong to other network adapters (virtual machines, VPNs); use one only if the phone is on that network.</p>}
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted">
+          <div data-part="phone-pin" className="flex items-center gap-2 text-xs text-muted">
             <span className="w-20">PIN</span>
             <code className="rounded-sm bg-base px-2 py-1 text-sm tracking-widest text-ink">{showPin ? net.pin : '••••••'}</code>
             <button className={btn} onClick={() => setShowPin(!showPin)}>{showPin ? 'Hide' : 'Show'}</button>

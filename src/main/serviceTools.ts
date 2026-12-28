@@ -15,6 +15,8 @@ import { log, logFile } from './log'
 import { atQuit } from './atQuit'
 import { isDay, localDay, usageCsv } from '@shared/ccli'
 import { parseRunSheetOptions, runSheetHtml } from '@shared/runSheet'
+import { HANDBOOK, HANDBOOK_FOOTER, handbookHtml } from '@shared/handbook'
+import { resolveBindings } from '@shared/shortcuts'
 import { safeFileName } from '@shared/nativeFormat'
 import { ReportLimiter, rendererErrorLine, type ErrorWindow } from '@shared/rendererError'
 import { recentLog, reportFileName, reportText } from '@shared/serviceReport'
@@ -31,13 +33,13 @@ export function trackSession(settings: SettingsStore): RecoveryOffer | null {
 }
 
 /** Renders HTML to a PDF in a hidden, sandboxed window that cannot run scripts or navigate. */
-async function htmlToPdf(html: string): Promise<Buffer> {
+async function htmlToPdf(html: string, more: Electron.PrintToPDFOptions = {}): Promise<Buffer> {
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   try {
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
-    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true })
+    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, ...more })
   } finally {
     if (!win.isDestroyed()) win.destroy()
   }
@@ -103,6 +105,21 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
     await fs.writeFile(r.filePath, pdf)
     void shell.openPath(r.filePath).catch(() => undefined) // opens in the PDF viewer, ready to print
     return { count: p.items.length, location: r.filePath }
+  })
+
+  // ---- The operator handbook (Round 211): all of it, or one chapter ----
+  ipcMain.handle('handbook:export', async (e, chapter: unknown) => {
+    operatorOnly(e)
+    const one = chapter === null ? null : HANDBOOK.find((c) => c.id === chapter)
+    if (one === undefined) throw new Error('That chapter is not in the handbook.')
+    const r = await dialog.showSaveDialog(win(), {
+      title: 'Save the handbook as PDF', defaultPath: `${one ? `LeurCast handbook - ${safeFileName(one.title)}` : 'LeurCast operator handbook'}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }]
+    })
+    if (r.canceled || !r.filePath) return null
+    const html = handbookHtml(one?.id ?? null, { lang: settings.get('language'), keys: resolveBindings(settings.get('shortcuts')), church: settings.get('churchName'), version: app.getVersion() })
+    await fs.writeFile(r.filePath, await htmlToPdf(html, { displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: HANDBOOK_FOOTER, margins: { top: 0.55, bottom: 0.65, left: 0.6, right: 0.6 } }))
+    void shell.openPath(r.filePath).catch(() => undefined)
+    return { count: one ? 1 : HANDBOOK.length, location: r.filePath }
   })
 
   // ---- Chord charts and lyric sheets (one song, or every song of a service) ----

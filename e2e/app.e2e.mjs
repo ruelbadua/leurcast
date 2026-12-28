@@ -181,6 +181,19 @@ step('The ? opens Help for the screen, and Show me points without sending anythi
   assert.equal(await op.locator('[data-help-pointer]').count(), 0, 'the card closed')
 })
 
+step('The operator handbook: a tick, Show me and back to the same chapter', async () => {
+  await op.getByRole('button', { name: 'Help and shortcuts' }).click()
+  await op.getByRole('menuitem', { name: 'Operator handbook' }).click()
+  await op.locator('[data-chapter="last-minutes"]').click()
+  await op.locator('[data-guide-tick]').first().check()
+  await op.locator('[data-guide-show="rehearsal"]').first().click()
+  await op.locator('[data-help-pointer="found"]').waitFor()
+  await op.getByRole('button', { name: 'Back to the handbook' }).click()
+  await op.locator('[data-handbook="last-minutes"]').waitFor()
+  assert.equal(await op.locator('[data-guide-tick]').first().isChecked(), true, 'the tick stays')
+  await op.keyboard.press('Escape')
+})
+
 step('Online lyrics opens beside the songs, asks for words, and closes', async () => {
   await op.getByRole('button', { name: 'Songs', exact: true }).first().click()
   await op.getByRole('button', { name: /Find lyrics online|Search online for/ }).click()

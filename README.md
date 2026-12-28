@@ -705,6 +705,15 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 211: the Live Event Operator Handbook
+
+- **Handbook** (`HandbookView.tsx`, tab Handbook in Help, and in the help menu): nine chapters from preparing to shutting down, with checklists, Show me and links to help topics. Ticks are kept for one day. The Help search finds its headings too.
+- **PDF** (`handbook:export`, `handbookHtml`): all of it with a cover, or one chapter. A4, no scripts, page numbers.
+- **All words are now in plain text files** in `src/guide`: the handbook and the 187 help topics (they were in `help.ts`). How to write them: `src/guide/README.md`.
+- **Names are filled in by the app**: `{key:next}` is the key set on that computer, `{ui:ctl.goLive}` a button in the app's language, `{at:settings:audio}` a page, `{show:…}` a Show me button, `{read:…}` a link. They follow every later change.
+- **`tests/guide.test.ts`** compares the words with the app: a button in `**…**` that is no longer in the program, an unknown key, page or topic fails with the name of the file.
+- Fixed on the way: failed checks on the Streaming page were green; the tips for the next and previous service item named the old keys; Show me for the right column did not work from the Bible page.
+
 ## Round 210: the Help Center
 
 - **Help opens at the screen you are on**: a ? beside More, in Settings and in every editor, and the ? key. That screen's topics come first, then all 187 in 14 groups. Over an editor or Settings, Help opens on top and nothing is closed (`HelpPanel.tsx`, `helpStore.ts`).

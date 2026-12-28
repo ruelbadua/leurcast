@@ -22,6 +22,17 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 211: the Operator Handbook',
+    items: [
+      'Help has a Handbook: a whole service from preparing to switching off, in nine short chapters, with what to do when something goes wrong. Also in the help menu at the top right.',
+      'Checklists you can tick. The ticks are for today; the next service starts with an empty list.',
+      'Show me beside the steps points at the part in LeurCast, and Back to the handbook returns to the same line.',
+      'Save the handbook, or one chapter, as a PDF. “The one page” is made to lie beside the keyboard, with your own keys and lines for phone numbers.',
+      'Help articles about problems, the clicker, Quick show and people on the phone remote are rewritten as short steps.',
+      'Corrected: a failed connection test or system check was written in green. It is red now.'
+    ]
+  },
+  {
     title: 'Round 210: the Help Center',
     items: [
       'A ? on every screen, in Settings and in every editor: Help opens at the topics about what you are looking at. The ? key does the same.',

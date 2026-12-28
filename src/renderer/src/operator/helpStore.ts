@@ -10,16 +10,18 @@ import { useShowView, type ShowView, type TimersTab } from './showView'
 import { useOperator, type Mode } from './store'
 
 /** What "Show me" is pointing at: the part itself when it is on the screen, or the screen with a word about when it shows. */
-export interface HelpPoint { topicId: string; spot: HelpSpot; el: HTMLElement | null; found: boolean }
+export interface HelpPoint { topicId: string; /** the handbook chapter it was pressed in */ chapter?: string; spot: HelpSpot; el: HTMLElement | null; found: boolean }
 interface HelpState {
   /** Help opened over an editor or Settings, which stays open behind it. (From everywhere else Help is the dialog 'help'.) */
   over: boolean
   /** The topic to open with; read once when Help opens. */
   wanted: string | null
+  /** The handbook opens at this chapter (and, coming back from Show me, at the line it was pressed in); read once. */
+  book: { chapter: string | null; line?: string } | null
   point: HelpPoint | null
-  set: (p: Partial<Pick<HelpState, 'over' | 'wanted' | 'point'>>) => void
+  set: (p: Partial<Pick<HelpState, 'over' | 'wanted' | 'book' | 'point'>>) => void
 }
-export const useHelp = create<HelpState>((set) => ({ over: false, wanted: null, point: null, set: (p) => set(p) }))
+export const useHelp = create<HelpState>((set) => ({ over: false, wanted: null, book: null, point: null, set: (p) => set(p) }))
 
 /** The page of Settings that is open (Settings itself keeps it up to date). */
 export const settingsPage: { now: string | null } = { now: null }
@@ -33,21 +35,30 @@ export function screenNow(): ScreenId {
 }
 
 /** Opens the Help Center for the screen in front, or at a topic. Over an editor or Settings it opens on top, so nothing there is closed. */
-export function openHelp(topicId: string | null = null): void {
+export function openHelp(topicId: string | null = null, book: HelpState['book'] = null): void {
   const s = useOperator.getState()
-  useHelp.getState().set({ wanted: topicId, point: null })
+  useHelp.getState().set({ wanted: topicId, book, point: null })
   if (s.dialog && s.dialog !== 'help') useHelp.getState().set({ over: true })
   else s.setDialog('help')
 }
 
+export const openHandbook = (chapter: string | null = null, line?: string): void => openHelp(null, { chapter, line })
+
 const nextFrame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()))
 
+/** Some pages (the Bible, the layout editors) have no right column: then the open service or the songs come in front. */
+async function railShown(spot: HelpSpot): Promise<void> {
+  await nextFrame()
+  const s = useOperator.getState(), clock = spot.at?.some((a) => a.includes('Service clock')) // it is there only beside the open service
+  if (clock ? !!s.playlist && s.mode !== 'playlists' : !lookFor(spot)) await openMode(s.playlist ? 'playlists' : 'songs')
+}
+
 /** Opens a place in the app. It only changes what the operator sees: nothing goes to the audience, the stage or the stream. */
-async function openPlace(place: PlaceId, anchor?: string): Promise<void> {
-  const [id, part] = place.split(':') as [string, string | undefined]
+async function openPlace(spot: HelpSpot, anchor?: string): Promise<void> {
+  const [id, part] = spot.place.split(':') as [string, string | undefined]
   switch (id) {
     case 'top': case 'bottom': return
-    case 'rail': if (useRail.getState().collapsed) useRail.getState().toggle(); return
+    case 'rail': if (useRail.getState().collapsed) useRail.getState().toggle(); await railShown(spot); return
     case 'announcements': await openMode('presentations', { presCategory: 'announcements' }); return
     case 'playlists': await openMode('playlists'); if (part === 'services') usePlaylistTab.getState().setTab('services'); showSidebar(); return
     case 'media': await openModule('media', { media: { type: null, category: part === 'motion' ? 'motion' : null } }); return
@@ -82,15 +93,15 @@ function placeMark(place: PlaceId): HTMLElement | null {
 
 let turn = 0
 /** "Show me": closes Help, opens the screen a topic is about and points at the part. It never presses anything. */
-export async function showMe(topicId: string): Promise<boolean> {
+export async function showMe(topicId: string, chapter?: string): Promise<boolean> {
   const spot = spotOf(topicId)
   if (!spot || !(spot.place in PLACES)) return false
   const mine = ++turn, s = useOperator.getState()
-  useHelp.getState().set({ over: false, point: null, wanted: null })
+  useHelp.getState().set({ over: false, point: null, wanted: null, book: null })
   s.setDialog(null)
   await nextFrame()
   const first = spot.at?.[0]?.match(/^\[data-anchor="([a-z0-9-]+)"\]$/)?.[1]
-  await openPlace(spot.place, first)
+  await openPlace(spot, first)
   const until = performance.now() + (spot.at?.length ? 1500 : 0)
   let el = lookFor(spot)
   while (!el && performance.now() < until) { await nextFrame(); if (mine !== turn) return false; el = lookFor(spot) }
@@ -99,6 +110,6 @@ export async function showMe(topicId: string): Promise<boolean> {
   if (mine !== turn) return false
   // Settings scrolls to its own cards (openSettingsAt); everything else is brought into view here.
   if (el && !(first && found && spot.place.startsWith('settings'))) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  useHelp.getState().set({ point: { topicId, spot, el, found } })
+  useHelp.getState().set({ point: { topicId, chapter, spot, el, found } })
   return found
 }

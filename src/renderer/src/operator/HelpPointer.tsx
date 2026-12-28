@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { HELP_TOPICS } from '@shared/help'
 import { pointerCardPlace, type TourBox } from '@shared/tourPlace'
 import { pageZoom } from './FloatingMenu'
-import { openHelp, useHelp, type HelpPoint } from './helpStore'
+import { openHandbook, openHelp, useHelp, type HelpPoint } from './helpStore'
 import { PlacePath } from './HelpPanel'
 import { useUi } from './uiPrefs'
 
@@ -19,7 +19,7 @@ export function HelpPointer() {
 }
 
 function Pointer({ point }: { point: HelpPoint }) {
-  const { el, found, spot, topicId } = point
+  const { el, found, spot, topicId, chapter } = point
   const card = useRef<HTMLDivElement>(null)
   const service = !!useUi().serviceMode
   const [box, setBox] = useState<TourBox | null>(null)
@@ -66,7 +66,7 @@ function Pointer({ point }: { point: HelpPoint }) {
         <p className="mt-0.5 text-xs text-muted"><PlacePath place={spot.place} /></p>
         {missing && <p className="mt-2 text-xs text-warn">{missing}</p>}
         <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
-          <button type="button" className="rounded-lg border border-line bg-raised px-2.5 py-1 text-ink hover:border-muted" onClick={() => openHelp(topicId)}>Back to Help</button>
+          <button type="button" className="rounded-lg border border-line bg-raised px-2.5 py-1 text-ink hover:border-muted" onClick={() => (chapter ? openHandbook(chapter, topicId) : openHelp(topicId))}>{chapter ? 'Back to the handbook' : 'Back to Help'}</button>
           <button type="button" className="rounded-lg px-2.5 py-1 text-muted hover:text-ink" onClick={close}>Close</button>
         </div>
       </div>

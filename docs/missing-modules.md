@@ -1001,11 +1001,16 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 211
+413. The handbook is in English; key and button names follow the app's settings and language. A translation needs a native reader (as 409). **Open.**
+414. A church cannot add its own chapter inside LeurCast; the printed handbook has lines for notes and phone numbers. **Open.**
+415. Some long help articles (PowerPoint import, countdown designer, performance) are still dense and can be rewritten as steps. **Open.**
+
 ## Round 210
 409. The help articles are in English only; the search understands common Tagalog words. A translation needs a native reader. **Open.**
 410. The help articles have no pictures yet; they come with the user manual. **Open.**
 411. Over an editor, Help says where something is but Show me is off, so that the editor is not closed by surprise. **By design.**
-412. Live Event Operator Handbook, guided tutorials and the complete User Manual: proposed in Round 209, on the same table of topics and places (`src/shared/helpCenter.ts`). **Open.**
+412. Guided tutorials and the complete User Manual: proposed in Round 209. The handbook is **done in Round 211**; the manual can use the same text files (`src/guide`). **Open.**
 
 ## Round 209
 406. The phone remote and the technician desk show the ready-made messages but cannot change the list; that is done in Chat on the main computer. **By design.**

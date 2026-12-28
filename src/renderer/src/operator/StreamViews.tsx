@@ -76,7 +76,7 @@ function SystemCheck() {
       </div>
       {result && (
         <>
-          <p className={`text-sm font-semibold ${overall(result.items) === 'fail' ? 'text-ok' : overall(result.items) === 'warn' ? 'text-warn' : 'text-ok'}`} role="status">
+          <p className={`text-sm font-semibold ${overall(result.items) === 'fail' ? 'text-live' : overall(result.items) === 'warn' ? 'text-warn' : 'text-ok'}`} role="status">
             {overall(result.items) === 'ok' ? 'Everything checked out.' : overall(result.items) === 'warn' ? 'It should work, but see the notes below.' : 'Something needs fixing before you go live.'}
           </p>
           <ul className="flex flex-col gap-1.5">
@@ -232,7 +232,7 @@ function ConnectionTest() {
     <div className="flex flex-col gap-1.5" aria-label="Connection test">
       <button className={`${btn} self-start`} disabled={busy} onClick={run}><RefreshCw size={14} className={busy ? 'animate-spin' : ''} /> {busy ? 'Testing…' : 'Test connection'}</button>
       {res && res.map((r) => (
-        <p key={r.label} className={`flex items-start gap-1.5 text-xs ${r.error ? 'text-ok' : 'text-ok'}`} data-connection-result>
+        <p key={r.label} className={`flex items-start gap-1.5 text-xs ${r.error ? 'text-live' : 'text-ok'}`} data-connection-result>
           {r.error ? <XCircle size={14} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={14} className="mt-0.5 shrink-0" />}
           <span><b>{r.label}</b>: {r.error ?? `reachable (${r.host} → ${r.address}, look-up ${r.dnsMs} ms, connect ${r.connectMs ?? '–'} ms)`}</span>
         </p>

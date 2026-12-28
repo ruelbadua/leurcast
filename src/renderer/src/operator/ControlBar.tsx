@@ -48,8 +48,8 @@ export function ControlBar() {
       <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Navigation">
         <button className={btn()} onClick={() => step(-1)} title="Previous slide (Left arrow)"><SkipBack size={16} aria-hidden /> {named(t('ctl.previous'), 2)}</button>
         <button className={btn()} onClick={() => step(1)} title="Next slide (Space or Right arrow)"><SkipForward size={16} aria-hidden /> {named(t('ctl.next'), 2)}</button>
-        {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(-1)} title="Previous service item (Page Up)" aria-label={`${t('ctl.item')} −`}><ChevronsLeft size={16} aria-hidden /></button>}
-        {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(1)} title="Next service item (Page Down)" aria-label={`${t('ctl.item')} +`}><ChevronsRight size={16} aria-hidden /></button>}
+        {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(-1)} title="Previous service item (Ctrl+Page Up)" aria-label={`${t('ctl.item')} −`}><ChevronsLeft size={16} aria-hidden /></button>}
+        {mode === 'playlists' && <button className={btn()} onClick={() => stepItem(1)} title="Next service item (Ctrl+Page Down)" aria-label={`${t('ctl.item')} +`}><ChevronsRight size={16} aria-hidden /></button>}
       </div>
       {/* Off air: Go Live shows the selected slide. On air: the main button turns into a red End Live that clears the
           audience screen, and Show sends a different selected slide (Enter still does that too). */}

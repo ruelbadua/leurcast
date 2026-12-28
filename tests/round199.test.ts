@@ -66,5 +66,5 @@ describe('round 199: long names and narrow windows', () => {
 
 it('round 199: help starts with the first service, not with the old name', () => {
   expect(HELP_TOPICS[0].id).toBe('first-service')
-  expect(HELP_TOPICS[HELP_TOPICS.length - 1].id).toBe('renamed')
+  expect(HELP_TOPICS.findIndex((t) => t.id === 'renamed')).toBeGreaterThan(100)
 })

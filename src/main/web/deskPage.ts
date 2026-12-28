@@ -163,6 +163,10 @@ h3>input{flex:1 1 120px;min-width:0;max-width:220px;margin-left:auto}
 .cw .bar{display:flex;align-items:center;gap:8px;padding:8px 10px}.cw .bar b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw .bar button{flex:none}
 .mini{margin-left:auto;padding:3px 10px;min-height:26px;font-size:12px}
 .strmon{max-width:480px}.strmon img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.loops{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;max-height:430px;overflow:auto;padding:2px}
+.lp{flex-direction:column;align-items:stretch;padding:0;gap:0;overflow:hidden;text-align:left;min-width:0}.lp .th{position:relative;aspect-ratio:16/9;background:#000;overflow:hidden}
+.lp .th img.im{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.lp .tc *{animation-play-state:paused!important}
+.lp .nm{padding:6px 8px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lp .gr{padding:0 8px 6px;font-size:11px;color:var(--muted)}
 .tc .lw{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mon iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 [data-offline] .mon iframe{filter:grayscale(.6) brightness(.8)}.reconn{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:#8a5a00;color:#fff;font-size:13px}
@@ -465,6 +469,9 @@ export function deskPage(nonce: string, churchName: string): string {
     <div id="md-lock" class="lock hidden">Your access does not include showing media on the screen (Announce on screen).</div>
     <input id="md-q" type="search" maxlength="100" placeholder="Find by name" aria-label="Find a photo or video by name"><div id="md-n" class="note"></div>
     <div class="list" id="md-list"></div><div class="row"><button id="md-clear">${I.clear}<span>Take it down</span></button><span class="note">Shows the photo or video full screen on the audience screen, off the service order; the operator’s next slide replaces it.</span></div></div>
+  <div class="box" id="lp-box"><div class="hd">${I.repeat}Motion loops <input id="lp-q" type="search" maxlength="100" placeholder="Find a loop" aria-label="Find a motion loop by name"><button id="lp-clear">${I.clear}<span>Take it down</span></button></div>
+    <div class="note">Click one to show it full screen on the audience screen, without words. “Take it down” brings back what was there.</div>
+    <div class="loops" id="lp-list"></div></div>
 </section>
 </main>
 <aside id="rail" aria-label="The audience screen">
@@ -585,6 +592,7 @@ function setTab(t){
   if(t==='chat'){unread=0;drawUnread()}
   if(t==='bible')loadBible();
   if(t==='cameras')wallTick();
+  if(t==='media')drawLoops();
   slideSig='';flowSig='';
   render();
 }
@@ -988,7 +996,7 @@ $('vid-stop').addEventListener('click',function(){vid('stop')});$('vid-mute').ad
 $('vid-seek').addEventListener('change',function(){if(st&&st.video)vid('seek',Math.round(st.video.durationMs*this.value/1000))});
 var vvT=null;$('vid-vol').addEventListener('input',function(){var v=this.value/100;clearTimeout(vvT);vvT=setTimeout(function(){vid('volume',v)},120)});
 Array.prototype.forEach.call(document.querySelectorAll('[data-sc]'),function(b){b.addEventListener('click',function(){cmd({type:'streamContent',op:b.dataset.sc})})});
-$('md-clear').addEventListener('click',function(){cmd({type:'quickClear'})});
+['md-clear','lp-clear'].forEach(function(id){$(id).addEventListener('click',function(){cmd({type:'quickClear'})})});
 
 // Round 189: photos and videos beyond the newest are looked up by name.
 var found=null,findT=null,findSeq=0;
@@ -1017,8 +1025,28 @@ function renderLib(){
     pics.forEach(function(p){var r=document.createElement('div');r.appendChild(ic(p.kind==='video'?'film':'image'));var s=document.createElement('span');s.textContent=p.name;s.title=p.name;r.appendChild(s);
       r.appendChild(btn('Show on screen',false,function(){api('/api/quick',{method:'POST',body:{full:true,photo:p.id}}).then(function(x){if(x.status!==200)toast(x.body.error||'Could not show it.');else toast('On the audience screen.',true)})},'','screen'));el.appendChild(r)})
   });
+  drawLoops();
 }
 
+// Round 228: the loops, drawn like the screen but standing still. Built when the page is open, so the other pages cost nothing.
+function drawLoops(){
+  if(tab!=='media')return;
+  var q=$('lp-q').value.trim().toLowerCase(),ok=can('announce'),all=lib.loops||[],hits=all.filter(function(l){return!q||(l.name+' '+l.group).toLowerCase().indexOf(q)>=0});
+  $('lp-box').classList.toggle('hidden',!ok);if(!ok)return;
+  fill($('lp-list'),[hits,!!all.length],function(el){
+    if(!hits.length){empty(el,all.length?'No loop has that name.':'No motion loops here. The plan of the main computer has none, and none were imported.');return}
+    hits.forEach(function(l){
+      var b=mk('button','lp',undefined,el),th=mk('div','th',undefined,b);b.type='button';b.title='Show “'+l.name+'” on the audience screen';b.setAttribute('aria-label',b.title);
+      if(l.asset){var im=mk('img','im',undefined,th);im.alt='';im.loading='lazy';im.onerror=function(){im.remove()};im.src='/media/'+l.asset+'?t='+encodeURIComponent(token)+'&thumb=1'}
+      else{var tc=mk('div','tc',undefined,th);try{tc.appendChild(drawThumb({background:'#000000',media:{kind:'motion',motion:l.id,design:l.design||null,dim:0,fit:'cover'}}))}catch(x){tc.remove()}}
+      mk('span','nm',l.name,b);mk('span','gr',l.group,b);
+      b.addEventListener('click',function(){api('/api/quick',{method:'POST',body:{full:true,loop:l.id}}).then(function(x){if(x.status!==200)toast(x.body.error||'Could not show it.');else toast('On the audience screen: '+l.name,true)})});
+    });
+  });
+  fitLoops();
+}
+function fitLoops(){var th=document.querySelector('#lp-list .th');if(!th||!th.clientWidth)return;var sc='scale('+(th.clientWidth/THUMB_W)+')',a=document.querySelectorAll('#lp-list .tc');for(var i=0;i<a.length;i++)if(a[i].style.transform!==sc)a[i].style.transform=sc}
+$('lp-q').addEventListener('input',drawLoops);window.addEventListener('resize',fitLoops);
 function list(id,key,items,make,none){fill($(id),key,function(box){if(!items.length){empty(box,none);return}items.forEach(function(i){make(i,box)})})}
 function render(){
   if(!st)return;
@@ -1168,7 +1196,7 @@ function render(){
   if(vd&&document.activeElement!==$('vid-vol'))$('vid-vol').value=String(Math.round(vd.volume*100));
   setLabel($('vid-play'),vd&&vd.playing?'Pause':'Play',vd&&vd.playing?'pause':'play');setLabel($('vid-mute'),vd&&vd.muted?'Sound on':'Sound off',vd&&vd.muted?'sound':'soundOff');
   ['vid-back','vid-play','vid-stop','vid-mute','vid-seek','vid-vol'].forEach(function(id){$(id).disabled=!vd||!vOk});
-  $('md-lock').classList.toggle('hidden',can('announce'));$('md-clear').disabled=!can('announce')||!(st.quickShown&&(st.quickShown.slide||st.quickShown.announcements));
+  $('md-lock').classList.toggle('hidden',can('announce'));$('lp-clear').disabled=$('md-clear').disabled=!can('announce')||!(st.quickShown&&(st.quickShown.slide||st.quickShown.announcements));
   Array.prototype.forEach.call($('md-list').querySelectorAll('button'),function(b){b.disabled=!can('announce')});
 }
 function label(id){for(var i=0;i<LAYOUTS.length;i++)if(LAYOUTS[i].id===id)return LAYOUTS[i].label;return id}

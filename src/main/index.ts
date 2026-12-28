@@ -57,6 +57,7 @@ import { ObsLink } from './obs'
 import { DmxOutput } from './dmxOutput'
 import { scheduleActions } from '@shared/streamSchedule'
 import { PexelsService } from './pexels'
+import { deskLoops } from './deskLoops'
 import { lastBackupFolder, newestBackup, openLibrary, type Answer, type FoundBackup } from './libraryStart'
 import { restoreBackup } from './backup'
 import { plainMessage } from '@shared/plainError'
@@ -884,6 +885,7 @@ app.whenReady().then(async () => {
     slideshow: { rev: (id) => presentationRev(db, id), slides: (id) => { const p = getPresentation(db, id); return p ? p.slides.map((x) => liveSlideOf(p, x)) : null } },
     photos: (q) => mediaRepo.picturesFor(db, q),
     photo: (id) => mediaRepo.pictureFor(db, id),
+    loops: () => deskLoops(settings.get('motionDesigns') ?? [], mediaRepo.listAssets(db, { query: '', type: null, category: 'motion', trashed: false }), (f) => license.can(f)),
     plainPicture: (jpeg) => plainImage(nativeImage.createFromBuffer(jpeg)),
     smallVideo: async (id) => {
       const a = mediaRepo.getAsset(db, id)

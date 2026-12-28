@@ -222,7 +222,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 244. ~~Remote media technician desk~~ (user request): a browser page on the phone remote's server (`/desk`), operator approval per computer (only a hash of each computer's secret is kept), removal and off sign out at once, the phone remote's roles and lock-out, no slide controls, operator notes for desk changes. Tested with a desk browser and the operator at once (pairing, wrong code, camera and layout switch, transition, sync in 110–160 ms, remove, refuse, off).
 245. ~~Hardware detection and recommendation~~ (user request): background detection after start, profiles from measurement (High only after the speed check), bottlenecks with fixes, a System information dashboard; applying never changes the cameras and waits while live. Checked in the real app here (no graphics card: shown as not available; nvenc and qsv tested and failed).
 246. **Church PC list**: Windows-only parts (PowerShell CIM query, typeperf graphics counters, nvidia-smi, registry graphics memory) are tested on sample output only. Check them on the church PC and the Windows CI.
-247. The desk shows the stream's own picture since Round 175 (a still about every 2 seconds). **Open**: a library motion loop cannot yet be put on a screen from the desk (the stream's own loop and the scenes can be controlled).
+247. The desk shows the stream's own picture since Round 175 (a still about every 2 seconds). A library motion loop can be put on the audience screen from the desk since Round 228. **Done.**
 
 **Round 153**
 242. ~~Stream bar transition row off the screen~~ (user screenshot): the label is gone, the effect list carries the name, and the length list is narrow. Checked at three window widths.

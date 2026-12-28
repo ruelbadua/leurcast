@@ -721,7 +721,7 @@ export class WebServer {
       if (!a || !this.deps.desk.pairing.deviceOf(this.bearer(req))) return this.fail(res, 401, 'Sign in again.')
       const lib = this.deps.desk.library()
       // Only the lists this person may use.
-      return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [], photosTotal: WebServer.can(a, 'announce') ? lib.photosTotal ?? 0 : 0 })
+      return this.json(res, 200, { playlists: WebServer.can(a, 'audio') ? lib.playlists : [], music: WebServer.can(a, 'audio') ? lib.music : [], photos: WebServer.can(a, 'announce') ? lib.photos : [], photosTotal: WebServer.can(a, 'announce') ? lib.photosTotal ?? 0 : 0, loops: WebServer.can(a, 'announce') ? lib.loops ?? [] : [] })
     }
     if ((path === '/api/desk/cameras' || path === '/api/cameras') && method === 'GET') {
       // Round 198: the cameras with a new small picture of each. One question at a time for all of them (a browser keeps only six

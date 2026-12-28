@@ -705,6 +705,10 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 228: motion loops from the desk
+
+- **Media › Motion loops** on the technician desk lists own, imported and built-in loops (`deskLoops.ts`, only those of the plan) as still pictures. A click shows the loop full screen, off the service order (`quickLoop`), like a photo. The server checks the plan again.
+
 ## Round 227: two sets of overlays while rehearsing
 
 - **`OverlayController`** keeps what the screens had when Rehearsal began (`forAudience()`): timers, messages, props. What is practised (`get()`) is another set, thrown away at the end. A countdown item in a rehearsal has its own screen (`OverlayState.screen`) and does not change the settings. The countdown that starts by itself goes to both (`real`).

@@ -33,7 +33,7 @@ import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, Ove
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
 import { deviceChoice, deviceLockOf, isDeviceName, withMix, type DeskMic } from '@shared/deskSound'
-import { DESK_MUSIC_MAX, deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
+import { DESK_MUSIC_MAX, deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskLoop, type DeskPairRequest, type DeskSystem } from '@shared/desk'
 import { DeskPairing } from './deskPairing'
 import { streamHealth, type AudioInput } from '@shared/stream'
 import type { ChatService } from './chatService'
@@ -87,6 +87,8 @@ export interface NetworkDeps {
   /** Round 208: a video's small copy for the desk's monitor; whether a picture is one plain colour. */
   smallVideo?(id: number): Promise<MediaFile | null>
   plainPicture?(jpeg: Buffer): boolean
+  /** Round 228: the motion loops the technician desk may put on the audience screen. */
+  loops?(): DeskLoop[]
   /** Round 69: the photos in the media library (newest first), for Quick show on the phone. */
   photos?(q: string): { list: { id: number; name: string; kind: 'image' | 'video' }[]; total: number }
   photo?(id: number): { id: number; name: string; kind: 'image' | 'video' } | null
@@ -151,6 +153,7 @@ export type RelayCommand =
   | { type: 'quickShow'; text: string }
   | { type: 'quickPhoto'; assetId: number; name: string }
   | { type: 'quickVideo'; assetId: number; name: string }
+  | { type: 'quickLoop'; motion: string; name: string } // round 228
   | { type: 'quickClear' } // round 74
   | { type: 'note'; text: string } // round 73: a short line for the operator (e.g. a phone changed the video volume)
 
@@ -312,7 +315,7 @@ export class NetworkManager {
   private deskLibrary(): DeskLibrary {
     const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
     const pics = this.d.photos?.('')
-    return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, DESK_MUSIC_MAX), photos: pics?.list ?? [], photosTotal: pics?.total ?? 0 }
+    return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, DESK_MUSIC_MAX), photos: pics?.list ?? [], photosTotal: pics?.total ?? 0, loops: this.d.loops?.() ?? [] }
   }
 
   /** Round 124: the SVG of an own design's base with the design's colours and speed (built-in moving pictures and imported SVGs). */
@@ -595,6 +598,11 @@ export class NetworkManager {
       const p = this.d.photo?.(q.photo)
       if (!p) throw new Error('That photo or video is no longer in the media library.')
       this.d.relay({ type: p.kind === 'video' ? 'quickVideo' : 'quickPhoto', assetId: p.id, name: p.name }); return
+    }
+    if (q.loop !== undefined) {
+      const l = this.d.loops?.().find((x) => x.id === q.loop)
+      if (!l) throw new Error('That motion loop is no longer in LeurCast, or the plan of the main computer does not include it.')
+      this.d.relay({ type: 'quickLoop', motion: l.id, name: l.name }); return
     }
     if (q.full) { this.d.relay({ type: 'quickShow', text: q.text }); return }
     this.d.overlay.dispatch({ type: 'showMessage', message: quickMessage(q, Date.now()) })

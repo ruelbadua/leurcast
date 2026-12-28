@@ -92,7 +92,10 @@ export interface DeskLibrary {
   music: { id: number; title: string }[]
   photos: { id: number; name: string; kind: 'image' | 'video' }[]
   photosTotal?: number // Round 189: how many there are; `photos` has the newest
+  loops?: DeskLoop[] // Round 228
 }
+/** Round 228: a motion loop the desk can put on the audience screen (`design`: an own design, worked out for a page). */
+export interface DeskLoop { id: string; name: string; group: string; asset?: number; design?: import('./streamDesign').StreamDesign }
 
 /** Round 154: the stream as the desk shows it. */
 export function deskStream(s: { state: string; startedAt: number | null; fps: number; bitrateKbps: number; speed: number; dropped: number; attempt: number; warning?: string | null; level?: number | null },

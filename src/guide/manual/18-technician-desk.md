@@ -32,6 +32,7 @@ The large picture is what people see. Below it are the pages, in two groups. A p
 
 = Presentation | Actions, Stage, Flow, Slides, Bible and Chat. They work as on the phone: see “Phones and tablets”.
 = Production | Streaming, Cameras, Audio, Media, and what the main computer is doing.
+= Media: Motion loops | Shows a moving background full screen on the audience screen, without words, for example before the service. **Take it down** brings back what was there. Only loops in your plan are in the list.
 = More | On a small screen: opens the list of all pages.
 
 At the top you see at once whether something is live, whether the stream runs, and whether a recording runs.

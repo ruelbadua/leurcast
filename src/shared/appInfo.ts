@@ -21,6 +21,10 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 228: motion loops from the technician desk', items: [
+    'The Media page of the desk has a list of your motion loops with pictures. Click one, and it fills the audience screen.',
+    'Take it down brings back what was there before.'
+  ] },
   { title: 'Round 227: rehearse while the countdown runs', items: [
     'Rehearsal no longer takes a countdown, a message or a prop off the audience screen. It stays there and goes on.',
     'Practicing a countdown item leaves the real countdown alone. After the rehearsal, everything is as it was.',

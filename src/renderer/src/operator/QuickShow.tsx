@@ -48,6 +48,11 @@ export function quickPhotoSlide(asset: Pick<MediaAsset, 'id' | 'name'>, fit: 'co
   return { id: qid(), text: '', background: '#000000', media: { assetId: asset.id, kind: 'image', dim: 0, fit }, label: asset.name }
 }
 
+/** Round 228: a motion loop alone, filling the screen (from the technician desk). */
+export function quickLoopSlide(motion: string, name: string): Slide {
+  return { id: qid(), text: '', background: '#000000', media: { assetId: 0, kind: 'motion', motion, dim: 0, fit: 'cover' }, label: name }
+}
+
 /** Recent quick items, newest first, without repeats (kept while the app is open). */
 export function remember(list: QuickItem[], item: QuickItem, max = 6): QuickItem[] {
   const same = (a: QuickItem): boolean => a.kind === item.kind && (item.asset ? a.asset?.id === item.asset.id

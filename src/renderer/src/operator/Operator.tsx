@@ -9,7 +9,7 @@ import { CountdownDesigner } from './CountdownDesigner'
 import { PlanningCenterDialog } from './PlanningCenterDialog'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SermonStrip } from './SermonNotes'
-import { quickPhotoSlide, quickTextSlide } from './QuickShow'
+import { quickLoopSlide, quickPhotoSlide, quickTextSlide } from './QuickShow'
 import type { Slide } from '@shared/types'
 import { FLOATING_STRIPS, FloatingToolPanel } from './FloatingTools'
 import { confirmAsk } from './confirm'
@@ -457,6 +457,7 @@ export function Operator() {
       if (c.type === 'scripture') { void sendScriptureFromPhone(c.version, c.reference); return }
       if (c.type === 'quickShow') { rememberBeforeQuick(s.live.current); s.goLiveSlide(quickTextSlide(c.text, '#101828')); s.ensureAudience(); return }
       if (c.type === 'quickPhoto') { rememberBeforeQuick(s.live.current); s.goLiveSlide(quickPhotoSlide({ id: c.assetId, name: c.name }, 'contain')); s.ensureAudience(); return }
+      if (c.type === 'quickLoop') { rememberBeforeQuick(s.live.current); s.goLiveSlide(quickLoopSlide(c.motion, c.name)); s.ensureAudience(); return }
       // Round 70: a video picked on the phone plays at once with its sound, like Quick show › Video here.
       // Round 74: a phone took down its full-screen text or photo: back to the service, or a clear screen when there was none.
       // Round 75: also outside a service (a song opened from Songs), the slide that was live before comes back.

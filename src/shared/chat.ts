@@ -1,3 +1,4 @@
+import { isMotionId } from './motionLoops'
 import { DEFAULT_MESSAGE } from './overlays'
 import type { MessageDef } from './types'
 
@@ -99,7 +100,7 @@ export type QuickLook = 'normal' | 'big' | 'flash'
 export const QUICK_LOOKS: readonly QuickLook[] = ['normal', 'big', 'flash']
 
 /** Round 68: `full` puts the words on the audience screen as a full-screen slide (from the phone), instead of a strip over it. */
-export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition; full?: boolean; photo?: number; look?: QuickLook }
+export interface QuickRequest { text: string; target: QuickTarget; seconds: number; position: QuickPosition; full?: boolean; photo?: number; loop?: string; look?: QuickLook }
 
 /** Round 69: like cleanText, but keeps up to six lines (for words shown full screen). */
 export function cleanLines(v: unknown, max: number): string {
@@ -115,6 +116,8 @@ export function parseQuickRequest(x: unknown): QuickRequest | null {
   if (o.full === true && typeof o.photo === 'number' && Number.isInteger(o.photo) && o.photo > 0 && o.photo < 1e12) {
     return { text: '', target: 'audience', seconds: DEFAULT_QUICK_SECONDS, position: 'lower', full: true, photo: o.photo }
   }
+  // Round 228: a motion loop, from the technician desk.
+  if (o.full === true && isMotionId(o.loop)) return { text: '', target: 'audience', seconds: DEFAULT_QUICK_SECONDS, position: 'lower', full: true, loop: o.loop }
   const text = o.full === true ? cleanLines(o.text, MAX_QUICK_TEXT) : cleanText(o.text, MAX_QUICK_TEXT)
   if (!text) return null
   const target = QUICK_TARGETS.includes(o.target as QuickTarget) ? (o.target as QuickTarget) : 'audience'

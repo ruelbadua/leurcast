@@ -1,3 +1,4 @@
+import { TRANSITIONS } from './animation'
 import { isTransitionType } from './animation'
 import { isCameraLayout, isCameraSourceId, isCameraTarget, layoutLabel, type CameraLayout, type CameraTarget } from './camera'
 import { isVmixAction, VMIX_ACTIONS, type VmixAction } from './vmix'
@@ -259,18 +260,19 @@ export function planMacro(macro: Macro, ctx: PlanContext): Plan {
   return { steps, warnings, totalMs: at }
 }
 
+const AUDIO_WORDS: Record<AudioOp, string> = { resume: 'play', pause: 'pause', stop: 'stop', fadeOut: 'fade out', next: 'next track', previous: 'previous track', playPlaylist: 'play a playlist' }
 export const describeAction = (a: MacroAction, names: { timers?: Record<string, string>; messages?: Record<string, string>; props?: Record<string, string>; looks?: Record<string, string>; playlists?: Record<string, string>; layouts?: Record<string, string>; cameras?: Record<string, string>; positions?: Record<string, string>; scenes?: Record<string, string>; cameraPresets?: Record<string, string>; transitionPresets?: Record<string, string> } = {}): string => {
   const n = (map: Record<string, string> | undefined, id: string): string => map?.[id] ?? 'missing item'
   switch (a.type) {
     case 'black': return a.state === 'toggle' ? 'Toggle black' : `Black ${a.state}`
     case 'freeze': return a.state === 'toggle' ? 'Toggle freeze' : `Freeze ${a.state}`
-    case 'clear': return `Clear ${a.what}`
+    case 'clear': return `Clear ${a.what === 'all' ? 'everything' : a.what}`
     case 'timer': return `${a.op[0].toUpperCase()}${a.op.slice(1)} timer “${n(names.timers, a.timerId)}”`
     case 'message': return `${a.op === 'show' ? 'Show' : 'Hide'} message “${n(names.messages, a.messageId)}”`
     case 'prop': return `${a.op[0].toUpperCase()}${a.op.slice(1)} prop “${n(names.props, a.propId)}”`
     case 'hideOverlays': return 'Hide all messages and props'
     case 'look': return `Apply look “${n(names.looks, a.lookId)}”`
-    case 'audio': return a.op === 'playPlaylist' ? `Play audio playlist “${n(names.playlists, a.playlistId ?? '')}”` : `Audio: ${a.op}`
+    case 'audio': return a.op === 'playPlaylist' ? `Play audio playlist “${n(names.playlists, a.playlistId ?? '')}”` : `Audio: ${AUDIO_WORDS[a.op]}`
     case 'stream': return a.op === 'start' ? 'Start streaming' : 'Stop streaming'
     case 'record': return a.op === 'start' ? 'Start recording' : 'Stop recording'
     case 'camera': return `Camera: ${layoutLabel(a.layout)}${a.target === 'both' ? ' (stream and projector)' : a.target === 'stream' ? ' (stream)' : ' (projector)'}`
@@ -279,7 +281,7 @@ export const describeAction = (a: MacroAction, names: { timers?: Record<string, 
     case 'stage': return `Stage layout “${n(names.layouts, a.layoutId)}”`
     case 'cameraPreset': return `Saved camera layout “${n(names.cameraPresets, a.presetId)}”${a.target === 'both' ? ' (stream and projector)' : a.target === 'stream' ? ' (stream)' : ' (projector)'}`
     case 'streamTransition': return `Stream transition “${n(names.transitionPresets, a.presetId)}”`
-    case 'transition': return `Transition: ${a.transition}${a.ms === null ? '' : ` (${a.ms} ms)`}`
+    case 'transition': return `Transition: ${TRANSITIONS.find((t) => t.type === a.transition)?.short ?? a.transition}${a.ms === null ? '' : ` (${a.ms} ms)`}`
     case 'delay': return `Wait ${(a.ms / 1000).toFixed(a.ms % 1000 === 0 ? 0 : 1)} s`
     case 'vmix': return `vMix: ${VMIX_ACTIONS.find((x) => x.id === a.action)?.label ?? a.action}`
     case 'obs': return `OBS: ${OBS_ACTIONS.find((x) => x.id === a.action)?.label ?? a.action}${a.scene ? ` “${a.scene}”` : ''}`

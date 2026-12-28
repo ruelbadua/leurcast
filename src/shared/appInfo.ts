@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 215: the User Manual, Media library and Live control',
+    items: [
+      'Two more chapters in Help › Manual: Media library (files, markers, motion loops, backgrounds) and Live control (Quick show, the playback bar, web pages, macros, looks and the timeline), with ten new pictures.',
+      'The steps of a macro are now written in plain words, for example “Audio: fade out” and “Clear everything”.',
+      'Fixed: Motion loops, opened from the Media library, said “In use” on a loop that was only being looked at.'
+    ]
+  },
+  {
     title: 'Round 214: the User Manual, Presentations and Bible',
     items: [
       'Three more chapters in Help › Manual: Presentations, The slide designer, and Bible, with sixteen new pictures. They are in the Help search, the PDF and its index as well.',

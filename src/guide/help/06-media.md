@@ -18,7 +18,7 @@ When you add a picture, video or sound to a playlist or presentation (or pick a 
 
 A file picked from a folder or this computer is copied into the media library as it is added (checked, converted or given a smooth copy when it needs one, and never twice). The service then still works if the original is moved, renamed or on a USB stick that is unplugged. The copy uses disk space.
 
-LeurCast remembers where each file came from. If a file the service uses is missing, a strip above the playlist or presentation says so. Find missing files… lists them: Relink takes the file again from where it came from, and Locate… lets you choose where it is now. Everything that uses the file follows. Media library › More tools › Find missing files… does the same for the whole library.
+LeurCast remembers where each file came from. If a file the service uses is missing, a strip above the playlist or presentation says so. Find missing files… lists them: Relink takes the file again from where it came from, and Locate… lets you choose where it is now. Everything that uses the file follows. Media library › Tools › Find missing files… does the same for the whole library.
 
 Motion loops: the motion loop picker has Import motion loop (SVG, GIF)… for a file on this computer.
 

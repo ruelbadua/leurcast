@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 215: the User Manual, Media library and Live control
+
+- **Two more chapters** in `src/guide/manual`: Media library and Live control. `tests/manual.test.ts` now also watches their screens.
+- **Ten new pictures** from `scripts/manual-pictures.mjs`. The practice pictures, video and sound are made by the script itself; the web page in the picture is its own practice page, so nothing is fetched from the internet.
+- **Macro steps in plain words** (`describeAction` in `src/shared/macros.ts`): “Audio: fade out”, “Clear everything”, “Transition: Dissolve” in place of the names used in the code.
+- Fixed: Motion loops, opened from the Media library, marked a loop as “In use” that was only being looked at (`BackgroundPicker.tsx`).
+- Fixed: a Help article said “More tools” for the button **Tools** in the Media library.
+
 ## Round 214: the User Manual, Presentations and Bible
 
 - **Three more chapters** in `src/guide/manual`: Presentations, The slide designer, Bible. `tests/manual.test.ts` now also watches their screens, among them all panels of the slide designer.

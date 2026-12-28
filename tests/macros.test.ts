@@ -93,6 +93,11 @@ describe('macro planning', () => {
     expect(describeAction({ type: 'timer', op: 'start', timerId: 't1' }, { timers: { t1: 'Countdown' } })).toBe('Start timer “Countdown”')
     expect(describeAction({ type: 'look', lookId: 'zz' })).toMatch(/missing item/)
     expect(describeAction({ type: 'black', state: 'toggle' })).toBe('Toggle black')
+    // Round 215: words as on the screen, not the names in the code
+    expect(describeAction({ type: 'audio', op: 'fadeOut' })).toBe('Audio: fade out')
+    expect(describeAction({ type: 'clear', what: 'all' })).toBe('Clear everything')
+    expect(describeAction({ type: 'transition', transition: 'push-back' as never, ms: null })).toMatch(/^Transition: /)
+    expect(describeAction({ type: 'transition', transition: 'dissolve', ms: 400 })).toBe('Transition: Dissolve (400 ms)')
   })
 })
 

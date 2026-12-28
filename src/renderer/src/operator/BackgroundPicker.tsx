@@ -139,7 +139,7 @@ export function MotionLoopDialog({ current, onPick, onPickAsset, onClose, dim: d
                       className={`relative block w-full overflow-hidden rounded-lg border-2 text-left transition-colors ${on ? 'border-preview ring-2 ring-preview/30' : 'border-line hover:border-muted'}`}>
                       {m.asset ? <MediaThumb asset={m.asset} className="aspect-video w-full" /> : <MotionThumb id={m.id} animate className="aspect-video w-full" />}
                       {on && <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-preview text-onaccent"><Check size={12} aria-hidden /></span>}
-                      {current === m.id && <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/60 px-1.5 text-[10px] text-white">In use</span>}
+                      {(onPick || onPickAsset) && current === m.id && <span className="absolute left-1.5 top-1.5 rounded-sm bg-black/60 px-1.5 text-[10px] text-white">In use</span>}
                       <span className="flex items-center justify-between gap-1 bg-raised px-2 py-1 text-[11px]"><span className="truncate font-semibold text-ink">{m.name}</span>{lockedFor(m.id) ? <ProMark tier={FEATURES[lockedFor(m.id)!].tier} /> : <span className="shrink-0 truncate text-muted">{m.sub}</span>}</span>
                     </button>
                   </li>

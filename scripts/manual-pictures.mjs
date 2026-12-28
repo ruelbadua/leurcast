@@ -133,6 +133,36 @@ async function pictures() {
   const leave = async () => { await op.locator(dialog).getByRole('button', { name: 'Done', exact: true }).first().click(); await sleep(400) }
   const bible = async (view = 'Browser') => { await page('scripture'); await op.getByRole('radio', { name: view, exact: true }).click(); await sleep(400) }
   const psalm = async () => { await bible(); const find = op.getByLabel('Search by reference or verse text'); await find.fill('Psalm 100:1-2'); await sleep(400); await find.press('Enter'); await sleep(600) }
+  // Practice files, made here: skies drawn on a canvas, a short video of one, and a tone. Only the media pictures need them.
+  let made = false
+  const files = async () => {
+    if (made) return
+    const folder = join(profile, 'Church pictures'); mkdirSync(folder)
+    const drawn = await op.evaluate(async () => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1280; c.height = 720
+      const sky = (top, low, hill, sun) => { const f = g.createLinearGradient(0, 0, 0, 720); f.addColorStop(0, top); f.addColorStop(1, low); g.fillStyle = f; g.fillRect(0, 0, 1280, 720)
+        g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(sun, 300, 70, 0, 7); g.fill()
+        for (const [k, y] of [[0.55, 470], [1, 560]]) { g.globalAlpha = k; g.fillStyle = hill; g.beginPath(); g.moveTo(0, 720); for (let x = 0; x <= 1280; x += 20) g.lineTo(x, y + 50 * Math.sin(x / 170 + y)); g.lineTo(1280, 720); g.fill() } g.globalAlpha = 1 }
+      const out = {}, b64 = (blob) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(blob) })
+      for (const [name, ...a] of [['Sunrise hills', '#27406b', '#f0a860', '#1c3b32', 900], ['Evening sky', '#1d1b3a', '#b0567a', '#241a35', 380], ['Green valley', '#6fb0d8', '#d8ecd0', '#2f6b45', 1050], ['Winter morning', '#8fa9c4', '#eef3f7', '#5c7489', 240]]) { sky(...a); out[`${name}.png`] = await b64(await new Promise((r) => c.toBlob(r))) }
+      const type = 'video/mp4;codecs=avc1.42E01F', rec = new MediaRecorder(c.captureStream(25), { mimeType: MediaRecorder.isTypeSupported(type) ? type : 'video/webm;codecs=vp8' }), parts = []; rec.ondataavailable = (e) => parts.push(e.data)
+      let n = 0; const paint = setInterval(() => sky('#1b2c50', '#e39a63', '#20352f', 200 + n++ * 5), 40); rec.start(); await new Promise((r) => setTimeout(r, 6000)); clearInterval(paint); await new Promise((r) => { rec.onstop = r; rec.stop() })
+      out[`Harvest film.${rec.mimeType.includes('mp4') ? 'mp4' : 'webm'}`] = await b64(new Blob(parts)); return out
+    })
+    for (const [n, data] of Object.entries(drawn)) writeFileSync(join(folder, n), Buffer.from(data, 'base64'))
+    const wav = Buffer.alloc(44 + 16000 * 2 * 20); wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40)
+    for (let i = 0; i < 320000; i++) wav.writeInt16LE(Math.round(900 * Math.sin(i / 11)), 44 + i * 2)
+    writeFileSync(join(folder, 'Quiet tone.wav'), wav)
+    const r = await op.evaluate((paths) => window.api.media.importPaths(paths), [...Object.keys(drawn).slice(0, 3), Object.keys(drawn).at(-1), 'Quiet tone.wav'].map((n) => join(folder, n)))
+    if (r.errors.length) throw new Error(r.errors.join(' · '))
+    const film = r.added.find((a) => a.type === 'video'); await op.evaluate((id) => window.api.media.setMarkers(id, [{ id: 'm1', name: 'Testimony', ms: 1500 }, { id: 'm2', name: 'Thank you', ms: 4000 }]), film.id)
+    await app.evaluate(({ dialog: d }, path) => { d.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) }, folder) // “Add a folder…” gets this one
+    made = true
+    await page('songs'); await op.reload(); await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 }); await sleep(1500)
+  }
+  const media = async (kind = 'Media library') => { await files(); await op.getByRole('button', { name: 'Media library', exact: true }).first().click(); await op.getByRole('menuitem', { name: kind, exact: true }).click(); await sleep(900) }
+  const file = (n) => op.locator('[data-asset]').filter({ hasText: n }).first()
+  const more = async (n) => { await op.getByRole('button', { name: 'More', exact: true }).first().click(); await op.getByRole('menuitem', { name: n, exact: true }).click(); await sleep(500) }
   const all = {
     window: async () => { await live(); await snap('window', null, { badges: [['[data-status-search],#global-search', 0.5, 1.1], ['[data-module="songs"]', 0.5, 1], ['[data-sidebar]', 0.5, 0.6], ['main', 0.5, 0.75], ['footer', 0.5, 0.1]] }); await end() },
     'bottom-bar': async () => { await live(); await snap('bottom-bar', ['footer'], { room: 0, rows: 2 }); await end() },
@@ -168,7 +198,23 @@ async function pictures() {
     bible: async () => { await psalm(); await snap('bible', null) },
     'bible-standard': async () => { await bible('Standard'); await op.getByPlaceholder(/John|3:16/).first().fill('Psalm 100:1-4'); await name('Show passage'); await sleep(700); await snap('bible-standard', ['main'], { room: 0 }); await bible() },
     'bible-options': async () => { await psalm(); await name('Slide options'); await sleep(300); await snap('bible-options', ['main [role="dialog"]'], { room: 0 }); await escape() },
-    'add-bible': async () => { await bible(); await op.getByLabel('Translation', { exact: true }).selectOption('__download'); await sleep(500); await snap('add-bible', [dialog], { room: 0, height: 460 }); await escape() }
+    'add-bible': async () => { await bible(); await op.getByLabel('Translation', { exact: true }).selectOption('__download'); await sleep(500); await snap('add-bible', [dialog], { room: 0, height: 460 }); await escape() },
+    media: async () => { await media(); await file('Sunrise hills').click(); await snap('media', ['main'], { room: 0 }) },
+    'media-details': async () => { await media(); await file('Harvest film').click(); await sleep(1200); await op.locator('aside[aria-label="Properties"]').last().evaluate((e) => e.scrollIntoView({ block: 'start' })); await snap('media-details', ['aside[aria-label="Properties"]'], { room: 0 }) },
+    'media-computer': async () => { await media(); await op.getByRole('tab', { name: 'This computer' }).click(); await sleep(300); const add = op.getByRole('button', { name: 'Add a folder…' }); if (await op.getByText('Church pictures').count() === 0) await add.first().click(); await sleep(1500); await op.getByRole('button', { name: /Evening sky/ }).first().click(); await snap('media-computer', ['main'], { room: 0, height: 420 }); await op.getByRole('tab', { name: 'Library', exact: true }).click() },
+    'motion-loops': async () => { await media('Motion loops'); await sleep(1500); await snap('motion-loops', ['main'], { room: 0 }) },
+    'motion-choose': async () => { await deck(); await op.locator('main').getByRole('button', { name: 'Background…', exact: true }).first().click(); await sleep(500); await op.locator(dialog).getByRole('button', { name: /^Motion/ }).first().click(); await sleep(1800); await snap('motion-choose', ['[role="dialog"][aria-label="Motion loops"]'], { room: 0 }); await escape(); await escape() },
+    'motion-design': async () => { await media('Motion loops'); await click('[data-open-motion-editor]'); await sleep(1500); await snap('motion-design', [dialog], { room: 0 }); await escape() },
+    'quick-show': async () => { await song(); await click('[data-tool="quick"]'); await op.locator('[data-quick-text]').fill('Coffee and tea in the hall after the service'); await click('[data-quick-style="lower"]'); await snap('quick-show', ['[data-floating-panel="quick"]'], { room: 0 }); await escape() },
+    'playback-bar': async () => { await media(); await file('Harvest film').click(); await name('Play on audience screen'); await sleep(2500); await op.locator('section[aria-label="Media playback"]').getByRole('button', { name: 'Pause' }).click(); await quiet(); await snap('playback-bar', ['section[aria-label="Media playback"]'], { room: 0, rows: 2 }); await op.evaluate(() => window.api.media.command({ type: 'stop' })); await end() },
+    'web-page': async () => {
+      await app.evaluate(({ session }) => { const p = session.defaultSession.protocol; if (!p.isProtocolHandled('https')) p.handle('https', () => new Response('<body style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;font:26px sans-serif;background:#f4efe4;color:#24382f"><h1 style="font-size:64px;margin:0">Our church garden</h1><p>Come and help us on Saturday at ten.</p>', { headers: { 'content-type': 'text/html' } })) })
+      await op.evaluate(async () => { const A = window.api, l = await A.presentations.list({ query: 'Church garden', templates: false, trashed: false }); if (l.length) return; const old = await A.presentations.get((await A.presentations.list({ query: 'This Week', templates: false, trashed: false }))[0].id)
+        await A.presentations.create({ title: 'Church garden', category: 'announcements', isTemplate: false, background: '#000000', backgroundMedia: null, format: old.format, slides: [{ ...old.slides[0], id: 'g1', name: 'Web page', elements: [{ id: 'g1a', kind: 'web', x: 0, y: 0, w: 100, h: 100, text: 'https://example.com/garden', format: null, assetId: null, fit: 'contain' }] }] }) })
+      await op.reload(); await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 }); await page('presentation'); await op.locator('[data-sidebar] li').filter({ hasText: 'Church garden' }).first().click(); await sleep(2500); await op.locator('section[aria-label="Web page preview"]').last().evaluate((e) => e.scrollIntoView({ block: 'start' })); await snap('web-page', ['section[aria-label="Web page preview"]'], { room: 0 }) },
+    macros: async () => {
+      await op.evaluate(async () => { const A = window.api; await A.settings.set('macros', [{ id: 'x1', name: 'Sermon', color: '#3b82f6', actions: [{ type: 'hideOverlays' }, { type: 'audio', op: 'fadeOut' }, { type: 'transition', transition: 'dissolve', ms: null }] }, { id: 'x2', name: 'Offering', color: '#f0b04a', actions: [{ type: 'audio', op: 'resume' }] }]) })
+      await op.reload(); await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 }); await sleep(800); await more('Macros, audio, streaming'); await op.getByRole('tab', { name: 'Macros', exact: true }).click(); await op.locator('main').getByRole('button', { name: 'Sermon', exact: true }).click(); await snap('macros', ['main'], { room: 0, height: 420 }); await op.evaluate(() => window.api.settings.set('macros', [])); await op.reload(); await sleep(1500) }
   }
   for (const [id, take] of Object.entries(all)) {
     if (only.length && !only.includes(id)) continue

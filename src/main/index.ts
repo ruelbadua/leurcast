@@ -1,6 +1,7 @@
 import './appIdentity' // first: the app's name and where its data lives
 import { CameraWall } from './cameraWall'
 import { parseSeen, parseStreamShots, type WallOpen } from '@shared/cameraWall'
+import { DESK_MUSIC_MAX } from '@shared/desk'
 import { app, dialog, session, BrowserWindow, ipcMain, nativeImage, net, powerSaveBlocker, webFrameMain } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { basename, join } from 'path'
@@ -922,7 +923,7 @@ app.whenReady().then(async () => {
     srt: () => { const c = srtConfig(); return c ? { status: srtOutput?.get() ?? { state: 'off' }, config: c } : null },
     log: (level, message, e) => log(level, message, e),
     // Round 154: the technician desk.
-    deskMusic: () => (db.prepare(`SELECT id, display_name AS name FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND mime LIKE 'audio/%' ORDER BY display_name COLLATE NOCASE LIMIT 500`).all() as { id: number; name: string }[]).map((r) => ({ id: Number(r.id), title: String(r.name) })),
+    deskMusic: () => (db.prepare(`SELECT id, display_name AS name FROM media_assets WHERE deleted_at IS NULL AND (owner IS NULL OR owner = '') AND mime LIKE 'audio/%' ORDER BY display_name COLLATE NOCASE LIMIT ${DESK_MUSIC_MAX}`).all() as { id: number; name: string }[]).map((r) => ({ id: Number(r.id), title: String(r.name) })),
     deskSystem: () => deskLoad(),
     // Round 159: the stream's sound devices for the technician desk (DirectShow names; other systems give no list).
     listSoundDevices: async () => { const p = findFfmpeg(settings.get('stream').ffmpegPath); return p ? listAudioInputs(p) : [] },

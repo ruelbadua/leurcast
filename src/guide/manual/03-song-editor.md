@@ -165,11 +165,17 @@ This is the background of this slide. The one for the whole song is in the tab *
 = Add a section | A new part with an empty slide, such as a bridge.
 = Delete this slide | The bin above the slides. LeurCast asks first, and {key:undo} brings it back.
 = Drag to move this slide (or press the up and down arrow keys here) | The dots on a slide. Drag it into another part too. The numbers follow by themselves.
-= Duplicate | The same slide once more, after this one.
+= Pick several | Every press on a slide picks it, so you need no keyboard. Press it again when you are done. | Off
+= Duplicate | The same slide once more, after this one. With several slides picked, the button above the list does it for all of them.
+= Delete | Deletes all the picked slides. LeurCast asks first, and {key:undo} brings them back. | With two or more
 = New slide after this one | An empty slide in the same part.
 = Clear | Picks nothing. | Hidden
 
-Ctrl+Click picks several slides, and Shift+Click picks a run. A mark on a slide says that it has too many words to read well.
+Ctrl+Click picks several slides, and Shift+Click picks a run. On a touch screen, press **Pick several** instead.
+
+A mark on a slide says that its words do not fit on the screen. Open that slide:
+
+= Make two slides | Cuts the long slide in the middle. {key:undo} joins it again. | Only when the words do not fit
 
 ## Common tasks
 

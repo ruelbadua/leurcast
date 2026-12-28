@@ -25,7 +25,7 @@ export interface ElementDraw {
   /** What the object itself looks like: turned, flipped, see-through, filters, shadow, border. `k`: screen height ÷ 1080. */
   innerCss: (e: SlideElement, k: number) => Css
   textCss: (fx: ElementFx | undefined, baseShadow: boolean, k: number) => Css
-  curvedSvg: (e: SlideElement, f: TextFormat, runs: CurveRun[], w: number, h: number, screenH: number, uid: string) => string
+  curvedSvg: (e: SlideElement, f: TextFormat, runs: CurveRun[], w: number, h: number, screenH: number, uid: string, shadow?: string) => string
   bgCss: (m: { posX?: number; posY?: number; zoom?: number; blur?: number; flip?: boolean; fit: string }, k: number) => Css
   dimCss: (m: { dim: number; tint?: string }) => string
 }
@@ -332,8 +332,23 @@ export function makeElementDraw(): ElementDraw {
     return css
   }
 
+  /**
+   * Round 221: the effect's CSS shadows (sizes in em) for words along an arc. A shadow without blur is the words once more, moved: a CSS
+   * shadow turns with every letter, so a block or a long shadow would fall to all sides. A blurred one looks the same turned.
+   */
+  function curveShadows(shadow: string | undefined, fs: number): { hard: { x: number; y: number; color: string }[]; soft: string } {
+    const hard: { x: number; y: number; color: string }[] = [], soft: string[] = []
+    for (const one of (shadow && shadow !== 'none' ? shadow : '').split(/,(?![^(]*\))/)) {
+      const m = /^\s*(-?[\d.]+)(?:em)?\s+(-?[\d.]+)(?:em)?\s+(-?[\d.]+)(?:em)?\s+(.+?)\s*$/.exec(one)
+      if (!m) continue
+      if (Number(m[3]) === 0) hard.unshift({ x: Number(m[1]) * fs, y: Number(m[2]) * fs, color: m[4] }) // the last in the list lies lowest
+      else soft.push(one.trim())
+    }
+    return { hard, soft: soft.join(', ') }
+  }
+
   /** Words along an arc: curve 100 is a half circle opening down (an arch), -100 one opening up. One line; line breaks become spaces. */
-  function curvedSvg(e: SlideElement, f: TextFormat, runs: CurveRun[], w: number, h: number, screenH: number, uid: string): string {
+  function curvedSvg(e: SlideElement, f: TextFormat, runs: CurveRun[], w: number, h: number, screenH: number, uid: string, shadow?: string): string {
     const q = Math.max(0.02, Math.min(1, Math.abs(e.fx?.curve ?? 0) / 100)), up = (e.fx?.curve ?? 0) > 0
     const fs = (screenH / 13) * (f.fontScale / 100), k = screenH / 1080
     const c = Math.max(4, (w - fs) / 2), r = (c * (1 + q * q)) / (2 * q), sag = q * c // half the box, the circle, how far it bends
@@ -347,15 +362,18 @@ export function makeElementDraw(): ElementDraw {
     const line = hollow ? [f.color, fs * 0.035] : fx === 'outline' ? [ec, fs * 0.08] : fx === 'sticker' ? [ec, fs * 0.16] : e.fx?.outlineW ? [e.fx.outlineColor ?? '#000000', e.fx.outlineW * k] : null
     const weight = f.weight ?? (f.bold ? 700 : 400)
     const caps = (t: string): string => f.caps === 'upper' ? t.toUpperCase() : f.caps === 'lower' ? t.toLowerCase() : f.caps === 'title' ? t.replace(/(^|\s)(\S)/g, (m) => m.toUpperCase()) : t
-    const words = runs.map((x) => {
-      const at = (x.b ? ' font-weight="700"' : '') + (x.i ? ' font-style="italic"' : '') + (x.color && !hollow ? ` fill="${esc(x.color)}"` : '')
+    const draw = (own: boolean): string => runs.map((x) => {
+      const at = (x.b ? ' font-weight="700"' : '') + (x.i ? ' font-style="italic"' : '') + (own && x.color && !hollow ? ` fill="${esc(x.color)}"` : '')
       return `<tspan${at}>${esc(caps(x.text).replace(/\s+/g, ' '))}</tspan>`
     }).join('')
     const deco = [f.underline ? 'underline' : '', f.strike ? 'line-through' : ''].filter(Boolean).join(' ')
-    return `<svg viewBox="0 0 ${n2(w)} ${n2(h)}" width="100%" height="100%" overflow="visible"><path id="${uid}" d="${d}" fill="none"/>` +
-      `<text text-anchor="middle" font-family="${esc('"' + f.fontFamily + '", "Segoe UI", system-ui, sans-serif')}" font-size="${n2(fs)}" font-weight="${weight}"${f.italic ? ' font-style="italic"' : ''}${f.letterSpacing ? ` letter-spacing="${n2((f.letterSpacing / 100) * fs)}"` : ''}` +
-      `${deco ? ` text-decoration="${deco}"` : ''} fill="${hollow ? 'none' : esc(f.color)}"${f.opacity !== undefined && f.opacity < 100 ? ` opacity="${f.opacity / 100}"` : ''}${line ? ` stroke="${esc(String(line[0]))}" stroke-width="${n2(Number(line[1]))}" paint-order="stroke" stroke-linejoin="round"` : ''}>` +
-      `<textPath href="#${uid}" startOffset="50%">${words}</textPath></text></svg>`
+    const cast = curveShadows(shadow, fs)
+    const face = `text-anchor="middle" font-family="${esc('"' + f.fontFamily + '", "Segoe UI", system-ui, sans-serif')}" font-size="${n2(fs)}" font-weight="${weight}"${f.italic ? ' font-style="italic"' : ''}${f.letterSpacing ? ` letter-spacing="${n2((f.letterSpacing / 100) * fs)}"` : ''}${deco ? ` text-decoration="${deco}"` : ''}`
+    const line1 = (own: boolean): string => `<textPath href="#${uid}" startOffset="50%">${draw(own)}</textPath></text>`
+    return `<svg viewBox="0 0 ${n2(w)} ${n2(h)}" width="100%" height="100%" overflow="visible"><path id="${uid}" d="${d}" fill="none"/><g${f.opacity !== undefined && f.opacity < 100 ? ` opacity="${f.opacity / 100}"` : ''}>` +
+      cast.hard.map((c) => `<text ${face} transform="translate(${n2(c.x)} ${n2(c.y)})" fill="${esc(c.color)}">${line1(false)}`).join('') +
+      `<text ${face} fill="${hollow ? 'none' : esc(f.color)}"${cast.soft ? ` data-soft="${esc(cast.soft)}"` : ''}${line ? ` stroke="${esc(String(line[0]))}" stroke-width="${n2(Number(line[1]))}" paint-order="stroke" stroke-linejoin="round"` : ''}>` +
+      `${line1(true)}</g></svg>`
   }
 
   function bgCss(m: { posX?: number; posY?: number; zoom?: number; blur?: number; flip?: boolean; fit: string }, k: number): Css {

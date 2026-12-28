@@ -8,7 +8,7 @@ Songs are under Songs at the top, listed on the left. Search finds a song by its
 
 In the song editor you can label each section (verse, chorus, bridge), reorder slides, and edit the lyrics as plain text on the Lyrics tab. Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z) work on song edits.
 
-On the song’s page, Ctrl+Click picks several slides (Shift+Click a range); Background… then gives all the picked slides one picture, video or motion loop. Drag a slide to move it: the right half of a card drops after it, and dragging a picked slide moves all the picked ones. The new order is saved to the song, so every service that uses it shows it.
+On the song’s page, Ctrl+Click picks several slides (Shift+Click a range); Background… then gives all the picked slides one picture, video or motion loop, and Duplicate and Delete work on all of them. On a touch screen press Pick several: every press then picks. Drag a slide to move it: the right half of a card drops after it, and dragging a picked slide moves all the picked ones. The new order is saved to the song, so every service that uses it shows it.
 
 All slides… gives every slide of the song one background. In the Song tab, the song’s own background shows only on slides without their own; when some have their own, Use the song’s background on every slide clears them.
 
@@ -56,7 +56,7 @@ find: song editor studio move drag reorder slides full screen lyrics slides styl
 
 Move a slide: drag it by the dots in the Slides list on the right. The line shows where it goes and in which section. With the keyboard, press the up or down arrow on the dots. Escape while dragging leaves it where it was; Undo brings it back.
 
-Several slides: Ctrl+Click picks them one by one, Shift+Click a run. Then drag the dots of one of them, or use the arrow keys there, and all go together. Clear or Escape ends picking.
+Several slides: Ctrl+Click picks them one by one, Shift+Click a run. Then drag the dots of one of them, or use the arrow keys there, and all go together. Duplicate and Delete above the list work on all the picked ones. On a touch screen press Pick several: every press then picks. Clear or Escape ends picking.
 
 Double-click a song in Songs, or choose Song editor in its details, to open the full editor. Along the top: title, author, CCLI number, Chords and the song’s tags. On the right is the slide list: click one to edit it, use its copy button to duplicate it and + to add a slide after it; New adds a slide, + Section adds a new verse, chorus, bridge and so on, and the bin deletes the open slide.
 

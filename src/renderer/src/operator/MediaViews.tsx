@@ -499,8 +499,8 @@ export function MediaProperties() {
       <div className="grid grid-cols-2 gap-2">
         {a.type !== 'image' && (
           <button className={`${btn} col-span-2 border-preview text-preview`} disabled={gone || !!a.probeError} onClick={() => {
-            if (!useOperator.getState().audience.open) useOperator.getState().setNotice('The audience screen is closed, so nothing will be seen or heard in the room. Open it from the toolbar.')
             void m.playAsset(a)
+            if (a.type === 'video') useOperator.getState().ensureAudience() // a sound needs no screen
           }}><Play size={14} /> Play on audience screen</button>
         )}
         <button className={btn} onClick={() => void m.replace(a.id)}>Replace file…</button>
@@ -755,6 +755,7 @@ function MarkerList({ asset }: { asset: MediaAsset }) {
   const put = (list: MediaMarker[]) => void saveMarkers(asset.id, list)
   const play = async (ms: number) => {
     if (!playing) await command({ type: 'load', asset: { id: asset.id, kind: asset.type === 'video' ? 'video' : 'audio', title: asset.name }, autoplay: true })
+    if (asset.type === 'video') useOperator.getState().ensureAudience()
     setTimeout(() => void command({ type: 'seek', ms }), playing ? 0 : 400)
   }
   const add = () => { const ms = parseTime(at); if (ms === null || (asset.durationMs && ms > asset.durationMs)) return; void addMarkerAt(asset.id, markers, ms); setAt('') }

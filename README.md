@@ -705,6 +705,16 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 221: what was still open
+
+- **Songs:** `duplicateSlides`, `deleteSlides` and `splitInHalf` (`src/shared/songOps.ts`) work on all picked slides, or cut a long one, as one step for Undo. **Pick several** (`data-pick-several`) picks with plain presses, for touch screens, on the song's page and in the song editor. After a delete, the slide that follows is selected (before, the song jumped to its first slide).
+- **Tutorials:** five new ones (`10-design-slide` to `14-obs`); none goes online or puts anything on the audience screen. The step where a tutorial was left is in `localStorage` (`leurcast.tutorialsAt`); `resumeStep` and `goOnAt` choose where to go on, so that Rehearsal is on and the window of the step can be reached.
+- **Media library:** Play on audience screen, and Play from a marker, open the audience screen for a video.
+- **Curved words** draw every text effect. A shadow without blur is the words drawn again beside themselves (`curveShadows` in `src/shared/elementDraw.ts`), because a CSS shadow turns with each letter.
+- **Stream bar:** Send to stream and Follow audience go under each other in a narrow column, so their names are never cut off.
+- **Technician desk:** 5,000 music files by name instead of 500 (`DESK_MUSIC_MAX`), and a line that says when the list shows only the first 200.
+- **Help:** PowerPoint import, countdown designer and performance are short steps now.
+
 ## Round 220: a red Quit button
 
 - The question before LeurCast closes has a red **Quit LeurCast** button (`red` in `confirmAsk`). Enter still quits and Escape still cancels.

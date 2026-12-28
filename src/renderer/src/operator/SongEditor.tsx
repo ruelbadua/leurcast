@@ -5,7 +5,7 @@ import { openSettingsAt } from './SettingsDialog'
 import { useServiceMode } from './serviceMode'
 import { ChordChartDialog } from './ChordChartDialog'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Copy, ImageIcon, Film, GitMerge, ListPlus, Music2, Printer, RotateCcw, Scissors, Trash2, Maximize2, Pencil } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Copy, CopyCheck, ImageIcon, Film, GitMerge, ListPlus, Music2, Printer, RotateCcw, Scissors, Trash2, Maximize2, Pencil } from 'lucide-react'
 import { LINES_PER_SLIDE, currentLinesPerSlide, parseLyrics, SECTION_KINDS, songToText } from '@shared/lyrics'
 import { resolveFormat } from '@shared/format'
 import { hasAnyChords, stripChords } from '@shared/chords'
@@ -111,25 +111,26 @@ function LinesPerSlide() {
 }
 
 function SlideSections() {
-  const { song, selectedId, select, goLive, live, settings, delSlide, setDialog, trash: inTrash, patchSongSlides, placeSongSlides, showInfo } = useOperator()
+  const { song, selectedId, select, goLive, live, settings, delSlide, delSongSlides, dupSongSlides, setDialog, trash: inTrash, patchSongSlides, placeSongSlides, showInfo } = useOperator()
   const service = useServiceMode()
   const trash = inTrash || service // Service mode: no edit or delete buttons on the slides
   // Round 101: Ctrl+Click (or Cmd+Click) picks several slides, Shift+Click a range, as in Presentations; a plain click clears them.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  const [many, setMany] = useState(false) // Round 221: every press picks, as with Ctrl held down (for a touch screen)
   const [anchor, setAnchor] = useState<string | null>(null)
   const [drag, setDrag] = useState<string[] | null>(null)
   const [over, setOver] = useState<{ sec: string; before: string | null } | null>(null)
   const songId = song?.id
-  useEffect(() => { setPicked(new Set()); setAnchor(null) }, [songId])
+  useEffect(() => { setPicked(new Set()); setAnchor(null); setMany(false) }, [songId])
   const order = useMemo(() => (song ? song.sections.flatMap((sec) => sec.slides.map((x) => x.id)) : []), [song])
   useEffect(() => { setPicked((p) => (p.size && [...p].some((id) => !order.includes(id)) ? new Set([...p].filter((id) => order.includes(id))) : p)) }, [order])
   if (!song) return null
   const { outputWidth: w, outputHeight: h } = settings
   const click = (id: string, e: React.MouseEvent) => {
-    const mods = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey }
+    const mods = { ctrl: e.ctrlKey || e.metaKey || many, shift: e.shiftKey }
     // The first Ctrl+Click keeps the slide that was already selected, so two slides are picked (as in a file list).
-    const base = mods.ctrl && picked.size === 0 && selectedId && selectedId !== id && order.includes(selectedId) ? new Set([selectedId]) : picked
-    setPicked(mods.ctrl || mods.shift ? nextPicks(base, order, anchor ?? selectedId, id, mods) : new Set())
+    const base = mods.ctrl && !many && picked.size === 0 && selectedId && selectedId !== id && order.includes(selectedId) ? new Set([selectedId]) : picked
+    setPicked(mods.ctrl || mods.shift ? nextPicks(base, order, many && !mods.shift ? null : anchor ?? selectedId, id, mods) : new Set())
     if (!mods.shift) setAnchor(id)
     select(id)
   }
@@ -146,12 +147,17 @@ function SlideSections() {
   const drop = (sec: string, before: string | null) => { if (drag) placeSongSlides(drag, sec, before); endDrag() }
   const marker = 'shadow-[inset_3px_0_0_0_rgb(var(--accent-rgb))]'
   return (
-    <div onKeyDown={(e) => { if (e.key === 'Escape' && picked.size) { e.stopPropagation(); setPicked(new Set()) } }}>
+    <div onKeyDown={(e) => { if (e.key === 'Escape' && (picked.size || many)) { e.stopPropagation(); setPicked(new Set()); setMany(false) } }}>
       {!trash && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted" data-song-picks>
-          <span>{picked.size > 1 ? <><b className="text-ink">{picked.size} slides</b> picked</> : 'Ctrl+Click to pick several slides · drag a slide to move it'}</span>
+          <span>{picked.size > 1 ? <><b className="text-ink">{picked.size} slides</b> picked</> : many ? 'Press every slide that you want' : 'Ctrl+Click to pick several slides · drag a slide to move it'}</span>
+          <button className={`${btn} ${many ? 'border-preview text-preview' : ''}`} aria-pressed={many} data-pick-several onClick={() => { setMany(!many); if (many) setPicked(new Set()) }} title="Every press picks a slide, so no keyboard is needed (or hold Ctrl and click)"><CopyCheck size={14} aria-hidden /> Pick several</button>
           <button className={btn} disabled={targets.length === 0} data-song-bulk-bg onClick={() => void background()} title="One background for the picked slides (Ctrl+Click or Shift+Click to pick), or the selected one"><ImageIcon size={14} /> Background…</button>
           <button className={btn} disabled={order.length === 0} data-song-all-bg onClick={() => void background(true)} title="One background for every slide of this song"><ImageIcon size={14} /> All slides…</button>
+          {picked.size > 1 && <>
+            <button className={btn} data-song-bulk-dup onClick={() => { const added = dupSongSlides(targets); setPicked(new Set(added)); if (added[0]) select(added[0]); showInfo(`${added.length} slides duplicated. Undo (Ctrl+Z) takes them away.`) }} title="The picked slides once more, after the last one picked in each section"><Copy size={14} /> Duplicate</button>
+            <button className={btn} data-song-bulk-del onClick={async () => { if (await confirmAsk(`Delete the ${targets.length} picked slides? Undo (Ctrl+Z) brings them back.`)) { delSongSlides(targets); setPicked(new Set()) } }} title="Delete the picked slides"><Trash2 size={14} className="text-live" /> Delete</button>
+          </>}
           {picked.size > 0 && <button className={btn} onClick={() => setPicked(new Set())}>Clear</button>}
         </div>
       )}

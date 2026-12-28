@@ -448,7 +448,7 @@ export function deskPage(nonce: string, churchName: string): string {
   </div>
   <div class="grid2">
     <div><h3>${I.flow}Playlists</h3><div class="list" id="au-playlists"></div></div>
-    <div><h3>${I.music}Music library <input id="au-q" type="search" placeholder="Search" aria-label="Search the music"></h3><div class="list" id="au-music"></div></div>
+    <div><h3>${I.music}Music library <input id="au-q" type="search" placeholder="Search" aria-label="Search the music"></h3><div class="note" id="au-n"></div><div class="list" id="au-music"></div></div>
   </div>
 </section>
 <section id="s-media" data-sec="media" aria-labelledby="h-media"><h2 id="h-media">${I.image}Media <span id="md-pill" class="pill"><i></i><span>No video</span></span></h2>
@@ -999,7 +999,8 @@ function renderLib(){
     if(!lib.playlists.length){empty(el,'No playlists in the music widget yet.');return}
     lib.playlists.forEach(function(p){var r=document.createElement('div');var s=document.createElement('span');s.textContent=p.name+' ('+p.tracks+')';s.title=s.textContent;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playPlaylist',playlistId:p.id})},'primary','play'));el.appendChild(r)})
   });
-  var music=lib.music.filter(function(m){return!q||m.title.toLowerCase().indexOf(q)>=0}).slice(0,200);
+  var hits=lib.music.filter(function(m){return!q||m.title.toLowerCase().indexOf(q)>=0}),music=hits.slice(0,200);
+  $('au-n').textContent=hits.length>music.length?'The first '+music.length+' of '+hits.length+' are shown. Type part of a name to find the others.':'';
   fill($('au-music'),[music,q],function(el){
     if(!music.length){empty(el,q?'Nothing matches.':'No music in the media library.');return}
     music.forEach(function(m){var r=document.createElement('div');var s=document.createElement('span');s.textContent=m.title;s.title=m.title;r.appendChild(s);r.appendChild(btn('Play',false,function(){au({type:'playTrack',assetId:m.id})},'','play'));r.appendChild(btn('Add to queue',false,function(){au({type:'enqueue',assetIds:[m.id]}).then(function(ok){if(ok)toast('Added to the queue.',true)})},'','plus'));el.appendChild(r)})

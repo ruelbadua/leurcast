@@ -11,6 +11,9 @@ import type { RemoteCommand } from './remote'
  * desk out at once; the phone remote is not affected.
  */
 
+/** The music files the desk gets by name (its list shows 200 at a time and searches all of them). */
+export const DESK_MUSIC_MAX = 5000
+
 export interface DeskDevice {
   id: string // 'd' + 12 hex characters
   name: string // what the technician called the computer ("Sound desk laptop")

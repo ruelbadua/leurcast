@@ -21,6 +21,18 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 221: several song slides at once, and five new tutorials', items: [
+    'Songs: pick several slides, then Duplicate or Delete all of them. Pick several works without a keyboard, on a touch screen.',
+    'A song slide with too many words has a button: Make two slides.',
+    'After you delete a slide, the next one is selected, not the first.',
+    'Five new tutorials: design a slide, record, cameras, get the stream ready, and OBS.',
+    'A tutorial that you stop remembers its step. Press Go on.',
+    'Play on audience screen opens the audience screen for a video.',
+    'Curved words show glow, block, neon and the other text effects.',
+    'Send to stream and Follow audience are no longer cut off.',
+    'Technician desk: up to 5,000 music files.',
+    'Help: shorter articles about PowerPoint, countdown design and performance.'
+  ] },
   {
     title: 'Round 220: a red Quit button',
     items: ['The button Quit LeurCast is red, so it is not taken for a normal OK.']

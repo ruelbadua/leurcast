@@ -98,7 +98,7 @@ function Card() {
           onPointerMove={(e) => { const d = drag.current, z = pageZoom(); if (d) setMoved({ x: d.left + (e.clientX - d.x) / z, y: d.top + (e.clientY - d.y) / z }) }} onPointerUp={() => { drag.current = null }}>
           <GraduationCap size={15} aria-hidden className="shrink-0 text-preview" /><span className="min-w-0 flex-1 truncate">{t.title}</span>
           <GripHorizontal size={14} aria-hidden className="shrink-0" />
-          <button type="button" aria-label="Stop the tutorial" title="Stop the tutorial" data-tutorial-stop className="rounded-md p-0.5 hover:bg-raised hover:text-ink" onClick={() => { stop(); if (rehearsing) toast('Rehearsal is still on. Leave it before the service.', 'info') }}><X size={15} /></button>
+          <button type="button" aria-label="Stop the tutorial" title="Stop the tutorial" data-tutorial-stop className="rounded-md p-0.5 hover:bg-raised hover:text-ink" onClick={() => { stop(); if (rehearsing) toast('Rehearsal is still on. Leave it before the service.', 'info'); else if (at > 0 && !end) toast(`You can go on at step ${at + 1} later: Help › Guided tutorials.`, 'info') }}><X size={15} /></button>
         </div>
         <div className="p-3">
           {end ? (

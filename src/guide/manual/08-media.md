@@ -59,7 +59,7 @@ Right-click a file for a menu. It also adds the file to a service or a presentat
 = Name | The name in LeurCast. The file on your computer keeps its own.
 = Category | Image, video, audio, background, motion loop, logo or other. It decides under which button at the top the file shows.
 = (Used in) | The songs, themes, services and presentations that use this file.
-= Play on audience screen | Plays a video or a sound file at once. Open {ui:mod.audience} at the top first: this button does not open it. The playback bar then shows. See “Live control”.
+= Play on audience screen | Plays a video or a sound file at once. A video also opens the audience screen, when it is closed (not in Rehearsal). The playback bar then shows. See “Live control”.
 = Replace file… | Another file takes its place, everywhere it is used.
 = Re-check | Looks at the file again, for example after CAN’T PLAY.
 = Convert to MP4 | Makes a copy that every screen can play, in place of this file. | Only when it cannot play

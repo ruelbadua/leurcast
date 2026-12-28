@@ -41,6 +41,25 @@ export function splitSlide(sections: SongSection[], slideId: string, at: number,
   return withSlides(sections, loc.s, slides)
 }
 
+/**
+ * Round 221: a slide that is too long becomes two, cut in the middle: at an empty line near it when there is one, else between two lines.
+ * A second language with as many lines is cut at the same line. Null when there is nothing to cut (one line).
+ */
+export function splitInHalf(sections: SongSection[], slideId: string, newId: () => string): SongSection[] | null {
+  const loc = locate(sections, slideId)
+  if (!loc) return null
+  const cur = sections[loc.s].slides[loc.i], lines = cur.body.trim().split('\n'), mid = lines.length / 2
+  if (lines.length < 2) return null
+  const gaps = lines.flatMap((l, i) => (!l.trim() && i > 0 && Math.abs(i - mid) <= lines.length / 4 ? [i] : []))
+  const at = gaps.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))[0] ?? Math.ceil(mid)
+  const cut = (all: string[]): [string, string] => [all.slice(0, at).join('\n').trim(), all.slice(at).join('\n').trim()]
+  const [a, b] = cut(lines), alt = (cur.alt ?? '').trim().split('\n'), [c, d] = alt.length === lines.length ? cut(alt) : [cur.alt ?? '', '']
+  if (!a || !b) return null
+  const { alt: _old, ...rest } = cur, slides = [...sections[loc.s].slides]
+  slides.splice(loc.i, 1, { ...rest, body: a, ...(c ? { alt: c } : {}) }, { ...rest, id: newId(), body: b, ...(d ? { alt: d } : {}) })
+  return withSlides(sections, loc.s, slides)
+}
+
 /** Merge a slide with the next slide in the same section. */
 export function mergeWithNext(sections: SongSection[], slideId: string): SongSection[] {
   const loc = locate(sections, slideId)
@@ -58,6 +77,28 @@ export function duplicateSlide(sections: SongSection[], slideId: string, newId: 
   if (!loc) return sections
   const list = sections[loc.s].slides
   return withSlides(sections, loc.s, [...list.slice(0, loc.i + 1), { ...list[loc.i], id: newId() }, ...list.slice(loc.i + 1)])
+}
+
+/** Round 221: the picked slides once more. In every section the copies come after its last picked slide, in the same order. */
+export function duplicateSlides(sections: SongSection[], ids: readonly string[], newId: () => string): { sections: SongSection[]; added: string[] } {
+  const want = new Set(ids), added: string[] = []
+  return { added, sections: sections.map((sec) => {
+    const last = sec.slides.reduce((n, x, i) => (want.has(x.id) ? i : n), -1)
+    if (last < 0) return sec
+    const copies = sec.slides.filter((x) => want.has(x.id)).map((x) => ({ ...x, id: newId() }))
+    added.push(...copies.map((x) => x.id))
+    return { ...sec, slides: [...sec.slides.slice(0, last + 1), ...copies, ...sec.slides.slice(last + 1)] }
+  }) }
+}
+
+/** Removes several slides at once; sections left with no slides are removed too. */
+export function deleteSlides(sections: SongSection[], ids: readonly string[]): SongSection[] {
+  const want = new Set(ids)
+  return sections.flatMap((sec) => {
+    if (!sec.slides.some((x) => want.has(x.id))) return [sec]
+    const slides = sec.slides.filter((x) => !want.has(x.id))
+    return slides.length ? [{ ...sec, slides }] : []
+  })
 }
 
 /** Remove a slide; a section left with no slides is removed too. */

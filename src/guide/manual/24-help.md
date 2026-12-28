@@ -29,11 +29,12 @@ Press the question mark beside **More**, or the key ? on the keyboard. Help open
 
 A lesson takes a few minutes. A card tells you what to press, and waits for you. {try:first-song} is a good start.
 
-= Start / Again | Begins the lesson.
+= Start / Again | Begins the lesson at the first step.
+= Go on | You stopped halfway: goes on at that step. In a lesson with Rehearsal, it may go back to where you turn Rehearsal on.
 = Open | Opens the page that the step needs.
 = Back / Next / Skip | One step back or on.
 = Finish | Ends the lesson.
-= Stop the tutorial | Leaves it. You can start again later.
+= Stop the tutorial | Leaves it. The list remembers the step, on this computer.
 = All tutorials | The list of lessons.
 = Next: | The lesson that fits after this one.
 

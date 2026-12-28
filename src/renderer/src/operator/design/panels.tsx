@@ -213,7 +213,7 @@ export function TextPanel() {
   return (
     <div className="flex flex-col gap-3">
       <button type="button" className={`${ed.primary} py-2.5 text-sm`} onClick={() => C.addText()}><Type size={16} aria-hidden /> Add a text box</button>
-      {styles.map((s) => <button key={s.name} type="button" draggable onDragStart={(e) => C.carry(e, (at) => C.addText(s.p, at))} onClick={() => C.addText(s.p)} className={`cursor-grab rounded-xl border border-line bg-raised px-3 py-3 text-left text-ink hover:border-preview ${s.cls}`}>{s.name}</button>)}
+      {styles.map((s, i) => <button key={s.name} type="button" data-part={i === 0 ? 'add-heading' : undefined} draggable onDragStart={(e) => C.carry(e, (at) => C.addText(s.p, at))} onClick={() => C.addText(s.p)} className={`cursor-grab rounded-xl border border-line bg-raised px-3 py-3 text-left text-ink hover:border-preview ${s.cls}`}>{s.name}</button>)}
       <Head>Ready headings</Head>
       <div className="grid grid-cols-2 gap-2">{COMBOS.filter((c) => c.group === 'Headings').map((c) => <button key={c.id} type="button" data-combo={c.id} title={c.name} draggable onDragStart={(e) => C.carry(e, (at) => C.addCombo(c, at))} onClick={() => C.addCombo(c)} className={card}><Pieces make={c.make} /><span className="block truncate px-2 py-1 text-[11px] text-ink">{c.name}</span></button>)}</div>
       <p className="text-[11px] text-muted">Double-click words on the slide to type, and to make single words bold, coloured or highlighted.</p>
@@ -256,7 +256,7 @@ export function BackgroundPanel() {
   const m = (p: Partial<BackgroundMedia>): void => { if (media) set({ media: { ...media, ...p } }) }
   return (
     <div className="flex flex-col gap-3 text-xs text-muted">
-      <div className="grid grid-cols-4 gap-1.5">{BACKGROUNDS.map((b) => <button key={b.name} type="button" aria-label={b.name} title={b.name} aria-pressed={bg === b.value} onClick={() => set({ background: b.value, ...(slide.media === null && P.pres!.backgroundMedia ? { media: 'none' as const } : {}) })} className="aspect-video rounded-lg border border-line aria-pressed:ring-2 aria-pressed:ring-preview" style={{ background: b.value }} />)}</div>
+      <div data-part="background-colors" className="grid grid-cols-4 gap-1.5">{BACKGROUNDS.map((b) => <button key={b.name} type="button" aria-label={b.name} title={b.name} aria-pressed={bg === b.value} onClick={() => set({ background: b.value, ...(slide.media === null && P.pres!.backgroundMedia ? { media: 'none' as const } : {}) })} className="aspect-video rounded-lg border border-line aria-pressed:ring-2 aria-pressed:ring-preview" style={{ background: b.value }} />)}</div>
       <Chips label="Kind of background" value={bg === 'transparent' ? 'clear' : g ? 'blend' : 'plain'} options={[{ id: 'plain', label: 'Colour' }, { id: 'blend', label: 'Gradient' }, { id: 'clear', label: 'Transparent' }]}
         onChange={(v) => set({ background: v === 'clear' ? 'transparent' : v === 'plain' ? (g?.from ?? '#0b1530') : bgGradient({ type: 'gradient', from: /^#/.test(bg) ? bg : '#0b1530', to: '#1c2f5c', angle: 150 }) })} />
       {bg === 'transparent' && <p>Black on a projector; see-through in OBS, vMix and over the camera.</p>}

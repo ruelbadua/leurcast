@@ -975,7 +975,7 @@ Done: imports of a whole library (size, number and speed), arrangements from son
 
 Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 500 imported files, 300 slideshow photos, the newest 120 photos and videos on phone and desk).
 
-363. The technician desk gets the first 500 music files of the library by name; others can be played from a music playlist. **Open** if a church has more.
+363. ~~The technician desk gets the first 500 music files of the library by name; others can be played from a music playlist.~~ Done in Round 221: up to 5,000.
 
 ## Round 190
 364. Extra outputs were not opened by themselves when LeurCast starts. **Done in Round 192** (a tick for each output; needs more than one display).
@@ -986,12 +986,12 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 367. The turned frame around objects at different angles is remembered until LeurCast closes; after a restart it is level again (the objects keep their angles). **Done in Round 192** (kept on this computer, not in the presentation).
 
 ## Round 193
-369. Glow, block, long shadow and pressed letters do not show on curved words (outline, sticker and hollow do). **Open** (small).
+369. ~~Glow, block, long shadow and pressed letters do not show on curved words (outline, sticker and hollow do).~~ Done in Round 221, with the other effects that were missing there (lift, splice, echo, glitch, neon).
 370. A slide that uses a new shape, effect or transition needs this version or later on any other computer it is opened on. **By design.**
 371. Audience screen: with the older Crossfade, Wipe, Cover, Drop and Circle transitions the old words stay until the transition ends, then vanish. The new transitions take them away as they go. **Done in Round 194.**
 
 ## Round 192
-368. The phone preview in Phone remote design logs a blocked home-screen icon (`app-icon.png`). Nothing is missing on screen. **Open** (small).
+368. ~~The phone preview in Phone remote design logs a blocked home-screen icon (`app-icon.png`). Nothing is missing on screen.~~ Done in Round 199; checked again in Round 221: the preview asks for no icon.
 
 ## Round 195
 372. The stage and extra outputs follow a web page only while an audience screen is open. Without one, the stage shows its own copy, which stays on the first page. **By design.**
@@ -1000,6 +1000,10 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 ## Round 196
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
+
+## Round 221
+435. The tutorials about cameras, the stream and OBS were tried with a test camera, a stand-in for the streaming service and a program that reads the feed; not with real cameras, a real channel or the real OBS. **Open.**
+436. **Pick several** is on the song's page and in the song editor. Presentations still need Ctrl or Shift to pick several slides. **Open.**
 
 ## Round 219
 434. For six hours after its time, a countdown to a time of day stands at zero; whoever prepares the next day's service in those hours sees the end text, with a line in the editor that says why. **By design.**
@@ -1010,14 +1014,14 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 217
 430. The manual describes PTZ cameras, green screen, two cameras at once and the services (YouTube, Facebook, Twitch) from the app and its own checks; none of them was tried with real equipment or a real account in this round. **Open.**
-431. With a narrow right column, **Send to stream** and **Follow audience** are cut off (“Send to stre…”) while both show. The full name is in the hint. **Open.**
+431. ~~With a narrow right column, **Send to stream** and **Follow audience** are cut off (“Send to stre…”) while both show. The full name is in the hint.~~ Done in Round 221.
 
 ## Round 216
 428. A countdown or timer **to a time of day** stops at zero since Round 219 and shows “When it reaches zero”. **Done.**
 429. The manual as a PDF was 25 MB with fifteen chapters (Round 217). Round 218 puts the pictures in as JPEG: 15 MB with all 24. **Done.**
 
 ## Round 215
-426. **Play on audience screen** in the Media library does not open the audience screen; when it is closed, only the playback bar shows that something plays. The manual says so. **Open.**
+426. ~~**Play on audience screen** in the Media library does not open the audience screen; when it is closed, only the playback bar shows that something plays. The manual says so.~~ Done in Round 221 for videos; a sound file needs no screen.
 427. Web pages are described with a practice page; each website has its own buttons and rules, which the manual cannot cover. **By design.**
 
 ## Round 214
@@ -1031,15 +1035,15 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 423. The pictures are taken again by hand (`npm run manual:pictures`) after a change of the look; nothing compares them with the app. **Open.**
 
 ## Round 212
-416. No tutorial yet for the slide designer, streaming, recording, cameras or OBS. Each is one more text file. **Open.**
+416. ~~No tutorial yet for the slide designer, streaming, recording, cameras or OBS. Each is one more text file.~~ Done in Round 221.
 417. The tutorials are in English; button and key names follow the app's language and settings. A translation needs a native reader (as 409). **Open.**
-418. A tutorial that is stopped halfway starts again at step 1. Finished ones are remembered on that computer, not per person. **Open.**
+418. ~~A tutorial that is stopped halfway starts again at step 1. Finished ones are remembered on that computer, not per person.~~ Done in Round 221 (a tutorial goes on at its step; the list is still per computer, not per person).
 419. The practice song and service stay in the library; the tutorial says how to delete them. **By design.**
 
 ## Round 211
 413. The handbook is in English; key and button names follow the app's settings and language. A translation needs a native reader (as 409). **Open.**
 414. A church cannot add its own chapter inside LeurCast; the printed handbook has lines for notes and phone numbers. **Open.**
-415. Some long help articles (PowerPoint import, countdown designer, performance) are still dense and can be rewritten as steps. **Open.**
+415. ~~Some long help articles (PowerPoint import, countdown designer, performance) are still dense and can be rewritten as steps.~~ Done in Round 221.
 
 ## Round 210
 409. The help articles are in English only; the search understands common Tagalog words. A translation needs a native reader. **Open.**
@@ -1049,8 +1053,8 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 209
 406. The phone remote and the technician desk show the ready-made messages but cannot change the list; that is done in Chat on the main computer. **By design.**
-407. The song editor deletes and duplicates one slide at a time, also when several are picked. **Open.**
-408. Picking several slides in the song editor needs a keyboard (Ctrl or Shift); on a touch screen they are moved one by one. **Open.**
+407. ~~The song editor deletes and duplicates one slide at a time, also when several are picked.~~ Done in Round 221.
+408. ~~Picking several slides in the song editor needs a keyboard (Ctrl or Shift); on a touch screen they are moved one by one.~~ Done in Round 221 (Pick several).
 
 ## Round 208
 401. The desk's monitor has no sound, and a video in it can be a fraction of a second beside the audience screen. **Open.**
@@ -1061,7 +1065,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 207
 399. “Text too long” is not checked for text that lies partly outside the slide, or is turned or curved, and not on the phone remote, the technician desk or a second screen with another layout. **Open.**
-400. The mark cannot split a long slide by itself; Lines per slide does it for songs only. **Open.**
+400. ~~The mark cannot split a long slide by itself; Lines per slide does it for songs only.~~ Done in Round 221 for songs (Make two slides). **Open** for presentations, where a slide has more than one box.
 
 ## Round 206
 393. The large stage message has one size and place; it cannot be moved in the stage editor. **Open.**

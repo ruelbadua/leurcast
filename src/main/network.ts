@@ -33,7 +33,7 @@ import type { LiveCommand, LiveState, MediaCommand, MediaState, OutputFrame, Ove
 import type { MacroRunner } from './macroRunner'
 import { quickMessage, type QuickRequest } from '@shared/chat'
 import { deviceChoice, deviceLockOf, isDeviceName, withMix, type DeskMic } from '@shared/deskSound'
-import { deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
+import { DESK_MUSIC_MAX, deskOn, deskStream, type DeskExtras, type DeskLibrary, type DeskPairRequest, type DeskSystem } from '@shared/desk'
 import { DeskPairing } from './deskPairing'
 import { streamHealth, type AudioInput } from '@shared/stream'
 import type { ChatService } from './chatService'
@@ -312,7 +312,7 @@ export class NetworkManager {
   private deskLibrary(): DeskLibrary {
     const playlists = (this.d.settings.get('audioPlaylists') ?? []).map((p) => ({ id: p.id, name: p.name, tracks: p.trackIds.length }))
     const pics = this.d.photos?.('')
-    return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, 500), photos: pics?.list ?? [], photosTotal: pics?.total ?? 0 }
+    return { playlists, music: (this.d.deskMusic?.() ?? []).slice(0, DESK_MUSIC_MAX), photos: pics?.list ?? [], photosTotal: pics?.total ?? 0 }
   }
 
   /** Round 124: the SVG of an own design's base with the design's colours and speed (built-in moving pictures and imported SVGs). */

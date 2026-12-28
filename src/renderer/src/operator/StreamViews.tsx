@@ -119,10 +119,10 @@ function RecordCard() {
           {status.message && <span className="text-xs text-warn">{status.message}</span>}
           {!active && status.file && status.state !== 'error' && <span className="truncate text-xs text-muted" title={status.file}>Last recording: {status.file}</span>}
         </div>
-        {status.file && !active && <button className={btn} onClick={() => void recordReveal()}><FolderOpen size={14} /> Show file</button>}
+        {status.file && !active && <button data-part="record-file" className={btn} onClick={() => void recordReveal()}><FolderOpen size={14} /> Show file</button>}
         {!active
-          ? <button className={btn} onClick={() => void recordStart()}><Circle size={14} className="fill-live text-live" /> Start recording</button>
-          : <button className={btn} disabled={status.state === 'stopping'} onClick={async () => { if (await confirmAsk('Stop recording? The file will be finished and saved.')) void recordStop() }}><Square size={14} /> Stop recording</button>}
+          ? <button data-part="record-button" className={btn} onClick={() => void recordStart()}><Circle size={14} className="fill-live text-live" /> Start recording</button>
+          : <button data-part="record-button" className={btn} disabled={status.state === 'stopping'} onClick={async () => { if (await confirmAsk('Stop recording? The file will be finished and saved.')) void recordStop() }}><Square size={14} /> Stop recording</button>}
       </div>
       <fieldset disabled={active} className="flex flex-col gap-1 text-sm" data-record-source>
         <label className="flex items-start gap-2"><input type="radio" className="mt-1" name="record-source" checked={program} onChange={() => update({ source: 'program' })} />
@@ -280,7 +280,7 @@ export function StreamTab() {
         <legend className="px-1 text-xs text-muted">1. Where to stream {active ? '(stop streaming to change these)' : ''}</legend>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-xs text-muted">Service
-            <select className={field} value={st.preset} onChange={(e) => { const p = STREAM_PRESETS.find((x) => x.id === e.target.value); if (p) update({ preset: p.id as StreamPresetId, url: p.url }) }}>
+            <select data-part="stream-service" className={field} value={st.preset} onChange={(e) => { const p = STREAM_PRESETS.find((x) => x.id === e.target.value); if (p) update({ preset: p.id as StreamPresetId, url: p.url }) }}>
               {STREAM_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </label>
@@ -298,7 +298,7 @@ export function StreamTab() {
           </label>
         )}
         <ConnectionTest />
-        <div className="flex flex-col gap-1 text-xs text-muted">
+        <div data-part="stream-key" className="flex flex-col gap-1 text-xs text-muted">
           <label htmlFor="stream-key">Stream key</label>
           <div className="flex items-center gap-2">
             <input id="stream-key" type="password" autoComplete="off" spellCheck={false} value={key} placeholder={keyInfo.hasKey ? '••••••••  (a key is saved)' : 'Paste your stream key'} className={`${field} min-w-0 flex-1`} onChange={(e) => setKey(e.target.value)} />
@@ -664,7 +664,7 @@ export function NetworkTab() {
         <legend className="px-1 text-xs text-muted">Turn on</legend>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.remoteEnabled} onChange={(e) => set({ remoteEnabled: e.target.checked })} />
           <span>Phone and tablet remote<br /><span className="text-xs text-muted">Next, back, black, macros, timers, messages and audio from any device on this network. It asks for the PIN.</span></span></label>
-        <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.outputEnabled} onChange={(e) => set({ outputEnabled: e.target.checked })} />
+        <label data-part="obs-pages" className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.outputEnabled} onChange={(e) => set({ outputEnabled: e.target.checked })} />
           <span>Web pages for OBS, vMix and stage tablets<br /><span className="text-xs text-muted">The live output, or just the words, as a web page for an OBS or vMix Browser Source, and the stage display for a tablet.</span></span></label>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.allowStream} disabled={!net.remoteEnabled && net.controlApi !== true} onChange={(e) => set({ allowStream: e.target.checked })} />
           <span>Let the phone remote (and the Control API) start and stop the live stream and recordings<br /><span className="text-xs text-muted">Off by default, so a stray tap cannot put the service online.</span></span></label>

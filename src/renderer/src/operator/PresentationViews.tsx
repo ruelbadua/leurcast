@@ -90,7 +90,7 @@ export function PresentationSidebar() {
           </select>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => setDialog('newPresentation')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent"><Plus size={14} className="shrink-0" /> <span className="truncate">{tr('ui.new')}</span></button>
+          <button data-part="new-presentation" onClick={() => setDialog('newPresentation')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent"><Plus size={14} className="shrink-0" /> <span className="truncate">{tr('ui.new')}</span></button>
           <button data-help="import-slides" onClick={() => { useAddTarget.getState().set('presentation'); setDialog('importSlides') }} title="Bring in a PowerPoint or PDF file, or photos as a slideshow" className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-xs text-ink hover:bg-raised"><FileUp size={14} aria-hidden /> Import…</button>
           <button onClick={() => setTrash(!trash)} aria-pressed={trash} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}><Trash2 size={14} className="shrink-0" /> {tr('ui.deleted')}</button>
         </div>
@@ -121,7 +121,7 @@ export function NewPresentationDialog() {
   return (
     <Modal title="New presentation" width={500}>
       <div className="flex flex-col gap-3 text-xs text-muted">
-        <label className="flex flex-col gap-1">Title<input autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
+        <label className="flex flex-col gap-1">Title<input data-part="presentation-title" autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
         <label className="flex flex-col gap-1">Kind
           <select value={category} onChange={(e) => setCategory(e.target.value as PresCategory)} className={field}>{PRES_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select>
         </label>
@@ -139,7 +139,7 @@ export function NewPresentationDialog() {
         {error && <p role="alert" className="text-live">{error}</p>}
         <div className="flex justify-end gap-2">
           <button className={btn} onClick={() => setDialog(null)}>Cancel</button>
-          <button className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent" onClick={() => { if (!title.trim()) { setError('Enter a title.'); return } void createNew({ title: title.trim(), category, templateId }) }}>Create</button>
+          <button data-part="presentation-create" className="rounded-sm bg-preview px-4 py-2 text-xs font-semibold text-onaccent" onClick={() => { if (!title.trim()) { setError('Enter a title.'); return } void createNew({ title: title.trim(), category, templateId }) }}>Create</button>
         </div>
       </div>
     </Modal>

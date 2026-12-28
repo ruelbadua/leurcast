@@ -51,11 +51,11 @@ export const openBook = (id: BookId, chapter: string | null = null, line?: strin
 export const openChapter = (chapter: string, line?: string): void => openBook(bookOf(chapter).id, chapter, line)
 
 export function openTutorials(): void { openHelp(); useHelp.getState().set({ learn: true }) }
-/** Closes Help and starts a tutorial. */
-export function runTutorial(id: string): void {
+/** Closes Help and starts a tutorial, or goes on where it was left. */
+export function runTutorial(id: string, goOn = false): void {
   useHelp.getState().set({ over: false, point: null })
   useOperator.getState().setDialog(null)
-  void import('./tutorialStore').then((m) => m.useTutorial.getState().start(id))
+  void import('./tutorialStore').then((m) => m.useTutorial.getState().start(id, goOn))
 }
 export const sameBox = (a: TourBox | null, b: TourBox | null): boolean => a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height)
 

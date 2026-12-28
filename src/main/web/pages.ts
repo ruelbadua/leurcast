@@ -227,7 +227,7 @@ function paintElement(o,frame,e,step,move){
   if(e.kind==='web'||e.kind==='camera'){placeholder(b,e);if(e.kind==='camera'&&typeof slideCam==='function')slideCam(b,e);return}
   if(e.kind==='text'){
     if(ts.color)ef.color=ts.color;if(ts.italic)ef.italic=true;if(ts.font)ef.fontFamily=ts.font;
-    if(e.fx&&e.fx.curve){drawingInto(b,ED.curvedSvg(e,ef,parseRich(String(e.text)),pw,ph,H(),'c'+(++drawSeq)));return}
+    if(e.fx&&e.fx.curve){drawingInto(b,ED.curvedSvg(e,ef,parseRich(String(e.text)),pw,ph,H(),'c'+(++drawSeq),(/text-shadow:([^;]+)/.exec(ef.effect?fx(ef)||'':'')||[])[1]));var soft=b.querySelector('[data-soft]');if(soft)soft.style.textShadow=soft.getAttribute('data-soft');return}
     var tw=el('div','width:100%;text-align:'+ef.align+(orientBox(ef)?';height:100%':''),b);
     var t=el('div',fmtStyle(ef)+(boxBg(ef)&&ef.boxStyle!=='lines'?'':';width:100%')+orientBox(ef),tw);t.className='t';
     if(e.fx&&(!ef.effect||ef.effect==='none'||ef.effect==='background')){var tc=ED.textCss(e.fx,!!ef.shadow,k);t.style.textShadow=tc.textShadow;if(tc.WebkitTextStroke){t.style.webkitTextStroke=tc.WebkitTextStroke;t.style.paintOrder=tc.paintOrder}}

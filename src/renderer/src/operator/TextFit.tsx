@@ -105,13 +105,14 @@ export const TooLongMark = memo(function TooLongMark({ slide, small = false }: {
 })
 
 /** A line under the picture in the editors, with what to do about it. */
-export function TooLongNote({ slide, tip }: { slide: WordsOf | null; tip: string }) {
+export function TooLongNote({ slide, tip, fix }: { slide: WordsOf | null; tip: string; /** a button that solves it (Round 221) */ fix?: { label: string; run: () => void } }) {
   const s = useMemo(() => slide, [slide])
   const long = useTooLong(s)
   if (!long) return null
   return (
     <p role="status" data-too-long-note className="flex items-start gap-2 rounded-lg border border-warn/60 bg-warn/10 px-3 py-2 text-xs text-ink">
       <TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0 text-warn" /><span><b>Text too long.</b> The words run off the audience screen. {tip}</span>
+      {fix && <button type="button" data-too-long-fix onClick={fix.run} className="ml-auto shrink-0 rounded-md border border-line bg-raised px-2.5 py-1 font-semibold text-ink hover:border-muted">{fix.label}</button>}
     </p>
   )
 }

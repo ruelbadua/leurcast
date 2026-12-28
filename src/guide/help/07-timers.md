@@ -60,27 +60,58 @@ Change any colour of the template, and the words in it (STARTING SOON, MIN, SEC�
 id: countdown-designer
 find: countdown designer design custom template own make new edit timer text font colour color size position layer starter pro animation animate entrance fade slide zoom pop glow pulse flip alert built-in customise customize ring add text box change message time left window export import share file another church own font file ttf otf licence shrink smaller large video
 
-Countdown editor › Countdown designer… (or New design under My designs) opens the designer. Start from a blank design or one of the starters (Classic centre, Glass card, Lower bar, Minutes and seconds, Ring), or duplicate a design you made.
+Make a countdown with your own words, colours and movement. The designer is part of LeurCast Pro.
 
-Add text, timer, shape and progress boxes from Layers. Drag a box to move it and any of its eight handles (corners and sides) to resize it (Shift keeps the proportions, Alt resizes around the middle); a moved box snaps to the centre (hold Alt to stop snapping). Arrow keys nudge it (Shift for bigger steps), Delete removes it and Ctrl+D duplicates it.
+1. Open the countdown editor and press Countdown designer… (or New design under My designs).
+2. Start with a blank design or a starter: Classic centre, Glass card, Lower bar, Minutes and seconds, Ring.
+3. Add boxes from Layers: text, timer, shape or progress.
+4. Drag a box to its place. Drag one of its eight handles to change its size.
+5. Pick nothing, and choose the background and the words at zero on the right.
+6. Press Use for the countdown.
 
-Each box has its font, size, colour, bold, italic, underline, capitals, letter spacing, line height, alignment, shadow, outline, opacity, rotation, fill, corners and border. The Rotation slider clicks into 0° and every 45° while you drag it; type an exact angle in the box beside it, or press 0° to put the box straight again. A turned box resizes along its own sides. A timer box shows the time as 4:59, 04:59, 0:04:59, minutes, seconds or in words, with your own words around it using {time} (for example “Starting in {time}”). Boxes can show always, only while counting, or only at zero. Words too big for their box shrink to fit it, so make the box bigger if they look small.
+It then shows on the audience screen, the stage display and the browser sources.
 
-With no box picked, the right side sets the design name, the words at zero and the background (colour, gradient, picture, motion loop or none, with dimming). The preview can count, play, or jump to zero. Use for the countdown makes it the countdown’s design; it then shows on the audience screen, the stage display and the browser sources. The designer is part of LeurCast Pro.
+### Boxes
 
-Animation: pick a box and use the Animation section. Comes in sets how it arrives when the countdown appears (fade, rise up, drop down, slide from either side, zoom, pop, come into focus or flip), after how many seconds and how fast, so boxes can come in one after another. While shown adds a movement while it is on screen: glow, breathe, float, neon or colour shift run all the time; pulse, heartbeat, tick, flip, bounce, zoom, slide, focus and swing play on every new second. A timer box can also turn a colour of your choice and beat in the last ten seconds. In the designer, Replay plays the entrances and Last seconds plays the end.
+- While you resize, Shift keeps the shape and Alt works around the middle. While you move, Alt stops the snapping.
+- The arrow keys move a box a little, Shift moves it more. Delete removes it, and Ctrl+D makes a copy.
+- Rotation: the slider clicks at every 45°. Type an exact number beside it, or press 0° for straight.
+- A timer box writes the time as you like: 4:59, 04:59, minutes, seconds or words. Put {time} between your own words, such as “Starting in {time}”.
+- A box can show always, only while counting, or only at zero.
+- Words that are too big become smaller to fit. Do they look small? Make the box bigger.
 
-Built-in designs made your own: in the countdown editor, pick a built-in design (Ring, Christmas, Storm…) and press Customise in the designer, or use Start from a built-in design in the designer. The built-in design, with its animation and the colours and words you changed, becomes the background of a design of your own, so you can add as many text boxes as you like (Add text box above the preview), shapes and a progress bar, animate them, darken the design, change its colours and words, or hide its own digits and use a timer box of your own. The built-in design itself never changes.
+### Movement
 
-Words that change during the countdown: pick a box and tick Only for part of the countdown, then write the time left it shows from and until, such as from the start until 2:00 for “Grab a coffee” and from 2:00 for “Please take your seats”. Leave a side empty for the start or zero. The layer list shows each box’s window, its entrance plays as it appears, and the Changing message starter shows the idea. Set the preview’s time to see each message.
+Pick a box and open the Animation section.
 
-Sharing a design: Export (under My designs) saves the design as a .cdcountdown file, with its background picture or video inside (up to 40 MB). Several… lets you tick designs and save them all in one file. Import… on another computer adds every design in the file and puts the pictures and loops in the media library. A motion background travels too: your own motion design (its colours, speed and effects) and a loop you imported (SVG, GIF or video, up to 40 MB).
+- Comes in: how the box arrives, after how many seconds and how fast. Boxes can come one after another.
+- While shown: glow, breathe, float, neon and colour shift run all the time. Pulse, tick, flip, bounce and others play on every second.
+- A timer box can change its colour and beat in the last ten seconds.
 
-Fonts: a font LeurCast added from Google Fonts (for example for an imported PowerPoint) goes inside the file, because its licence allows sharing. A font installed on your computer does not: its licence may not allow it, so install it on the other computer too. On import, a font that is still missing is looked for on Google Fonts; if it is not there, the words show in a standard font and LeurCast says so.
+Replay plays the start, and Last seconds plays the end.
 
-Your own font file: open any font list and choose Add a font file… at the bottom. Pick a TTF, OTF, WOFF or WOFF2 file (up to 5 MB), check the name, weight and italic (LeurCast reads them from the font file itself, and guesses from the file name only when it cannot), and add it; it then shows on every screen without installing it. A collection file (TTC or OTC, up to 40 MB) holds several fonts: tick the ones you want (Tick all takes every one) and add them in one go; each keeps the name, weight and style written in the file. Tick Its licence allows sharing only if the font’s licence says so (for example the SIL Open Font License): then it goes inside the designs you export; otherwise it stays on this computer. The same dialog lists your font files and removes them.
+### Words that change
 
-A picture or video loop over 40 MB: on export LeurCast asks whether to put a smaller copy in the file (a video becomes an MP4 up to 1920 wide without sound, a picture a JPEG). The original stays as it is, and a progress bar in the corner shows how far the copy has come; Cancel there stops it and leaves that background out of the file (a later export asks again). This needs ffmpeg (More › Macros, audio, streaming › Streaming finds it); without it the file goes without the background, as before.
+1. Pick a box and tick Only for part of the countdown.
+2. Type the time left when it comes and when it goes. An empty field means the start, or zero.
+
+For example “Grab a coffee” until 2:00, and “Please take your seats” from 2:00. The starter Changing message shows how it works.
+
+### Change a built-in design
+
+Pick the design in the countdown editor and press Customise in the designer. It becomes the background of a design of your own. Add text boxes, change its colours and words, or hide its digits and use your own timer box. The built-in design itself never changes.
+
+### Share a design
+
+- Export, under My designs, saves one design as a .cdcountdown file, with its picture or video inside. Several… puts more designs in one file.
+- Import… on the other computer adds them all.
+- Is a picture or video larger than 40 MB? LeurCast offers to put a smaller copy in the file. Your own file stays as it is. This needs ffmpeg.
+
+### Fonts
+
+- A font from Google Fonts goes along in the file. A font of your computer does not, because its licence may not allow it. Install it on the other computer too.
+- Your own font file: open a list of fonts and choose Add a font file… at the bottom. Pick a TTF, OTF, WOFF or WOFF2 file up to 5 MB, or a TTC or OTC collection up to 40 MB, and add it. It shows on every screen, without installing it.
+- Tick Its licence allows sharing only when the licence says so. The font then goes inside the designs that you export.
 
 ## Lower thirds and scoreboards
 id: scoreboards

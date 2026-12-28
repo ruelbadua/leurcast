@@ -173,10 +173,10 @@ export function SlideDesigner() {
       headerExtra={<>
         <IconBtn label="Undo" hint="Undo (Ctrl+Z)" disabled={!P.canUndo && !tried} onClick={tried ? cancelTrial : P.undo}><Undo2 size={17} /></IconBtn>
         <IconBtn label="Redo" hint="Redo (Ctrl+Y)" disabled={!P.canRedo} onClick={P.redo}><Redo2 size={17} /></IconBtn>
-        <button type="button" onClick={() => (ui.play && !effect ? ui.stop() : ui.playSlide())} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink hover:bg-raised" title="Play this slide here, with all its animations"><Play size={14} aria-hidden /> {ui.play && !ui.play.effect ? 'Stop' : 'Play'}</button>
+        <button type="button" data-part="designer-play" onClick={() => (ui.play && !effect ? ui.stop() : ui.playSlide())} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink hover:bg-raised" title="Play this slide here, with all its animations"><Play size={14} aria-hidden /> {ui.play && !ui.play.effect ? 'Stop' : 'Play'}</button>
         {!ro && playlist && <button type="button" onClick={() => void useOperator.getState().addPresentationItem(pres.id).then(() => ui.say(`Added to “${playlist.name}”.`))} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-ink hover:bg-raised max-lg:hidden" title={`Add this presentation to “${playlist.name}”`}><ListPlus size={15} aria-hidden /> Add to service</button>}
         <button type="button" onClick={goLive} data-designer-live className="flex items-center gap-1.5 rounded-lg bg-live px-3 py-1.5 text-xs font-semibold text-white" title="Show this slide on the audience screen now"><Radio size={14} aria-hidden style={{ color: '#fff' }} /> Go Live</button>
-        <button type="button" onClick={close} className="rounded-lg bg-preview px-3.5 py-1.5 text-xs font-semibold text-onaccent">Done</button>
+        <button type="button" data-part="designer-done" onClick={close} className="rounded-lg bg-preview px-3.5 py-1.5 text-xs font-semibold text-onaccent">Done</button>
       </>}>
       <nav ref={bodyRef} aria-label="Design tools" className="flex w-[74px] shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-line bg-panel py-2">
         {RAIL.map((r) => (

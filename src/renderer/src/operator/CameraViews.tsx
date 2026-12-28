@@ -161,7 +161,7 @@ export function CameraTab() {
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <label className="flex flex-col gap-1 text-xs text-muted">Camera or capture card
             <div className="flex items-center gap-2">
-              <select className={`${field} min-w-0 flex-1`} value={cam.deviceId} onChange={(e) => update({ deviceId: e.target.value, deviceLabel: devices.find((d) => d.deviceId === e.target.value)?.label ?? '' })}>
+              <select data-part="camera-choice" className={`${field} min-w-0 flex-1`} value={cam.deviceId} onChange={(e) => update({ deviceId: e.target.value, deviceLabel: devices.find((d) => d.deviceId === e.target.value)?.label ?? '' })}>
                 <option value="">This computer’s default camera</option>
                 {cam.deviceId && !known && <option value={cam.deviceId}>{cam.deviceLabel || 'Saved camera'} (not connected)</option>}
                 {devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
@@ -188,7 +188,7 @@ export function CameraTab() {
             <label className="flex items-end gap-2 pb-2 text-xs text-muted"><input type="checkbox" checked={cam.mirror} onChange={(e) => update({ mirror: e.target.checked })} /> Mirror the picture</label>
           </div>
           {error && <p role="alert" className="text-xs text-warn">{error}</p>}
-          {stream && <p className="text-xs text-ok">The camera is working.</p>}
+          {stream && <p data-part="camera-works" className="text-xs text-ok">The camera is working.</p>}
         </div>
       </div>
 

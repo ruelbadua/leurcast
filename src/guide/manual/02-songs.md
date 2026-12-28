@@ -63,11 +63,14 @@ Ctrl+Click picks several songs, and Shift+Click picks a run. The buttons under t
 
 ### The slides
 
-Click a slide to select it, and double-click it to show it. Drag a slide to move it; the new order is saved in the song. Ctrl+Click picks several slides.
+Click a slide to select it, and double-click it to show it. Drag a slide to move it; the new order is saved in the song. Ctrl+Click picks several slides. On a touch screen, press **Pick several** first.
 
 = (Lines per slide: 1, 2, 3, 4 or All) | Cuts the whole song again. All puts each part on one slide. Your choice is also used for new songs. {key:undo} brings the old slides back. {show:lines-per-slide}
 = Background… | One background for the picked slides, or for the selected one.
+= Pick several | Every press on a slide picks it, so you need no keyboard. Press it again when you are done. | Off
 = All slides… | One background for every slide of this song.
+= Duplicate | The picked slides once more, after the last one of them in each part. | With two or more
+= Delete | Deletes all the picked slides. LeurCast asks first, and {key:undo} brings them back. | With two or more
 = Clear | Picks nothing. | Hidden
 = Edit this slide in the song editor | The pencil, when you point at a slide.
 = Delete this slide (Undo brings it back) | The bin, when you point at a slide.

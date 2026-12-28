@@ -1,7 +1,7 @@
 import { TooLongMark, TooLongNote } from './TextFit'
 import { ChordChartDialog } from './ChordChartDialog'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
-import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronLeft, ChevronRight, Copy, GripVertical, Image as ImageIcon, Layers, Music, Music2, Plus, Printer, Redo2, Trash2, Undo2, Wand2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart, ChevronLeft, ChevronRight, Copy, CopyCheck, GripVertical, Image as ImageIcon, Layers, Music, Music2, Plus, Printer, Redo2, Trash2, Undo2, Wand2 } from 'lucide-react'
 import { stripChords } from '@shared/chords'
 import { resolveFormat } from '@shared/format'
 import { resolveMedia } from '@shared/media'
@@ -30,12 +30,14 @@ type Tab = 'style' | 'motion' | 'notes' | 'song'
  * saved as it is made, Undo takes it back, and "Applies to" chooses between this slide and the whole song.
  */
 export function SongStudio() {
-  const { song, editSong, editSlideText, applySlideBackground, patchAllSongSlides, addSongSlide, dupSlide, delSlide, undoSong, redoSong, canUndo, canRedo, settings, setDialog, applyThemeToSong, selectedId, select } = useOperator()
+  const { song, editSong, editSlideText, applySlideBackground, patchAllSongSlides, addSongSlide, dupSlide, delSlide, dupSongSlides, delSongSlides, undoSong, redoSong, canUndo, canRedo, settings, setDialog, applyThemeToSong, selectedId, select } = useOperator()
   const [chart, setChart] = useState(false)
   // Round 208: dragging a slide in the list on the right. `at`: the row it would go before, `to` its section.
   const [drag, setDrag] = useState<{ ids: readonly string[]; at: number; to: string } | null>(null)
   // Round 209: several slides picked with Ctrl+Click or Shift+Click; the grip of one of them moves them all.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
+  // Round 221: every press picks, as with Ctrl held down (for a touch screen).
+  const [many, setMany] = useState(false)
   const anchor = useRef<string | null>(null)
   const [moved, setMoved] = useState('')
   const list = useRef<HTMLUListElement>(null)
@@ -67,8 +69,10 @@ export function SongStudio() {
   const label = (i: number) => { const f = flat[i]; const s = song.sections.find((x) => x.id === f.sectionId); return s && s.slides.length > 1 ? `${f.sectionLabel} (${f.indexInSection + 1})` : f.sectionLabel }
   const colorOf = (i: number): SlideColor | null => { const f = flat[i]; const s = song.sections.find((x) => x.id === f.sectionId); return isSlideColor(f.slide.color) ? f.slide.color : sectionColor(s?.kind ?? '', s?.label) }
   const { placeSongSlides } = useOperator.getState()
+  /** All picked slides, in the song's order. */
+  const order = (): string[] => flat.filter((f) => picked.has(f.slide.id)).map((f) => f.slide.id)
   /** The slides a grip moves: all picked ones when it is the grip of one of them, else its own; in the song's order. */
-  const group = (id: string): string[] => (picked.has(id) ? flat.filter((f) => picked.has(f.slide.id)).map((f) => f.slide.id) : [id])
+  const group = (id: string): string[] => (picked.has(id) ? order() : [id])
   const pick = (e: MouseEvent, i: number): void => {
     const id = flat[i].slide.id
     if (e.shiftKey) {
@@ -77,10 +81,10 @@ export function SongStudio() {
       return
     }
     anchor.current = id
-    if (!e.ctrlKey && !e.metaKey) { setPicked(new Set()); go(i); return }
+    if (!e.ctrlKey && !e.metaKey && !many) { setPicked(new Set()); go(i); return }
     // As on the song's page: the first Ctrl+Click keeps the slide that is open, so two are picked.
-    const next = new Set(picked.size || !current ? picked : [current])
-    if (next.has(id) && !(picked.size === 0 && id === current)) next.delete(id); else next.add(id)
+    const next = new Set(picked.size || !current || many ? picked : [current])
+    if (next.has(id) && (many || !(picked.size === 0 && id === current))) next.delete(id); else next.add(id)
     setPicked(next)
   }
   /** Follows the finger or the mouse from the grip: the slide is only moved when it is let go. Near the list's ends the list scrolls. */
@@ -150,11 +154,12 @@ export function SongStudio() {
   }
   const playPreview = (fx: MotionFx, phase: 'in' | 'out') => { replay.current += 1; setPreview({ fx, phase, key: replay.current }) }
   const words = slide ? stripChords(slide.body) : ''
+  const small = 'flex items-center gap-1 rounded-md border border-line px-2 py-1.5 text-ink hover:border-muted'
   const tool = 'grid h-9 w-9 place-items-center rounded-lg border border-line bg-raised text-ink hover:border-muted disabled:opacity-40'
   const aligns = [['left', AlignLeft], ['center', AlignCenter], ['right', AlignRight]] as const
   const valigns = [['top', AlignVerticalJustifyStart], ['middle', AlignVerticalJustifyCenter], ['bottom', AlignVerticalJustifyEnd]] as const
   return (
-    <EditorShell title={song.title || 'Song editor'} icon={<Music size={17} />} onClose={() => setDialog(null)} onEscape={() => { if (!picked.size) return false; setPicked(new Set()); return true }}
+    <EditorShell title={song.title || 'Song editor'} icon={<Music size={17} />} onClose={() => setDialog(null)} onEscape={() => { if (!picked.size && !many) return false; setPicked(new Set()); setMany(false); return true }}
       footer={<><span className="text-xs text-muted">{flat.length} slide{flat.length === 1 ? '' : 's'} · {song.sections.length} section{song.sections.length === 1 ? '' : 's'}</span><button className={`${ed.primary} ml-auto`} onClick={() => setDialog(null)}>Done</button></>}>
       <style>{TEXT_MOTION_CSS}</style>
       <div className="flex min-h-0 w-full flex-col">
@@ -248,7 +253,8 @@ export function SongStudio() {
                 {slide && <SlideText key={preview?.key ?? 0} text={words} format={format} w={w} h={h} motion={preview} still={false} />}
               </Stage>
             </div></div>
-            <TooLongNote slide={slide ? { text: words, format, alt: slide.alt ? stripChords(slide.alt) : undefined } : null} tip="Make the text smaller under Style, or move some lines to a new slide." />
+            <TooLongNote slide={slide ? { text: words, format, alt: slide.alt ? stripChords(slide.alt) : undefined } : null} tip="Make the text smaller under Style, or share the words over two slides."
+              fix={slide && words.trim().includes('\n') ? { label: 'Make two slides', run: () => useOperator.getState().halveSlide(slide.id) } : undefined} />
             {slide && (
               <>
                 <label className="flex flex-col gap-1 text-xs text-muted">Words on this slide (chords in square brackets, like [G]Amazing; the audience never sees them)
@@ -295,9 +301,20 @@ export function SongStudio() {
               </select>
               <button className={`${tool} hover:border-live hover:text-live`} aria-label="Delete this slide" disabled={!slide} onClick={async () => { if (slide && (await confirmAsk(`Delete this slide (${label(idx)})?`))) delSlide(slide.id) }}><Trash2 size={15} /></button>
             </div>
-            {flat.length > 1 && (picked.size > 1
-              ? <p className="flex items-center gap-2 px-3 pb-2 text-[11px] text-muted" data-studio-picked><span className="mr-auto"><b className="text-ink">{picked.size} slides</b> picked. Drag one <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move them.</span><button className="shrink-0 rounded-md border border-line px-2 py-0.5 text-ink hover:border-muted" onClick={() => setPicked(new Set())}>Clear</button></p>
-              : <p className="px-3 pb-2 text-[11px] text-muted">Drag <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move a slide, also into another section. Ctrl+Click picks several.</p>)}
+            {flat.length > 1 && (
+              <div className="flex flex-col gap-1.5 px-3 pb-2 text-[11px] text-muted" data-studio-picked={picked.size > 1 ? '' : undefined}>
+                <p>{picked.size > 1 ? <><b className="text-ink">{picked.size} slides</b> picked. Drag one <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move them.</>
+                  : many ? 'Press every slide that you want.' : <>Drag <GripVertical size={11} aria-hidden className="inline align-[-1px]" /> to move a slide, also into another section. Ctrl+Click picks several.</>}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button className={`${small} ${many ? 'border-preview text-preview' : ''}`} aria-pressed={many} data-pick-several title="Every press picks a slide, so no keyboard is needed (or hold Ctrl and click)" onClick={() => { setMany(!many); if (many) setPicked(new Set()) }}><CopyCheck size={12} aria-hidden /> Pick several</button>
+                  {picked.size > 1 && <>
+                    <button className={small} data-studio-dup title="The picked slides once more, after the last one picked in each section" onClick={() => { const added = dupSongSlides(order()); setPicked(new Set(added)); if (added[0]) { setCurrent(added[0]); select(added[0]) } setMoved(`${added.length} slides duplicated`) }}><Copy size={12} aria-hidden /> Duplicate</button>
+                    <button className={small} data-studio-del title="Delete the picked slides" onClick={async () => { const ids = order(); if (await confirmAsk(`Delete the ${ids.length} picked slides? Undo (Ctrl+Z) brings them back.`)) { delSongSlides(ids); setPicked(new Set()); setMoved(`${ids.length} slides deleted`) } }}><Trash2 size={12} aria-hidden className="text-live" /> Delete</button>
+                    <button className={small} onClick={() => setPicked(new Set())}>Clear</button>
+                  </>}
+                </div>
+              </div>
+            )}
             <p role="status" className="sr-only">{moved}</p>
             <ul ref={list} data-studio-slides className={`min-h-0 flex-1 overflow-y-auto px-2 pb-2 ${drag ? 'select-none' : ''}`}>
               {flat.map((f, i) => {

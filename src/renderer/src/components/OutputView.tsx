@@ -11,7 +11,7 @@ import { WebCard, WebPicture, WebPictureContext } from './WebPicture'
 import { RestContext, REST_CSS } from './restContext'
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLayout'
-import { DEFAULT_FORMAT, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
+import { DEFAULT_FORMAT, effectCss, extraTextCss, isAngledOrient, isVerticalOrient, listText, orientRotation, resolveFormat, textBox, textOrient } from '@shared/format'
 import { parseRich } from '@shared/richText'
 import { motionCss, TEXT_MOTION_CSS, unitOf, type MotionFx, type TextMotion, hasMotion, outDurationMs } from '@shared/textMotion'
 import { HOLE_MASK, timelineState, transitionAnimations, type TimelineState } from '@shared/animation'
@@ -295,7 +295,7 @@ function ElementBody({ e, f, ts, w, h, still, motion, firstWeb = true }: { e: Sl
         : firstWeb ? <WebPicture url={e.text} h={h} copy={() => (webAs === 'picture' ? <WebFrame url={e.text} h={h} /> : <WebCard url={e.text} h={h} />)} /> : <WebCard url={e.text} h={h} />
   }
   if (e.kind === 'text') {
-    if (e.fx?.curve) return <Drawing svg={ED.curvedSvg(e, f, parseRich(e.text), pw, ph, h, uid)} />
+    if (e.fx?.curve) return <Drawing svg={ED.curvedSvg(e, f, parseRich(e.text), pw, ph, h, uid, f.effect ? effectCss(f).textShadow : undefined).replace(' data-soft="', ' style="text-shadow:')} />
     // Round 179: words that come in piece by piece as the object's own entrance (typewriter, word by word, rising letters).
     const words: MotionPlay | undefined = ts.words ? { fx: { type: ts.words.type === 'typewriter' ? 'type-on' : ts.words.type === 'words' ? 'word-rise' : ts.words.type === 'words-fade' ? 'word-fade' : 'char-cascade', speed: 'custom', durationMs: ts.words.durationMs, delayMs: ts.words.delayMs, easing: 'smooth', loop: false }, phase: 'in' } : motion
     // Round 84: italic / font emphasis stays; Round 80: so does an underline.

@@ -132,25 +132,57 @@ Settings › Look › Layout › Play videos and motion loops in previews turns 
 id: performance
 find: performance dropped frames skipped 4k av1 vp9 hevc 10-bit smooth copy 1080p h264 npm run dev slow cpu gpu memory ram ram usage high processor 20% 1200 mb graphics card profile light balanced quality auto meter recommendations encoder lag video stutter judder slideshow hang stage still picture copies
 
-Settings › Performance shows how busy the computer is, how much the app uses, memory, and the graphics card. Advice for this computer comes with a button to apply it (for example streaming with the graphics card, or a lighter profile).
+Settings › Performance shows how busy the computer is, and what you can do about it.
 
-Profiles: Auto (chooses for this computer and, when the computer stays very busy for half a minute, switches previews to still pictures by itself and says so), Best quality, Balanced and Light. Light shows still pictures in previews and turns off window animations; the audience screen is never changed.
+1. Open Settings › Performance.
+2. Read the advice for this computer. A button beside it does what it says.
+3. Is the computer still too busy? Choose the profile Light.
 
-The operator window is lighter by default: the slide cards and the Preview and Live monitors show still pictures of motion loops and videos (they move only for the card or monitor you press Play on, or with Best quality or the Live previews switch), and the stage display always shows a still background and a still picture of the playing video with the time left. Only the audience screen and the second screen play them. Moving SVG backgrounds are drawn at half size and 30 frames a second on the screens, which looks the same on a projector and costs much less. A video that stops playing gives its memory back at once.
+The audience screen is never changed by a profile. Only the previews in your own window become lighter.
 
-The playing video on the stage display and the Live monitor: Play it; a still picture if the audience screen struggles (the default) plays a small copy that follows the audience screen; if the audience screen starts dropping many frames (the computer cannot decode the video several times over), they switch to a still picture with the name and the time left, and a note says so. Always play it keeps them playing; Still picture with the time left never plays them. The operator’s other previews of the playing video always show the still picture. The audience screen, the phone picture and the stream are never changed by this.
+### Profiles
 
-A video that goes live counts as live: the top bar says LIVE, the Go Live button turns into End Live (which stops the video, after asking), and the line next to it names the video. The first video of a service plays straight away, even when its Go Live is what opens the audience screen. Go Live on a video item always starts the video (Settings › Live › Video and audio › Start a video or sound when I pick it in the Media library now covers only picking a file in the Media library), its row in the service order shows LIVE while it plays (not “last”), and the audience screen keeps it going: a play the computer refused is asked again a second later, a file the screen cannot open at all is reported after 15 seconds with what to do, and if the audience screen’s page crashes, LeurCast reloads it and the video carries on from where it was. Reloading the audience screen yourself (Ctrl+R) still leaves the video paused, where it was. The video file reaches the screens in a simpler, sturdier way (read from disk only as fast as the player asks, and let go at once when it stops asking), and a video the audience screen cannot play is written to Settings › Application › Logs with the reason. If the media bar stays on Loading with a length of 0:00, look there.
+- Auto: chooses for this computer. When it stays very busy for half a minute, the previews become still pictures, and LeurCast says so.
+- Best quality: everything moves, also in the previews.
+- Balanced: between the two.
+- Light: still pictures in the previews and no window animations.
 
-The Live monitor and the stage display play the video that is on the audience screen, and turn to a still picture with the time left by themselves if the audience screen starts to struggle (Settings › Performance › The playing video on the stage display and the Live monitor; choose Still picture to save the most). Slide cards and the selected item show still pictures unless Settings › Look › Layout › Play videos and motion loops in previews is on.
+### A video stutters
 
-Videos that drop frames: a video bigger than 1920 × 1080 (4K), one that is not H.264 (AV1, VP9 or HEVC, common in downloads), a 10-bit video, or one above 60 frames a second is often decoded by the processor instead of the graphics card, and drops most of its frames. When you import such a video, LeurCast keeps a 1080p H.264 MP4 of it instead (Settings › Performance › Make heavy videos play smoothly when importing; on by default; needs ffmpeg). The file on your computer is not changed. For a video already in the library, select it in the Media library: its details say what it is (for example AV1 · 3840 × 2160 · 23.98 frames a second · 10-bit) and, when it is heavy, Make it play smoothly (1080p H.264) makes the copy in its place, so every slide and service that uses it keeps working. A video bigger than 1920 × 1080 also plays only on the audience screen by default: the Live monitor and the stage display show a still picture with the time left for it.
+A video that is larger than 1920 × 1080, or not H.264, is hard work for a computer. LeurCast makes a lighter copy when you import it, if Make heavy videos play smoothly when importing is on. This needs ffmpeg. Your own file does not change.
 
-Started with npm run dev? That is the development version: it runs slower than the installed LeurCast and checks everything twice, so videos and animations stutter more. The Speed and quality check says so. Use the installed app (or npm run build, then the built app) for services.
+For a video that is in the library already:
 
-The still picture is the video’s poster: the first moment looked at (1, 3, 6 or 12 seconds in) that is not one plain colour. A video that has none a few seconds after import (for example an HEVC video the screens cannot read) gets one made with ffmpeg, the same one streaming uses, and a poster that goes missing is made again the first time it is needed. Without ffmpeg the still shows a dark backdrop with the name and the time left.
+1. Select it in the Media library. The details say what it is, for example AV1 · 3840 × 2160.
+2. Press Make it play smoothly (1080p H.264).
 
-Use the graphics card can be turned off if the screen flickers or stays black on a particular computer (it applies after Restart now). Meter in the top bar shows a small processor and memory reading; click it to open this page.
+Every slide and service that uses the video then plays the lighter copy.
+
+### The video on the stage display and the Live monitor
+
+- Play it; a still picture if the audience screen struggles: the normal choice.
+- Always play it: also when the computer has too much to do.
+- Still picture with the time left: saves the most.
+
+A video larger than 1920 × 1080 plays only on the audience screen. The stage and the monitor show a still picture and the time left. The phones and the stream are not changed by this.
+
+### Still pictures in your own window
+
+Slide cards and monitors show still pictures of videos and motion loops, to keep the computer free for the audience screen. Press Play on one to see it move. To see them all move, turn on Play videos and motion loops in previews under Settings › Look › Layout.
+
+### A video does not start
+
+1. Does the media bar stay on Loading, with a length of 0:00? The file cannot be read. LeurCast tells you after 15 seconds what to do.
+2. Look for the reason under Settings › Application › Logs.
+3. Select the video in the Media library and make the copy, as above.
+
+Did the audience screen itself stop? LeurCast loads it again, and the video goes on where it was.
+
+### More
+
+- Use the graphics card: turn it off when the screen flickers or stays black. It works after Restart now.
+- Meter in the top bar: a small reading of processor and memory. Click it to open this page.
+- Started with npm run dev? That is the version for developers, and it is slower. Use the installed app for services.
 
 ## Speed and quality check: how smoothly this computer runs LeurCast
 id: speed-check

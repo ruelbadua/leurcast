@@ -157,8 +157,19 @@ Checks:
 | `screens-closed` | both screens are closed |
 | `phone-on` | the phone remote is turned on |
 | `phone-in` | a phone has signed in |
+| `presentation-added` | a new presentation is made and open |
+| `object-added` | the slide has one more object |
+| `background-changed` | the slide has another background |
+| `recording-on` | a recording runs |
+| `recording-off` | no recording runs |
+| `camera-changed` | the stream has another camera layout |
+| `camera-back` | the camera layout of the stream is the one from the start of the tutorial |
+| `obs-on` | the web pages for OBS are turned on |
+| `obs-reads` | a program reads the program feed |
 
-Parts, for `point:`, `see`, `gone` and `typed`: `page-songs`, `page-playlists`, `page-bible`, `page-timers`, `page-audience`, `rehearsal`, `audience-button`, `stage-button`, `remote-button`, `go-live`, `end-live`, `previous`, `next`, `clear-text`, `words-button`, `freeze`, `black`, `quick-button`, `live-monitor`, `new-song`, `song-title`, `song-words`, `song-create`, `song-list`, `slides`, `edit-song`, `editor-close`, `tab-services`, `new-service`, `service-name`, `service-create`, `add-song`, `add-slide`, `add-song-list`, `add-song-done`, `add-slide-ideas`, `add-slide-add`, `service-order`, `add-bible`, `bible-search`, `verses`, `quick-hide-after`, `quick-words`, `quick-lower`, `quick-show`, `quick-hide`, `quick-close`, `countdown-tab`, `open-countdown`, `countdown-settings`, `countdown-live`, `name-audience`, `phone-switch`, `phone-code`, `phone-pin`.
+Parts, for `point:`, `see`, `gone` and `typed`: `page-songs`, `page-playlists`, `page-bible`, `page-timers`, `page-audience`, `rehearsal`, `audience-button`, `stage-button`, `remote-button`, `go-live`, `end-live`, `previous`, `next`, `clear-text`, `words-button`, `freeze`, `black`, `quick-button`, `live-monitor`, `new-song`, `song-title`, `song-words`, `song-create`, `song-list`, `slides`, `edit-song`, `editor-close`, `tab-services`, `new-service`, `service-name`, `service-create`, `add-song`, `add-slide`, `add-song-list`, `add-song-done`, `add-slide-ideas`, `add-slide-add`, `service-order`, `add-bible`, `bible-search`, `verses`, `quick-hide-after`, `quick-words`, `quick-lower`, `quick-show`, `quick-hide`, `quick-close`, `countdown-tab`, `open-countdown`, `countdown-settings`, `countdown-live`, `name-audience`, `phone-switch`, `phone-code`, `phone-pin`, `page-presentations`, `new-presentation`, `presentation-title`, `presentation-create`, `tool-text`, `add-heading`, `slide-canvas`, `tool-background`, `background-colors`, `designer-play`, `designer-done`, `record-card`, `record-button`, `record-file`, `camera-choice`, `camera-picture`, `camera-works`, `camera-stream-layout`, `stream-service`, `stream-key`, `stream-sound`, `stream-test`, `stream-test-result`, `stream-ready`, `obs-pages`, `program-feed`, `feed-readers`.
+
+A tutorial that is stopped goes on at its step later. When Rehearsal is off by then, it goes on at the step that turns Rehearsal on. A step inside a window that is closed goes back to the step that opens it.
 
 A new part or check is one line in `src/shared/tutorials.ts`. A check also needs its line in `src/renderer/src/operator/tutorialStore.ts`; the type check asks for it.
 

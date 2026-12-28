@@ -124,21 +124,44 @@ Add the audio files to the media library first (Import files…).
 id: import-slides
 find: import powerpoint pptx ppt pdf photos slideshow pictures slides convert notes animation animations build builds click bullets emphasis spin grow colour color darken lighten underline wave curved motion path effects list then exit exact copy libreoffice transition slow morph media library
 
-In the Presentations list press Import…. Choose PowerPoint or PDF file…, or Photos as a slideshow….
+Bring slides that you made in another program into LeurCast.
 
-PowerPoint look, Exact copy (recommended): Microsoft PowerPoint on this computer (or, without it, the free LibreOffice) draws every slide as a picture, so the deck looks exactly as designed, with its fonts, effects, tables, charts and SmartArt. Slide names and speaker notes come across; the words cannot be edited in this app. If neither program is installed, the slides are rebuilt as below and you are told so.
+1. Open {ui:nav.presentations} and press Import….
+2. Choose PowerPoint or PDF file…, or Photos as a slideshow….
+3. For PowerPoint, choose how it should look (below). The recommended choices are right for most churches.
+4. Wait until the slides are in. LeurCast tells you what it could not take over.
 
-Click animations (exact copy): Build on Next, as in PowerPoint (recommended) keeps the slide’s click animations. PowerPoint or LibreOffice draws the slide without the objects that animate, then each animated object (a shape, a picture, a group, or the bullets of a text box one by one) on its own, as an exact see-through picture. Next then brings each one in (or takes it out) in PowerPoint’s order, with its entrance: fade, fly in, wipe or zoom (others play as a fade). An object can have several effects, one after another: it can come in, then spin, grow, turn see-through, pulse, teeter or flash, follow a motion path, and go out again, each on its own click, and it stays where the last effect left it. A curved motion path follows its curve. Colour emphasis works too: Change fill, font or line colour (to an exact colour or one of the deck’s theme colours), Darken, Lighten, Desaturate (grey) and Complementary colour stay after their click, and Bold flash, Underline and Wave play on theirs. Arcs in a path follow their curve too. An emphasis effect LeurCast does not know by number is read from what it does (a colour change, a turn, a size change, bold or underline); one that still says nothing (a font change, for example) plays as a pulse, and you are told how many were changed this way. In the presentation editor, select an object to see its later effects under Animation › Then, change the click each one plays on, or remove one (or all). Whole slide at once makes one picture per slide, as before.
+### PowerPoint look
 
-PowerPoint look, Editable: text boxes, pictures and backgrounds are rebuilt so you can change the words. Tables, charts, SmartArt and embedded video are not brought across, and you are told what was left out. Old .ppt files must be saved as .pptx in PowerPoint first.
+- Exact copy (recommended): every slide becomes a picture and looks as you designed it, with its fonts, tables and charts. You cannot change the words here. It needs Microsoft PowerPoint or the free LibreOffice on this computer. Without them, LeurCast makes the slides editable and tells you so.
+- Editable: you can change the words. Tables, charts, SmartArt and videos inside the slides stay behind.
 
-Transitions: Quick (recommended) changes every slide with the app’s own transition, so Next responds at once. As in PowerPoint keeps each slide’s own transition and length; Morph and slow fades can take two seconds or more. For a deck imported earlier, open a slide in Presentations and press Use the default transition on every slide.
+An old .ppt file does not open. Save it as .pptx in PowerPoint first. Slide names and speaker notes always come along.
 
-Imported decks are marked PowerPoint, with their own icon, in the service order and the Presentations list. The pictures of the slides (and of PDF pages) stay with their presentation and do not fill up the media library.
+### Click animations
 
-A PDF becomes one full-screen picture per page (up to 300 pages). The pages are pictures, so their text cannot be edited.
+They work with the exact copy.
 
-Photos as a slideshow: choose many pictures at once and each gets its own slide, in file-name order. Set a number of seconds to have each photo move on by itself.
+- Build on Next, as in PowerPoint (recommended): every press of Next brings in the next object or bullet, in the order of PowerPoint.
+- Whole slide at once: one picture for each slide, without clicks.
+
+An object can come in, then spin, grow, change its colour or follow a path, and go out again. Each happens on its own click. LeurCast shows an effect that it does not know as a pulse, and tells you how many.
+
+To change the clicks, open the slide in Presentations and select the object. Animation › Then lists its later effects. There you can move an effect to another click, or remove it.
+
+### Transitions
+
+- Quick (recommended): every slide changes with the transition of LeurCast, so Next answers at once.
+- As in PowerPoint: every slide keeps its own. Morph and slow fades can take two seconds or more.
+
+Did you import it already? Open a slide and press Use the default transition on every slide.
+
+### PDF and photos
+
+- A PDF becomes one picture for each page, up to 300 pages. You cannot change the words.
+- Photos: each picture gets its own slide, in the order of the file names. Type a number of seconds, and they change by themselves.
+
+The pictures stay with the presentation. They do not fill the media library.
 
 ## Fonts in imported PowerPoint decks
 id: pptx-fonts

@@ -33,7 +33,18 @@ export const TUTORIAL_PARTS = {
   'countdown-tab': part('timers-tab-countdown', 'overlays:countdown'), 'open-countdown': sel('[data-help="countdown-screen"] [data-open-editor]', 'overlays:countdown'),
   'countdown-settings': sel('section[aria-label="Countdown settings"]'), 'countdown-live': part('countdown-live'),
   // screens and phone
-  'name-audience': sel('[data-identify="audience"]', 'audience'), 'phone-switch': sel('[data-help="phone-switches"]', 'control:network'), 'phone-code': part('phone-code', 'control:network'), 'phone-pin': part('phone-pin', 'control:network')
+  'name-audience': sel('[data-identify="audience"]', 'audience'), 'phone-switch': sel('[data-help="phone-switches"]', 'control:network'), 'phone-code': part('phone-code', 'control:network'), 'phone-pin': part('phone-pin', 'control:network'),
+  // Round 221: the slide designer
+  'page-presentations': page('presentation'), 'new-presentation': part('new-presentation', 'presentations'), 'presentation-title': part('presentation-title'), 'presentation-create': part('presentation-create'),
+  'tool-text': sel('[data-rail="text"]'), 'add-heading': part('add-heading'), 'slide-canvas': sel('[data-slide-stage]'), 'tool-background': sel('[data-rail="background"]'), 'background-colors': part('background-colors'),
+  'designer-play': part('designer-play'), 'designer-done': part('designer-done'),
+  // recording, cameras, streaming and OBS
+  'record-card': sel('section[aria-label="Recording"]', 'control:stream'), 'record-button': part('record-button', 'control:stream'), 'record-file': part('record-file', 'control:stream'),
+  'camera-choice': part('camera-choice', 'control:camera'), 'camera-picture': sel('[aria-label="Camera preview"]', 'control:camera'), 'camera-works': part('camera-works', 'control:camera'),
+  'camera-stream-layout': sel('[aria-label="On the stream, recording and web pages: layout"]', 'control:camera'),
+  'stream-service': part('stream-service', 'control:stream'), 'stream-key': part('stream-key', 'control:stream'), 'stream-sound': sel('[data-stream-sound]', 'control:stream'),
+  'stream-test': sel('[aria-label="Connection test"]', 'control:stream'), 'stream-test-result': sel('[data-connection-result]', 'control:stream'), 'stream-ready': sel('section[aria-label="Ready to stream"]', 'control:stream'),
+  'obs-pages': part('obs-pages', 'control:network'), 'program-feed': sel('[data-program-feed]', 'control:network'), 'feed-readers': sel('[data-feed-readers]', 'control:network')
 } satisfies Record<string, TutorialPart>
 export type PartId = keyof typeof TUTORIAL_PARTS
 export const partOf = (id: string): TutorialPart | null => (TUTORIAL_PARTS as Record<string, TutorialPart>)[id] ?? null
@@ -46,7 +57,10 @@ export const TUTORIAL_CHECKS = {
   'words-off': 'the words are taken off', 'words-on': 'the words are back', 'black-on': 'Black screen is on', 'black-off': 'Black screen is off', 'freeze-on': 'the picture is held (Freeze)', 'freeze-off': 'the picture follows again',
   'bible-ready': 'a Bible is installed', 'chapter-open': 'a chapter of the Bible is open', 'verse-live': 'a Bible verse is live', 'message-on': 'the lower third of Quick show is on', 'message-off': 'the lower third is off',
   'countdown-on': 'the countdown shows', 'countdown-off': 'the countdown is hidden', 'audience-open': 'the audience screen is open', 'stage-open': 'the stage screen is open', 'screens-closed': 'both screens are closed',
-  'phone-on': 'the phone remote is turned on', 'phone-in': 'a phone has signed in'
+  'phone-on': 'the phone remote is turned on', 'phone-in': 'a phone has signed in',
+  'presentation-added': 'a new presentation is made and open', 'object-added': 'the slide has one more object', 'background-changed': 'the slide has another background',
+  'recording-on': 'a recording runs', 'recording-off': 'no recording runs', 'camera-changed': 'the stream has another camera layout', 'camera-back': 'the camera layout of the stream is the one from the start of the tutorial',
+  'obs-on': 'the web pages for OBS are turned on', 'obs-reads': 'a program reads the program feed'
 } as const
 export type CheckId = keyof typeof TUTORIAL_CHECKS
 
@@ -93,6 +107,13 @@ export const tutorialOf = (id: string): Tutorial | undefined => TUTORIALS.find((
 export function needsRehearsal(t: Tutorial, step: number): boolean {
   const on = t.steps.findIndex((s) => s.done?.t === 'check' && s.done.id === 'rehearsal-on'), off = t.steps.findIndex((s) => s.done?.t === 'check' && s.done.id === 'rehearsal-off')
   return t.rehearsal && on >= 0 && step > on && step < off
+}
+
+/** Round 221: where a tutorial goes on. Practice that needs Rehearsal starts at the step that turns it on, when it is off by now. */
+export function resumeStep(t: Tutorial, step: number, rehearsing: boolean): number {
+  const at = Math.max(0, Math.min(t.steps.length - 1, step))
+  if (rehearsing || !needsRehearsal(t, at)) return at
+  return t.steps.findIndex((s) => s.done?.t === 'check' && s.done.id === 'rehearsal-on')
 }
 
 /** The tutorials as something the Help search can find. */

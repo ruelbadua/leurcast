@@ -179,6 +179,11 @@ interface OperatorState {
   moveSlide: (id: string, dir: 1 | -1) => void
   dupSlide: (id: string) => void
   delSlide: (id: string) => void
+  /** Several at once, as one step for Undo. `dupSongSlides` gives the ids of the copies. */
+  dupSongSlides: (ids: readonly string[]) => string[]
+  delSongSlides: (ids: readonly string[]) => void
+  /** Makes two slides of a long one, cut in the middle. */
+  halveSlide: (id: string) => void
   patchSection: (id: string, patch: { label?: string; kind?: string }) => void
   moveSec: (id: string, dir: 1 | -1) => void
   delSec: (id: string) => void
@@ -859,13 +864,20 @@ export const useOperator = create<OperatorState>((set, get) => {
       mutateSong((s) => ({ ...s, sections: ops.duplicateSlide(s.sections, id, uid) }))
     },
     delSlide: (id) => {
-      const before = playable()
-      const idx = before.findIndex((p) => p.id === id)
-      mutateSong((s) => ({ ...s, sections: ops.deleteSlide(s.sections, id) }))
+      get().delSongSlides([id])
+    },
+    dupSongSlides: (ids) => {
+      let added: string[] = []
+      mutateSong((s) => { const r = ops.duplicateSlides(s.sections, ids, uid); added = r.added; return added.length ? { ...s, sections: r.sections } : s })
+      return added
+    },
+    halveSlide: (id) => mutateSong((s) => { const sections = ops.splitInHalf(s.sections, id, uid); return sections ? { ...s, sections } : s }),
+    delSongSlides: (ids) => {
+      const before = playable(), was = get().selectedId, idx = before.findIndex((p) => ids.includes(p.id))
+      mutateSong((s) => ({ ...s, sections: ops.deleteSlides(s.sections, ids) }))
+      // The slide that comes after the deleted ones is selected (looked up before: a change to the song selects the first slide instead).
       const after = playable()
-      if (get().selectedId === id || !after.some((p) => p.id === get().selectedId)) {
-        set({ selectedId: after[Math.min(idx, after.length - 1)]?.id ?? null })
-      }
+      if (was && ids.includes(was) && idx >= 0) set({ selectedId: after[Math.min(idx, after.length - 1)]?.id ?? null })
     },
     patchSection: (id, patch) => mutateSong((s) => ({ ...s, sections: ops.updateSection(s.sections, id, patch) })),
     moveSec: (id, dir) => mutateSong((s) => ({ ...s, sections: ops.moveSection(s.sections, id, dir) })),

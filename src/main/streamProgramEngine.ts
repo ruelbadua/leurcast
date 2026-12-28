@@ -193,7 +193,7 @@ export class StreamProgramEngine {
     this.stepTimer.unref?.()
   }
 
-  /** Follow the audience screen when the countdown reaches zero (a countdown to a time starts over at once: that counts too). */
+  /** Follow the audience screen when the countdown reaches zero (one to a time of day too: it stays there, see TIME_HOLD_MS). */
   private checkZero(): void {
     const r = this.run
     if (!r) return
@@ -201,7 +201,7 @@ export class StreamProgramEngine {
     const prev = r.lastLeft
     r.lastLeft = left
     if (left === null || prev === null) return
-    if ((prev > 0 && left <= 0) || (prev <= 1_500 && left > prev + 60_000)) {
+    if (prev > 0 && left <= 0) {
       this.stopScene('zero')
       this.apply({ type: 'follow' })
     }

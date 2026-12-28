@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 219: a countdown to a time of day stops at zero
+
+- `msUntilTime` (`src/shared/overlays.ts`) is zero or negative for `TIME_HOLD_MS` (six hours) after the time, then counts to the next day. It uses only the clock, so all windows, phones and stream pages agree, also after a restart and past midnight.
+- `countdownEnded` is the one rule for showing the end text; the app's screens use it, and the stream page (`tickCountdown` in `src/main/web/pages.ts`) follows the same one.
+- A stream scene that ends with the countdown no longer looks for the jump to the next day (`checkZero`).
+- The Countdown editor and countdown items say so when the chosen time has just passed (`TimePassed`).
+
 ## Round 218: the User Manual is complete
 
 - **The last nine chapters** in `src/guide/manual` (16 to 24): sound, phones and tablets, the technician desk, OBS / vMix / Stream Deck and lights, settings, performance, backup, licence and updates, help and troubleshooting. All 24 chapters are there.

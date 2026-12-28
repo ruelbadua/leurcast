@@ -125,7 +125,7 @@ function TimersTab() {
   const controls = (t: TimerDef) => <TimerButtons timer={t} />
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-muted">Create timers here, then start them here or from the strip above the playback controls. A “to time” timer (for example 9:30) needs no starting: it always shows how long until then. Every timer can be shown as a prop or on the stage display.</p>
+      <p className="text-xs text-muted">Create timers here, then start them here or from the strip above the playback controls. A “to time” timer (for example 9:30) needs no starting: it shows how long until then and stops at zero. Six hours later it counts to the next day. Every timer can be shown as a prop or on the stage display.</p>
       {/* The Countdown screen's own timer: the same one the Countdown editor sets, so a change in either place is a change in both. */}
       <div className="flex flex-wrap items-end gap-3 rounded-sm border border-preview/50 bg-preview/5 p-3 text-xs text-muted" aria-label="Countdown screen timer">
         <span className="flex w-44 flex-col gap-1"><span className="flex items-center gap-1.5 font-semibold text-ink"><Hourglass size={13} aria-hidden className="text-preview" /> Countdown screen</span><span>Also set in the Countdown editor</span></span>

@@ -1609,8 +1609,8 @@ function cdText(c,ms){
 function tickCountdown(){
   var c=cdData;if(!c||!cdHold)return;
   var now=Date.now(),ms=c.running?c.ms-(now-cdAt):c.ms;
-  if(c.mode==='duration'&&c.stopAtZero&&ms<0)ms=0;
-  var ended=c.mode==='duration'&&c.stopAtZero&&ms<=0&&c.started;
+  if(c.mode!=='clock'&&c.stopAtZero&&ms<0)ms=0;
+  var ended=c.mode!=='clock'&&c.stopAtZero&&ms<=0&&c.started;
   var text=ended?c.endText:cdText(c,ms);
   var alert=c.finalAlert&&!ended&&c.mode!=='clock'&&ms>0&&ms<=10000;
   var anim=ended?'none':c.anim, ring=anim==='ring';

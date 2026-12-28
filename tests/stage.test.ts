@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeMessages, DEFAULT_MESSAGE, DEFAULT_PROP, DEFAULT_TIMER, formatTimer, initialOverlay, msUntilTime, reduceOverlay, runtimeOf, timerValue } from '../src/shared/overlays'
+import { activeMessages, countdownEnded, DEFAULT_MESSAGE, DEFAULT_PROP, DEFAULT_TIMER, formatTimer, initialOverlay, msUntilTime, reduceOverlay, runtimeOf, timerValue } from '../src/shared/overlays'
 import { allLayouts, BUILTIN_LAYOUTS, buildStageFeed, DEFAULT_STAGE_LAYOUT_ID, EMPTY_FEED, layoutById, statusText } from '../src/shared/stage'
 import { chooseStageTarget } from '../src/shared/stagePlacement'
 import { initialLive, reduceLive } from '../src/shared/liveReducer'
@@ -39,10 +39,27 @@ describe('timers', () => {
     expect(formatTimer({ ms: 3_725_000, done: false, direction: 'up' })).toBe('1:02:05')
     expect(formatTimer(timerValue(timer({ durationSec: 7200 }), { status: 'stopped', startedAt: null, elapsedMs: 0 }, T0))).toBe('2:00:00')
   })
-  it('counts down to a time of day, rolling over to tomorrow', () => {
+  it('counts down to a time of day, stops at zero, and six hours later counts to the next day (Round 219)', () => {
     expect(msUntilTime('09:30', T0)).toBe(30 * 60_000)
-    expect(msUntilTime('09:00', T0)).toBe(24 * 3600_000) // already passed (exactly now): tomorrow
-    expect(msUntilTime('08:00', T0)).toBe(23 * 3600_000)
+    expect(msUntilTime('09:00', T0)).toBe(0) // exactly now
+    expect(msUntilTime('08:00', T0)).toBe(-3600_000)
+    expect(msUntilTime('03:01', T0)).toBe(-(5 * 60 + 59) * 60_000)
+    expect(msUntilTime('03:00', T0)).toBe(18 * 3600_000) // six hours ago: tomorrow
+    const midnight = new Date(T0); midnight.setHours(0, 0, 0, 0)
+    expect(msUntilTime('00:00', midnight.getTime() - 1000)).toBe(1000) // a New Year's countdown
+    expect(msUntilTime('00:00', midnight.getTime() + 1000)).toBe(-1000)
+    expect(msUntilTime('23:30', midnight.getTime() + 600_000)).toBe(-40 * 60_000) // yesterday evening's time, past midnight
+    const none = runtimeOf(initialOverlay, 'x'), at = (toTime: string) => timerValue(timer({ kind: 'toTime', toTime, overrun: 'continue' }), none, T0)
+    expect(at('08:00')).toEqual({ ms: 0, done: true, direction: 'down' })
+    expect(formatTimer(at('08:00'))).toBe('0:00')
+    expect(at('09:01').done).toBe(false)
+    // the end text: for a time of day always, for a length only when it was started and stops at zero
+    expect(countdownEnded({ mode: 'toTime', overrun: 'continue' }, none, 0)).toBe(true)
+    expect(countdownEnded({ mode: 'toTime', overrun: 'stop' }, none, 1)).toBe(false)
+    expect(countdownEnded({ mode: 'duration', overrun: 'stop' }, none, 0)).toBe(false)
+    expect(countdownEnded({ mode: 'duration', overrun: 'stop' }, { ...none, status: 'running' }, 0)).toBe(true)
+    expect(countdownEnded({ mode: 'duration', overrun: 'continue' }, { ...none, status: 'running' }, 0)).toBe(false)
+    expect(countdownEnded({ mode: 'clock', overrun: 'stop' }, none, 0)).toBe(false)
     const def = timer({ kind: 'toTime', toTime: '09:45' })
     expect(formatTimer(timerValue(def, runtimeOf(initialOverlay, 'x'), T0))).toBe('45:00')
   })

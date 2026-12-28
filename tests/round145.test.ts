@@ -179,7 +179,7 @@ describe('Round 145: the engine plays a scene on the stream', () => {
     expect(e.get()).toMatchObject({ scene: null, mode: 'follow' })
     e.dispose()
   })
-  it('follows the audience screen when the countdown reaches zero (also a countdown to a time, which starts over)', () => {
+  it('follows the audience screen when the countdown reaches zero (once, not when a countdown to a time goes on to the next day)', () => {
     const t = make({ v: 2_000 })
     t.e.dispatch({ type: 'scene', id: 'sc-1' })
     vi.advanceTimersByTime(300)
@@ -191,9 +191,14 @@ describe('Round 145: the engine plays a scene on the stream', () => {
     const u = make({ v: 900 })
     u.e.dispatch({ type: 'scene', id: 'sc-1' })
     vi.advanceTimersByTime(300)
-    u.left.v = 86_399_000
+    u.left.v = 0
     vi.advanceTimersByTime(300)
     expect(u.e.get().mode).toBe('follow')
+    u.e.dispatch({ type: 'scene', id: 'sc-1' }) // played again while it stands at zero, and six hours later
+    vi.advanceTimersByTime(300)
+    u.left.v = 64_800_000
+    vi.advanceTimersByTime(300)
+    expect(u.e.get().scene).not.toBeNull()
     u.e.dispose()
     const v = make({ v: 2_000 }, { ...scene, followAtZero: false })
     v.e.dispatch({ type: 'scene', id: 'sc-1' })

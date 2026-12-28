@@ -1001,6 +1001,9 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 219
+434. For six hours after its time, a countdown to a time of day stands at zero; whoever prepares the next day's service in those hours sees the end text, with a line in the editor that says why. **By design.**
+
 ## Round 218
 432. The chapters about OBS, vMix, the Stream Deck, MIDI, stage lights and the technician desk were compared with the app, with a stand-in for OBS. None was tried with the real program or device in this round. **Open.**
 433. The manual's pictures are made on Linux with practice data; small things such as fonts can look a little different on Windows. **By design.**
@@ -1010,7 +1013,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 431. With a narrow right column, **Send to stream** and **Follow audience** are cut off (“Send to stre…”) while both show. The full name is in the hint. **Open.**
 
 ## Round 216
-428. A countdown or timer **to a time of day** does not stop at that time: it goes to 23:59:59 and counts to the next day (`msUntilTime` in `src/shared/overlays.ts`). So “When it reaches zero, show” works only with a Duration. The manual says so. Changing it changes what the audience sees, so it needs a decision. **Open.**
+428. A countdown or timer **to a time of day** stops at zero since Round 219 and shows “When it reaches zero”. **Done.**
 429. The manual as a PDF was 25 MB with fifteen chapters (Round 217). Round 218 puts the pictures in as JPEG: 15 MB with all 24. **Done.**
 
 ## Round 215

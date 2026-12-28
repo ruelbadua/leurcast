@@ -5,6 +5,7 @@ import { COUNTDOWN_FX, countdownBackground, GRADIENT_PRESETS } from '@shared/cou
 import { allowCameraAccess, listCameras, type CameraDevice } from '../lib/camera'
 import { useMotionCatalog } from './motionCatalog'
 import { MotionLoopDialog, MotionThumb } from './BackgroundPicker'
+import { TimePassed } from './CountdownItem'
 import { countdownTimer, COUNTDOWN_PROP, COUNTDOWN_TIMER, runtimeOf } from '@shared/overlays'
 import { FontPicker } from './FontPicker'
 import type { CountdownGradient, CountdownScreen } from '@shared/types'
@@ -95,7 +96,7 @@ export function CountdownEditor() {
                     <button key={id} role="radio" aria-checked={cd.mode === id} onClick={() => set({ mode: id })} className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm ${cd.mode === id ? 'bg-preview font-semibold text-onaccent' : 'text-muted hover:text-ink'}`}><Icon size={15} aria-hidden /> {label}</button>
                   ))}
                 </div>
-                <p className="text-xs text-muted">{cd.mode === 'duration' ? 'Counts down a set length of time.' : cd.mode === 'toTime' ? 'Counts down to the next time it is this o’clock. No starting needed.' : 'Shows the time of day.'}</p>
+                <p className="text-xs text-muted">{cd.mode === 'duration' ? 'Counts down a set length of time.' : cd.mode === 'toTime' ? 'Counts down to this time of day and stops there. No starting needed.' : 'Shows the time of day.'}</p>
               </div>
               {cd.mode === 'duration' && (
                 <div className="flex flex-col gap-2"><h3 className={ed.section}>Duration</h3>
@@ -111,7 +112,7 @@ export function CountdownEditor() {
                 </div>
               )}
               {cd.mode === 'toTime' && (
-                <label className={ed.label}>Counts down to<input type="time" aria-label="Target time" value={cd.toTime} onChange={(e) => e.target.value && set({ toTime: e.target.value })} className={`${ed.field} w-40 text-xl`} /></label>
+                <label className={ed.label}>Counts down to<input type="time" aria-label="Target time" value={cd.toTime} onChange={(e) => e.target.value && set({ toTime: e.target.value })} className={`${ed.field} w-40 text-xl`} /><TimePassed toTime={cd.toTime} /></label>
               )}
               <div className="flex flex-col gap-2"><h3 className={ed.section}>Show on</h3>
                 <Chips label="Show on" value={cd.showOn} onChange={(v) => set({ showOn: v })} options={[{ id: 'both', label: 'Both' }, { id: 'audience', label: 'Main output' }, { id: 'stage', label: 'Stage display' }]} />

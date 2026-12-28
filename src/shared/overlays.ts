@@ -56,16 +56,28 @@ export const nextExpiry = (s: OverlayState): number | null => s.messages.reduce<
 /** Messages that are still on screen (an auto-hide message disappears by itself). */
 export const activeMessages = (s: OverlayState, now: number): ShownMessage[] => s.messages.filter((m) => m.hideAt === null || now < m.hideAt)
 
-/** Milliseconds until the next time it is HH:MM on the local clock. */
+/** Round 219: how long a countdown to a time of day stays at zero; after that it counts to the same time on the next day. */
+export const TIME_HOLD_MS = 6 * 3600_000
+
+/**
+ * Milliseconds until it is HH:MM on the local clock. Zero or negative (how long ago it was) for TIME_HOLD_MS after that time: worked
+ * out from the clock alone, so every window, phone and stream page agrees, also after a restart or past midnight.
+ */
 export function msUntilTime(hhmm: string, now: number): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm)
   const h = m ? Number(m[1]) : 0
   const min = m ? Number(m[2]) : 0
   const target = new Date(now)
   target.setHours(h, min, 0, 0)
-  if (target.getTime() <= now) target.setDate(target.getDate() + 1)
+  if (target.getTime() > now) target.setDate(target.getDate() - 1) // the last time it was HH:MM
+  if (now - target.getTime() < TIME_HOLD_MS) return target.getTime() - now
+  target.setDate(target.getDate() + 1)
   return target.getTime() - now
 }
+
+/** Whether the countdown screen is over and shows its end text in place of the time: it stops at zero, and it is there. */
+export const countdownEnded = (c: Pick<CountdownScreen, 'mode' | 'overrun'>, rt: TimerRuntime, ms: number): boolean =>
+  ms <= 0 && (c.mode === 'toTime' || (c.mode === 'duration' && c.overrun === 'stop' && rt.status !== 'stopped'))
 
 export interface TimerValue { ms: number; done: boolean; direction: 'down' | 'up' }
 
@@ -78,7 +90,10 @@ export function timerValue(def: TimerDef, rt: TimerRuntime, now: number): TimerV
       return { ms: def.overrun === 'stop' ? Math.max(0, left) : left, done: left <= 0, direction: 'down' }
     }
     case 'countup': return { ms: elapsed, done: false, direction: 'up' }
-    case 'toTime': return { ms: msUntilTime(def.toTime, now), done: false, direction: 'down' }
+    case 'toTime': {
+      const left = Math.max(0, msUntilTime(def.toTime, now)) // it always stops at zero
+      return { ms: left, done: left <= 0, direction: 'down' }
+    }
     default: return { ms: 0, done: false, direction: 'up' }
   }
 }

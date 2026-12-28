@@ -8,9 +8,17 @@ import { useNow } from '../components/OverlayLayer'
 import { CountdownView } from '../components/CountdownView'
 import { Stage } from '../components/OutputView'
 import { applyCue } from '@shared/countdownItem'
+import { clockText, msUntilTime, TIME_HOLD_MS } from '@shared/overlays'
 
 const field = 'rounded-lg border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const PRESETS = [60, 180, 300, 600, 900, 1800]
+
+/** Round 219: says why a countdown to a time that has just passed stands at zero, for whoever prepares the next day's service. */
+export function TimePassed({ toTime }: { toTime: string }) {
+  const now = useNow(1000), left = msUntilTime(toTime, now)
+  if (left > 0) return null
+  return <span className="text-xs text-muted" data-time-passed>{clockText(now + left)} has passed, so the countdown is at zero. From {clockText(now + left + TIME_HOLD_MS)} it counts to the next day.</span>
+}
 
 /** The timing of a countdown item: a length, or a time of day to count down to, and an optional caption. */
 export function CueFields({ cue, onChange }: { cue: CountdownCue; onChange: (c: CountdownCue) => void }) {
@@ -40,6 +48,9 @@ export function CueFields({ cue, onChange }: { cue: CountdownCue; onChange: (c: 
         <label className="flex items-center gap-2">Count down to
           <input type="time" aria-label="Countdown target time" value={cue.toTime} className={field} onChange={(e) => { if (/^\d\d:\d\d$/.test(e.target.value)) set({ toTime: e.target.value }) }} />
         </label>
+      )}
+      {cue.mode === 'toTime' && (
+        <TimePassed toTime={cue.toTime} />
       )}
       <label className="flex flex-col gap-1">Caption (empty keeps the countdown’s own)
         <input value={cue.caption} maxLength={120} placeholder="The service starts in" aria-label="Countdown caption" className={field} onChange={(e) => set({ caption: e.target.value })} />
@@ -81,15 +92,6 @@ export function CountdownItemDetails({ itemId, cue, title, background }: { itemI
   )
 }
 
-/** Milliseconds from `now` to the next "HH:MM" (today, or tomorrow when it has passed). */
-export function msUntil(toTime: string, now: number): number {
-  const [hh, mm] = toTime.split(':').map(Number)
-  const t = new Date(now); t.setHours(hh || 0, mm || 0, 0, 0)
-  let ms = t.getTime() - now
-  if (ms < 0) ms += 86_400_000
-  return ms
-}
-
 /**
  * Round 101: a countdown item's slide card shows the real countdown (the look made in the Countdown editor, with this item's time
  * and caption), standing still at its starting time, instead of a plain text slide.
@@ -100,6 +102,6 @@ export function CountdownCard({ cue, w, h }: { cue: CountdownCue; w: number; h: 
   const overlay = useOverlays((s) => s.state)
   const now = useNow(cue.mode === 'toTime' ? 1000 : 60_000)
   const cd = applyCue(screen, cue)
-  const frozen = cue.mode === 'duration' ? cue.durationSec * 1000 : msUntil(cue.toTime, now)
+  const frozen = cue.mode === 'duration' ? cue.durationSec * 1000 : Math.max(0, msUntilTime(cue.toTime, now)) || undefined // passed: the card shows the end text, as the screen would
   return <Stage w={w} h={h}><CountdownView cd={cd} overlay={overlay} now={now} w={w} h={h} still frozenMs={frozen} designs={designs} /></Stage>
 }

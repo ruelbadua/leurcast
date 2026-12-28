@@ -48,21 +48,21 @@ One design works for any length. Three designs are free. The other Modern and Sc
 ## Timer: how it counts
 
 = Duration | Counts a number of minutes. | On
-= Target time | Counts down to a time of day. It needs no start. At that time it does not stop: it counts on to the same time tomorrow.
+= Target time | Counts down to a time of day. It needs no start. It stops at zero. Six hours later it counts to the same time on the next day.
 = Current time | Shows the clock.
 = Minutes / Seconds | The length, up to almost 24 hours. | 5 minutes
 = (1m, 3m, 5m, 10m, 15m, 30m) | Ready lengths.
 = Continue past 0:00 (overtime) | Counts on below zero. Good for a speaker. | Off
 = Show on | Both, Main output, or Stage display. | Both
 
-> Does the service start at a fixed time? Choose **Target time**. A late start of the countdown then changes nothing. Hide it, or show your first slide, when it comes to zero.
+> Does the service start at a fixed time? Choose **Target time**. A late start of the countdown then changes nothing. At zero it shows your words, until you show the first slide.
 
 ## Text, animation and design
 
 These tabs are for the plain countdown. A template has its own words and look.
 
 = Caption (above the time) | For example “The service is about to start”.
-= When it reaches zero, show | The words after the last second. Only for **Duration**. | Welcome
+= When it reaches zero, show | The words after the last second. For **Duration** and **Target time**. | Welcome
 = Caption size | From 40 to 250 percent. | 100
 = Time size | From 40 to 400 percent. | 100
 = (None, Progress ring, Pulse, Heartbeat, Tick, Flip…) | On the tab **Animation**: how the numbers move. The preview shows it. {read:countdown-look} | None

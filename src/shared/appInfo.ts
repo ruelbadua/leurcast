@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 219: a countdown to a time of day stops at zero',
+    items: [
+      'A countdown to a time of day (Target time) now stops at zero and shows your “When it reaches zero” words, on every screen, the stream and the phones. Before, it jumped to 23:59:59 and counted to the next day.',
+      'Six hours later it counts to the next day by itself, ready for the next service. If you prepare a service sooner, the Countdown editor says why the countdown is at zero.',
+      'Timers with a countdown to a time stop at 0:00 in the same way.'
+    ]
+  },
+  {
     title: 'Round 218: the User Manual is complete',
     items: [
       'Nine more chapters in Help › Manual, 24 in all: Sound and music, Phones and tablets, The technician desk, OBS, vMix, Stream Deck and lights, Settings, A fast computer, Backup, import and export, Licence and updates, and Help and troubleshooting. With 21 new pictures.',

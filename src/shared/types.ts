@@ -648,7 +648,7 @@ export interface TimerDef {
   name: string
   kind: 'countdown' | 'countup' | 'toTime' | 'clock'
   durationSec: number // countdown length
-  toTime: string // "HH:MM", for toTime timers: counts down to the next time it is that o'clock
+  toTime: string // "HH:MM", for toTime timers: counts down to that o'clock and stops at zero
   overrun: 'stop' | 'continue' // a countdown at zero: stay at 0:00, or keep counting below zero
 }
 export interface TimerRuntime { status: 'stopped' | 'running' | 'paused'; startedAt: number | null; elapsedMs: number }

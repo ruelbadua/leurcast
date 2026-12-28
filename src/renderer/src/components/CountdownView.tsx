@@ -1,6 +1,6 @@
 import { LiveInput } from './LiveInput'
 import { useEffect, useState } from 'react'
-import { countdownTimer, formatTimer, runtimeOf, timerValue } from '@shared/overlays'
+import { countdownEnded, countdownTimer, formatTimer, msUntilTime, runtimeOf, timerValue } from '@shared/overlays'
 import { fillBackground } from '@shared/design'
 import type { CountdownScreen, OverlayState } from '@shared/types'
 import { COUNTDOWN_CSS, inFinalSeconds, PER_SECOND, ringFraction, countdownBackground } from '@shared/countdownFx'
@@ -40,7 +40,7 @@ export function CountdownView({ cd, overlay, now, w, h, still = true, frozenMs, 
   const def = countdownTimer(cd)
   const v = timerValue(def, runtimeOf(overlay, def.id), now)
   const ms = frozenMs ?? v.ms
-  const ended = cd.mode === 'duration' && cd.overrun === 'stop' && ms <= 0 && (frozenMs !== undefined ? false : runtimeOf(overlay, def.id).status !== 'stopped')
+  const ended = frozenMs === undefined && countdownEnded(cd, runtimeOf(overlay, def.id), ms)
   const time = cd.mode === 'clock' ? new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : formatTimer({ ...v, ms })
   const family = `"${cd.fontFamily}", "Segoe UI", system-ui, sans-serif`
   const anim = ended ? 'none' : cd.animation ?? 'none'
@@ -104,6 +104,7 @@ function useBuiltinClock(cd: CountdownScreen, overlay: OverlayState, now: number
   const toTimeLen = useRef(0)
   let length = cd.durationSec, left = (frozenMs ?? v.ms) / 1000, running = frozenMs === undefined && rt.status === 'running'
   if (cd.mode === 'toTime') {
+    if (frozenMs === undefined) left = msUntilTime(cd.toTime, now) / 1000 // past zero it goes on in, as after a countdown of so many minutes
     toTimeLen.current = Math.max(toTimeLen.current, Math.ceil(left), 60)
     length = toTimeLen.current
     running = frozenMs === undefined
@@ -123,7 +124,7 @@ function LiveCustomCountdown({ design, cd, overlay, now, w, h, still, frozenMs }
   const def = countdownTimer(cd)
   const v = timerValue(def, runtimeOf(overlay, def.id), now)
   const ms = frozenMs ?? v.ms
-  const ended = cd.mode === 'duration' && cd.overrun === 'stop' && ms <= 0 && (frozenMs !== undefined ? false : runtimeOf(overlay, def.id).status !== 'stopped')
+  const ended = frozenMs === undefined && countdownEnded(cd, runtimeOf(overlay, def.id), ms)
   const clock = cd.mode === 'clock' ? new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null
   const builtin = useBuiltinClock(cd, overlay, now, frozenMs)
   return <CustomCountdownView design={design} ms={ms} ended={ended} clock={clock} fraction={ringFraction(cd.mode, ms, cd.durationSec, now)} w={w} h={h} still={still} builtinClock={builtin} />

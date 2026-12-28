@@ -75,7 +75,7 @@ The people on the platform see a timer in the timer box of the stage screen. For
 = Name | How you find it in the lists.
 = Kind | Countdown, Count up, Count down to a time, or Clock. | Countdown
 = Minutes / Seconds | How long it counts. | 5 minutes
-= Counts down to | For a time of day. At that time it does not stop: it counts on to the same time tomorrow.
+= Counts down to | For a time of day. It stops at zero. Six hours later it counts to the same time on the next day.
 = At zero | Stay at 0:00, or keep counting below zero, so you see how much too long it is. | Stay at 0:00
 = (The bin) | Deletes the timer. LeurCast says when a prop or a layout still uses it.
 

@@ -700,6 +700,7 @@ export interface OverlayState {
   timers: Record<string, TimerRuntime>
   messages: ShownMessage[]
   props: string[] // ids of props that are showing
+  screen?: CountdownScreen // Round 227: only while practising: the countdown item shown there, instead of the countdown screen in the settings
   revision: number
 }
 export type OverlayCommand =
@@ -708,6 +709,7 @@ export type OverlayCommand =
   | { type: 'hideMessage'; id: string } | { type: 'hideAllMessages' }
   | { type: 'showProp'; id: string } | { type: 'hideProp'; id: string } | { type: 'toggleProp'; id: string }
   | { type: 'hideAll' }
+  | { type: 'practiceScreen'; screen: CountdownScreen } // Round 227: a countdown item in a rehearsal
 
 /** The full-screen countdown: a caption, a big time, and a look. Shown on the audience screen, the stage display or both. */
 export interface CountdownScreen {

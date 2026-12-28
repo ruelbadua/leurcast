@@ -266,7 +266,7 @@ const api = {
   },
   overlay: {
     state: (): Promise<OverlayState> => invoke('overlay:state'),
-    command: (c: OverlayCommand): Promise<OverlayState> => invoke('overlay:cmd', c),
+    command: (c: OverlayCommand, real?: boolean): Promise<OverlayState> => invoke('overlay:cmd', c, real === true),
     onState: (cb: (s: OverlayState) => void) => on<OverlayState>('overlay:state', cb)
   },
   chat: {

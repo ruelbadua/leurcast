@@ -1,6 +1,6 @@
 import { propShowsOn } from '@shared/streamProgram'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { activeMessages, allTimers, clockText, COUNTDOWN_PROP, timerText } from '@shared/overlays'
+import { activeMessages, allTimers, clockText, COUNTDOWN_PROP, timerText, withScreen } from '@shared/overlays'
 import { CountdownView } from './CountdownView'
 import type { MessageDef, OverlayState, PlaylistSlide, PropDef, Settings, TimerDef } from '@shared/types'
 import { liveSlideOf } from '@shared/slideElements'
@@ -101,9 +101,10 @@ function MessageView({ m, index, w, h }: { m: MessageDef; index: number; w: numb
  * Props and messages drawn over the slide on the audience screen. Black covers them (the black overlay sits above this layer),
  * and changing slides never affects them.
  */
-export function OverlayLayer({ overlay, settings, w, h, now, previewProps, still = true }: {
+export function OverlayLayer({ overlay, settings: saved, w, h, now, previewProps, still = true }: {
   overlay: OverlayState; settings: Pick<Settings, 'props' | 'timers' | 'countdown'> & Partial<Pick<Settings, 'countdownDesigns'>>; w: number; h: number; now: number; previewProps?: string[]; still?: boolean
 }) {
+  const settings = withScreen(saved, overlay)
   const showing = previewProps ?? overlay.props
   const countdownOn = showing.includes(COUNTDOWN_PROP) && settings.countdown.showOn !== 'stage'
   // Round 142: "Stream only" props (a logo or LIVE badge for the online viewers) never show on the projector or the Live monitor.

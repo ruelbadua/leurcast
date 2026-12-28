@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LiveEngine } from '../src/main/liveEngine'
 import { NO_ZOOM, initialLive, reduceLive } from '../src/shared/liveReducer'
-import { hiddenFromAudience, initialOverlay } from '../src/shared/overlays'
 import { parseCommand, validateSetting, isSlide } from '../src/shared/validate'
 import { DEFAULT_FORMAT } from '../src/shared/format'
 import type { Slide } from '../src/shared/types'
@@ -45,12 +44,6 @@ describe('rehearsal mode', () => {
     e.setRehearsal(true); e.dispatch({ type: 'black' }); e.dispatch({ type: 'black' }); e.setRehearsal(false)
     e.dispatch({ type: 'goLive', slide: slide('b') })
     expect(e.output().revision).toBeGreaterThan(last - 1)
-  })
-  it('hides messages and props from the audience but keeps timers', () => {
-    const o = { ...initialOverlay, props: ['p1'], messages: [{ key: 'k', shownAt: 0, hideAt: null, def: {} as never }] }
-    expect(hiddenFromAudience(o).props).toEqual([])
-    expect(hiddenFromAudience(o).messages).toEqual([])
-    expect(hiddenFromAudience(o).timers).toBe(o.timers)
   })
 })
 

@@ -6,10 +6,10 @@ import { countdownLeadMs, countdownStartedAt, serviceStartsAt, startStep } from 
 import { COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
 import { useOverlays } from './overlayStore'
 import { normalizeCombo, RESERVED_KEYS, resolveBindings } from '@shared/shortcuts'
-import type { MediaState, PlaylistItem } from '@shared/types'
+import type { MediaState, OverlayCommand, PlaylistItem } from '@shared/types'
 import { videoOnAir } from '@shared/mediaReducer'
 import { useMedia } from './mediaStore'
-import { practice, useOperator } from './store'
+import { useOperator } from './store'
 import { NextScheduled } from './Scheduler'
 
 /**
@@ -97,11 +97,10 @@ export function useServiceStart(): void {
         const c = op.settings.countdown
         const run = async () => {
           if (c.mode === 'toTime' && c.toTime !== op.settings.serviceStarts[p.id]) await op.saveSetting('countdown', { ...c, toTime: op.settings.serviceStarts[p.id] })
-          const cmd = useOverlays.getState().cmd
+          const cmd = (x: OverlayCommand) => useOverlays.getState().cmd(x, true) // also when the operator is still rehearsing
           await cmd({ type: 'timerReset', id: COUNTDOWN_TIMER })
           const at = countdownStartedAt(startsAt, c)
           await cmd(at === undefined ? { type: 'timerStart', id: COUNTDOWN_TIMER } : { type: 'timerStart', id: COUNTDOWN_TIMER, startedAt: at })
-          practice.countdownIsReal = true // also when the operator is still rehearsing
           await cmd({ type: 'showProp', id: COUNTDOWN_PROP }) // shown on the audience screen, the stage or both, as set in the Countdown window
           if (c.showOn !== 'stage') useOperator.getState().ensureAudience()
         }
@@ -124,18 +123,23 @@ export function useServiceClockPublish(): void {
   const clocks = useServiceClock((s) => s.byPlaylist)
   const liveId = useOperator((s) => s.live.current?.id ?? null)
   const rehearsal = useOperator((s) => s.live.rehearsal)
+  const stageToo = useOperator((s) => s.live.stageToo === true), practised = useRehearsalClock((s) => s.byPlaylist)
   const videoId = useMedia((s) => videoIdOf(s.playback))
   useEffect(() => {
     const send = () => {
       const now = Date.now()
-      const c = p ? currentClock(clocks[p.id], now) : EMPTY_CLOCK
-      const plan = rehearsal ? undefined : planOnAir(), title = planOf?.item.title
-      void window.api.remote?.setService?.({ name: p?.name ?? '', startsAt: p ? serviceStartsAt(p.serviceDate, starts?.[p.id], now) : null, startedAt: c.startedAt, endedAt: c.endedAt ?? null, item: plan && title ? { ...plan, title: title.slice(0, 200) } : null })?.catch(() => {})
+      const own = p ? currentClock(clocks[p.id], now) : EMPTY_CLOCK
+      // Round 227: phones and the desk show the rehearsal's clock when the stage follows it, or when the service has no time running.
+      const practising = p !== null && rehearsal && (stageToo || own.startedAt === null || !!own.endedAt)
+      const c = practising ? currentClock(practised[p.id], now) : own
+      const plan = rehearsal && !practising ? undefined : planOnAir()
+      const title = practising ? p.items.find((i) => i.id === c.currentId)?.title : planOf?.item.title
+      void window.api.remote?.setService?.({ name: p?.name ?? '', startsAt: p ? serviceStartsAt(p.serviceDate, starts?.[p.id], now) : null, startedAt: c.startedAt, endedAt: c.endedAt ?? null, item: plan && title ? { ...plan, title: title.slice(0, 200) } : null, ...(practising ? { rehearsal: true as const } : {}) })?.catch(() => {})
     }
     send()
     const t = setInterval(send, 60_000) // the day can change under an idle clock
     return () => clearInterval(t)
-  }, [p, starts, clocks, liveId, rehearsal, videoId])
+  }, [p, starts, clocks, liveId, rehearsal, stageToo, practised, videoId])
 }
 
 /** The video on the audience screen (music is none). */

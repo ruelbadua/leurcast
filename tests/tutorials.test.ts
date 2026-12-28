@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { PLACES } from '../src/shared/helpCenter'
 import { HELP_TOPICS } from '../src/shared/help'
 import { plainStep } from '../src/shared/liveNav'
-import { afterRehearsal, COUNTDOWN_PROP } from '../src/shared/overlays'
 import { workCardPlace } from '../src/shared/tourPlace'
 import { needsRehearsal, parseTutorial, tutorialOf, tutorialProblems, TUTORIALS } from '../src/shared/tutorials'
-import type { OverlayState } from '../src/shared/types'
 
 describe('Round 212: guided tutorials', () => {
   it('every tutorial names parts, checks and articles that exist', () => {
@@ -33,17 +31,6 @@ describe('Round 212: guided tutorials', () => {
       expect(needsRehearsal(t, t.steps.length - 1), t.id).toBe(false)
     }
     expect(needsRehearsal(tutorialOf('first-song')!, 3)).toBe(false)
-  })
-})
-
-describe('Round 212: the end of Rehearsal', () => {
-  const o = (keys: string[], props: string[]): OverlayState => ({ messages: keys.map((key) => ({ key })), props }) as unknown as OverlayState
-  it('takes down what was put up while practising and leaves what was there', () => {
-    expect(afterRehearsal(o(['a'], ['logo']), o(['a', 'b'], ['logo', 'x', COUNTDOWN_PROP]), false)).toEqual([{ type: 'hideMessage', id: 'b' }, { type: 'hideProp', id: 'x' }, { type: 'hideProp', id: COUNTDOWN_PROP }])
-  })
-  it('brings back a prop that was taken down, and keeps the countdown of the service', () => {
-    expect(afterRehearsal(o([], ['logo']), o([], [COUNTDOWN_PROP]), true)).toEqual([{ type: 'showProp', id: 'logo' }])
-    expect(afterRehearsal(o(['a'], ['logo']), o(['a'], ['logo']), false)).toEqual([])
   })
 })
 

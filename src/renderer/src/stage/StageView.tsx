@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { chordSheet, convertText, hasAnyChords } from '@shared/chords'
-import { activeMessages, allTimers, formatTimer } from '@shared/overlays'
+import { activeMessages, allTimers, formatTimer, withScreen } from '@shared/overlays'
 import { ATTENTION_BOX, stageBoxes, stageMessages, stageTimerText, stageVisual, statusText } from '@shared/stage'
 import { COUNTDOWN_PROP } from '@shared/overlays'
 import { computeView } from '@shared/liveReducer'
@@ -84,7 +84,7 @@ function FullSong({ song, maxPx, w, h, color, bold, hc }: { song: StageSong; max
  * The stage (confidence) display. Everything on it comes from the operator's layout: which items appear, where, how big.
  * It shows the live lyrics even when the audience text is cleared, plus what is next, timers, the clock and stage messages.
  */
-export function StageView({ feed, layout, overlay, settings, now, width, height, media, live }: {
+export function StageView({ feed, layout, overlay, settings: saved, now, width, height, media, live }: {
   feed: StageFeed; layout: StageLayout; overlay: OverlayState; settings: Pick<Settings, 'timers' | 'countdown'> & Partial<Pick<Settings, 'outputWidth' | 'outputHeight' | 'countdownDesigns' | 'videoCopies'>>; now: number; width: number; height: number; media?: Pick<MediaState, 'asset' | 'positionMs' | 'durationMs' | 'status'> | MediaState | null
   /** What the audience sees, for "Live screen" boxes (the stage window has it; previews while editing a layout do not). */
   live?: LiveState | null
@@ -94,6 +94,7 @@ export function StageView({ feed, layout, overlay, settings, now, width, height,
   const says = stageMessages(activeMessages(overlay, now))
   const status = statusText(feed)
   // Round 77: a still picture of the playing video instead of another copy, when chosen or when the audience screen struggles.
+  const settings = withScreen(saved, overlay)
   const stillVideo = videoCopyStill(settings.videoCopies, media && 'heavy' in media ? media : null)
   const playingVideo = (h: number): ReactNode => media && 'playing' in media && media.asset
     ? (stillVideo ? <VideoStill assetId={media.asset.id} title={media.asset.title} positionMs={media.positionMs} durationMs={media.durationMs} scale={Math.max(0.6, h / 1080 * 1.6)} /> : <Foreground state={media} black={false} follower preview />)

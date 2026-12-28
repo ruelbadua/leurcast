@@ -13,7 +13,7 @@ import { randomBytes, randomInt } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { motionAssetId, svgMotion } from '@shared/motionDesigns'
 import { designSvg } from '@shared/streamDesign'
-import { activeMessages, allTimers, hiddenFromAudience } from '@shared/overlays'
+import { activeMessages, allTimers, withScreen } from '@shared/overlays'
 import { browserMediaOf, browserSlideshow, buildBrowserOutput, mediaSignature, type BrowserOutput } from '@shared/browserOutput'
 import { browserMusicOf, gainOf, mixOf, musicSignature, videoHeardOnStream } from '@shared/streamMix'
 import { DEFAULT_DUCKING, musicVolume } from '@shared/ducking'
@@ -68,7 +68,7 @@ export interface NetworkDeps {
   streamOwn?(): StreamOwn | null
   /** Round 144: the stream program, for phones, the Control API and Companion (Follow audience, black, the stream's own video). */
   streamProgram?: { get(): StreamProgramState; dispatch(c: StreamProgramCommand, by?: string): unknown }
-  overlay: { get(): OverlayState; dispatch(c: OverlayCommand): unknown }
+  overlay: { get(): OverlayState; forAudience(): OverlayState; dispatch(c: OverlayCommand): unknown }
   chat: ChatService
   media: { get(): MediaState; dispatch?(c: MediaCommand): unknown }
   setCameraLayout(target: CameraTarget, layout: CameraLayout): void
@@ -335,8 +335,8 @@ export class NetworkManager {
   }
 
   private stageChoice(): Pick<Settings, 'stageLayoutId' | 'stageAuto'> { return { stageLayoutId: this.d.settings.get('stageLayoutId'), stageAuto: this.d.settings.get('stageAuto') } }
-  /** Overlays as the audience may see them: hidden while the operator is rehearsing. */
-  private audienceOverlay(): OverlayState { return this.d.live.get().rehearsal ? hiddenFromAudience(this.d.overlay.get()) : this.d.overlay.get() }
+  /** Overlays as the audience sees them: while the operator is rehearsing, the ones from before. */
+  private audienceOverlay(): OverlayState { return this.d.overlay.forAudience() }
 
   output(): BrowserOutput {
     const s = this.d.settings
@@ -345,7 +345,7 @@ export class NetworkManager {
     // Round 145: the countdown screen, for the audience screen (and so a stream following it) and for a stream showing its own.
     const ov = this.audienceOverlay(), cds = s.get('countdown')
     const onAudience = countdownOnAudience(ov, cds)
-    const cd = onAudience || own?.countdown ? browserCountdown(cds, this.d.overlay.get(), Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false, camera }) : null
+    const cd = onAudience || own?.countdown ? browserCountdown(cds, ov, Date.now(), s.get('motionDesigns'), undefined, { designs: s.get('countdownDesigns'), frame: this.d.countdownFrame?.() ?? false, camera }) : null
     return buildBrowserOutput(this.d.live.output(), this.audienceOverlay(), {
       transitionType: s.get('transitionType'), transitionMs: s.get('transitionMs'), width: s.get('outputWidth'), height: s.get('outputHeight'),
       media: this.d.media.get(), camera, creditScale: s.get('ccli')?.creditScale, altStyle: s.get('secondLanguage') ?? null, layout: s.get('audienceLayout') ?? null,
@@ -389,7 +389,7 @@ export class NetworkManager {
   private baseState(): RemoteState {
     const s = this.d.settings
     const st = buildRemoteState({
-      feed: this.d.feed(), macros: s.get('macros'), timers: allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), messages: s.get('messages'), props: s.get('props'),
+      feed: this.d.feed(), macros: s.get('macros'), timers: allTimers(withScreen({ countdown: s.get('countdown'), timers: s.get('timers') }, this.d.overlay.get())), messages: s.get('messages'), props: s.get('props'),
       overlay: this.d.overlay.get(), audio: this.d.audio.get(), stream: this.d.stream.get(), record: this.d.record.get(), camera: s.get('camera'), cameraPresets: s.get('cameraPresets'), cameraPictures: s.get('network').deskPictures !== false, allowStream: s.get('network').allowStream, allowOverlay: s.get('network').allowOverlay === true, quickSeconds: phoneQuickSeconds(s.get('network')), readyMessages: s.get('readyMessages'), zoom: this.d.live.get().zoom,
       liveSlideId: this.nav.cueId ?? this.d.live.get().current?.id ?? null, outlineRev: this.outlineRev
     })
@@ -422,7 +422,8 @@ export class NetworkManager {
     // Round 224: the stage pages follow a rehearsal only when the stage display does. A practised web page is not on the audience screen, so there is no picture of it.
     const s = this.d.settings, live = this.d.live.get(), follows = !live.rehearsal || !!live.stageToo
     const seen = stageMediaOf(computeView(follows ? live : this.d.live.output()), this.d.media.get()), media = live.rehearsal && follows && seen?.kind === 'web' ? undefined : seen
-    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), stageLayoutNow(this.stageChoice(), this.d.feed().kind)), follows ? this.d.overlay.get() : this.audienceOverlay(), allTimers({ countdown: s.get('countdown'), timers: s.get('timers') }), Date.now(), media)
+    const ov = follows ? this.d.overlay.get() : this.audienceOverlay()
+    return buildStagePayload(this.d.feed(), layoutById(s.get('stageLayouts'), stageLayoutNow(this.stageChoice(), this.d.feed().kind)), ov, allTimers(withScreen({ countdown: s.get('countdown'), timers: s.get('timers') }, ov)), Date.now(), media)
   }
 
   private replaced: Record<number, number> = {}

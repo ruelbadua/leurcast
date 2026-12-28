@@ -11,7 +11,6 @@ import { SettingsStore } from './settings'
 import { tidyLinks } from './links'
 import { LiveEngine } from './liveEngine'
 import { MicAlarm, silentFor } from '@shared/micWatch'
-import { hiddenFromAudience } from '@shared/overlays'
 import type { MediaState, OverlayState } from '@shared/types'
 import { WindowManager } from './windows'
 import { registerIpc } from './ipc'
@@ -242,13 +241,13 @@ app.whenReady().then(async () => {
   windows.onScreens = () => { if (windows.screensOpen === screensWere) return; screensWere = windows.screensOpen; network?.pushOutput() } // round 180: a camera on a slide
   let feed: StageFeed = EMPTY_FEED
   let network!: NetworkManager // created below; the pieces that need each other are connected through these closures
-  // While rehearsing, the audience and stage screens get overlays with no messages or props (the stage has them when it follows).
+  // While rehearsing, the audience and stage screens keep the messages, props and timers they had (the stage follows when it is ticked).
   const sendOverlay = (s: OverlayState): void => {
     windows.sendOperator('overlay:state', s)
     const live = engine.get()
-    windows.sendOutputs('overlay:state', live.rehearsal ? hiddenFromAudience(s) : s, live.rehearsal && !live.stageToo ? hiddenFromAudience(s) : s)
+    windows.sendOutputs('overlay:state', overlay.forAudience(), live.stageToo ? s : overlay.forAudience())
   }
-  const overlay = new OverlayController((s) => { sendOverlay(s); network?.pushOutput() })
+  const overlay: OverlayController = new OverlayController((s) => { sendOverlay(s); network?.pushOutput() })
   const chat = new ChatService((s) => windows.sendOperator('chat:update', s))
   engine.subscribe(() => network?.pushOutput())
   engine.subscribeWorking(() => network?.pushOutput())
@@ -274,13 +273,13 @@ app.whenReady().then(async () => {
       problem: streamSlideProblem
     },
     countdownLeft: () => {
-      const cd = settings.get('countdown'), def = countdownTimer(cd), rt = runtimeOf(overlay.get(), def.id)
+      const cd = settings.get('countdown'), def = countdownTimer(cd), rt = runtimeOf(overlay.forAudience(), def.id)
       if (cd.mode === 'clock' || (cd.mode === 'duration' && rt.status === 'stopped')) return null
       return timerValue(def, rt, Date.now()).ms
     },
     startCountdown: () => {
       const cd = settings.get('countdown'), def = countdownTimer(cd)
-      if (cd.mode === 'duration' && runtimeOf(overlay.get(), def.id).status === 'stopped') overlay.dispatch({ type: 'timerStart', id: def.id })
+      if (cd.mode === 'duration' && runtimeOf(overlay.forAudience(), def.id).status === 'stopped') overlay.dispatch({ type: 'timerStart', id: def.id }, Date.now(), true)
     },
     log: (level, msg) => log(level, msg),
     // Round 148: a scene's stream layout (while it plays, and after it); the stream page follows the setting at once.
@@ -1048,7 +1047,7 @@ app.whenReady().then(async () => {
       }
     },
     record: { controller: recorder, start: startRecord, stop: stopRecord, defaultFolder: recordFolder }, selfCheck: runCheck, onFeed: (f) => { feed = f },
-    onRehearsalChanged: () => { sendOverlay(overlay.get()); network?.pushOutput() },
+    onRehearsalChanged: (on) => { overlay.practise(on); sendOverlay(overlay.get()); network?.pushOutput() },
     streamProgram
   })
   registerServiceTools(db, settings, windows, engine, recovery, () => [

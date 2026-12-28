@@ -1005,8 +1005,8 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 446. The service order does not show which item holds a slide with "Text too long"; the mark is on the slide cards of the chosen item only. **Done in Round 226.**
 
 ## Round 224
-444. During a rehearsal, phones and the technician desk still show the clock of the service, not the one of the rehearsal. **Open.**
-445. Practising a countdown item restarts the main countdown's timer, because there is one for both. While the audience is looking at that countdown, do not practise one. **Open.**
+444. During a rehearsal, phones and the technician desk still show the clock of the service, not the one of the rehearsal. **Done in Round 227.**
+445. Practising a countdown item restarts the main countdown's timer, because there is one for both. While the audience is looking at that countdown, do not practise one. **Done in Round 227** (practised, it has its own screen and timer).
 
 ## Round 223
 441. The first Next on a second web slide show was lost now and then, since Round 222 keeps the one before it open: the page's own process had not yet heard that it has the keyboard. LeurCast now waits for the page's answer, a few thousandths of a second as a rule and 0.25 s at most. **Done in Round 223.**

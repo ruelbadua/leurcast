@@ -16,7 +16,7 @@ import type {
 } from '@shared/types'
 import { DEFAULT_SETTINGS } from '@shared/validate'
 import { applyCue, cueText, lookOf, type CountdownCue } from '@shared/countdownItem'
-import { afterRehearsal, COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
+import { COUNTDOWN_PROP, COUNTDOWN_TIMER } from '@shared/overlays'
 import { creditLine, creditOnSlide, songCredit } from '@shared/ccli'
 
 /** unsaved: an edit is waiting for its save; saving: it is being written now. */
@@ -254,10 +254,8 @@ interface OperatorState {
   toggleAudience: () => Promise<void>
 }
 
-/** Round 212: the messages and props there were when rehearsal began, and whether the service's own countdown started meanwhile. */
-export const practice: { before: import('@shared/types').OverlayState | null; countdownIsReal: boolean } = { before: null, countdownIsReal: false }
 /** Round 224: where the service was when rehearsal began. Next and Previous go on from there after it, not from what was practised. */
-let servicePlace: Pick<OperatorState, 'cue' | 'liveList' | 'livePlaylist' | 'selectedId' | 'selectedItemId'> | null = null
+let servicePlace: (Pick<OperatorState, 'cue' | 'liveList' | 'livePlaylist' | 'selectedId' | 'selectedItemId'> & { countdownFromItem: boolean }) | null = null
 
 let scratchTimer: ReturnType<typeof setTimeout> | null = null
 let songTimer: ReturnType<typeof setTimeout> | null = null
@@ -374,7 +372,10 @@ export const useOperator = create<OperatorState>((set, get) => {
   let countdownFromItem = false
   const startCountdownCue = async (cue: CountdownCue): Promise<void> => {
     try {
-      await get().saveSetting('countdown', applyCue(get().settings.countdown, cue))
+      // Round 227: practised, the item has its own screen and timer; the countdown the audience looks at goes on.
+      const screen = applyCue(get().settings.countdown, cue)
+      if (get().live.rehearsal) await window.api.overlay.command({ type: 'practiceScreen', screen })
+      else await get().saveSetting('countdown', screen)
       await window.api.overlay.command({ type: 'timerReset', id: COUNTDOWN_TIMER })
       await window.api.overlay.command({ type: 'timerStart', id: COUNTDOWN_TIMER })
       await window.api.overlay.command({ type: 'showProp', id: COUNTDOWN_PROP })
@@ -1261,12 +1262,11 @@ export const useOperator = create<OperatorState>((set, get) => {
     cmd: send,
     setRehearsal: (on, stageToo) => {
       const change = async (): Promise<void> => {
-        const overlay = await window.api.overlay.state()
-        if (on) { if (!get().live.rehearsal) { practice.before = overlay; practice.countdownIsReal = false; const { cue, liveList, livePlaylist, selectedId, selectedItemId } = get(); servicePlace = { cue, liveList, livePlaylist, selectedId, selectedItemId } } }
-        else if (get().live.rehearsal) for (const c of afterRehearsal(practice.before, overlay, practice.countdownIsReal)) await window.api.overlay.command(c)
+        if (on && !get().live.rehearsal) { const { cue, liveList, livePlaylist, selectedId, selectedItemId } = get(); servicePlace = { countdownFromItem, cue, liveList, livePlaylist, selectedId, selectedItemId } }
         const now = await window.api.live.setRehearsal(on, stageToo)
         if (on || !servicePlace) return
-        const { selectedId, selectedItemId, ...place } = servicePlace
+        const { selectedId, selectedItemId, countdownFromItem: fromItem, ...place } = servicePlace
+        countdownFromItem = fromItem
         servicePlace = null
         // The slide on the screens is selected again, else the one from before; another page or service opened meanwhile keeps its own.
         const here = [now.current?.id, selectedId].find((id) => id && playable().some((x) => x.id === id))

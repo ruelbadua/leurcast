@@ -668,6 +668,8 @@ export function isStageLayout(x: unknown): x is StageLayout {
 }
 
 export function parseOverlayCommand(x: unknown): OverlayCommand | null {
+  const ps = x as { type?: unknown; screen?: unknown } | null
+  if (ps?.type === 'practiceScreen') return isCountdown(ps.screen) ? { type: 'practiceScreen', screen: ps.screen } : null
   if (typeof x !== 'object' || x === null) return null
   const c = x as Record<string, unknown>
   switch (c.type) {

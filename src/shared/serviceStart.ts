@@ -52,6 +52,7 @@ export interface RemoteService {
   endedAt: number | null // End Live: the time stands still
   /** Round 205: the item on screen and its planned time (null: none planned, or nothing on screen). */
   item?: (ItemPlan & { title: string }) | null
+  rehearsal?: true // Round 227: the times are those of the rehearsal
   serverNow: number
 }
 export const NO_SERVICE: RemoteService = { name: '', startsAt: null, startedAt: null, endedAt: null, serverNow: 0 }
@@ -62,6 +63,7 @@ export function isRemoteServiceInput(v: unknown): v is Omit<RemoteService, 'serv
   const t = (x: unknown) => x === null || (typeof x === 'number' && Number.isFinite(x) && x >= 0)
   const i = o.item as Record<string, unknown> | null | undefined
   if (i !== undefined && i !== null && !(typeof i === 'object' && typeof i.title === 'string' && i.title.length <= 200 && i.totalMs !== null && t(i.totalMs) && i.spentMs !== null && t(i.spentMs) && t(i.since))) return false
+  if (o.rehearsal !== undefined && o.rehearsal !== true) return false
   return typeof o.name === 'string' && o.name.length <= 200 && t(o.startsAt) && t(o.startedAt) && t(o.endedAt)
 }
 

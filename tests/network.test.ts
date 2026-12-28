@@ -30,7 +30,7 @@ function make(over: Partial<Settings> = {}) {
   })
   const m = new NetworkManager({
     settings: { get: (k) => settings[k], set: (k, v) => { (settings as unknown as Record<string, unknown>)[k] = v } },
-    live: { get: () => live, output: () => live, dispatch: (c: LiveCommand) => { live = reduceLive(live, c) } }, overlay: { get: () => initialOverlay, dispatch: (c) => { overlayCmds.push(c) } }, chat: new ChatService(() => {}), media: { get: () => initialMedia }, setCameraLayout: (t, l) => { cameraCalls.push(`${t}:${l}`) }, audio: { get: () => initialAudio, request: (r) => { audioReqs.push(r) } },
+    live: { get: () => live, output: () => live, dispatch: (c: LiveCommand) => { live = reduceLive(live, c) } }, overlay: { get: () => initialOverlay, forAudience: () => initialOverlay, dispatch: (c) => { overlayCmds.push(c) } }, chat: new ChatService(() => {}), media: { get: () => initialMedia }, setCameraLayout: (t, l) => { cameraCalls.push(`${t}:${l}`) }, audio: { get: () => initialAudio, request: (r) => { audioReqs.push(r) } },
     stream: { get: () => initialStream, start: () => { streamCalls.push('start') }, stop: () => { streamCalls.push('stop') } },
     record: { get: () => initialRecord, start: () => { recordCalls.push('start') }, stop: () => { recordCalls.push('stop') } },
     macros: runner, feed: () => EMPTY_FEED, mediaFile: () => null, relay: (c) => { relays.push(c.type === 'goto' ? `goto:${c.slideId}` : c.type) },

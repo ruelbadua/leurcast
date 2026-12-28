@@ -9,7 +9,8 @@ interface OverlayStore {
   open: boolean
   setOpen: (o: boolean) => void
   init: () => Promise<void>
-  cmd: (c: OverlayCommand) => Promise<void>
+  /** `real`: also for the audience while practising (Round 227). */
+  cmd: (c: OverlayCommand, real?: boolean) => Promise<void>
   /** How long an announcement stays, in seconds; 0 = until it is hidden (round 205). */
   quickSeconds: number
   /** Round 206: how a message looks on the stage. */
@@ -28,8 +29,8 @@ export const useOverlays = create<OverlayStore>((set, get) => ({
     window.api.overlay.onState(accept)
     accept(await window.api.overlay.state())
   },
-  cmd: async (c) => {
-    try { await window.api.overlay.command(c) } catch (e) { useOperator.getState().setNotice((e as Error).message) }
+  cmd: async (c, real) => {
+    try { await window.api.overlay.command(c, real) } catch (e) { useOperator.getState().setNotice((e as Error).message) }
   },
   /** A short announcement typed on the spot (for example "slow down" to the band, or "Parents: room 3" over the screen). It hides itself, unless `seconds` is 0. */
   quick: async (req) => {

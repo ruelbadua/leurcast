@@ -705,6 +705,11 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 227: two sets of overlays while rehearsing
+
+- **`OverlayController`** keeps what the screens had when Rehearsal began (`forAudience()`): timers, messages, props. What is practised (`get()`) is another set, thrown away at the end. A countdown item in a rehearsal has its own screen (`OverlayState.screen`) and does not change the settings. The countdown that starts by itself goes to both (`real`).
+- **The rehearsal's clock** goes to the phone remote and the technician desk (`RemoteService.rehearsal`).
+
 ## Round 226: long slides in the service order
 
 - **A yellow triangle** (`LongSlidesMark` in `TextFit.tsx`) on each row of the service order with slides whose words do not fit, from the same measuring as the mark on the cards. The Flow lists of the phone remote and the technician desk count them ("2 too long").

@@ -159,7 +159,7 @@ function make(media: MediaState = initialMedia, route: string | null = null) {
   })
   const m = new NetworkManager({
     settings: { get: (k) => settings[k], set: (k, v) => { (settings as unknown as Record<string, unknown>)[k] = v } },
-    live: { get: () => live, output: () => live, dispatch: (c: LiveCommand) => { live = reduceLive(live, c) } }, overlay: { get: () => initialOverlay, dispatch: () => {} }, chat: new ChatService(() => {}), media: { get: () => media }, setCameraLayout: () => {}, audio: { get: () => initialAudio, request: () => {} },
+    live: { get: () => live, output: () => live, dispatch: (c: LiveCommand) => { live = reduceLive(live, c) } }, overlay: { get: () => initialOverlay, forAudience: () => initialOverlay, dispatch: () => {} }, chat: new ChatService(() => {}), media: { get: () => media }, setCameraLayout: () => {}, audio: { get: () => initialAudio, request: () => {} },
     stream: { get: () => initialStream, start: () => {}, stop: () => {} }, record: { get: () => initialRecord, start: () => {}, stop: () => {} },
     macros: runner, feed: () => EMPTY_FEED, relay: () => {},
     mediaFile: (id, thumb) => (id === 9 ? (thumb ? { path: POSTER, mime: 'image/jpeg' } : { path: VIDEO, mime: 'video/mp4' }) : id === 4 ? { path: PHOTO, mime: 'image/png' } : null),

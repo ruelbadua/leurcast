@@ -50,11 +50,15 @@ While something is on the audience screen it turns into a red End Live, which cl
 id: rehearsal
 find: rehearsal practice rehearse run through test hidden stage display band speaker clock time planned
 
-Press Rehearsal at the top to practice. You can change slides, use Black and Clear, and zoom as normal, but the audience screen, the stage display and OBS or phone screens stay exactly as they were. Messages and props are hidden from them, and video or audio will not start.
+Press Rehearsal at the top to practice. You can change slides, use Black and Clear, and zoom as normal, but the audience screen, the stage display and OBS or phone screens stay exactly as they were. A message, a prop or a countdown that is on them stays there and goes on, and what you practice with never reaches them. Video or audio will not start.
 
 For the speaker and the band, tick Stage display too in the bar at the top of the window. The stage display (and stage tablets) then follow you and count down the planned time of each item. The audience still sees nothing. Each rehearsal starts with this off.
 
 The service clock counts the rehearsal from the first item you show, and leaves the time of the real service alone. A video or countdown item is timed too, although it does not play. When you leave, LeurCast says how long the rehearsal took.
+
+Phones and the technician desk show the time of the rehearsal too. When the real service is running, they keep its time, unless Stage display too is ticked.
+
+You may practice a countdown item while the audience looks at the real countdown: the real one goes on counting. If the service has a start time, its countdown also starts by itself on the screens during a rehearsal.
 
 Press Exit rehearsal to go back. You return to what the screens are still showing, so nothing jumps onto the projector.
 

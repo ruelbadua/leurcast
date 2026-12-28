@@ -2587,7 +2587,7 @@ var skew=0;
 function dur(ms){var t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x}
 function tickClock(){var now=Date.now()+skew,d=new Date(now);$('clockv').textContent=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
   var sv=state&&state.service,box=$('selapsed');if(!box)return;
-  if(sv&&sv.startedAt!==null){box.hidden=false;box.className='selapsed'+(sv.endedAt?' ended':'');$('selapsedl').textContent=sv.endedAt?'Service ended':'Service';$('selapsedv').textContent=dur((sv.endedAt||now)-sv.startedAt)}
+  if(sv&&sv.startedAt!==null){box.hidden=false;box.className='selapsed'+(sv.endedAt?' ended':'');$('selapsedl').textContent=sv.rehearsal?'Rehearsal':sv.endedAt?'Service ended':'Service';$('selapsedv').textContent=dur((sv.endedAt||now)-sv.startedAt)}
   else if(sv&&sv.startsAt!==null&&sv.startsAt>now&&sv.startsAt-now<6*3600000){box.hidden=false;box.className='selapsed soon';$('selapsedl').textContent='Starts in';$('selapsedv').textContent=dur(sv.startsAt-now+999)}
   else box.hidden=true;
   // Round 205: the planned time left of the item on screen (below zero: how far over).

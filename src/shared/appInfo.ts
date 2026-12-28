@@ -21,6 +21,11 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 227: rehearse while the countdown runs', items: [
+    'Rehearsal no longer takes a countdown, a message or a prop off the audience screen. It stays there and goes on.',
+    'Practicing a countdown item leaves the real countdown alone. After the rehearsal, everything is as it was.',
+    'Phones and the technician desk show the time of the rehearsal, unless the real service is running.'
+  ] },
   { title: 'Round 226: find every long slide in the service at once', items: [
     'In the service order, a yellow triangle stands beside each item that has a slide with too many words. You need not open the items one by one.',
     'The Flow list on the phone remote and the technician desk says it too, with the number of slides.'

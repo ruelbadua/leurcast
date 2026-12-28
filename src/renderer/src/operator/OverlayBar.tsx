@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { activeMessages, allTimers, COUNTDOWN_TIMER, runtimeOf } from '@shared/overlays'
+import { activeMessages, allTimers, COUNTDOWN_TIMER, runtimeOf, withScreen } from '@shared/overlays'
 import { openModule } from './navigation'
 import { MAX_QUICK_TEXT, type QuickPosition } from '@shared/chat'
 import { clockText, timerText, useNow } from '../components/OverlayLayer'
@@ -24,7 +24,7 @@ export function OverlayBar({ floating = false }: { floating?: boolean } = {}) {
   const [position, setPosition] = useState<QuickPosition>('lower')
   const msgs = activeMessages(state, now)
   const showing = msgs.length + state.props.length
-  const timers = allTimers(settings)
+  const timers = allTimers(withScreen(settings, state))
   const none = settings.timers.length + settings.messages.length + settings.props.length === 0
   return (
     <section aria-label="Timers, messages and props" className={floating ? '' : 'border-t border-line bg-panel'}>

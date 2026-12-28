@@ -1175,7 +1175,7 @@ function label(id){for(var i=0;i<LAYOUTS.length;i++)if(LAYOUTS[i].id===id)return
 // The clock on the Stage section, in the main computer's time.
 var skew=0;setInterval(function(){if(!st)return;if(st.service&&st.service.serverNow)skew=st.service.serverNow-Date.now();var dd=new Date(Date.now()+skew);$('sclock').lastChild.textContent=dd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
   var it=st.service&&st.service.item,lf=it?it.totalMs-it.spentMs-(it.since===null?0:Math.max(0,dd.getTime()-it.since)):0,a=Math.abs(lf>0?lf+999:lf),ls=Math.floor(a/1000),h=Math.floor(ls/3600),m=Math.floor(ls%3600/60),x=ls%60;
-  pill($('sleft'),lf<0?'bad':'ok',(lf<=-1000?'-':'')+(h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x+(lf<0?' over':' left'));$('sleft').classList.toggle('hidden',!it);if(it)$('sleft').title='Planned time of '+it.title},1000);
+  pill($('sleft'),lf<0?'bad':'ok',(st.service&&st.service.rehearsal?'Rehearsal: ':'')+(lf<=-1000?'-':'')+(h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x+(lf<0?' over':' left'));$('sleft').classList.toggle('hidden',!it);if(it)$('sleft').title='Planned time of '+it.title},1000);
 // Positions move between updates (the main computer sends a change, not every second).
 setInterval(function(){if(!st)return;var t=0;if(st.audio.status==='playing'){st.audio.positionMs+=500;t=1}if(st.video&&st.video.playing){st.video.positionMs+=500;t=1}if(t)render()},500);
 applyTheme();applyDevice();fsLabel();setTab(tab);

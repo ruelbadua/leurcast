@@ -113,7 +113,7 @@ function make() {
   const url = (): string | null => liveWebUrl({ black: live.black, elements: live.current?.elements ?? null })
   const m = new NetworkManager({
     settings: { get: (k) => settings[k], set: (k, v) => { (settings as unknown as Record<string, unknown>)[k] = v } },
-    live: { get: () => live, output: () => live, dispatch: (c: LiveCommand) => { live = reduceLive(live, c) } }, overlay: { get: () => initialOverlay, dispatch: () => {} }, chat: new ChatService(() => {}), media: { get: () => initialMedia }, setCameraLayout: () => {},
+    live: { get: () => live, output: () => live, dispatch: (c: LiveCommand) => { live = reduceLive(live, c) } }, overlay: { get: () => initialOverlay, forAudience: () => initialOverlay, dispatch: () => {} }, chat: new ChatService(() => {}), media: { get: () => initialMedia }, setCameraLayout: () => {},
     audio: { get: () => initialAudio, request: () => {} },
     stream: { get: () => initialStream, start: () => {}, stop: () => {} }, record: { get: () => initialRecord, start: () => {}, stop: () => {} },
     macros: runner, feed: () => EMPTY_FEED, relay: () => {}, mediaFile: () => null,

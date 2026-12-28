@@ -104,7 +104,6 @@ import { systemFonts } from './systemFonts'
 import { controlLiveWeb, setOperatorWebSound, snapshotWeb, webMute } from './webControl'
 import { liveWebUrl, parseWebControl } from '@shared/webControl'
 import { computeView } from '@shared/liveReducer'
-import { hiddenFromAudience } from '@shared/overlays'
 
 export function registerIpc(
   engine: LiveEngine, settings: SettingsStore, windows: WindowManager, db: SqlDb, ctx: {
@@ -972,15 +971,14 @@ export function registerIpc(
 
   // ---- Overlays (timers, messages, props) ----
   ipcMain.handle('overlay:state', (e) => {
-    // Round 224: a screen that opens during a rehearsal gets what the others have: no practised messages.
-    const live = engine.get()
-    return !live.rehearsal || windows.isOperator(e.sender) || (live.stageToo && windows.isStage(e.sender)) ? overlay.get() : hiddenFromAudience(overlay.get())
+    // Round 224: a screen that opens during a rehearsal gets what the others have, not what is practised.
+    return windows.isOperator(e.sender) || (engine.get().stageToo && windows.isStage(e.sender)) ? overlay.get() : overlay.forAudience()
   })
-  ipcMain.handle('overlay:cmd', (e, raw: unknown) => {
+  ipcMain.handle('overlay:cmd', (e, raw: unknown, real: unknown) => {
     operatorOnly(e)
     const c = parseOverlayCommand(raw)
     if (!c) throw new Error('Invalid overlay command')
-    return overlay.dispatch(c)
+    return overlay.dispatch(c, Date.now(), real === true)
   })
 
   // ---- Stage display ----
@@ -1290,7 +1288,7 @@ export function registerIpc(
   ipcMain.handle('remote:setService', (e, raw: unknown) => {
     operatorOnly(e)
     if (!isRemoteServiceInput(raw)) throw new Error('Invalid service clock')
-    network.setService({ name: raw.name, startsAt: raw.startsAt, startedAt: raw.startedAt, endedAt: raw.endedAt, ...(raw.item ? { item: { title: raw.item.title, totalMs: raw.item.totalMs, spentMs: raw.item.spentMs, since: raw.item.since } } : {}) })
+    network.setService({ name: raw.name, startsAt: raw.startsAt, startedAt: raw.startedAt, endedAt: raw.endedAt, ...(raw.item ? { item: { title: raw.item.title, totalMs: raw.item.totalMs, spentMs: raw.item.spentMs, since: raw.item.since } } : {}), ...(raw.rehearsal ? { rehearsal: true } : {}) })
   })
 
   // ---- System check (takes about 15 seconds: it encodes a few seconds of test picture) ----

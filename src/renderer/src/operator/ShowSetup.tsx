@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Hourglass, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { allTimers, countdownTimer, COUNTDOWN_PROP, COUNTDOWN_TIMER, DEFAULT_MESSAGE, DEFAULT_PROP, DEFAULT_TIMER } from '@shared/overlays'
+import { allTimers, countdownTimer, COUNTDOWN_PROP, COUNTDOWN_TIMER, DEFAULT_MESSAGE, DEFAULT_PROP, DEFAULT_TIMER, withScreen } from '@shared/overlays'
 import { allLayouts, BUILTIN_LAYOUTS, SAMPLE_FEED, STAGE_KIND_LABELS, AUTO_TIMER_LABEL, PLAN_TIMER, PLAN_TIMER_LABEL } from '@shared/stage'
 import type { MessageDef, PropDef, StageElement, StageElementKind, StageLayout, TimerDef } from '@shared/types'
 import { Stage as ScaledStage } from '../components/OutputView'
@@ -146,7 +146,7 @@ function TimersTab() {
           </>
         )}
         {cd.mode === 'toTime' && <label className="flex flex-col gap-1">Counts down to<input type="time" value={cd.toTime} className={field} onChange={(e) => e.target.value && setCd({ toTime: e.target.value })} /></label>}
-        <span className="ml-auto text-[15px] font-semibold tabular-nums text-ink" aria-label="Current value">{timerText(cdTimer, state, now)}</span>
+        <span className="ml-auto text-[15px] font-semibold tabular-nums text-ink" aria-label="Current value">{timerText(countdownTimer(withScreen(settings, state).countdown), state, now)}</span>
         {controls(cdTimer)}
         <button className={btn} onClick={() => { const on = state.props.includes(COUNTDOWN_PROP); void cmd({ type: on ? 'hideProp' : 'showProp', id: COUNTDOWN_PROP }); if (!on) useOperator.getState().ensureAudience() }}>{state.props.includes(COUNTDOWN_PROP) ? 'Hide the countdown screen' : 'Show the countdown screen'}</button>
         <button className={btn} onClick={() => setDialog('editCountdown')}>Countdown editor…</button>

@@ -60,6 +60,22 @@ export const mediaScript = (action: 'play' | 'pause' | 'restart'): string => `((
   return list.length
 })()`
 
+/** Round 222: while a web page is out of sight nothing in it plays; what it stopped goes on afterwards. Runs in each of its frames. */
+export const holdScript = (on: boolean): string => `(() => {
+  const w = window, all = () => document.querySelectorAll('video, audio')
+  if (${on}) {
+    if (w.__lcHeld) return
+    const held = w.__lcHeld = { list: new Set(), stop: (e) => { const m = e && e.target ? e.target : e; if (m && m.pause && !m.paused) { held.list.add(m); m.pause() } } }
+    document.addEventListener('play', held.stop, true)
+    for (const m of all()) held.stop(m)
+  } else if (w.__lcHeld) {
+    const held = w.__lcHeld
+    w.__lcHeld = null
+    document.removeEventListener('play', held.stop, true)
+    for (const m of held.list) if (m.isConnected) { const p = m.play(); if (p && p.catch) p.catch(() => {}) }
+  }
+})()`
+
 /** Round 86: the web page the audience screen shows now (nothing while the screen is black). */
 export function liveWebUrl(frame: Pick<OutputFrame, 'black' | 'elements'>): string | null {
   if (frame.black) return null

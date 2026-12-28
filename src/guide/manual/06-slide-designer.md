@@ -337,6 +337,7 @@ Click a slide to open it. Drag it to another place. Right-click it for its menu.
 = New slide | The plus at the end: adds a blank slide after the open one.
 = Duplicate | A copy after this one.
 = Copy / Paste after | Puts the slide in another place, or in another presentation.
+= Make two slides | Shares the words over two slides. | Only when the words do not fit
 = Rename… | Another name.
 = Save to My designs… | Keeps the slide for every presentation.
 = Move left / Move right | One place.

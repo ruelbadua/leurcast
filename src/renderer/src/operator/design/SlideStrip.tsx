@@ -1,7 +1,8 @@
 import { liveSlideOf } from '@shared/slideElements'
-import { TooLongMark } from '../TextFit'
+import { TooLongMark, useLongBoxes } from '../TextFit'
+import { halvePresSlide } from '@shared/presSlides'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Clipboard, Copy, CopyPlus, Film, Pencil, Plus, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clipboard, Copy, CopyPlus, Film, SquareSplitVertical, Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { copyElements } from '@shared/slideEdit'
 import type { PresSlide } from '@shared/types'
 import { confirmAsk } from '../confirm'
@@ -30,6 +31,7 @@ export function SlideStrip({ wall = false }: { wall?: boolean }) {
   useEffect(() => { box.current?.querySelector(`[data-strip-slide="${CSS.escape(sel ?? '')}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [sel, pres.slides.length])
   const go = (id: string): void => { if (id !== sel) { P.selectElements([]); useDesignUi.getState().setCrop(null); useDesignUi.getState().setEditing(null); select(id) } }
   const m = menu && pres.slides.find((s) => s.id === menu.id), mi = m ? pres.slides.indexOf(m) : -1
+  const long = useLongBoxes(m ? liveSlideOf(pres, m) : null), halve = !!m && long.length > 0 && halvePresSlide(pres.slides, m.id, long, () => 'x') !== null
   const item = (label: string, icon: React.ReactNode, run: () => void, off = false, danger = false) => <button key={label} type="button" role="menuitem" disabled={off || ro} className={`${menuItem} ${danger ? menuDanger : ''}`} onClick={() => { setMenu(null); run() }}><MenuIcon tone={danger ? 'danger' : 'muted'}>{icon}</MenuIcon>{label}</button>
   return (
     <div ref={box} role="listbox" aria-label="Slides" aria-orientation={wall ? undefined : 'horizontal'} data-slide-strip className={wall ? 'grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-4 overflow-y-auto p-5' : 'flex shrink-0 items-center gap-2 overflow-x-auto border-t border-line bg-panel px-3 py-2'}
@@ -62,6 +64,7 @@ export function SlideStrip({ wall = false }: { wall?: boolean }) {
       {menu && m && (
         <FloatingMenu anchor={{ x: menu.x, y: menu.y }} onClose={() => setMenu(null)} label={`Slide ${mi + 1}`} width={230}>
           {item('Duplicate', <CopyPlus size={14} />, () => P.duplicateSlide(m.id))}
+          {halve && item('Make two slides', <SquareSplitVertical size={14} />, () => { P.halveSlide(m.id, long) })}
           {item('Copy', <Copy size={14} />, () => { slideClip = m })}
           {item('Paste after', <Clipboard size={14} />, () => { const c = slideClip; if (!c) return; const id = C.uid(); P.addSlides([{ ...c, id, elements: copyElements(c.elements, C.uid, 0) }]); P.moveSlideTo(id, mi + 1); go(id) }, !slideClip)}
           {item('Rename…', <Pencil size={14} />, () => void askName({ title: 'Rename slide', label: 'Name', initial: m.name, confirm: 'Rename' }).then((v) => { if (v?.trim()) P.patchSlide(m.id, { name: v.trim().slice(0, 80) }) }))}

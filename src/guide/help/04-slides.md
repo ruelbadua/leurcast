@@ -197,4 +197,6 @@ The mark shows on a slide whose words run off the audience screen, so you see it
 
 To put it right: choose fewer Lines per slide, move some lines to a new slide, or make the text smaller. The mark goes away by itself.
 
+In a presentation, open the slide and press Make two slides under it. The long text is shared over two slides, and the pictures and other boxes stand on both. In the slide designer, right-click the slide in the row of slides. The button does not show for slides with click animations.
+
 It follows the words area of your audience screen. Text you placed partly outside the slide, turned or curved on purpose is not checked, and neither are countdowns, videos and web pages.

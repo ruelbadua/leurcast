@@ -109,6 +109,8 @@ A presentation clicker works without setting anything up: forward and back move 
 
 While one is live, Next and Previous turn the slides inside it. After its last page, Next goes on with the service. When LeurCast cannot tell that it was the last page, it says so: press Next again to go on. {key:nextItem} leaves the web page at any time.
 
+With Previous, or Back to the service, you come back to the page that you left. LeurCast keeps the last web slide show open for this, for 15 minutes and while the audience screen is open. If you put the slide live in another way, it starts at its first page.
+
 ### While you type
 
 - Page Down and Page Up still turn the slides from a search box or any one-line field.

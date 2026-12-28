@@ -86,6 +86,8 @@ const api = {
     snapshot: (large = false): Promise<WebSnapshot | null> => invoke('web:snapshot', large ? 1600 : 960),
     /** Sound for web pages in this window's own previews (off unless turned on). */
     previewSound: (on: boolean): Promise<void> => invoke('web:previewSound', on),
+    /** Round 222: from an audience screen: the web presentation in this frame is kept open out of sight, or on screen again. */
+    aside: (name: string, on: boolean): void => ipcRenderer.send('web:aside', name, on),
     // Round 86: the live page's sound state, shared with the phone remote.
     muted: (): Promise<boolean> => invoke('web:muted'),
     onMuted: (cb: (muted: boolean) => void): (() => void) => on<boolean>('web:mutedChanged', cb),

@@ -163,6 +163,7 @@ export interface LiveState {
   frozen: { text: string; background: string; format: TextFormat; media: BackgroundMedia | null; elements: SlideElement[] | null; build: number; transition: { type: TransitionType; durationMs: number } | null; footer?: string; alt?: string } | null
   testPattern: boolean
   cut: boolean // the last command asked for an instant change (no transition)
+  back?: boolean // round 222: the operator went back to the live slide, so a web presentation on it shows the page it was left on
   build: number // animation clicks played on the live slide; reset by every new slide
   zoom: ZoomState // magnification of the live slide; reset by every new slide
   rehearsal: boolean // true only in the operator's view: outputs are not following the operator
@@ -173,7 +174,7 @@ export interface LiveState {
 export interface ZoomState { scale: number; x: number; y: number }
 
 export type LiveCommand =
-  | { type: 'goLive'; slide: Slide; cut?: boolean }
+  | { type: 'goLive'; slide: Slide; cut?: boolean; /** Round 222: the operator went back to it (Previous, or back to the service). */ back?: boolean }
   | { type: 'black' } // toggles
   | { type: 'clearText' }
   | { type: 'clearBackground' }

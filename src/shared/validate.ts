@@ -126,8 +126,8 @@ export function parseCommand(x: unknown): LiveCommand | null {
   const c = x as Record<string, unknown>
   switch (c.type) {
     case 'goLive':
-      if (!isSlide(c.slide) || (c.cut !== undefined && typeof c.cut !== 'boolean')) return null
-      return c.cut === true ? { type: 'goLive', slide: c.slide, cut: true } : { type: 'goLive', slide: c.slide }
+      if (!isSlide(c.slide) || (c.cut !== undefined && typeof c.cut !== 'boolean') || (c.back !== undefined && typeof c.back !== 'boolean')) return null
+      return { type: 'goLive', slide: c.slide, ...(c.cut === true ? { cut: true } : {}), ...(c.back === true ? { back: true } : {}) }
     case 'black':
     case 'clearText':
     case 'clearBackground':

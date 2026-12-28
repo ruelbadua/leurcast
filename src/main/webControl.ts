@@ -1,6 +1,6 @@
 import type { BrowserWindow, WebContents, WebFrameMain } from 'electron'
 import { noteInjectedKeys } from './clickerKeys'
-import { KEY_INFO, mediaScript, muteScript, type WebControlCommand, type WebControlResult, type WebSnapshot } from '@shared/webControl'
+import { holdScript, KEY_INFO, mediaScript, muteScript, type WebControlCommand, type WebControlResult, type WebSnapshot } from '@shared/webControl'
 
 /** Where the live web page sits in a window, in window pixels. */
 interface Rect { x: number; y: number; width: number; height: number; /** Round 98: the window's width in the same (page) pixels. */ vw?: number; /** Round 124: the screen's camera covers part of the page. */ cam?: boolean }
@@ -19,7 +19,22 @@ export async function frameRect(wc: WebContents): Promise<Rect | null> {
 }
 
 /** The web page frames in a window (and the frames inside them, such as a YouTube player inside a page). */
-export const pageFrames = (wc: WebContents): WebFrameMain[] => wc.mainFrame.framesInSubtree.filter((f) => f !== wc.mainFrame && !f.isDestroyed?.())
+export const pageFrames = (wc: WebContents): WebFrameMain[] => {
+  const all = wc.mainFrame.framesInSubtree.filter((f) => f !== wc.mainFrame && !f.isDestroyed?.())
+  if (!aside.size) return all
+  // Round 222: not the page that is kept open for Previous: it is not on screen, so no key, sound or look is meant for it.
+  const off = new Set(all.filter((f) => f.parent === wc.mainFrame && aside.has(f.name)).flatMap((f) => f.framesInSubtree))
+  return all.filter((f) => !off.has(f))
+}
+
+/** Round 222: the names of the web pages the audience screens keep open out of sight (see renderer keptWeb.tsx). */
+const aside = new Set<string>()
+/** Its videos and sounds stop while it is out of sight, and those that played go on when it is back. */
+export async function webAside(wc: WebContents, name: string, on: boolean): Promise<void> {
+  if (on) { aside.add(name); if (aside.size > 20) aside.delete([...aside][0]) } else aside.delete(name)
+  const top = wc.mainFrame.frames.find((f) => f.name === name)
+  for (const f of top?.framesInSubtree ?? []) await f.executeJavaScript(holdScript(on)).catch(() => undefined)
+}
 
 /**
  * Real (trusted) clicks, scrolling and keys go through Chromium's own input protocol, which works while the audience window is not

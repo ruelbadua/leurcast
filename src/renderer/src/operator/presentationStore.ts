@@ -6,6 +6,8 @@ import { DEFAULT_FORMAT } from '@shared/format'
 import { History } from '@shared/history'
 import { applyBackgroundToAll, liveSlideOf, moveElementOrder, newElement, newPresSlide, placeBox, type SlideKind } from '@shared/slideElements'
 import { copyElements } from '@shared/slideEdit'
+import { deletePresSlides, duplicatePresSlides, halvePresSlide } from '@shared/presSlides'
+import { MAX_PRESENTATION_SLIDES } from '@shared/validate'
 import type { PresCategory, PresentationFull, PresentationInput, PresentationSummary, PresSlide, SlideElement, ThemeData } from '@shared/types'
 import { registerOpenPresentation, useOperator } from './store'
 
@@ -49,6 +51,11 @@ interface PresStore {
   addSlide: (kind: SlideKind) => void
   addSlides: (slides: PresSlide[]) => void
   duplicateSlide: (id: string) => void
+  /** Round 222: the picked slides once more, after the last of them, as one undoable step. Returns the new slides. */
+  duplicateSlides: (ids: string[]) => string[]
+  deleteSlides: (ids: string[]) => void
+  /** Round 222: one slide made into two: the words of these boxes are shared over both, the rest stands on both. */
+  halveSlide: (id: string, boxes: string[]) => boolean
   deleteSlide: (id: string) => void
   moveSlide: (id: string, dir: 1 | -1) => void
   moveSlideTo: (id: string, toIndex: number) => void
@@ -273,6 +280,33 @@ export const usePresentations = create<PresStore>((set, get) => {
       const q = get().pres
       if (q && i >= 0) useOperator.setState({ selectedId: q.slides[Math.min(i, q.slides.length - 1)]?.id ?? null })
       set(picked([]))
+    },
+    duplicateSlides: (ids) => {
+      const p = get().pres
+      if (!p) return []
+      const r = duplicatePresSlides(p.slides, ids, uid)
+      if (r.slides.length > MAX_PRESENTATION_SLIDES) { say(`A presentation can have up to ${MAX_PRESENTATION_SLIDES} slides.`); return [] }
+      if (p.builtin || !r.added.length) return []
+      mutate((q) => ({ ...q, slides: r.slides }), null, r.added[0])
+      set(picked([]))
+      return r.added
+    },
+    deleteSlides: (ids) => {
+      const p = get().pres
+      if (!p || p.builtin) return
+      const r = deletePresSlides(p.slides, ids, useOperator.getState().selectedId)
+      if (r.slides.length === p.slides.length) return
+      mutate((q) => ({ ...q, slides: r.slides }), null)
+      useOperator.setState({ selectedId: r.open })
+      set(picked([]))
+    },
+    halveSlide: (id, boxes) => {
+      const p = get().pres
+      const r = p && !p.builtin && p.slides.length < MAX_PRESENTATION_SLIDES ? halvePresSlide(p.slides, id, boxes, uid) : null
+      if (!r) return false
+      mutate((q) => ({ ...q, slides: r.slides }), null, id)
+      set(picked([]))
+      return true
     },
     moveSlide: (id, dir) => mutate((p) => {
       const i = p.slides.findIndex((s) => s.id === id)

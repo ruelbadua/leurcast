@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 222: presentation slides, and web slide shows that keep their place
+
+- **Pick several, Duplicate and Delete** on a presentation's page work on all picked slides, each as one step for Undo (`src/shared/presSlides.ts`: `duplicatePresSlides`, `deletePresSlides`).
+- **Make two slides** for a presentation slide whose words do not fit: `useLongBoxes` (`TextFit.tsx`) measures each text box alone, and `halvePresSlide` shares the words of the long ones over two slides. The cut is at an empty line, between lines, after a sentence or between words, whichever is near the middle; bold, colors and list numbers go on. The other boxes stand on both slides and do not come in again. Not offered for slides with click animations or a playing file. Also in the menu of the designer's row of slides.
+- **Previous into a web presentation** shows the page that was left. The audience windows do not throw the frame away: `keptWeb.tsx` moves it out of sight with `moveBefore`, which keeps a page as it is, and moves the same frame back when the operator goes back (`back` on the `goLive` command and in `LiveState`; Previous and Back to the service set it). One page is kept, for 15 minutes, and none after live has ended. While it is out of sight its videos are paused (`holdScript`), and it gets no keys, sound or page controls (`webAside` in `src/main/webControl.ts`). `WebTurner` remembers what it had learned of the page, so Next on the last page goes on at once.
+- Two web pages on one slide were left out: a second live page on every screen costs much memory and processor time, and it is rarely needed.
+
 ## Round 221: what was still open
 
 - **Songs:** `duplicateSlides`, `deleteSlides` and `splitInHalf` (`src/shared/songOps.ts`) work on all picked slides, or cut a long one, as one step for Undo. **Pick several** (`data-pick-several`) picks with plain presses, for touch screens, on the song's page and in the song editor. After a delete, the slide that follows is selected (before, the song jumped to its first slide).

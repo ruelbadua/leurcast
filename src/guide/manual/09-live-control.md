@@ -89,7 +89,7 @@ These buttons are in the right column, under the live picture. They act on the p
 = Control the page with the mouse and keyboard | Opens a small live picture of the page. Click and scroll in it.
 = Stop controlling the page | Closes that picture.
 
-{ui:ctl.next} and {ui:ctl.previous} also turn the slides of a slide show on a page. After its last slide, {ui:ctl.next} goes on with your service.
+{ui:ctl.next} and {ui:ctl.previous} also turn the slides of a slide show on a page. After its last slide, {ui:ctl.next} goes on with your service. {ui:ctl.previous} from the next slide brings the page back where you left it.
 
 ### Change the address
 

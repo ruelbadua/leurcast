@@ -1,6 +1,7 @@
 import { mediaSignature } from '@shared/media'
 import { mapMedia, useSteadySrc } from './mediaScheme'
 import { embedUrl, webLabel } from '@shared/web'
+import { isWebPresentationUrl } from '@shared/liveNav'
 import { isLayerLoopId, MOTION_CSS, motionHtml } from '@shared/motionLoops'
 import { AnyMotionLoop } from './MotionDesignView'
 import { textFxCss } from '@shared/design'
@@ -8,6 +9,7 @@ import { elementDraw as ED } from '@shared/elementDraw'
 import { ICONS } from '@shared/slideIcons'
 import { LiveInput } from './LiveInput'
 import { WebCard, WebPicture, WebPictureContext } from './WebPicture'
+import { KeepWebContext, KeptWebFrame } from './keptWeb'
 import { RestContext, REST_CSS } from './restContext'
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { DEFAULT_AUDIENCE_LAYOUT, type AudienceLayout } from '@shared/audienceLayout'
@@ -251,7 +253,8 @@ export const vAlign = (f: TextFormat) => (f.vAlign === 'top' ? 'flex-start' : f.
  * Without an internet connection a clear message shows instead of a browser error page, and the page loads by itself once the
  * connection is back. Pages that need a sign-in show their own sign-in, which works because the frame keeps its cookies.
  */
-function WebFrame({ url, h }: { url: string; h: number }) {
+function WebFrame({ url, h, id }: { url: string; h: number; id: string }) {
+  const keep = useContext(KeepWebContext) !== null && isWebPresentationUrl(url)
   const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -267,6 +270,7 @@ function WebFrame({ url, h }: { url: string; h: number }) {
       </div>
     )
   }
+  if (keep) return <KeptWebFrame key={attempt} url={url} id={id} />
   return <iframe data-shepherd-web key={attempt} title={webLabel(url)} src={embedUrl(url)} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowFullScreen style={{ width: '100%', height: '100%', border: 0, background: '#fff' }} />
 }
 
@@ -291,8 +295,8 @@ function ElementBody({ e, f, ts, w, h, still, motion, firstWeb = true }: { e: Sl
   if (e.kind === 'web') {
     return still
       ? <WebCard url={e.text} h={h} />
-      : webAs === 'copy' ? <WebFrame url={e.text} h={h} />
-        : firstWeb ? <WebPicture url={e.text} h={h} copy={() => (webAs === 'picture' ? <WebFrame url={e.text} h={h} /> : <WebCard url={e.text} h={h} />)} /> : <WebCard url={e.text} h={h} />
+      : webAs === 'copy' ? <WebFrame url={e.text} h={h} id={e.id} />
+        : firstWeb ? <WebPicture url={e.text} h={h} copy={() => (webAs === 'picture' ? <WebFrame url={e.text} h={h} id={e.id} /> : <WebCard url={e.text} h={h} />)} /> : <WebCard url={e.text} h={h} />
   }
   if (e.kind === 'text') {
     if (e.fx?.curve) return <Drawing svg={ED.curvedSvg(e, f, parseRich(e.text), pw, ph, h, uid, f.effect ? effectCss(f).textShadow : undefined).replace(' data-soft="', ' style="text-shadow:')} />

@@ -31,6 +31,21 @@ export function useTooLong(slide: WordsOf | null | undefined): boolean {
   return answer === true
 }
 
+/** Round 222: which text boxes of a slide are the ones that do not fit (each measured alone). */
+export function useLongBoxes(slide: WordsOf | null | undefined): string[] {
+  const boxes = (slide?.elements ? measuredBoxes(slide.elements) : []).map((e) => { const words: WordsOf = { text: '', format: slide!.format, elements: [e] }; return { id: e.id, words, key: fitKey(words) } })
+  const all = boxes.map((b) => b.key).join('\n')
+  const long = useSyncExternalStore(listen, () => boxes.filter((b) => known.get(b.key)).map((b) => b.id).join('\n'))
+  const missing = useSyncExternalStore(listen, () => boxes.some((b) => b.key && known.get(b.key) === undefined && !waiting.has(b.key)))
+  useEffect(() => {
+    if (!missing) return
+    for (const b of boxes) if (b.key && known.get(b.key) === undefined) waiting.set(b.key, b.words)
+    tell()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, missing])
+  return long ? long.split('\n') : []
+}
+
 let batchNow: [string, WordsOf][] = []
 /** The next few to measure: the same list until they are done. */
 const batch = (): [string, WordsOf][] => {

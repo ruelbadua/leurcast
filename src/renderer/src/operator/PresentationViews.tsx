@@ -1,4 +1,5 @@
-import { TooLongNote } from './TextFit'
+import { TooLongNote, useLongBoxes } from './TextFit'
+import { canHalve, halvePresSlide } from '@shared/presSlides'
 import { useT } from './useT'
 import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
 import { useEffect, useState } from 'react'
@@ -15,12 +16,12 @@ import { GroupedList, type ListEntry } from './GroupedList'
 import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
 import { normalizeWebUrl } from '@shared/web'
 import { colorVar } from '@shared/slideColors'
-import { ArrowDown, ArrowUp, Globe, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Shapes } from 'lucide-react'
+import { ArrowDown, ArrowUp, CopyCheck, Globe, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Shapes } from 'lucide-react'
 import { buildDurationMs, buildInOrder, clearAnimations, DEFAULT_ELEMENT_ANIMATION, describeFollow, ELEMENT_ANIMATIONS, TRANSITIONS, maxBuildStep, withoutFollow, type ElementAnimType } from '@shared/animation'
 import { resolveFormat } from '@shared/format'
 import { allObjects } from '@shared/slideEdit'
 import { SLIDE_KINDS, type SlideKind } from '@shared/slideElements'
-import type { PresCategory, TransitionType } from '@shared/types'
+import type { PresCategory, PresentationFull, PresSlide, TransitionType } from '@shared/types'
 import { BackgroundPicker } from './BackgroundPicker'
 import { FormatControls } from './FormatControls'
 import { useMedia } from './mediaStore'
@@ -172,14 +173,18 @@ export function PresentationBody() {
   const reorderMode = usePresentations((s) => s.reorderMode)
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [anchor, setAnchor] = useState<string | null>(null)
+  const [many, setMany] = useState(false) // Round 222: every press picks, as with Ctrl held down (for a touch screen)
   const service = useServiceMode()
+  const presId = pres?.id
+  useEffect(() => { setPicked(new Set()); setAnchor(null); setMany(false) }, [presId, service])
   if (!pres) return <p className="text-sm text-muted">{tr('ui.pickPresentation')}</p>
   const { outputWidth: w, outputHeight: h } = settings
   const readOnly = pres.builtin || service // built-in templates, and everything in Service mode
   const slide = pres.slides.find((s) => s.id === selectedId) ?? null
   const idx = slide ? pres.slides.findIndex((s) => s.id === slide.id) : -1
   // A group action applies to the picked slides, or to the open slide when none are picked.
-  const targets = picked.size > 0 ? pres.slides.filter((s) => picked.has(s.id)).map((s) => s.id) : slide ? [slide.id] : []
+  const some = pres.slides.filter((s) => picked.has(s.id)).map((s) => s.id) // only slides that are still there (after Undo, say)
+  const targets = some.length > 0 ? some : slide ? [slide.id] : []
   const cards: CollectionSlide[] = pres.slides.map((s, i) => ({
     ...liveSlideOf(pres, s), name: s.name, group: s.group ?? '', autoColor: autoSlideColor({ group: s.group, index: i }),
     hint: <>{s.media && s.media !== 'none' && <span title="Own image or video"><Film size={12} aria-hidden /></span>}{s.playback && <span title="Plays a video or audio file" className="text-preview">▶</span>}</>
@@ -221,12 +226,17 @@ export function PresentationBody() {
         ]} />
       {P.message && <p role="status" className="text-sm text-warn">{P.message}</p>}
       {hiddenParts.includes('addContent') ? <div className="flex justify-end"><ViewSwitch /></div> : <AddContentBar target="presentation" compact trailing={<ViewSwitch />} />}
-      <div>
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <h2 className="text-sm font-semibold">Slides <span className="font-normal text-muted">{service ? '— click to preview; double-click to go live' : '— click to edit; double-click to go live; Ctrl+click to pick several'}</span></h2>
+      <div onKeyDown={(e) => { if (e.key === 'Escape' && (some.length || many)) { e.stopPropagation(); setPicked(new Set()); setMany(false) } }}>
+        <div className="mb-2 flex flex-wrap items-center gap-2" data-pres-picks>
+          <h2 className="text-sm font-semibold">Slides <span className="font-normal text-muted">{some.length > 1 ? <>— <b className="text-ink">{some.length} slides</b> picked</> : many ? '— press every slide that you want' : service ? '— click to preview; double-click to go live' : '— click to edit; double-click to go live; Ctrl+click to pick several'}</span></h2>
           <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             {!readOnly && (
               <>
+                <button className={`${btn} ${many ? 'border-preview text-preview' : ''}`} aria-pressed={many} data-pick-several title="Every press picks a slide, so no keyboard is needed (or hold Ctrl and click)" onClick={() => { setMany(!many); if (many) setPicked(new Set()) }}><CopyCheck size={14} aria-hidden /> Pick several</button>
+                {some.length > 1 && <>
+                  <button className={btn} data-pres-bulk-dup title="The picked slides once more, after the last one picked" onClick={() => { const added = P.duplicateSlides(some); if (!added.length) return; setPicked(new Set(added)); useOperator.getState().showInfo(`${added.length} slides duplicated. Undo (Ctrl+Z) takes them away.`) }}><Copy size={14} /> Duplicate</button>
+                  <button className={btn} data-pres-bulk-del title="Delete the picked slides" onClick={async () => { if (await confirmAsk(`Delete the ${some.length} picked slides? Undo (Ctrl+Z) brings them back.`)) { P.deleteSlides(some); setPicked(new Set()) } }}><Trash2 size={14} className="text-live" /> Delete</button>
+                </>}
                 <button className={btn} disabled={targets.length === 0} title="Put the picked slides (or the open one) in a group" onClick={() => void groupTargets()}><Rows3 size={14} /> Group…</button>
                 <button className={btn} disabled={targets.length === 0 || !targets.some((id) => pres.slides.find((x) => x.id === id)?.group)} title="Take the picked slides (or the open one) out of their group" onClick={() => P.groupSlides(targets, '')}><Ungroup size={14} /> Ungroup</button>
                 <button className={btn} disabled={targets.length === 0} title="One background (picture, video or motion loop) for the picked slides (Ctrl+Click or Shift+Click to pick), or the open one" onClick={async () => {
@@ -240,7 +250,7 @@ export function PresentationBody() {
           </span>
         </div>
         <SlideCollection slides={cards} w={w} h={h} previewId={selectedId} liveId={live.current?.id ?? null} picked={picked}
-          onPreview={(id, e) => { setPicked(nextPicks(picked, pres.slides.map((x) => x.id), anchor, id, e)); if (!e.shift) setAnchor(id); select(id); P.selectElement(null) }}
+          onPreview={(id, e) => { setPicked(nextPicks(new Set(some), pres.slides.map((x) => x.id), many && !e.shift ? null : anchor, id, { ...e, ctrl: e.ctrl || many })); if (!e.shift) setAnchor(id); select(id); P.selectElement(null) }}
           onGoLive={(id) => { select(id); goLive() }}
           onSendToPlaylist={(id, playlistId) => {
             // The picked slides when this is one of them, else just this slide; positions in the presentation, in its order.
@@ -278,7 +288,7 @@ export function PresentationBody() {
         <div>
           <h2 className="mb-2 text-sm font-semibold">Edit slide <span className="font-normal text-muted">— drag a box to move it, drag any of its eight handles to resize, and edit its text in the panel on the right</span></h2>
           <SlideCanvas pres={pres} slide={slide} selectedIds={P.selectedIds} readOnly={readOnly} onSelect={P.selectElements} onEdit={(fn, key, pick) => P.editElements(slide.id, fn, key, pick)} />
-          <div className="mt-2 empty:hidden"><TooLongNote slide={liveSlideOf(pres, slide)} tip="Make the text smaller or its box wider, or share the words over two slides." /></div>
+          <div className="mt-2 empty:hidden"><PresTooLong pres={pres} slide={slide} readOnly={readOnly} /></div>
           {!readOnly && (
             <div className="mt-2 flex gap-2">
               <button className={btn} onClick={() => P.addElement(slide.id, 'text')}><Type size={14} /> Add text box</button>
@@ -515,4 +525,12 @@ export function PresentationProperties() {
       </fieldset>
     </aside>
   )
+}
+
+/** Round 222: "Text too long" under the slide, with a button that shares the words over two slides where that can be done. */
+function PresTooLong({ pres, slide, readOnly }: { pres: PresentationFull; slide: PresSlide; readOnly: boolean }) {
+  const words = liveSlideOf(pres, slide), long = useLongBoxes(words)
+  const can = !readOnly && long.length > 0 && halvePresSlide(pres.slides, slide.id, long, () => 'x') !== null
+  return <TooLongNote slide={words} tip={canHalve(slide) ? 'Make the text smaller or its box wider, or share the words over two slides.' : 'Make the text smaller or its box wider.'}
+    fix={can ? { label: 'Make two slides', run: () => { if (usePresentations.getState().halveSlide(slide.id, long)) useOperator.getState().showInfo('Two slides now. Undo (Ctrl+Z) puts them back together.') } } : undefined} />
 }

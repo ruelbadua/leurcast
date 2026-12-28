@@ -89,5 +89,5 @@ export async function returnToFlow(): Promise<void> {
   const slide = computePlayable(st.mode, st.slides, st.song, st.playlist, st.extraSlides).find((x) => x.id === r.slide.id) ?? r.slide
   useOperator.setState({ selectedId: slide.id, ...(st.mode === 'playlists' ? { selectedItemId: Number(slide.id.split(':')[0]) || null } : {}) })
   if (slide.action) useOperator.setState({ detour: false })
-  else st.goLiveSlide(slide)
+  else st.goLiveSlide(slide, true) // a web presentation comes back at the page it was left on (Round 222)
 }

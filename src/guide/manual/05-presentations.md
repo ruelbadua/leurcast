@@ -71,9 +71,12 @@ Changes are saved by themselves. A template that comes with LeurCast cannot be c
 
 - Click a slide to edit it. Nothing reaches the audience.
 - Double-click a slide to show it to the audience.
-- Ctrl+Click picks several slides.
+- Ctrl+Click picks several slides. On a touch screen, press **Pick several** first; then every press picks a slide.
 - Point at a slide and press the pencil to open it in the slide designer.
 
+= Pick several | Every press picks a slide. Press it again, or Esc, to stop. | Off
+= Duplicate | Copies all picked slides. The copies come after the last one. | Only when several slides are picked
+= Delete | Deletes all picked slides. LeurCast asks first, and {key:undo} brings them back. | Only when several slides are picked
 = Group… | Puts the picked slides under a name, for example “First point”.
 = Ungroup | Takes them out of the group.
 = Background… | One background for all picked slides.
@@ -97,6 +100,10 @@ The open slide is large at the bottom of the page. Click a box on it. Drag it to
 = Open the slide designer… | More room and many more tools. See “The slide designer”.
 
 When a note says the text is too long, make the letters smaller or the box wider, or use two slides. {read:text-too-long}
+
+= Make two slides | Shares the words of the long box over two slides. Everything else stands on both. {key:undo} joins them again. | Only when the words do not fit
+
+This button does not show for a slide that has click animations or plays a file. Divide such a slide by hand: duplicate it, then delete half of the words on each.
 
 ### Settings of a box
 

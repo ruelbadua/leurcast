@@ -6,7 +6,8 @@ import { soundSink } from '@shared/audioRoutes'
 import { DEFAULT_CAMERA } from '@shared/camera'
 import { lyricsOf } from '@shared/browserOutput'
 import { useCameraPlacement } from '../components/CameraLayer'
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
+import { dropKeptWeb, KeepWebContext } from '../components/keptWeb'
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react'
 import { create } from 'zustand'
 import { describeMediaError } from '@shared/media'
 import { followStep } from '@shared/mediaFollow'
@@ -277,6 +278,12 @@ export function Audience({ second = false }: { second?: boolean }) {
   const camOn = !!settings && (look === 'mirror' || !!settings.outputMapping?.blend.on)
   const camera = useCameraPlacement(cam, camOn, settings?.outputWidth ?? 1920, settings?.outputHeight ?? 1080, live ? lyricsOf(computeView(live)) : '')
 
+  // Round 222: the last web presentation is kept open out of sight, for Previous (see keptWeb.tsx). Nothing live: nothing is kept.
+  const liveId = live?.current?.id ?? '', back = live?.back === true
+  const keepWeb = useMemo(() => ({ slide: liveId, back }), [liveId, back])
+  const ended = !!live && !live.current && !live.frozen
+  useEffect(() => { if (!ended) return; const t = setTimeout(dropKeptWeb, 5000); return () => clearTimeout(t) }, [ended]) // after the last slide has faded out
+
   if (!live || !settings) return <div className="h-screen w-screen bg-black" />
   const { outputWidth: w, outputHeight: h } = settings
   const frame = computeView(live)
@@ -301,6 +308,7 @@ export function Audience({ second = false }: { second?: boolean }) {
   const stage = <Stage w={w} h={h}>{picture}</Stage>
   return (
     <AudienceLayoutContext.Provider value={settings.audienceLayout ?? DEFAULT_AUDIENCE_LAYOUT}>
+    <KeepWebContext.Provider value={keepWeb}>
     <OutputSoundContext.Provider value={{ play: !second, muted: settings.cameraAudioMuted ?? true, sink: soundSink(settings.audioOutput, 'camera') }}>
     {needsMapping(map, part)
       ? <div className="relative h-screen w-screen overflow-hidden bg-black" style={{ cursor: 'none' }} data-output-mapped={part}>
@@ -311,6 +319,7 @@ export function Audience({ second = false }: { second?: boolean }) {
         </div>}
     <ScreenIdentify role={second ? 'output2' : 'audience'} names={settings.screenNames} />
     </OutputSoundContext.Provider>
+    </KeepWebContext.Provider>
     </AudienceLayoutContext.Provider>
   )
 }

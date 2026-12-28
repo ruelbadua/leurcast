@@ -37,6 +37,17 @@ export class WebTurner {
   /** Another slide is live, or the page was reloaded: nothing is known of it. */
   reset(now = Date.now()): void { this.run++; this.memory = freshTurnMemory(); this.since = now }
 
+  /** Round 222: the page was put aside, or is on screen again just as it was left: what was learned of it still holds. */
+  private left = new Map<string, TurnMemory>()
+  leave(slide: string): void {
+    if (!this.memory.turned && !this.memory.counter) return
+    this.left.delete(slide)
+    this.left.set(slide, { ...this.memory, doubt: null })
+    if (this.left.size > 4) this.left.delete([...this.left.keys()][0])
+  }
+  /** `settled`: the page has long been loaded, so a press that changes nothing says something at once. */
+  resume(slide: string): void { this.since = 0; const m = this.left.get(slide); if (m) this.memory = m }
+
   async turn(dir: 1 | -1): Promise<{ result: TurnResult; message?: string }> {
     const run = ++this.run // a press while the last one is still watched takes its place: it was a quick press, the page has it
     const w = this.windows()[0]

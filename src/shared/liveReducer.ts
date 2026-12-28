@@ -85,7 +85,7 @@ export function reduceLive(s: LiveState, c: LiveCommand): LiveState {
   switch (c.type) {
     case 'goLive':
       // An explicit Go Live removes black and clears; it does not unfreeze.
-      return next({ current: publicSlide(c.slide), black: false, textCleared: false, bgCleared: false, testPattern: false, cut: c.cut === true, build: 0, zoom: NO_ZOOM })
+      return next({ current: publicSlide(c.slide), black: false, textCleared: false, bgCleared: false, testPattern: false, cut: c.cut === true, build: 0, zoom: NO_ZOOM, back: c.back === true || undefined })
     case 'build': {
       const max = maxBuildStep(s.current?.elements)
       const b = clamp(s.build + c.delta, 0, max)
@@ -98,7 +98,7 @@ export function reduceLive(s: LiveState, c: LiveCommand): LiveState {
     case 'clearBackground':
       return next({ bgCleared: true, cut: false })
     case 'clearAll':
-      return next({ current: null, black: false, textCleared: false, bgCleared: false, frozen: null, testPattern: false, cut: false, build: 0, zoom: NO_ZOOM })
+      return next({ current: null, black: false, textCleared: false, bgCleared: false, frozen: null, testPattern: false, cut: false, build: 0, zoom: NO_ZOOM, back: undefined })
     case 'zoom':
       if (!s.current && !s.frozen) return s // nothing to zoom into
       return next({ zoom: { scale: clamp(c.scale, 1, MAX_ZOOM), x: clamp(c.x, 0, 100), y: clamp(c.y, 0, 100) }, cut: true })

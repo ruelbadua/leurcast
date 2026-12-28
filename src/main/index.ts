@@ -110,7 +110,7 @@ import { promises as dnsPromises } from 'dns'
 import { checkStreamConnection } from './streamCheck'
 import { registerAppInfo } from './appInfo'
 import { remoteVideo, DEFAULT_SRT_PORT, DEFAULT_SRT_LATENCY_MS } from '@shared/remote'
-import { controlLiveWeb, phoneWebPicture, snapshotWeb, webMirrors, webMute } from './webControl'
+import { controlLiveWeb, phoneWebPicture, snapshotWeb, webAside, webMirrors, webMute } from './webControl'
 import { liveWebUrl } from '@shared/webControl'
 import { sameCameraPlace, WebMirror } from './webMirror'
 import { WebPictures } from './webPictures'
@@ -819,8 +819,22 @@ app.whenReady().then(async () => {
   // Round 195: the same picture for the stage window, stage tablets and extra outputs, which follow whatever page the audience is on.
   // Round 196: Next / Previous on a live web slide show, and whether it has a further page (see @shared/webTurn).
   const webTurner = new WebTurner(() => windows.outputWindows(), (dir) => controlLiveWeb(windows.outputWindows(), { type: 'key', key: dir === 1 ? 'ArrowRight' : 'ArrowLeft' }, liveWebUrl(computeView(engine.output()))))
-  let turnFor = ''
-  engine.subscribe((s) => { const k = `${s.current?.id ?? ''}|${s.black}`; if (k !== turnFor) { turnFor = k; webTurner.reset() } })
+  let turnFor = '', turnSlide = ''
+  engine.subscribe((s) => {
+    const k = `${s.current?.id ?? ''}|${s.black}`
+    if (k === turnFor) return
+    turnFor = k
+    if (turnSlide && turnSlide !== s.current?.id) webTurner.leave(turnSlide)
+    turnSlide = s.current?.id ?? ''
+    webTurner.reset()
+  })
+  // Round 222: an audience screen put the last web presentation aside, or has it back (see keptWeb.tsx).
+  ipcMain.on('web:aside', (e, name: unknown, on: unknown) => {
+    const w = windows.outputWindows().find((x) => x.webContents === e.sender)
+    if (!w || typeof name !== 'string' || !/^leurcast-web-[a-z0-9-]{1,40}$/.test(name)) return
+    void webAside(w.webContents, name, on === true)
+    if (on !== true && w === windows.outputWindows()[0] && engine.output().back && turnSlide) webTurner.resume(turnSlide)
+  })
   webMirrors.add((c) => { if (c.type === 'reload') webTurner.reset() })
   ipcMain.handle('web:turn', async (e, dir: unknown) => {
     if (!windows.isOperator(e.sender)) throw new Error('Not permitted')

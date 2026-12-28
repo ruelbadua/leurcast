@@ -998,12 +998,18 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 373. When a slide holds more than one web page, only the first is followed; the others show a card on the stage and extra outputs. **Open.**
 
 ## Round 196
-374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
+374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. ~~Open.~~ Done in Round 222.
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
+
+## Round 222
+437. The page that a web slide show was left on was tried with test pages, not with real Canva or Google Slides pages, which need a check on the church PC. **Open.**
+438. Only the last web slide show is kept, for 15 minutes. An older one starts at its first page again, and so does the stream's own copy, which is used only while no audience screen is open. **By design.**
+439. Make two slides is not offered for a slide with click animations or a playing file. **By design.**
+440. Two web pages on one slide (373) were left out on purpose: the cost is high and the need is rare. **Open.**
 
 ## Round 221
 435. The tutorials about cameras, the stream and OBS were tried with a test camera, a stand-in for the streaming service and a program that reads the feed; not with real cameras, a real channel or the real OBS. **Open.**
-436. **Pick several** is on the song's page and in the song editor. Presentations still need Ctrl or Shift to pick several slides. **Open.**
+436. **Pick several** is on the song's page and in the song editor. Presentations still need Ctrl or Shift to pick several slides. ~~Open.~~ Done in Round 222.
 
 ## Round 219
 434. For six hours after its time, a countdown to a time of day stands at zero; whoever prepares the next day's service in those hours sees the end text, with a line in the editor that says why. **By design.**
@@ -1065,7 +1071,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 207
 399. “Text too long” is not checked for text that lies partly outside the slide, or is turned or curved, and not on the phone remote, the technician desk or a second screen with another layout. **Open.**
-400. ~~The mark cannot split a long slide by itself; Lines per slide does it for songs only.~~ Done in Round 221 for songs (Make two slides). **Open** for presentations, where a slide has more than one box.
+400. ~~The mark cannot split a long slide by itself; Lines per slide does it for songs only.~~ Done in Round 221 for songs (Make two slides). Done in Round 222 for presentations, except slides with click animations.
 
 ## Round 206
 393. The large stage message has one size and place; it cannot be moved in the stage editor. **Open.**

@@ -21,6 +21,12 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 222: several presentation slides at once, and web slide shows that keep their place', items: [
+    'Presentations: press Pick several, then Duplicate or Delete all the picked slides. It works on a touch screen.',
+    'A presentation slide with too many words has a button: Make two slides. The pictures and other boxes stand on both.',
+    'Canva, Google Slides and other web slide shows: Previous brings back the page that you left, not the first page.',
+    'Back to the service does the same after a Bible verse or a song in between.'
+  ] },
   { title: 'Round 221: several song slides at once, and five new tutorials', items: [
     'Songs: pick several slides, then Duplicate or Delete all of them. Pick several works without a keyboard, on a touch screen.',
     'A song slide with too many words has a button: Make two slides.',

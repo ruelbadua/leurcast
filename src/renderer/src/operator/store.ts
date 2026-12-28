@@ -238,7 +238,7 @@ interface OperatorState {
   editSongFromItem: (songId: number) => Promise<void>
   // live
   goLive: (cut?: boolean) => void
-  goLiveSlide: (slide: Slide) => void
+  goLiveSlide: (slide: Slide, back?: boolean) => void
   /** Opens the audience screen when it is closed (used by anything that puts something on screen). */
   ensureAudience: () => void // put a given slide live (used by the phone remote)
   setAudienceFullscreen: (on: boolean) => Promise<void>
@@ -398,11 +398,12 @@ export const useOperator = create<OperatorState>((set, get) => {
     const to = stepInList(open ? pl : get().liveList, from.id, dir)
     if (!to) { flash(dir === 1 ? 'That was the last slide.' : 'That was the first slide.'); return }
     if (open) set({ selectedId: to.id })
-    sendSlide(to, false, !open)
+    sendSlide(to, false, !open, dir === -1)
   }
   /** Round 206: the slides sent by Next/Previous from another page that the live state may not have caught up with yet. */
   let onTheWay: { ids: string[]; at: number } | null = null
-  const sendSlide = (slide: Slide, cut = false, fromLiveList = false) => {
+  /** `back`: gone back to this slide, so a web presentation on it shows the page it was left on (Round 222). */
+  const sendSlide = (slide: Slide, cut = false, fromLiveList = false, back = false) => {
     onTheWay = null
     ensureAudience()
     if (fromLiveList) {
@@ -447,7 +448,7 @@ export const useOperator = create<OperatorState>((set, get) => {
     }
     const out = withCredit(slide)
     if (get().cue) set({ cue: null })
-    send(cut ? { type: 'goLive', slide: out, cut: true } : { type: 'goLive', slide: out })
+    send({ type: 'goLive', slide: out, ...(cut ? { cut: true } : {}), ...(back ? { back: true } : {}) })
     markActive(slide.id)
     runCue(slide)
     slideLiveHook?.(slide)
@@ -1192,8 +1193,8 @@ export const useOperator = create<OperatorState>((set, get) => {
       if (playable().some((x) => x.id === slide.id)) { sendSlide(slide); set({ selectedId: slide.id }); return }
       sendSlide(slide, false, true)
     },
-    goLiveSlide: (slide) => {
-      sendSlide(slide)
+    goLiveSlide: (slide, back = false) => {
+      sendSlide(slide, false, false, back)
       if (playable().some((x) => x.id === slide.id)) set({ selectedId: slide.id }) // keep Next/Back in step when the slide is in the open list
     },
     setAudienceFullscreen: async (on) => {
@@ -1230,7 +1231,7 @@ export const useOperator = create<OperatorState>((set, get) => {
         // sent, not from the one the live state still shows.
         const way = onTheWay && Date.now() - onTheWay.at < 1500 && onTheWay.ids.includes(cur0.id) ? onTheWay.ids : [cur0.id]
         const to = stepInList(get().liveList, way[way.length - 1], dir)
-        if (to) { sendSlide(to, false, true); onTheWay = { ids: [...way, to.id], at: Date.now() } }
+        if (to) { sendSlide(to, false, true, dir === -1); onTheWay = { ids: [...way, to.id], at: Date.now() } }
         return
       }
       if (!pl.length) return
@@ -1245,7 +1246,7 @@ export const useOperator = create<OperatorState>((set, get) => {
       const n = i < 0 ? 0 : Math.min(pl.length - 1, Math.max(0, i + dir))
       set({ selectedId: pl[n].id })
       // Live navigation: once something is on air, Next/Previous move the audience too.
-      if (get().live.current) sendSlide(pl[n])
+      if (get().live.current) sendSlide(pl[n], false, false, dir === -1)
     },
     jump: (where) => {
       const pl = playable()

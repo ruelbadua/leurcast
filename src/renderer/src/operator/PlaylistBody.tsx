@@ -26,6 +26,7 @@ import { MenuIcon } from './FloatingMenu'
 import { detailField, toolBtn, WorkHeader } from './WorkHeader'
 import { ItemTimingFields } from './ServiceTiming'
 import { fmtMinutes, totalPlannedSec } from '@shared/serviceTiming'
+import { LongSlidesMark } from './TextFit'
 import { canColor, DESIGN_HINT, designTextSlide, openEditor, setServiceSlideColor, setServiceSlidesBackground } from './SlideEditor'
 import type { SlideColor } from '@shared/slideColors'
 import { BackgroundPicker } from './BackgroundPicker'
@@ -168,15 +169,17 @@ export function ServiceOrderList() {
       badge={(e) => {
         const it = byId.get(e.id)
         if (!it) return null
-        if (itemLive(it, live.current?.id, videoAssetId)) return <span className="shrink-0 rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span>
+        const long = !it.missing && !it.inTrash ? <LongSlidesMark slides={it.slides} /> : null // draws nothing when all words fit
+        if (itemLive(it, live.current?.id, videoAssetId)) return <span className="flex shrink-0 items-center gap-1.5">{long}<span className="shrink-0 rounded-sm bg-live px-1.5 py-0.5 text-[10px] font-bold text-white">LIVE</span></span>
         if (it.missing) return <span className="shrink-0 text-[10px] font-bold text-warn">MISSING</span>
         if (it.inTrash) return <span className="shrink-0 text-[10px] font-bold text-warn">DELETED</span>
         const chips = <>
+          {long}
           {it.hotkey && <kbd className="shrink-0 rounded-sm border border-line bg-base px-1 text-[10px] font-semibold text-muted" title={`Hotkey ${it.hotkey}`}>{it.hotkey}</kbd>}
           {it.plannedSec ? <span className="shrink-0 text-[10px] tabular-nums text-muted" title="Planned time">{Math.round(it.plannedSec / 60)}′</span> : null}
         </>
         if (p.activeItemId === e.id) return <span className="flex shrink-0 items-center gap-1.5">{chips}<span className="text-[10px] text-muted" title="The last item sent live">last</span></span>
-        return it.hotkey || it.plannedSec ? <span className="flex shrink-0 items-center gap-1.5">{chips}</span> : null
+        return <span className="flex shrink-0 items-center gap-1.5">{chips}</span>
       }}
       menuExtra={(e, close) => {
         if (service) return null

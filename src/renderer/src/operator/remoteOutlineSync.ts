@@ -2,7 +2,7 @@ import { MAX_OUTLINE, type OutlineSlide } from '@shared/remote'
 import type { Slide } from '@shared/types'
 import { computePlayable, useOperator } from './store'
 import { lookOf } from '@shared/slideLook'
-import { fitBusy, onFit, tooLongNow } from './TextFit'
+import { fitBusy, hasWords, onFit, tooLongNow } from './TextFit'
 import { streamSlideProblem } from '@shared/streamProgram'
 
 let lastList: Slide[] = []
@@ -19,7 +19,7 @@ const outlineOf = (list: Slide[], second: boolean): OutlineSlide[] => {
   const out = list.map((s, i) => {
     const why = streamSlideProblem(s)
     // Round 225: "Text too long", by the same measure as the mark on the operator's cards.
-    const long = i < MAX_OUTLINE && !s.countdown && !s.action?.asset && (tooLongNow(s, second) ?? marks.get(s.id) ?? false)
+    const long = i < MAX_OUTLINE && hasWords(s) && (tooLongNow(s, second) ?? marks.get(s.id) ?? false)
     next.set(s.id, long)
     return { id: s.id, label: s.label ?? '', group: s.group ?? '', text: s.text, look: lookOf(s), ...(s.countdown ? { countdown: true as const } : {}), ...(why ? { noStream: why } : {}), ...(long ? { tooLong: true as const } : {}) }
   })

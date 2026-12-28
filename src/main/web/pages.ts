@@ -2013,6 +2013,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .shead div{min-width:0;text-align:center}.shead b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shead span{font-size:11px;color:var(--muted)}
 .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-bottom:64px}
 .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
+.longs{flex:none;padding:2px 7px;border-radius:5px;background:#fbbf24;color:#000;font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap}
 .sl .th .long{position:absolute;left:5px;top:5px;z-index:2;padding:1px 6px;border-radius:5px;background:#fbbf24;color:#000;font-size:10px;font-weight:700;line-height:1.4}
 .sl.nost .th{opacity:.45}.nostag{flex:none;font-size:9px;font-weight:700;color:var(--warn,#e0a030);white-space:nowrap}
 .sl.cur{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
@@ -2331,7 +2332,7 @@ function drawTimebar(s){
 // ---- The service: items (groups of the slide list) and the item that is live
 function groups(){
   var out=[],at={};
-  outline.forEach(function(sl,i){var g=sl.group||'Slides';if(!(g in at)||out[at[g]].last!==i-1){at[g]=out.length;out.push({name:g,first:sl.id,ids:[],last:i})}var o=out[at[g]];o.ids.push(sl.id);o.last=i});
+  outline.forEach(function(sl,i){var g=sl.group||'Slides';if(!(g in at)||out[at[g]].last!==i-1){at[g]=out.length;out.push({name:g,first:sl.id,ids:[],last:i,long:0})}var o=out[at[g]];o.ids.push(sl.id);o.last=i;if(sl.tooLong)o.long++});
   return out;
 }
 function liveGroup(gs,active){for(var i=0;i<gs.length;i++)if(gs[i].ids.indexOf(active)>=0)return i;return -1}
@@ -2605,6 +2606,7 @@ function drawFlow(gs,gi,active){
   gs.forEach(function(g,i){
     var b=mk('button',i===gi?'cur':g.first===pickG?'pick':'',undefined,box);
     mk('span','num',String(i+1),b);var f=mk('span','fl',undefined,b);mk('b',undefined,g.name,f);mk('span',undefined,g.ids.length+(g.ids.length===1?' slide · tap to show':' slides'),f);
+    if(g.long)mk('span','longs',g.long===1?'1 too long':g.long+' too long',b);
     if(i===gi){mk('span','livetag','LIVE',b);cur=b}
     var go=mk('span','go2',undefined,b);go.appendChild(ic(g.ids.length<2?'play':'right'));
     b.onclick=function(){openItem(g)};

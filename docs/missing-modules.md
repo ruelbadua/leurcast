@@ -1002,7 +1002,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
 ## Round 225
-446. The service order does not show which item holds a slide with "Text too long"; the mark is on the slide cards of the chosen item only. **Open.**
+446. The service order does not show which item holds a slide with "Text too long"; the mark is on the slide cards of the chosen item only. **Done in Round 226.**
 
 ## Round 224
 444. During a rehearsal, phones and the technician desk still show the clock of the service, not the one of the rehearsal. **Open.**

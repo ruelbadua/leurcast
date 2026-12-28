@@ -17,7 +17,7 @@ Do this at home or at a quiet moment. Everything you prepare is saved as you go.
 ## Check the content
 
 [ ] Every song has the right words, in the order you will sing them.
-[ ] No slide has the mark **Text too long**. {read:text-too-long}
+[ ] No item in the service order has a yellow triangle (**Text too long**). {read:text-too-long}
 [ ] Each video has been played once to the end, with sound.
 [ ] Canva and other web slides open on this computer.
 [ ] No strip above the service says that files are missing. {read:local-media}

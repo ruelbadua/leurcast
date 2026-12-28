@@ -193,7 +193,7 @@ It is also the first motion loop: the same picture with the rings breathing slow
 id: text-too-long
 find: text too long warning mark phone remote technician desk slide cut off runs off screen does not fit overflow amber
 
-The mark shows on a slide whose words run off the audience screen, so you see it before the service. The song editor, the slide editor and the slide designer say it too. The phone remote and the technician desk show the same mark on their slides. Nothing is changed by itself, and the slide can still be shown.
+The mark shows on a slide whose words run off the audience screen, so you see it before the service. The song editor, the slide editor and the slide designer say it too. The phone remote and the technician desk show the same mark on their slides. In the service order, a yellow triangle stands beside each item with such a slide, so you can look through a whole service at once. Nothing is changed by itself, and the slide can still be shown.
 
 To put it right: choose fewer Lines per slide, move some lines to a new slide, or make the text smaller. The mark goes away by itself.
 

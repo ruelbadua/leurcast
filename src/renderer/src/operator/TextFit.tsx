@@ -1,6 +1,7 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import { fitKey, leaves, measuredBoxes, type WordsOf } from '@shared/textFit'
+import type { Slide } from '@shared/types'
 import { AudienceLayoutContext, SlideText } from '../components/OutputView'
 import { useOperator } from './store'
 
@@ -16,6 +17,8 @@ const tell = (): void => heard.forEach((f) => f())
 const listen = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f) } }
 const AT_ONCE = 6
 
+/** A countdown, video or sound item puts no words of its own on the screen. */
+export const hasWords = (s: Slide): boolean => !s.countdown && !s.action?.asset
 const shownWords = (s: WordsOf, second: boolean): WordsOf => ({ text: s.text, format: s.format, elements: s.elements, alt: second ? s.alt : undefined })
 
 /**
@@ -45,6 +48,19 @@ export function useTooLong(slide: WordsOf | null | undefined): boolean {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, answer])
   return answer === true
+}
+
+/** Round 226: how many of these slides have words that do not fit (for the row of a service item). */
+export function useLongCount(slides: readonly Slide[]): number {
+  const second = useOperator((s) => s.settings.secondLanguage.show)
+  const jobs = useMemo(() => slides.filter(hasWords).map((s) => { const words = shownWords(s, second); return { words, key: fitKey(words) } }).filter((j) => j.key), [slides, second])
+  const missing = useSyncExternalStore(listen, () => jobs.some((j) => known.get(j.key) === undefined && !waiting.has(j.key)))
+  useEffect(() => {
+    if (!missing) return
+    for (const j of jobs) if (known.get(j.key) === undefined) waiting.set(j.key, j.words)
+    tell()
+  }, [jobs, missing])
+  return useSyncExternalStore(listen, () => jobs.reduce((n, j) => n + (known.get(j.key) ? 1 : 0), 0))
 }
 
 /** Round 222: which text boxes of a slide are the ones that do not fit (each measured alone). */
@@ -133,6 +149,14 @@ export const TooLongMark = memo(function TooLongMark({ slide, small = false }: {
       <TriangleAlert size={11} aria-hidden style={{ color: '#000' }} />{small ? <span className="sr-only">Text too long</span> : 'Text too long'}
     </span>
   )
+})
+
+/** Round 226: the mark on a row of the service order: this item has slides whose words do not fit. */
+export const LongSlidesMark = memo(function LongSlidesMark({ slides }: { slides: readonly Slide[] }) {
+  const n = useLongCount(slides)
+  if (n === 0) return null
+  const text = `Text too long on ${n} slide${n === 1 ? '' : 's'}`
+  return <span data-long-slides={n} title={`${text}. ${WHY}`} className="grid h-4 w-4 shrink-0 place-items-center rounded-sm bg-amber-400"><TriangleAlert size={11} aria-hidden style={{ color: '#000' }} /><span className="sr-only">{text}</span></span>
 })
 
 /** A line under the picture in the editors, with what to do about it. */

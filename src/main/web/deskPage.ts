@@ -71,6 +71,7 @@ html[data-device=phone] #fsBtn span{display:none}
 .sndrow .meter{grid-column:1/-1;height:5px}.sndrow .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sndrow .db{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 .microw{display:grid;grid-template-columns:minmax(0,1fr) 4.6em;gap:8px;align-items:center}.microw b{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
 .micwarn{border:1px solid var(--warn);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.longs{flex:none;padding:2px 7px;border-radius:5px;background:#fbbf24;color:#000;font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap}
 .sl .th .long{position:absolute;left:6px;top:6px;z-index:2;padding:2px 7px;border-radius:5px;background:#fbbf24;color:#000;font-size:11px;font-weight:700;line-height:1.35}
 .sl.nost{opacity:.55}.nostag{font-size:11px;color:var(--warn)}
 .sndrow button.off{border-color:var(--live);color:var(--live)}
@@ -748,7 +749,7 @@ $('qAud').addEventListener('click',function(){quick('audience')});$('qStage').ad
 $('qTake').addEventListener('click',function(){cmd({type:'quickClear'})});
 
 // ----- Flow and Slides (the slide list comes from the main computer only when it changes)
-function groups(){var out=[],at={};outline.forEach(function(sl,i){var g=sl.group||'Slides';if(!(g in at)||out[at[g]].last!==i-1){at[g]=out.length;out.push({name:g,first:sl.id,ids:[],last:i})}var o=out[at[g]];o.ids.push(sl.id);o.last=i});return out}
+function groups(){var out=[],at={};outline.forEach(function(sl,i){var g=sl.group||'Slides';if(!(g in at)||out[at[g]].last!==i-1){at[g]=out.length;out.push({name:g,first:sl.id,ids:[],last:i,long:0})}var o=out[at[g]];o.ids.push(sl.id);o.last=i;if(sl.tooLong)o.long++});return out}
 function liveGroup(gs,active){for(var i=0;i<gs.length;i++)if(gs[i].ids.indexOf(active)>=0)return i;return -1}
 function itemOf(gs,first){for(var i=0;i<gs.length;i++)if(gs[i].first===first)return i;return -1}
 function openItem(g){if(g.ids.length<2){cmd({type:'goto',slideId:g.first}).then(function(ok){if(ok)toast('On screen: '+g.name,true)});return}pickG=g.first;setTab('slides')}
@@ -759,6 +760,7 @@ function drawFlow(gs,gi){
   gs.forEach(function(g,i){
     var b=mk('button',i===gi?'cur':g.first===pickG?'pick':'',undefined,box);b.type='button';
     mk('span','n',String(i+1),b);var f=mk('span','f',undefined,b);mk('b',undefined,g.name,f);mk('span',undefined,g.ids.length+(g.ids.length===1?' slide · click to show':' slides'),f);
+    if(g.long)mk('span','longs',g.long===1?'1 too long':g.long+' too long',b).title='Slides whose words run off the audience screen';
     if(i===gi)mk('span','tag','LIVE',b);b.appendChild(ic(g.ids.length<2?'play':'right'));
     b.addEventListener('click',function(){openItem(g)});
   });

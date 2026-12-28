@@ -705,6 +705,10 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 226: long slides in the service order
+
+- **A yellow triangle** (`LongSlidesMark` in `TextFit.tsx`) on each row of the service order with slides whose words do not fit, from the same measuring as the mark on the cards. The Flow lists of the phone remote and the technician desk count them ("2 too long").
+
 ## Round 225: long words on every screen
 
 - **"Text too long" on the phone remote and the technician desk:** `OutlineSlide.tooLong`, set in `remoteOutlineSync.ts` with `tooLongNow` (`TextFit.tsx`), so it is the very answer behind the mark on the operator's cards. The list goes out at once and a second time when all is measured. It is now only built when something it is made of has changed.

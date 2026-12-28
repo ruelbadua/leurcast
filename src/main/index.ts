@@ -58,7 +58,8 @@ import { DmxOutput } from './dmxOutput'
 import { scheduleActions } from '@shared/streamSchedule'
 import { PexelsService } from './pexels'
 import { deskLoops } from './deskLoops'
-import { lastBackupFolder, newestBackup, openLibrary, type Answer, type FoundBackup } from './libraryStart'
+import { askAboutLibrary, keepLanguage, startLanguage } from './libraryQuestion'
+import { lastBackupFolder, newestBackup, openLibrary } from './libraryStart'
 import { restoreBackup } from './backup'
 import { plainMessage } from '@shared/plainError'
 import { localDay } from '@shared/ccli'
@@ -161,10 +162,11 @@ app.whenReady().then(async () => {
   const dirs = await ensureDirs(join(app.getPath('userData'), 'media'))
   // Round 203: a damaged library is asked about, instead of a LeurCast that runs without a window.
   const backups = join(app.getPath('userData'), 'Backups'), backupState = join(app.getPath('userData'), 'auto-backup.json')
+  const languageFile = join(app.getPath('userData'), 'language.txt')
   const opened = await openLibrary({
     path: join(app.getPath('userData'), 'library.db'), log,
     backup: () => newestBackup([...new Set([backups, ...lastBackupFolder(backupState)])]),
-    ask: askAboutLibrary,
+    ask: (newest, problem) => askAboutLibrary(startLanguage(languageFile, app.getPreferredSystemLanguages()), newest, problem),
     restore: async (fresh, path) => {
       const res = await restoreBackup(fresh, dirs, path, ['songs', 'presentations', 'themes', 'playlists', 'usage', 'settings', 'bibles', 'media'])
       const store = new SettingsStore(fresh)
@@ -1080,6 +1082,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('updates:download', (e) => { fromOperator(e); return updater.download() })
   ipcMain.handle('updates:install', (e) => { fromOperator(e); updater.install() })
   settings.onChange((key) => { if (key === 'updates') updater.apply() })
+  keepLanguage(languageFile, settings.get('language'))
+  settings.onChange((key) => { if (key === 'language') keepLanguage(languageFile, settings.get('language')) })
   // Round 164: an own design added, changed or deleted: its loop video is planned again
   settings.onChange((key) => { if (key === 'motionDesigns') void loopVideos.refresh() })
   app.on('before-quit', () => updater.dispose())
@@ -1115,24 +1119,6 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => app.quit())
-}
-
-/** Round 203: the question when the library file is damaged (see libraryStart.ts). */
-async function askAboutLibrary(newest: FoundBackup | null, problem: string | null): Promise<Answer> {
-  for (;;) {
-    const choices: { label: string; answer: Answer | 'choose' }[] = [
-      ...(newest ? [{ label: `Use the backup of ${newest.at.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`, answer: { do: 'restore', path: newest.path } as Answer }] : []),
-      { label: 'Choose a backup…', answer: 'choose' }, { label: 'Start with an empty library', answer: { do: 'empty' } }, { label: 'Quit', answer: { do: 'quit' } }]
-    const r = await dialog.showMessageBox({
-      type: 'warning', title: 'LeurCast', noLink: true, buttons: choices.map((c) => c.label), defaultId: 0, cancelId: choices.length - 1,
-      message: problem ? 'That backup could not be used' : 'LeurCast’s library file is damaged',
-      detail: `${problem ? `${plainMessage(problem)}\n\n` : 'This can happen after a power cut or when a drive is failing. '}Songs, presentations, services and settings can come back from a backup. Your pictures and videos are not affected. The damaged file is kept beside the new one.`
-    })
-    const a = choices[r.response]?.answer ?? { do: 'quit' }
-    if (a !== 'choose') return a
-    const f = await dialog.showOpenDialog({ title: 'Choose a backup', properties: ['openFile'], filters: [{ name: 'LeurCast backup', extensions: ['shepbackup'] }] })
-    if (!f.canceled && f.filePaths[0]) return { do: 'restore', path: f.filePaths[0] }
-  }
 }
 
 /** End-to-end tests only (CUEDECK_E2E=1): a stand-in Planning Center on this computer. Never anything but a loopback address. */

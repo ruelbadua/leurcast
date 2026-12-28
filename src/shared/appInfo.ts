@@ -21,6 +21,9 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 229: a damaged library, in your language', items: [
+    'If the library file is damaged, LeurCast now asks what to do in the language you chose. Before, this was only in English.'
+  ] },
   { title: 'Round 228: motion loops from the technician desk', items: [
     'The Media page of the desk has a list of your motion loops with pictures. Click one, and it fills the audience screen.',
     'Take it down brings back what was there before.'

@@ -705,6 +705,10 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 229: the damaged library, in the operator's language
+
+- **`libraryQuestion.ts`** asks in the language chosen in the app, kept in `language.txt` beside the library (which cannot be read then), else in the computer's. New `lib.*` texts in all 14 languages; made without native readers.
+
 ## Round 228: motion loops from the desk
 
 - **Media › Motion loops** on the technician desk lists own, imported and built-in loops (`deskLoops.ts`, only those of the plan) as still pictures. A click shows the loop full screen, off the service order (`quickLoop`), like a photo. The server checks the plan again.

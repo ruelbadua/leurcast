@@ -47,7 +47,7 @@ describe('Round 81: a video item goes live and keeps playing', () => {
     expect(itemShowsVideo({ type: 'media', refId: 8 }, 7)).toBe(false)
     expect(itemShowsVideo({ type: 'song', refId: 7 }, 7)).toBe(false)
     expect(itemShowsVideo({ type: 'media', refId: 7 }, null)).toBe(false)
-    expect(src('src/renderer/src/operator/PlaylistBody.tsx')).toMatch(/itemLive\(it, live\.current\?\.id, videoAssetId\)\) return <span[^>]*>LIVE/) // Round 84: through itemLive
+    expect(src('src/renderer/src/operator/PlaylistBody.tsx')).toMatch(/itemLive\(it, live\.current\?\.id, videoAssetId\)\) return <span[^>]*>\{long\}<span[^>]*>LIVE/) // Round 84: through itemLive
   })
   it('the main screen ignores events from a video that already left, and retries a refused play', () => {
     const a = src('src/renderer/src/audience/Audience.tsx')

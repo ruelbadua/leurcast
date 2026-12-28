@@ -1101,7 +1101,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 391. The planned time left is not on the phone remote or the technician desk, only on the stage tablets. **Done in round 205.**
 
 ## Round 203
-388. The question about a damaged library is only in English: the chosen language is stored in the library itself. **Open.**
+388. The question about a damaged library is only in English: the chosen language is stored in the library itself. **Done in Round 229** (also kept in a small file; the reason why a backup did not work stays in English).
 389. Files listed again after a recovery without their names are called "Recovered picture 1" and so on, and have to be renamed by hand. **By design.**
 
 ## Round 202
@@ -1117,7 +1117,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 ## Round 199
 380. The slide designer has very little room left for the slide in a 1100-pixel window at 160% interface scale with both side panels open; closing a panel helps. It could close one by itself. **Done in round 200.**
 381. English names in the Arabic interface are cut at their beginning, not their end. **Done in round 200.**
-382. Many newer labels are only in English in the other 13 languages. Round 202 translated 18 of the most used ones. **Open.**
+382. Many newer labels are only in English in the other 13 languages. Round 202 translated 18 of the most used ones. **Open.** The texts of Round 229 (the question about a damaged library) are not checked by native readers either.
 383. A focused column edge cannot be moved with the arrow keys: they belong to Next and Previous (clickers), also there. Dragging and double-click work. **By design.**
 
 ## Round 198

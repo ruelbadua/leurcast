@@ -1,5 +1,6 @@
 import { BrowserWindow, app, clipboard, dialog, ipcMain, screen, shell } from 'electron'
 import { promises as fs } from 'fs'
+import { randomUUID } from 'crypto'
 import { dirname, join } from 'path'
 import type { SqlDb } from './migrate'
 import type { LiveEngine } from './liveEngine'
@@ -15,7 +16,8 @@ import { log, logFile } from './log'
 import { atQuit } from './atQuit'
 import { isDay, localDay, usageCsv } from '@shared/ccli'
 import { parseRunSheetOptions, runSheetHtml } from '@shared/runSheet'
-import { HANDBOOK, HANDBOOK_FOOTER, handbookHtml } from '@shared/handbook'
+import { BOOKS } from '@shared/manual'
+import { bookPdf } from './bookPdf'
 import { resolveBindings } from '@shared/shortcuts'
 import { safeFileName } from '@shared/nativeFormat'
 import { ReportLimiter, rendererErrorLine, type ErrorWindow } from '@shared/rendererError'
@@ -37,11 +39,16 @@ async function htmlToPdf(html: string, more: Electron.PrintToPDFOptions = {}): P
   const win = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  // An address has a length limit (2 million characters), and every link inside a page repeats it: a book took 15 s that way, and
+  // about 2 s through a file.
+  const url = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
+  const file = url.length > 200_000 ? join(app.getPath('temp'), `leurcast-${randomUUID()}.html`) : null
   try {
-    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+    if (file) { await fs.writeFile(file, html); await win.loadFile(file) } else await win.loadURL(url)
     return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true, ...more })
   } finally {
     if (!win.isDestroyed()) win.destroy()
+    if (file) await fs.rm(file, { force: true }).catch(() => undefined)
   }
 }
 
@@ -107,19 +114,20 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
     return { count: p.items.length, location: r.filePath }
   })
 
-  // ---- The operator handbook (Round 211): all of it, or one chapter ----
-  ipcMain.handle('handbook:export', async (e, chapter: unknown) => {
+  // ---- The operator handbook (Round 211) and the user manual (Round 213): all of it, or one chapter ----
+  ipcMain.handle('book:export', async (e, id: unknown, chapter: unknown) => {
     operatorOnly(e)
-    const one = chapter === null ? null : HANDBOOK.find((c) => c.id === chapter)
-    if (one === undefined) throw new Error('That chapter is not in the handbook.')
+    const book = id === 'manual' ? BOOKS.manual : id === 'handbook' ? BOOKS.handbook : null
+    const one = chapter === null ? null : book?.chapters.find((c) => c.id === chapter)
+    if (!book || one === undefined) throw new Error('That chapter is not in the book.')
     const r = await dialog.showSaveDialog(win(), {
-      title: 'Save the handbook as PDF', defaultPath: `${one ? `LeurCast handbook - ${safeFileName(one.title)}` : 'LeurCast operator handbook'}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }]
+      title: `Save the ${book.name} as PDF`, defaultPath: `LeurCast ${one ? `${book.name} - ${safeFileName(one.title)}` : id === 'manual' ? 'user manual' : 'operator handbook'}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }]
     })
     if (r.canceled || !r.filePath) return null
-    const html = handbookHtml(one?.id ?? null, { lang: settings.get('language'), keys: resolveBindings(settings.get('shortcuts')), church: settings.get('churchName'), version: app.getVersion() })
-    await fs.writeFile(r.filePath, await htmlToPdf(html, { displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: HANDBOOK_FOOTER, margins: { top: 0.55, bottom: 0.65, left: 0.6, right: 0.6 } }))
+    const pdf = await bookPdf(book, one?.id ?? null, { lang: settings.get('language'), keys: resolveBindings(settings.get('shortcuts')), church: settings.get('churchName'), version: app.getVersion() }, htmlToPdf)
+    await fs.writeFile(r.filePath, pdf)
     void shell.openPath(r.filePath).catch(() => undefined)
-    return { count: one ? 1 : HANDBOOK.length, location: r.filePath }
+    return { count: one ? 1 : book.chapters.length, location: r.filePath }
   })
 
   // ---- Chord charts and lyric sheets (one song, or every song of a service) ----

@@ -1,9 +1,10 @@
+import { bookOf } from '@shared/manual'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { HELP_TOPICS } from '@shared/help'
 import { pointerCardPlace, type TourBox } from '@shared/tourPlace'
 import { pageZoom } from './FloatingMenu'
-import { openHandbook, openHelp, sameBox, useHelp, type HelpPoint } from './helpStore'
+import { openChapter, openHelp, sameBox, useHelp, type HelpPoint } from './helpStore'
 import { PlacePath } from './HelpPanel'
 import { useUi } from './uiPrefs'
 
@@ -64,7 +65,7 @@ function Pointer({ point }: { point: HelpPoint }) {
         <p className="mt-0.5 text-xs text-muted"><PlacePath place={spot.place} /></p>
         {missing && <p className="mt-2 text-xs text-warn">{missing}</p>}
         <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
-          <button type="button" className="rounded-lg border border-line bg-raised px-2.5 py-1 text-ink hover:border-muted" onClick={() => (chapter ? openHandbook(chapter, topicId) : openHelp(topicId))}>{chapter ? 'Back to the handbook' : 'Back to Help'}</button>
+          <button type="button" className="rounded-lg border border-line bg-raised px-2.5 py-1 text-ink hover:border-muted" onClick={() => (chapter ? openChapter(chapter, topicId) : openHelp(topicId))}>{chapter ? `Back to the ${bookOf(chapter).name}` : 'Back to Help'}</button>
           <button type="button" className="rounded-lg px-2.5 py-1 text-muted hover:text-ink" onClick={close}>Close</button>
         </div>
       </div>

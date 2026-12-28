@@ -476,8 +476,8 @@ const api = {
     remove: (songId: number, day: string): Promise<void> => invoke('usage:remove', songId, day),
     exportCsv: (from: string, to: string): Promise<TransferOutcome | null> => invoke('usage:exportCsv', from, to)
   },
-  /** Round 211: the operator handbook as a PDF: a chapter by its id, or all of it (null). */
-  handbook: { export: (chapter: string | null): Promise<TransferOutcome | null> => invoke('handbook:export', chapter) },
+  /** Rounds 211 and 213: the operator handbook or the user manual as a PDF: a chapter by its id, or all of it (null). */
+  book: { export: (book: 'handbook' | 'manual', chapter: string | null): Promise<TransferOutcome | null> => invoke('book:export', book, chapter) },
   runSheet: {
     export: (playlistId: number, o: RunSheetOptions): Promise<TransferOutcome | null> => invoke('runSheet:export', playlistId, o)
   },

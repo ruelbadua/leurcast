@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, BookOpen, Cable, CircleHelp, ClipboardList, Compass, Film, GraduationCap, ListMusic, MapPin, Monitor, Music, Presentation, Radio, Search, Settings2, Smartphone, Timer, TriangleAlert, Volume2, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, BookText, Cable, CircleHelp, ClipboardList, Compass, Film, GraduationCap, ListMusic, MapPin, Monitor, Music, Presentation, Radio, Search, Settings2, Smartphone, Timer, TriangleAlert, Volume2, type LucideIcon } from 'lucide-react'
 import { HELP_TOPICS, type HelpTopic } from '@shared/help'
 import { findHelp, groupOf, HELP_GROUPS, namesOf, PLACES, relatedTo, spotOf, topicIdsFor, type HelpGroup, type HelpGroupId, type PlaceId, type PlaceName } from '@shared/helpCenter'
 import { Modal, ShortcutList } from './Panels'
@@ -8,9 +8,10 @@ import { screenNow, showMe, useHelp } from './helpStore'
 import { useOperator } from './store'
 import { GuideText } from './GuideText'
 import { TutorialsView } from './TutorialsView'
-import { HandbookView } from './HandbookView'
+import { BookView } from './BookView'
 import { TUTORIALS, tutorialSections } from '@shared/tutorials'
-import { HANDBOOK, handbookSections } from '@shared/handbook'
+import { bookSections, type BookId } from '@shared/book'
+import { BOOKS } from '@shared/manual'
 import { resolveBindings } from '@shared/shortcuts'
 import { useT } from './useT'
 
@@ -37,7 +38,7 @@ export function HelpPanel() {
   const dialog = useOperator((s) => s.dialog)
   const setDialog = useOperator((s) => s.setDialog)
   const [screen] = useState(screenNow)
-  const [tab, setTab] = useState<'topics' | 'learn' | 'book' | 'keys'>(() => (useHelp.getState().book ? 'book' : useHelp.getState().learn ? 'learn' : 'topics'))
+  const [tab, setTab] = useState<'topics' | 'learn' | BookId | 'keys'>(() => (useHelp.getState().book?.id ?? (useHelp.getState().learn ? 'learn' : 'topics')))
   const [query, setQuery] = useState('')
   const [openId, setOpenId] = useState<string | null>(() => useHelp.getState().wanted)
   const [groupId, setGroupId] = useState<HelpGroupId | null>(() => { const w = useHelp.getState().wanted; return w ? groupOf(w)?.id ?? null : null })
@@ -49,12 +50,12 @@ export function HelpPanel() {
   const close = (): void => { if (useHelp.getState().over) useHelp.getState().set({ over: false }); else setDialog(null) }
   const found = useMemo(() => findHelp(HELP_TOPICS, query), [query])
   const shortcuts = useOperator((s) => s.settings.shortcuts), language = useOperator((s) => s.settings.language)
-  const sections = useMemo(() => handbookSections({ lang: language, keys: resolveBindings(shortcuts) }), [language, shortcuts])
-  /** The handbook answers too: its best two places for what was typed. */
-  const inBook = useMemo(() => { const f = findHelp(sections, query); return f.close ? [] : f.topics.slice(0, 2) as typeof sections }, [sections, query])
+  const sections = useMemo(() => Object.values(BOOKS).map((b) => ({ book: b, list: bookSections(b, { lang: language, keys: resolveBindings(shortcuts) }) })), [language, shortcuts])
+  /** The handbook and the manual answer too: their best two places each for what was typed. */
+  const inBook = useMemo(() => sections.flatMap(({ book, list }) => { const f = findHelp(list, query); return f.close ? [] : (f.topics.slice(0, 2) as typeof list).map((x) => ({ ...x, book })) }), [sections, query])
   const lessons = useMemo(() => tutorialSections({ lang: language, keys: resolveBindings(shortcuts) }), [language, shortcuts])
   const inLessons = useMemo(() => { const f = findHelp(lessons, query); return f.close ? [] : f.topics.slice(0, 1) }, [lessons, query])
-  const openBook = (chapter: string | null, line?: string): void => { useHelp.getState().set({ book: { chapter, line } }); setTab('book') }
+  const openBook = (id: BookId, chapter: string | null, line?: string): void => { useHelp.getState().set({ book: { id, chapter, line } }); setTab(id) }
   const searching = query.trim().length > 0
   const group = HELP_GROUPS.find((g) => g.id === groupId) ?? null
   const here = useMemo(() => topicIdsFor(screen).map(topicOf).filter((t): t is HelpTopic => !!t), [screen])
@@ -99,10 +100,10 @@ export function HelpPanel() {
     <Modal title="Help" width={960} onClose={close}>
       <div className="flex h-[min(680px,calc(100vh-9rem))] flex-col gap-3" data-help-center={screen}>
         <div role="tablist" className="flex shrink-0 items-center gap-1 border-b border-line">
-          {tabBtn('topics', 'Help topics')}{tabBtn('learn', 'Tutorials')}{tabBtn('book', 'Handbook')}{tabBtn('keys', 'Keyboard shortcuts')}
+          {tabBtn('topics', 'Help topics')}{tabBtn('learn', 'Tutorials')}{tabBtn('handbook', 'Handbook')}{tabBtn('manual', 'Manual')}{tabBtn('keys', 'Keyboard shortcuts')}
           <span className="mb-1 ml-auto hidden sm:inline-flex" title="LeurCast"><BrandLockup height={22} /></span>
         </div>
-        {tab === 'keys' ? <div className="min-h-0 overflow-auto pr-1"><ShortcutList /></div> : tab === 'learn' ? <TutorialsView mayStart={mayShow} /> : tab === 'book' ? <HandbookView mayShow={mayShow} onRead={read} /> : (
+        {tab === 'keys' ? <div className="min-h-0 overflow-auto pr-1"><ShortcutList /></div> : tab === 'learn' ? <TutorialsView mayStart={mayShow} /> : tab !== 'topics' ? <BookView key={tab} id={tab} mayShow={mayShow} onRead={read} /> : (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div className="flex shrink-0 items-center gap-2">
               {!home && <button type="button" onClick={goHome} data-help-home className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink hover:border-muted"><ArrowLeft size={15} aria-hidden /> All topics</button>}
@@ -127,9 +128,14 @@ export function HelpPanel() {
                   <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Guided tutorials</span><span className="block text-xs text-muted">Learn by doing, a few minutes each: a card points at what to press and waits for you. {TUTORIALS.length} tutorials.</span></span>
                   <ArrowRight size={16} aria-hidden className="shrink-0 text-muted" />
                 </button>
-                <button type="button" data-open-handbook onClick={() => openBook(null)} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-line bg-raised/40 p-3 text-left hover:border-preview hover:bg-raised">
+                <button type="button" data-open-handbook onClick={() => openBook('handbook', null)} className="mb-2 flex w-full items-center gap-3 rounded-xl border border-line bg-raised/40 p-3 text-left hover:border-preview hover:bg-raised">
                   <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-preview/15"><ClipboardList size={18} className="text-preview" /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Live Event Operator Handbook</span><span className="block text-xs text-muted">A whole service, step by step: prepare, set up, run it, shut down, and what to do when something goes wrong. {HANDBOOK.length} chapters with checklists.</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">Live Event Operator Handbook</span><span className="block text-xs text-muted">A whole service, step by step: prepare, set up, run it, shut down, and what to do when something goes wrong. {BOOKS.handbook.chapters.length} chapters with checklists.</span></span>
+                  <ArrowRight size={16} aria-hidden className="shrink-0 text-muted" />
+                </button>
+                <button type="button" data-open-manual onClick={() => openBook('manual', null)} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-line bg-raised/40 p-3 text-left hover:border-preview hover:bg-raised">
+                  <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-warn/15"><BookText size={18} className="text-warn" /></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">User Manual</span><span className="block text-xs text-muted">Every button and setting in a table, with pictures. {BOOKS.manual.chapters.length} chapters so far: {BOOKS.manual.chapters.map((c) => c.title).join(', ')}.</span></span>
                   <ArrowRight size={16} aria-hidden className="shrink-0 text-muted" />
                 </button>
                 <h3 className="mb-2 text-sm font-semibold text-ink">Everything in LeurCast</h3>
@@ -160,7 +166,7 @@ export function HelpPanel() {
                       <li key={l.id}><button data-in-tutorials={l.id} onClick={() => setTab('learn')} className="flex w-full items-start gap-2 border-b border-line px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-ink"><GraduationCap size={14} aria-hidden className="mt-0.5 shrink-0 text-ok" /><span><span className="block">{l.title}</span><span className="block text-[11px]">Tutorial</span></span></button></li>
                     ))}
                     {searching && inBook.map((b) => (
-                      <li key={b.id}><button data-in-handbook={b.id} onClick={() => openBook(b.chapter.id, String(b.block))} className="flex w-full items-start gap-2 border-b border-line px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-ink"><ClipboardList size={14} aria-hidden className="mt-0.5 shrink-0 text-preview" /><span className="min-w-0"><span className="block">{b.title}</span><span className="block text-[11px]">Handbook › {b.chapter.title}</span></span></button></li>
+                      <li key={b.id}><button data-in-handbook={b.id} onClick={() => openBook(b.book.id, b.chapter.id, String(b.block))} className="flex w-full items-start gap-2 border-b border-line px-3 py-2 text-left text-sm text-muted hover:bg-raised hover:text-ink">{b.book.id === 'manual' ? <BookText size={14} aria-hidden className="mt-0.5 shrink-0 text-warn" /> : <ClipboardList size={14} aria-hidden className="mt-0.5 shrink-0 text-preview" />}<span className="min-w-0"><span className="block">{b.title}</span><span className="block text-[11px]">{b.book.tab} › {b.chapter.title}</span></span></button></li>
                     ))}
                     {rows.map(row)}
                     {rows.length === 0 && inBook.length === 0 && inLessons.length === 0 && <li className="px-3 py-4 text-sm text-muted">Nothing matches “{query}”. Try one word, like “song”, “screen” or “phone”, or look through All topics.</li>}

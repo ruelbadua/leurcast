@@ -27,6 +27,7 @@
     "verify:package": "node scripts/verify-package.mjs",
     "check:package": "node scripts/check-packaged.mjs",
     "signing": "node scripts/signing.mjs --explain",
+    "manual:pictures": "node scripts/manual-pictures.mjs",
     "e2e": "node --test --test-concurrency=1 e2e/app.e2e.mjs"
   },
   "dependencies": {

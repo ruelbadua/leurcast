@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { Check, Copy, GraduationCap, Lightbulb, MousePointerClick } from 'lucide-react'
-import { keyNames, parseInline, placeText, type Block } from '@shared/guide'
-import { helpTitle } from '@shared/handbook'
+import { keyNames, parseInline, placeText, rowTitle, type Block } from '@shared/guide'
+import { helpTitle, TABLE_HEAD } from '@shared/book'
 import { resolveBindings } from '@shared/shortcuts'
 import type { Key } from '@shared/i18n'
 import { tutorialOf } from '@shared/tutorials'
@@ -10,6 +10,9 @@ import { toast } from './Toasts'
 import { whyNotNow } from './tutorialStore'
 import { useOperator } from './store'
 import { useT } from './useT'
+
+/** The pictures of the manual by file name. They are files beside the window's own, read when they come into view. */
+const PICTURES = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../guide/manual/pictures/*.webp', { query: '?url', import: 'default', eager: true })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
 
 interface Links {
   /** Opens a help topic. */
@@ -47,7 +50,7 @@ function Inline({ text, read, show }: Links & { text: string }) {
   )
 }
 
-/** Headings, steps, points, tips and checklists. Used by the help topics and the operator handbook. */
+/** Headings, steps, points, tips and checklists. Used by the help topics, the operator handbook and the user manual. */
 export function GuideText({ blocks, ticks, ...links }: Links & { blocks: Block[]; ticks?: Ticks }) {
   const line = (text: string): React.ReactNode => <Inline text={text} {...links} />
   return (
@@ -71,6 +74,28 @@ export function GuideText({ blocks, ticks, ...links }: Links & { blocks: Block[]
             </ol>
           )
           case 'list': return <ul key={i} className="mb-3 flex list-disc flex-col gap-1.5 pl-6 marker:text-muted">{b.items.map((s, n) => <li key={n} className="leading-relaxed">{line(s)}</li>)}</ul>
+          case 'table': {
+            const cols = Math.max(...b.rows.map((r) => r.length))
+            return (
+              <table key={i} data-guide-table className="mb-4 w-full border-collapse text-left">
+                <thead><tr>{TABLE_HEAD.slice(0, cols).map((h, c) => <th key={h} scope="col" className={`border-b border-line pb-1.5 pr-3 text-xs font-semibold text-muted ${c === 0 ? 'w-[28%]' : c === 2 ? 'w-[18%] pr-0' : ''}`}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {b.rows.map((r, n) => (
+                    <tr key={n} className="border-b border-line align-top">
+                      <th scope="row" className={`py-1.5 pr-3 ${r[0].startsWith('(') ? 'font-normal text-muted' : 'font-semibold text-ink'}`}>{line(rowTitle(r[0]))}</th>
+                      {Array.from({ length: cols - 1 }, (_, c) => <td key={c} className={`py-1.5 leading-relaxed ${c === 0 ? 'pr-3' : 'text-muted'}`}>{line(r[c + 1] ?? '')}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )
+          }
+          case 'picture': return PICTURES[b.file] ? (
+            <figure key={i} className="my-4">
+              <img src={PICTURES[b.file]} alt="" loading="lazy" draggable={false} data-guide-picture={b.file} className="mx-auto block h-auto max-h-[420px] max-w-full rounded-lg border border-line" />
+              <figcaption className="mt-1.5 text-center text-xs text-muted">{line(b.text)}</figcaption>
+            </figure>
+          ) : null
           case 'checks': return (
             <ul key={i} className="mb-3 flex flex-col gap-1">
               {b.items.map((s, n) => {

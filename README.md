@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 213: the User Manual, first four chapters
+
+- **Manual** (tab in Help, help menu, Help search): The LeurCast window, Songs, The song editor, Services. One text file each in `src/guide/manual`, with tables (`= Name | what it does | at the start`) and pictures. How to write one: `src/guide/README.md`.
+- **One reader for both books** (`BookView.tsx`, `src/shared/book.ts`): the handbook and the manual share the page, the PDF, the search and Show me.
+- **PDF** (`book:export`, `src/main/bookPdf.ts`): contents and index with page numbers. The book is laid out twice; the first time tells on which page each part starts. A book with pictures goes through a temporary file, removed afterwards.
+- **Pictures come from the app**: `npm run build`, then `npm run manual:pictures`. It uses an empty library with practice songs, never your own.
+- **`tests/manual.test.ts`** reads the screens a chapter covers and names every button and setting the manual does not explain, every name that is no longer in the app, and missing or unused pictures.
+
 ## Round 212: guided tutorials
 
 - **Tutorials** (tab in Help, help menu, end of the tour, **Practise this** on articles, `{try:…}` in the handbook): nine lessons in `src/guide/tutorials`, one text file each. How to write one: `src/guide/README.md`.

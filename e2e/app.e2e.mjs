@@ -194,6 +194,23 @@ step('The operator handbook: a tick, Show me and back to the same chapter', asyn
   await op.keyboard.press('Escape')
 })
 
+step('The user manual: a table, a picture, Show me and back, and the search', async () => {
+  await op.getByRole('button', { name: 'Help and shortcuts' }).click()
+  await op.getByRole('menuitem', { name: 'User manual' }).click()
+  await op.locator('[data-chapter="songs"]').click()
+  await op.locator('[data-guide-table]').first().waitFor()
+  await until(() => op.locator('[data-guide-picture]').first().evaluate((e) => e.naturalWidth > 300), 'the picture shows')
+  await op.locator('[data-guide-show="songs"]').first().click()
+  await op.locator('[data-help-pointer="found"]').waitFor()
+  await op.getByRole('button', { name: 'Back to the manual' }).click()
+  await op.locator('[data-book="manual"][data-handbook="songs"]').waitFor()
+  await op.getByText('Help topics', { exact: true }).last().click()
+  await op.getByLabel('Search Help').fill('capo')
+  await op.locator('[data-in-handbook]').filter({ hasText: 'Manual' }).first().waitFor()
+  await op.keyboard.press('Escape')
+  if (await op.getByLabel('Search Help').count()) await op.keyboard.press('Escape')
+})
+
 step('Online lyrics opens beside the songs, asks for words, and closes', async () => {
   await op.getByRole('button', { name: 'Songs', exact: true }).first().click()
   await op.getByRole('button', { name: /Find lyrics online|Search online for/ }).click()

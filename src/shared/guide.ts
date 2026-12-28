@@ -4,7 +4,7 @@ import { ACTION_BY_ID, type ActionId, type Bindings } from './shortcuts'
 import { PLACES, type PlaceId } from './helpCenter'
 
 /**
- * Round 211: the plain-text format of everything LeurCast explains: the help topics and the operator handbook (later the manual).
+ * Round 211: the plain-text format of everything LeurCast explains: the help topics, the operator handbook and the user manual.
  * The words are in src/guide/*.md, away from the program; src/guide/README.md says how to write them. The same reader serves the
  * screen, the PDF and the tests, and names of keys, buttons and pages are filled in from the app, so they follow every change.
  */
@@ -20,6 +20,8 @@ export type Seg =
 export type Block =
   | { t: 'p' | 'note' | 'h3' | 'h4' | 'write' | 'copy'; text: string }
   | { t: 'steps' | 'list' | 'checks'; items: string[] }
+  | { t: 'table'; rows: string[][] } // Round 213: name | what it does | how it starts
+  | { t: 'picture'; text: string; file: string } // Round 213: a picture of the app, with its words
 
 const TOKEN = /\*\*(?=\S)(.+?)(?<=\S)\*\*|\{(key|ui|at|show|read|try):([A-Za-z0-9.:-]+)\}/g
 
@@ -44,6 +46,8 @@ export function parseInline(text: string): Seg[] {
 export const guideLines = (raw: string): string[] => raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd())
 
 const ITEM: [RegExp, 'steps' | 'list' | 'checks'][] = [[/^\d+\. +/, 'steps'], [/^\[ ?\] +/, 'checks'], [/^- +/, 'list']]
+const PICTURE = /^!\[(.+)\]\(([a-z0-9-]+\.webp)\)$/
+const cells = (s: string): string[] => s.split(/ +\| +/).map((c) => c.trim())
 const LINE: [RegExp, 'h4' | 'h3' | 'note' | 'write'][] = [[/^### +/, 'h4'], [/^## +/, 'h3'], [/^> +/, 'note'], [/^_{3} +/, 'write']]
 
 export function parseBlocks(lines: string[]): Block[] {
@@ -52,7 +56,13 @@ export function parseBlocks(lines: string[]): Block[] {
   for (const line of lines) {
     if (!line.trim()) { open = null; continue }
     const item = ITEM.find(([re]) => re.test(line)), one = LINE.find(([re]) => re.test(line))
-    if (/^\| ?/.test(line)) { // words to copy keep their lines
+    const picture = PICTURE.exec(line)
+    if (picture) { out.push({ t: 'picture', text: picture[1], file: picture[2] }); open = null }
+    else if (/^= +/.test(line)) { // a line of a table of buttons and settings
+      const row = cells(line.replace(/^= +/, ''))
+      if (open?.t === 'table') open.rows.push(row)
+      else { open = { t: 'table', rows: [row] }; out.push(open) }
+    } else if (/^\| ?/.test(line)) { // words to copy keep their lines
       const text = line.replace(/^\| ?/, '')
       if (open?.t === 'copy') open.text += `\n${text}`
       else { open = { t: 'copy', text }; out.push(open) }
@@ -61,13 +71,18 @@ export function parseBlocks(lines: string[]): Block[] {
       if (open && open.t === item[1]) (open as { items: string[] }).items.push(text)
       else { open = { t: item[1], items: [text] }; out.push(open) }
     } else if (one) { out.push({ t: one[1], text: line.replace(one[0], '') }); open = null }
+    else if (open?.t === 'table') { const row = open.rows[open.rows.length - 1], more = cells(line); row[row.length - 1] += ` ${more[0]}`; row.push(...more.slice(1)) }
     else if (open && 'items' in open) open.items[open.items.length - 1] += ` ${line.trim()}`
     else if (open) open.text += ` ${line.trim()}`
     else { open = { t: 'p', text: line.trim() }; out.push(open) }
   }
   return out
 }
-export const blockTexts = (b: Block): string[] => ('items' in b ? b.items : [b.text])
+export const blockTexts = (b: Block): string[] => ('items' in b ? b.items : b.t === 'table' ? b.rows.flat() : [b.text])
+
+/** The names in the first column of a table: "Undo / Redo" are two. One in round brackets, "(green tick)", describes something without a name. */
+export const rowNames = (cell: string): string[] => (cell.startsWith('(') ? [] : cell.split(' / ').map((x) => x.trim()))
+export const rowTitle = (cell: string): string => cell.replace(/^\((.*)\)$/, '$1')
 
 // ---------------------------------------------------------------- names filled in by the app
 

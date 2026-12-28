@@ -1001,6 +1001,12 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 213
+420. The manual has four of its chapters. To come: presentations and the slide designer, Bible, media, live control, screens and stage, timers and messages, audio, cameras, streaming and recording, phone remote and Technician Desk, OBS / vMix / Stream Deck, settings, backup, licence, troubleshooting. **Open.**
+421. The manual is in English; button and key names follow the app's language and settings, the pictures do not. A translation needs a native reader (as 409). **Open.**
+422. The test finds buttons whose names are written in the screen's file. A button that is only a picture with a name made while the app runs must be added by hand. **By design.**
+423. The pictures are taken again by hand (`npm run manual:pictures`) after a change of the look; nothing compares them with the app. **Open.**
+
 ## Round 212
 416. No tutorial yet for the slide designer, streaming, recording, cameras or OBS. Each is one more text file. **Open.**
 417. The tutorials are in English; button and key names follow the app's language and settings. A translation needs a native reader (as 409). **Open.**
@@ -1014,9 +1020,9 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 210
 409. The help articles are in English only; the search understands common Tagalog words. A translation needs a native reader. **Open.**
-410. The help articles have no pictures yet; they come with the user manual. **Open.**
+410. The help articles have no pictures yet; the User Manual has them (**Round 213**). **Done.**
 411. Over an editor, Help says where something is but Show me is off, so that the editor is not closed by surprise. **By design.**
-412. Guided tutorials and the complete User Manual: proposed in Round 209. The handbook is **done in Round 211**, the tutorials in **Round 212**; the manual can use the same text files (`src/guide`). **Open.**
+412. Guided tutorials and the complete User Manual: proposed in Round 209. The handbook is **done in Round 211**, the tutorials in **Round 212**; the first four chapters of the manual in **Round 213** (see 420). **Open.**
 
 ## Round 209
 406. The phone remote and the technician desk show the ready-made messages but cannot change the list; that is done in Chat on the main computer. **By design.**

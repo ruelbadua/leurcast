@@ -6,9 +6,10 @@ Everything LeurCast explains is in these text files. Change the words here; the 
 | --- | --- |
 | `help/` | The articles of the Help Center, one file for each group |
 | `handbook/` | The Live Event Operator Handbook, one file for each chapter; the numbers set the order |
+| `manual/` | The User Manual, one file for each chapter, and its `pictures/` |
 | `tutorials/` | The guided tutorials, one file for each; the numbers set the order |
 
-After a change, run `npx vitest run tests/guide.test.ts tests/tutorials.test.ts`. It names the file and the words when something does not fit the app any more.
+After a change, run `npx vitest run tests/guide.test.ts tests/manual.test.ts tests/tutorials.test.ts`. It names the file and the words when something does not fit the app any more.
 
 ## How to write
 
@@ -22,6 +23,8 @@ After a change, run `npx vitest run tests/guide.test.ts tests/tutorials.test.ts`
 | `> Text` | a tip in a box |
 | `\| Text` | words to copy, with a **Copy** button; for several lines, put the sign before each |
 | `___ Text` | a line to write on, in the printed handbook |
+| `= Name \| what it does \| at the start` | a line of a table of buttons and settings (see “A new chapter of the User Manual”) |
+| `![Words](name.webp)` | a picture |
 | `**Text**` | the name of a button or message, exactly as it is on the screen |
 
 An empty line starts a new paragraph.
@@ -48,6 +51,40 @@ Use these instead of typing the name. They follow every later change by themselv
 ## A new chapter
 
 Add a file in `handbook/`: `# Title`, then `id:` and `when:`, an empty line and the text.
+
+## A new chapter of the User Manual
+
+Add a file in `manual/`. It appears in Help › Manual and in the PDF, with its number, its parts and its lines in the index.
+
+```
+# Timers and messages
+id: timers
+about: Countdowns, clocks and short messages
+covers: TimersPage, MessagesPage
+
+What it is for, in one or two sentences.
+
+![The page with a running timer](timers.webp)
+
+= Start | Starts the timer. Key: {key:next}.
+= Pause / Resume | Holds it, and goes on. | Hidden
+= (The large number) | Something you see but cannot press: put it in round brackets.
+```
+
+- `covers:` the screens it explains: file names in `src/renderer/src/operator`, without `.tsx`. The test then lists every button and setting on them that the manual does not name yet.
+- A table line is `= Name | what it does | how it is at the start`. The last part is optional. Write the name as it is on the screen; two names get ` / ` between them.
+- `![Words under it](name.webp)` shows a picture from `manual/pictures`.
+- The `id` must not be used by a chapter of the handbook.
+
+Pictures are taken from the app itself, with practice songs in an empty library:
+
+```
+npm run build
+npm run manual:pictures
+npm run manual:pictures -- window songs
+```
+
+The last line takes only those two again. After a change of the look, take all of them again. To add one, add it to `scripts/manual-pictures.mjs`.
 
 ## A new tutorial
 

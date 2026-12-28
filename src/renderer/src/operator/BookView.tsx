@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, FileDown, RotateCcw } from 'lucide-react'
 import { create } from 'zustand'
-import { HANDBOOK } from '@shared/handbook'
+import type { BookId } from '@shared/book'
+import { plainText } from '@shared/guide'
+import { BOOKS } from '@shared/manual'
+import { resolveBindings } from '@shared/shortcuts'
 import { GuideText } from './GuideText'
 import { showMe, useHelp } from './helpStore'
 import { useOperator } from './store'
@@ -16,19 +19,23 @@ const useTicks = create<{ done: string[]; set: (done: string[]) => void }>((set)
 
 const btn = 'flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 py-1.5 text-xs text-ink hover:border-muted disabled:opacity-50'
 
-/** Round 211: the Live Event Operator Handbook: a service from preparing to shutting down, with checklists, Show me and a PDF. */
-export function HandbookView({ mayShow, onRead }: { mayShow: boolean; onRead: (topicId: string) => void }) {
-  const book = useHelp((s) => s.book)
-  const [id, setId] = useState(() => useHelp.getState().book?.chapter ?? lastRead)
+/**
+ * Round 211: the Live Event Operator Handbook: a service from preparing to shutting down, with checklists, Show me and a PDF.
+ * Round 213: the User Manual too, with the parts of the open chapter in the list.
+ */
+export function BookView({ id: bookId, mayShow, onRead }: { id: BookId; mayShow: boolean; onRead: (topicId: string) => void }) {
+  const book = BOOKS[bookId], chapters = book.chapters
+  const [id, setId] = useState(() => useHelp.getState().book?.chapter ?? lastRead[bookId])
+  const language = useOperator((s) => s.settings.language), shortcuts = useOperator((s) => s.settings.shortcuts)
   const [saving, setSaving] = useState(false)
   const setNotice = useOperator((s) => s.setNotice)
   const { done, set } = useTicks()
   const page = useRef<HTMLElement>(null)
-  const at = Math.max(0, HANDBOOK.findIndex((c) => c.id === id)), chapter = HANDBOOK[at]
-  lastRead = chapter.id
+  const at = Math.max(0, chapters.findIndex((c) => c.id === id)), chapter = chapters[at]
+  lastRead[bookId] = chapter.id
 
   useEffect(() => { useTicks.setState({ done: load() }) }, []) // a new day since it was last open
-  const line = useRef(book?.line)
+  const line = useRef(useHelp.getState().book?.line)
   useEffect(() => {
     const el = page.current, mark = line.current
     line.current = undefined
@@ -43,26 +50,33 @@ export function HandbookView({ mayShow, onRead }: { mayShow: boolean; onRead: (t
   const checks = chapter.blocks.flatMap((b) => (b.t === 'checks' ? b.items : [])), ticked = checks.filter((c) => done.includes(of(c))).length
   const save = async (only: string | null): Promise<void> => {
     setSaving(true)
-    try { const r = await window.api.handbook.export(only); if (r) toast(`Handbook saved to ${r.location}`) }
+    try { const r = await window.api.book.export(bookId, only); if (r) toast(`${bookId === 'manual' ? 'Manual' : 'Handbook'} saved to ${r.location}`) }
     catch (e) { setNotice(`Could not make the PDF: ${(e as Error).message}`) } finally { setSaving(false) }
   }
   const turn = (d: number): React.ReactNode => {
-    const c = HANDBOOK[at + d]
+    const c = chapters[at + d]
     return c ? <button type="button" className={btn} data-handbook-turn={d} onClick={() => setId(c.id)}>{d < 0 && <ArrowLeft size={14} aria-hidden />}{c.title}{d > 0 && <ArrowRight size={14} aria-hidden />}</button> : <span />
   }
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(190px,250px)_minmax(0,1fr)] gap-4" data-handbook={chapter.id}>
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(190px,250px)_minmax(0,1fr)] gap-4" data-book={bookId} data-handbook={chapter.id}>
       <div className="flex min-h-0 flex-col gap-2">
         <nav aria-label="Chapters" className="min-h-0 flex-1 overflow-auto rounded-lg border border-line">
-          {HANDBOOK.map((c, i) => (
-            <button key={c.id} type="button" data-chapter={c.id} aria-current={c.id === chapter.id ? 'page' : undefined} onClick={() => setId(c.id)}
+          {chapters.map((c, i) => (<div key={c.id}>
+            <button type="button" data-chapter={c.id} aria-current={c.id === chapter.id ? 'page' : undefined} onClick={() => setId(c.id)}
               className={`flex w-full gap-2.5 border-b border-line px-3 py-2 text-left ${c.id === chapter.id ? 'bg-preview/15' : 'hover:bg-raised'}`}>
               <span aria-hidden className="w-4 shrink-0 text-sm font-semibold text-preview">{i + 1}</span>
               <span className="min-w-0"><span className="block text-sm font-medium text-ink">{c.title}</span><span className="block text-xs text-muted">{c.when}</span></span>
             </button>
-          ))}
+            {book.reference && c.id === chapter.id && (
+              <ul aria-label={`Parts of ${c.title}`} className="border-b border-line py-1">
+                {c.blocks.map((b, k) => b.t === 'h3' && (
+                  <li key={k}><button type="button" data-book-part={k} onClick={() => page.current?.querySelector(`[data-guide-block="${k}"]`)?.scrollIntoView({ block: 'start' })} className="w-full py-1 pl-9 pr-3 text-left text-xs text-muted hover:bg-raised hover:text-ink">{plainText(b.text, { lang: language, keys: resolveBindings(shortcuts) })}</button></li>
+                ))}
+              </ul>
+            )}
+          </div>))}
         </nav>
-        <button type="button" className={`${btn} justify-center`} disabled={saving} onClick={() => void save(null)} data-handbook-pdf><FileDown size={14} aria-hidden /> {saving ? 'Making the PDF…' : 'Save the handbook as PDF…'}</button>
+        <button type="button" className={`${btn} justify-center`} disabled={saving} onClick={() => void save(null)} data-handbook-pdf><FileDown size={14} aria-hidden /> {saving ? 'Making the PDF…' : `Save the ${book.name} as PDF…`}</button>
       </div>
       <article ref={page} className="min-h-0 overflow-auto pr-2 text-sm" aria-label={chapter.title}>
         <header className="mb-3 flex flex-wrap items-start gap-x-3 gap-y-2 border-b border-line pb-3">
@@ -84,5 +98,5 @@ export function HandbookView({ mayShow, onRead }: { mayShow: boolean; onRead: (t
     </div>
   )
 }
-/** The chapter read last, so that opening the handbook again goes on there. */
-let lastRead = HANDBOOK[0].id
+/** The chapter read last, so that opening the book again goes on there. */
+const lastRead: Record<BookId, string> = { handbook: BOOKS.handbook.chapters[0].id, manual: BOOKS.manual.chapters[0].id }

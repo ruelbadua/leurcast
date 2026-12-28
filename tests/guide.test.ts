@@ -5,17 +5,19 @@ import { describe, expect, it } from 'vitest'
 import { blockTexts, guideLines, guideProblems, keysText, parseBlocks, parseInline, plainText, type Block } from '../src/shared/guide'
 import { HELP_FILES, HELP_TOPICS, parseTopics } from '../src/shared/help'
 import { findHelp, HELP_GROUPS, spotOf } from '../src/shared/helpCenter'
-import { HANDBOOK, handbookHtml, handbookSections, parseChapter } from '../src/shared/handbook'
+import { bookHtml, bookSections, parseChapter } from '../src/shared/book'
+import { BOOKS } from '../src/shared/manual'
 import { resolveBindings } from '../src/shared/shortcuts'
 
 /**
  * Round 211: the words in src/guide against the app as it is. When a button, a key, a page or an article is renamed or removed, this
  * names the file and the text that has to follow. How to write the texts: src/guide/README.md.
  */
+const HANDBOOK = BOOKS.handbook.chapters
 const keys = resolveBindings({}), en = { lang: 'en', keys }
 const TEXTS: { file: string; blocks: Block[] }[] = [
   ...HELP_FILES.flatMap((f) => parseTopics(f.raw).map((t) => ({ file: `${f.file} › ${t.title}`, blocks: t.blocks }))),
-  ...HANDBOOK.map((c) => ({ file: c.file, blocks: c.blocks })),
+  ...Object.values(BOOKS).flatMap((b) => b.chapters).map((c) => ({ file: c.file, blocks: c.blocks })),
   ...TUTORIALS.flatMap((t) => [{ file: t.file, blocks: t.intro }, ...t.steps.map((s) => ({ file: `${t.file} › ${s.title}`, blocks: s.blocks }))])
 ]
 const isTopic = (id: string): boolean => HELP_TOPICS.some((t) => t.id === id)
@@ -53,22 +55,22 @@ describe('the handbook', () => {
     for (const c of HANDBOOK) for (const b of c.blocks) if ('items' in b) for (const i of b.items) expect(plainText(i, en).split(/\s+/).length, `${c.file}: ${i}`).toBeLessThan(45)
   })
   it('prints everything, escaped, without scripts', () => {
-    const p = { ...en, church: 'Grace <b>& Peace', version: '1.0' }, html = handbookHtml(null, p)
+    const p = { ...en, church: 'Grace <b>& Peace', version: '1.0' }, html = bookHtml(BOOKS.handbook, null, p)
     for (const c of HANDBOOK) expect(html).toContain(`</span>${c.title}</h1>`)
     expect(html).toContain('Grace &lt;b&gt;&amp; Peace')
     expect(html).not.toMatch(/<script|\{(key|ui|at|show|read):|\*\*/)
-    const one = handbookHtml('after', p)
+    const one = bookHtml(BOOKS.handbook, 'after', p)
     expect(one).toContain('After the service'); expect(one).not.toContain('class="toc"><li'); expect(one).not.toContain('The three rules')
   })
   it('names the keys this computer uses, and the buttons in its language', () => {
     const mine = resolveBindings({ black: ['F9'], freeze: [] })
     expect(keysText('black', mine)).toBe('F9'); expect(keysText('freeze', mine)).toBe('no key')
     expect(keysText('next', keys)).toBe('Space, Right arrow or Page Down')
-    expect(handbookHtml('one-page', { lang: 'en', keys: mine, church: '', version: '' })).toContain('<kbd>F9</kbd>')
+    expect(bookHtml(BOOKS.handbook, 'one-page', { lang: 'en', keys: mine, church: '', version: '' })).toContain('<kbd>F9</kbd>')
     expect(plainText('{ui:ctl.goLive}', { lang: 'es', keys })).not.toBe('Go Live')
   })
   it('is found by the Help search', () => {
-    const top = (q: string): string[] => findHelp(handbookSections(en), q).topics.slice(0, 3).map((t) => t.id.split('#')[0])
+    const top = (q: string): string[] => findHelp(bookSections(BOOKS.handbook, en), q).topics.slice(0, 3).map((t) => t.id.split('#')[0])
     expect(top('projector unplugged')).toContain('trouble')
     expect(top('shut down')).toContain('after')
   })

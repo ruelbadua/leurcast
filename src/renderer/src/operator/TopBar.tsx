@@ -5,7 +5,7 @@ import { ServiceModeSwitch, useServiceMode } from './serviceMode'
 import { FloatingMenu, MenuIcon, menuItem, type MenuAnchor } from './FloatingMenu'
 import { useUpdates } from './UpdatesCard'
 import { openSettingsAt } from './SettingsDialog'
-import { BookOpen, GraduationCap, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone, Heart, KeyRound, PanelsTopLeft, ClipboardList } from 'lucide-react'
+import { BookOpen, BookText, GraduationCap, Check, Eye, FolderInput, HelpCircle, Image as ImageIcon, ListMusic, Loader2, Monitor, MonitorSmartphone, Music, Presentation, Redo2, Search, Settings as SettingsIcon, Sparkles, Keyboard, ListChecks, Info, TriangleAlert, Undo2, Tv, Radio, Smartphone, Heart, KeyRound, PanelsTopLeft, ClipboardList } from 'lucide-react'
 import { openExtrasEditor } from './openEditors'
 import { sectionsOf } from '@shared/organize'
 import type { MediaAsset, PresentationSummary, SongSummary } from '@shared/types'
@@ -30,7 +30,7 @@ import { useControl } from './controlStore'
 import { isActive } from '@shared/stream'
 import { confirmAsk } from './confirm'
 import { useControlTab } from './ControlViews'
-import { openHandbook, openHelp, openTutorials } from './helpStore'
+import { openBook, openHelp, openTutorials } from './helpStore'
 import { useOperator } from './store'
 
 /** Saved, Saving or Unsaved changes, so the operator always knows whether leaving now would lose work. */
@@ -109,7 +109,8 @@ function HelpMenu({ className, label }: { className: string; label: string }) {
       {anchor && (
         <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Help" width={260}>
           {item('Help topics', BookOpen, () => openHelp(), 'Search every topic (?)')}
-          {item('Operator handbook', ClipboardList, () => openHandbook(), 'A service from preparing to shutting down, with checklists')}
+          {item('Operator handbook', ClipboardList, () => openBook('handbook'), 'A service from preparing to shutting down, with checklists')}
+          {item('User manual', BookText, () => openBook('manual'), 'Every screen, button and setting, with pictures')}
           {item('Guided tutorials', GraduationCap, () => openTutorials(), 'Learn by doing: a card points, waits and goes on')}
           {item('Keyboard shortcuts', Keyboard, () => setDialog('shortcuts'), 'See and change the keys')}
           {item('Getting started tour', Sparkles, () => setDialog('tour'), 'A one-minute tour of a service')}

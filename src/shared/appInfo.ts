@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 213: the User Manual, first four chapters',
+    items: [
+      'Help has a Manual: every button and setting in a table, with what it does and how it is at the start, and pictures of the app. The first chapters are The LeurCast window, Songs, The song editor and Services.',
+      'Save it as a PDF, all of it or one chapter. The PDF has page numbers in the contents and an index of every button from A to Z.',
+      'The Help search looks in the manual too, and Show me works from it and comes back to the same line.',
+      'More chapters follow: presentations, the Bible, media, screens, timers, sound, cameras, streaming, the phone remote and settings.'
+    ]
+  },
+  {
     title: 'Round 212: guided tutorials',
     items: [
       'Help has Tutorials: nine short lessons you do in LeurCast itself. A card points at what to press, waits until you have done it, and goes on. It never presses anything for you.',

@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import type { BookId } from '@shared/book'
+import { bookOf } from '@shared/manual'
 import { PLACES, screenIdOf, spotOf, type HelpSpot, type PlaceId, type ScreenId } from '@shared/helpCenter'
 import type { TourBox } from '@shared/tourPlace'
 import { useControlTab } from './ControlViews'
@@ -11,14 +13,14 @@ import { useShowView, type ShowView, type TimersTab } from './showView'
 import { useOperator, type Mode } from './store'
 
 /** What "Show me" is pointing at: the part itself when it is on the screen, or the screen with a word about when it shows. */
-export interface HelpPoint { topicId: string; /** the handbook chapter it was pressed in */ chapter?: string; spot: HelpSpot; el: HTMLElement | null; found: boolean }
+export interface HelpPoint { topicId: string; /** the chapter of the handbook or the manual it was pressed in */ chapter?: string; spot: HelpSpot; el: HTMLElement | null; found: boolean }
 interface HelpState {
   /** Help opened over an editor or Settings, which stays open behind it. (From everywhere else Help is the dialog 'help'.) */
   over: boolean
   /** The topic to open with; read once when Help opens. */
   wanted: string | null
-  /** The handbook opens at this chapter (and, coming back from Show me, at the line it was pressed in); read once. */
-  book: { chapter: string | null; line?: string } | null
+  /** The handbook or the manual opens at this chapter (and, coming back from Show me, at the line it was pressed in); read once. */
+  book: { id: BookId; chapter: string | null; line?: string } | null
   /** Help opens on the list of tutorials; read once. */
   learn: boolean
   point: HelpPoint | null
@@ -45,7 +47,8 @@ export function openHelp(topicId: string | null = null, book: HelpState['book'] 
   else s.setDialog('help')
 }
 
-export const openHandbook = (chapter: string | null = null, line?: string): void => openHelp(null, { chapter, line })
+export const openBook = (id: BookId, chapter: string | null = null, line?: string): void => openHelp(null, { id, chapter, line })
+export const openChapter = (chapter: string, line?: string): void => openBook(bookOf(chapter).id, chapter, line)
 
 export function openTutorials(): void { openHelp(); useHelp.getState().set({ learn: true }) }
 /** Closes Help and starts a tutorial. */

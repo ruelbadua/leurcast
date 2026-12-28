@@ -1,0 +1,144 @@
+/**
+ * Round 213: takes the pictures of the User Manual from the real app: npm run build, then npm run manual:pictures. It works in a new,
+ * empty library with practice songs that is thrown away afterwards; your own library is not opened. The pictures go to
+ * src/guide/manual/pictures. Names after the command take only those: npm run manual:pictures -- window songs
+ * On Linux without a screen: xvfb-run -a -s "-screen 0 3200x2000x24" npm run manual:pictures
+ */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+const require = createRequire(import.meta.url)
+const { _electron } = require('playwright-core')
+const root = resolve(import.meta.dirname, '..'), out = join(root, 'src/guide/manual/pictures'), only = process.argv.slice(2)
+const profile = mkdtempSync(join(tmpdir(), 'leurcast-pictures-')), sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const WIDTH = 1366, HEIGHT = 768, WIDEST = 1400
+mkdirSync(out, { recursive: true })
+
+const app = await _electron.launch({ executablePath: require('electron'), args: [root, `--profile-dir=${profile}`, '--force-device-scale-factor=2', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env: { ...process.env, CUEDECK_E2E: '1' } })
+let op = null, failed = 0
+try {
+  for (let i = 0; i < 120 && !op; i++) { op = app.windows().find((w) => w.url().includes('#/operator')) ?? null; if (!op) await sleep(250) }
+  op.setDefaultTimeout(6000)
+  await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 40_000 })
+  await app.evaluate(({ BrowserWindow }, [w, h]) => { const b = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('operator')); b.unmaximize(); b.setContentSize(w, h) }, [WIDTH, HEIGHT])
+  await library()
+  await pictures()
+} finally {
+  await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {})
+  await sleep(500)
+  rmSync(profile, { recursive: true, force: true })
+}
+process.exit(failed ? 1 : 0)
+
+/** Practice songs and a service. The words were written for LeurCast; nothing here belongs to anyone else. */
+async function library() {
+  await op.evaluate(async () => {
+    localStorage.setItem('shepherd.tourSeen', '1')
+    await window.api.settings.set('setupChecklistDone', true)
+    const A = window.api, base = await A.presentations.get((await A.presentations.list({ query: '', templates: true, trashed: false }))[0].id)
+    const song = (title, author, key, background, tags, parts, arrangements) => A.songs.create({ title, author, copyright: '', licenseInfo: '', ccliNumber: '', language: 'English', tags, key, background, backgroundMedia: null, format: { ...base.format, fontFamily: 'Inter Variable' }, originalImport: null, arrangements,
+      sections: parts.map(([kind, label, ...slides], i) => ({ id: `p${i}`, kind, label, slides: slides.map((body, j) => ({ id: `p${i}s${j}`, body, notes: '', background: null, media: null, format: null })) })) })
+    const chorus = ['chorus', 'Chorus', '[C]Sing, all the [G]earth, sing [Am]joy to the [F]King\n[C]Every new [G]morning is His'], light = [
+      ['verse', 'Verse 1', '[C]Morning light upon the [F]hills\n[C]Every voice be[G]gins to sing', '[Am]Over valley, over [F]sea\n[G]Hear the bells of morning [C]ring'], chorus,
+      ['verse', 'Verse 2', '[C]Through the shadow and the [F]rain\n[C]You have led us [G]by the hand'], ['bridge', 'Bridge', '[Am]Day by day and [F]night by night\n[C]We will tell what You have [G]done']]
+    const morning = await song('Morning Light', 'LeurCast practice song', 'C', '#16324f', 'Opening, Praise', light, [{ id: 'short', name: 'Short', order: ['Verse 1', 'Chorus', 'Bridge', 'Chorus'] }])
+    await song('Children of the Day', 'LeurCast practice song', 'G', '#3b2f63', 'Youth', [['verse', 'Verse 1', 'We are children of the day\nWalking home along the way']])
+    const evening = await song('Evening Prayer', 'LeurCast practice song', 'D', '#1f2a44', 'Closing', [['verse', 'Verse 1', 'Now the quiet evening falls\nLamps are burning in the halls'], ['chorus', 'Chorus', 'Stay with us until the dawn\nStay when all the light is gone']])
+    await song('Gather Us In Song', 'LeurCast practice song', 'F', '#14463c', 'Opening', [['verse', 'Verse 1', 'Come from near and come from far\nCome exactly as you are']])
+    let p = await A.playlists.create({ name: 'Sunday Service', eventName: 'Morning', serviceDate: new Date().toLocaleDateString('en-CA'), isTemplate: false })
+    const bible = (await A.bible.install('web')).abbreviation // a free one that comes with the app
+    const text = (title, words, background) => ({ type: 'slide', title, text: words, background, media: null })
+    const cue = { mode: 'duration', durationSec: 300, toTime: '10:00', caption: 'The service starts in' }
+    for (const item of [{ type: 'slide', title: 'Countdown', text: '', background: '#0b1220', countdown: cue }, text('Welcome', 'Welcome\nWe are glad you are here', '#22315a'), { type: 'song', songId: morning.id }, { type: 'song', songId: evening.id },
+      { type: 'bible', translation: bible, reference: 'Psalm 100:1-2', options: (await A.settings.get()).bible.options }, text('Sermon', 'A Grateful Heart', '#4a2b3d'), text('Offering', 'Offering', '#1d4036')]) p = await A.playlists.addItem(p.id, item)
+    const at = (title) => p.items.find((i) => i.title === title)?.id
+    for (const [title, min] of [['Welcome', 3], ['Morning Light', 5], ['Evening Prayer', 5], ['Sermon', 30], ['Offering', 4]]) if (at(title)) p = await A.playlists.updateItem(p.id, at(title), { plannedSec: min * 60, ...(title === 'Morning Light' ? { notes: 'Wait for the band', hotkey: 'G' } : {}) })
+    p = await A.playlists.setItemGroup(p.id, [at('Morning Light'), at('Evening Prayer')], 'Worship')
+    await A.sermon.save(p.id, { title: 'A Grateful Heart', body: '# Welcome\nThank everyone for coming\n- Read Psalm 100\n- A story about the harvest\n---\n# First point\nGive thanks **every day**' })
+  })
+  await op.reload()
+  await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 })
+  for (let calm = 0; calm < 4;) { // the welcome windows of a first start
+    const open = await op.evaluate(() => { const d = [...document.querySelectorAll('.fixed.inset-0')].pop(); if (!d) return false; [...d.querySelectorAll('button')].find((b) => /skip|close|not now|later|got it|start free/i.test(`${b.textContent}${b.ariaLabel ?? ''}`))?.click(); return true })
+    if (open) { await op.keyboard.press('Escape'); calm = 0 } else calm++
+    await sleep(250)
+  }
+}
+
+/** The box around some parts of the window, with a little room. */
+async function around(selectors, room = 8) {
+  const b = await op.evaluate((list) => {
+    const r = list.flatMap((s) => [...document.querySelectorAll(s)]).map((e) => { // only what shows: a list that scrolls hides the rest
+      const r = e.getBoundingClientRect(), b = { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+      for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflow !== 'visible') { const q = p.getBoundingClientRect(); b.left = Math.max(b.left, q.left); b.top = Math.max(b.top, q.top); b.right = Math.min(b.right, q.right); b.bottom = Math.min(b.bottom, q.bottom) }
+      return { ...b, width: b.right - b.left, height: b.bottom - b.top }
+    }).filter((x) => x.width > 0 && x.height > 0)
+    return r.length ? { l: Math.min(...r.map((x) => x.left)), t: Math.min(...r.map((x) => x.top)), r: Math.max(...r.map((x) => x.right)), b: Math.max(...r.map((x) => x.bottom)) } : null
+  }, selectors)
+  if (!b) throw new Error(`nothing shows for ${selectors.join(', ')}`)
+  const x = Math.max(0, b.l - room), y = Math.max(0, b.t - room)
+  return { x, y, width: Math.min(WIDTH, b.r + room) - x, height: Math.min(HEIGHT, b.b + room) - y }
+}
+/** One picture: the parts it shows (or the whole window), cut to a height if given, saved small. */
+async function snap(name, selectors, { room, height, badges, rows = 1 } = {}) {
+  await op.mouse.move(WIDTH / 2, 2); await sleep(500)
+  if (badges) await op.evaluate((list) => list.forEach(([sel, dx, dy], i) => {
+    const r = document.querySelector(sel).getBoundingClientRect(), b = document.createElement('div')
+    b.className = 'picture-badge'; b.textContent = String(i + 1)
+    b.style.cssText = `position:fixed;z-index:99999;left:${r.left + r.width * dx - 17}px;top:${r.top + r.height * dy - 17}px;width:34px;height:34px;border-radius:50%;background:#f5b301;color:#111;font:700 19px/34px sans-serif;text-align:center;box-shadow:0 0 0 3px #111`
+    document.body.append(b)
+  }), badges)
+  const clip = selectors ? await around(selectors, room) : { x: 0, y: 0, width: WIDTH, height: HEIGHT }
+  if (height) clip.height = Math.min(clip.height, height)
+  const png = (await op.screenshot({ clip, animations: 'disabled' })).toString('base64')
+  await op.evaluate(() => document.querySelectorAll('.picture-badge').forEach((b) => b.remove()))
+  const webp = await op.evaluate(async ([data, widest, rows]) => {
+    const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode()
+    const w = img.width / rows, k = Math.min(1, widest / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(img.height * k) * rows + 12 * (rows - 1)
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; for (let i = 0; i < rows; i++) g.drawImage(img, i * w, 0, w, img.height, 0, i * (Math.round(img.height * k) + 12), c.width, Math.round(img.height * k)) // a long bar: its halves under each other
+    return c.toDataURL('image/webp', 0.82).split(',')[1]
+  }, [png, WIDEST, rows])
+  writeFileSync(join(out, `${name}.webp`), Buffer.from(webp, 'base64'))
+  console.log(`  ${name}.webp  ${Math.round(webp.length * 0.75 / 1024)} KB  ${Math.round(clip.width)} × ${Math.round(clip.height)}`)
+}
+
+async function pictures() {
+  const click = (sel) => op.locator(sel).first().click(), escape = async () => { await op.keyboard.press('Escape'); await sleep(300) }
+  const page = async (id) => { await click(`[data-module="${id}"]`); await sleep(400) }, name = (n) => op.getByRole('button', { name: n, exact: true }).first().click()
+  const dialog = '[role="dialog"][aria-modal="true"]'
+  // Each picture brings the window to its place by itself, so one alone can be taken again.
+  const song = async () => { await page('songs'); await op.locator('[data-sidebar] li').filter({ hasText: 'Morning Light' }).first().click(); await sleep(500) }
+  const service = async (item) => { await page('playlist'); const tab = op.locator('[data-part="tab-services"]'); if (await tab.count()) { await tab.first().click(); await sleep(300) } await op.locator('[data-sidebar] li').filter({ hasText: 'Sunday Service' }).first().click(); await sleep(600)
+    if (item) { await op.locator('[data-sidebar] li').filter({ hasText: item }).last().click(); await sleep(500) } }
+  const quiet = () => op.getByText('Opened the audience screen').waitFor({ state: 'hidden', timeout: 15_000 }) // the message goes away by itself
+  const live = async () => { await song(); await click('[data-go-live]'); await sleep(900); await quiet() }
+  const end = async () => { await op.evaluate(() => window.api.live.dispatch({ type: 'clearAll' })).catch(() => {}); await sleep(400) }
+  const studio = async (tab) => { await song(); await click('[data-edit-song]'); await op.locator(`${dialog} aside`).first().waitFor(); await sleep(500); if (tab) { await op.locator(`${dialog} [role="tab"]`).filter({ hasText: tab }).first().click(); await sleep(400) } }
+  const all = {
+    window: async () => { await live(); await snap('window', null, { badges: [['[data-status-search],#global-search', 0.5, 1.1], ['[data-module="songs"]', 0.5, 1], ['[data-sidebar]', 0.5, 0.6], ['main', 0.5, 0.75], ['footer', 0.5, 0.1]] }); await end() },
+    'bottom-bar': async () => { await live(); await snap('bottom-bar', ['footer'], { room: 0, rows: 2 }); await end() },
+    'top-bar': async () => { await song(); await snap('top-bar', ['header'], { room: 0, height: 60, rows: 2 }) },
+    'right-column': async () => { await live(); await snap('right-column', ['section[aria-label="Live"]', 'section[aria-label="Up next"]'], { room: 4 }); await end() },
+    songs: async () => { await song(); await snap('songs', ['[data-sidebar]', 'main'], { room: 0 }) },
+    'new-song': async () => { await page('songs'); await name('New song'); await op.locator('[data-part="song-title"]').fill('Walk With Us'); await op.locator('[data-part="song-words"]').fill('[Verse 1]\nWalk with us along the road\nCarry every heavy load\n\n[Chorus]\nLead us home, lead us home'); await snap('new-song', [dialog], { room: 0 }); await escape() },
+    arrangement: async () => { await song(); const s = 'section[aria-label="Arrangements"]'; if (!(await op.locator(s).getByText('Add:').count())) await op.locator(s).getByRole('button', { name: /^Short/ }).first().click(); await sleep(300); await snap('arrangement', [s], { room: 4 }) },
+    print: async () => { await song(); await name('Print'); await op.locator(`${dialog} iframe`).first().waitFor(); await sleep(800); await snap('print', [dialog], { room: 0 }); await escape() },
+    editor: async () => { await studio(); await snap('editor', [dialog], { room: 0, badges: [[`${dialog} input`, 0.5, 0.5], [`${dialog} aside`, 0.5, 0.75], [`${dialog} main`, 0.5, 0.3], [`${dialog} aside[aria-label="Slides"]`, 0.5, 0.75]] }); await escape() },
+    style: async () => { await studio('style'); await snap('style', [`${dialog} aside[aria-label="Slide settings"]`], { room: 0 }); await escape() },
+    motion: async () => { await studio('motion'); await snap('motion', [`${dialog} aside[aria-label="Slide settings"]`], { room: 0 }); await escape() },
+    'slide-words': async () => { await studio(); await op.locator(`${dialog} main`).evaluate((m) => m.scrollTo(0, 260)); await snap('slide-words', [`${dialog} main`], { room: 0 }); await escape() },
+    service: async () => { await service('Morning Light'); await snap('service', null) },
+    'new-service': async () => { await page('playlist'); await op.locator('[data-part="tab-services"]').first().click().catch(() => {}); await name('New service'); await snap('new-service', [dialog], { room: 0 }); await escape() },
+    order: async () => { await service('Morning Light'); await snap('order', ['[data-sidebar]'], { room: 0, height: 440 }) },
+    slides: async () => { await service('Morning Light'); await snap('slides', ['main'], { room: 0 }) },
+    item: async () => { await service('Morning Light'); await op.locator('aside[aria-label="Properties"]').last().evaluate((e) => e.scrollIntoView({ block: 'start' })); await snap('item', ['aside[aria-label="Properties"]'], { room: 0 }) },
+    clock: async () => { await service('Welcome'); await click('[data-go-live]'); await sleep(1500); await op.locator('section[aria-label="Service clock"]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await snap('clock', ['section[aria-label="Service clock"]'], { room: 0 }); await end() },
+    sermon: async () => { await service(); await click('[data-help="sermon-notes"]'); await sleep(500); await snap('sermon', [dialog], { room: 0 }); await escape() }
+  }
+  for (const [id, take] of Object.entries(all)) {
+    if (only.length && !only.includes(id)) continue
+    try { await take() } catch (e) { failed++; console.error(`  ${id}: ${String(e).split('\n')[0]}`); if (process.env.PICTURES_DEBUG) await op.screenshot({ path: join(process.env.PICTURES_DEBUG, `${id}.png`) }); await op.keyboard.press('Escape'); await op.keyboard.press('Escape'); await sleep(300) }
+  }
+}

@@ -8,7 +8,7 @@ export const ta: Dict = {
   'top.audienceOn': 'சபை: {name}', 'top.audienceWindow': 'சபை: சாளரம் (ஒரே திரை)', 'top.open': 'திற', 'top.close': 'மூடு',
   'top.exitFullscreen': 'முழுத்திரையிலிருந்து வெளியேறு', 'top.returnFullscreen': 'முழுத்திரைக்குத் திரும்பு', 'top.stageOff': 'மேடைத் திரை அணைக்கப்பட்டுள்ளது — திற',
   'top.stageOn': 'மேடை: {name} — மூடு', 'top.stageFull': 'மேடை முழுத்திரை', 'top.stageExitFull': 'மேடை முழுத்திரையிலிருந்து வெளியேறு',
-  'top.settings': 'அமைப்புகள்', 'top.help': 'உதவி மற்றும் குறுக்குவழிகள்',
+  'top.settings': 'அமைப்புகள்', 'top.help': 'உதவி மற்றும் குறுக்குவழிகள்', 'top.helpHere': 'இந்தத் திரைக்கான உதவி',
   'top.windowWord': 'சாளரம்',
   'live.clear': 'வெளியீடு காலி', 'live.black': 'கருப்புத் திரை', 'live.test': 'சோதனை வடிவம்', 'live.frozen': 'உறைந்துள்ளது', 'live.live': 'நேரலை',
   'ctl.previous': 'முந்தையது', 'ctl.next': 'அடுத்தது', 'ctl.item': 'உருப்படி', 'ctl.goLive': 'நேரலையில் காட்டு', 'ctl.endLive': 'நேரலை முடி', 'ctl.show': 'காட்டு', 'ctl.cut': 'நேரடி மாற்றம்', 'ctl.clearText': 'உரையை மறை',

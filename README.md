@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 210: the Help Center
+
+- **Help opens at the screen you are on**: a ? beside More, in Settings and in every editor, and the ? key. That screen's topics come first, then all 187 in 14 groups. Over an editor or Settings, Help opens on top and nothing is closed (`HelpPanel.tsx`, `helpStore.ts`).
+- **Show me** (`HelpPointer.tsx`): opens the screen a topic is about and puts a frame around the part. It never presses a button and sends nothing live; clicks go through the frame, and it ends with a click anywhere or Escape. When the part does not show (no song open, for example), the card says what to do first. Four topics about no particular place have no Show me.
+- **Search** (`findHelp` in `src/shared/helpCenter.ts`): forgives spelling and says what it searched for, leaves out small words, understands common Tagalog words, and offers the closest topics when none has every word. The articles themselves are in English.
+- Groups, places and the topics of each screen are one table in `helpCenter.ts`; `tests/round210.test.ts` fails when a topic is missing from it. The handbook and the manual can use the same table.
+- **Help text corrected**: names of older menus (Settings > Displays & Output, "the library on the left") are now the present ones, and round numbers are gone.
+
 ## Round 209: ready-made messages on the phone and the desk, and several slides at once in the song editor
 
 - **Ready-made messages** (`readyMessages`): under Announce on screen on the phone remote and the technician desk, for the stage, the audience screen or both. They are sent only to devices that may announce (`WebServer.quickFor`); a changed list arrives by itself.

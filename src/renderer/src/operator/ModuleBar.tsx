@@ -11,6 +11,7 @@ import { openSettingsAt } from './SettingsDialog'
 import { updateUi, useUi } from './uiPrefs'
 import type { ScreenPart } from '@shared/uiPrefs'
 import { useT } from './useT'
+import { HelpButton } from './HelpButton'
 
 // Selected: the accent colour for the words and the icon, and an underline that slides in. Others light up softly under the pointer.
 const tab = (on: boolean, tight = false) => `nav-tab group relative flex shrink-0 items-center gap-2 whitespace-nowrap ${tight ? 'px-2.5' : 'px-3.5'} py-2.5 text-sm transition-[color,background-color] duration-200 ${on ? 'font-semibold text-preview' : 'text-muted hover:text-ink'}`
@@ -70,6 +71,9 @@ export function ModuleBar() {
   const mediaCategory = useMedia((s) => s.category)
   const current = activeModule(mode, view, presCategory)
   const mediaOn = current === 'media'
+  const named = [...MODULES, ...SHOW_MODULES].find((m) => m.id === current)
+  const extra: Partial<Record<typeof mode, Key>> = { scratch: 'nav.scratch', themes: 'nav.themes', control: 'nav.control', recent: 'nav.recent', presentations: 'nav.announcements' }
+  const screenName = t(named?.key ?? (mediaOn ? 'nav.media' : extra[mode] ?? 'nav.songs'))
   const nav = useRef<HTMLElement>(null)
   // 0: every label · 1: Countdown, Audience and Stage as icons · 2: Songs and Scripture too · 3: every tab but the open one.
   const fit = useFit(nav, 3)
@@ -107,6 +111,7 @@ export function ModuleBar() {
       </DropMenu>}
       {SHOW_MODULES.map((m) => moduleTab(m, 1))}
       <div className="ml-auto" />
+      <HelpButton bar what={screenName} />
       <DropMenu align="right" label={t('mod.more')} on={current === null} tight={tight} iconOnly={current !== null && fit >= 3} icon={<Layers size={16} aria-hidden className={current === null ? 'text-preview' : ''} />}>
         {(close) => (
           <>

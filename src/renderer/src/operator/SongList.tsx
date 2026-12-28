@@ -87,7 +87,7 @@ export function SongList() {
         {view.rows.map((s, i) => {
           const on = isPicked.has(s.id), height = view.height(s)
           return (
-            <li key={s.id} className={`group relative ${height ? 'overflow-hidden' : ''}`} style={{ height }} aria-setsize={shown.length} aria-posinset={view.first + i + 1}>
+            <li key={s.id} data-help="song-row" className={`group relative ${height ? 'overflow-hidden' : ''}`} style={{ height }} aria-setsize={shown.length} aria-posinset={view.first + i + 1}>
               <button onClick={(e) => click(e, s.id)} onDoubleClick={() => void openSong(s.id).then(() => setDialog('songStudio'))} aria-current={song?.id === s.id} aria-selected={on}
                 title="Click to open · double-click for the song editor · Ctrl+Click to pick several · Shift+Click to pick a run"
                 className={`flex w-full items-start gap-2 rounded-sm py-1.5 pl-2 pr-16 text-left ${on ? 'bg-preview/15 ring-1 ring-inset ring-preview/60' : song?.id === s.id ? 'bg-raised' : 'hover:bg-raised/60'}`}>

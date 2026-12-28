@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 210: the Help Center',
+    items: [
+      'A ? on every screen, in Settings and in every editor: Help opens at the topics about what you are looking at. The ? key does the same.',
+      'Show me: Help opens the right screen and puts a frame around the part. It never presses a button and nothing goes live, so it is safe during a service.',
+      'Search forgives spelling (“contdown”), takes whole questions and understands common Tagalog words (“walang tunog”). The articles are in English.',
+      'All topics in 14 groups, with “When something goes wrong” as its own group, and related topics under each article.',
+      'Help now uses the present names of every menu.'
+    ]
+  },
+  {
     title: 'Round 209: ready-made messages on the phone and the technician desk',
     items: [
       'Phone remote and technician desk: your ready-made messages from Chat are under Announce on screen. One tap shows one on the stage, the audience screen or both.',

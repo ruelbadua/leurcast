@@ -85,9 +85,9 @@ export function PlaylistBody() {
             if (await confirmAsk(`Delete “${p.name}” permanently? The service order and its sermon notes are erased and cannot be restored. Songs, presentations and media in your library are not affected.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void purgePlaylist()
           }}><Trash2 size={14} aria-hidden /> Delete permanently</button>
         </>) : <>
-          <button className={toolBtn} disabled={p.items.length === 0} title="Run sheet: the order of service as a PDF for the band and tech team" onClick={() => setDialog('runSheet')}><Printer size={14} aria-hidden /><span className="tool-label">Run sheet</span></button>
+          <button className={toolBtn} disabled={p.items.length === 0} data-help="run-sheet" title="Run sheet: the order of service as a PDF for the band and tech team" onClick={() => setDialog('runSheet')}><Printer size={14} aria-hidden /><span className="tool-label">Run sheet</span></button>
           <button className={toolBtn} disabled={!p.items.some((i) => i.type === 'song')} title="Chord charts or lyric sheets for every song of this service, in today's keys" onClick={() => setChart(true)}><Music4 size={14} aria-hidden /><span className="tool-label">Chord charts</span></button>
-          <button className={toolBtn} title="Sermon notes: shown a page at a time on the stage display, and printable" onClick={() => setNotes(true)}><BookOpenText size={14} aria-hidden /><span className="tool-label">Sermon notes</span></button>
+          <button className={toolBtn} data-help="sermon-notes" title="Sermon notes: shown a page at a time on the stage display, and printable" onClick={() => setNotes(true)}><BookOpenText size={14} aria-hidden /><span className="tool-label">Sermon notes</span></button>
         </>}
         more={playlistTrash ? [] : [
           { label: 'Duplicate', icon: <Copy size={14} aria-hidden />, run: () => void duplicatePlaylist() },

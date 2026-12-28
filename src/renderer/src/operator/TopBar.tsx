@@ -30,6 +30,7 @@ import { useControl } from './controlStore'
 import { isActive } from '@shared/stream'
 import { confirmAsk } from './confirm'
 import { useControlTab } from './ControlViews'
+import { openHelp } from './helpStore'
 import { useOperator } from './store'
 
 /** Saved, Saving or Unsaved changes, so the operator always knows whether leaving now would lose work. */
@@ -107,7 +108,7 @@ function HelpMenu({ className, label }: { className: string; label: string }) {
         onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}><HelpAngel /></button>
       {anchor && (
         <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="Help" width={260}>
-          {item('Help topics', BookOpen, () => setDialog('help'), 'Search every topic (?)')}
+          {item('Help topics', BookOpen, () => openHelp(), 'Search every topic (?)')}
           {item('Keyboard shortcuts', Keyboard, () => setDialog('shortcuts'), 'See and change the keys')}
           {item('Getting started tour', Sparkles, () => setDialog('tour'), 'A one-minute tour of a service')}
           {item('Setup checklist', ListChecks, () => setDialog('checklist'), 'Screens, stream, sound, chat and backup')}

@@ -8,7 +8,7 @@ export const uk: Dict = {
   'top.audienceOn': 'Зал: {name}', 'top.audienceWindow': 'Зал: вікно (один екран)', 'top.open': 'Відкрити', 'top.close': 'Закрити',
   'top.exitFullscreen': 'Вийти з повного екрана', 'top.returnFullscreen': 'Повернути повний екран', 'top.stageOff': 'Екран сцени вимкнено — Відкрити',
   'top.stageOn': 'Сцена: {name} — Закрити', 'top.stageFull': 'Сцена на весь екран', 'top.stageExitFull': 'Вийти з повного екрана сцени',
-  'top.settings': 'Налаштування', 'top.help': 'Довідка та гарячі клавіші',
+  'top.settings': 'Налаштування', 'top.help': 'Довідка та гарячі клавіші', 'top.helpHere': 'Довідка щодо цього екрана',
   'top.windowWord': 'вікно',
   'live.clear': 'Вивід порожній', 'live.black': 'ЧОРНИЙ ЕКРАН', 'live.test': 'ТЕСТОВА ТАБЛИЦЯ', 'live.frozen': 'ЗАМОРОЖЕНО', 'live.live': 'В ЕФІРІ',
   'ctl.previous': 'Назад', 'ctl.next': 'Далі', 'ctl.item': 'Пункт', 'ctl.goLive': 'В ефір', 'ctl.endLive': 'Завершити', 'ctl.show': 'Показати', 'ctl.cut': 'Без переходу', 'ctl.clearText': 'Сховати текст',

@@ -8,7 +8,7 @@ export const ar: Dict = {
   'top.audienceOn': 'الحضور: {name}', 'top.audienceWindow': 'الحضور: نافذة (شاشة واحدة)', 'top.open': 'فتح', 'top.close': 'إغلاق',
   'top.exitFullscreen': 'الخروج من ملء الشاشة', 'top.returnFullscreen': 'العودة إلى ملء الشاشة', 'top.stageOff': 'شاشة المسرح متوقفة — فتح',
   'top.stageOn': 'المسرح: {name} — إغلاق', 'top.stageFull': 'المسرح بملء الشاشة', 'top.stageExitFull': 'الخروج من ملء شاشة المسرح',
-  'top.settings': 'الإعدادات', 'top.help': 'المساعدة والاختصارات',
+  'top.settings': 'الإعدادات', 'top.help': 'المساعدة والاختصارات', 'top.helpHere': 'مساعدة لهذه الشاشة',
   'top.windowWord': 'نافذة',
   'live.clear': 'الإخراج فارغ', 'live.black': 'شاشة سوداء', 'live.test': 'نمط الاختبار', 'live.frozen': 'مجمّد', 'live.live': 'مباشر',
   'ctl.previous': 'السابق', 'ctl.next': 'التالي', 'ctl.item': 'البند', 'ctl.goLive': 'عرض مباشر', 'ctl.endLive': 'إنهاء البث', 'ctl.show': 'عرض', 'ctl.cut': 'قطع', 'ctl.clearText': 'إخفاء النص',

@@ -8,7 +8,7 @@ export const ko: Dict = {
   'top.audienceOn': '회중: {name}', 'top.audienceWindow': '회중: 창 (단일 디스플레이)', 'top.open': '열기', 'top.close': '닫기',
   'top.exitFullscreen': '전체 화면 종료', 'top.returnFullscreen': '전체 화면으로 돌아가기', 'top.stageOff': '무대 화면 꺼짐 — 열기',
   'top.stageOn': '무대: {name} — 닫기', 'top.stageFull': '무대 전체 화면', 'top.stageExitFull': '무대 전체 화면 종료',
-  'top.settings': '설정', 'top.help': '도움말 및 단축키',
+  'top.settings': '설정', 'top.help': '도움말 및 단축키', 'top.helpHere': '이 화면 도움말',
   'top.windowWord': '창',
   'live.clear': '출력 비움', 'live.black': '검은 화면', 'live.test': '테스트 패턴', 'live.frozen': '정지됨', 'live.live': '송출 중',
   'ctl.previous': '이전', 'ctl.next': '다음', 'ctl.item': '항목', 'ctl.goLive': '송출', 'ctl.endLive': '송출 종료', 'ctl.show': '표시', 'ctl.cut': '즉시 전환', 'ctl.clearText': '텍스트 숨기기',

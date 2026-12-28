@@ -34,9 +34,10 @@ const TABS: { id: Tab; label: string; blurb: string }[] = [
   { id: 'schedule', label: 'Schedule', blurb: 'Actions that happen by themselves at set times: the countdown, the announcement loop, going live, music.' }
 ]
 
-function EditorCard({ title, blurb, action, onOpen }: { title: string; blurb: string; action: string; onOpen: () => void }) {
+/** `mark`: what Help's "Show me" points at. */
+function EditorCard({ title, blurb, action, onOpen, mark }: { title: string; blurb: string; action: string; onOpen: () => void; mark?: string }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-line bg-panel p-4">
+    <div data-help={mark} className="flex items-center gap-4 rounded-xl border border-line bg-panel p-4">
       <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-ink">{title}</h3><p className="text-xs text-muted">{blurb}</p></div>
       <button className="shrink-0 rounded-lg bg-preview px-4 py-2 text-sm font-semibold text-onaccent" onClick={onOpen}>{action}</button>
     </div>
@@ -60,7 +61,7 @@ export function ShowSetupBody() {
             ))}
           </div>
           <p className="text-xs text-muted">{TABS.find((t) => t.id === tab)?.blurb} Show and hide them here or with the Timers button beside Black screen.</p>
-          {tab === 'countdown' && <EditorCard title="Countdown screen" blurb="Choose how it counts, what it says, its look and where it shows, then send it live. A countdown can also be a service item (Add › Countdown)." action="Open the countdown editor" onOpen={() => setDialog('editCountdown')} />}
+          {tab === 'countdown' && <EditorCard mark="countdown-screen" title="Countdown screen" blurb="Choose how it counts, what it says, its look and where it shows, then send it live. A countdown can also be a service item (Add › Countdown)." action="Open the countdown editor" onOpen={() => setDialog('editCountdown')} />}
           {tab === 'timers' && <TimersTab />}
           {tab === 'messages' && <MessagesTab />}
           {tab === 'props' && <PropsTab />}
@@ -70,18 +71,18 @@ export function ShowSetupBody() {
       {view === 'audience' && (
         <>
           <ScreenPanel kind="audience" />
-          <EditorCard title="Audience layout editor" blurb="Arrange the audience screen: where the lyrics go, where the song credit goes, and where the logo and props sit. Drag on a preview, like the stage editor." action="Edit the audience layout" onOpen={() => setDialog('editAudience')} />
-          <EditorCard title="Slide designer" blurb="Design slides from ready designs, shapes, icons, pictures and the live camera, animate every object on a timeline, and send them live or into a service at once." action="Open the slide designer" onOpen={() => setDialog('designSlide')} />
+          <EditorCard mark="audience-layout-editor" title="Audience layout editor" blurb="Arrange the audience screen: where the lyrics go, where the song credit goes, and where the logo and props sit. Drag on a preview, like the stage editor." action="Edit the audience layout" onOpen={() => setDialog('editAudience')} />
+          <EditorCard mark="slide-designer" title="Slide designer" blurb="Design slides from ready designs, shapes, icons, pictures and the live camera, animate every object on a timeline, and send them live or into a service at once." action="Open the slide designer" onOpen={() => setDialog('designSlide')} />
           <EditorCard title="Timers, messages and props" blurb="Messages over the slides, props such as a logo or lower third, and timers." action="Open timers and messages" onOpen={() => { useShowView.getState().setView('overlays'); useShowView.getState().setTab('messages') }} />
           <h3 className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Second Screen</h3>
           <ScreenPanel kind="output2" variant="compact" />
           <EditorCard title="Second Screen editor" blurb="Another projector or TV: the same picture, slides only, big words for the back of the room, or fill and key for a vision mixer. Pick the look and its display." action="Edit the second screen" onOpen={() => void openOutput2Editor()} />
           <h3 className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Extra Outputs</h3>
-          <EditorCard title="LED side walls and more screens" blurb="Up to four more outputs, each with its own shape, text position and background. Part of LeurCast Pro." action="Set up extra outputs" onOpen={() => void openExtrasEditor()} />
+          <EditorCard mark="extra-outputs" title="LED side walls and more screens" blurb="Up to four more outputs, each with its own shape, text position and background. Part of LeurCast Pro." action="Set up extra outputs" onOpen={() => void openExtrasEditor()} />
         </>
       )}
       {view === 'streaming' && <StreamingWorkspace />}
-      {view === 'stage' && (<><ScreenPanel kind="stage" /><EditorCard title="Stage layout editor" blurb="Arrange what your band or speaker sees, send them a message only the stage can read, and keep quick messages ready." action="Edit the stage layout" onOpen={() => setDialog('editStage')} /><StageTab /></>)}
+      {view === 'stage' && (<><ScreenPanel kind="stage" /><EditorCard mark="stage-layout-editor" title="Stage layout editor" blurb="Arrange what your band or speaker sees, send them a message only the stage can read, and keep quick messages ready." action="Edit the stage layout" onOpen={() => setDialog('editStage')} /><StageTab /></>)}
     </section>
   )
 }

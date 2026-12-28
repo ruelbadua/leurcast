@@ -8,7 +8,7 @@ export const id: Dict = {
   'top.audienceOn': 'Jemaat: {name}', 'top.audienceWindow': 'Jemaat: jendela (satu layar)', 'top.open': 'Buka', 'top.close': 'Tutup',
   'top.exitFullscreen': 'Keluar dari layar penuh', 'top.returnFullscreen': 'Kembali ke layar penuh', 'top.stageOff': 'Layar panggung mati — Buka',
   'top.stageOn': 'Panggung: {name} — Tutup', 'top.stageFull': 'Panggung layar penuh', 'top.stageExitFull': 'Keluar dari layar penuh panggung',
-  'top.settings': 'Pengaturan', 'top.help': 'Bantuan dan pintasan',
+  'top.settings': 'Pengaturan', 'top.help': 'Bantuan dan pintasan', 'top.helpHere': 'Bantuan untuk layar ini',
   'top.windowWord': 'jendela',
   'live.clear': 'Keluaran kosong', 'live.black': 'LAYAR HITAM', 'live.test': 'POLA UJI', 'live.frozen': 'DIBEKUKAN', 'live.live': 'TAYANG',
   'ctl.previous': 'Sebelumnya', 'ctl.next': 'Berikutnya', 'ctl.item': 'Item', 'ctl.goLive': 'Tayangkan', 'ctl.endLive': 'Akhiri', 'ctl.show': 'Tampilkan', 'ctl.cut': 'Potong', 'ctl.clearText': 'Sembunyikan teks',

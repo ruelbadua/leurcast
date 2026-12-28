@@ -21,6 +21,8 @@ import { AudioPage, BiblePage } from './SettingsExtra'
 import { CustomSize, EdgeBlendCard, KeyStyleRows, MappingCard } from './OutputMappingCards'
 import type { Key } from '@shared/i18n'
 import { Modal } from './Panels'
+import { HelpButton } from './HelpButton'
+import { settingsPage } from './helpStore'
 import { useAppearancePreview } from './appearancePreview'
 import { useMedia } from './mediaStore'
 import { useOperator } from './store'
@@ -361,7 +363,7 @@ function DisplayTabs({ tab, onTab }: { tab: DisplayTab; onTab: (t: DisplayTab) =
   return (
     <div role="tablist" aria-label="Displays and output" className="flex flex-wrap gap-1 rounded-xl border border-line bg-base/50 p-1" data-display-tabs>
       {DISPLAY_TABS.map((d) => (
-        <button key={d.id} role="tab" aria-selected={tab === d.id} onClick={() => onTab(d.id)}
+        <button key={d.id} role="tab" data-help={`${d.id}-tab`} aria-selected={tab === d.id} onClick={() => onTab(d.id)}
           className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors ${tab === d.id ? 'bg-preview font-semibold text-onaccent shadow-card' : 'text-muted hover:bg-raised hover:text-ink'}`}>{d.label}</button>
       ))}
     </div>
@@ -391,6 +393,7 @@ export function SettingsDialog() {
     window.addEventListener('leurcast:settings-page', go)
     return () => window.removeEventListener('leurcast:settings-page', go)
   }, [])
+  useEffect(() => { settingsPage.now = section; return () => { settingsPage.now = null } }, [section])
   const [displayTab, setDisplayTab] = useState<DisplayTab>('screens')
   const show = (part: Section): boolean => (SECTIONS.find((g) => g.id === section)?.members ?? [section]).includes(part)
   const openPicker = useMedia((s) => s.openPicker)
@@ -401,7 +404,7 @@ export function SettingsDialog() {
   const sizes = shape?.sizes ?? []
   const setSize = (w: number, h: number) => void saveSetting('outputWidth', w).then(() => saveSetting('outputHeight', h))
   return (
-    <Modal title={t('settings.title')} width={900}>
+    <Modal title={t('settings.title')} width={900} headerExtra={<HelpButton what={t('settings.title')} />}>
       {/* Round 166: the page list fits the dialog's height. Its 12 rows were 48 px each (620 px), so on a window under about 760 px
           tall, or with a larger Interface scale, the list got its own scroll bar. Now each row takes an equal share of the height
           (at most 46 px, at least 30 px), so the list only scrolls on a window too short for 12 rows of 30 px. */}

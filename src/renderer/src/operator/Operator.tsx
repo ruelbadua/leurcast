@@ -51,6 +51,8 @@ import { ImportSlidesDialog } from './ImportSlides'
 import { AddCameraDialog } from './AddCameraDialog'
 import { ChordSettings } from './ChordSettings'
 import { HelpPanel } from './HelpPanel'
+import { HelpPointer } from './HelpPointer'
+import { useHelp } from './helpStore'
 import { useT } from './useT'
 import { isRtl, pickLanguage } from '@shared/i18n'
 import { Tour, tourSeen } from './Tour'
@@ -181,6 +183,15 @@ function runAction(id: ActionId, s: ReturnType<typeof useOperator.getState>): vo
     case 'undo': if (s.settings.ui?.serviceMode) return; if (s.mode === 'songs') s.undoSong(); else if (s.mode === 'presentations') usePresentations.getState().undo(); return
     case 'redo': if (s.settings.ui?.serviceMode) return; if (s.mode === 'songs') s.redoSong(); else if (s.mode === 'presentations') usePresentations.getState().redo(); return
   }
+}
+
+/** Help, as the open dialog or over an editor or Settings; and what its "Show me" points at. */
+function HelpHost() {
+  const dialog = useOperator((s) => s.dialog)
+  const over = useHelp((s) => s.over)
+  // The window under it was closed (a clicker, the phone): Help goes with it.
+  useEffect(() => { if (over && (!dialog || dialog === 'help')) useHelp.getState().set({ over: false }) }, [over, dialog])
+  return <>{(dialog === 'help' || (over && dialog)) && <HelpPanel />}<HelpPointer /></>
 }
 
 /** Key handling uses the (possibly customized) bindings. Plain keys never fire while typing; only Ctrl combos marked for it do. */
@@ -523,7 +534,6 @@ export function Operator() {
       <AudioPlayer />
       <ControlBar />
       {dialog === 'settings' && <SettingsDialog />}
-      {dialog === 'help' && <HelpPanel />}
       {dialog === 'tour' && <Tour />}
       {dialog === 'checklist' && <SetupChecklist />}
       {dialog === 'editWebLink' && <WebLinkDialog />}
@@ -558,6 +568,7 @@ export function Operator() {
       <BibleImportDialog />
       <PrintRoot />
       {dialog === 'transfer' && <TransferDialog />}
+      <HelpHost />
       {dialog === 'checkSongs' && <SongCheckDialog />}
       {dialog === 'planningCenter' && <PlanningCenterDialog />}
       <SlideEditorDialog />

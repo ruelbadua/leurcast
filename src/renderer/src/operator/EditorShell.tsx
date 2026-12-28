@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { snapValue } from '@shared/resize'
 import { X } from 'lucide-react'
+import { HelpButton } from './HelpButton'
 import { RangeInput } from './RangeInput'
 import { NumberBox } from './NumberBox'
 
@@ -32,6 +33,7 @@ export function EditorShell({ title, icon, onClose, children, footer, subtitle, 
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {headerExtra}
+            <HelpButton what={title} />
             <button aria-label="Close" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-raised hover:text-ink"><X size={18} /></button>
           </div>
         </header>

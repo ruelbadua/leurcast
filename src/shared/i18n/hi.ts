@@ -8,7 +8,7 @@ export const hi: Dict = {
   'top.audienceOn': 'श्रोता: {name}', 'top.audienceWindow': 'श्रोता: विंडो (एक डिस्प्ले)', 'top.open': 'खोलें', 'top.close': 'बंद करें',
   'top.exitFullscreen': 'पूर्ण स्क्रीन से बाहर निकलें', 'top.returnFullscreen': 'पूर्ण स्क्रीन पर लौटें', 'top.stageOff': 'मंच की स्क्रीन बंद — खोलें',
   'top.stageOn': 'मंच: {name} — बंद करें', 'top.stageFull': 'मंच पूर्ण स्क्रीन', 'top.stageExitFull': 'मंच की पूर्ण स्क्रीन से बाहर निकलें',
-  'top.settings': 'सेटिंग्स', 'top.help': 'सहायता और शॉर्टकट',
+  'top.settings': 'सेटिंग्स', 'top.help': 'सहायता और शॉर्टकट', 'top.helpHere': 'इस स्क्रीन के लिए सहायता',
   'top.windowWord': 'विंडो',
   'live.clear': 'आउटपुट खाली', 'live.black': 'काली स्क्रीन', 'live.test': 'टेस्ट पैटर्न', 'live.frozen': 'फ़्रीज़', 'live.live': 'लाइव',
   'ctl.previous': 'पिछला', 'ctl.next': 'अगला', 'ctl.item': 'आइटम', 'ctl.goLive': 'लाइव करें', 'ctl.endLive': 'लाइव बंद करें', 'ctl.show': 'दिखाएँ', 'ctl.cut': 'सीधा बदलाव', 'ctl.clearText': 'पाठ छिपाएँ',

@@ -8,7 +8,7 @@ export const es: Dict = {
   'top.audienceOn': 'Público: {name}', 'top.audienceWindow': 'Público: ventana (una sola pantalla)', 'top.open': 'Abrir', 'top.close': 'Cerrar',
   'top.exitFullscreen': 'Salir de pantalla completa', 'top.returnFullscreen': 'Volver a pantalla completa', 'top.stageOff': 'Pantalla de escenario apagada — Abrir',
   'top.stageOn': 'Escenario: {name} — Cerrar', 'top.stageFull': 'Escenario a pantalla completa', 'top.stageExitFull': 'Salir de pantalla completa del escenario',
-  'top.settings': 'Ajustes', 'top.help': 'Ayuda y atajos',
+  'top.settings': 'Ajustes', 'top.help': 'Ayuda y atajos', 'top.helpHere': 'Ayuda para esta pantalla',
   'top.windowWord': 'ventana',
   'live.clear': 'Salida limpia', 'live.black': 'PANTALLA NEGRA', 'live.test': 'PATRÓN DE PRUEBA', 'live.frozen': 'CONGELADO', 'live.live': 'EN VIVO',
   'ctl.previous': 'Anterior', 'ctl.next': 'Siguiente', 'ctl.item': 'Elemento', 'ctl.goLive': 'Proyectar', 'ctl.endLive': 'Terminar', 'ctl.show': 'Mostrar', 'ctl.cut': 'Corte', 'ctl.clearText': 'Ocultar texto',

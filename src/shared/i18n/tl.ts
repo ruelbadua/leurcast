@@ -8,7 +8,7 @@ export const tl: Dict = {
   'top.audienceOn': 'Kongregasyon: {name}', 'top.audienceWindow': 'Kongregasyon: window (isang display)', 'top.open': 'Buksan', 'top.close': 'Isara',
   'top.exitFullscreen': 'Lumabas sa full screen', 'top.returnFullscreen': 'Bumalik sa full screen', 'top.stageOff': 'Patay ang screen ng entablado — Buksan',
   'top.stageOn': 'Entablado: {name} — Isara', 'top.stageFull': 'Full screen ang entablado', 'top.stageExitFull': 'Lumabas sa full screen ng entablado',
-  'top.settings': 'Mga setting', 'top.help': 'Tulong at mga shortcut',
+  'top.settings': 'Mga setting', 'top.help': 'Tulong at mga shortcut', 'top.helpHere': 'Tulong para sa screen na ito',
   'top.windowWord': 'window',
   'live.clear': 'Malinis ang output', 'live.black': 'ITIM NA SCREEN', 'live.test': 'TEST PATTERN', 'live.frozen': 'NAKA-FREEZE', 'live.live': 'LIVE',
   'ctl.previous': 'Nakaraan', 'ctl.next': 'Susunod', 'ctl.item': 'Aytem', 'ctl.goLive': 'I-live', 'ctl.endLive': 'Tapusin', 'ctl.show': 'Ipakita', 'ctl.cut': 'Putol', 'ctl.clearText': 'Itago ang teksto',

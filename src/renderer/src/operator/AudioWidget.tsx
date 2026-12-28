@@ -38,7 +38,7 @@ export function AudioWidget({ compact = false }: { compact?: boolean }) {
   const chip = `flex h-8 ${compact ? 'px-2.5' : 'max-w-[200px] px-3'} items-center gap-1.5 whitespace-nowrap rounded-full border text-xs font-medium`
   return (
     <div ref={box} className="relative flex shrink-0 items-center">
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={track ? `Music: ${track.title}, ${playing ? 'playing' : audio.status}` : 'Background music'}
+      <button data-help="music" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={track ? `Music: ${track.title}, ${playing ? 'playing' : audio.status}` : 'Background music'}
         title={track ? `Background music: ${track.title} (${playing ? 'playing' : audio.status})` : 'Background music: pick a song or playlist to play under the service'}
         className={`${chip} ${playing ? 'border-ok bg-ok/15 text-ok' : track ? 'border-warn/60 text-warn' : 'border-line text-muted hover:border-muted hover:text-ink'}`}>
         {playing ? <AudioLines size={14} aria-hidden className="shrink-0 animate-pulse" /> : <Music2 size={14} aria-hidden className="shrink-0" />}

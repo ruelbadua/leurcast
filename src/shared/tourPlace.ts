@@ -18,3 +18,11 @@ export function tourCardPlace(box: TourBox | null, cw: number, ch: number, vw: n
   if (box.left - gap - cw >= m) return { left: box.left - gap - cw, top: midY }
   return { left: midX, top: clampY(box.top + gap) }
 }
+
+/** Round 210: the "Show me" card: as above, but over a large part it goes to the part's lower right corner, so its title and first controls stay readable. */
+export function pointerCardPlace(box: TourBox | null, cw: number, ch: number, vw: number, vh: number): { left: number; top: number } {
+  const at = tourCardPlace(box, cw, ch, vw, vh)
+  if (!box) return at
+  const over = at.left < box.left + box.width && at.left + cw > box.left && at.top < box.top + box.height && at.top + ch > box.top
+  return over ? { left: Math.max(12, Math.min(box.left + box.width - cw - 14, vw - cw - 12)), top: Math.max(12, Math.min(box.top + box.height - ch - 14, vh - ch - 12)) } : at
+}

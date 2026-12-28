@@ -61,10 +61,10 @@ export function SongBody() {
               </button>
             )}
             {!service && <button className="flex items-center gap-1.5 rounded-lg bg-preview px-3.5 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-edit-song onClick={() => setDialog('songStudio')} title="The song editor: the words, sections, style, motion, notes, the song’s details and the lyrics text, all in one place"><Maximize2 size={14} /> Edit song</button>}
-            <button className={btn} onClick={() => setChart(true)} title="Print a chord chart or lyric sheet"><Printer size={14} /> Print</button>
+            <button className={btn} data-help="song-print" onClick={() => setChart(true)} title="Print a chord chart or lyric sheet"><Printer size={14} /> Print</button>
             {chart && <ChordChartDialog kind="song" onClose={() => setChart(false)} />}
             {!service && <>
-            <button className={btn} onClick={() => setDialog('chords')} title="Write chords, set the key and the key the band plays in, and choose what the stage shows"><Music2 size={14} /> Chords{song.key ? ` · ${song.key}` : song.sections.some((s) => s.slides.some((x) => hasAnyChords(x.body))) ? ' ♪' : ''}…</button>
+            <button className={btn} data-help="song-chords" onClick={() => setDialog('chords')} title="Write chords, set the key and the key the band plays in, and choose what the stage shows"><Music2 size={14} /> Chords{song.key ? ` · ${song.key}` : song.sections.some((s) => s.slides.some((x) => hasAnyChords(x.body))) ? ' ♪' : ''}…</button>
             <button className={btn} onClick={() => void duplicateSong()}><Copy size={14} /> Duplicate</button>
             <button className={`${btn} hover:border-live`} onClick={async () => {
               if (await confirmAsk(`Move “${song.title}” to Deleted songs? You can restore it later. Anything already on the audience screen stays.`)) void deleteSong()

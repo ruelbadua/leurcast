@@ -8,7 +8,7 @@ export const pt: Dict = {
   'top.audienceOn': 'Público: {name}', 'top.audienceWindow': 'Público: janela (tela única)', 'top.open': 'Abrir', 'top.close': 'Fechar',
   'top.exitFullscreen': 'Sair da tela cheia', 'top.returnFullscreen': 'Voltar à tela cheia', 'top.stageOff': 'Tela do palco desligada — Abrir',
   'top.stageOn': 'Palco: {name} — Fechar', 'top.stageFull': 'Palco em tela cheia', 'top.stageExitFull': 'Sair da tela cheia do palco',
-  'top.settings': 'Configurações', 'top.help': 'Ajuda e atalhos',
+  'top.settings': 'Configurações', 'top.help': 'Ajuda e atalhos', 'top.helpHere': 'Ajuda para esta tela',
   'top.windowWord': 'janela',
   'live.clear': 'Saída limpa', 'live.black': 'TELA PRETA', 'live.test': 'PADRÃO DE TESTE', 'live.frozen': 'CONGELADO', 'live.live': 'AO VIVO',
   'ctl.previous': 'Anterior', 'ctl.next': 'Próximo', 'ctl.item': 'Item', 'ctl.goLive': 'Projetar', 'ctl.endLive': 'Encerrar', 'ctl.show': 'Mostrar', 'ctl.cut': 'Corte', 'ctl.clearText': 'Ocultar texto',

@@ -91,7 +91,7 @@ export function PresentationSidebar() {
         </div>
         <div className="flex gap-2">
           <button onClick={() => setDialog('newPresentation')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent"><Plus size={14} className="shrink-0" /> <span className="truncate">{tr('ui.new')}</span></button>
-          <button onClick={() => { useAddTarget.getState().set('presentation'); setDialog('importSlides') }} title="Bring in a PowerPoint or PDF file, or photos as a slideshow" className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-xs text-ink hover:bg-raised"><FileUp size={14} aria-hidden /> Import…</button>
+          <button data-help="import-slides" onClick={() => { useAddTarget.getState().set('presentation'); setDialog('importSlides') }} title="Bring in a PowerPoint or PDF file, or photos as a slideshow" className="flex items-center gap-1.5 rounded-lg border border-line px-2 py-1.5 text-xs text-ink hover:bg-raised"><FileUp size={14} aria-hidden /> Import…</button>
           <button onClick={() => setTrash(!trash)} aria-pressed={trash} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-xs ${trash ? 'border-warn text-warn' : 'border-line text-muted hover:text-ink'}`}><Trash2 size={14} className="shrink-0" /> {tr('ui.deleted')}</button>
         </div>
       </div>

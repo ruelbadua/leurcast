@@ -35,7 +35,7 @@ export const en = {
   'top.stageFull': 'Stage full screen',
   'top.stageExitFull': 'Exit stage full screen',
   'top.settings': 'Settings',
-  'top.help': 'Help and shortcuts',
+  'top.help': 'Help and shortcuts', 'top.helpHere': 'Help for this screen',
   'top.windowWord': 'window',
   'live.clear': 'Off air',
   'live.black': 'BLACK SCREEN',

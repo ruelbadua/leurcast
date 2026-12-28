@@ -8,7 +8,7 @@ export const zh: Dict = {
   'top.audienceOn': '观众：{name}', 'top.audienceWindow': '观众：窗口（单显示器）', 'top.open': '打开', 'top.close': '关闭',
   'top.exitFullscreen': '退出全屏', 'top.returnFullscreen': '返回全屏', 'top.stageOff': '舞台屏幕已关闭 — 打开',
   'top.stageOn': '舞台：{name} — 关闭', 'top.stageFull': '舞台全屏', 'top.stageExitFull': '退出舞台全屏',
-  'top.settings': '设置', 'top.help': '帮助和快捷键',
+  'top.settings': '设置', 'top.help': '帮助和快捷键', 'top.helpHere': '此屏幕的帮助',
   'top.windowWord': '窗口',
   'live.clear': '输出已清空', 'live.black': '黑屏', 'live.test': '测试图案', 'live.frozen': '已冻结', 'live.live': '直播中',
   'ctl.previous': '上一页', 'ctl.next': '下一页', 'ctl.item': '项目', 'ctl.goLive': '上屏', 'ctl.endLive': '结束直播', 'ctl.show': '显示', 'ctl.cut': '直接切换', 'ctl.clearText': '隐藏文字',

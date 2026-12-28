@@ -168,6 +168,19 @@ step('Help finds a topic by searching', async () => {
   await op.keyboard.press('Escape')
 })
 
+step('The ? opens Help for the screen, and Show me points without sending anything live', async () => {
+  await op.getByRole('button', { name: 'Songs', exact: true }).first().click()
+  await op.locator('nav [data-help-here]').click()
+  await op.locator('[data-help-center="songs"]').waitFor()
+  await op.getByLabel('Search Help').fill('chek songs')
+  await op.locator('[data-help-topic="check-songs"]').first().click()
+  await op.locator('[data-show-me="check-songs"]').click()
+  await op.locator('[data-help-pointer="found"]').waitFor()
+  await op.locator('[data-help-frame]').waitFor()
+  await op.keyboard.press('Escape')
+  assert.equal(await op.locator('[data-help-pointer]').count(), 0, 'the card closed')
+})
+
 step('Online lyrics opens beside the songs, asks for words, and closes', async () => {
   await op.getByRole('button', { name: 'Songs', exact: true }).first().click()
   await op.getByRole('button', { name: /Find lyrics online|Search online for/ }).click()

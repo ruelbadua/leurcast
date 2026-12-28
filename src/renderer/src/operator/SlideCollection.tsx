@@ -65,7 +65,7 @@ export function ReorderLock() {
   const on = usePresentations((s) => s.reorderMode)
   const set = usePresentations((s) => s.setReorderMode)
   return (
-    <button aria-pressed={on} aria-label={on ? 'Reorder mode on: click to lock the slides' : 'Slides locked: click to reorder them'}
+    <button data-help="reorder-lock" aria-pressed={on} aria-label={on ? 'Reorder mode on: click to lock the slides' : 'Slides locked: click to reorder them'}
       title={on ? 'Reorder mode is on: drag slides to move them. Click to lock.' : 'Unlock to drag slides into a new order'} onClick={() => set(!on)}
       className={`grid h-8 w-8 place-items-center rounded-lg border ${on ? 'border-preview bg-preview/15 text-preview' : 'border-line bg-raised text-muted hover:text-ink'}`}>
       {on ? <LockOpen size={16} /> : <Lock size={16} />}

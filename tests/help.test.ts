@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { HELP_TOPICS, TOUR_STEPS, searchHelp } from '../src/shared/help'
+import { HELP_TOPICS, TOUR_STEPS } from '../src/shared/help'
+import { findHelp } from '../src/shared/helpCenter'
+
+const searchHelp = (t: typeof HELP_TOPICS, q: string) => findHelp(t, q).topics
 
 describe('help search', () => {
-  it('lists everything for an empty search', () => {
-    expect(searchHelp(HELP_TOPICS, '')).toHaveLength(HELP_TOPICS.length)
-    expect(searchHelp(HELP_TOPICS, '   ')).toHaveLength(HELP_TOPICS.length)
+  it('finds nothing for an empty search (the Help Center shows its groups)', () => {
+    expect(searchHelp(HELP_TOPICS, '')).toEqual([])
+    expect(searchHelp(HELP_TOPICS, '   ')).toEqual([])
   })
   it('finds a topic by a word in its title, keywords or text, best match first', () => {
     expect(searchHelp(HELP_TOPICS, 'rehearsal')[0].id).toBe('rehearsal')
@@ -16,9 +19,9 @@ describe('help search', () => {
     expect(searchHelp(HELP_TOPICS, 'pdf')[0].id).toBe('import-slides')
     expect(searchHelp(HELP_TOPICS, 'tamil')[0].id).toBe('language')
   })
-  it('needs every word to match, ignores case, and returns nothing for gibberish', () => {
+  it('puts topics with every word first, ignores case, and returns nothing for gibberish', () => {
     expect(searchHelp(HELP_TOPICS, 'PHONE zoom').map((t) => t.id)).toContain('zoom')
-    expect(searchHelp(HELP_TOPICS, 'rehearsal chords')).toEqual([])
+    expect(findHelp(HELP_TOPICS, 'rehearsal chords').close).toBe(true)
     expect(searchHelp(HELP_TOPICS, 'qqqzzz')).toEqual([])
   })
   it('has unique topic ids and a tour that ends on help', () => {

@@ -352,7 +352,7 @@ export function StreamTab() {
               <select className={field} value={st.audioKbps} onChange={(e) => update({ audioKbps: Number(e.target.value) })}>{[64, 96, 128, 192, 256].map((b) => <option key={b} value={b}>{b}</option>)}</select>
             </label>
             <label className="col-span-4 flex flex-col gap-1">Video encoder
-              <select className={field} value={st.encoder} onChange={(e) => update({ encoder: e.target.value as StreamEncoder })}>{STREAM_ENCODERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              <select data-help="stream-encoder" className={field} value={st.encoder} onChange={(e) => update({ encoder: e.target.value as StreamEncoder })}>{STREAM_ENCODERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
             </label>
             <div className="col-span-4 flex flex-col gap-1">
               <span>Encoder program (ffmpeg)</span>
@@ -660,7 +660,7 @@ export function NetworkTab() {
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <fieldset className="flex flex-col gap-2 rounded-sm border border-line p-3">
+      <fieldset data-help="phone-switches" className="flex flex-col gap-2 rounded-sm border border-line p-3">
         <legend className="px-1 text-xs text-muted">Turn on</legend>
         <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={net.remoteEnabled} onChange={(e) => set({ remoteEnabled: e.target.checked })} />
           <span>Phone and tablet remote<br /><span className="text-xs text-muted">Next, back, black, macros, timers, messages and audio from any device on this network. It asks for the PIN.</span></span></label>
@@ -682,7 +682,7 @@ export function NetworkTab() {
       {anyOn && info && !info.running && !info.error && <p className="text-xs text-muted">Starting…</p>}
       {anyOn && info?.running && info.addresses.length === 0 && <p className="text-xs text-warn">This computer does not seem to be on a network, so no other device can reach it.</p>}
 
-      <button className={`${btn} self-start`} onClick={() => useOperator.getState().setDialog('remoteDesign')} title="Colours, sizes and sections of the phone remote, with a phone preview"><Smartphone size={14} aria-hidden /> Design the phone remote…</button>
+      <button data-help="remote-design" className={`${btn} self-start`} onClick={() => useOperator.getState().setDialog('remoteDesign')} title="Colours, sizes and sections of the phone remote, with a phone preview"><Smartphone size={14} aria-hidden /> Design the phone remote…</button>
       {net.remoteEnabled && info && info.remoteUrls.length > 0 && (
         <section className="flex flex-col gap-2 rounded-sm border border-line p-3">
           <h3 className="text-xs font-semibold text-ink">Phone remote</h3>

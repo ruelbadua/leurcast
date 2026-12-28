@@ -192,9 +192,9 @@ export function MediaBody() {
         <div role="tablist" aria-label="Where" className="flex rounded-lg border border-line bg-raised p-0.5">{tab('library', 'Library', Library)}{tab('computer', 'This computer', HardDrive)}</div>
         {place === 'library' && <>
           <input type="search" value={m.query} onChange={(e) => m.setQuery(e.target.value)} placeholder="Search media" aria-label="Search media" className={`${field} w-56`} />
-          <button className={`${btn} border-preview text-preview`} disabled={m.busy !== null} onClick={() => void m.importDialog()}><Upload size={14} aria-hidden /> Import files…</button>
+          <button className={`${btn} border-preview text-preview`} data-help="media-import" disabled={m.busy !== null} onClick={() => void m.importDialog()}><Upload size={14} aria-hidden /> Import files…</button>
           <button className={btn} disabled={m.busy !== null} onClick={() => void m.importMotion()} title="Import motion loops (moving SVG designs and animated GIFs). They appear under Motion loops." data-import-motion-toolbar><Sparkles size={14} aria-hidden /> Import motion loop…</button>
-          <button className={btn} onClick={() => setStock(true)} title="Search free photos and videos from Pexels">Stock backgrounds…</button>
+          <button className={btn} data-help="media-stock" onClick={() => setStock(true)} title="Search free photos and videos from Pexels">Stock backgrounds…</button>
           <MoreTools />
           <button className={btn} disabled={order.length === 0} onClick={() => m.setPicks(pickAll(m.picks, order))} title="Pick every file shown (Ctrl+A). Ctrl+click picks one more, Shift+click picks a range.">
             <CheckSquare size={14} aria-hidden /> {order.length > 0 && order.every((x) => picked.includes(x)) ? 'Select none' : 'Select all'}

@@ -17,7 +17,7 @@ export function PlaylistList({ onOpen }: { onOpen?: (id: number) => void | Promi
   return (
     <section aria-label="Services" className="flex min-h-0 flex-1 flex-col">
       <div className="flex gap-2 p-2">
-        <button onClick={() => setDialog('newPlaylist')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
+        <button data-help="new-service" onClick={() => setDialog('newPlaylist')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-preview px-2 py-1.5 text-xs font-semibold text-onaccent">
           <Plus size={14} aria-hidden className="shrink-0" /> <span className="truncate">{tr('ui.newService')}</span>
         </button>
         <button onClick={() => setPlaylistTrash(!playlistTrash)} aria-pressed={playlistTrash} title="Show deleted playlists"

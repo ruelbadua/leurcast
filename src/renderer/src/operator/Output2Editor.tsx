@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { DEFAULT_KEY_STYLE, isKeyLook, OUTPUT2_LOOKS, type KeyStyle, type Output2Look } from '@shared/output2'
 import { DEFAULT_FORMAT } from '@shared/format'
 import { Backdrop, SlideText, Stage, Watermark } from '../components/OutputView'
+import { KeyWords, PlainWords } from '../components/PlainWords'
 import { ed, EditorShell, Slider } from './EditorShell'
 import { CanvasGuides, GuidesToggle } from './CanvasGuides'
 import { KeyStyleRows } from './OutputMappingCards'
@@ -11,23 +12,12 @@ import { useOperator } from './store'
 
 const SAMPLE = 'Amazing grace, how sweet the sound\nThat saved a wretch like me'
 const LOOK_ICONS: Record<Output2Look, typeof Eye> = { mirror: Eye, slides: Images, words: Type, fill: Layers, key: SquareDashed, keyFill: Columns2 }
-const FONT = '"Segoe UI", "Nirmala UI", "Malgun Gothic", "Microsoft YaHei", system-ui, sans-serif'
 
 /** Sample words as the fill or the key draws them (the same rules as the second screen, with sample text). */
 function KeySample({ w, h, ks, matte }: { w: number; h: number; ks: KeyStyle; matte: boolean }) {
-  const size = Math.round((h / (ks.layout === 'lower' ? 16 : 11)) * (ks.size / 100))
-  const lower = ks.layout === 'lower'
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h, background: '#000', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, filter: matte ? 'brightness(0) invert(1)' : undefined }}>
-        <div style={{
-          position: 'absolute', left: lower ? '6%' : '8%', right: lower ? '6%' : '8%', ...(lower ? { bottom: '6%' } : { top: '50%', transform: 'translateY(-50%)' }),
-          padding: ks.band ? `${Math.round(size * 0.35)}px ${Math.round(size * 0.7)}px` : 0, borderRadius: Math.round(size * 0.25),
-          background: ks.band ? `rgba(0,0,0,${ks.bandOpacity / 100})` : 'transparent', textAlign: 'center', fontFamily: FONT
-        }}>
-          <div style={{ color: '#fff', fontSize: size, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'pre-wrap' }}>{SAMPLE}</div>
-        </div>
-      </div>
+      <div style={{ position: 'absolute', inset: 0, filter: matte ? 'brightness(0) invert(1)' : undefined }}><KeyWords words={SAMPLE} w={w} h={h} ks={ks} altColor="#ffe08a" /></div>
     </div>
   )
 }
@@ -35,14 +25,7 @@ function KeySample({ w, h, ks, matte }: { w: number; h: number; ks: KeyStyle; ma
 /** What the second screen looks like with each look, drawn with sample words over a sample background. */
 export function Output2Sample({ look, w, h, wordsScale, ks }: { look: Output2Look; w: number; h: number; wordsScale: number; ks: KeyStyle }) {
   const settings = useOperator((s) => s.settings)
-  if (look === 'words') {
-    const size = Math.round((h / 11) * (wordsScale / 100))
-    return (
-      <div style={{ position: 'absolute', inset: 0, width: w, height: h, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '5%', boxSizing: 'border-box', textAlign: 'center', fontFamily: FONT }}>
-        <div style={{ color: '#fff', fontSize: size, fontWeight: 700, lineHeight: 1.25, whiteSpace: 'pre-wrap' }}>{SAMPLE}</div>
-      </div>
-    )
-  }
+  if (look === 'words') return <PlainWords words={SAMPLE} w={w} h={h} scale={wordsScale} altColor="#ffe08a" />
   if (look === 'fill' || look === 'key') return <KeySample w={w} h={h} ks={ks} matte={look === 'key'} />
   if (look === 'keyFill') return (
     <>
@@ -56,7 +39,7 @@ export function Output2Sample({ look, w, h, wordsScale, ks }: { look: Output2Loo
       <SlideText text={SAMPLE} format={{ ...DEFAULT_FORMAT, bold: true, shadow: true }} w={w} h={h} />
       {look === 'mirror' && <>
         <Watermark cfg={settings.watermark} />
-        <div style={{ position: 'absolute', left: '6%', right: '6%', bottom: '4%', padding: `${h * 0.012}px ${w * 0.015}px`, background: 'rgba(0,0,0,.72)', color: '#fff', fontSize: h * 0.032, fontFamily: FONT, borderRadius: h * 0.01 }}>Welcome! Coffee in the hall after the service.</div>
+        <div style={{ position: 'absolute', left: '6%', right: '6%', bottom: '4%', padding: `${h * 0.012}px ${w * 0.015}px`, background: 'rgba(0,0,0,.72)', color: '#fff', fontSize: h * 0.032, fontFamily: '"Segoe UI", "Nirmala UI", "Malgun Gothic", "Microsoft YaHei", system-ui, sans-serif', borderRadius: h * 0.01 }}>Welcome! Coffee in the hall after the service.</div>
       </>}
     </div>
   )
@@ -120,6 +103,7 @@ export function Output2Editor() {
           <h3 className="text-sm font-semibold text-ink">{look.label}</h3>
           <p className="text-xs text-muted">{look.hint}.</p>
           {o2.look === 'words' && <Slider label="Text size" value={o2.wordsScale} min={60} max={200} step={10} unit="%" onChange={(v) => void saveSetting('output2', { ...o2, wordsScale: v })} />}
+          {(o2.look === 'words' || isKeyLook(o2.look)) && <p className="text-xs text-muted">Words that are too long for this size become smaller by themselves, so nothing is cut off.</p>}
           {(o2.look === 'mirror' || o2.look === 'slides') && <p className="text-xs text-muted">The words follow the audience layout and each song’s theme. Change where they go in the Audience Display editor.</p>}
           {(o2.look === 'mirror' || o2.look === 'slides') && <button className={ed.btn} onClick={() => setDialog('editAudience')}>Open the Audience Display editor</button>}
         </div>

@@ -54,6 +54,8 @@ Press Screen 2 at the top to open a second audience screen on another projector 
 
 Choose what it shows: the same as the audience screen, the slides only (no messages, props or logo, for an overflow room or the lobby), or the words only in large white text on black (for the back of the room).
 
+With the words only, and with fill and key, long words become smaller by themselves, so nothing is cut off. Short words keep the size that you chose.
+
 Video plays on both screens in step; the sound comes only from the main audience screen. Black, rehearsal and everything else apply to both.
 
 Put the second screen back in full screen (the button at the top, or in Settings › Screens) always works: on a free display it fills that display; when every other display is in use (or the second screen is set to the main display) it fills the main display and says so. Press Esc on it, or the button again, to get the window back where it was.

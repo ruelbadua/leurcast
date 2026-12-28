@@ -1001,6 +1001,9 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. ~~Open.~~ Done in Round 222.
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 225
+446. The service order does not show which item holds a slide with "Text too long"; the mark is on the slide cards of the chosen item only. **Open.**
+
 ## Round 224
 444. During a rehearsal, phones and the technician desk still show the clock of the service, not the one of the rehearsal. **Open.**
 445. Practising a countdown item restarts the main countdown's timer, because there is one for both. While the audience is looking at that countdown, do not practise one. **Open.**
@@ -1079,7 +1082,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 405. ~~Several slides at once cannot be dragged in the song editor.~~ Done in Round 209.
 
 ## Round 207
-399. “Text too long” is not checked for text that lies partly outside the slide, or is turned or curved, and not on the phone remote, the technician desk or a second screen with another layout. **Open.**
+399. “Text too long” is not checked for text that lies partly outside the slide, or is turned or curved, and not on the phone remote, the technician desk or a second screen with another layout. **Done in Round 225** for the phone, the desk and the second screen (its own looks make long words smaller). Boxes placed partly outside, turned or curved stay unchecked: **by design**, they were put there on purpose.
 400. ~~The mark cannot split a long slide by itself; Lines per slide does it for songs only.~~ Done in Round 221 for songs (Make two slides). Done in Round 222 for presentations, except slides with click animations.
 
 ## Round 206

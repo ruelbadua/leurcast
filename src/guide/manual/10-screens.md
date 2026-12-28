@@ -187,6 +187,8 @@ Screen 2 can show the same as the main screen, or something else. On {ui:mod.aud
 = Fill (for a vision mixer) / Key (matte) / Fill and key side by side | Words for a video mixer. See below.
 = Open the Audience Display editor | Goes to the place of the words. Screen 2 follows it.
 
+With **Words only, large**, **Fill** and **Key**, long words become smaller by themselves, so nothing is cut off.
+
 The sound comes only from the main audience screen. {ui:ctl.black} and Rehearsal count for both screens.
 
 ### Words over a camera, with a video mixer

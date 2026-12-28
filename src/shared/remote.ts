@@ -113,6 +113,8 @@ export interface OutlineSlide {
   countdown?: true
   /** Round 174: why this slide cannot go to the stream alone (a web page), so a phone says so instead of sending it. */
   noStream?: string
+  /** Round 225: its words run off the audience screen (the operator's mark "Text too long"). */
+  tooLong?: true
 }
 export interface RemoteOutline { rev: number; slides: OutlineSlide[] }
 export const MAX_OUTLINE = 400
@@ -129,7 +131,7 @@ export function parseOutline(x: unknown, lookOk?: (l: unknown) => boolean): Outl
     const o = s as Record<string, unknown>
     if (typeof o.id !== 'string' || o.id.length === 0 || o.id.length > 140) return null
     const str = (v: unknown, n: number): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '')
-    out.push({ id: o.id, label: str(o.label, 60), group: str(o.group, 80), text: str(o.text, 120), ...(lookOk && o.look !== undefined && lookOk(o.look) ? { look: o.look as OutlineLook } : {}), ...(o.countdown === true ? { countdown: true as const } : {}), ...(str(o.noStream, 200) ? { noStream: str(o.noStream, 200) } : {}) })
+    out.push({ id: o.id, label: str(o.label, 60), group: str(o.group, 80), text: str(o.text, 120), ...(lookOk && o.look !== undefined && lookOk(o.look) ? { look: o.look as OutlineLook } : {}), ...(o.countdown === true ? { countdown: true as const } : {}), ...(str(o.noStream, 200) ? { noStream: str(o.noStream, 200) } : {}), ...(o.tooLong === true ? { tooLong: true as const } : {}) })
   }
   return out
 }

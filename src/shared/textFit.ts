@@ -32,3 +32,11 @@ export function leaves(lines: readonly Rect[], box: Rect): boolean {
     return r.left < box.left - room || r.right > box.right + room || r.top < box.top - room || r.bottom > box.bottom + room
   })
 }
+
+/** Round 225: `size` when it fits, otherwise the largest whole size below it that does (`least` when none does). */
+export function largestFit(size: number, fits: (px: number) => boolean, least = 8): number {
+  if (size <= least || fits(size)) return size
+  let lo = least, hi = size
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid }
+  return lo
+}

@@ -80,7 +80,7 @@ At the top is a small picture of the audience screen, with the clock. The red wo
 = Actions | Previous and Next, blank the screen, hide the words, and all the other buttons that the person may use.
 = Stage | What shows now, what comes next, and the notes.
 = Flow | The items of the service. Tap one to see its slides.
-= Slides | Small pictures of the slides. Tap one to show it.
+= Slides | Small pictures of the slides. Tap one to show it. **Text too long** means that the words run off the audience screen.
 = Bible | Finds a verse. **Preview** shows it on the phone only, and **Send to Output** shows it on the screen.
 = Chat | Messages to you. They arrive under **Chat** at the bottom of your window.
 

@@ -2013,6 +2013,7 @@ main{padding:8px 10px calc(84px + env(safe-area-inset-bottom))}
 .shead div{min-width:0;text-align:center}.shead b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shead span{font-size:11px;color:var(--muted)}
 .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding-bottom:64px}
 .sl{display:block;padding:0;min-height:0;border-radius:10px;background:var(--card);border:1px solid var(--border);overflow:hidden;text-align:left}
+.sl .th .long{position:absolute;left:5px;top:5px;z-index:2;padding:1px 6px;border-radius:5px;background:#fbbf24;color:#000;font-size:10px;font-weight:700;line-height:1.4}
 .sl.nost .th{opacity:.45}.nostag{flex:none;font-size:9px;font-weight:700;color:var(--warn,#e0a030);white-space:nowrap}
 .sl.cur{border-color:#e5484d;box-shadow:0 0 0 2px #e5484d}
 .sl .th{position:relative;aspect-ratio:16/9;overflow:hidden;background:#000}
@@ -2632,12 +2633,14 @@ function drawSlides(gs,gi,active){
   var byId={};outline.forEach(function(sl){byId[sl.id]=sl});
   var activeEl=null;
   ids.forEach(function(id,i){
-    var sl=byId[id];var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':''));
+    var sl=byId[id];var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':'')+(sl.tooLong?' (text too long)':''));
     var th=mk('div','th',undefined,b);
     var look=sl.look;
     if(look&&look.poster){var pi2=mk('img',undefined,undefined,th);pi2.alt='';pi2.src='/media/'+look.poster+'?t='+encodeURIComponent(tok)+'&thumb=1';pi2.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover';var pl=mk('div','play',undefined,th);pl.appendChild(ic('play'))}
     else if(look&&!PREVIEW){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
     else mk('div','tx',sl.text||'(no words)',th);
+    // Round 225: the same mark as on the operator's card.
+    if(sl.tooLong)mk('span','long','Text too long',th);
     // Round 160: the countdown's time on its live card, as on the desk.
     if(sl.countdown&&id===active){var cl=mk('div','cdl',cdText(),th);cl.id='cdLive';if(!cl.textContent)cl.style.display='none'}
     var m=mk('div','meta',undefined,b);mk('span','n',String(i+1),m);mk('span','lab',sl.label||'Slide',m);if(id===active)mk('span','livetag','LIVE',m);

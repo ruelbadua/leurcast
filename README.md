@@ -705,6 +705,11 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 225: long words on every screen
+
+- **"Text too long" on the phone remote and the technician desk:** `OutlineSlide.tooLong`, set in `remoteOutlineSync.ts` with `tooLongNow` (`TextFit.tsx`), so it is the very answer behind the mark on the operator's cards. The list goes out at once and a second time when all is measured. It is now only built when something it is made of has changed.
+- **Second screen (Words only, Fill, Key):** `components/PlainWords.tsx` draws the words for the screen and for its editor's preview. Words that would be cut off get the largest size that fits (`largestFit` in `shared/textFit.ts`); all others keep the chosen size, as before. The other looks draw the audience screen's own picture, so its mark holds there too; extra outputs already fit their words.
+
 ## Round 224: a rehearsal with its own clock
 
 - **Rehearsal clock:** `useRehearsalClock` (`ServiceTiming.tsx`) is a second clock, in memory only, empty at each start. The service clock panel shows it while rehearsing, and says so. It starts with the first item practised; video and countdown items are known from `cue`, because they do not play. `rehearsalText` says at the end how long it took.

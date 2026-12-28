@@ -21,6 +21,10 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 225: long words, seen in time on every screen', items: [
+    'The phone remote and the technician desk show the mark “Text too long” on their slides, the same as on this computer.',
+    'Second screen, with Words only, Fill or Key: long words become smaller by themselves, so nothing is cut off. Short words keep the size that you chose.'
+  ] },
   { title: 'Round 224: rehearse with the clock and the stage display', items: [
     'Rehearsal has its own clock. You see if you are ahead or behind the plan, and the time of the real service is not touched.',
     'Tick “Stage display too” in the Rehearsal bar: the speaker and the band see the slides and the planned time. The audience and the stream see nothing.',

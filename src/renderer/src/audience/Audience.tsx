@@ -22,6 +22,7 @@ import type { OverlayState } from '@shared/types'
 import { DEFAULT_KEY_STYLE, isKeyLook, type KeyStyle } from '@shared/output2'
 import { DEFAULT_OUTPUT_MAPPING, type Part } from '@shared/outputMap'
 import { MappedOutput, needsMapping } from '../components/MappedOutput'
+import { KeyWords, PlainWords } from '../components/PlainWords'
 import { ScreenIdentify } from '../components/ScreenIdentify'
 
 /** Full-screen video, or background audio. The operator drives it; this component plays it and reports back. */
@@ -175,20 +176,6 @@ export function Foreground({ state, black, follower = false, sink = '', fit = 'c
     : <audio key={asset.id} {...(shared as object)} />
 }
 
-/** "Words only" on the second screen: the live words in large plain text on black. */
-function WordsOnly({ frame, w, h, scale, altColor }: { frame: ReturnType<typeof computeView>; w: number; h: number; scale: number; altColor: string }) {
-  const words = frame.black || frame.test ? '' : lyricsOf(frame)
-  const size = Math.round((h / 11) * (scale / 100))
-  return (
-    <div style={{ position: 'absolute', inset: 0, width: w, height: h, background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '5%', boxSizing: 'border-box', textAlign: 'center', fontFamily: '"Segoe UI", "Nirmala UI", "Malgun Gothic", "Microsoft YaHei", system-ui, sans-serif' }}>
-      <div>
-        <div style={{ color: '#fff', fontSize: size, fontWeight: 700, lineHeight: 1.25, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{words}</div>
-        {words && frame.alt && <div style={{ color: altColor, fontSize: Math.round(size * 0.7), fontStyle: 'italic', lineHeight: 1.25, marginTop: '0.4em', whiteSpace: 'pre-wrap' }}>{frame.alt}</div>}
-      </div>
-    </div>
-  )
-}
-
 /**
  * Graphics for a vision mixer. Fill: the live words (and, if chosen, the lower thirds and messages) on black, without backgrounds or
  * video. Key: exactly the same shapes, turned white, on black: the matte that tells the mixer where the fill shows and how much
@@ -199,24 +186,11 @@ function KeyGraphics({ frame, w, h, ks, matte, overlay, settings }: {
 }) {
   const now = useNow(250)
   const words = frame.black || frame.test ? '' : lyricsOf(frame)
-  const size = Math.round((h / (ks.layout === 'lower' ? 16 : 11)) * (ks.size / 100))
-  const lower = ks.layout === 'lower'
-  const text = words && (
-    <div data-key-words style={{
-      position: 'absolute', left: lower ? '6%' : '8%', right: lower ? '6%' : '8%', ...(lower ? { bottom: '6%' } : { top: '50%', transform: 'translateY(-50%)' }),
-      padding: ks.band ? `${Math.round(size * 0.35)}px ${Math.round(size * 0.7)}px` : 0, borderRadius: Math.round(size * 0.25),
-      background: ks.band ? `rgba(0,0,0,${ks.bandOpacity / 100})` : 'transparent', textAlign: 'center',
-      fontFamily: '"Segoe UI", "Nirmala UI", "Malgun Gothic", "Microsoft YaHei", system-ui, sans-serif'
-    }}>
-      <div style={{ color: '#fff', fontSize: size, fontWeight: 700, lineHeight: 1.2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', textShadow: ks.band ? 'none' : '0 2px 6px rgba(0,0,0,.8)' }}>{words}</div>
-      {frame.alt && <div style={{ color: settings.secondLanguage?.color ?? '#ffe08a', fontSize: Math.round(size * 0.7), fontStyle: 'italic', lineHeight: 1.2, marginTop: '0.3em', whiteSpace: 'pre-wrap' }}>{frame.alt}</div>}
-    </div>
-  )
   return (
     <div style={{ position: 'absolute', inset: 0, width: w, height: h, background: '#000', overflow: 'hidden' }}>
       {/* The key is the fill with every colour turned to white, keeping how see-through each part is. */}
       <div style={{ position: 'absolute', inset: 0, filter: matte ? 'brightness(0) invert(1)' : undefined }}>
-        {text}
+        <KeyWords words={words} alt={frame.alt} w={w} h={h} ks={ks} altColor={settings.secondLanguage?.color ?? '#ffe08a'} />
         {ks.props && !frame.black && <OverlayLayer overlay={overlay} settings={settings} w={w} h={h} now={now} still={false} />}
       </div>
     </div>
@@ -301,7 +275,7 @@ export function Audience({ second = false }: { second?: boolean }) {
           <div style={{ position: 'absolute', left: w / 2, top: 0, width: w / 2, height: h }}><KeyGraphics {...keyProps} w={w / 2} h={h} matte /></div></>
       : <KeyGraphics {...keyProps} w={w} h={h} matte={shown === 'key'} />)
     : shown === 'words'
-      ? <WordsOnly frame={frame} w={w} h={h} scale={settings.output2.wordsScale} altColor={settings.secondLanguage?.color ?? '#ffe08a'} />
+      ? <PlainWords words={frame.black || frame.test ? '' : lyricsOf(frame)} alt={frame.alt} w={w} h={h} scale={settings.output2.wordsScale} altColor={settings.secondLanguage?.color ?? '#ffe08a'} />
       : <OutputView frame={frame} camera={camera} w={w} h={h} fadeMs={settings.transitionMs} mode={settings.transitionType} cut={live.cut} zoom={live.zoom} covered={mediaKind === 'video'}
           watermark={shown === 'mirror' ? settings.watermark : undefined} creditScale={settings.ccli?.creditScale} altStyle={settings.secondLanguage}
           foreground={<>{fg}{shown === 'mirror' && <TimedOverlay overlay={overlay} settings={settings} w={w} h={h} />}</>} />

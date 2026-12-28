@@ -71,6 +71,7 @@ html[data-device=phone] #fsBtn span{display:none}
 .sndrow .meter{grid-column:1/-1;height:5px}.sndrow .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sndrow .db{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 .microw{display:grid;grid-template-columns:minmax(0,1fr) 4.6em;gap:8px;align-items:center}.microw b{font-variant-numeric:tabular-nums;text-align:right;font-weight:600}
 .micwarn{border:1px solid var(--warn);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.sl .th .long{position:absolute;left:6px;top:6px;z-index:2;padding:2px 7px;border-radius:5px;background:#fbbf24;color:#000;font-size:11px;font-weight:700;line-height:1.35}
 .sl.nost{opacity:.55}.nostag{font-size:11px;color:var(--warn)}
 .sndrow button.off{border-color:var(--live);color:var(--live)}
 #snd-dev{flex:1 1 12em;min-width:0}
@@ -774,13 +775,15 @@ function drawSlides(gs,gi,active){
   if(!ids.length){empty(box,'No slides yet. Open a service or a song in LeurCast.');return}
   var byId={};outline.forEach(function(sl){byId[sl.id]=sl});var activeEl=null;
   ids.forEach(function(id,i){
-    var sl=byId[id]||{};var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.type='button';b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':''));
+    var sl=byId[id]||{};var b=mk('button','sl'+(id===active?' cur':''),undefined,box);b.type='button';b.setAttribute('aria-label','Slide '+(i+1)+(sl.label?' '+sl.label:'')+(id===active?' (live)':'')+(sl.tooLong?' (text too long)':''));
     var th=mk('div','th',undefined,b);
     // Round 158: drawn like the screen (backgrounds, pictures, motion loops, designed objects, countdowns), with the phone remote's code.
     var look=sl.look;
     if(look&&look.poster){var im=mk('img',undefined,undefined,th);im.alt='';im.loading='lazy';im.src='/media/'+look.poster+'?t='+encodeURIComponent(token)+'&thumb=1';mk('div','play',undefined,th).appendChild(ic('play'))}
     else if(look){var tc=mk('div','tc',undefined,th);if(thumbW)tc.style.transform='scale('+(thumbW/THUMB_W)+')';try{tc.appendChild(drawThumb(look))}catch(x){tc.remove();mk('div','tx',sl.text||'',th)}}
     else mk('div','tx',sl.text||'',th);
+    // Round 225: the same mark as on the operator's card.
+    if(sl.tooLong){var lg=mk('span','long','Text too long',th);lg.title='The words run off the audience screen. Tell the operator before you show it.'}
     // Round 159: a countdown item's live card shows the countdown as it runs (the Countdown screen's timer).
     if(sl.countdown&&id===active){var cl=mk('div','cdl',cdText(),th);cl.id='cdLive'}
     var m=mk('div','meta',undefined,b);mk('b',undefined,String(i+1),m);mk('span','lb',sl.label||'Slide',m);if(id===active)mk('span','tag','LIVE',m);

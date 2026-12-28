@@ -16,10 +16,26 @@ const tell = (): void => heard.forEach((f) => f())
 const listen = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f) } }
 const AT_ONCE = 6
 
+const shownWords = (s: WordsOf, second: boolean): WordsOf => ({ text: s.text, format: s.format, elements: s.elements, alt: second ? s.alt : undefined })
+
+/**
+ * Round 225: the same answer outside a component, for the slide list that the phone remote and the technician desk get. Undefined
+ * until it has been measured (which this asks for); `onFit` says when there is news, and `fitBusy` whether more is on its way.
+ */
+export function tooLongNow(slide: WordsOf, second: boolean): boolean | undefined {
+  const words = shownWords(slide, second), key = fitKey(words)
+  if (!key) return false
+  const answer = known.get(key)
+  if (answer === undefined && !waiting.has(key)) { waiting.set(key, words); queueMicrotask(tell) }
+  return answer
+}
+export const onFit = listen
+export const fitBusy = (): boolean => waiting.size > 0
+
 /** True when the words of this slide do not fit on the audience screen (false until it has been measured). */
 export function useTooLong(slide: WordsOf | null | undefined): boolean {
   const lang = useOperator((s) => s.settings.secondLanguage)
-  const words: WordsOf | null = slide ? { text: slide.text, format: slide.format, elements: slide.elements, alt: lang.show ? slide.alt : undefined } : null
+  const words: WordsOf | null = slide ? shownWords(slide, lang.show) : null
   const key = words ? fitKey(words) : ''
   const answer = useSyncExternalStore(listen, () => (key ? known.get(key) : false))
   useEffect(() => {

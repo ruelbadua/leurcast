@@ -135,7 +135,7 @@ export function HelpPanel() {
                 </button>
                 <button type="button" data-open-manual onClick={() => openBook('manual', null)} className="mb-4 flex w-full items-center gap-3 rounded-xl border border-line bg-raised/40 p-3 text-left hover:border-preview hover:bg-raised">
                   <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-warn/15"><BookText size={18} className="text-warn" /></span>
-                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">User Manual</span><span className="block text-xs text-muted">Every button and setting in a table, with pictures. {BOOKS.manual.chapters.length} chapters so far: {BOOKS.manual.chapters.map((c) => c.title).join(', ')}.</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-ink">User Manual</span><span className="block text-xs text-muted">Every button and setting in a table, with pictures. {BOOKS.manual.chapters.length} chapters, from the first song to backup and troubleshooting.</span></span>
                   <ArrowRight size={16} aria-hidden className="shrink-0 text-muted" />
                 </button>
                 <h3 className="mb-2 text-sm font-semibold text-ink">Everything in LeurCast</h3>

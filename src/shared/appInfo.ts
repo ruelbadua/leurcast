@@ -22,6 +22,16 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 218: the User Manual is complete',
+    items: [
+      'Nine more chapters in Help › Manual, 24 in all: Sound and music, Phones and tablets, The technician desk, OBS, vMix, Stream Deck and lights, Settings, A fast computer, Backup, import and export, Licence and updates, and Help and troubleshooting. With 21 new pictures.',
+      'The PDF of the manual is less than half as large as it would have been: 15 MB for 190 pages.',
+      'Fixed: the contents and the index of the manual’s PDF had lost their page numbers in Round 217.',
+      'Fixed: the Themes page spoke of a Preview above that is not there when the monitors are in the right column. It now shows a picture of the theme, which changes while you work.',
+      'Fixed: the design window of the phone remote sent you to “Settings → Network”, which does not exist. It now names the Phone, OBS and vMix tab.'
+    ]
+  },
+  {
     title: 'Round 217: the User Manual, Cameras and Streaming',
     items: [
       'Three more chapters in Help › Manual: Cameras, Streaming and recording, and The picture of the stream, with ten new pictures.',

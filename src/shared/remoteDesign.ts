@@ -25,10 +25,10 @@ export const REMOTE_SECTIONS: { id: RemoteSectionId; label: string; hint: string
   { id: 'timers', label: 'Timers', hint: 'Start and pause timers' },
   { id: 'messages', label: 'Messages', hint: 'Show and hide messages' },
   { id: 'props', label: 'Props', hint: 'Logos, lower thirds, scoreboards…' },
-  { id: 'quick', label: 'Announce on screen', hint: 'Only when allowed in Network settings' },
+  { id: 'quick', label: 'Announce on screen', hint: 'Only when allowed on the Phone, OBS and vMix tab' },
   { id: 'chat', label: 'Chat with the operator', hint: 'Messages both ways' },
   { id: 'audio', label: 'Audio', hint: 'Background music player' },
-  { id: 'stream', label: 'Stream and recording', hint: 'Only when allowed in Network settings' },
+  { id: 'stream', label: 'Stream and recording', hint: 'Only when allowed on the Phone, OBS and vMix tab' },
   { id: 'vmix', label: 'vMix', hint: 'Only when vMix control is on: overlay, cut, fade, fade to black' },
   { id: 'obs', label: 'OBS', hint: 'Only when OBS control is on: scenes, LeurCast’s source, transition' }
 ]

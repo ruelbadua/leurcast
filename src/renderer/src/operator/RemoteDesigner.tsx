@@ -84,11 +84,11 @@ export function RemoteDesigner() {
           <button className={ed.btn} onClick={() => void saveSetting('remoteDesign', DEFAULT_REMOTE_DESIGN)}><RotateCcw size={13} /> Back to the standard design</button>
         </div>
         <div className="flex flex-col gap-2"><h3 className={ed.section}>On a real phone</h3>
-          {!settings.network.remoteEnabled ? <p className="text-xs text-muted">Turn on the phone remote under Settings → Network (or More → Macros, audio, streaming → Network) to try it on a phone.</p>
+          {!settings.network.remoteEnabled ? <p className="text-xs text-muted">Turn on the phone remote under More → Macros, audio, streaming → Phone, OBS and vMix to try it on a phone.</p>
             : url ? (
               <div className="flex items-start gap-3">
                 <QrImage text={url} />
-                <p className="text-xs text-muted">Scan with the phone’s camera (on the same Wi-Fi), or open <b className="break-all text-ink">{url}</b>. It asks for the PIN shown in Network settings. Changes here show on the phone the next time it loads the page.</p>
+                <p className="text-xs text-muted">Scan with the phone’s camera (on the same Wi-Fi), or open <b className="break-all text-ink">{url}</b>. It asks for the PIN shown on the Phone, OBS and vMix tab. Changes here show on the phone the next time it loads the page.</p>
               </div>
             ) : <p className="text-xs text-muted">The remote is on, but this computer has no network address right now.</p>}
         </div>

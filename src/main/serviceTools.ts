@@ -124,7 +124,7 @@ export function registerServiceTools(db: SqlDb, settings: SettingsStore, windows
       title: `Save the ${book.name} as PDF`, defaultPath: `LeurCast ${one ? `${book.name} - ${safeFileName(one.title)}` : id === 'manual' ? 'user manual' : 'operator handbook'}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }]
     })
     if (r.canceled || !r.filePath) return null
-    const pdf = await bookPdf(book, one?.id ?? null, { lang: settings.get('language'), keys: resolveBindings(settings.get('shortcuts')), church: settings.get('churchName'), version: app.getVersion() }, htmlToPdf)
+    const pdf = await bookPdf(book, one?.id ?? null, { lang: settings.get('language'), keys: resolveBindings(settings.get('shortcuts')), church: settings.get('churchName'), version: app.getVersion() }, htmlToPdf, (script) => win().webContents.executeJavaScript(script))
     await fs.writeFile(r.filePath, pdf)
     void shell.openPath(r.filePath).catch(() => undefined)
     return { count: one ? 1 : book.chapters.length, location: r.filePath }

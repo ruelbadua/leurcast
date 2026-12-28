@@ -7,6 +7,7 @@ import { FormatControls } from './FormatControls'
 import { useThemes } from './themeStore'
 import { useOperator } from './store'
 import { confirmAsk } from './confirm'
+import { PreviewMonitor } from './Monitors'
 
 const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'rounded-sm border border-line bg-raised px-3 py-2 text-xs hover:border-muted disabled:opacity-45'
@@ -58,7 +59,7 @@ export function ThemeBody() {
   const { themes, selectedId, draft, dirty, error, save, duplicate, remove } = useThemes()
   const { song, applyThemeToSong, settings, saveSetting } = useOperator()
   const theme = themes.find((t) => t.id === selectedId)
-  if (!theme || !draft) return <p className="text-sm text-muted">Select a theme to see it in the Preview above, or choose New theme.</p>
+  if (!theme || !draft) return <p className="text-sm text-muted">Select a theme to see it, or choose New theme.</p>
   const ratio = contrastRatio(draft.data.format.color, firstColor(draft.data.background))
   const isDefault = settings.defaultThemeId === theme.id
   const hasOverrides = !!song && song.sections.some((s) => s.slides.some((x) => x.background || x.media || x.format))
@@ -66,7 +67,7 @@ export function ThemeBody() {
     <section aria-label="Theme" className="flex flex-col gap-3">
       <div>
         <h2 className="text-[15px] font-semibold">{draft.name}{dirty ? <span className="ml-2 text-xs font-normal text-warn">unsaved changes</span> : null}</h2>
-        <p className="text-xs text-muted">{theme.builtin ? 'Built-in preset. Duplicate it to make your own version.' : 'Your theme. Edit it in the panel on the right, then save.'} The Preview above shows sample text with this theme.</p>
+        <p className="text-xs text-muted">{theme.builtin ? 'Built-in preset. Duplicate it to make your own version.' : 'Your theme. Edit it in the panel on the right, then save.'} The picture shows sample text with this theme.</p>
       </div>
       <p className={`text-sm ${ratio >= 4.5 ? 'text-ok' : 'text-warn'}`} role={ratio >= 4.5 ? 'status' : 'alert'}>
         Text contrast against the background color: {ratio.toFixed(1)} to 1 — {ratio >= 7 ? 'excellent' : ratio >= 4.5 ? 'good for reading at a distance' : 'low: lyrics may be hard to read'}.
@@ -89,6 +90,8 @@ export function ThemeBody() {
           if (await confirmAsk(`Delete the theme “${theme.name}”? Songs that already use its look are not changed.`)) void remove()
         }}>Delete</button>
       </div>
+      {/* Round 218: with the monitors in the right column (as at the start) there was no picture of the theme being edited. */}
+      {settings.monitorDock !== 'top' && <div data-theme-picture className="w-full max-w-[560px]"><PreviewMonitor /></div>}
     </section>
   )
 }

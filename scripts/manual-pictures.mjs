@@ -114,9 +114,15 @@ async function around(selectors, room = 8) {
   const x = Math.max(0, b.l - room), y = Math.max(0, b.t - room)
   return { x, y, width: Math.min(WIDTH, b.r + room) - x, height: Math.min(HEIGHT, b.b + room) - y }
 }
+/** Nothing of the computer the pictures are made on may show: secret keys, its hardware code and its folders are written over. */
+async function tidy() { await op.evaluate(() => {
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), clean = (s) => s.replace(/key=[\w-]+/g, 'key=…').replace(/passphrase=[\w-]+/g, 'passphrase=…').replace(/\b[0-9A-Z]{4}(-[0-9A-Z]{4}){3}\b/g, '1A2B-3C4D-5E6F-7A8B').replace(/(\/[\w.-]+){2,}/g, (s) => /^\/(root|home|tmp)/.test(s) ? 'C:\\Users\\Church\\LeurCast' : s).replace('linux x64', 'win32 x64').replace(/[\w.]+@gmail\.com/g, 'the e-mail address')
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const c = clean(n.data); if (c !== n.data) n.data = c }
+  for (const i of document.querySelectorAll('input[readonly],textarea[readonly]')) { const c = clean(i.value); if (c !== i.value) i.value = c }
+}) }
 /** One picture: the parts it shows (or the whole window), cut to a height if given, saved small. */
-async function snap(name, selectors, { room, height, badges, rows = 1 } = {}) {
-  await op.mouse.move(WIDTH / 2, 2); await sleep(500)
+async function snap(name, selectors, { room, height, badges, rows = 1, other } = {}) {
+  await op.mouse.move(WIDTH / 2, 2); await sleep(500); await tidy()
   if (badges) await op.evaluate((list) => list.forEach(([sel, dx, dy], i) => {
     const r = document.querySelector(sel).getBoundingClientRect(), b = document.createElement('div')
     b.className = 'picture-badge'; b.textContent = String(i + 1)
@@ -125,7 +131,7 @@ async function snap(name, selectors, { room, height, badges, rows = 1 } = {}) {
   }), badges)
   const clip = selectors ? await around(selectors, room) : { x: 0, y: 0, width: WIDTH, height: HEIGHT }
   if (height) clip.height = Math.min(clip.height, height)
-  const png = (await op.screenshot({ clip, animations: 'disabled' })).toString('base64')
+  const png = (await (other ?? op).screenshot(other ? {} : { clip, animations: 'disabled' })).toString('base64')
   await op.evaluate(() => document.querySelectorAll('.picture-badge').forEach((b) => b.remove()))
   const webp = await op.evaluate(async ([data, widest, rows]) => {
     const img = new Image(); img.src = `data:image/png;base64,${data}`; await img.decode()
@@ -229,6 +235,16 @@ async function pictures() {
   const top = async (sel) => { await op.locator(sel).first().evaluate((e) => e.scrollIntoView({ block: 'start' })); await sleep(500) }
   const look = { id: 'l1', name: 'Sermon', background: { kind: 'gradient', color: '#16324f', color2: '#3b2f63', angle: 135, assetId: null, motion: null, dim: 0 }, program: { size: 76, x: 21, y: 7, radius: 3, border: 4, borderColor: '#f0b04a', shadow: true }, layers: [
     { id: 'w1', kind: 'text', name: 'Welcome', visible: true, x: 2, y: 88, w: 60, h: 9, opacity: 100, text: 'Welcome to {church}', font: 'Inter', size: 5, color: '#ffffff', bold: true, align: 'left', shadow: true, plate: false, plateColor: '#000000' }, { id: 'w2', kind: 'text', name: 'Clock', visible: true, x: 80, y: 88, w: 17, h: 9, opacity: 100, text: '{time}', font: 'Inter', size: 5, color: '#f0b04a', bold: true, align: 'right', shadow: false, plate: false, plateColor: '#000000' }] }
+  // The settings, the phone page and the other programs: practice addresses, people and scenes.
+  const settings = async (tab, sel) => { await escape(); await click('[data-app-menu]'); await op.getByRole('menuitem', { name: 'Settings…' }).click(); await op.locator('[data-settings-nav] [role="tab"]').filter({ hasText: tab }).first().click(); await sleep(1500); if (sel) await top(sel) }
+  const card = async (heading) => { await op.getByRole('heading', { name: heading }).first().evaluate((h) => { document.querySelectorAll('[data-picture-card]').forEach((e) => delete e.dataset.pictureCard); const e = h.closest('section') ?? h.parentElement; e.dataset.pictureCard = ''; e.scrollIntoView({ block: 'start' }) }); await sleep(400) }
+  const network = async (more) => {
+    await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('network:check'); ipcMain.handle('network:check', () => ({ items: [], findings: [], raw: { server: { running: false } } })); const os = process.getBuiltinModule('os'); os.networkInterfaces = () => ({ 'Wi-Fi': [{ address: '192.168.1.20', netmask: '255.255.255.0', family: 'IPv4', internal: false, mac: '00:00:00:00:00:00', cidr: '192.168.1.20/24' }] }) })
+    await op.evaluate(async (more) => { const A = window.api, n = (await A.settings.get()).network; await A.settings.set('network', { ...n, remoteEnabled: true, outputEnabled: true, users: [], ...more }) }, more)
+    await op.reload(); await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 }); await sleep(800)
+  }
+  const phones = async (more) => { await network(more); await control('Phone, OBS and vMix') }
+  const people = [{ id: 'u1', name: 'Maria', role: 'presenter', permissions: ['slides', 'chat'], code: '402917', enabled: true }]
   const all = {
     window: async () => { await live(); await snap('window', null, { badges: [['[data-status-search],#global-search', 0.5, 1.1], ['[data-module="songs"]', 0.5, 1], ['[data-sidebar]', 0.5, 0.6], ['main', 0.5, 0.75], ['footer', 0.5, 0.1]] }); await end() },
     'bottom-bar': async () => { await live(); await snap('bottom-bar', ['footer'], { room: 0, rows: 2 }); await end() },
@@ -306,7 +322,39 @@ async function pictures() {
     'stream-page': async () => { await cameras({ cameraPresets: [] }); await live(); await page('streaming'); await sleep(2500); await snap('stream-page', ['main'], { room: 0 }); await end() },
     'stream-bar': async () => { await cameras({ streamScenes: [{ id: 's1', name: 'Before the service', followAtZero: true, items: [{ kind: 'countdown', seconds: 30 }] }], transitionPresets: [{ id: 'tp1', name: 'Soft', transition: { type: 'crossfade', ms: 1000 } }, { id: 'tp2', name: 'Glide', transition: { type: 'move', ms: 750 } }] }); await song(); await op.getByRole('button', { name: 'Send to stream' }).first().click(); await sleep(1500); await top('[data-stream-program]'); await snap('stream-bar', ['[data-stream-program]'], { room: 4 }); await op.getByRole('button', { name: 'Follow audience' }).first().click() },
     'stream-layout': async () => { await cameras({ churchName: 'Grace Church', streamLayouts: [look] }); await page('streaming'); await click('[data-streaming-open-layouts]'); await sleep(1000); await click('[data-layout-pick="program"]'); await sleep(500); await snap('stream-layout', [dialog], { room: 0 }); await escape(); await op.evaluate(() => window.api.settings.set('streamLayouts', [])) },
-    'stream-scenes': async () => { await files(); const ids = await op.evaluate(async () => ({ v: (await window.api.media.list({ query: '', type: 'video', category: null, trashed: false }))[0], p: (await window.api.presentations.list({ query: 'This Week', templates: false, trashed: false }))[0] })); await cameras({ streamScenes: [{ id: 's1', name: 'Before the service', followAtZero: true, items: [{ kind: 'countdown', seconds: 30 }, { kind: 'video', assetId: ids.v.id, title: ids.v.name }, { kind: 'slides', presentationId: ids.p.id, title: ids.p.title, seconds: 8 }] }] }); await page('streaming'); await click('[data-streaming-open-scenes]'); await sleep(1000); await snap('stream-scenes', [dialog], { room: 0 }); await escape() }
+    'stream-scenes': async () => { await files(); const ids = await op.evaluate(async () => ({ v: (await window.api.media.list({ query: '', type: 'video', category: null, trashed: false }))[0], p: (await window.api.presentations.list({ query: 'This Week', templates: false, trashed: false }))[0] })); await cameras({ streamScenes: [{ id: 's1', name: 'Before the service', followAtZero: true, items: [{ kind: 'countdown', seconds: 30 }, { kind: 'video', assetId: ids.v.id, title: ids.v.name }, { kind: 'slides', presentationId: ids.p.id, title: ids.p.title, seconds: 8 }] }] }); await page('streaming'); await click('[data-streaming-open-scenes]'); await sleep(1000); await snap('stream-scenes', [dialog], { room: 0 }); await escape() },
+    'music-player': async () => { await files(); await song(); await op.locator('[data-help="music"]').first().click(); await sleep(600); await snap('music-player', ['[role="dialog"][aria-label="Background music"]'], { room: 0 }); await escape() },
+    'music-dock': async () => { await files(); await song(); await op.locator('[data-help="music"]').first().click(); await name('Mini player'); await sleep(600); await op.getByRole('button', { name: 'Unfold the music dock' }).click().catch(() => {}); await sleep(600); await snap('music-dock', ['[aria-label="Music dock"]'], { room: 0 }); await op.getByRole('button', { name: 'Hide dock' }).click() },
+    'audio-page': async () => { await files(); const id = await op.evaluate(async () => { const a = (await window.api.media.list({ query: '', type: 'audio', category: null, trashed: false }))[0].id; await window.api.settings.set('audioPlaylists', [{ id: 'q1', name: 'Before the service', trackIds: [a], loop: 'all', shuffle: false, fadeOutSec: 4 }]); return a }); if (!id) throw new Error('no sound file'); await op.reload(); await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 }); await sleep(800); await control('Audio'); await snap('audio-page', ['main'], { room: 0 }) },
+    'audio-settings': async () => { await settings('Audio'); await card('Where each sound goes'); await snap('audio-settings', [dialog], { room: 0 }); await escape() },
+    'phone-page': async () => { await phones(); await snap('phone-page', ['main'], { room: 0 }) },
+    'phone-people': async () => { await phones({ users: people }); await top('[data-remote-users]'); await snap('phone-people', ['[data-remote-users]'], { room: 6 }) },
+    'phone-design': async () => { await phones(); await name('Design the phone remote…'); await sleep(2500); await snap('phone-design', [dialog], { room: 0 }); await escape() },
+    'desk-settings': async () => { await phones({ users: people, deskEnabled: true }); await top('[data-desk-card]'); await snap('desk-settings', ['[data-desk-card]'], { room: 6 }) },
+    desk: async () => {
+      await cameras(); await network({ deskEnabled: true, deskApproval: false, pin: '482130' }); await live()
+      const port = await op.evaluate(async () => (await window.api.network.info()).port), before = app.windows().length
+      await app.evaluate(({ BrowserWindow }, url) => { const w = new BrowserWindow({ width: 1366, height: 860, show: true, webPreferences: { partition: 'desk' } }); void w.loadURL(url) }, `http://127.0.0.1:${port}/desk`)
+      for (let i = 0; i < 40 && app.windows().length === before; i++) await sleep(250)
+      const web = app.windows().at(-1); await web.locator('#dcode').fill('482130'); await web.locator('#dname').fill('Sound desk laptop'); await web.locator('#go').click(); await sleep(5000)
+      await web.locator('[data-tab="stream"]').first().click(); await sleep(2500); await snap('desk', null, { other: web }); await web.close(); await end()
+    },
+    'obs-addresses': async () => { await phones(); await top('[data-program-feed]'); await snap('obs-addresses', ['[data-program-feed]'], { room: 6 }) },
+    'obs-control': async () => {
+      await app.evaluate(({ ipcMain }) => { for (const [k, v] of [['obs:state', { enabled: true, connected: true, error: null, version: '30.2.0', scenes: ['Camera', 'Camera with words', 'Welcome'], program: 'Camera with words', preview: '', studioMode: false, streaming: false, recording: false, inScene: true, sourceOn: true, sourceExists: true }], ['obs:passwordInfo', { hasPassword: true, canBeStored: true }]]) { ipcMain.removeHandler(k); ipcMain.handle(k, () => v) } })
+      await app.evaluate(({ BrowserWindow }) => { for (const w of BrowserWindow.getAllWindows()) { const send = w.webContents.send.bind(w.webContents); w.webContents.send = (c, ...a) => { if (c !== 'obs:state') send(c, ...a) } } }) // the real link finds no OBS here
+      await op.evaluate(async () => window.api.settings.set('obs', { ...(await window.api.settings.get()).obs, enabled: true })); await phones(); await top('[data-obs-card]'); await snap('obs-control', ['[data-obs-card]'], { room: 6 }); await op.evaluate(async () => window.api.settings.set('obs', { ...(await window.api.settings.get()).obs, enabled: false }))
+    },
+    settings: async () => { await op.evaluate(() => window.api.settings.set('churchName', 'Grace Church')); await settings('General'); await snap('settings', [dialog], { room: 0 }); await escape() },
+    'settings-look': async () => { await settings('Look'); await snap('settings-look', [dialog], { room: 0 }); await escape() },
+    themes: async () => { await more('Themes and templates'); await name('New theme'); await sleep(600); await top('aside[aria-label="Properties"]'); await snap('themes', ['[data-sidebar]', 'main', 'aside[aria-label="Properties"]'], { room: 0 }) },
+    performance: async () => { await settings('Performance'); await sleep(1500); await snap('performance', [dialog], { room: 0 }); await escape() },
+    backup: async () => { await settings('Backup & import'); await snap('backup', [dialog], { room: 0 }); await escape() },
+    transfer: async () => { await settings('Backup & import'); await name('Backup, restore and songs…'); await sleep(600); await snap('transfer', [dialog], { room: 0 }); await escape() },
+    licence: async () => { await settings('Licence'); await snap('licence', [dialog], { room: 0 }); await escape() },
+    updates: async () => { await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler('updates:state'); ipcMain.handle('updates:state', () => ({ status: 'idle', current: '1.0.0', version: null, notes: null, percent: 0, checkedAt: Date.now(), error: null, source: null })) }); await settings('Application'); await snap('updates', [dialog], { room: 0 }); await escape() },
+    help: async () => { await escape(); await song(); await click('[data-help-menu]'); await op.getByRole('menuitem', { name: 'Help topics' }).click(); await sleep(800); await snap('help', [dialog], { room: 0 }); await escape() },
+    checklist: async () => { await escape(); await click('[data-help-menu]'); await op.getByRole('menuitem', { name: 'Setup checklist' }).click(); await sleep(800); await snap('checklist', [dialog], { room: 0 }); await escape() },
   }
   for (const [id, take] of Object.entries(all)) {
     if (only.length && !only.includes(id)) continue

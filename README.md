@@ -705,6 +705,16 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 218: the User Manual is complete
+
+- **The last nine chapters** in `src/guide/manual` (16 to 24): sound, phones and tablets, the technician desk, OBS / vMix / Stream Deck and lights, settings, performance, backup, licence and updates, help and troubleshooting. All 24 chapters are there.
+- `tests/manual.test.ts` now watches these screens too, and `LATER` is gone: every button and setting that the test finds in the operator window is in a chapter. Names that only a screen reader says are listed under `HIDDEN`; the chapters use the words that show beside the field.
+- **21 new pictures** from `scripts/manual-pictures.mjs`. The addresses, people and OBS scenes in them are made up, and the script writes over keys, the Hardware ID and folders of the computer it runs on.
+- **The PDF is 15 MB in place of 34 MB** (190 pages): the operator window draws the pictures as JPEG, which a PDF keeps as they are (`asJpeg` in `src/main/bookPdf.ts`).
+- Fixed: the PDF’s contents and index had no page numbers since Round 217: `pdfPages` took the chapter address `streaming-and-recording` for the start of picture data.
+- Fixed: on the Themes page there was no picture of the theme with the monitors in the right column (as at the start), while the text spoke of a “Preview above”. The picture is now on the page.
+- Fixed: the design window of the phone remote named a page “Settings → Network”; it is the Phone, OBS and vMix tab.
+
 ## Round 217: the User Manual, Cameras and Streaming
 
 - **Three more chapters** in `src/guide/manual`: Cameras, Streaming and recording, The picture of the stream. `tests/manual.test.ts` now also watches their screens. The switches for phones, OBS and vMix, SRT and the Control API are in the same source file; the test lists them under `LATER`, for their own chapter.

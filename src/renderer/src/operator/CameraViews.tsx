@@ -106,7 +106,7 @@ function EqualFields({ title, scene, onChange }: { title: string; scene: CameraS
           {sources.map((x) => <option key={x.id} value={x.id} disabled={!allowed}>Camera: {x.name}</option>)}
         </select>
         {sources.length < 2 && <span>Name two cameras above to show two cameras.</span>}
-        {sources.length >= 2 && !check && <span className="text-warn">Run “Two cameras at once” in Settings › Camera first.</span>}
+        {sources.length >= 2 && !check && <span className="text-warn">Run “Two cameras at once” in the Camera tab first.</span>}
         {check && check.verdict === 'bad' && <span className="text-live">The two-camera check says this computer cannot keep two cameras smooth.</span>}
         {check && check.verdict === 'warn' && scene.second && <span className="text-warn">Usable with care on this computer (see the two-camera check).</span>}
       </label>
@@ -432,7 +432,7 @@ export function CameraStrip() {
       {cams.length > 0 && (
         <span role="group" aria-label="Which camera" className="flex items-center gap-1 border-r border-line pr-2">
           {cams.map((s) => (
-            <button key={s.id || 'chosen'} aria-pressed={s.active} disabled={s.id === ''} title={s.id === '' ? 'The camera chosen in Settings › Camera (give it a name there to switch between cameras)' : `Switch to ${s.name}`}
+            <button key={s.id || 'chosen'} aria-pressed={s.active} disabled={s.id === ''} title={s.id === '' ? 'The camera chosen in the Camera tab (give it a name there to switch between cameras)' : `Switch to ${s.name}`}
               onClick={() => { if (s.id) void save('camera', withSource(cam, s.id)) }} className={chip(s.active)}>{s.name}</button>
           ))}
         </span>

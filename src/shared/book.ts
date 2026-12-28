@@ -160,7 +160,7 @@ h3{font-size:12pt;margin:14px 0 4px;break-after:avoid}
 p{margin:0 0 8px;break-inside:avoid}
 a{color:inherit;text-decoration:none}
 .chapter header{border-bottom:3px solid #1f6fd6;padding-bottom:8px;margin-bottom:12px}
-.num{display:inline-block;min-width:1.5em;color:#1f6fd6}
+.num{display:inline-block;min-width:1.5em;padding-right:.35em;color:#1f6fd6}
 h2 .num{min-width:2.4em}
 .when{margin-top:4px;color:#525b6b;font-size:11pt}
 ol,ul{margin:0 0 7px;padding-left:1.7em;break-inside:avoid}

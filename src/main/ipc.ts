@@ -529,7 +529,7 @@ export function registerIpc(
     const a = mediaRepo.getAsset(db, id(v))
     if (!a || a.type !== 'video') throw new Error('Only videos can be made smoother.')
     const ff = findFfmpeg(settings.get('stream').ffmpegPath)
-    if (!ff) throw new Error('This needs ffmpeg. Put ffmpeg.exe next to LeurCast or set its place in Settings > Streaming.')
+    if (!ff) throw new Error('This needs ffmpeg. Put ffmpeg.exe next to LeurCast or set its place in the Streaming tab, under Advanced.')
     let made: Awaited<ReturnType<typeof smoothCopy>> = null
     try { made = await smoothCopy(ff, assetPath(dirs, a.fileName), convertTmp, progressTo(a.name)) } finally { windows.sendOperator('media:convertProgress', null) }
     if (!made) return { asset: a, reasons: [], changed: false }
@@ -541,7 +541,7 @@ export function registerIpc(
     const a = mediaRepo.getAsset(db, id(v))
     if (!a || a.type === 'image') throw new Error('Only videos and sound files can be converted.')
     const conv = converter()
-    if (!conv) throw new Error('Converting needs ffmpeg. Put ffmpeg.exe next to LeurCast or set its place in Settings > Streaming.')
+    if (!conv) throw new Error('Converting needs ffmpeg. Put ffmpeg.exe next to LeurCast or set its place in the Streaming tab, under Advanced.')
     const out = await conv(assetPath(dirs, a.fileName))
     try { return await putFile(a.id, out) } finally { await fs.rm(out, { force: true }) }
   })
@@ -602,7 +602,7 @@ export function registerIpc(
   // and smooth copy as an import, and remembers that place.
   const relinkTo = async (mid: number, src: string) => {
     const conv = needsConversion(src) ? converter() : undefined
-    if (needsConversion(src) && !conv) throw new Error('This kind of file has to be converted to MP4 first, which needs ffmpeg (see Settings > Streaming).')
+    if (needsConversion(src) && !conv) throw new Error('This kind of file has to be converted to MP4 first, which needs ffmpeg (see the Streaming tab, under Advanced).')
     let made: string | null = null
     try {
       if (conv) made = await conv(src)

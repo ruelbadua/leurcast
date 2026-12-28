@@ -237,7 +237,7 @@ export function assess(info: SystemInfo, m: Measured = {}): Assessment {
   s.push(tc === 'ok' ? { id: 'cameras', label: 'Several cameras', level: 'good', detail: 'Two cameras at once was checked on this computer: smooth.' }
     : tc === 'warn' ? { id: 'cameras', label: 'Several cameras', level: 'warn', detail: 'Two cameras at once works with care here (the check found it close to the limit).' }
     : tc === 'bad' ? { id: 'cameras', label: 'Several cameras', level: 'bad', detail: 'The two-camera check found this computer too slow for two cameras at once.' }
-    : { id: 'cameras', label: 'Several cameras', level: 'unknown', detail: 'Not measured: run “Two cameras at once” in Settings › Camera.' })
+    : { id: 'cameras', label: 'Several cameras', level: 'unknown', detail: 'Not measured: run “Two cameras at once” in the Camera tab.' })
   s.push(threads >= 6 && acc ? { id: 'outputs', label: 'Audience, Stage and stream outputs together', level: 'good', detail: `${threads} threads and graphics acceleration.` }
     : { id: 'outputs', label: 'Audience, Stage and stream outputs together', level: 'warn', detail: 'Each output is drawn separately; with few threads or without acceleration, keep the stage display simple.' })
   s.push(threads >= 8 && discrete ? { id: 'obs', label: 'OBS or vMix on this same computer', level: 'good', detail: 'A separate graphics card and 8 or more threads.' }

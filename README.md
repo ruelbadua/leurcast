@@ -705,6 +705,14 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 217: the User Manual, Cameras and Streaming
+
+- **Three more chapters** in `src/guide/manual`: Cameras, Streaming and recording, The picture of the stream. `tests/manual.test.ts` now also watches their screens. The switches for phones, OBS and vMix, SRT and the Control API are in the same source file; the test lists them under `LATER`, for their own chapter.
+- **Ten new pictures** from `scripts/manual-pictures.mjs`. The camera in them is a short film that the script draws itself (someone at a pulpit); no real camera, stream key or account is used.
+- Fixed: hints pointed to “Settings › Camera” and “Settings › Streaming”. These pages are in More › Macros, audio, streaming; the hints, the Technician Desk and the System page now say Camera tab and Streaming tab.
+- Fixed: the scenes window named a button “Stop scene” (it is Stop), and a “Countdown window” (it is the countdown editor).
+- Fixed: Help called the setting “Change the quality by itself to match the internet” by an old name, in two articles.
+
 ## Round 216: the User Manual, Screens, Timers and Countdowns
 
 - **Three more chapters** in `src/guide/manual`: Screens and stage, Timers and messages, Countdowns. `tests/manual.test.ts` now also watches their screens.

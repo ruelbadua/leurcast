@@ -22,6 +22,15 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 217: the User Manual, Cameras and Streaming',
+    items: [
+      'Three more chapters in Help › Manual: Cameras, Streaming and recording, and The picture of the stream, with ten new pictures.',
+      'Fixed: some hints sent you to “Settings › Camera” or “Settings › Streaming”, which do not exist. They now name the Camera tab and the Streaming tab.',
+      'Fixed: in the PDF of the manual, a part with a long number (14.10) had no space before its name.',
+      'Fixed: two hints for the countdown and the scenes of the stream used old names, and so did two Help articles about slow internet.'
+    ]
+  },
+  {
     title: 'Round 216: the User Manual, Screens, Timers and Countdowns',
     items: [
       'Three more chapters in Help › Manual: Screens and stage, Timers and messages, and Countdowns, with fifteen new pictures.',

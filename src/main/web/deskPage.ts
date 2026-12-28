@@ -422,7 +422,7 @@ export function deskPage(nonce: string, churchName: string): string {
 </section>
 <section id="s-cameras" data-sec="cameras" aria-labelledby="h-cam"><h2 id="h-cam">${I.camera}Cameras <span id="cam-pill" class="pill"><i></i><span>–</span></span></h2>
   <div id="cam-lock" class="lock hidden">Your access does not include the cameras.</div>
-  <div id="cam-none" class="lock hidden">No camera is set up in LeurCast yet (Settings › Camera on the main computer).</div>
+  <div id="cam-none" class="lock hidden">No camera is set up in LeurCast yet (Camera tab on the main computer).</div>
   <h3>${I.camera}Camera <button id="cam-pics" class="mini hidden" type="button">${I.camera}<span>Hide pictures</span></button></h3>
   <div id="cam-wall" class="wall hidden"></div><div class="note hidden" id="cam-hint"></div>
   <div class="row" id="cam-sources"></div>
@@ -1135,7 +1135,7 @@ function render(){
   var c=st.camera,camOk=can('camera');
   $('cam-lock').classList.toggle('hidden',camOk);$('cam-none').classList.toggle('hidden',c.configured);
   pill($('cam-pill'),c.configured?(c.stream==='off'&&c.screen==='off'?'':'ok'):'',!c.configured?'Not set up':c.stream==='off'&&c.screen==='off'?'Off':'Stream: '+label(c.stream)+' · Screen: '+label(c.screen));
-  fill($('cam-sources'),[c.sources,c.active,camOk],function(el){if(!c.sources.length){mk('span','note','One camera (set in Settings › Camera).',el);return}c.sources.forEach(function(x){var b=btn(x.name,c.active===x.id,function(){cmd({type:'cameraSource',id:x.id})},'','camera');b.disabled=!camOk;el.appendChild(b)})});
+  fill($('cam-sources'),[c.sources,c.active,camOk],function(el){if(!c.sources.length){mk('span','note','One camera (set in the Camera tab).',el);return}c.sources.forEach(function(x){var b=btn(x.name,c.active===x.id,function(){cmd({type:'cameraSource',id:x.id})},'','camera');b.disabled=!camOk;el.appendChild(b)})});
   wallMark();
   ['stream','screen'].forEach(function(t){fill($('cam-'+t),[c[t],camOk,c.configured],function(el){LAYOUTS.forEach(function(l){var b=btn(l.id==='off'?'Camera off':l.label,c[t]===l.id,function(){cmd({type:'camera',target:t,layout:l.id})},'',l.id==='off'?'blank':'layout');b.title=l.hint;b.disabled=!camOk||!c.configured;el.appendChild(b)})})});
   fill($('cam-saved'),[c.saved||[],c.savedStream,camOk],function(el){var l=c.saved||[];if(!l.length){mk('span','note','No saved camera layouts.',el);return}l.forEach(function(x){var b=btn(x.name,c.savedStream===x.id,function(){cmd({type:'cameraPreset',id:x.id,target:$('cam-target').value})},'','layout');b.disabled=!camOk;el.appendChild(b)})});

@@ -106,7 +106,7 @@ export async function importFiles(db: SqlDb, dirs: MediaDirs, paths: string[], c
     let converted: string | null = null
     try {
       if (needsConversion(p)) {
-        if (!convert) throw new Error('this kind of file has to be converted to MP4 first, which needs ffmpeg (see Settings > Streaming, or the README).')
+        if (!convert) throw new Error('this kind of file has to be converted to MP4 first, which needs ffmpeg (see the Streaming tab, under Advanced, or the README).')
         converted = await convert(p)
       } else if (smooth && MEDIA_EXTENSIONS[extOf(p)]?.type === 'video') {
         // Round 84: a heavy video (4K, AV1, VP9, HEVC, 10-bit, above 60 frames a second) goes in as its 1080p H.264 copy.

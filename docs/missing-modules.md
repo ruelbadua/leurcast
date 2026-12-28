@@ -1001,9 +1001,13 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 217
+430. The manual describes PTZ cameras, green screen, two cameras at once and the services (YouTube, Facebook, Twitch) from the app and its own checks; none of them was tried with real equipment or a real account in this round. **Open.**
+431. With a narrow right column, **Send to stream** and **Follow audience** are cut off (“Send to stre…”) while both show. The full name is in the hint. **Open.**
+
 ## Round 216
 428. A countdown or timer **to a time of day** does not stop at that time: it goes to 23:59:59 and counts to the next day (`msUntilTime` in `src/shared/overlays.ts`). So “When it reaches zero, show” works only with a Duration. The manual says so. Changing it changes what the audience sees, so it needs a decision. **Open.**
-429. The manual as a PDF is about 21 MB with twelve chapters and grows with each picture. Smaller pictures in the PDF would make it easier to send. **Open.**
+429. The manual as a PDF is about 21 MB with twelve chapters (Round 216), 25 MB with fifteen (Round 217), and grows with each picture. Smaller pictures in the PDF would make it easier to send. **Open.**
 
 ## Round 215
 426. **Play on audience screen** in the Media library does not open the audience screen; when it is closed, only the playback bar shows that something plays. The manual says so. **Open.**
@@ -1014,7 +1018,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 425. The manual names the kinds of designs, shapes and effects, not each one: there are hundreds, and each shows what it is. **By design.**
 
 ## Round 213
-420. The manual has twelve of its chapters. To come: audio, cameras, streaming and recording, phone remote and Technician Desk, OBS / vMix / Stream Deck, settings, backup, licence, troubleshooting. **Open.**
+420. The manual has fifteen of its chapters. To come: audio, phone remote and Technician Desk, OBS / vMix / Stream Deck, settings, backup, licence, troubleshooting. **Open.**
 421. The manual is in English; button and key names follow the app's language and settings, the pictures do not. A translation needs a native reader (as 409). **Open.**
 422. The test finds buttons whose names are written in the screen's file. A button that is only a picture with a name made while the app runs must be added by hand. **By design.**
 423. The pictures are taken again by hand (`npm run manual:pictures`) after a change of the look; nothing compares them with the app. **Open.**

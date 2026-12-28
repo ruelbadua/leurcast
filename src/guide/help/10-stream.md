@@ -122,7 +122,7 @@ find: stream drop reconnect obs encoder sender 10053 10054 slow upload dropped f
 
 LeurCast streams the way OBS does: one encoder runs for the whole service and each destination has its own connection. After a drop only the connection reconnects (1, 2, 3, then every 4 seconds) and joins at the next keyframe.
 
-When the internet is slow, nothing is disconnected: some video frames are skipped while the sound always carries on. “Behind” is measured from the stream’s own time, so a busy computer is never mistaken for a slow internet. “Change the quality by itself” (off by default, as in OBS) also steps the quality down to what gets through.
+When the internet is slow, nothing is disconnected: some video frames are skipped while the sound always carries on. “Behind” is measured from the stream’s own time, so a busy computer is never mistaken for a slow internet. “Change the quality by itself to match the internet” (off by default, as in OBS) also steps the quality down to what gets through.
 
 Windows error 10054 means the service closed the connection: make sure nothing else (OBS, another LeurCast, a phone app) is streaming with the same key, and that the event in YouTube Studio is still open. Error 10053 means this computer cut it (Wi-Fi, VPN, firewall or antivirus).
 
@@ -130,10 +130,10 @@ Windows error 10054 means the service closed the connection: make sure nothing e
 id: stream-network
 find: youtube rtmps 443 dns resolve hostname slow upload encode fast enough dropped test connection quality lower bitrate
 
-YouTube now uses the secure connection (rtmps, port 443) by default: it passes firewalls and filters that block port 1935. Choose Classic in Streaming > Connection only if secure does not work.
+YouTube now uses the secure connection (rtmps, port 443) by default: it passes firewalls and filters that block port 1935. Choose Classic under Connection (Streaming tab) only if secure does not work.
 
 Test connection (Streaming tab) looks up the address and connects to it, for both YouTube addresses, and says which one works and how quickly.
 
 If the computer cannot look up the streaming address (a DNS error), LeurCast waits and tries again instead of failing; the status names the problem. Restarting the router, or using DNS 1.1.1.1 or 8.8.8.8, fixes this for most people.
 
-When the internet carries much less than the quality you set, the status says so (the upload, not the computer), and with "Lower the quality by itself" on, LeurCast lowers the bitrate to what gets through (never below 500 kbps) and carries on.
+When the internet carries much less than the quality you set, the status says so (the upload, not the computer), and with “Change the quality by itself to match the internet” on, LeurCast lowers the bitrate to what gets through (never below 500 kbps) and carries on.

@@ -198,7 +198,7 @@ export function StreamProgramBar() {
           title={problem ?? (preview ? 'Show the Preview slide on the stream, the feed for OBS and vMix and the recording only. The audience screen does not change.' : 'Pick a slide first')}
           onClick={() => preview && void run({ type: 'send', slide: preview })}><Send size={14} aria-hidden /> <span className="truncate">{word('ui.sendToStream')}</span></button>
         <button className={`${btn(own && !!s.countdown)} !w-9 !flex-none`} data-stream-countdown aria-label="Countdown on the stream" aria-pressed={own && !!s.countdown}
-          title={`Show the countdown screen on the stream only (as set up in the Countdown window). The audience screen does not change.${countdownFallback(settings.countdown, true) ? ' ' + countdownFallback(settings.countdown, true) : ''}`}
+          title={`Show the countdown screen on the stream only (as set up in the countdown editor). The audience screen does not change.${countdownFallback(settings.countdown, true) ? ' ' + countdownFallback(settings.countdown, true) : ''}`}
           onClick={() => void run({ type: 'countdown' })}><Timer size={14} aria-hidden /></button>
         {own && <button className={`${btn(s.live.black)} !w-9 !flex-none`} aria-pressed={s.live.black} title="The stream's own content to black and back" onClick={() => void run({ type: 'black' })}><EyeOff size={14} aria-hidden /></button>}
         {own && <button className={btn()} data-follow-audience title="The stream shows what the audience screen shows again" onClick={() => void run({ type: 'follow' })}><Link2 size={14} aria-hidden /> <span className="truncate">Follow audience</span></button>}

@@ -136,7 +136,7 @@ function DraftMonitor({ scene, changed }: { scene: CameraScene; changed: boolean
         </div>
       ) : <LayoutPreview scene={scene} size="big" />}
       <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
-        <span>{real ? (changed ? 'Live picture of the preview: not on the stream yet.' : 'Live picture: what the stream shows.') : 'Diagram of the layout.'}{real && !camOk ? ' The camera is not drawn (Settings › Camera › Show the camera in the Live monitor is off).' : ''}</span>
+        <span>{real ? (changed ? 'Live picture of the preview: not on the stream yet.' : 'Live picture: what the stream shows.') : 'Diagram of the layout.'}{real && !camOk ? ' The camera is not drawn (Camera tab › Show the camera in the Live monitor is off).' : ''}</span>
         <button className="rounded-md border border-line bg-raised px-2 py-0.5 text-[11px] text-ink hover:border-muted" onClick={() => setReal((v) => !v)} data-streaming-draft-toggle>{real ? 'Show the diagram' : 'Show the live picture'}</button>
       </div>
     </div>

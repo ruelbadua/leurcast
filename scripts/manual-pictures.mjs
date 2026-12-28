@@ -15,8 +15,9 @@ const root = resolve(import.meta.dirname, '..'), out = join(root, 'src/guide/man
 const profile = mkdtempSync(join(tmpdir(), 'leurcast-pictures-')), sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const WIDTH = 1366, HEIGHT = 768, WIDEST = 1400
 mkdirSync(out, { recursive: true })
+const film = join(profile, 'camera.y4m'); camera(film)
 
-const app = await _electron.launch({ executablePath: require('electron'), args: [root, `--profile-dir=${profile}`, '--force-device-scale-factor=2', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env: { ...process.env, CUEDECK_E2E: '1' } })
+const app = await _electron.launch({ executablePath: require('electron'), args: [root, `--profile-dir=${profile}`, '--force-device-scale-factor=2', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${film}`, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])], env: { ...process.env, CUEDECK_E2E: '1' } })
 let op = null, failed = 0
 try {
   for (let i = 0; i < 120 && !op; i++) { op = app.windows().find((w) => w.url().includes('#/operator')) ?? null; if (!op) await sleep(250) }
@@ -31,6 +32,27 @@ try {
   rmSync(profile, { recursive: true, force: true })
 }
 process.exit(failed ? 1 : 0)
+
+/** A practice camera: someone at a pulpit, drawn with circles and boxes (nobody's picture). A short film in the plainest format there is. */
+function camera(file) {
+  const W = 640, H = 360, frames = 10, parts = [Buffer.from(`YUV4MPEG2 W${W} H${H} F10:1 Ip A1:1 C420jpeg\n`)]
+  const yuv = ([r, g, b]) => [0.299 * r + 0.587 * g + 0.114 * b, 128 - 0.169 * r - 0.331 * g + 0.5 * b, 128 + 0.5 * r - 0.419 * g - 0.081 * b].map((v) => Math.max(0, Math.min(255, Math.round(v))))
+  const at = (x, y, n) => {
+    const cx = 330 + 3 * Math.sin(n / frames * 6.283), box = (l, t, r, b) => x >= l && x < r && y >= t && y < b, ball = (px, py, rx, ry) => ((x - px) / rx) ** 2 + ((y - py) / ry) ** 2 < 1
+    if (box(262, 236, 398, 250) || (y >= 250 && Math.abs(x - 330) < 58 - (y - 250) * 0.12)) return y < 250 ? [150, 98, 56] : box(326, 272, 334, 330) || box(312, 286, 348, 294) ? [226, 190, 120] : [112, 70, 40] // the pulpit, with a cross
+    if (ball(cx, 128, 27, 34)) return y < 112 - Math.abs(x - cx) * 0.2 || Math.abs(x - cx) > 23 ? [52, 36, 30] : ball(cx - 9, 126, 2.5, 3) || ball(cx + 9, 126, 2.5, 3) ? [40, 28, 26] : ball(cx, 144, 8, 2.5) ? [150, 70, 62] : [206, 156, 124]
+    if (box(cx - 10, 150, cx + 10, 176)) return [190, 140, 110]
+    if (y >= 168 && ball(cx, 236, 62, 70)) return Math.abs(x - cx) < 12 - (y - 168) * 0.12 ? [238, 240, 244] : [44, 62, 104]
+    const lamp = [120, 520].reduce((s, l) => s + Math.max(0, 1 - Math.hypot((x - l) / 150, (y - 40) / 230)), 0), wall = y > 300 ? [70, 46, 40] : Math.floor(x / 40) % 2 ? [74, 58, 82] : [68, 53, 77]
+    return wall.map((v, i) => v + lamp * [110, 80, 40][i])
+  }
+  for (let n = 0; n < frames; n++) {
+    const Y = Buffer.alloc(W * H), U = Buffer.alloc(W * H / 4), V = Buffer.alloc(W * H / 4)
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [a, u, v] = yuv(at(x, y, n)); Y[y * W + x] = a; if (!(x % 2) && !(y % 2)) { U[(y / 2) * W / 2 + x / 2] = u; V[(y / 2) * W / 2 + x / 2] = v } }
+    parts.push(Buffer.from('FRAME\n'), Y, U, V)
+  }
+  writeFileSync(file, Buffer.concat(parts))
+}
 
 /** Practice songs and a service. The words were written for LeurCast; nothing here belongs to anyone else. */
 async function library() {
@@ -181,6 +203,32 @@ async function pictures() {
   const layout = async (which, button) => { await page(which); if (button) { await op.locator('main,section').getByRole('button', { name: button }).first().click(); await op.locator(dialog).first().waitFor(); await sleep(1200) } }
   const saved = async () => { await op.getByText('Changes saved', { exact: true }).last().waitFor({ state: 'hidden', timeout: 15_000 }); await sleep(300) }
   const countdown = async (tab) => { await show('countdown'); await op.getByRole('button', { name: 'Open the countdown editor' }).first().click(); await op.locator(dialog).first().waitFor(); if (tab) await op.locator(dialog).getByRole('tab', { name: tab, exact: true }).click(); await sleep(1500) }
+  // A named camera for the pages about cameras and the stream, a practice mixer, and a key that is said to be saved (there is none).
+  let named = false
+  const cameras = async (more) => {
+    if (!named) {
+      await app.evaluate(({ ipcMain }) => { for (const [k, v] of [['stream:keyInfo', { hasKey: true, persistent: true }], ['stream:audioDevices', [{ id: 'Mixer (USB Audio)', label: 'Mixer (USB Audio)' }]], ['record:defaultFolder', 'C:\\Users\\Church\\Videos\\LeurCast Recordings']]) { ipcMain.removeHandler(k); ipcMain.handle(k, () => v) } })
+      await app.context().addInitScript(() => { // the one practice camera as two: a capture card, and a USB camera
+        const m = navigator.mediaDevices, list = m.enumerateDevices.bind(m), open = m.getUserMedia.bind(m); let real = ''
+        m.enumerateDevices = async () => (await list()).flatMap((d) => { if (d.kind !== 'videoinput') return []; real = d.deviceId; const as = (deviceId, label) => ({ deviceId, groupId: label, kind: d.kind, label }); return [as(d.deviceId, 'HDMI capture card'), as('second', 'USB camera')] })
+        m.getUserMedia = (c) => open(JSON.parse(JSON.stringify(c).replaceAll('"second"', JSON.stringify(real))))
+      })
+      await op.reload(); await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 })
+      named = true
+    }
+    await op.evaluate(async (more) => {
+      const A = window.api, s = await A.settings.get(), devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'), scene = { corner: 'br', size: 28, side: 'right', ratio: 40 }
+      const src = (id, name, i, mirror) => ({ id, name, deviceId: devices[i].deviceId, deviceLabel: ['HDMI capture card', 'USB camera'][i], mirror })
+      await A.settings.set('camera', { ...s.camera, deviceId: devices[0].deviceId, deviceLabel: 'HDMI capture card', sources: [src('c1', 'Pulpit', 0, false), src('c2', 'Band', 1, true)], screen: { ...scene, layout: 'off' }, stream: { ...scene, layout: 'pip' } })
+      await A.settings.set('stream', { ...s.stream, audioDevice: 'Mixer (USB Audio)', extras: [] })
+      for (const [k, v] of Object.entries(more ?? {})) await A.settings.set(k, k === 'stream' ? { ...(await A.settings.get()).stream, ...v } : v)
+    }, more)
+    await op.reload(); await op.getByRole('button', { name: 'New song' }).waitFor({ timeout: 20_000 }); await sleep(800)
+  }
+  const control = async (tab) => { await more('Macros, audio, streaming'); await op.getByRole('tab', { name: tab, exact: true }).click(); await sleep(2500) }
+  const top = async (sel) => { await op.locator(sel).first().evaluate((e) => e.scrollIntoView({ block: 'start' })); await sleep(500) }
+  const look = { id: 'l1', name: 'Sermon', background: { kind: 'gradient', color: '#16324f', color2: '#3b2f63', angle: 135, assetId: null, motion: null, dim: 0 }, program: { size: 76, x: 21, y: 7, radius: 3, border: 4, borderColor: '#f0b04a', shadow: true }, layers: [
+    { id: 'w1', kind: 'text', name: 'Welcome', visible: true, x: 2, y: 88, w: 60, h: 9, opacity: 100, text: 'Welcome to {church}', font: 'Inter', size: 5, color: '#ffffff', bold: true, align: 'left', shadow: true, plate: false, plateColor: '#000000' }, { id: 'w2', kind: 'text', name: 'Clock', visible: true, x: 80, y: 88, w: 17, h: 9, opacity: 100, text: '{time}', font: 'Inter', size: 5, color: '#f0b04a', bold: true, align: 'right', shadow: false, plate: false, plateColor: '#000000' }] }
   const all = {
     window: async () => { await live(); await snap('window', null, { badges: [['[data-status-search],#global-search', 0.5, 1.1], ['[data-module="songs"]', 0.5, 1], ['[data-sidebar]', 0.5, 0.6], ['main', 0.5, 0.75], ['footer', 0.5, 0.1]] }); await end() },
     'bottom-bar': async () => { await live(); await snap('bottom-bar', ['footer'], { room: 0, rows: 2 }); await end() },
@@ -248,7 +296,17 @@ async function pictures() {
     'chat-message': async () => { await op.evaluate(() => window.api.settings.set('readyMessages', ['Five minutes left', 'Please wrap up', 'Please come closer to the microphone'])); await song(); await click('[data-tool="chat"]'); await op.getByLabel('Reply to phones').fill('Please pray for the next song'); await op.getByLabel('How it looks on the stage').selectOption('big'); await sleep(400); await snap('chat-message', ['[data-floating-panel="chat"]'], { room: 0 }); await escape() },
     'countdown-editor': async () => { await countdown('Timer'); await snap('countdown-editor', [dialog], { room: 0 }); await escape() },
     'countdown-templates': async () => { await countdown('Template'); await op.getByRole('radio', { name: 'Ring countdown template' }).click(); await saved(); await snap('countdown-templates', [dialog], { room: 0 }); await escape(); await op.evaluate(async () => window.api.settings.set('countdown', { ...(await window.api.settings.get()).countdown, design: null })) },
-    'countdown-designer': async () => { await countdown('Template'); await op.getByRole('button', { name: 'Countdown designer…' }).click(); await sleep(1200); await op.locator('[title^="New design from “Changing message”"]').click(); await sleep(800); await op.locator('[data-cd-box="timer"]').first().click(); await sleep(400); await op.locator(`${dialog} aside`).first().evaluate((e) => e.scrollTo(0, 0)); await saved(); await snap('countdown-designer', [dialog], { room: 0 }); await escape(); await escape() }
+    'countdown-designer': async () => { await countdown('Template'); await op.getByRole('button', { name: 'Countdown designer…' }).click(); await sleep(1200); await op.locator('[title^="New design from “Changing message”"]').click(); await sleep(800); await op.locator('[data-cd-box="timer"]').first().click(); await sleep(400); await op.locator(`${dialog} aside`).first().evaluate((e) => e.scrollTo(0, 0)); await saved(); await snap('countdown-designer', [dialog], { room: 0 }); await escape(); await escape() },
+    cameras: async () => { await cameras(); await control('Camera'); await snap('cameras', ['main'], { room: 0 }) },
+    'camera-panel': async () => { await cameras(); await song(); await click('[data-tool="camera"]'); await op.getByRole('button', { name: 'Show pictures' }).click(); await sleep(4000); await snap('camera-panel', ['[data-floating-panel="camera"]'], { room: 0 }); await op.getByRole('button', { name: 'Hide pictures' }).click(); await escape() },
+    'add-camera': async () => { await cameras(); await service(); await op.locator('[data-add-row] [aria-haspopup="menu"]').first().click(); await op.locator('[role="menuitem"][data-part="add-camera"]').first().click(); await op.getByRole('button', { name: 'Add camera' }).waitFor(); await op.locator(dialog).getByRole('textbox').first().fill('Children on stage'); await sleep(2500); await snap('add-camera', [dialog], { room: 0 }); await escape() },
+    streaming: async () => { await cameras(); await control('Streaming'); await snap('streaming', ['main'], { room: 0 }) },
+    'stream-more': async () => { await cameras({ stream: { extras: [{ id: 'a1', label: 'Facebook', url: 'rtmps://live-api-s.facebook.com:443/rtmp/', enabled: true }] }, streamSchedule: [{ id: 's1', name: 'Weekly service', enabled: true, days: [0], date: '', start: '09:55', stopAfterMin: 90 }], viewerChat: { on: true, youtube: '@yourchurch', twitch: '', facebook: false } }); await control('Streaming'); await top('[aria-label="More destinations"]'); await snap('stream-more', ['[aria-label="More destinations"]', '[aria-label="Stream schedule"]', '[aria-label="Viewer chat settings"]'], { room: 6 }) },
+    recording: async () => { await cameras(); await control('Streaming'); await top('[aria-label="Recording"]'); await snap('recording', ['section[aria-label="Recording"]'], { room: 6 }) },
+    'stream-page': async () => { await cameras({ cameraPresets: [] }); await live(); await page('streaming'); await sleep(2500); await snap('stream-page', ['main'], { room: 0 }); await end() },
+    'stream-bar': async () => { await cameras({ streamScenes: [{ id: 's1', name: 'Before the service', followAtZero: true, items: [{ kind: 'countdown', seconds: 30 }] }], transitionPresets: [{ id: 'tp1', name: 'Soft', transition: { type: 'crossfade', ms: 1000 } }, { id: 'tp2', name: 'Glide', transition: { type: 'move', ms: 750 } }] }); await song(); await op.getByRole('button', { name: 'Send to stream' }).first().click(); await sleep(1500); await top('[data-stream-program]'); await snap('stream-bar', ['[data-stream-program]'], { room: 4 }); await op.getByRole('button', { name: 'Follow audience' }).first().click() },
+    'stream-layout': async () => { await cameras({ churchName: 'Grace Church', streamLayouts: [look] }); await page('streaming'); await click('[data-streaming-open-layouts]'); await sleep(1000); await click('[data-layout-pick="program"]'); await sleep(500); await snap('stream-layout', [dialog], { room: 0 }); await escape(); await op.evaluate(() => window.api.settings.set('streamLayouts', [])) },
+    'stream-scenes': async () => { await files(); const ids = await op.evaluate(async () => ({ v: (await window.api.media.list({ query: '', type: 'video', category: null, trashed: false }))[0], p: (await window.api.presentations.list({ query: 'This Week', templates: false, trashed: false }))[0] })); await cameras({ streamScenes: [{ id: 's1', name: 'Before the service', followAtZero: true, items: [{ kind: 'countdown', seconds: 30 }, { kind: 'video', assetId: ids.v.id, title: ids.v.name }, { kind: 'slides', presentationId: ids.p.id, title: ids.p.title, seconds: 8 }] }] }); await page('streaming'); await click('[data-streaming-open-scenes]'); await sleep(1000); await snap('stream-scenes', [dialog], { room: 0 }); await escape() }
   }
   for (const [id, take] of Object.entries(all)) {
     if (only.length && !only.includes(id)) continue

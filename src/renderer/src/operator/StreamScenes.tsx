@@ -75,7 +75,7 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
           <Clapperboard size={16} aria-hidden /><b className="flex-1">Pre-service scenes</b>
           <button className={small} aria-label="Close" onClick={onClose}><X size={14} aria-hidden /></button>
         </div>
-        <p className="text-xs text-muted">A scene plays on the stream only (the stream, the feed for OBS and vMix and the recording), round and round, while the audience screen shows something else. It stops when you send something else to the stream, press Follow audience or Stop scene, or, if you tick it, when the countdown reaches zero.</p>
+        <p className="text-xs text-muted">A scene plays on the stream only (the stream, the feed for OBS and vMix and the recording), round and round, while the audience screen shows something else. It stops when you send something else to the stream, press Follow audience or Stop, or, if you tick it, when the countdown reaches zero.</p>
         <div className="flex min-h-0 flex-1 gap-3">
           <div className="flex w-44 shrink-0 flex-col gap-1.5 overflow-y-auto">
             {scenes.map((s) => (
@@ -146,7 +146,7 @@ export function StreamScenesDialog({ onClose, startId }: { onClose: () => void; 
                           {loops.sections.filter((x) => x.entries.length > 0).map((x) => <optgroup key={x.key} label={x.title}>{x.entries.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</optgroup>)}
                         </select>
                       </>
-                    ) : <span className="min-w-0 flex-1 truncate text-xs">Countdown screen (as set up in the Countdown window)</span>}
+                    ) : <span className="min-w-0 flex-1 truncate text-xs">Countdown screen (as set up in the countdown editor)</span>}
                     {it.kind !== 'video' ? (
                       <label className="flex items-center gap-1 text-[11px] text-muted">
                         <input type="number" className={`${field} w-16`} min={SCENE_SECONDS.min} max={SCENE_SECONDS.max} aria-label={it.kind === 'slides' ? 'Seconds on each slide' : 'Seconds'} value={it.seconds}

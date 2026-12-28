@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { blockTexts, guideLines, guideProblems, keysText, parseBlocks, parseInline, plainText, type Block } from '../src/shared/guide'
 import { HELP_FILES, HELP_TOPICS, parseTopics } from '../src/shared/help'
-import { findHelp, HELP_GROUPS, spotOf } from '../src/shared/helpCenter'
-import { bookHtml, bookSections, parseChapter } from '../src/shared/book'
+import { HELP_GROUPS, spotOf } from '../src/shared/helpCenter'
+import { bookHtml, bookSections, findInBook, parseChapter } from '../src/shared/book'
 import { BOOKS } from '../src/shared/manual'
 import { resolveBindings } from '../src/shared/shortcuts'
 
@@ -70,7 +70,7 @@ describe('the handbook', () => {
     expect(plainText('{ui:ctl.goLive}', { lang: 'es', keys })).not.toBe('Go Live')
   })
   it('is found by the Help search', () => {
-    const top = (q: string): string[] => findHelp(bookSections(BOOKS.handbook, en), q).topics.slice(0, 3).map((t) => t.id.split('#')[0])
+    const top = (q: string): string[] => findInBook(bookSections(BOOKS.handbook, en), q).topics.slice(0, 3).map((t) => t.id.split('#')[0])
     expect(top('projector unplugged')).toContain('trouble')
     expect(top('shut down')).toContain('after')
   })

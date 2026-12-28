@@ -1001,8 +1001,12 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. **Open.**
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 214
+424. Names made while the app runs (the tabs, effects and ready looks of the slide designer) are not seen by the manual's test; those in the manual were compared with the app by hand. See 422. **By design.**
+425. The manual names the kinds of designs, shapes and effects, not each one: there are hundreds, and each shows what it is. **By design.**
+
 ## Round 213
-420. The manual has four of its chapters. To come: presentations and the slide designer, Bible, media, live control, screens and stage, timers and messages, audio, cameras, streaming and recording, phone remote and Technician Desk, OBS / vMix / Stream Deck, settings, backup, licence, troubleshooting. **Open.**
+420. The manual has seven of its chapters. To come: media, live control, screens and stage, timers and messages, audio, cameras, streaming and recording, phone remote and Technician Desk, OBS / vMix / Stream Deck, settings, backup, licence, troubleshooting. **Open.**
 421. The manual is in English; button and key names follow the app's language and settings, the pictures do not. A translation needs a native reader (as 409). **Open.**
 422. The test finds buttons whose names are written in the screen's file. A button that is only a picture with a name made while the app runs must be added by hand. **By design.**
 423. The pictures are taken again by hand (`npm run manual:pictures`) after a change of the look; nothing compares them with the app. **Open.**

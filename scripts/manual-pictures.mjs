@@ -47,6 +47,17 @@ async function library() {
     await song('Children of the Day', 'LeurCast practice song', 'G', '#3b2f63', 'Youth', [['verse', 'Verse 1', 'We are children of the day\nWalking home along the way']])
     const evening = await song('Evening Prayer', 'LeurCast practice song', 'D', '#1f2a44', 'Closing', [['verse', 'Verse 1', 'Now the quiet evening falls\nLamps are burning in the halls'], ['chorus', 'Chorus', 'Stay with us until the dawn\nStay when all the light is gone']])
     await song('Gather Us In Song', 'LeurCast practice song', 'F', '#14463c', 'Opening', [['verse', 'Verse 1', 'Come from near and come from far\nCome exactly as you are']])
+    // A presentation: a title, two points with a picture of nobody's making (shapes), and a slide with a list.
+    const box = (id, x, y, w, h, text, format, more) => ({ id, kind: 'text', x, y, w, h, text, format, assetId: null, fit: 'contain', ...more }), shape = (id, x, y, w, h, kind, color, more) => ({ id, kind: 'shape', x, y, w, h, text: '', format: null, assetId: null, fit: 'cover', shape: kind, fill: { type: 'solid', color }, ...more })
+    const slide = (id, name, background, elements, more) => ({ id, name, background, media: null, playback: null, notes: '', elements, ...more }), left = { align: 'left', fontFamily: 'Inter Variable' }
+    const come = (type, delayMs, durationMs = 600) => ({ animation: { type, delayMs, durationMs, step: 0 } })
+    const deck = { title: 'A Grateful Heart', category: 'sermon', isTemplate: false, background: '#16324f', backgroundMedia: null, format: { ...base.format, fontFamily: 'Inter Variable', color: '#ffffff' }, slides: [
+      slide('d1', 'Title', '#16324f', [shape('d1a', 62, 22, 30, 53.3, 'ellipse', '#f0b04a', { name: 'Sun', ...come('zoom', 0, 900) }), shape('d1b', 8, 66, 20, 1.6, 'rect', '#f0b04a', { name: 'Line', ...come('wipe-from-left', 1500) }), box('d1c', 7, 26, 60, 36, 'A Grateful\nHeart', { ...left, fontScale: 150, weight: 800, bold: true }, { name: 'Title', ...come('slide-up', 500, 800) }), box('d1d', 7, 71, 50, 10, 'Psalm 100', { ...left, fontScale: 60, weight: 400, bold: false }, { name: 'Bible passage', ...come('fade', 2000) })]),
+      slide('d2', 'First point', '#14463c', [box('d2a', 8, 12, 84, 18, '1. Say thank you', { ...left, fontScale: 95 }), box('d2b', 8, 38, 70, 46, 'For the morning\nFor each other\nFor daily bread', { ...left, fontScale: 72, weight: 400, bold: false, vAlign: 'top', list: 'bullet', lineHeight: 1.5 })], { notes: 'Tell the story of the harvest' }),
+      slide('d3', 'Second point', '#4a2b3d', [box('d3a', 8, 12, 84, 18, '2. Share what you have', { ...left, fontScale: 95 }), shape('d3b', 40, 40, 20, 36, 'heart', '#e8788a')]),
+      slide('d4', 'Closing', '#1f2a44', [box('d4a', 10, 32, 80, 36, 'Give thanks\nevery day', { fontScale: 130, weight: 800, bold: true })])] }
+    await A.presentations.create(deck)
+    await A.presentations.create({ ...deck, title: 'This Week', category: 'announcements', slides: [slide('w1', 'Youth evening', '#3b2f63', [box('w1a', 10, 30, 80, 40, 'Youth evening\nFriday at 7', { fontScale: 110 })])] })
     let p = await A.playlists.create({ name: 'Sunday Service', eventName: 'Morning', serviceDate: new Date().toLocaleDateString('en-CA'), isTemplate: false })
     const bible = (await A.bible.install('web')).abbreviation // a free one that comes with the app
     const text = (title, words, background) => ({ type: 'slide', title, text: words, background, media: null })
@@ -116,6 +127,12 @@ async function pictures() {
   const live = async () => { await song(); await click('[data-go-live]'); await sleep(900); await quiet() }
   const end = async () => { await op.evaluate(() => window.api.live.dispatch({ type: 'clearAll' })).catch(() => {}); await sleep(400) }
   const studio = async (tab) => { await song(); await click('[data-edit-song]'); await op.locator(`${dialog} aside`).first().waitFor(); await sleep(500); if (tab) { await op.locator(`${dialog} [role="tab"]`).filter({ hasText: tab }).first().click(); await sleep(400) } }
+  const deck = async (n = 1) => { await page('presentation'); await op.locator('[data-sidebar] li').filter({ hasText: 'A Grateful Heart' }).first().click(); await sleep(500); await op.locator(`main button[aria-label^="${n}. "]`).first().click(); await sleep(400) }
+  const design = async (tab, object) => { await deck(); await op.getByRole('button', { name: 'Open the slide designer…' }).first().click(); await op.locator('[data-design-canvas]').first().waitFor(); await sleep(500)
+    if (object) await op.locator(`[data-object="${object}"]`).last().click(); if (tab && !(await op.locator(`[data-design-panel="${tab}"]`).count())) await click(`[data-rail="${tab}"]`); await sleep(700) }
+  const leave = async () => { await op.locator(dialog).getByRole('button', { name: 'Done', exact: true }).first().click(); await sleep(400) }
+  const bible = async (view = 'Browser') => { await page('scripture'); await op.getByRole('radio', { name: view, exact: true }).click(); await sleep(400) }
+  const psalm = async () => { await bible(); const find = op.getByLabel('Search by reference or verse text'); await find.fill('Psalm 100:1-2'); await sleep(400); await find.press('Enter'); await sleep(600) }
   const all = {
     window: async () => { await live(); await snap('window', null, { badges: [['[data-status-search],#global-search', 0.5, 1.1], ['[data-module="songs"]', 0.5, 1], ['[data-sidebar]', 0.5, 0.6], ['main', 0.5, 0.75], ['footer', 0.5, 0.1]] }); await end() },
     'bottom-bar': async () => { await live(); await snap('bottom-bar', ['footer'], { room: 0, rows: 2 }); await end() },
@@ -135,7 +152,23 @@ async function pictures() {
     slides: async () => { await service('Morning Light'); await snap('slides', ['main'], { room: 0 }) },
     item: async () => { await service('Morning Light'); await op.locator('aside[aria-label="Properties"]').last().evaluate((e) => e.scrollIntoView({ block: 'start' })); await snap('item', ['aside[aria-label="Properties"]'], { room: 0 }) },
     clock: async () => { await service('Welcome'); await click('[data-go-live]'); await sleep(1500); await op.locator('section[aria-label="Service clock"]').evaluate((e) => e.scrollIntoView({ block: 'center' })); await snap('clock', ['section[aria-label="Service clock"]'], { room: 0 }); await end() },
-    sermon: async () => { await service(); await click('[data-help="sermon-notes"]'); await sleep(500); await snap('sermon', [dialog], { room: 0 }); await escape() }
+    sermon: async () => { await service(); await click('[data-help="sermon-notes"]'); await sleep(500); await snap('sermon', [dialog], { room: 0 }); await escape() },
+    presentations: async () => { await deck(2); await snap('presentations', ['[data-sidebar]', 'main'], { room: 0 }) },
+    'new-presentation': async () => { await page('presentation'); await name('New'); await op.locator(dialog).getByRole('textbox', { name: 'Title' }).fill('Harvest Sunday'); await snap('new-presentation', [dialog], { room: 0 }); await escape() },
+    'import-slides': async () => { await page('presentation'); await click('[data-help="import-slides"]'); await sleep(1500); await snap('import-slides', [dialog], { room: 0 }); await escape() },
+    'edit-slide': async () => { await deck(); await op.locator('[data-object="d1c"]').first().click(); await op.locator('[data-design-canvas]').first().evaluate((e) => e.scrollIntoView({ block: 'center' })); await op.locator('aside[aria-label="Properties"]').last().evaluate((e) => e.scrollIntoView({ block: 'start' })); await snap('edit-slide', ['main', 'aside[aria-label="Properties"]'], { room: 0 }) },
+    'edit-content': async () => { await service('Welcome'); await op.locator('main [aria-label^="Edit content"]').first().click(); await sleep(500); await snap('edit-content', [dialog], { room: 0 }); await escape() },
+    designer: async () => { await design('elements', 'd1c'); await snap('designer', [dialog], { room: 0, badges: [['[data-designer-live]', -0.3, 1.45], ['[data-rail="pictures"]', 0.5, 1], ['[data-context-toolbar]', 0.02, 1.1], ['[data-design-canvas]', 0.75, 0.75], ['[data-properties]', 0.9, 0.35], ['[data-slide-strip]', 0.6, 0.5]] }); await leave() },
+    designs: async () => { await design('designs'); await snap('designs', ['[data-design-panel]'], { room: 0 }); await leave() },
+    elements: async () => { await design('elements'); await snap('elements', ['[data-design-panel]'], { room: 0 }); await leave() },
+    background: async () => { await design('background'); await snap('background', ['[data-design-panel]'], { room: 0 }); await leave() },
+    'designer-bar': async () => { await design('text', 'd1c'); await snap('designer-bar', ['[data-context-toolbar]'], { room: 2 }); await leave() },
+    animate: async () => { await design('animate', 'd1c'); await snap('animate', ['[data-design-panel]'], { room: 0 }); await leave() },
+    'designer-timeline': async () => { await design('animate'); await click('[data-timeline-button]'); await sleep(400); await snap('designer-timeline', ['[data-timeline]'], { room: 0 }); await click('[data-timeline-button]'); await leave() },
+    bible: async () => { await psalm(); await snap('bible', null) },
+    'bible-standard': async () => { await bible('Standard'); await op.getByPlaceholder(/John|3:16/).first().fill('Psalm 100:1-4'); await name('Show passage'); await sleep(700); await snap('bible-standard', ['main'], { room: 0 }); await bible() },
+    'bible-options': async () => { await psalm(); await name('Slide options'); await sleep(300); await snap('bible-options', ['main [role="dialog"]'], { room: 0 }); await escape() },
+    'add-bible': async () => { await bible(); await op.getByLabel('Translation', { exact: true }).selectOption('__download'); await sleep(500); await snap('add-bible', [dialog], { room: 0, height: 460 }); await escape() }
   }
   for (const [id, take] of Object.entries(all)) {
     if (only.length && !only.includes(id)) continue

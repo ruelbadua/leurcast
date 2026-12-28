@@ -705,6 +705,13 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 214: the User Manual, Presentations and Bible
+
+- **Three more chapters** in `src/guide/manual`: Presentations, The slide designer, Bible. `tests/manual.test.ts` now also watches their screens, among them all panels of the slide designer.
+- **Help search**: the part that explains a button or setting with exactly the typed name comes first (`findInBook` in `src/shared/book.ts`).
+- **Sixteen new pictures** from `scripts/manual-pictures.mjs`, with a practice presentation. Taking some again: `npm run manual:pictures -- designer bible`.
+- Fixed: All, Old Testament and New Testament on the Bible page ran over each other when the window was narrow; they now go on over a second line (`ScriptureBrowser.tsx`).
+
 ## Round 213: the User Manual, first four chapters
 
 - **Manual** (tab in Help, help menu, Help search): The LeurCast window, Songs, The song editor, Services. One text file each in `src/guide/manual`, with tables (`= Name | what it does | at the start`) and pictures. How to write one: `src/guide/README.md`.

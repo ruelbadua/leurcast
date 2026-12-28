@@ -22,6 +22,14 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 214: the User Manual, Presentations and Bible',
+    items: [
+      'Three more chapters in Help › Manual: Presentations, The slide designer, and Bible, with sixteen new pictures. They are in the Help search, the PDF and its index as well.',
+      'Type the exact name of a button in the Help search, and the part of the manual that explains it comes first.',
+      'Fixed: on a smaller window, the buttons All, Old Testament and New Testament on the Bible page ran over each other.'
+    ]
+  },
+  {
     title: 'Round 213: the User Manual, first four chapters',
     items: [
       'Help has a Manual: every button and setting in a table, with what it does and how it is at the start, and pictures of the app. The first chapters are The LeurCast window, Songs, The song editor and Services.',

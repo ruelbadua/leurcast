@@ -1,5 +1,6 @@
 import { blockTexts, guideLines, keyNames, parseBlocks, parseInline, plainText, rowNames, rowTitle, segText, type Block, type GuideNames } from './guide'
 import { HELP_TOPICS, type HelpTopic } from './help'
+import { findHelp, type HelpFound } from './helpCenter'
 import { isRtl } from './i18n'
 
 /**
@@ -34,18 +35,29 @@ export function parseChapter(raw: string, file = ''): Chapter {
 export const chaptersOf = (files: Record<string, string>): Chapter[] => Object.keys(files).sort().map((f) => parseChapter(files[f], f.replace('../', 'src/')))
 export const helpTitle = (id: string): string => HELP_TOPICS.find((t) => t.id === id)?.title ?? ''
 
-export type BookSection = HelpTopic & { chapter: Chapter; block: number }
+export type BookSection = HelpTopic & { chapter: Chapter; block: number; /** The buttons and settings its tables explain. */ names: string[] }
 /** Every heading of a book as something the Help search can find: "chapter#number of the block". */
 export function bookSections(book: Book, n: GuideNames): BookSection[] {
   const out: BookSection[] = []
   for (const chapter of book.chapters) {
     let now: BookSection | null = null
     chapter.blocks.forEach((b, i) => {
-      if (b.t === 'h3' || b.t === 'h4') { now = { id: `${chapter.id}#${i}`, title: plainText(b.text, n), keywords: chapter.title, body: [], blocks: [], chapter, block: i }; out.push(now) }
-      else now?.body.push(...blockTexts(b).map((t) => plainText(t, n, helpTitle)))
+      if (b.t === 'h3' || b.t === 'h4') { now = { id: `${chapter.id}#${i}`, title: plainText(b.text, n), keywords: chapter.title, body: [], blocks: [], chapter, block: i, names: [] }; out.push(now) }
+      else if (now) {
+        now.body.push(...blockTexts(b).map((t) => plainText(t, n, helpTitle)))
+        if (b.t === 'table') now.names.push(...b.rows.flatMap((r) => rowNames(r[0])).map((x) => bare(plainText(x, n))))
+      }
     })
   }
   return out.filter((s) => s.body.length > 0)
+}
+
+const bare = (s: string): string => s.toLowerCase().replace(/…|\.\.\.$/g, '').replace(/ ?\([^)]*\)$/, '').replace(/\s+/g, ' ').trim()
+/** The Help search in a book; the part that explains the button or setting with exactly this name comes first. */
+export function findInBook(sections: BookSection[], query: string): Omit<HelpFound, 'topics'> & { topics: BookSection[] } {
+  const found = findHelp(sections, query), q = bare(query), topics = found.topics as BookSection[]
+  const named = q.length > 3 ? topics.filter((s) => s.names.includes(q)) : []
+  return { ...found, topics: named.length ? [...named, ...topics.filter((s) => !named.includes(s))] : topics }
 }
 
 // ---------------------------------------------------------------- on paper

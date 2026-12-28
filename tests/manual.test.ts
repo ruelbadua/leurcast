@@ -1,9 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { bookHtml, bookIndex, bookParts, bookSections } from '../src/shared/book'
+import { bookHtml, bookIndex, bookParts, bookSections, findInBook } from '../src/shared/book'
 import { blockTexts, parseBlocks, parseInline, plainText, rowNames, type Block } from '../src/shared/guide'
-import { findHelp } from '../src/shared/helpCenter'
 import { BOOKS, MANUAL } from '../src/shared/manual'
 import { resolveBindings } from '../src/shared/shortcuts'
 import { pdfPages } from '../src/main/bookPdf'
@@ -23,10 +22,13 @@ const STATES = new Set(['LIVE NEXT', 'Empty note', 'No author · slide s', 'Pick
   'Zoom into the live slide, and how the next slide arrives', 'Chords ♪ …', 'Find lyrics', 'Planned minutes', 'Use the ’s color', 'Send to playlist to playlist', 'A countdown is added to a service',
   'Notes Only the stage display shows them, never the audience.', 'Second language The same words in another language, shown smaller under the lyrics.', 'Slide text in a second language',
   'Copyright, license and language', 'Key and chords', 'Background image or video, and theme', 'Apply a theme to this song', 'Text format for every slide in this song', // headings that fold
-  'Add slide'])
+  'Add slide',
+  'Go to the next slide by itself after (seconds) Leave empty to move on only when you press Next. Black screen or Freeze holds the timer.', 'PowerPoint or PDF file… A PDF becomes one picture per page. For a PowerPoint, choose below.', // a name with its explanation
+  'Photos as a slideshow… Choose many photos at once; each gets its own slide, in file-name order.', 'Put picked verses together on one slide Ctrl+Click or Shift+Click several verses, then Send: they show as one passage and the text shrinks to fit.',
+  'I have the right to use this translation (it is in the public domain, or I have a license or permission). The text stays on this computer and is never uploaded.', 'Hide: it stays in the slide but no screen shows it', 'Picture frame: drop a picture into it',
+  'Text format for this slide', 'Files from this computer', 'Aa', 'Go to Enter', '— verses', 'Adding…'])
 /** Parts of these files that are on another page, with the chapter they wait for. */
 const LATER: Record<string, string[]> = {
-  presentations: ['Search presentations'],
   settings: ['Settings → Song credits & CCLI', 'Period', 'From', 'To', 'Save as spreadsheet (CSV)…', 'Remove this use (shown by mistake)', 'Open log folder', 'Copy', 'Save with the log…', 'Show it again', 'Dismiss']
 }
 const skipped = new Set([...STATES, ...Object.values(LATER).flat()])
@@ -67,8 +69,10 @@ describe('the user manual', () => {
     for (const f of there) expect(statSync(join(PICTURES, f)).size, f).toBeLessThan(160_000)
   })
   it('answers in the Help search', () => {
-    const top = (q: string): string[] => findHelp(bookSections(MANUAL, en), q).topics.slice(0, 3).map((t) => t.id.split('#')[0])
+    const top = (q: string): string[] => findInBook(bookSections(MANUAL, en), q).topics.slice(0, 3).map((t) => t.id.split('#')[0])
     expect(top('sticky note')).toContain('window'); expect(top('capo')).toContain('songs'); expect(top('letter spacing')).toContain('song-editor'); expect(top('planned time')).toContain('services')
+    // the exact name of a button or setting: its own part comes first
+    for (const [q, id] of [['Photos as a slideshow…', 'presentations'], ['snap to guides', 'design-slides'], ['reference style', 'scripture'], ['Send to Output', 'scripture'], ['keep the proportions', 'design-slides'], ['capo', 'songs']]) expect(top(q)[0], q).toBe(id)
   })
   it('prints with numbered parts, an index and links that all go somewhere', () => {
     const p = { ...en, church: 'Grace <b>& Peace', version: '1.0' }, html = bookHtml(MANUAL, null, p)
@@ -77,7 +81,7 @@ describe('the user manual', () => {
     const ids = new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))
     for (const m of html.matchAll(/href="#([^"]+)"/g)) expect(ids, m[1]).toContain(m[1])
     expect(ids.size).toBe(bookParts(MANUAL, en).length)
-    expect(bookIndex(MANUAL, en).length).toBeGreaterThan(250)
+    expect(bookIndex(MANUAL, en).length).toBeGreaterThan(500)
     const paged = bookHtml(MANUAL, null, { ...p, pages: new Map([...ids].map((id) => [id, 77])) })
     expect(paged).toContain('<span class="g">77</span>')
     expect(bookHtml(MANUAL, 'songs', p)).not.toContain('class="index"')

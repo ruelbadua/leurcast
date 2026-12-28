@@ -181,10 +181,10 @@ function BooksPanel() {
             onKeyDown={(e) => { if (e.key === 'Enter' && list[0]) void b.openBook(list[0]) }}
             className="h-10 w-full rounded-lg border border-line bg-raised pl-10 pr-3 text-sm text-ink placeholder:text-muted" />
         </div>
-        <div role="tablist" aria-label="Testament" className="flex gap-1">
+        <div role="tablist" aria-label="Testament" className="flex flex-wrap gap-1">
           {tabs.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] ${tab === id ? 'bg-preview font-semibold text-onaccent' : 'text-ink hover:bg-raised'}`}>
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] ${tab === id ? 'bg-preview font-semibold text-onaccent' : 'text-ink hover:bg-raised'}`}>
               {label}<span className={`text-[11px] ${tab === id ? 'opacity-80' : 'text-muted'}`}>{counts[id]}</span>
             </button>
           ))}

@@ -10,7 +10,7 @@ import { GuideText } from './GuideText'
 import { TutorialsView } from './TutorialsView'
 import { BookView } from './BookView'
 import { TUTORIALS, tutorialSections } from '@shared/tutorials'
-import { bookSections, type BookId } from '@shared/book'
+import { bookSections, findInBook, type BookId } from '@shared/book'
 import { BOOKS } from '@shared/manual'
 import { resolveBindings } from '@shared/shortcuts'
 import { useT } from './useT'
@@ -52,7 +52,7 @@ export function HelpPanel() {
   const shortcuts = useOperator((s) => s.settings.shortcuts), language = useOperator((s) => s.settings.language)
   const sections = useMemo(() => Object.values(BOOKS).map((b) => ({ book: b, list: bookSections(b, { lang: language, keys: resolveBindings(shortcuts) }) })), [language, shortcuts])
   /** The handbook and the manual answer too: their best two places each for what was typed. */
-  const inBook = useMemo(() => sections.flatMap(({ book, list }) => { const f = findHelp(list, query); return f.close ? [] : (f.topics.slice(0, 2) as typeof list).map((x) => ({ ...x, book })) }), [sections, query])
+  const inBook = useMemo(() => sections.flatMap(({ book, list }) => { const f = findInBook(list, query); return f.close ? [] : f.topics.slice(0, 2).map((x) => ({ ...x, book })) }), [sections, query])
   const lessons = useMemo(() => tutorialSections({ lang: language, keys: resolveBindings(shortcuts) }), [language, shortcuts])
   const inLessons = useMemo(() => { const f = findHelp(lessons, query); return f.close ? [] : f.topics.slice(0, 1) }, [lessons, query])
   const openBook = (id: BookId, chapter: string | null, line?: string): void => { useHelp.getState().set({ book: { id, chapter, line } }); setTab(id) }

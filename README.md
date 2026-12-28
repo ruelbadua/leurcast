@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 223: web slide shows follow quick presses
+
+- **Lost first key** (a defect of Round 222): with one web presentation kept out of sight, the first key for the next one was lost now and then. `pageHasKeys` (`src/main/webControl.ts`) waits until the page itself says that it has the keyboard, at most 0.25 s, before the key is sent.
+- **Quick presses:** `WebTurner.learn` (`src/main/webTurn.ts`) compares the page a press finds with the page before the last unjudged press. If its content or counter is another, that press turned the page, so the end is known at the last page. A changed picture alone is no proof, because a page may move by itself.
+- **Open list:** every entry of `docs/missing-modules.md` that was marked Open is now closed, By design, in the church PC list (`docs/hardware-checklist.md`, section 9) or still Open.
+
 ## Round 222: presentation slides, and web slide shows that keep their place
 
 - **Pick several, Duplicate and Delete** on a presentation's page work on all picked slides, each as one step for Undo (`src/shared/presSlides.ts`: `duplicatePresSlides`, `deletePresSlides`).

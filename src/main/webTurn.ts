@@ -35,7 +35,21 @@ export class WebTurner {
   constructor(private windows: () => BrowserWindow[], private press: (dir: 1 | -1) => Promise<{ ok: boolean; message?: string }>, private see: { look: typeof look; picture: typeof picture } = { look, picture }) {}
 
   /** Another slide is live, or the page was reloaded: nothing is known of it. */
-  reset(now = Date.now()): void { this.run++; this.memory = freshTurnMemory(); this.since = now }
+  reset(now = Date.now()): void { this.run++; this.page++; this.waiting = null; this.memory = freshTurnMemory(); this.since = now }
+
+  /**
+   * Round 223: the last press that nothing is known of yet, with the page as it was before it. A quick next press ends the watching, but
+   * the page it finds still tells whether the press before it turned: without this, someone who goes through the pages quickly reached
+   * the last one with nothing learned, and had to press Next once more.
+   */
+  private waiting: { look: PageLook; dir: 1 | -1 } | null = null
+  private page = 0
+  private learn(now: PageLook, dir: 1 | -1): void {
+    const w = this.waiting
+    // Only what stands on the page, or its counter, is proof: a picture may move by itself.
+    if (w && (w.look.sig !== now.sig || (w.look.at && now.at && w.look.at.n !== now.at.n))) { this.judge(w.look, now, 'changed', w.dir); this.waiting = null }
+    if (this.waiting?.dir !== dir) this.waiting = { look: now, dir }
+  }
 
   /** Round 222: the page was put aside, or is on screen again just as it was left: what was learned of it still holds. */
   private left = new Map<string, TurnMemory>()
@@ -49,11 +63,12 @@ export class WebTurner {
   resume(slide: string): void { this.since = 0; const m = this.left.get(slide); if (m) this.memory = m }
 
   async turn(dir: 1 | -1): Promise<{ result: TurnResult; message?: string }> {
-    const run = ++this.run // a press while the last one is still watched takes its place: it was a quick press, the page has it
+    const page = this.page, run = ++this.run // a press while the last one is still watched takes its place: it was a quick press, the page has it
     const w = this.windows()[0]
-    if (this.seen && w !== this.seen) { this.memory = freshTurnMemory(); this.since = Date.now() } // the audience screen was opened again: the page is a new one
+    if (this.seen && w !== this.seen) { this.memory = freshTurnMemory(); this.since = Date.now(); this.waiting = null } // the audience screen was opened again: the page is a new one
     this.seen = w ?? null
     const [before, was] = w ? await Promise.all([this.see.look(w), this.see.picture(w)]) : [null, null]
+    if (before && page === this.page) this.learn(before, dir)
     const r = await this.press(dir)
     if (run !== this.run) return { result: 'turned' }
     // No page to turn (the audience screen is closed, or the page did not come up): said once, then the next press goes on.
@@ -82,6 +97,7 @@ export class WebTurner {
   }
 
   private judge(before: PageLook, after: PageLook, picture: PictureChange, dir: 1 | -1, memory = this.memory, liveMs?: number): { result: TurnResult } {
+    this.waiting = null
     const now = Date.now(), j = judgeTurn({ before, after, picture, dir, liveMs: liveMs ?? now - this.since, now }, memory)
     this.memory = j.memory
     return { result: j.result }

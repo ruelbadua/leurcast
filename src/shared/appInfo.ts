@@ -21,6 +21,10 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 223: web slide shows follow your clicker better', items: [
+    'You can press Next quickly through Canva, Google Slides and other web slide shows. At the last page, one more press goes on with the service.',
+    'The first Next on a second web slide show was sometimes lost. This is fixed.'
+  ] },
   { title: 'Round 222: several presentation slides at once, and web slide shows that keep their place', items: [
     'Presentations: press Pick several, then Duplicate or Delete all the picked slides. It works on a touch screen.',
     'A presentation slide with too many words has a button: Make two slides. The pictures and other boxes stand on both.',

@@ -1,6 +1,6 @@
 # What LeurCast does not have yet (checked against the code)
 
-_Last reviewed in Round 59 (December 2026)._
+_Entries marked Open were last reviewed in Round 223 (December 2026)._
 
 This was checked by searching the source, not from memory. "Absent" means nothing in the code does it.
 
@@ -130,63 +130,63 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 73. ~~Notes covering the media bar.~~ Done (toasts sit above it).
 
 **Round 167**
-308. ~~Loop videos for the CSS-animated loop (Event Motion, 64 s) and the long one (Worship Sunrise, retimed to 240 s).~~ All 22 built-in loops can now have a video. **Open**: the Sunrise retiming changes six layers' speed (−25 % to +8 %); kept unless you want the old timings (then it is drawn again).
+308. ~~Loop videos for the CSS-animated loop (Event Motion, 64 s) and the long one (Worship Sunrise, retimed to 240 s).~~ All 22 built-in loops can now have a video. **By design**: the Sunrise timing changes six layers' speed (−25 % to +8 %); kept unless the user wants the old timings.
 309. ~~Loop videos started with a dark frame (a flash once per loop on screens and the stream) since Round 163.~~ Fixed; the videos are made again by themselves.
-310. ~~"Loop on stream: video / drawn" on Settings › Performance.~~ Checked in a live stream here. **Open**: an own design with own colours or speed on a slide and no matching video stays drawn (the line says so).
-311. ~~A 10-minute own-size recording with a microphone switch, measured here.~~ **Open**: repeat on the church PC (Windows, dshow) with the checklist in `docs/performance-round167.md`.
+310. ~~"Loop on stream: video / drawn" on Settings › Performance.~~ Checked in a live stream here. **By design**: an own design with own colours or speed on a slide and no matching video stays drawn (the line says so).
+311. ~~A 10-minute own-size recording with a microphone switch, measured here.~~ **Church PC list**: repeat on the church PC (Windows, dshow) with the checklist in `docs/performance-round167.md`.
 
 **Round 166**
-302. ~~A recording with its own size uses the stopped microphone again by itself when it is listed and opens (every 5 s; 15 s after a failed try; ended by choosing another or stopping).~~ **Open**: unit-tested with the Windows (dshow) error texts; a real unplug cannot be shown with PulseAudio here. Unplug and replug a USB microphone during a short own-size recording on the church PC.
+302. ~~A recording with its own size uses the stopped microphone again by itself when it is listed and opens (every 5 s; 15 s after a failed try; ended by choosing another or stopping).~~ **Church PC list**: unit-tested with the Windows (dshow) error texts; a real unplug cannot be shown with PulseAudio here. Unplug and replug a USB microphone during a short own-size recording on the church PC.
 303. ~~Made motion loop videos are listed when LeurCast opens (before: only when the maker started, 90 s later), so screens and the stream play them at once.~~
-304. ~~Settings page list fits the dialog's height (rows share it, 30–46 px).~~ **Open**: on a window shorter than about 560 px the list scrolls again (12 rows of 30 px).
+304. ~~Settings page list fits the dialog's height (rows share it, 30–46 px).~~ **By design**: on a window shorter than about 560 px the list scrolls again (12 rows of 30 px).
 305. ~~Tour card always inside the window (measured; below, above, beside or over the highlighted area).~~
 306. ~~Help & Shortcuts button: the angel picture, dark and light versions following the window style; holds still with reduced motion.~~
 307. ~~Songs › Background… (selected bar): offers to cover slides with their own background, starts on the current background, saves waiting edits first, honest note after Apply.~~ The service order's Background… (for one service) already covers every slide of the song and is unchanged.
 
-298. ~~The stream page (built-in stream, OBS / vMix page) plays the made loop videos: built-in loops and own designs with a video of their current look; drawn until the video plays, then a 0.6 s fade at the same point; drawing again if the video fails.~~ **Open**: measured here (Linux, software drawing); check the CPU on the church PC under Settings › System while streaming a loop.
-299. ~~A recording with its own size and quality switches microphone while it runs (a new part, joined at stop without re-encoding); a lost microphone goes on with the backup.~~ **Open**: tested here with PulseAudio; on Windows (dshow) try a switch during a short own-size recording on the church PC. The joined file is written after Stop, so a very long recording needs a few seconds more to finish.
+298. ~~The stream page (built-in stream, OBS / vMix page) plays the made loop videos: built-in loops and own designs with a video of their current look; drawn until the video plays, then a 0.6 s fade at the same point; drawing again if the video fails.~~ **Church PC list**: measured here (Linux, software drawing); check the CPU on the church PC under Settings › System while streaming a loop.
+299. ~~A recording with its own size and quality switches microphone while it runs (a new part, joined at stop without re-encoding); a lost microphone goes on with the backup.~~ **Church PC list**: tested here with PulseAudio; on Windows (dshow) try a switch during a short own-size recording on the church PC. The joined file is written after Stop, so a very long recording needs a few seconds more to finish.
 300. ~~Countdown designs on the stream page (their own frame) ask for the loop videos the same way.~~ Checked in a live stream in Round 166 (plain countdown and an own design on a motion loop both play the video).
 301. ~~A recording's microphone does not come back by itself when an unplugged device is plugged in again.~~ Done in Round 166 (C1).
 
 **Round 164**
-292. ~~A sound device that stops during a stream or recording no longer ends it: the backup microphone (or none) is used, and the device is used again by itself when it is listed and opens.~~ **Open**: tested with the encoder's real error texts in unit tests and with PulseAudio here (which moves a recording to another source instead of failing); check by unplugging the USB microphone on the church PC during a test stream.
-293. ~~Listen to a sound input for 8 seconds with a level meter before choosing it, without touching the stream.~~ **Open**: on Windows, an input that only one program may use at a time cannot be listened to while the stream uses it (it is left out of the list then).
-294. ~~The video's sound while no audience screen is open (operator window plays the sound only at LeurCast's time, on the videos' output). Closes the open part of 283.~~ **Open**: checked in the real app here without speakers; listen on the church PC.
-295. ~~Motion loop videos: fade in at the same point when one becomes ready while its loop is on screen; own designs (own video, or the built-in video played faster); loops up to 4 minutes; a small copy for the operator's monitors.~~ **Open**: slower own designs whose timing is not whole frames stay drawn; the stream page still draws its loops (not done, as asked: see 296).
+292. ~~A sound device that stops during a stream or recording no longer ends it: the backup microphone (or none) is used, and the device is used again by itself when it is listed and opens.~~ **Church PC list**: tested with the encoder's real error texts in unit tests and with PulseAudio here (which moves a recording to another source instead of failing); check by unplugging the USB microphone on the church PC during a test stream.
+293. ~~Listen to a sound input for 8 seconds with a level meter before choosing it, without touching the stream.~~ **By design**: on Windows, an input that only one program may use at a time cannot be listened to while the stream uses it (it is left out of the list then).
+294. ~~The video's sound while no audience screen is open (operator window plays the sound only at LeurCast's time, on the videos' output). Closes the open part of 283.~~ **Church PC list**: checked in the real app here without speakers; listen on the church PC.
+295. ~~Motion loop videos: fade in at the same point when one becomes ready while its loop is on screen; own designs (own video, or the built-in video played faster); loops up to 4 minutes; a small copy for the operator's monitors.~~ **By design**: slower own designs whose timing is not whole frames stay drawn. The stream page plays the videos since Round 165 (item 296).
 296. ~~The stream page playing loop videos (A5 in the Round 164 plan).~~ Done in Round 165.
 297. ~~A recording with its own size and quality switching microphone while it runs (B3 in the Round 164 plan).~~ Done in Round 165.
 
 **Round 163**
 288. ~~Screen name popup with the LeurCast logo on the audience, stage and second screen, 2.5 seconds, fades out by itself.~~
 289. ~~Microphone / sound input picker on the main screen (Mic button) and in Settings › Audio and Streaming, one setting; inputs listed on Windows and Linux; listed again when devices change.~~ **Open**: macOS lists no inputs (the name can be typed); levels still live in Streaming › Sound mixer.
-290. ~~Changing the microphone while streaming or recording (encoder sound restart, previous input back when the new one cannot be opened).~~ **Open**: a recording with its own size and quality keeps its input until it stops; tested with virtual microphones here, check with the church's USB/desk input.
-291. ~~Built-in SVG motion loops drawn once into seamless videos for the screens (16 of 22).~~ **Open**: the 6 long or CSS-animated loops, loops with own colours/speed/look, operator previews and the stream page still draw the SVG; check the frame rate and the loop join on the church PC's graphics card. Supersedes 281 and 287 for these loops.
+290. ~~Changing the microphone while streaming or recording (encoder sound restart, previous input back when the new one cannot be opened).~~ **Church PC list**: a recording with its own size can switch too since item 299; tested with virtual microphones here, check with the church's USB/desk input.
+291. ~~Built-in SVG motion loops drawn once into seamless videos for the screens (16 of 22).~~ **Closed in Round 223**: the six other loops, the previews and the stream page followed in Rounds 164, 165 and 167 (items 295, 296, 308). The frame rate on a real graphics card is in the church PC list.
 
 **Round 162**
-283. ~~Playback survives closing, crashing or disconnecting the audience screen or the stage display; reopened screens carry on at the current time.~~ ~~**Open**: the video's sound stops while no audience screen is open.~~ Done in Round 164 (item 294).
-284. ~~Drawn countdowns: blur on moving dots drawn ahead of time, still blurred parts drawn once; live countdown digit blur on its own small canvas.~~ **Open**: check the frame rates on the church PC.
+283. ~~Playback survives closing, crashing or disconnecting the audience screen or the stage display; reopened screens carry on at the current time.~~ ~~Done in Round 164 (item 294).
+284. ~~Drawn countdowns: blur on moving dots drawn ahead of time, still blurred parts drawn once; live countdown digit blur on its own small canvas.~~ **Church PC list**: check the frame rates on the church PC.
 285. ~~Automatic performance governor with hysteresis (operator window only), with status on Settings › Performance.~~
 286. ~~Per-window processor and memory breakdown on the System page.~~
-287. Pre-rendered video for designs that stay slow (the full-screen grain layer, the SVG motion loops). **Open**: no seamless loop length for designs with mixed animation lengths; see item 281.
+287. Pre-rendered video for designs that stay slow (the full-screen grain layer, the SVG motion loops). **Closed in Round 223**: the built-in loops have their videos (items 291, 295, 308).
 
 **Round 161**
-278. ~~Video decoded at full size once (preview copies for the Live monitor, previews and stage display).~~ **Open**: measured without a graphics card; check on the church PC.
+278. ~~Video decoded at full size once (preview copies for the Live monitor, previews and stage display).~~ **Church PC list**: measured without a graphics card; check on the church PC.
 279. ~~A covered or black slide rests (SVG loops, CSS loops, background video).~~
 280. ~~Speed check names the cause of dropped frames (graphics card or processor decode, a video playing at the same time).~~
-281. Pre-rendered video versions of the built-in SVG loops (decoded by the graphics card). **Open**.
-282. Side-by-side comparison with G-Presenter / EasyWorship on the church PC, and a 2-hour soak test. **Open**: needs Windows and the real hardware.
+281. Pre-rendered video versions of the built-in SVG loops (decoded by the graphics card). **Closed in Round 223**: done since Round 163 (item 291) and complete since Round 167 (item 308).
+282. Side-by-side comparison with G-Presenter / EasyWorship on the church PC, and a 2-hour soak test. **Church PC list**: needs Windows and the real hardware.
 
 **Round 160**
 273. ~~Built-in moving backgrounds as stills in desk and phone remote previews~~ (root cause of the black Light Ribbon card: a 1.9 MB animated SVG per card).
-274. ~~Web page pictures in previews~~ (kept by the main computer when the page is live, from the shared screen picture; Canva, Vimeo, any site). **Open**: Canva and Vimeo tested with the real pages blocked here; the kept picture was shown from the live screen.
-275. ~~Technician desk keeps phone and tablet screens on~~ (Wake Lock on https, silent video on http; status pill; let go on sign-out or leaving). **Open**: not tried on real phones or tablets.
+274. ~~Web page pictures in previews~~ (kept by the main computer when the page is live, from the shared screen picture; Canva, Vimeo, any site). **Church PC list**: Canva and Vimeo tested with the real pages blocked here; the kept picture was shown from the live screen.
+275. ~~Technician desk keeps phone and tablet screens on~~ (Wake Lock on https, silent video on http; status pill; let go on sign-out or leaving). **Church PC list**: not tried on real phones or tablets.
 276. ~~Countdown time on the phone remote's live card.~~
 277. ~~Per-channel sound meters on the desk.~~ Done: the microphone in Round 174; video, music and camera sound in Round 175.
 
 **Round 159**
-269. ~~Stream sound box on the desk~~: levels and On / Off for microphone, video, music and camera sound (same settings as the Streaming page); the main computer's sound device from its own list, changed only off air. **Open**: try the list on Windows with real microphones.
+269. ~~Stream sound box on the desk~~: levels and On / Off for microphone, video, music and camera sound (same settings as the Streaming page); the main computer's sound device from its own list, changed only off air. **Church PC list**: try the list on Windows with real microphones.
 270. ~~Countdown time on the desk's live card.~~
-271. ~~Vimeo pictures in desk and phone remote previews~~ (Vimeo's oEmbed answer, i.vimeocdn.com pictures only). **Open**: tested with mocked answers only.
+271. ~~Vimeo pictures in desk and phone remote previews~~ (Vimeo's oEmbed answer, i.vimeocdn.com pictures only). **Church PC list**: tested with mocked answers only.
 272. Real iPhone / Android tablet test of full screen, double-tap and Home Screen: **open** (cannot be done here).
 
 **Round 158**
@@ -195,14 +195,14 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 264. ~~Desk slide previews~~ with the phone remote's thumbnail code (backgrounds, motion loops, objects, video posters, YouTube pictures, site cards, countdowns).
 265. ~~Bible double-click / double-tap to send~~; "Prev" on phones.
 266. ~~Audio and video times on one line.~~
-267. ~~Double-tap full screen on phones and tablets~~ (the phone remote's code) with a Full screen button. **Open**: try on a real iPhone and Android tablet.
+267. ~~Double-tap full screen on phones and tablets~~ (the phone remote's code) with a Full screen button. **Church PC list**: try on a real iPhone and Android tablet.
 268. ~~Microphone choice from the desk~~ Done in Round 174 for the main PC's stream microphone (**open** for OBS on a streaming PC). Before: possible for the main PC's stream microphone (list on the main PC, short encoder restart on air) and for OBS on a streaming PC; not built yet.
 
 **Round 157**
 256. ~~Layout check on the phone remote and stage display~~ (suggested, asked for): six remote sizes, five stage sizes, long title and long unbroken word. Fixed: long titles could not go live (label limit 120 → 200), one long word widened the remote page so tabs could not be tapped, chat chips off screen, Bible bar covering Search sideways, small sideways picture labels over the lyrics.
 257. ~~Reconnecting banner, keeping the last picture~~ (phone remote and desk); fixed the desk staying on Reconnecting for ever after being signed out while away.
 258. ~~Hold to confirm on phones~~ for Start stream, Stop stream and Blank (phone remote on touch screens, desk in its phone layout).
-259. ~~Desk on the Home Screen~~ (own web app file, iPhone tags, how-to on the sign-in card). **Open**: try on a real iPhone and Android phone.
+259. ~~Desk on the Home Screen~~ (own web app file, iPhone tags, how-to on the sign-in card). **Church PC list**: try on a real iPhone and Android phone.
 260. ~~Lighter remote sync~~: whole state on connect and every minute, otherwise only the parts that changed; desk extras at most once a second when nothing else changes (17% of the bytes in the test; idle desk 6.5 KB instead of 16.6 KB per 10 s).
 261. Round 150 items (per-step scene transitions, Equal layout, Streaming layout button) were already done; re-checked in the real app.
 
@@ -210,18 +210,18 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 252. ~~Technician desk on phones~~ (user request): automatic phone/tablet/desktop layout, bottom tab bar with More, live bar, sideways layout, tablet top bar without sideways scrolling. Checked on 8 device sizes × 10 sections.
 253. ~~Coloured desk icons in light and dark~~ (user request): seven tones by function, light/dark palettes, theme switch.
 255. ~~Desk Audio lists running past the card with long names~~ (user report with screenshot): shrinkable grid columns, search box, two-line names; the device check now measures against each card and seeds long names.
-254. **Open**: check on a real phone in the hand (Safari and Chrome); the checks here use the browser's device profiles.
+254. **Church PC list**: check on a real phone in the hand (Safari and Chrome); the checks here use the browser's device profiles.
 
 **Round 155**
 248. ~~Settings: Performance and What’s New as pages of their own~~ (user request): own SECTIONS entries with icons, Application keeps general settings; the meter and the top bar open the new pages. Checked in the real app.
 249. ~~Technician desk: icons on every button; Actions, Stage, Flow, Slides, Bible, Chat~~ (user request): ten sections in two groups, a live rail, permission-gated, server-checked; checked in the real app beside a browser (desk → main 77–95 ms, main → desk 130–273 ms, chat ~170 ms, Bible to output).
 250. ~~Remote clients' cost on the main computer, measured~~: 0–20 clients, slides only, with screen pictures, and with a motion loop + camera + recording. Optimized: one JSON per push, desk extras once per tick, chat on change (no 2 s polling), one screen capture at a time and at most ~2 a second.
-251. **Open**: measured here under xvfb with software drawing; check on the church PC with real phones and a desk (Settings › Performance shows the processor while they are connected). The phones' screen picture is still captured on the main computer while a web page or camera is live; a picture from a streaming computer is not offered.
+251. **Church PC list**: measured here under xvfb with software drawing; check on the church PC with real phones and a desk (Settings › Performance shows the processor while they are connected). The phones' screen picture is still captured on the main computer while a web page or camera is live; a picture from a streaming computer is not offered.
 
 **Round 154**
 244. ~~Remote media technician desk~~ (user request): a browser page on the phone remote's server (`/desk`), operator approval per computer (only a hash of each computer's secret is kept), removal and off sign out at once, the phone remote's roles and lock-out, no slide controls, operator notes for desk changes. Tested with a desk browser and the operator at once (pairing, wrong code, camera and layout switch, transition, sync in 110–160 ms, remove, refuse, off).
 245. ~~Hardware detection and recommendation~~ (user request): background detection after start, profiles from measurement (High only after the speed check), bottlenecks with fixes, a System information dashboard; applying never changes the cameras and waits while live. Checked in the real app here (no graphics card: shown as not available; nvenc and qsv tested and failed).
-246. **Open**: Windows-only parts (PowerShell CIM query, typeperf graphics counters, nvidia-smi, registry graphics memory) are tested on sample output only. Check them on the church PC and the Windows CI.
+246. **Church PC list**: Windows-only parts (PowerShell CIM query, typeperf graphics counters, nvidia-smi, registry graphics memory) are tested on sample output only. Check them on the church PC and the Windows CI.
 247. The desk shows the stream's own picture since Round 175 (a still about every 2 seconds). **Open**: a library motion loop cannot yet be put on a screen from the desk (the stream's own loop and the scenes can be controlled).
 
 **Round 153**
@@ -244,7 +244,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 231. ~~Side by side leaves black bars around a 16:9 video~~ (the user's OBS picture): new layout **Equal**, two 16:9 boxes of the same size on a background (colour, blend, picture, video, motion loop), with size, gap, up/down and side. Stream and audience screen. Measured on the stream page.
 232. ~~A workspace for the stream~~: **Streaming layout** next to Stage layout. Camera on the stream with presets, preview and Apply; the stream bar; stream layouts; scenes. Changes only the stream. Checked in the real app.
 233. ~~Copy a scene~~: Copy next to Delete.
-234. **Open (recommended next)**: transition presets; saved camera layout presets; Equal with two cameras (after measuring CPU); a live-drawn draft monitor for the stream.
+234. **Closed in Round 223**: transition presets, camera layout presets and Equal with two cameras are done (items 235, 236, 239). What is left, a live-drawn draft monitor, is in item 237.
 
 **Round 149**
 223. ~~A pre-service scene stopping in the middle of its first video~~: End Live (button, shortcut, clicker) ended a running scene with the stream's own content. It now leaves the scene playing and says so in the log; Stop scene and Follow audience still end it. Tested.
@@ -258,12 +258,12 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 148**
 219. ~~Video on the OBS/vMix feed and the stream stuttering (0, 2, 0, 2 pictures)~~: a second paint of the same moment no longer counts as a new picture. Measured on the feed.
 220. ~~The OBS/vMix feed stopping 0.8 s every 20 s while a video plays~~: the lip sync check's comparison runs in slices. Measured on the feed.
-221. ~~A layout chosen by a pre-service scene~~ (item 218): while it plays and when it ends. Not at a step inside a scene (one layout per scene). **Open** if needed.
+221. ~~A layout chosen by a pre-service scene~~ (item 218): while it plays and when it ends. Not at a step inside a scene (one layout per scene). **Closed in Round 223** unless someone asks for it.
 222. ~~The bar monitor does not show the layout~~ (item 215): it does, also while following the audience screen (the slide still there).
 
 **Round 147**
 216. ~~Several saved stream layouts~~ (item 214): named layouts, switched from the stream bar, the phone remote, the Control API and Companion 1.5.0. Checked on the feed.
-217. ~~The camera behind the countdown on the stream~~ (items 210 and 212): opened by the stream page with the stream camera's own code; checked on the feed with a test camera. **Open**: not tried with a real USB camera that only one program may open at a time (Windows); the stream then shows the countdown's colour.
+217. ~~The camera behind the countdown on the stream~~ (items 210 and 212): opened by the stream page with the stream camera's own code; checked on the feed with a test camera. **Church PC list**: not tried with a real USB camera that only one program may open at a time (Windows); the stream then shows the countdown's colour.
 218. ~~A layout cannot switch by itself~~: a pre-service scene sets one while it plays and another when it ends (Round 148).
 
 **Round 146**
@@ -275,7 +275,7 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 **Round 145**
 208. ~~The countdown screen never reached the stream (the stream page, the OBS audience page and the recording drew only the slide under it).~~ Drawn there now in its plain look; checked on the feed.
 209. ~~Pre-service scenes.~~ Countdown, library videos and presentation slides in turn on the stream only; Play / Stop in the stream bar, the phone, the Control API and Companion 1.4.0; optional hand-back to the audience screen at zero. Checked on the feed with the audience window unchanged.
-210. ~~Countdown designs (built-in, premium, your own)~~ drawn on the stream page in Round 146; a camera behind the countdown is still not drawn there. **Open** for the camera.
+210. ~~Countdown designs (built-in, premium, your own)~~ drawn on the stream page in Round 146; a camera behind the countdown is still not drawn there. **Closed in Round 223**: the camera behind the countdown is drawn since Round 147 (item 217).
 211. ~~A scene item for a single picture or motion loop, and a promo video that loops a set number of times.~~ Done in Round 174.
 
 **Round 144**
@@ -888,20 +888,20 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 
 ## Round 176
 325. ~~The audience screen went on playing the old video after its file was replaced, found again or made smoother.~~ Done in Round 176.
-326. ~~Background music on the stream did not get quieter under a video, and Repeat one had a short silence.~~ Done in Round 176. Camera sound does not lower the music on the stream (it does in the room). **Open** if needed.
+326. ~~Background music on the stream did not get quieter under a video, and Repeat one had a short silence.~~ Done in Round 176. Camera sound does not lower the music on the stream (it does in the room). **Closed in Round 223** unless someone asks for it.
 327. A video replaced while a countdown on the stream shows it: the countdown's own frame may keep the old one until the stream or feed is started again. Seen on the feed and fixed in Round 188.
 
 ## Round 177
 328. ~~No warning when the feed for OBS has no sound.~~ Done in Round 177.
 329. ~~Designed countdowns look plain on the stream in a development run.~~ Done in Round 177.
-330. The camera stood still for 0.94 s as a picture slide came on (a user's recording, Round 175). Not reproduced here with small or 24-megapixel pictures. Round 177 logs which step takes the time. **Open.**
-331. A user's laptop microphone gives digital silence except for loud sounds: probably noise suppression in Windows or the driver. **Open:** to be checked with Audio enhancements off.
+330. The camera stood still for 0.94 s as a picture slide came on (a user's recording, Round 175). Not reproduced here with small or 24-megapixel pictures. Round 177 logs which step takes the time. **Church PC list.**
+331. A user's laptop microphone gives digital silence except for loud sounds: probably noise suppression in Windows or the driver. **Church PC list**: to be checked with Audio enhancements off.
 
 ## Round 178
 332. ~~The picture is slightly ahead of the microphone, differently at each start.~~ Done in Round 178; to be confirmed on the church PC (`Stream microphone:` and `Recording microphone:` lines in the log).
 333. ~~The microphone slides up to 0.1 s out of sync in a long recording, then jumps back.~~ Done in Round 178.
 334. ~~Nothing in LeurCast checks lip sync in a file.~~ Done in Round 178. It needs WebGL 2 (a working graphics driver) and 40 seconds of a clearly visible speaker; a very small face gives "not clear".
-335. The time inside a camera or capture card before its picture reaches the computer cannot be measured. LeurCast allows one picture for it. A device that holds more (some HDMI capture cards) needs the slider. **Open.**
+335. The time inside a camera or capture card before its picture reaches the computer cannot be measured. LeurCast allows one picture for it. A device that holds more (some HDMI capture cards) needs the slider. **By design.**
 336. The operator window may read local files (`file:`), as Electron allows by default. Nothing uses it and no way in was found. Serving the window from its own address would close it; that is a larger change. **Open.**
 337. ~~27 old round patches (`leurcast-round*.patch`) are in the repository.~~ Removed in Round 179; new ones are ignored by git.
 
@@ -916,8 +916,8 @@ The hidden window that draws frames for ffmpeg (including the camera inside it),
 ## Round 180
 344. ~~The tour's frame was beside the part it describes at any interface scale but 100%.~~ Done.
 345. ~~A camera that could not be opened took the working one off the stream; the camera preview could hold the camera the stream wanted.~~ Done.
-346. A camera placed on a slide shows on the stream only while no audience or second screen is open, because Windows gives a camera to one program window at a time. With a screen open, the stream shows the camera's name in that place; the camera layouts of the stream are the way to have both. **Open.**
-347. Cutting out a person needs a working graphics driver and is best with people near the camera; small people far away are not found. **Open.**
+346. A camera placed on a slide shows on the stream only while no audience or second screen is open, because Windows gives a camera to one program window at a time. With a screen open, the stream shows the camera's name in that place; the camera layouts of the stream are the way to have both. **By design.**
+347. Cutting out a person needs a working graphics driver and is best with people near the camera; small people far away are not found. **By design.**
 
 ## Round 181
 
@@ -980,7 +980,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 ## Round 190
 364. Extra outputs were not opened by themselves when LeurCast starts. **Done in Round 192** (a tick for each output; needs more than one display).
 365. Extra outputs leave out live cameras and web pages: a camera can be opened by one window only, and a web page would load a second time. **Web pages done in round 195; cameras open.**
-366. Try extra outputs on a real LED processor and on Windows with display scaling (125%, 150%), and Find lyrics with the real search engines: the advertising rules follow their pages and may need updating. **Open (needs hardware and the internet).**
+366. Try extra outputs on a real LED processor and on Windows with display scaling (125%, 150%), and Find lyrics with the real search engines: the advertising rules follow their pages and may need updating. **Church PC list.**
 
 ## Round 191
 367. The turned frame around objects at different angles is remembered until LeurCast closes; after a restart it is level again (the objects keep their angles). **Done in Round 192** (kept on this computer, not in the presentation).
@@ -995,31 +995,36 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 195
 372. The stage and extra outputs follow a web page only while an audience screen is open. Without one, the stage shows its own copy, which stays on the first page. **By design.**
-373. When a slide holds more than one web page, only the first is followed; the others show a card on the stage and extra outputs. **Open.**
+373. When a slide holds more than one web page, only the first is followed; the others show a card on the stage and extra outputs. **By design** (440).
 
 ## Round 196
 374. Going back with Previous to a web presentation starts it at its first page (the page is loaded again), not at its last. ~~Open.~~ Done in Round 222.
 375. The end of a web presentation was checked with stand-in decks; Canva, Google Slides and PowerPoint for the web themselves could not be opened where LeurCast is built. **To be confirmed on the church computer.**
 
+## Round 223
+441. The first Next on a second web slide show was lost now and then, since Round 222 keeps the one before it open: the page's own process had not yet heard that it has the keyboard. LeurCast now waits for the page's answer, a few thousandths of a second as a rule and 0.25 s at most. **Done in Round 223.**
+442. Next pressed quickly through a web slide show left LeurCast unsure at the last page. The page a quick press finds now tells whether the press before it turned. **Done in Round 223.** Like 437, tried with test pages only.
+443. All entries marked Open were gone through; those that later rounds had already solved were closed. The others are now marked as one of: closed, **By design**, **Church PC list** (`docs/hardware-checklist.md`, section 9: works here, needs the real equipment), or **Open** (could still be built).
+
 ## Round 222
-437. The page that a web slide show was left on was tried with test pages, not with real Canva or Google Slides pages, which need a check on the church PC. **Open.**
+437. The page that a web slide show was left on was tried with test pages, not with real Canva or Google Slides pages, which need a check on the church PC. **Church PC list.**
 438. Only the last web slide show is kept, for 15 minutes. An older one starts at its first page again, and so does the stream's own copy, which is used only while no audience screen is open. **By design.**
 439. Make two slides is not offered for a slide with click animations or a playing file. **By design.**
-440. Two web pages on one slide (373) were left out on purpose: the cost is high and the need is rare. **Open.**
+440. Two web pages on one slide (373) were left out on purpose: the cost is high and the need is rare. **By design.**
 
 ## Round 221
-435. The tutorials about cameras, the stream and OBS were tried with a test camera, a stand-in for the streaming service and a program that reads the feed; not with real cameras, a real channel or the real OBS. **Open.**
+435. The tutorials about cameras, the stream and OBS were tried with a test camera, a stand-in for the streaming service and a program that reads the feed; not with real cameras, a real channel or the real OBS. **Church PC list.**
 436. **Pick several** is on the song's page and in the song editor. Presentations still need Ctrl or Shift to pick several slides. ~~Open.~~ Done in Round 222.
 
 ## Round 219
 434. For six hours after its time, a countdown to a time of day stands at zero; whoever prepares the next day's service in those hours sees the end text, with a line in the editor that says why. **By design.**
 
 ## Round 218
-432. The chapters about OBS, vMix, the Stream Deck, MIDI, stage lights and the technician desk were compared with the app, with a stand-in for OBS. None was tried with the real program or device in this round. **Open.**
+432. The chapters about OBS, vMix, the Stream Deck, MIDI, stage lights and the technician desk were compared with the app, with a stand-in for OBS. None was tried with the real program or device in this round. **Church PC list.**
 433. The manual's pictures are made on Linux with practice data; small things such as fonts can look a little different on Windows. **By design.**
 
 ## Round 217
-430. The manual describes PTZ cameras, green screen, two cameras at once and the services (YouTube, Facebook, Twitch) from the app and its own checks; none of them was tried with real equipment or a real account in this round. **Open.**
+430. The manual describes PTZ cameras, green screen, two cameras at once and the services (YouTube, Facebook, Twitch) from the app and its own checks; none of them was tried with real equipment or a real account in this round. **Church PC list.**
 431. ~~With a narrow right column, **Send to stream** and **Follow audience** are cut off (“Send to stre…”) while both show. The full name is in the hint.~~ Done in Round 221.
 
 ## Round 216
@@ -1036,18 +1041,18 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 213
 420. The manual has all its chapters since Round 218 (24). **Done.**
-421. The manual is in English; button and key names follow the app's language and settings, the pictures do not. A translation needs a native reader (as 409). **Open.**
+421. The manual is in English; button and key names follow the app's language and settings, the pictures do not. A translation needs a native reader (as 409). **Same as 409.**
 422. The test finds buttons whose names are written in the screen's file. A button that is only a picture with a name made while the app runs must be added by hand. **By design.**
 423. The pictures are taken again by hand (`npm run manual:pictures`) after a change of the look; nothing compares them with the app. **Open.**
 
 ## Round 212
 416. ~~No tutorial yet for the slide designer, streaming, recording, cameras or OBS. Each is one more text file.~~ Done in Round 221.
-417. The tutorials are in English; button and key names follow the app's language and settings. A translation needs a native reader (as 409). **Open.**
+417. The tutorials are in English; button and key names follow the app's language and settings. A translation needs a native reader (as 409). **Same as 409.**
 418. ~~A tutorial that is stopped halfway starts again at step 1. Finished ones are remembered on that computer, not per person.~~ Done in Round 221 (a tutorial goes on at its step; the list is still per computer, not per person).
 419. The practice song and service stay in the library; the tutorial says how to delete them. **By design.**
 
 ## Round 211
-413. The handbook is in English; key and button names follow the app's settings and language. A translation needs a native reader (as 409). **Open.**
+413. The handbook is in English; key and button names follow the app's settings and language. A translation needs a native reader (as 409). **Same as 409.**
 414. A church cannot add its own chapter inside LeurCast; the printed handbook has lines for notes and phone numbers. **Open.**
 415. ~~Some long help articles (PowerPoint import, countdown designer, performance) are still dense and can be rewritten as steps.~~ Done in Round 221.
 
@@ -1063,10 +1068,10 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 408. ~~Picking several slides in the song editor needs a keyboard (Ctrl or Shift); on a touch screen they are moved one by one.~~ Done in Round 221 (Pick several).
 
 ## Round 208
-401. The desk's monitor has no sound, and a video in it can be a fraction of a second beside the audience screen. **Open.**
-402. With the audience screen closed, the desk shows a card for a web page instead of its picture: there is no page to picture then. **Open.**
-403. The phone remote still shows videos by their poster, and cameras at 5 pictures a second, to keep phones and Wi-Fi light. **Open.**
-404. The camera pictures were measured with test cameras on one computer. The church PC with its two cameras and an iPad over Wi-Fi is not measured. **Open.**
+401. The desk's monitor has no sound, and a video in it can be a fraction of a second beside the audience screen. **By design.**
+402. With the audience screen closed, the desk shows a card for a web page instead of its picture: there is no page to picture then. **By design.**
+403. The phone remote still shows videos by their poster, and cameras at 5 pictures a second, to keep phones and Wi-Fi light. **By design.**
+404. The camera pictures were measured with test cameras on one computer. The church PC with its two cameras and an iPad over Wi-Fi is not measured. **Church PC list.**
 405. ~~Several slides at once cannot be dragged in the song editor.~~ Done in Round 209.
 
 ## Round 207
@@ -1074,15 +1079,15 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 400. ~~The mark cannot split a long slide by itself; Lines per slide does it for songs only.~~ Done in Round 221 for songs (Make two slides). Done in Round 222 for presentations, except slides with click animations.
 
 ## Round 206
-393. The large stage message has one size and place; it cannot be moved in the stage editor. **Open.**
+393. The large stage message has one size and place; it cannot be moved in the stage editor. **By design.**
 394. ~~The phone remote and the technician desk cannot send a large or flashing message or the operator's ready-made ones.~~ Done in Round 209.
 395. A mark on the slide card when the text does not fit the screen (Q206-05 in `docs/qa-defects.md`). **Done in round 207.**
 396. Song search finds the typed words only as they stand together. **Done in round 207.**
-397. The rehearsal on the church PC that the QA report asks for (projector, cameras, mixer, unlisted stream, two hours). **Open.**
+397. The rehearsal on the church PC that the QA report asks for (projector, cameras, mixer, unlisted stream, two hours). **Church PC list.**
 398. The slow memory rise of the audience window (Q206-08). **Closed in round 207: not a fault of LeurCast, the test tool caused it.**
 
 ## Round 205
-392. Messages to a screen from Chat always use the lower third; another place is chosen in Timers › Quick overlay. **Open.**
+392. Messages to a screen from Chat always use the lower third; another place is chosen in Timers › Quick overlay. **By design.**
 
 ## Round 204
 390. During a rehearsal the stage display and the service clock stand still, so the planned time cannot be tried out there. **Open.**
@@ -1090,7 +1095,7 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 
 ## Round 203
 388. The question about a damaged library is only in English: the chosen language is stored in the library itself. **Open.**
-389. Files listed again after a recovery without their names are called "Recovered picture 1" and so on, and have to be renamed by hand. **Open.**
+389. Files listed again after a recovery without their names are called "Recovered picture 1" and so on, and have to be renamed by hand. **By design.**
 
 ## Round 202
 386. The translations were written without a native reader. Churches that use them can send better words. **Open.**
@@ -1106,12 +1111,12 @@ Done: the silent limits found after Round 188 (1,000 songs, 500 presentations, 5
 380. The slide designer has very little room left for the slide in a 1100-pixel window at 160% interface scale with both side panels open; closing a panel helps. It could close one by itself. **Done in round 200.**
 381. English names in the Arabic interface are cut at their beginning, not their end. **Done in round 200.**
 382. Many newer labels are only in English in the other 13 languages. Round 202 translated 18 of the most used ones. **Open.**
-383. A focused column edge cannot be moved with the arrow keys: they belong to Next and Previous (clickers), also there. Dragging and double-click work. **Open.**
+383. A focused column edge cannot be moved with the arrow keys: they belong to Next and Previous (clickers), also there. Dragging and double-click work. **By design.**
 
 ## Round 198
-378. Live camera pictures on the technician desk were tested with test cameras on Linux only. Real USB cameras on Windows (several on one hub, a camera OBS has) are to be tried on the church computer. **Open.**
+378. Live camera pictures on the technician desk were tested with test cameras on Linux only. Real USB cameras on Windows (several on one hub, a camera OBS has) are to be tried on the church computer. **Church PC list.**
 379. The same live pictures could stand in the operator window (Camera on bar) and on the phone remote. **Done in round 200 for the operator window; the phone remote is 384.**
 
 ## Round 197
-376. A motion loop is a still picture on the stage display, and only its name on a stage tablet, so that no second copy has to be drawn. **Open.**
+376. A motion loop is a still picture on the stage display, and only its name on a stage tablet, so that no second copy has to be drawn. **By design.**
 377. The Framed layout has no speaker notes. A framed layout with a notes box that appears only when the slide has notes would serve both. **Done in round 198.**

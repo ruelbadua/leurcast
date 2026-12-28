@@ -45,6 +45,24 @@ async function cdp(wc: WebContents, method: string, params: Record<string, unkno
   await wc.debugger.sendCommand(method, params)
 }
 
+/**
+ * Round 223: waits until the web page itself knows that it has the keyboard. Its own process hears of a focus change a moment after the
+ * browser, and a key that came in between was lost: the first Next on a second web presentation did nothing, now and then, once the
+ * one before it was kept open (Round 222). The page's answer comes after that news. A busy page is not waited for long.
+ */
+export async function pageHasKeys(wc: Pick<WebContents, 'focusedFrame' | 'mainFrame' | 'isFocused'>, limitMs = 250): Promise<void> {
+  const until = Date.now() + limitMs
+  const rest = (ms: number): Promise<null> => new Promise((r) => setTimeout(() => r(null), Math.max(0, ms)))
+  while (Date.now() < until) {
+    const f = wc.focusedFrame
+    if (f && f !== wc.mainFrame) {
+      const has = await Promise.race([f.executeJavaScript('document.hasFocus()').catch(() => null), rest(until - Date.now())])
+      if (has === true || (typeof has === 'boolean' && !wc.isFocused())) return // in a window without the focus no page says yes
+    }
+    await rest(5)
+  }
+}
+
 async function inputOn(win: BrowserWindow, c: WebControlCommand): Promise<boolean> {
   const wc = win.webContents
   if (c.type === 'click' || c.type === 'wheel') {
@@ -67,6 +85,7 @@ async function inputOn(win: BrowserWindow, c: WebControlCommand): Promise<boolea
     // Round 86: keys go to the focused page, and nothing has focused the web page until someone clicks in it, so a first Next
     // (from the phone, or under Live) was lost. Focus moves into the page first; this does not bring the window forward.
     await wc.executeJavaScript(FOCUS, true).catch(() => undefined)
+    await pageHasKeys(wc)
     noteInjectedKeys(wc) // Round 129: these keys are LeurCast's own, not a clicker's (see clickerKeys.ts)
     const k = KEY_INFO[c.key]
     const base = { key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk }

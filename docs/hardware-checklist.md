@@ -3,13 +3,13 @@
 Most of this has been tested away from your equipment, but some things can only be proven on the church computer, with your projector, mixer and internet. Allow about an hour, on a weekday, **not** on a service day. Tick each box; if anything fails, copy the System check report (Streaming tab) and the notes of what you did.
 
 ## 1. Basics (10 minutes)
-- [ ] Shepherd starts, the operator window opens, and the audience screen appears on the projector, full screen.
+- [ ] LeurCast starts, the operator window opens, and the audience screen appears on the projector, full screen.
 - [ ] Put a song live; the words appear on the projector. Black / Clear / Freeze work.
 - [ ] Each slide transition (toolbar) looks right on the projector, and a presentation slide with animated boxes builds in order.
 - [ ] Play a full-screen video from the media bar. Pause and seek it.
 
 ## 2. System check (5 minutes)
-- [ ] Put `ffmpeg.exe` next to Shepherd (or set its path), then **Streaming > System check > Run the check**.
+- [ ] Put `ffmpeg.exe` next to LeurCast (or set its path), then **Streaming > System check > Run the check**.
 - [ ] Every line is OK or has a note you understand. Encoding speed should be at least 1.5× for your stream size; if not, lower the size/frame rate or choose the graphics-card encoder and run it again.
 - [ ] Choose the audio input (mixer or virtual cable). The check should show it as present.
 
@@ -55,7 +55,7 @@ Most of this has been tested away from your equipment, but some things can only 
 - [ ] Status shows Live within about 15 seconds, with a steady frame rate and no climbing "dropped" count.
 - [ ] The service's preview shows the same picture as the projector, with sound.
 - [ ] Unplug the network cable for 10 seconds and plug it back: it shows Reconnecting, then Live again.
-- [ ] **Stop streaming** ends it. Close and reopen Shepherd: the key is still saved but never shown.
+- [ ] **Stop streaming** ends it. Close and reopen LeurCast: the key is still saved but never shown.
 - [ ] Stream and record **together** for five minutes: still Live, no dropped frames.
 
 ## 8. Second audience screen and MIDI (10 minutes, only if you use them)
@@ -64,5 +64,19 @@ Most of this has been tested away from your equipment, but some things can only 
 - Play a video: it runs on both screens in step, sound only from the main audience screen.
 - MIDI: connect a controller, *Learn a new trigger*, set it to Next slide, press it during a song.
 
+## 9. Still to be confirmed on the church computer (Round 223)
+These work where LeurCast is built, with test pages, test cameras and virtual sound cards. The numbers are the entries in `missing-modules.md`. The first five matter most for a service.
+- [ ] **Canva or Google Slides** (437, 442): go through a real presentation with Next, quickly too. After its last page, one press goes on with the service. Previous brings back the last page. Put a second web presentation after it: its first Next must turn the page.
+- [ ] **USB microphone** (292, 302, 299, 311): during a short recording with its own size, unplug the microphone, wait ten seconds, plug it back. The recording goes on and the sound returns. Then switch to another microphone.
+- [ ] **Two hours** with projector, cameras, mixer and an unlisted stream (397, 282, 404). Look at Settings › Performance at the start and at the end.
+- [ ] **Motion loops and countdowns** (291, 298, 284, 278): play some on the projector and in the stream. They run smoothly and without a jump where the loop starts again.
+- [ ] **Camera behind a countdown** on the stream (217), and a slide with a large picture while the camera is live (330): the camera does not stand still.
+- [ ] **Phones and tablets** (254, 259, 267, 275, 251): phone remote and technician desk on a real iPhone and an Android device. Full screen by double tap, add to the Home Screen, and the screen stays on.
+- [ ] **Technician desk** (269, 378, 271, 274): the list of sound devices, live camera pictures, and pictures of Vimeo and Canva pages.
+- [ ] **Video sound with no audience screen open** (294), and a microphone that gives silence (331): in Windows, turn Audio enhancements off and try again.
+- [ ] **Extra outputs** (366) on an LED processor, and with Windows display scaling at 125% and 150%.
+- [ ] **System page** (246): the names of the processor, graphics card and memory are right.
+- [ ] **OBS, vMix, Stream Deck, MIDI, stage lights, PTZ cameras** (430, 432, 435): only those you own.
+
 ## What to send back if something fails
-The System check report, which step failed, and what you saw. Shepherd's log file (in its data folder) helps too.
+The System check report, which step failed, and what you saw. LeurCast's log file (in its data folder) helps too.

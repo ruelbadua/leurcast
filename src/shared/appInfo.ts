@@ -22,6 +22,10 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
   {
+    title: 'Round 220: a red Quit button',
+    items: ['The button Quit LeurCast is red, so it is not taken for a normal OK.']
+  },
+  {
     title: 'Round 219: a countdown to a time of day stops at zero',
     items: [
       'A countdown to a time of day (Target time) now stops at zero and shows your “When it reaches zero” words, on every screen, the stream and the phones. Before, it jumped to 23:59:59 and counted to the next day.',

@@ -705,6 +705,10 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 220: a red Quit button
+
+- The question before LeurCast closes has a red **Quit LeurCast** button (`red` in `confirmAsk`). Enter still quits and Escape still cancels.
+
 ## Round 219: a countdown to a time of day stops at zero
 
 - `msUntilTime` (`src/shared/overlays.ts`) is zero or negative for `TIME_HOLD_MS` (six hours) after the time, then counts to the next day. It uses only the clock, so all windows, phones and stream pages agree, also after a restart and past midnight.

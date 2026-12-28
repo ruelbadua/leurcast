@@ -3,19 +3,19 @@ import { create } from 'zustand'
 import { AlertTriangle, HelpCircle } from 'lucide-react'
 import { confirmParts } from '@shared/confirmText'
 
-interface Ask { title: string; detail: string; ok: string; cancel: string; danger: boolean; resolve: (ok: boolean) => void }
+interface Ask { title: string; detail: string; ok: string; cancel: string; danger: boolean; red: boolean; resolve: (ok: boolean) => void }
 const useConfirm = create<{ ask: Ask | null }>(() => ({ ask: null }))
 
 /**
  * Asks before doing something that cannot be taken back, in the app's own dialog (not the system's): the question as the title,
  * what will happen underneath, and buttons named for the action. Resolves true when the operator confirms. A destructive action is
- * shown in red, and Cancel has the focus, so pressing Enter by habit never deletes anything.
+ * shown in red, and Cancel has the focus, so pressing Enter by habit never deletes anything. `red` colours the button only (Quit).
  */
-export function confirmAsk(message: string, o: { title?: string; ok?: string; cancel?: string; danger?: boolean } = {}): Promise<boolean> {
+export function confirmAsk(message: string, o: { title?: string; ok?: string; cancel?: string; danger?: boolean; red?: boolean } = {}): Promise<boolean> {
   const p = confirmParts(message)
   return new Promise((resolve) => {
     useConfirm.getState().ask?.resolve(false) // a second question replaces the first
-    useConfirm.setState({ ask: { title: o.title ?? p.title, detail: o.title ? message : p.detail, ok: o.ok ?? p.ok, cancel: o.cancel ?? 'Cancel', danger: o.danger ?? p.danger, resolve } })
+    useConfirm.setState({ ask: { title: o.title ?? p.title, detail: o.title ? message : p.detail, ok: o.ok ?? p.ok, cancel: o.cancel ?? 'Cancel', danger: o.danger ?? p.danger, red: o.red ?? o.danger ?? p.danger, resolve } })
   })
 }
 
@@ -59,7 +59,7 @@ export function ConfirmHost() {
         <div className="flex justify-end gap-2 border-t border-line bg-raised/40 px-6 py-3.5">
           <button ref={cancelBtn} onClick={() => done(false)} className="rounded-lg border border-line bg-panel px-4 py-2 text-sm text-ink hover:border-muted focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-preview">{ask.cancel}</button>
           <button ref={okBtn} onClick={() => done(true)}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 ${ask.danger ? 'bg-live text-white hover:brightness-110 focus-visible:outline-live' : 'bg-preview text-onaccent hover:brightness-110 focus-visible:outline-preview'}`}>{ask.ok}</button>
+            className={`rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 ${ask.red ? 'bg-live text-white hover:brightness-110 focus-visible:outline-live' : 'bg-preview text-onaccent hover:brightness-110 focus-visible:outline-preview'}`}>{ask.ok}</button>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { FloatingMenu, MenuDivider, MenuIcon, MenuLabel, menuItem } from './FloatingMenu'
+import { FloatingMenu, MenuDivider, MenuIcon, MenuLabel, menuItem, type MenuAnchor } from './FloatingMenu'
 import { useServiceMode } from './serviceMode'
 import { hasWords, TooLongMark } from './TextFit'
 import { AddRowFit } from './AddContentBar'
@@ -73,6 +73,28 @@ export function ReorderLock() {
   )
 }
 
+/** The view and the slides per row in one menu, where there is no room for them side by side (round 230). */
+function ViewMenu() {
+  const { viewMode: mode, setViewMode, cardsPerRow: cols, setCardsPerRow } = usePresentations()
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
+  const now = VIEW_MODES.find((v) => v.id === mode) ?? VIEW_MODES[1]
+  const line = (on: boolean, icon: ReactNode, label: string, run: () => void) => (
+    <button key={label} role="menuitemradio" aria-checked={on} className={menuItem} onClick={() => { setAnchor(null); run() }}><MenuIcon>{icon}</MenuIcon> <span className="flex-1">{label}</span>{on && <Check size={14} aria-hidden className="text-preview" />}</button>
+  )
+  return (
+    <>
+      <button data-view-menu aria-label={`View: ${now.label}`} title={`View: ${now.label}`} aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}
+        className="flex h-8 items-center gap-1 rounded-lg border border-line bg-raised px-2 text-muted hover:text-ink"><now.icon size={15} aria-hidden /><ChevronDown size={13} aria-hidden /></button>
+      {anchor && (
+        <FloatingMenu anchor={anchor} below onClose={() => setAnchor(null)} label="View" width={210}>
+          {VIEW_MODES.map((v) => line(mode === v.id, <v.icon size={14} aria-hidden />, v.label, () => setViewMode(v.id)))}
+          {(mode === 'grid' || mode === 'group') && <><MenuDivider /><MenuLabel>Slides per row</MenuLabel>{[0, 3, 4, 5, 6].map((n) => line(cols === n, null, n ? `${n} per row` : 'Auto', () => setCardsPerRow(n)))}</>}
+        </FloatingMenu>
+      )}
+    </>
+  )
+}
+
 export function ViewSwitch() {
   const service = useServiceMode()
   const fit = useContext(AddRowFit) // on the Add row: names go before anything wraps
@@ -80,6 +102,7 @@ export function ViewSwitch() {
   const set = usePresentations((s) => s.setViewMode)
   const cols = usePresentations((s) => s.cardsPerRow)
   const setCols = usePresentations((s) => s.setCardsPerRow)
+  if (fit >= 5) return <div className="flex shrink-0 items-center gap-2"><ViewMenu />{!service && <ReorderLock />}</div>
   return (
     <div className="flex min-w-0 items-center justify-end gap-2">
       {(mode === 'grid' || mode === 'group') && fit >= 3 && (
@@ -242,7 +265,7 @@ export function SlideCollection(props: Props) {
     const common = { ...dnd, onContextMenu: context(s.id), onMouseEnter: () => setHovered(s.id), onMouseLeave: () => setHovered((h) => (h === s.id ? null : h)), className: `${marked} ${dragging ? 'opacity-40' : ''} rounded-lg` }
     if (kind === 'list') {
       return (
-        <li key={s.id} {...common}>
+        <li key={s.id} data-card={s.id} {...common}>
           <button onClick={(e) => click(s.id, e)} onDoubleClick={() => p.onGoLive(s.id)} aria-pressed={isPrev} aria-label={`${i + 1}. ${s.name}${isLive ? ', live' : ''}`}
             className={`relative flex w-full items-center gap-3 overflow-hidden rounded-lg border-2 bg-panel p-1.5 pl-3 text-left ${ring}`}>
             <span aria-hidden className="absolute inset-y-0 left-0 w-1.5" style={{ background: color ? colorVar(color) : 'transparent' }} />
@@ -261,7 +284,7 @@ export function SlideCollection(props: Props) {
       )
     }
     return (
-      <li key={s.id} {...common}>
+      <li key={s.id} data-card={s.id} {...common}>
         <div className={`group/card relative overflow-hidden rounded-lg border-2 bg-panel transition-colors ${ring}`}>
           <button onClick={(e) => click(s.id, e)} onDoubleClick={() => p.onGoLive(s.id)} aria-pressed={isPrev} aria-label={`${i + 1}. ${s.name}${isLive ? ', live' : ''}`} className="block w-full text-left">
             {visual(s, isPrev || hovered === s.id)}

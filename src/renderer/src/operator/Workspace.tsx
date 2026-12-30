@@ -83,10 +83,12 @@ export function Workspace() {
   // With the monitors on top, they shrink with the window's height (never below 110px tall) and stay pinned while the slides scroll.
   const monitor = { width: `min(100%, calc(clamp(110px, 30vh, 380px) * ${w / h}))`, justifySelf: 'center' } as const
   const docked = settings.monitorDock !== 'top'
+  // Round 230: these pages keep their name and tools in place and scroll only their slides (WorkPage).
+  const framed = mode === 'playlists' || mode === 'presentations' || mode === 'songs'
   return (
     <div ref={frame} className="flex min-h-0 min-w-0">
     <div ref={area} className={`relative min-h-0 min-w-0 flex-1 flex-col ${covered ? 'hidden' : 'flex'}`}>
-    <main className={`flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4 ${showPager ? 'pb-20' : ''}`} data-tour={docked ? 'preview' : undefined}>
+    <main className={`flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4 ${showPager && !framed ? 'pb-20' : ''}`} data-tour={docked ? 'preview' : undefined}>
       {!docked && (
         <div className="sticky top-0 z-10 -mx-4 -mt-4 grid grid-cols-2 gap-4 bg-base px-4 pb-2 pt-4">
           <section aria-label="Preview" data-tour="preview" style={monitor}>
@@ -102,7 +104,7 @@ export function Workspace() {
       )}
       {/* Where slides can be paged through, the content keeps its full height (the middle column scrolls) and the pager stays on the
           bottom edge. Letting the content shrink instead put the pager in the middle, over content spilling out under it. */}
-      <div className={pagerMode ? 'flex shrink-0 flex-col' : 'contents'}>
+      <div className={framed ? 'flex min-h-[340px] flex-1 flex-col' : pagerMode ? 'flex shrink-0 flex-col' : 'contents'}>
       {mode === 'scratch' ? <ScratchSlides /> : mode === 'playlists' ? <PlaylistBody /> : mode === 'media' ? <MediaBody /> : mode === 'show' ? <ShowSetupBody /> : mode === 'control' ? <ControlBody /> : mode === 'presentations' ? <PresentationBody /> : mode === 'themes' ? <ThemeBody /> : mode === 'recent' ? (
         <p className="text-sm text-muted">Choose a song or playlist from Recently used to open it.</p>
       ) : <SongBody />}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronUp, MoreHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, MoreHorizontal } from 'lucide-react'
 import { FloatingMenu, MenuDivider, MenuIcon, menuDanger, menuItem, type MenuAnchor } from './FloatingMenu'
 import { updateUi, useUi } from './uiPrefs'
 
@@ -35,20 +35,22 @@ export function MoreMenu({ items, label = 'More actions' }: { items: MoreItem[];
 /**
  * The top of a service or presentation: its name as a large title you can type into, the details under it (date, event, kind…),
  * a few everyday actions on the right, and ⋯ for the rest. The chevron folds it to one slim line (remembered), leaving more room
- * for the slides.
+ * for the slides. `now`: what is open inside it (the item of a service), after the name: "Sunday service › Song". `tight`: with very little
+ * room the actions leave the row, and these stand in ⋯ instead.
  */
-export function WorkHeader({ title, onTitle, readOnly, placeholder, badge, details, actions, more }: {
-  title: string; onTitle: (v: string) => void; readOnly?: boolean; placeholder: string; badge?: ReactNode; details?: ReactNode; actions?: ReactNode; more: MoreItem[]
+export function WorkHeader({ title, onTitle, readOnly, placeholder, badge, now, details, actions, tight, more }: {
+  title: string; onTitle: (v: string) => void; readOnly?: boolean; placeholder: string; badge?: ReactNode; now?: ReactNode; details?: ReactNode; actions?: ReactNode; tight?: MoreItem[]; more: MoreItem[]
 }) {
   const compact = useUi().compactHeader
   const [draft, setDraft] = useState<string | null>(null)
   // Narrow (a wide list, a big interface scale): the buttons show only their icons, so the title keeps its room.
   const box = useRef<HTMLElement>(null)
-  const [narrow, setNarrow] = useState(false)
+  const [width, setWidth] = useState(9999)
+  const narrow = width < (now ? 900 : 760), tiny = !!tight && width < 470
   useEffect(() => {
     const el = box.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(([e]) => setNarrow(e.contentRect.width < 760))
+    const ro = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
@@ -58,11 +60,12 @@ export function WorkHeader({ title, onTitle, readOnly, placeholder, badge, detai
       <div className="flex min-w-0 items-center gap-2">
         <input value={draft ?? title} readOnly={readOnly} maxLength={120} aria-label={placeholder} placeholder={placeholder} spellCheck={false}
           onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(null); (e.target as HTMLInputElement).blur() } }}
-          className={`min-w-[140px] flex-1 truncate rounded-lg border border-transparent bg-transparent px-1.5 font-semibold tracking-tight text-ink outline-hidden transition-colors hover:border-line focus:border-preview focus:bg-base ${compact ? 'py-0.5 text-[16px]' : 'py-1 text-xl'}`} />
+          className={`truncate ${now ? 'min-w-[90px] max-w-[45%] shrink field-sizing-content' : 'min-w-[140px] flex-1'} rounded-lg border border-transparent bg-transparent px-1.5 font-semibold tracking-tight text-ink outline-hidden transition-colors hover:border-line focus:border-preview focus:bg-base ${compact ? 'py-0.5 text-[16px]' : 'py-1 text-xl'}`} />
         {badge}
+        {now && <><ChevronRight size={15} aria-hidden className="shrink-0 text-muted rtl:rotate-180" /><div className="min-w-0 flex-auto">{now}</div></>}
         <div className="flex shrink-0 items-center gap-1.5">
-          {actions}
-          <MoreMenu items={more} />
+          {!tiny && actions}
+          <MoreMenu items={tiny ? [...tight, ...more] : more} />
           <button aria-label={compact ? 'Show the details' : 'Fold the details to one line'} title={compact ? 'Show the details' : 'Fold to one line for more room'} aria-expanded={!compact}
             onClick={() => updateUi((u) => ({ ...u, compactHeader: !u.compactHeader }), 0)} className={`${toolBtn} w-8 justify-center px-0`}>{compact ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}</button>
         </div>

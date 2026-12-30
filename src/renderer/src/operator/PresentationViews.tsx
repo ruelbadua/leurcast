@@ -2,7 +2,7 @@ import { TooLongNote, useLongBoxes } from './TextFit'
 import { canHalve, halvePresSlide } from '@shared/presSlides'
 import { useT } from './useT'
 import { MissingMediaBanner, usedAssetIds } from './MissingMedia'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useServiceMode } from './serviceMode'
 import { PptIcon } from '../components/PptIcon'
 import { useUi } from './uiPrefs'
@@ -11,6 +11,7 @@ import { detailField, toolBtn, WorkHeader } from './WorkHeader'
 import { HotkeyInput, takenKeys } from './ServiceTiming'
 import { groupNames } from '@shared/organize'
 import { AddContentBar } from './AddContentBar'
+import { WorkPage } from './WorkPage'
 import { askName } from './prompt'
 import { GroupedList, type ListEntry } from './GroupedList'
 import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
@@ -189,12 +190,13 @@ export function PresentationBody() {
     ...liveSlideOf(pres, s), name: s.name, group: s.group ?? '', autoColor: autoSlideColor({ group: s.group, index: i }),
     hint: <>{s.media && s.media !== 'none' && <span title="Own image or video"><Film size={12} aria-hidden /></span>}{s.playback && <span title="Plays a video or audio file" className="text-preview">▶</span>}</>
   }))
+  const noPicks = (e: ReactKeyboardEvent) => { if (e.key === 'Escape' && (some.length || many)) { e.stopPropagation(); setPicked(new Set()); setMany(false) } }
   const groupTargets = async () => {
     const name = await askName({ title: `Group ${targets.length} slide${targets.length === 1 ? '' : 's'}`, label: 'Group name', suggestions: groupNames(pres.slides, (x) => x.group ?? ''), confirm: 'Group' })
     if (name) P.groupSlides(targets, name)
   }
   return (
-    <section aria-label="Presentation" className="flex flex-col gap-3">
+    <WorkPage label="Presentation" top={pres.id} head={<>
       {!P.trash && <MissingMediaBanner checkKey={`pr-${pres.id}`} where="presentation" ids={usedAssetIds(pres)} />}
       <WorkHeader title={pres.title} placeholder="Presentation title" readOnly={readOnly} onTitle={(v) => P.setMeta({ title: v })}
         badge={pres.isTemplate ? <span className="shrink-0 rounded-full border border-preview px-2 py-0.5 text-[10px] font-bold tracking-wider text-preview">TEMPLATE</span> : P.trash ? <span className="shrink-0 rounded-full border border-warn px-2 py-0.5 text-[10px] font-bold tracking-wider text-warn">DELETED</span> : undefined}
@@ -226,8 +228,10 @@ export function PresentationBody() {
         ]} />
       {P.message && <p role="status" className="text-sm text-warn">{P.message}</p>}
       {hiddenParts.includes('addContent') ? <div className="flex justify-end"><ViewSwitch /></div> : <AddContentBar target="presentation" compact trailing={<ViewSwitch />} />}
-      <div onKeyDown={(e) => { if (e.key === 'Escape' && (some.length || many)) { e.stopPropagation(); setPicked(new Set()); setMany(false) } }}>
-        <div className="mb-2 flex flex-wrap items-center gap-2" data-pres-picks>
+      </>}>
+      <div onKeyDown={noPicks}>
+        {/* Stays while the cards scroll, and leaves with them: the slide editor below gets the room. */}
+        <div className="sticky -top-1 z-10 -mt-1 mb-1 flex flex-wrap items-center gap-2 bg-base pb-1.5 pt-1" data-pres-picks>
           <h2 className="text-sm font-semibold">Slides <span className="font-normal text-muted">{some.length > 1 ? <>— <b className="text-ink">{some.length} slides</b> picked</> : many ? '— press every slide that you want' : service ? '— click to preview; double-click to go live' : '— click to edit; double-click to go live; Ctrl+click to pick several'}</span></h2>
           <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
             {!readOnly && (
@@ -285,7 +289,7 @@ export function PresentationBody() {
       </div>
 
       {slide && !service && (
-        <div>
+        <div className="mt-3">
           <h2 className="mb-2 text-sm font-semibold">Edit slide <span className="font-normal text-muted">— drag a box to move it, drag any of its eight handles to resize, and edit its text in the panel on the right</span></h2>
           <SlideCanvas pres={pres} slide={slide} selectedIds={P.selectedIds} readOnly={readOnly} onSelect={P.selectElements} onEdit={(fn, key, pick) => P.editElements(slide.id, fn, key, pick)} />
           <div className="mt-2 empty:hidden"><PresTooLong pres={pres} slide={slide} readOnly={readOnly} /></div>
@@ -298,7 +302,7 @@ export function PresentationBody() {
           )}
         </div>
       )}
-    </section>
+    </WorkPage>
   )
 }
 

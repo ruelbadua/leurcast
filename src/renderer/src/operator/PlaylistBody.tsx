@@ -8,10 +8,11 @@ import { PptIcon } from '../components/PptIcon'
 import { useUi } from './uiPrefs'
 import { trashNote } from '@shared/organize'
 import { ChordChartDialog } from './ChordChartDialog'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { moveId } from '@shared/organize'
 import { usePresentations } from './presentationStore'
-import { AddContentBar } from './AddContentBar'
+import { AddContentBar, AddRowFit } from './AddContentBar'
+import { WorkPage } from './WorkPage'
 import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
 import { AlarmClock, Cast, ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIcon, Infinity as InfinityIcon, Guitar, Headphones, Layers, LayoutTemplate, Globe, Link2, ListPlus, Minus, Music, Pause, Pencil, Music4, BookOpenText, Play, Plus, Printer, Repeat, RotateCcw, Square, Trash2, Type, Video, Volume2, VolumeX, CalendarDays, Tag, Hourglass } from 'lucide-react'
 import { mediaUrl } from '../components/OutputView'
@@ -61,11 +62,19 @@ export function PlaylistBody() {
   const [chart, setChart] = useState(false)
   const [notes, setNotes] = useState(false)
   const hiddenParts = useUi().hidden
+  const work = useItemSlides()
+  const { item } = work
   if (!p) return <p className="text-sm text-muted">{tr('ui.pickService')}</p>
   return (
-    <section aria-label="Playlist" className="flex min-h-0 flex-col gap-3">
+    <WorkPage label="Playlist" top={item?.id} follow={work.selectedId} head={<>
       <WorkHeader title={p.name} placeholder="Service name" readOnly={playlistTrash} onTitle={(v) => void updatePlaylistMeta({ name: v })}
         badge={p.isTemplate ? <span className="shrink-0 rounded-full border border-preview px-2 py-0.5 text-[10px] font-bold tracking-wider text-preview">TEMPLATE</span> : playlistTrash ? <span className="shrink-0 rounded-full border border-warn px-2 py-0.5 text-[10px] font-bold tracking-wider text-warn">DELETED</span> : undefined}
+        // Round 230: the open item stands after the name of the service, instead of on a row of its own above its slides.
+        now={item ? (
+          <h3 data-open-item className="flex min-w-0 items-center gap-2 text-sm font-semibold" title={`${item.title || 'Untitled slide'}${item.subtitle ? ` · ${item.subtitle}` : ''}${item.type === 'media' ? '' : `\nDouble-click a slide to go live. Right-click it, or use the pencil, to edit it.${work.canBg ? ' Ctrl+Click picks several.' : ''}`}`}>
+            <ItemIcon item={item} /><span className="truncate">{item.title || 'Untitled slide'}</span>{item.type === 'media' && item.subtitle && <span className="truncate text-xs font-normal text-muted">{item.subtitle}</span>}
+          </h3>
+        ) : undefined}
         details={<>
           {!p.isTemplate && (
             <label className="flex items-center gap-1.5"><CalendarDays size={14} aria-hidden /><span className="sr-only">Service date</span>
@@ -90,6 +99,10 @@ export function PlaylistBody() {
           <button className={toolBtn} disabled={!p.items.some((i) => i.type === 'song')} title="Chord charts or lyric sheets for every song of this service, in today's keys" onClick={() => setChart(true)}><Music4 size={14} aria-hidden /><span className="tool-label">Chord charts</span></button>
           <button className={toolBtn} data-help="sermon-notes" title="Sermon notes: shown a page at a time on the stage display, and printable" onClick={() => setNotes(true)}><BookOpenText size={14} aria-hidden /><span className="tool-label">Sermon notes</span></button>
         </>}
+        tight={playlistTrash ? undefined : [
+          { label: 'Chord charts', icon: <Music4 size={14} aria-hidden />, run: () => setChart(true), disabled: !p.items.some((i) => i.type === 'song') },
+          { label: 'Sermon notes', icon: <BookOpenText size={14} aria-hidden />, run: () => setNotes(true) }
+        ]}
         more={playlistTrash ? [] : [
           { label: 'Duplicate', icon: <Copy size={14} aria-hidden />, run: () => void duplicatePlaylist() },
           p.isTemplate
@@ -102,10 +115,11 @@ export function PlaylistBody() {
       {chart && <ChordChartDialog kind="playlist" onClose={() => setChart(false)} />}
       {notes && <SermonNotesDialog playlistId={p.id} onClose={() => setNotes(false)} />}
       {!playlistTrash && (hiddenParts.includes('addContent')
-        ? <div className="flex flex-wrap items-center justify-end gap-2"><ItemViewTools /></div>
-        : <AddContentBar target="service" compact trailing={<ItemViewTools />} />)}
-      <ItemSlides />
-    </section>
+        ? <div className="flex flex-wrap items-center justify-end gap-2"><ItemViewTools work={work} /></div>
+        : <AddContentBar target="service" compact trailing={<ItemViewTools work={work} />} />)}
+    </>}>
+      <ItemSlides work={work} />
+    </WorkPage>
   )
 }
 
@@ -205,6 +219,7 @@ const KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
 function KeyControl({ item }: { item: PlaylistItem | null }) {
   const patchItem = useOperator((s) => s.patchItem)
   const [open, setOpen] = useState(false)
+  const small = useContext(AddRowFit) >= 6 // no room: the key opens its list, and − and + are in there
   const box = useRef<HTMLDivElement>(null)
   // The key list closes on Esc or a click anywhere else, like the app's other drop-downs.
   useEffect(() => {
@@ -222,18 +237,21 @@ function KeyControl({ item }: { item: PlaylistItem | null }) {
   const set = (n: number) => { if (ok) patchItem(item!.id, { transpose: norm(n) }) }
   const label = !ok ? 'Key' : `${played || (t ? '' : '—')}${t ? ` ${t > 0 ? '+' : ''}${t}` : ''}`.trim()
   const cell = 'grid h-8 place-items-center px-2.5 text-sm disabled:opacity-40'
+  const down = <button aria-label="Down one half step" disabled={!ok} onClick={() => set(t - 1)} className={`${cell} text-ink hover:bg-base`}><Minus size={15} /></button>
+  const up = <button aria-label="Up one half step" disabled={!ok} onClick={() => set(t + 1)} className={`${cell} text-ink hover:bg-base`}><Plus size={15} /></button>
   return (
     <div ref={box} className="relative">
     <div className="flex items-center overflow-hidden rounded-lg border border-line bg-raised" role="group" aria-label="Key for this service"
       title={ok ? `Key for this service${base ? ` (saved in ${base})` : ''}. Only the band's chords change.` : 'Choose a song to change its key for this service'}>
       <button aria-label="Key for this service: play in…" aria-expanded={open} disabled={!ok} onClick={() => setOpen(!open)} className={`${cell} border-r border-line text-muted hover:text-ink`}><Guitar size={15} /></button>
-      <button aria-label="Down one half step" disabled={!ok} onClick={() => set(t - 1)} className={`${cell} text-ink hover:bg-base`}><Minus size={15} /></button>
+      {!small && down}
       <span aria-live="polite" className={`grid h-8 min-w-[56px] place-items-center px-2 text-sm font-bold ${ok && t ? 'bg-preview text-onaccent' : 'text-ink'}`}>{label}</span>
-      <button aria-label="Up one half step" disabled={!ok} onClick={() => set(t + 1)} className={`${cell} text-ink hover:bg-base`}><Plus size={15} /></button>
+      {!small && up}
     </div>
       {open && ok && (
         <div role="dialog" aria-label="Play in" className="absolute start-0 top-full z-50 mt-2 w-64 rounded-xl border border-line bg-panel p-3 shadow-pop">
           <div className="mb-2 text-xs text-muted">{base ? `Saved in ${base}. Play it in:` : 'This song has no key yet, so it moves by half steps.'}</div>
+          {small && <div className="mb-2 flex w-max overflow-hidden rounded-lg border border-line bg-raised">{down}{up}</div>}
           {base && (
             <div className="grid grid-cols-4 gap-1">
               {KEYS.map((k) => {
@@ -341,61 +359,67 @@ function MediaItemPanel({ item }: { item: PlaylistItem }) {
   )
 }
 
-/** Key, cards per row, view and lock for the selected item's slides: on the same row as Add, Song, Text slide, Bible, Image. */
-function ItemViewTools() {
-  const { playlist: p, selectedId, selectedItemId } = useOperator()
-  const item = selectedItemOf(p, selectedId, selectedItemId)
-  // The key belongs to songs only: it shows while a song is selected and is hidden for every other kind of item.
-  const song = item && item.type === 'song' && item.slides.length > 0 ? item : null
-  return <>{song && <><KeyControl item={song} /><span className="h-6 w-px shrink-0 bg-line" aria-hidden /></>}<ViewSwitch /></>
-}
+type ItemWork = ReturnType<typeof useItemSlides>
 
-function ItemSlides() {
-  const { playlist: p, selectedId, selectedItemId, select, goLive, live, settings, updateItemNow } = useOperator()
-  const reorderMode = usePresentations((s) => s.reorderMode)
-  const item = selectedItemOf(p, selectedId, selectedItemId)
+/** The open item of the service and the slides picked in it: shared by the tools row (Background…) and the slides under it. */
+function useItemSlides() {
+  const { playlist: p, selectedId, selectedItemId } = useOperator()
+  const item = p ? selectedItemOf(p, selectedId, selectedItemId) ?? null : null
   const service = useServiceMode()
   // Round 103: Ctrl/Cmd+click (or Shift+click) picks several slides of the item, as in Songs and Presentations; picks belong to one item.
   const [picks, setPicks] = useState<{ itemId: number; ids: ReadonlySet<string>; anchor: string | null }>({ itemId: -1, ids: NO_PICKS, anchor: null })
-  if (!item || item.slides.length === 0) return null
-  const picked = picks.itemId === item.id ? new Set([...picks.ids].filter((id) => item.slides.some((x) => x.id === id))) : NO_PICKS
-  const anchor = picks.itemId === item.id ? picks.anchor : null
-  const bgTargets = picked.size > 0 ? item.slides.filter((x) => picked.has(x.id)).map((x) => x.id) : selectedId && item.slides.some((x) => x.id === selectedId) ? [selectedId] : []
-  const canBg = !service && canColor(item)
-  const backgroundPicked = async () => {
-    const n = bgTargets.length
+  const mine = !!item && picks.itemId === item.id
+  const picked: ReadonlySet<string> = mine ? new Set([...picks.ids].filter((id) => item.slides.some((x) => x.id === id))) : NO_PICKS
+  const anchor = mine ? picks.anchor : null
+  const canBg = !!item && item.slides.length > 0 && !(item.type === 'media' && item.slides[0].action) && !service && canColor(item)
+  return { item, selectedId, picked, anchor, canBg, setPicks }
+}
+
+/** "Background…" for the picked slides, or the selected one. How many are picked stands on the button. */
+function BackgroundButton({ work }: { work: ItemWork }) {
+  const { item, selectedId, picked } = work
+  const fit = useContext(AddRowFit)
+  if (!item) return null
+  const targets = picked.size > 0 ? item.slides.filter((x) => picked.has(x.id)).map((x) => x.id) : selectedId && item.slides.some((x) => x.id === selectedId) ? [selectedId] : []
+  const run = async () => {
+    const n = targets.length
     const where = item.type === 'song' ? 'the song' : item.type === 'presentation' ? 'the presentation' : 'the slide'
     const m = await askBackground({ title: `Background for ${n} slide${n === 1 ? '' : 's'}`, what: `The picked slides show this background. It is saved in ${where}, so it shows wherever ${where} is used. Remove background puts them back on ${item.type === 'slide' ? 'no background' : `${where}’s own background`}.` })
     if (m === undefined) return
-    const done = await setServiceSlidesBackground(item, bgTargets, m)
+    const done = await setServiceSlidesBackground(item, targets, m)
     if (done > 0) useOperator.getState().showInfo(m ? `Background set on ${done} slide${done === 1 ? '' : 's'}` : `Slides back on ${where}’s background`)
   }
+  return (
+    <button className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-raised px-2.5 text-xs text-ink hover:border-muted disabled:opacity-45" data-slides-bg disabled={targets.length === 0} aria-label="Background…"
+      title={`Background: one picture, video or motion loop for ${picked.size > 0 ? `the ${picked.size} picked slide${picked.size === 1 ? '' : 's'}` : 'the selected slide. Ctrl+Click or Shift+Click slides to pick several'}`} onClick={() => void run()}>
+      <ImageIcon size={14} aria-hidden />{fit < 2 && <span>Background…</span>}
+      {picked.size > 0 && <span data-picked-count aria-label={`${picked.size} picked`} className="grid h-4 min-w-4 place-items-center rounded-full bg-preview px-1 text-[10px] font-bold tabular-nums text-onaccent">{picked.size}</span>}
+    </button>
+  )
+}
+
+/** Key, background, cards per row, view and lock for the selected item's slides: on the same row as Add, Song, Text slide, Bible, Image. */
+function ItemViewTools({ work }: { work: ItemWork }) {
+  const { item } = work
+  // The key belongs to songs only: it shows while a song is selected and is hidden for every other kind of item.
+  const song = item && item.type === 'song' && item.slides.length > 0 ? item : null
+  return <>{song && <KeyControl item={song} />}{work.canBg && <BackgroundButton work={work} />}{(song || work.canBg) && <span className="h-6 w-px shrink-0 bg-line" aria-hidden />}<ViewSwitch /></>
+}
+
+function ItemSlides({ work }: { work: ItemWork }) {
+  const { select, goLive, live, settings, updateItemNow } = useOperator()
+  const reorderMode = usePresentations((s) => s.reorderMode)
+  const { item, selectedId, picked, anchor, canBg, setPicks } = work
+  if (!item || item.slides.length === 0) return null
   const { outputWidth: w, outputHeight: h } = settings
   // Songs take their section's colour, other items their type's, unless a slide has its own label.
   const fallback = itemColor(item)
   if (item.type === 'media' && item.slides[0]?.action) {
-    return (
-      // Bottom room so the floating Previous/Next pager never sits on the playback controls.
-      <div className="pb-24">
-        <div className="mb-3 flex items-center gap-2"><h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ItemIcon item={item} /> <span className="truncate">{item.title}</span> <span className="text-xs font-normal text-muted">{item.subtitle}</span></h3></div>
-        <MediaItemPanel item={item} />
-      </div>
-    )
+    return <MediaItemPanel item={item} />
   }
   const reorderable = item.slides.length > 1 && !item.missing && (item.type === 'song' || item.type === 'presentation' || item.type === 'bible')
   const cards: CollectionSlide[] = item.slides.map((s, i) => ({ ...s, name: s.label || `Slide ${i + 1}`, group: '', autoColor: (s.colorAuto as SlideColor | undefined) ?? (item.type === 'song' ? null : item.type === 'media' ? fallback : autoSlideColor({ index: i })) }))
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold"><ItemIcon item={item} /> <span className="truncate">{item.title}</span> <span className="hidden text-xs font-normal text-muted 2xl:inline">double-click to go live · right-click or the pencil to edit{canBg ? ' · Ctrl+click to pick several' : ''}</span></h3>
-        {canBg && (
-          <span className="ml-auto flex items-center gap-2">
-            {picked.size > 0 && <span className="text-xs text-muted" data-picked-count>{picked.size} picked</span>}
-            <button className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 text-xs text-ink hover:border-muted disabled:opacity-45" data-slides-bg disabled={bgTargets.length === 0}
-              title="One background (picture, video or motion loop) for the picked slides (Ctrl+Click or Shift+Click to pick), or the selected one" onClick={() => void backgroundPicked()}><ImageIcon size={14} aria-hidden /> Background…</button>
-          </span>
-        )}
-      </div>
       <SlideCollection slides={cards} w={w} h={h} previewId={selectedId} liveId={live.current?.id ?? null} picked={canBg ? picked : NO_PICKS}
         onPreview={(id, e) => { if (canBg) { setPicks({ itemId: item.id, ids: nextPicks(picked, item.slides.map((x) => x.id), anchor ?? selectedId, id, e), anchor: e.shift ? anchor : id }) } select(id) }} onGoLive={(id) => { select(id); goLive() }} emptyText="This item has no slides."
         onEdit={(id, focus) => { select(id); openEditor({ itemId: item.id, slideId: id, focus }) }}
@@ -409,7 +433,6 @@ function ItemSlides() {
         } : undefined}
         onResetOrder={reorderMode && item.slideOrder ? () => void updateItemNow(item.id, { slideOrder: null }) : undefined}
         reorderNote={item.slides.length < 2 ? 'This item has only one slide.' : 'Text slides and media cannot be reordered.'} />
-    </div>
   )
 }
 

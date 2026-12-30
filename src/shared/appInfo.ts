@@ -21,6 +21,12 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 230: two rows, and only the slides move', items: [
+    'A service now has two rows above its slides instead of three. The first shows the service and the item that is open. The second has all the tools, with Background… beside the key.',
+    'Scrolling moves only the slides. The rows above stay where they are. In Presentations and Songs the name and the main buttons stay too.',
+    'With Next, the keys or a clicker, the slide list follows, so you always see the slide that you are on.',
+    'In a small window the tools become icons and small menus instead of taking more lines.'
+  ] },
   { title: 'Round 229: a damaged library, in your language', items: [
     'If the library file is damaged, LeurCast now asks what to do in the language you chose. Before, this was only in English.'
   ] },

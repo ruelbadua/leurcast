@@ -1,3 +1,4 @@
+import { WorkPage } from './WorkPage'
 import { TooLongMark } from './TextFit'
 import { useT } from './useT'
 import { ArrangementBar } from './ArrangementBar'
@@ -40,7 +41,7 @@ export function SongBody() {
     return <p className="text-sm text-muted">{tr('ui.pickSong')}</p>
   }
   return (
-    <section aria-label="Song editor" className="flex min-h-0 flex-col gap-3">
+    <WorkPage label="Song editor" top={song.id} head={<>
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[200px] flex-1">
           <h2 className="truncate text-lg font-semibold text-ink" title={song.title}>{song.title || 'Untitled song'}</h2>
@@ -73,14 +74,17 @@ export function SongBody() {
           </>
         )}
       </div>
+      </>}>
+      <div className="mb-3 flex flex-col gap-3">
       {!trash && <ArrangementBar song={song} />}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line pb-2">
         <h3 className="text-sm font-semibold text-ink">Slides</h3>
         <span className="min-w-[200px] flex-1 text-xs text-muted">Double-click to go live · the pencil opens the slide in the song editor · drag to reorder</span>
         {!trash && !service && <LinesPerSlide />}
       </div>
+      </div>
       <SlideSections />
-    </section>
+    </WorkPage>
   )
 }
 
@@ -149,7 +153,7 @@ function SlideSections() {
   return (
     <div onKeyDown={(e) => { if (e.key === 'Escape' && (picked.size || many)) { e.stopPropagation(); setPicked(new Set()); setMany(false) } }}>
       {!trash && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-muted" data-song-picks>
+        <div className="sticky -top-1 z-10 mb-1 flex flex-wrap items-center gap-2 bg-base pb-2 pt-1 text-xs text-muted" data-song-picks>
           <span>{picked.size > 1 ? <><b className="text-ink">{picked.size} slides</b> picked</> : many ? 'Press every slide that you want' : 'Ctrl+Click to pick several slides · drag a slide to move it'}</span>
           <button className={`${btn} ${many ? 'border-preview text-preview' : ''}`} aria-pressed={many} data-pick-several onClick={() => { setMany(!many); if (many) setPicked(new Set()) }} title="Every press picks a slide, so no keyboard is needed (or hold Ctrl and click)"><CopyCheck size={14} aria-hidden /> Pick several</button>
           <button className={btn} disabled={targets.length === 0} data-song-bulk-bg onClick={() => void background()} title="One background for the picked slides (Ctrl+Click or Shift+Click to pick), or the selected one"><ImageIcon size={14} /> Background…</button>

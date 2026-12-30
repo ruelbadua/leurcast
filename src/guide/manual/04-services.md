@@ -37,7 +37,7 @@ A service, also called a playlist, is the list of everything you show, from the 
 
 ## The page of a service
 
-The first line shows the name, the date, and how many items there are. Click a field to change it. {show:service}
+The first line shows the name of the service and the item that is open. Under it are the date and how many items there are. Click a field to change it. {show:service}
 
 = Name | The name of the service.
 = Service date | The day of the service.
@@ -47,7 +47,7 @@ The first line shows the name, the date, and how many items there are. Click a f
 = Chord charts | One PDF with every song of the service, each in its own key. {read:chord-charts}
 = Sermon notes | The notes of the preacher. See below.
 = Fold the details to one line / Show the details | The arrow: gives the slides more room, and brings the fields back.
-= More actions | The menu with the next four.
+= More actions | The menu with the next four. In a small window, **Chord charts** and **Sermon notes** are here too.
 = Duplicate | A copy with all items.
 = Save as template / New service from template | Makes a model of this service, or a new service from this model.
 = Run sheet (PDF)… | The same as **Run sheet**.
@@ -121,7 +121,7 @@ When you have picked several items, buttons show under the list.
 
 ## The slides of an item
 
-Click a slide to look at it, and double-click it to show it.
+Click a slide to look at it, and double-click it to show it. When you scroll, only the slides move; the two rows above them stay.
 
 ![The slides of a song in a service](slides.webp)
 
@@ -129,11 +129,11 @@ Click a slide to look at it, and double-click it to show it.
 = Key for this service: play in… | The guitar. Choose a key from the list.
 = Original key | Goes back to the key of the song.
 = Slides per row | How many slides are beside each other. | Auto
-= Tile / Grid / Group / List | Large slides, many slides, slides under their part, or one line for each slide. | Grid
+= Tile / Grid / Group / List | Large slides, many slides, slides under their part, or one line for each slide. In a small window these are one menu. | Grid
 = Slides locked: click to reorder them / Reorder mode on: click to lock the slides | The padlock. Unlock it to drag the slides of this item into another order, only for this service. {read:reorder-mode} | Locked
 = Original order | Puts the slides back as they are in the song.
 = Done | Locks the order again.
-= Background… | One background for the slides you picked with Ctrl+Click.
+= Background… | One background for the slides you picked with Ctrl+Click, or for the selected one. The number on the button is how many you picked.
 = Edit content… / Change background… / Edit link… / {ui:ctl.goLive} / Colour label | In the menu of a slide (right-click it).
 = Send to playlist | In the same menu on the page {ui:nav.presentations}: puts this slide into a service. {read:send-slide}
 = Add slides | For an item with more than one slide of your own.

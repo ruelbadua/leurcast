@@ -48,7 +48,7 @@ const ACTIONS: Action[] = [
  * One Add content toolbar for both workspaces. In Playlist it adds items to the open service; in Presentation it adds slides
  * to the open presentation. Every choice uses the same pickers and dialogs, so nothing is built twice.
  */
-/** How compact the Add row is (0 all labels, 1 Add buttons as icons, 2 the view switch as icons too, 3 slides per row as a list, 4 only the Add menu (every quick button is in it); 5 wraps). */
+/** How compact the Add row is (0 all labels, 1 Add buttons as icons, 2 the view switch as icons too, 3 slides per row as a list, 4 only the Add menu (every quick button is in it), 5 the view as one menu, 6 the key without its − and + (they are in its list); 7 wraps). */
 export const AddRowFit = createContext(0)
 
 /** `trailing`: tools shown at the right end of the same row (the slide view: key, cards per row, Tile/Grid/Group/List, lock). */
@@ -99,14 +99,14 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
   const quick = ACTIONS.filter((a) => QUICK.includes(a.id))
   // One row with the slide view tools: names give way to icons (measured) before anything wraps.
   const rowRef = useRef<HTMLDivElement>(null)
-  const fit = useFit(rowRef, trailing ? 5 : 1)
+  const fit = useFit(rowRef, trailing ? 7 : 1)
   const labels = trailing ? fit < 1 : !compact
   // Service mode: nothing is added during worship; the slide view tools stay.
   if (service) return trailing ? <div className="flex items-center justify-end gap-2" data-view-tools>{trailing}</div> : null
   return (
     <AddRowFit.Provider value={fit}>
       {motionOpen && <MotionLoopDialog current={null} dim={0} onClose={() => setMotionOpen(false)} onPick={addMotion} />}
-    <div ref={rowRef} className={`flex items-center gap-x-3 gap-y-2 ${fit >= 5 ? 'flex-wrap' : 'flex-nowrap'}`} data-add-row data-fit={fit}>
+    <div ref={rowRef} className={`flex items-center gap-x-3 gap-y-2 ${fit >= 7 ? 'flex-wrap' : 'flex-nowrap'}`} data-add-row data-fit={fit}>
     <div role="toolbar" aria-label={target === 'service' ? 'Add content to the service' : 'Add content to the presentation'} className="flex shrink-0 items-center gap-1.5">
       <button aria-haspopup="menu" aria-expanded={!!anchor} onClick={(e) => setAnchor(anchor ? null : { rect: e.currentTarget.getBoundingClientRect() })}
         className="flex h-8 items-center gap-1.5 rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent shadow-xs transition hover:brightness-110">
@@ -137,7 +137,7 @@ export function AddContentBar({ target, compact = false, trailing }: { target: A
         </FloatingMenu>
       )}
     </div>
-    {trailing && <div className={`flex items-center gap-2 ${fit >= 5 ? 'min-w-0 flex-wrap' : 'ml-auto shrink-0 justify-end'}`} data-view-tools>{trailing}</div>}
+    {trailing && <div className={`flex items-center gap-2 ${fit >= 7 ? 'min-w-0 flex-wrap' : 'ml-auto shrink-0 justify-end'}`} data-view-tools>{trailing}</div>}
     </div>
     </AddRowFit.Provider>
   )

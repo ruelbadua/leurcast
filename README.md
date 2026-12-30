@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 230: two rows above the slides, and only the slides scroll
+
+- **Playlists**: the title row of the open item is gone. `WorkHeader` shows it after the name of the service (`now`), and **Background…** moved to the tools row, with the number of picked slides on it.
+- **`WorkPage.tsx`**: a fixed head and its own scroll area for the slides, used by services, presentations and songs. In the last two the head is only the name and the main tools; the pick buttons stick while the cards scroll. It starts at the top for another item and keeps the selected slide of a service in view (never the card under the mouse, so a double-click always lands).
+- **Little room**: `useFit` has two more steps, the view as one menu and the key without − and + (they are in its list). Below about 200 px of width the tools still wrap.
+
 ## Round 229: the damaged library, in the operator's language
 
 - **`libraryQuestion.ts`** asks in the language chosen in the app, kept in `language.txt` beside the library (which cannot be read then), else in the computer's. New `lib.*` texts in all 14 languages; made without native readers.

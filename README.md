@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 232: two rows in the media library
+
+- **`MediaViews.tsx`** stands in `WorkPage` (`floating={false}`: no room for the Previous / Next buttons) with two `ToolsRow`s. Row 1: Library, This computer, Deleted (tabs), search, imports, Tools. Row 2: kinds, Select all, the picked number, Restore / Delete, sort and view. `LocalBrowser` has the same two rows for a folder.
+- **`MediaNote`**: what an import or delete did floats over the bottom of the page, so no file moves under the mouse. Good news leaves after 8 seconds; an error stays until it is closed.
+- **Timers & messages** and **Show control** use `WorkPage` too: their tabs stay in place. The Bible page already kept its tools in place; the layout pages (Audience, Stage, Streaming) are unchanged.
+
 ## Round 231: two rows in Presentations and Songs too
 
 - **`SlideTools.tsx`**: Pick several, Background… (also used by a service) and one **Slides** menu, on the tools row of a presentation (`AddContentBar`) and of a song (`ToolsRow`). The rows for picking slides are gone.

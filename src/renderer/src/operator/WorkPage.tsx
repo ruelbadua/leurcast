@@ -2,16 +2,16 @@ import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { useUi } from './uiPrefs'
 
 /**
- * Round 230: the page of a service, a presentation or a song. `head` (the name and the tools) stays where it is; only the slides under
+ * Round 230: the page of a service, a presentation or a song (232: the media library, timers and show control too). `head` (the name and the tools) stays where it is; only the slides under
  * it scroll. In a very small window the slides keep a minimum height, and the page around them (Workspace) scrolls as before.
  *
  * `top`: a new value (another item, song or presentation) starts at the top again. `follow`: the id of the slide to keep in view when
  * it changes without the mouse (keys, a clicker, the phone): the card has `data-card`. A card under the mouse never moves, so the
  * second click of a double-click always lands on it.
  */
-export function WorkPage({ label, head, top, follow, onKeyDown, children }: { label: string; head: ReactNode; top?: string | number | null; follow?: string | null; onKeyDown?: (e: KeyboardEvent) => void; children: ReactNode }) {
+export function WorkPage({ label, head, top, follow, onKeyDown, floating = true, children }: { label: string; head: ReactNode; top?: string | number | null; follow?: string | null; /** pages without the floating Previous / Next: false */ floating?: boolean; onKeyDown?: (e: KeyboardEvent) => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
-  const pager = !useUi().hidden.includes('pager') // room at the end, so the floating Previous / Next never covers the last slides
+  const hidden = useUi().hidden.includes('pager'), pager = floating && !hidden // room at the end, so the floating Previous / Next never covers the last slides
   useEffect(() => { if (box.current) box.current.scrollTop = 0 }, [top])
   useEffect(() => {
     const el = box.current, card = follow && el?.querySelector<HTMLElement>(`[data-card="${CSS.escape(follow)}"]`)

@@ -1,3 +1,4 @@
+import { WorkPage } from './WorkPage'
 import { useState } from 'react'
 import { Hourglass, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { allTimers, countdownTimer, COUNTDOWN_PROP, COUNTDOWN_TIMER, DEFAULT_MESSAGE, DEFAULT_PROP, DEFAULT_TIMER, withScreen } from '@shared/overlays'
@@ -50,24 +51,28 @@ export function ShowSetupBody() {
   const setDialog = useOperator((s) => s.setDialog)
   const tab = useShowView((s) => s.tab)
   const setTab = useShowView((s) => s.setTab)
+  // Round 232: the tabs stay in place; only what is under them scrolls.
+  if (view === 'overlays' || view === 'countdown') return (
+    <WorkPage label="Timers, messages and props" floating={false} top={tab} head={<>
+      <div role="tablist" aria-label="Timers, messages and props" className="flex gap-1 border-b border-line">
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" data-part={`timers-tab-${t.id}`} aria-selected={tab === t.id} onClick={() => setTab(t.id)}
+            className={`px-4 py-2 text-sm ${tab === t.id ? 'border-b-2 border-preview font-semibold text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>
+        ))}
+      </div>
+      <p className="text-xs text-muted">{TABS.find((t) => t.id === tab)?.blurb} Show and hide them here or with the Timers button beside Black screen.</p>
+    </>}>
+      <div className="flex flex-col gap-3">
+        {tab === 'countdown' && <EditorCard mark="countdown-screen" title="Countdown screen" blurb="Choose how it counts, what it says, its look and where it shows, then send it live. A countdown can also be a service item (Add › Countdown)." action="Open the countdown editor" onOpen={() => setDialog('editCountdown')} />}
+        {tab === 'timers' && <TimersTab />}
+        {tab === 'messages' && <MessagesTab />}
+        {tab === 'props' && <PropsTab />}
+        {tab === 'schedule' && <ScheduleTab />}
+      </div>
+    </WorkPage>
+  )
   return (
-    <section aria-label={view === 'overlays' || view === 'countdown' ? 'Timers, messages and props' : view === 'audience' ? 'Audience layout' : view === 'streaming' ? 'Streaming layout' : 'Stage layout'} className="flex flex-col gap-3">
-      {(view === 'overlays' || view === 'countdown') && (
-        <>
-          <div role="tablist" aria-label="Timers, messages and props" className="flex gap-1 border-b border-line">
-            {TABS.map((t) => (
-              <button key={t.id} role="tab" data-part={`timers-tab-${t.id}`} aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                className={`px-4 py-2 text-sm ${tab === t.id ? 'border-b-2 border-preview font-semibold text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>
-            ))}
-          </div>
-          <p className="text-xs text-muted">{TABS.find((t) => t.id === tab)?.blurb} Show and hide them here or with the Timers button beside Black screen.</p>
-          {tab === 'countdown' && <EditorCard mark="countdown-screen" title="Countdown screen" blurb="Choose how it counts, what it says, its look and where it shows, then send it live. A countdown can also be a service item (Add › Countdown)." action="Open the countdown editor" onOpen={() => setDialog('editCountdown')} />}
-          {tab === 'timers' && <TimersTab />}
-          {tab === 'messages' && <MessagesTab />}
-          {tab === 'props' && <PropsTab />}
-          {tab === 'schedule' && <ScheduleTab />}
-        </>
-      )}
+    <section aria-label={view === 'audience' ? 'Audience layout' : view === 'streaming' ? 'Streaming layout' : 'Stage layout'} className="flex flex-col gap-3">
       {view === 'audience' && (
         <>
           <ScreenPanel kind="audience" />

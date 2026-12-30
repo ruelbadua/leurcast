@@ -46,7 +46,7 @@ The card shows how much disk the media folder uses (media library, slide picture
 id: delete-permanently
 find: delete permanently purge erase trash deleted restore songs playlists services presentations media files for good
 
-Deleting a song, service, presentation or media file first moves it to Deleted, where Restore brings it back. To erase it for good, open the Deleted list (the Deleted button above Songs, Services, Presentations or the Media library), pick it, and press Delete permanently beside Restore. LeurCast asks first; this cannot be undone.
+Deleting a song, service, presentation or media file first moves it to Deleted, where Restore brings it back. To erase it for good, open the Deleted list (the Deleted button above Songs, Services or Presentations, or the Deleted tab of the Media library), pick it, and press Delete permanently beside Restore. LeurCast asks first; this cannot be undone.
 
 Songs: the words and sections are erased; your CCLI usage history is kept for reports. Services: the order and sermon notes are erased; the songs and media they used stay in the library. Built-in templates cannot be erased. Media files still used by a song, slide, theme or service stay in Deleted, so nothing breaks.
 

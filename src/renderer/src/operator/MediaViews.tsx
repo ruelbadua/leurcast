@@ -3,9 +3,9 @@ import { useMotionCatalog } from './motionCatalog'
 import { MotionDesignEditor } from './MotionDesignEditor'
 import { useMotionDesigns } from '../components/MotionDesignView'
 import { MotionLoopDialog, MotionThumb } from './BackgroundPicker'
-import { useEffect, useMemo, useState } from 'react'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { NO_PICKS, keepShown, pickAll, pickClick } from '@shared/multiSelect'
-import { AlertTriangle, ArrowUpDown, Check, CheckSquare, Flag, Plus, SkipBack, SkipForward, ChevronRight, Download, Film, Folder, FolderPlus, HardDrive, Image as ImageIcon, LayoutGrid, Library, List, Music, Paintbrush, Pause, Pencil, TextCursorInput, Play, RotateCcw, Sparkles, Square, Trash2, Upload, UploadCloud, Volume2, VolumeX, Wrench, X } from 'lucide-react'
+import { AlertTriangle, ArrowUpDown, Check, CheckSquare, Flag, Plus, SkipBack, SkipForward, ChevronRight, Download, Film, Folder, FolderPlus, HardDrive, Image as ImageIcon, LayoutGrid, Library, List, Music, Paintbrush, Pause, Pencil, TextCursorInput, Play, RotateCcw, Sparkles, Square, Trash2, Upload, UploadCloud, Volume2, VolumeX, Wrench, X, ChevronDown, FileSearch, FileX, FolderOpen, Images } from 'lucide-react'
 import { sortAssets, sortEntries, type LocalListing } from '@shared/localFiles'
 import { around, parseMarkers, type MediaMarker } from '@shared/markers'
 import { askName } from './prompt'
@@ -17,6 +17,10 @@ import type { MediaAsset, MediaCategory, MediaImportResult, MediaType, MediaUsag
 import { mediaUrl } from '../components/OutputView'
 import { MediaThumb } from './BackgroundPicker'
 import { Modal } from './Panels'
+import { AddRowFit } from './AddContentBar'
+import { ToolsRow } from './SlideTools'
+import { MoreMenu } from './WorkHeader'
+import { WorkPage } from './WorkPage'
 import { useMedia } from './mediaStore'
 import { StockDialog } from './StockView'
 import { useOperator } from './store'
@@ -28,6 +32,11 @@ import { assetTarget, motionTarget } from './contentSlides'
 
 const field = 'rounded-sm border border-line bg-base px-2 py-1.5 text-sm text-ink'
 const btn = 'flex items-center justify-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-2 text-xs hover:border-muted disabled:opacity-45'
+
+/** The buttons of the two rows above the files: all of one height. */
+const tool = 'flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border bg-raised px-2.5 text-xs text-ink hover:border-muted disabled:opacity-45'
+/** A label that leaves when the row is short of room (`from`: the first step without it). The button keeps its name for screen readers. */
+function Label({ from, children }: { from: number; children: ReactNode }) { return useContext(AddRowFit) < from ? <span>{children}</span> : null }
 
 const CHIPS: { label: string; type: MediaType | null; category: MediaCategory | null }[] = [
   { label: 'All', type: null, category: null }, { label: 'Images', type: 'image', category: null }, { label: 'Videos', type: 'video', category: null },
@@ -96,12 +105,12 @@ const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { yea
 
 /** Sort order and grid/list view, shared by the library and the folders on this computer, and remembered with the layout. */
 function ViewControls() {
-  const ui = useUi()
+  const ui = useUi(), tiny = useContext(AddRowFit) >= 4
   const set = (p: Partial<typeof ui.media>) => updateUi((u) => ({ ...u, media: { ...u.media, ...p } }), 0)
   return (
-    <div className="ml-auto flex items-center gap-2">
-      <label className="flex items-center gap-1.5 text-xs text-muted"><ArrowUpDown size={14} aria-hidden />
-        <select aria-label="Sort media" value={ui.media.sort} onChange={(e) => set({ sort: e.target.value as MediaSort })} className={`${field} text-xs`}>
+    <div className="flex shrink-0 items-center gap-2">
+      <label className="flex items-center gap-1.5 text-xs text-muted">{!tiny && <ArrowUpDown size={14} aria-hidden />}
+        <select aria-label="Sort media" value={ui.media.sort} onChange={(e) => set({ sort: e.target.value as MediaSort })} className={`${field} h-8 py-0 text-xs ${tiny ? 'w-[74px]' : ''}`}>
           {SORTS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
       </label>
@@ -112,6 +121,44 @@ function ViewControls() {
             className={`grid h-7 w-8 place-items-center rounded-md ${ui.media.view === v ? 'bg-preview text-onaccent' : 'text-muted hover:text-ink'}`}><Icon size={15} /></button>
         })}
       </div>
+    </div>
+  )
+}
+
+/** What the last import or delete did: a note over the bottom of the page, so the files never move. Good news leaves by itself. */
+function MediaNote() {
+  const busy = useMedia((s) => s.busy), message = useMedia((s) => s.message)
+  const hide = () => useMedia.setState({ message: null })
+  useEffect(() => {
+    if (busy || !message?.ok) return
+    const t = setTimeout(hide, 8000)
+    return () => clearTimeout(t)
+  }, [busy, message])
+  if (!busy && !message) return null
+  const bad = !busy && !message?.ok
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center">
+      <p role={bad ? 'alert' : 'status'} data-media-note className={`pointer-events-auto flex max-h-40 max-w-full items-start gap-3 overflow-y-auto rounded-xl border bg-panel px-4 py-2.5 text-sm shadow-pop ${busy ? 'border-preview/60 text-preview' : bad ? 'border-live/60 text-live' : 'border-ok/50 text-ok'}`}>
+        <span className="min-w-0 flex-1">{busy ?? message?.text}</span>
+        {!busy && <button aria-label="Hide this message" title="Hide this message" onClick={hide} className="grid h-5 w-5 shrink-0 place-items-center rounded-sm text-muted hover:text-ink"><X size={13} aria-hidden /></button>}
+      </p>
+    </div>
+  )
+}
+
+/** The kinds of files: chips, or one list where the row is short of room. */
+function KindFilter() {
+  const m = useMedia(), fit = useContext(AddRowFit)
+  const at = CHIPS.findIndex((c) => m.type === c.type && m.category === c.category)
+  if (fit >= (m.trash ? 1 : 2)) return ( // Deleted has longer buttons: there the chips leave first
+    <select aria-label="Filter" data-media-kinds value={at} onChange={(e) => { const c = CHIPS[Number(e.target.value)]; m.setFilter({ type: c.type, category: c.category }) }} className={`${field} h-8 py-0 text-xs`}>
+      {at < 0 && <option value={-1} />}{CHIPS.map((c, i) => <option key={c.label} value={i}>{c.label}</option>)}
+    </select>
+  )
+  return (
+    <div className="flex shrink-0 gap-1.5" role="group" aria-label="Filter" data-media-kinds>
+      {CHIPS.map((c, i) => <button key={c.label} aria-pressed={i === at} onClick={() => m.setFilter({ type: c.type, category: c.category })}
+        className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs ${i === at ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}>{c.label}</button>)}
     </div>
   )
 }
@@ -174,11 +221,41 @@ export function MediaBody() {
       <Check size={13} strokeWidth={3} aria-hidden className={picked.includes(id) ? '' : 'invisible'} />
     </span>
   )
-  const tab = (id: typeof place, label: string, Icon: typeof Folder) => (
-    <button role="tab" aria-selected={place === id} onClick={() => setPlace(id)} className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold ${place === id ? 'bg-preview text-onaccent' : 'text-muted hover:text-ink'}`}><Icon size={14} aria-hidden /> {label}</button>
+  const at = place === 'computer' ? 'computer' : m.trash ? 'deleted' : 'library'
+  const go = (id: typeof at) => { setPlace(id === 'computer' ? 'computer' : 'library'); if (id !== 'computer' && m.trash !== (id === 'deleted')) m.setTrash(id === 'deleted') }
+  const tab = (id: typeof at, label: string, Icon: typeof Folder) => (
+    <button role="tab" aria-selected={at === id} aria-label={label} title={label} data-media-place={id} onClick={() => go(id)} className={`flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold ${at === id ? 'bg-preview text-onaccent' : 'text-muted hover:text-ink'}`}><Icon size={14} aria-hidden /><Label from={3}>{label}</Label></button>
   )
+  const tabs = <div role="tablist" aria-label="Where" className="flex shrink-0 rounded-lg border border-line bg-raised p-0.5">{tab('library', 'Library', Library)}{tab('computer', 'This computer', HardDrive)}{tab('deleted', 'Deleted', Trash2)}</div>
+  const keep = m.trash ? 2 : 1
+  const all = order.length > 0 && order.every((x) => picked.includes(x))
+  // Round 232: two rows that stay in place: where and what to add, then what you see and what to do with the picked files.
+  const head = <>
+    <ToolsRow>
+      {tabs}
+      <input type="search" value={m.query} onChange={(e) => m.setQuery(e.target.value)} placeholder="Search media" aria-label="Search media" className={`${field} h-8 w-32 min-w-[120px] flex-1 py-0`} />
+      {!m.trash && <>
+        <button className={`${tool} border-preview text-preview`} data-help="media-import" aria-label="Import files…" title="Import files…: pictures, videos and audio" disabled={m.busy !== null} onClick={() => void m.importDialog()}><Upload size={14} aria-hidden /><Label from={3}>Import files…</Label></button>
+        <button className={`${tool} border-line`} disabled={m.busy !== null} onClick={() => void m.importMotion()} aria-label="Import motion loop…" title="Import motion loop…: moving SVG designs and animated GIFs. They appear under Motion loops." data-import-motion-toolbar><Sparkles size={14} aria-hidden /><Label from={1}>Import motion loop…</Label></button>
+        <button className={`${tool} border-line`} data-help="media-stock" onClick={() => setStock(true)} aria-label="Stock backgrounds…" title="Stock backgrounds…: search free photos and videos from Pexels"><Images size={14} aria-hidden /><Label from={1}>Stock backgrounds…</Label></button>
+      </>}
+      <MoreTools />
+    </ToolsRow>
+    <ToolsRow>
+      <KindFilter />
+      <span className="flex-1" />
+      <button className={`${tool} border-line`} disabled={order.length === 0} aria-label={all ? 'Select none' : 'Select all'} onClick={() => m.setPicks(pickAll(m.picks, order))} title={`${all ? 'Select none' : 'Select all'}: every file shown (Ctrl+A). Ctrl+click picks one more, Shift+click picks a range.`}>
+        <CheckSquare size={14} aria-hidden /><Label from={keep}>{all ? 'Select none' : 'Select all'}</Label>
+      </button>
+      {picked.length > 0 && <button className={`${tool} border-preview/60 tabular-nums text-preview`} data-media-picked aria-label={`${picked.length} picked. Clear the picks`} title={`${picked.length} of ${order.length} files picked. Press to clear the picks (Esc)`} onClick={() => m.setPicks(NO_PICKS)}>{picked.length}<X size={13} aria-hidden /></button>}
+      {m.trash && <button className={`${tool} border-line`} disabled={!picked.length} aria-label="Restore" title="Restore: bring the picked files back to the library" onClick={() => void m.restoreMany(picked)}><RotateCcw size={14} aria-hidden /><Label from={keep}>Restore</Label></button>}
+      <button className={`${tool} border-live/60 text-live hover:border-live`} data-media-delete disabled={!picked.length} aria-label={m.trash ? 'Delete permanently' : 'Delete'} title={m.trash ? 'Delete permanently: erase the picked files' : 'Delete: move the picked files to Deleted'} onClick={() => void deletePicked()}><Trash2 size={14} aria-hidden /><Label from={keep}>{m.trash ? 'Delete permanently' : 'Delete'}</Label></button>
+      <span className="h-5 w-px shrink-0 bg-line" aria-hidden />
+      <ViewControls />
+    </ToolsRow>
+  </>
   return (
-    <section aria-label="Media library" className="relative flex min-h-0 flex-col gap-3" onKeyDown={onKeys}
+    <div className="relative flex min-h-0 flex-1 flex-col" onKeyDown={onKeys}
       onDragEnter={(e) => { if (Array.from(e.dataTransfer.types).includes('Files')) { e.preventDefault(); setOver((n) => n + 1) } }}
       onDragOver={(e) => { if (Array.from(e.dataTransfer.types).includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy' } }}
       onDragLeave={() => setOver((n) => Math.max(0, n - 1))}
@@ -188,44 +265,10 @@ export function MediaBody() {
           <div className="flex flex-col items-center gap-2 text-center"><UploadCloud size={40} className="text-preview" aria-hidden /><span className="text-lg font-semibold text-ink">Drop to add to the media library</span><span className="text-xs text-muted">Pictures, videos and audio. Each file is copied once into the media folder.</span></div>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Where" className="flex rounded-lg border border-line bg-raised p-0.5">{tab('library', 'Library', Library)}{tab('computer', 'This computer', HardDrive)}</div>
-        {place === 'library' && <>
-          <input type="search" value={m.query} onChange={(e) => m.setQuery(e.target.value)} placeholder="Search media" aria-label="Search media" className={`${field} w-56`} />
-          <button className={`${btn} border-preview text-preview`} data-help="media-import" disabled={m.busy !== null} onClick={() => void m.importDialog()}><Upload size={14} aria-hidden /> Import files…</button>
-          <button className={btn} disabled={m.busy !== null} onClick={() => void m.importMotion()} title="Import motion loops (moving SVG designs and animated GIFs). They appear under Motion loops." data-import-motion-toolbar><Sparkles size={14} aria-hidden /> Import motion loop…</button>
-          <button className={btn} data-help="media-stock" onClick={() => setStock(true)} title="Search free photos and videos from Pexels">Stock backgrounds…</button>
-          <MoreTools />
-          <button className={btn} disabled={order.length === 0} onClick={() => m.setPicks(pickAll(m.picks, order))} title="Pick every file shown (Ctrl+A). Ctrl+click picks one more, Shift+click picks a range.">
-            <CheckSquare size={14} aria-hidden /> {order.length > 0 && order.every((x) => picked.includes(x)) ? 'Select none' : 'Select all'}
-          </button>
-          <button aria-pressed={m.trash} className={`${btn} ${m.trash ? 'border-warn text-warn' : ''}`} onClick={() => m.setTrash(!m.trash)}><Trash2 size={14} /> Deleted</button>
-        </>}
-        <ViewControls />
-      </div>
-      {place === 'computer' ? <LocalBrowser /> : <>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter">
-        {CHIPS.map((c) => {
-          const on = m.type === c.type && m.category === c.category
-          return <button key={c.label} aria-pressed={on} onClick={() => m.setFilter({ type: c.type, category: c.category })}
-            className={`rounded-full border px-3 py-1 text-xs ${on ? 'border-preview text-preview' : 'border-line text-muted hover:text-ink'}`}>{c.label}</button>
-        })}
-      </div>
+      <MediaNote />
+      {place === 'computer' ? <LocalBrowser tabs={tabs} /> : <WorkPage label="Media library" floating={false} top={`${m.trash} ${m.type} ${m.category}`} head={head}>
+      <div className="flex flex-col gap-3">
       {!m.trash && m.category === 'motion' && <BuiltInLoops />}
-      {m.busy && <p role="status" className="text-sm text-preview">{m.busy}</p>}
-      {m.message && <p role={m.message.ok ? 'status' : 'alert'} className={`text-sm ${m.message.ok ? 'text-ok' : 'text-live'}`}>{m.message.text}</p>}
-      {/* Round 42: from ONE file up (before it needed two), so a single selected file has Delete here too. */}
-      {picked.length > 0 && (
-        <div role="toolbar" aria-label="Picked files" className="pop-in sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-preview/50 bg-preview/10 px-3 py-2 shadow-card">
-          <span className="text-sm font-semibold text-ink">{picked.length} selected</span>
-          <span className="text-xs text-muted">of {order.length}</span>
-          <button className={btn} onClick={() => m.setPicks(pickAll({ ids: [], anchor: null }, order))} disabled={picked.length === order.length}>Select all {order.length}</button>
-          <button className={btn} onClick={() => m.setPicks(NO_PICKS)}><X size={14} aria-hidden /> Clear</button>
-          <span className="ml-auto" />
-          {m.trash && <button className={btn} onClick={() => void m.restoreMany(picked)}><RotateCcw size={14} aria-hidden /> Restore</button>}
-          <button className={`${btn} border-live/60 text-live hover:border-live`} onClick={() => void deletePicked()}><Trash2 size={14} aria-hidden /> {m.trash ? 'Delete permanently' : 'Delete'}</button>
-        </div>
-      )}
       {assets.length === 0 ? (
         <div className="grid place-items-center rounded-xl border-2 border-dashed border-line py-12 text-center">
           <UploadCloud size={30} className="mb-2 text-muted" aria-hidden />
@@ -254,8 +297,8 @@ export function MediaBody() {
           })}
         </ul>
       ) : (
-        <div role="table" aria-label="Media files" className="overflow-hidden rounded-lg border border-line">
-          <div role="row" className="grid grid-cols-[20px_56px_minmax(0,1fr)_80px_80px_90px_110px] gap-3 border-b border-line bg-raised px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
+        <div role="table" aria-label="Media files" className="overflow-clip rounded-lg border border-line">
+          <div role="row" className="grid grid-cols-[20px_56px_minmax(0,1fr)_80px_80px_90px_110px] sticky -top-px z-10 gap-3 border-b border-line bg-raised px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">
             <span /><span /><span role="columnheader">Name</span><span role="columnheader">Type</span><span role="columnheader">Length</span><span role="columnheader">Size</span><span role="columnheader">Added</span>
           </div>
           {assets.map((a) => {
@@ -276,7 +319,8 @@ export function MediaBody() {
           })}
         </div>
       )}
-      </>}
+      </div>
+      </WorkPage>}
       {stock && <StockDialog onClose={() => setStock(false)} />}
       {menu && !menu.a.deleted && (
         <AddToMenu anchor={{ x: menu.x, y: menu.y }} target={assetTarget(menu.a)} onClose={() => setMenu(null)} extra={<>
@@ -297,27 +341,34 @@ export function MediaBody() {
             : <button role="menuitem" className={`${menuItem} ${menuDanger}`} onClick={async () => { const a = menu.a; setMenu(null); if (await confirmAsk(`Move “${a.name}” to Deleted?`)) void m.trashAsset(a.id) }}><Trash2 size={15} aria-hidden /> Delete</button>}
         </FloatingMenu>
       )}
-    </section>
+    </div>
   )
 }
 
 /** The library's housekeeping, in one menu. */
 function MoreTools() {
   const m = useMedia()
-  const [open, setOpen] = useState(false)
   const [finding, setFinding] = useState(false)
   return (
-    <div className="relative">
-      <button className={btn} aria-expanded={open} onClick={() => setOpen(!open)}><Wrench size={14} aria-hidden /> Tools</button>
-      {open && (
-        <div role="menu" className="pop-in absolute start-0 top-full z-30 mt-1 flex w-60 flex-col rounded-lg border border-line bg-panel p-1 shadow-pop" onMouseLeave={() => setOpen(false)}>
-          {[['Check for missing files', () => void m.checkMissing()], ['Find missing files…', () => setFinding(true)], ['Remove unused files…', () => void m.removeUnused()], ['Open the media folder', () => void window.api.media.openFolder()]].map(([label, run]) => (
-            <button key={label as string} role="menuitem" onClick={() => { setOpen(false); (run as () => void)() }} className="rounded-md px-3 py-2 text-left text-sm text-ink hover:bg-raised">{label as string}</button>
-          ))}
-        </div>
-      )}
+    <>
+      <MoreMenu label="Tools" title="Tools for the media library" className={`${tool} border-line`} mark="media-tools" items={[
+        { label: 'Check for missing files', icon: <FileSearch size={15} aria-hidden />, run: () => void m.checkMissing() },
+        { label: 'Find missing files…', icon: <FileX size={15} aria-hidden />, run: () => setFinding(true) },
+        { label: 'Remove unused files…', icon: <Trash2 size={15} aria-hidden />, run: () => void m.removeUnused() },
+        { label: 'Open the media folder', icon: <FolderOpen size={15} aria-hidden />, run: () => void window.api.media.openFolder() }
+      ]}><Wrench size={14} aria-hidden /><Label from={2}>Tools</Label><ChevronDown size={13} aria-hidden /></MoreMenu>
       {finding && <MissingMediaDialog onClose={() => setFinding(false)} />}
-    </div>
+    </>
+  )
+}
+
+/** Which files of a folder are shown. */
+function ShowKind({ value, onChange }: { value: MediaType | null; onChange: (t: MediaType | null) => void }) {
+  const tiny = useContext(AddRowFit) >= 4
+  return (
+    <select aria-label="Show" value={value ?? ''} onChange={(e) => onChange((e.target.value || null) as MediaType | null)} className={`${field} h-8 py-0 text-xs ${tiny ? 'w-[74px]' : ''}`}>
+      <option value="">Everything</option><option value="image">Pictures</option><option value="video">Videos</option><option value="audio">Audio</option>
+    </select>
   )
 }
 
@@ -327,7 +378,7 @@ const localUrl = (p: string) => `media://local/?p=${encodeURIComponent(p)}`
  * This computer: folders of pictures, videos and music you add (Pictures, a USB stick, a shared drive). Browse them like a file
  * window and import what you need: double-click one, or tick several and Import. Nothing is copied until you import.
  */
-function LocalBrowser() {
+function LocalBrowser({ tabs }: { tabs: ReactNode }) {
   const ui = useUi()
   const m = useMedia()
   const folders = ui.media.folders
@@ -362,9 +413,26 @@ function LocalBrowser() {
     return [{ name: listing.folder.split(/[\\/]/).filter(Boolean).pop() ?? listing.folder, path: listing.folder }, ...rel.map((n, i) => ({ name: n, path: listing.folder + sep + rel.slice(0, i + 1).join(sep) }))]
   })() : []
   const toggle = (p: string) => setPicked((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]))
+  const head = <>
+    <ToolsRow>
+      {tabs}
+      {path ? <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this folder" aria-label="Find in this folder" className={`${field} h-8 w-24 min-w-[88px] flex-1 py-0`} /> : <span className="flex-1" />}
+      {path && <ShowKind value={filter} onChange={setFilter} />}
+      <ViewControls />
+    </ToolsRow>
+    {path && <ToolsRow>
+      <nav aria-label="Folder path" className="flex min-w-0 flex-1 items-center gap-1 text-sm">
+        {crumbs.map((c, i) => <span key={c.path} className="flex min-w-0 items-center gap-1">{i > 0 && <ChevronRight size={13} className="shrink-0 text-muted" aria-hidden />}<button className={`truncate rounded-sm px-1 ${i === crumbs.length - 1 ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}`} title={c.name} onClick={() => setPath(c.path)}>{c.name}</button></span>)}
+      </nav>
+      <span className="shrink-0 whitespace-nowrap text-xs text-muted">{files.length} file{files.length === 1 ? '' : 's'}{listing?.truncated ? ' (the first 2000)' : ''}</span>
+      <button className={`${tool} border-line`} disabled={!files.length} onClick={() => setPicked(picked.length === files.length ? [] : files.map((f) => f.path))}><CheckSquare size={14} aria-hidden /> {files.length > 0 && picked.length === files.length ? 'Pick none' : 'Pick all'}</button>
+      <button disabled={picked.length === 0 || m.busy !== null} onClick={() => void importNow(picked)} data-local-import title="Copy the picked files into the library" className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent disabled:opacity-40"><Download size={13} aria-hidden /> Import{picked.length ? ` ${picked.length}` : ''}<Label from={1}>into the library</Label></button>
+    </ToolsRow>}
+  </>
   return (
-    <div className="grid min-h-0 grid-cols-[220px_minmax(0,1fr)] gap-3">
-      <nav aria-label="Folders on this computer" className="flex flex-col gap-1 rounded-lg border border-line bg-panel p-2">
+    <WorkPage label="Media library" floating={false} top={path} head={head}>
+    <div className="grid grid-cols-[clamp(150px,24%,220px)_minmax(0,1fr)] gap-3">
+      <nav aria-label="Folders on this computer" className="sticky top-0 flex self-start flex-col gap-1 rounded-lg border border-line bg-panel p-2">
         <span className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-muted">Folders</span>
         {folders.map((f) => (
           <div key={f} className={`group flex items-center gap-1 rounded-md ${path && path.startsWith(f) ? 'bg-preview/15 text-ink' : 'text-muted hover:bg-raised hover:text-ink'}`}>
@@ -382,24 +450,7 @@ function LocalBrowser() {
             <button className={`${btn} mt-3 border-preview text-preview`} onClick={() => void add()}><FolderPlus size={14} aria-hidden /> Add a folder…</button>
           </div>
         ) : <>
-          <div className="flex flex-wrap items-center gap-2">
-            <nav aria-label="Folder path" className="flex min-w-0 flex-1 items-center gap-1 text-sm">
-              {crumbs.map((c, i) => <span key={c.path} className="flex min-w-0 items-center gap-1">{i > 0 && <ChevronRight size={13} className="shrink-0 text-muted" aria-hidden />}<button className={`truncate rounded-sm px-1 ${i === crumbs.length - 1 ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}`} onClick={() => setPath(c.path)}>{c.name}</button></span>)}
-            </nav>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find in this folder" aria-label="Find in this folder" className={`${field} w-48 text-xs`} />
-            <select aria-label="Show" value={filter ?? ''} onChange={(e) => setFilter((e.target.value || null) as MediaType | null)} className={`${field} text-xs`}>
-              <option value="">Everything</option><option value="image">Pictures</option><option value="video">Videos</option><option value="audio">Audio</option>
-            </select>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted">
-            <span>{files.length} file{files.length === 1 ? '' : 's'}{listing?.truncated ? ' (the first 2000)' : ''}</span>
-            {files.length > 0 && <button className="underline hover:text-ink" onClick={() => setPicked(picked.length === files.length ? [] : files.map((f) => f.path))}>{picked.length === files.length ? 'Pick none' : 'Pick all'}</button>}
-            <span className="flex-1" />
-            {m.busy && <span role="status" className="text-preview">{m.busy}</span>}
-            <button disabled={picked.length === 0 || m.busy !== null} onClick={() => void importNow(picked)} className="flex items-center gap-1.5 rounded-lg bg-preview px-3 py-1.5 font-semibold text-onaccent disabled:opacity-40"><Download size={13} aria-hidden /> Import {picked.length || ''} into the library</button>
-          </div>
           {error && <p role="alert" className="text-sm text-live">{error}</p>}
-          {m.message && <p role={m.message.ok ? 'status' : 'alert'} className={`text-sm ${m.message.ok ? 'text-ok' : 'text-live'}`}>{m.message.text}</p>}
           {shown.length === 0 && !error && <p className="py-10 text-center text-sm text-muted">No pictures, videos or audio here.</p>}
           {ui.media.view === 'grid' ? (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
@@ -444,6 +495,7 @@ function LocalBrowser() {
         </>}
       </div>
     </div>
+    </WorkPage>
   )
 }
 

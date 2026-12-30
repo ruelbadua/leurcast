@@ -14,7 +14,7 @@ The arrow beside {ui:nav.media} opens a menu with each kind of file, and {ui:mod
 ## Add files
 
 1. Press **Import files…**, or drag files from a folder onto the page.
-2. Wait until the line at the top says it is ready. Long videos take a while.
+2. Wait until the note at the bottom says it is ready. Long videos take a while.
 3. Click a file to see its details on the right.
 
 - Pictures: JPG, PNG, WebP, GIF and SVG.
@@ -26,29 +26,32 @@ A video that is too heavy for the screens, for example in 4K, comes in as a ligh
 
 ## At the top
 
+Two rows stay in place, and only the files scroll. In a small window some buttons show only their picture. Point at one to see its name.
+
 = Library | The files LeurCast keeps. | Open
 = This computer | Your own folders. See below.
+= Deleted | The deleted files. From here you can bring them back.
 = Search media | Type a part of the name.
 = Import files… | Adds pictures, videos and sound.
 = Import motion loop… | Adds moving SVG designs and GIFs as backgrounds. {read:import-motion-loops}
 = Stock backgrounds… | Free photos and videos from Pexels. Needs Pro. See below.
 = Tools | A menu to keep the library in order. See below.
 = Select all / Select none | Picks every file you see, or none. Key: Ctrl+A.
-= Deleted | Shows the deleted files. Press it again to go back. | Off
 = Sort media | Newest first, Oldest first, By type or Name A–Z. | Newest first
 = Grid view / List view | Pictures beside each other, or a list with length, size and date. | Grid view
-= (All, Images, Videos, Audio, Backgrounds, Motion loops, Logos) | Shows only this kind. | All
+= Filter | All, Images, Videos, Audio, Backgrounds, Motion loops or Logos: shows only this kind. In a small window it is one list. | All
 
 ## Pick, rename and delete
 
-Ctrl+Click picks one more file, and Shift+Click picks a row of files. The small box on a file does the same. A bar then shows how many you picked. {read:media-delete}
+Ctrl+Click picks one more file, and Shift+Click picks a row of files. The small box on a file does the same. The second row then shows how many you picked. {read:media-delete}
 
 Right-click a file for a menu. It also adds the file to a service or a presentation.
 
 = Rename… | A small window for the new name. {read:media-rename}
 = Rename here | Type over the name on the file. A double-click on the name does the same.
 = Delete | Moves the picked files to Deleted. What uses them keeps working. Key: Delete.
-= Clear | Picks nothing. Key: Escape.
+= (The number with a cross) | How many files are picked. Press it to pick nothing. Key: Escape.
+= Hide this message | Closes the note at the bottom. Good news leaves by itself.
 = Restore | In Deleted: brings the files back.
 = Delete permanently | In Deleted: erases the files. A file that a song, slide, theme or service still uses is kept.
 

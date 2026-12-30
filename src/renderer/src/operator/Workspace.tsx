@@ -1,3 +1,4 @@
+import { useShowView } from './showView'
 import { videoOnAir } from '@shared/mediaReducer'
 import { useMedia } from './mediaStore'
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -68,6 +69,7 @@ export function Workspace() {
   // Round 181: online lyrics beside the songs. The song list stays in the left column whatever its size.
   const frame = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
+  const timers = useShowView((s) => s.view === 'overlays' || s.view === 'countdown')
   const lyrics = useLyrics(), beside = lyrics.open && mode === 'songs'
   useLayoutEffect(() => {
     const el = frame.current
@@ -84,7 +86,7 @@ export function Workspace() {
   const monitor = { width: `min(100%, calc(clamp(110px, 30vh, 380px) * ${w / h}))`, justifySelf: 'center' } as const
   const docked = settings.monitorDock !== 'top'
   // Round 230: these pages keep their name and tools in place and scroll only their slides (WorkPage).
-  const framed = mode === 'playlists' || mode === 'presentations' || mode === 'songs'
+  const framed = mode === 'playlists' || mode === 'presentations' || mode === 'songs' || mode === 'media' || mode === 'control' || (mode === 'show' && timers)
   return (
     <div ref={frame} className="flex min-h-0 min-w-0">
     <div ref={area} className={`relative min-h-0 min-w-0 flex-1 flex-col ${covered ? 'hidden' : 'flex'}`}>

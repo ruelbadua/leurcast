@@ -21,6 +21,13 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 232: two rows in the media library', items: [
+    'The Media library now has two rows that stay in place: where and what to add on top, and what you see and do under it. Only the files scroll. This computer has the same.',
+    'Deleted is now a tab beside Library and This computer. In Tools, every line has its own icon.',
+    'When you pick a file, the files no longer jump down: the number of picked files and Delete are in the second row.',
+    'Messages such as “Restored 2 files” show in a note at the bottom, and good news leaves by itself.',
+    'In the list view the headings stay in view. In Timers & messages and in Show control, the tabs stay in place while you scroll.'
+  ] },
   { title: 'Round 231: two rows in Presentations and Songs too', items: [
     'Presentations and Songs now have the same two rows as a service: the name on top, all tools under it. Only the slides scroll.',
     'New: the Slides menu. It has Duplicate and Delete for the slides you picked. In a presentation it also has Group and Ungroup, in a song a background for all slides.',

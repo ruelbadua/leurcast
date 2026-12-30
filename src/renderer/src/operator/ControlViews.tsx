@@ -1,3 +1,4 @@
+import { WorkPage } from './WorkPage'
 import { VMIX_ACTIONS, type VmixAction } from '@shared/vmix'
 import { OBS_ACTIONS, obsActionNeedsScene, type ObsAction } from '@shared/obs'
 import { useObsState } from './ObsCard'
@@ -34,20 +35,22 @@ export function ControlBody() {
   const tab = useControlTab((s) => s.tab)
   const setTab = useControlTab((s) => s.set)
   return (
-    <section aria-label="Show control" className="flex flex-col gap-3">
+    <WorkPage label="Show control" floating={false} top={tab} head={
       <div role="tablist" className="flex gap-1 border-b border-line">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
             className={`px-4 py-2 text-sm ${tab === t.id ? 'border-b-2 border-preview text-ink' : 'text-muted hover:text-ink'}`}>{t.label}</button>
         ))}
-      </div>
+      </div>}>
+      <div className="flex flex-col gap-3">
       {tab === 'macros' && <MacrosTab />}
       {tab === 'looks' && <LooksTab />}
       {tab === 'audio' && <AudioTab />}
       {tab === 'camera' && <CameraTab />}
       {tab === 'stream' && <StreamTab />}
       {tab === 'network' && <NetworkTab />}
-    </section>
+      </div>
+    </WorkPage>
   )
 }
 

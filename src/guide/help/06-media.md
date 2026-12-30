@@ -44,7 +44,7 @@ find: media delete remove select all multiple ctrl click shift files images vide
 
 In the Media library, Ctrl+click (⌘ on a Mac) picks one more file, Shift+click picks a run, and the tick box on each file picks or unpicks it. Select all (Ctrl+A) picks every file shown.
 
-With one or more picked, a bar shows how many, with Delete (moves them to Deleted) and Clear. The Delete key does the same.
+The second row above the files shows how many are picked. Press that number, or Esc, to pick nothing. Delete beside it (or the Delete key) moves them to Deleted, the third tab at the top.
 
 In Deleted you can Restore them, or Delete for good. Files still used by a song, slide, theme or service are never removed for good, so nothing breaks.
 

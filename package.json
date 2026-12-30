@@ -62,10 +62,10 @@
     "node": ">=22.12.0"
   },
   "overrides": {
-    "tar": "^8.1.5",
+    "tar": "^8.2.3",
     "@electron/asar": "^4.3.4",
     "@electron/universal": "^3.0.6",
-    "minimatch@^10": "^11.0.11",
+    "minimatch@^10": "^11.0.31",
     "rimraf": {
       "glob": "^14.0.8"
     },

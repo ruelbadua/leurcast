@@ -61,7 +61,7 @@ describe('Round 53: smoke test on the target computer', () => {
 describe('Round 53: build settings', () => {
   const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
   it('pins patched versions of the packaging tools’ dependencies', () => {
-    expect(pkg.overrides.tar).toBe('^8.1.5')
+    expect(pkg.overrides.tar).toBe('^8.2.3')
     expect(pkg.overrides['@electron/asar']).toBe('^4.3.4')
     expect(pkg.overrides.rimraf.glob).toBe('^14.0.8')
   })

@@ -705,6 +705,10 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 233: patched packaging tools
+
+- `npm audit` on GitHub stopped the build: new advisories for **tar** (up to 8.2.0) and **minimatch** (11.0.0 to 11.0.24). Both are used only while the installer is made; they are not part of LeurCast. The `overrides` in `package.json` now ask for tar 8.2.3 and minimatch 11.0.31. Do not run `npm audit fix --force`: it puts back an electron-builder from years ago.
+
 ## Round 232: two rows in the media library
 
 - **`MediaViews.tsx`** stands in `WorkPage` (`floating={false}`: no room for the Previous / Next buttons) with two `ToolsRow`s. Row 1: Library, This computer, Deleted (tabs), search, imports, Tools. Row 2: kinds, Select all, the picked number, Restore / Delete, sort and view. `LocalBrowser` has the same two rows for a folder.

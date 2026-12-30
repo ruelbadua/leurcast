@@ -56,22 +56,24 @@ Ctrl+Click picks several songs, and Shift+Click picks a run. The buttons under t
 = Edit song | Opens the song editor. It has its own chapter. {show:song-editor}
 = Print | A chord chart or a lyric sheet as a PDF.
 = Chords… | The key of the song, and tools for all its chords.
+= More actions | The menu with the dots. It has the next two.
 = Duplicate | Makes a copy, for example to try other words.
-= Delete | Moves the song to {ui:ui.deleted}.
+= Delete song | Moves the song to {ui:ui.deleted}.
 = Add to service | In Service mode: puts this song into the open service. | Hidden
 = Restore song / Delete permanently | For a deleted song: brings it back, or erases it for good. | Hidden
 
 ### The slides
 
-Click a slide to select it, and double-click it to show it. Drag a slide to move it; the new order is saved in the song. Ctrl+Click picks several slides. On a touch screen, press **Pick several** first.
+Click a slide to select it, and double-click it to show it. Drag a slide to move it; the new order is saved in the song. Ctrl+Click picks several slides. On a touch screen, press **Pick several** first. When you scroll, only the slides move; the two rows above them stay.
 
-= (Lines per slide: 1, 2, 3, 4 or All) | Cuts the whole song again. All puts each part on one slide. Your choice is also used for new songs. {key:undo} brings the old slides back. {show:lines-per-slide}
-= Background… | One background for the picked slides, or for the selected one.
+= Lines per slide | 1, 2, 3, 4 or All. Cuts the whole song again. All puts each part on one slide. Your choice is also used for new songs. {key:undo} brings the old slides back. {show:lines-per-slide}
+= Background… | One background for the picked slides, or for the selected one. The number on the button is how many you picked.
 = Pick several | Every press on a slide picks it, so you need no keyboard. Press it again when you are done. | Off
-= All slides… | One background for every slide of this song.
+= Slides | The menu with the next four.
+= Background for all slides… | One background for every slide of this song.
 = Duplicate | The picked slides once more, after the last one of them in each part. | With two or more
 = Delete | Deletes all the picked slides. LeurCast asks first, and {key:undo} brings them back. | With two or more
-= Clear | Picks nothing. | Hidden
+= Clear the picks | Picks nothing. The Esc key does the same.
 = Edit this slide in the song editor | The pencil, when you point at a slide.
 = Delete this slide (Undo brings it back) | The bin, when you point at a slide.
 
@@ -107,10 +109,11 @@ An arrangement is an order of the parts of a song: “Short” without the third
 
 ![An arrangement called Short](arrangement.webp)
 
-1. Press {ui:ui.new} above the slides and give it a name.
+1. Press **Arrangements** above the slides. Then press {ui:ui.new} and give it a name.
 2. Take out what you do not sing, and press a part after **Add:** to put it at the end.
 3. In the service, select the song and choose the arrangement in its details on the right.
 
+= Arrangements / Close the arrangements | Opens and closes them. The number is how many this song has. | Closed
 = {ui:ui.new} | A new arrangement. It starts with every part, as written. A song can have 12.
 = (The names) | Click one to open it, and again to fold it.
 = (The parts, with arrows and a cross) | Point at a part: the arrows move it, the cross takes it out. A part can come more than once.

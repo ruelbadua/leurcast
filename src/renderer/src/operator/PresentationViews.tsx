@@ -12,12 +12,13 @@ import { HotkeyInput, takenKeys } from './ServiceTiming'
 import { groupNames } from '@shared/organize'
 import { AddContentBar } from './AddContentBar'
 import { WorkPage } from './WorkPage'
+import { SlideTools } from './SlideTools'
 import { askName } from './prompt'
 import { GroupedList, type ListEntry } from './GroupedList'
 import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
 import { normalizeWebUrl } from '@shared/web'
 import { colorVar } from '@shared/slideColors'
-import { ArrowDown, ArrowUp, CopyCheck, Globe, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Shapes } from 'lucide-react'
+import { ArrowDown, ArrowUp, Globe, Presentation, Rows3, Ungroup, Copy, FileUp, Film, ImageIcon, LayoutTemplate, ListPlus, Plus, Redo2, RotateCcw, Trash2, Type, Undo2, Shapes, X } from 'lucide-react'
 import { buildDurationMs, buildInOrder, clearAnimations, DEFAULT_ELEMENT_ANIMATION, describeFollow, ELEMENT_ANIMATIONS, TRANSITIONS, maxBuildStep, withoutFollow, type ElementAnimType } from '@shared/animation'
 import { resolveFormat } from '@shared/format'
 import { allObjects } from '@shared/slideEdit'
@@ -195,10 +196,33 @@ export function PresentationBody() {
     const name = await askName({ title: `Group ${targets.length} slide${targets.length === 1 ? '' : 's'}`, label: 'Group name', suggestions: groupNames(pres.slides, (x) => x.group ?? ''), confirm: 'Group' })
     if (name) P.groupSlides(targets, name)
   }
+  const background = async () => {
+    const m = await askBackground({ title: `Background for ${targets.length} slide${targets.length === 1 ? '' : 's'}`, what: 'The picked slides show this background. Remove background puts them back on the presentation’s own background.' })
+    if (m === undefined) return
+    P.setSlidesMedia(targets, m)
+    useOperator.getState().showInfo(m ? `Background set on ${targets.length} slide${targets.length === 1 ? '' : 's'}` : 'Slides back on the presentation’s background')
+  }
+  const duplicatePicked = () => { const added = P.duplicateSlides(some); if (!added.length) return; setPicked(new Set(added)); useOperator.getState().showInfo(`${added.length} slides duplicated. Undo (Ctrl+Z) takes them away.`) }
+  const deletePicked = async () => { if (await confirmAsk(`Delete the ${some.length} picked slides? Undo (Ctrl+Z) brings them back.`)) { P.deleteSlides(some); setPicked(new Set()) } }
+  // Round 231: the tools for the slides stand on the row of Add, not on a row of their own.
+  const tools = <>
+    {!readOnly && <>
+      <SlideTools many={many} onMany={() => { setMany(!many); if (many) setPicked(new Set()) }} picked={some.length} targets={targets.length} background={() => void background()} items={[
+        { label: 'Group…', icon: <Rows3 size={14} aria-hidden />, disabled: targets.length === 0, hint: 'Put the picked slides (or the open one) in a group', run: () => void groupTargets() },
+        { label: 'Ungroup', icon: <Ungroup size={14} aria-hidden />, disabled: !targets.some((id) => pres.slides.find((x) => x.id === id)?.group), hint: 'Take the picked slides (or the open one) out of their group', run: () => P.groupSlides(targets, '') },
+        { label: 'Duplicate', mark: 'pres-bulk-dup', icon: <Copy size={14} aria-hidden />, disabled: some.length < 2, hint: some.length < 2 ? 'Pick two or more slides first' : 'The picked slides once more, after the last one picked', run: duplicatePicked },
+        { label: 'Clear the picks', icon: <X size={14} aria-hidden />, disabled: some.length === 0, run: () => setPicked(new Set()) },
+        { label: 'Delete', mark: 'pres-bulk-del', danger: true, icon: <Trash2 size={14} aria-hidden />, disabled: some.length < 2, hint: some.length < 2 ? 'Pick two or more slides first' : 'Delete the picked slides', run: () => void deletePicked() }
+      ]} />
+      <span className="h-6 w-px shrink-0 bg-line" aria-hidden />
+    </>}
+    <ViewSwitch />
+  </>
   return (
-    <WorkPage label="Presentation" top={pres.id} head={<>
+    // On the audience screen, the list follows Next, the keys or a clicker; while editing it stays where you are.
+    <WorkPage label="Presentation" top={pres.id} onKeyDown={noPicks} follow={selectedId && live.current?.id === selectedId ? selectedId : null} head={<>
       {!P.trash && <MissingMediaBanner checkKey={`pr-${pres.id}`} where="presentation" ids={usedAssetIds(pres)} />}
-      <WorkHeader title={pres.title} placeholder="Presentation title" readOnly={readOnly} onTitle={(v) => P.setMeta({ title: v })}
+      <WorkHeader title={pres.title} placeholder="Presentation title" readOnly={readOnly} hint={service ? 'Click a slide to look at it; double-click to go live.' : 'Click a slide to edit it; double-click to go live. Ctrl+Click picks several.'} onTitle={(v) => P.setMeta({ title: v })}
         badge={pres.isTemplate ? <span className="shrink-0 rounded-full border border-preview px-2 py-0.5 text-[10px] font-bold tracking-wider text-preview">TEMPLATE</span> : P.trash ? <span className="shrink-0 rounded-full border border-warn px-2 py-0.5 text-[10px] font-bold tracking-wider text-warn">DELETED</span> : undefined}
         details={<>
           <label className="flex items-center gap-1.5"><Shapes size={14} aria-hidden /><span className="sr-only">Kind</span>
@@ -227,32 +251,9 @@ export function PresentationBody() {
           ...(!readOnly && !P.trash ? [{ label: 'Delete presentation', icon: <Trash2 size={14} aria-hidden />, danger: true, run: async () => { if (await confirmAsk(`Move “${pres.title}” to Deleted? You can restore it later.`)) void P.remove() } }] : [])
         ]} />
       {P.message && <p role="status" className="text-sm text-warn">{P.message}</p>}
-      {hiddenParts.includes('addContent') ? <div className="flex justify-end"><ViewSwitch /></div> : <AddContentBar target="presentation" compact trailing={<ViewSwitch />} />}
+      {hiddenParts.includes('addContent') ? <div className="flex flex-wrap items-center justify-end gap-2">{tools}</div> : <AddContentBar target="presentation" compact trailing={tools} />}
       </>}>
-      <div onKeyDown={noPicks}>
-        {/* Stays while the cards scroll, and leaves with them: the slide editor below gets the room. */}
-        <div className="sticky -top-1 z-10 -mt-1 mb-1 flex flex-wrap items-center gap-2 bg-base pb-1.5 pt-1" data-pres-picks>
-          <h2 className="text-sm font-semibold">Slides <span className="font-normal text-muted">{some.length > 1 ? <>— <b className="text-ink">{some.length} slides</b> picked</> : many ? '— press every slide that you want' : service ? '— click to preview; double-click to go live' : '— click to edit; double-click to go live; Ctrl+click to pick several'}</span></h2>
-          <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-            {!readOnly && (
-              <>
-                <button className={`${btn} ${many ? 'border-preview text-preview' : ''}`} aria-pressed={many} data-pick-several title="Every press picks a slide, so no keyboard is needed (or hold Ctrl and click)" onClick={() => { setMany(!many); if (many) setPicked(new Set()) }}><CopyCheck size={14} aria-hidden /> Pick several</button>
-                {some.length > 1 && <>
-                  <button className={btn} data-pres-bulk-dup title="The picked slides once more, after the last one picked" onClick={() => { const added = P.duplicateSlides(some); if (!added.length) return; setPicked(new Set(added)); useOperator.getState().showInfo(`${added.length} slides duplicated. Undo (Ctrl+Z) takes them away.`) }}><Copy size={14} /> Duplicate</button>
-                  <button className={btn} data-pres-bulk-del title="Delete the picked slides" onClick={async () => { if (await confirmAsk(`Delete the ${some.length} picked slides? Undo (Ctrl+Z) brings them back.`)) { P.deleteSlides(some); setPicked(new Set()) } }}><Trash2 size={14} className="text-live" /> Delete</button>
-                </>}
-                <button className={btn} disabled={targets.length === 0} title="Put the picked slides (or the open one) in a group" onClick={() => void groupTargets()}><Rows3 size={14} /> Group…</button>
-                <button className={btn} disabled={targets.length === 0 || !targets.some((id) => pres.slides.find((x) => x.id === id)?.group)} title="Take the picked slides (or the open one) out of their group" onClick={() => P.groupSlides(targets, '')}><Ungroup size={14} /> Ungroup</button>
-                <button className={btn} disabled={targets.length === 0} title="One background (picture, video or motion loop) for the picked slides (Ctrl+Click or Shift+Click to pick), or the open one" onClick={async () => {
-                  const m = await askBackground({ title: `Background for ${targets.length} slide${targets.length === 1 ? '' : 's'}`, what: 'The picked slides show this background. Remove background puts them back on the presentation’s own background.' })
-                  if (m === undefined) return
-                  P.setSlidesMedia(targets, m)
-                  useOperator.getState().showInfo(m ? `Background set on ${targets.length} slide${targets.length === 1 ? '' : 's'}` : 'Slides back on the presentation’s background')
-                }}><ImageIcon size={14} /> Background…</button>
-              </>
-            )}
-          </span>
-        </div>
+      <div>
         <SlideCollection slides={cards} w={w} h={h} previewId={selectedId} liveId={live.current?.id ?? null} picked={picked}
           onPreview={(id, e) => { setPicked(nextPicks(new Set(some), pres.slides.map((x) => x.id), many && !e.shift ? null : anchor, id, { ...e, ctrl: e.ctrl || many })); if (!e.shift) setAnchor(id); select(id); P.selectElement(null) }}
           onGoLive={(id) => { select(id); goLive() }}

@@ -705,6 +705,12 @@ Not checked here: YouTube itself, a real slow home connection (the router buffer
 
 Not checked here: YouTube itself and Windows (the 10054 cause cannot be reproduced without them).
 
+## Round 231: two rows in Presentations and Songs too
+
+- **`SlideTools.tsx`**: Pick several, Background… (also used by a service) and one **Slides** menu, on the tools row of a presentation (`AddContentBar`) and of a song (`ToolsRow`). The rows for picking slides are gone.
+- **Songs** use `WorkHeader` (title, author, everyday buttons, ⋯ with Duplicate and Delete song). The arrangements open from a button on the tools row; **Lines per slide** becomes a list where there is little room.
+- **Follow**: a song keeps the selected slide in view; a presentation does so only while that slide is on the audience screen, so editing never jumps. Esc clears the picks from the tools row too.
+
 ## Round 230: two rows above the slides, and only the slides scroll
 
 - **Playlists**: the title row of the open item is gone. `WorkHeader` shows it after the name of the service (`now`), and **Background…** moved to the tools row, with the number of picked slides on it.

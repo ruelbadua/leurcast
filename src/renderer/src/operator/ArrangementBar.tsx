@@ -10,11 +10,11 @@ import { useOperator } from './store'
 const newId = (): string => `a${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`
 
 /**
- * Song arrangements, above the slides in Songs: named orders of the sections ("Short", "Christmas"). Click a section below to add it
+ * Song arrangements, opened from their button above the slides in Songs (round 231): named orders of the sections ("Short", "Christmas"). Click a section below to add it
  * to the end, move or remove it in the order, and choose an arrangement for a service in the item's details. The song's own
  * sections are never changed.
  */
-export function ArrangementBar({ song }: { song: SongFull }) {
+export function ArrangementBar({ song, onClose }: { song: SongFull; onClose: () => void }) {
   const editSong = useOperator((s) => s.editSong)
   const showInfo = useOperator((s) => s.showInfo)
   const list = song.arrangements ?? []
@@ -45,7 +45,7 @@ export function ArrangementBar({ song }: { song: SongFull }) {
     return c ? { borderColor: colorVar(c), color: colorVar(c) } : undefined
   }
   return (
-    <section aria-label="Arrangements" className="flex flex-col gap-2 rounded-2xl border border-line bg-panel/60 px-3 py-2.5">
+    <section aria-label="Arrangements" className="flex max-h-[34vh] flex-col gap-2 overflow-y-auto rounded-2xl border border-line bg-panel/60 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted"><ListMusic size={13} aria-hidden /> Arrangements</span>
         {list.map((a) => (
@@ -54,6 +54,7 @@ export function ArrangementBar({ song }: { song: SongFull }) {
         ))}
         <button onClick={() => void create()} disabled={list.length >= MAX_ARRANGEMENTS} className="flex h-7 items-center gap-1 rounded-full border border-dashed border-line px-2.5 text-xs text-muted hover:border-muted hover:text-ink disabled:opacity-40"><Plus size={12} aria-hidden /> New</button>
         {!list.length && <span className="text-[11px] text-muted">Save orders like “Short” or “Christmas”, then pick one per service.</span>}
+        <button onClick={onClose} aria-label="Close the arrangements" title="Close" className="ml-auto grid h-7 w-7 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink"><X size={14} aria-hidden /></button>
       </div>
       {cur && (
         <div className="flex flex-col gap-2">

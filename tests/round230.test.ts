@@ -15,7 +15,7 @@ describe('Round 230: two rows above the slides, and only the slides scroll', () 
     const s = src('PlaylistBody')
     expect(s.match(/data-open-item/g)).toHaveLength(1)
     const tools = s.slice(s.indexOf('function ItemViewTools'), s.indexOf('function ItemSlides'))
-    expect(tools).toContain('<BackgroundButton')
+    expect(tools).toContain('<ItemBackground')
     expect(s.slice(s.indexOf('function ItemSlides'), s.indexOf('const norm'))).not.toMatch(/<h3|data-slides-bg/)
   })
   it('with little room the view becomes a menu and the key keeps − and + in its list', () => {

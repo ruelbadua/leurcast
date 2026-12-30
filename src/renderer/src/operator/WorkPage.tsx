@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { useUi } from './uiPrefs'
 
 /**
@@ -9,7 +9,7 @@ import { useUi } from './uiPrefs'
  * it changes without the mouse (keys, a clicker, the phone): the card has `data-card`. A card under the mouse never moves, so the
  * second click of a double-click always lands on it.
  */
-export function WorkPage({ label, head, top, follow, children }: { label: string; head: ReactNode; top?: string | number | null; follow?: string | null; children: ReactNode }) {
+export function WorkPage({ label, head, top, follow, onKeyDown, children }: { label: string; head: ReactNode; top?: string | number | null; follow?: string | null; onKeyDown?: (e: KeyboardEvent) => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const pager = !useUi().hidden.includes('pager') // room at the end, so the floating Previous / Next never covers the last slides
   useEffect(() => { if (box.current) box.current.scrollTop = 0 }, [top])
@@ -24,7 +24,7 @@ export function WorkPage({ label, head, top, follow, children }: { label: string
     else if (under > 0) el.scrollTop += Math.min(under, -over) / scale
   }, [follow, top, pager])
   return (
-    <section aria-label={label} className="flex min-h-0 flex-1 flex-col gap-3">
+    <section aria-label={label} onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 flex-col gap-3" data-work-head>{head}</div>
       <div ref={box} data-work-scroll className={`-mx-4 -mb-4 min-h-[200px] flex-1 overflow-y-auto overflow-x-hidden px-4 pt-1 ${pager ? 'pb-20' : 'pb-4'}`}>{children}</div>
     </section>

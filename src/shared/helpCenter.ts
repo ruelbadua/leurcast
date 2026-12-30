@@ -101,7 +101,7 @@ export const HELP_GROUPS: HelpGroup[] = [
     'song-edit-delete': at('songs', '[data-help="song-row"]', 'Add a song first; the pencil and the bin show when you point at its row.'),
     'lines-per-slide': at('songs', '[data-lines-per-slide]', SONG),
     'song-tags': at('songs', '[data-edit-song]', SONG),
-    arrangements: at('songs', 'section[aria-label="Arrangements"]', SONG),
+    arrangements: at('songs', '[data-help="arrangements"]', SONG),
     chords: at('songs', '[data-help="song-chords"]', SONG),
     'chord-charts': at('songs', '[data-help="song-print"]', SONG),
     'second-language': at('settings:playback', anchor('second-language')),

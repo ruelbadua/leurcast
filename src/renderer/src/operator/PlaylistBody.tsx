@@ -13,6 +13,7 @@ import { moveId } from '@shared/organize'
 import { usePresentations } from './presentationStore'
 import { AddContentBar, AddRowFit } from './AddContentBar'
 import { WorkPage } from './WorkPage'
+import { BackgroundButton } from './SlideTools'
 import { nextPicks, SlideCollection, ViewSwitch, type CollectionSlide } from './SlideCollection'
 import { AlarmClock, Cast, ArrowDown, ArrowUp, BookOpen, Copy, Film, Image as ImageIcon, Infinity as InfinityIcon, Guitar, Headphones, Layers, LayoutTemplate, Globe, Link2, ListPlus, Minus, Music, Pause, Pencil, Music4, BookOpenText, Play, Plus, Printer, Repeat, RotateCcw, Square, Trash2, Type, Video, Volume2, VolumeX, CalendarDays, Tag, Hourglass } from 'lucide-react'
 import { mediaUrl } from '../components/OutputView'
@@ -375,10 +376,9 @@ function useItemSlides() {
   return { item, selectedId, picked, anchor, canBg, setPicks }
 }
 
-/** "Background…" for the picked slides, or the selected one. How many are picked stands on the button. */
-function BackgroundButton({ work }: { work: ItemWork }) {
+/** "Background…" for the picked slides of the item, or the selected one. */
+function ItemBackground({ work }: { work: ItemWork }) {
   const { item, selectedId, picked } = work
-  const fit = useContext(AddRowFit)
   if (!item) return null
   const targets = picked.size > 0 ? item.slides.filter((x) => picked.has(x.id)).map((x) => x.id) : selectedId && item.slides.some((x) => x.id === selectedId) ? [selectedId] : []
   const run = async () => {
@@ -389,13 +389,7 @@ function BackgroundButton({ work }: { work: ItemWork }) {
     const done = await setServiceSlidesBackground(item, targets, m)
     if (done > 0) useOperator.getState().showInfo(m ? `Background set on ${done} slide${done === 1 ? '' : 's'}` : `Slides back on ${where}’s background`)
   }
-  return (
-    <button className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line bg-raised px-2.5 text-xs text-ink hover:border-muted disabled:opacity-45" data-slides-bg disabled={targets.length === 0} aria-label="Background…"
-      title={`Background: one picture, video or motion loop for ${picked.size > 0 ? `the ${picked.size} picked slide${picked.size === 1 ? '' : 's'}` : 'the selected slide. Ctrl+Click or Shift+Click slides to pick several'}`} onClick={() => void run()}>
-      <ImageIcon size={14} aria-hidden />{fit < 2 && <span>Background…</span>}
-      {picked.size > 0 && <span data-picked-count aria-label={`${picked.size} picked`} className="grid h-4 min-w-4 place-items-center rounded-full bg-preview px-1 text-[10px] font-bold tabular-nums text-onaccent">{picked.size}</span>}
-    </button>
-  )
+  return <BackgroundButton picked={picked.size} targets={targets.length} run={() => void run()} />
 }
 
 /** Key, background, cards per row, view and lock for the selected item's slides: on the same row as Add, Song, Text slide, Bible, Image. */
@@ -403,7 +397,7 @@ function ItemViewTools({ work }: { work: ItemWork }) {
   const { item } = work
   // The key belongs to songs only: it shows while a song is selected and is hidden for every other kind of item.
   const song = item && item.type === 'song' && item.slides.length > 0 ? item : null
-  return <>{song && <KeyControl item={song} />}{work.canBg && <BackgroundButton work={work} />}{(song || work.canBg) && <span className="h-6 w-px shrink-0 bg-line" aria-hidden />}<ViewSwitch /></>
+  return <>{song && <KeyControl item={song} />}{work.canBg && <ItemBackground work={work} />}{(song || work.canBg) && <span className="h-6 w-px shrink-0 bg-line" aria-hidden />}<ViewSwitch /></>
 }
 
 function ItemSlides({ work }: { work: ItemWork }) {

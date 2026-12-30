@@ -21,6 +21,12 @@ export interface StorageUse { library: number; media: number; logs: number; othe
 
 /** The newest changes first; each line says what it means for the operator. */
 export const WHATS_NEW: { title: string; items: string[] }[] = [
+  { title: 'Round 231: two rows in Presentations and Songs too', items: [
+    'Presentations and Songs now have the same two rows as a service: the name on top, all tools under it. Only the slides scroll.',
+    'New: the Slides menu. It has Duplicate and Delete for the slides you picked. In a presentation it also has Group and Ungroup, in a song a background for all slides.',
+    'Songs: Arrangements is now a button. Press it to open them, and again to close them. Duplicate and Delete song are in the menu with the dots.',
+    'While you show a song or a presentation, the list follows, so you always see the slide that is on the screen.'
+  ] },
   { title: 'Round 230: two rows, and only the slides move', items: [
     'A service now has two rows above its slides instead of three. The first shows the service and the item that is open. The second has all the tools, with Background… beside the key.',
     'Scrolling moves only the slides. The rows above stay where they are. In Presentations and Songs the name and the main buttons stay too.',

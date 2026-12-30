@@ -1,3 +1,6 @@
+import { SlideTools, ToolsRow } from './SlideTools'
+import { toolBtn, WorkHeader } from './WorkHeader'
+import { AddRowFit } from './AddContentBar'
 import { WorkPage } from './WorkPage'
 import { TooLongMark } from './TextFit'
 import { useT } from './useT'
@@ -5,8 +8,8 @@ import { ArrangementBar } from './ArrangementBar'
 import { openSettingsAt } from './SettingsDialog'
 import { useServiceMode } from './serviceMode'
 import { ChordChartDialog } from './ChordChartDialog'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Copy, CopyCheck, ImageIcon, Film, GitMerge, ListPlus, Music2, Printer, RotateCcw, Scissors, Trash2, Maximize2, Pencil } from 'lucide-react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlignLeft, ArrowDown, ArrowUp, Check, ChevronDown, Copy, ImageIcon, ListMusic, X, Film, GitMerge, ListPlus, Music2, Printer, RotateCcw, Scissors, Trash2, Maximize2, Pencil } from 'lucide-react'
 import { LINES_PER_SLIDE, currentLinesPerSlide, parseLyrics, SECTION_KINDS, songToText } from '@shared/lyrics'
 import { resolveFormat } from '@shared/format'
 import { hasAnyChords, stripChords } from '@shared/chords'
@@ -41,50 +44,40 @@ export function SongBody() {
     return <p className="text-sm text-muted">{tr('ui.pickSong')}</p>
   }
   return (
-    <WorkPage label="Song editor" top={song.id} head={<>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-[200px] flex-1">
-          <h2 className="truncate text-lg font-semibold text-ink" title={song.title}>{song.title || 'Untitled song'}</h2>
-          <p className="truncate text-xs text-muted">{[song.author, song.key ? `Key ${song.key}` : '', song.ccliNumber ? `CCLI ${song.ccliNumber}` : ''].filter(Boolean).join(' · ') || 'No author yet'}</p>
-        </div>
-        {trash ? (
-          <>
-            <button className={btn} onClick={() => void restoreSong()}><RotateCcw size={14} /> Restore song</button>
-            <button className={`${btn} border-live/60 text-live hover:border-live`} data-purge onClick={async () => {
-              if (await confirmAsk(`Delete “${song.title}” permanently? Its words, sections and settings are erased and cannot be restored. Your CCLI usage history is kept.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void purgeSongById(song.id)
-            }}><Trash2 size={14} /> Delete permanently</button>
-          </>
-        ) : (
-          <>
-            {playlist && (
-              <button className={`${btn} border-preview text-preview`} onClick={() => void addSongItem(song.id)} title={`Add this song to “${playlist.name}”`}>
-                <ListPlus size={14} /> Add to service
-              </button>
-            )}
-            {!service && <button className="flex items-center gap-1.5 rounded-lg bg-preview px-3.5 py-2 text-sm font-semibold text-onaccent hover:brightness-110" data-edit-song onClick={() => setDialog('songStudio')} title="The song editor: the words, sections, style, motion, notes, the song’s details and the lyrics text, all in one place"><Maximize2 size={14} /> Edit song</button>}
-            <button className={btn} data-help="song-print" onClick={() => setChart(true)} title="Print a chord chart or lyric sheet"><Printer size={14} /> Print</button>
-            {chart && <ChordChartDialog kind="song" onClose={() => setChart(false)} />}
-            {!service && <>
-            <button className={btn} data-help="song-chords" onClick={() => setDialog('chords')} title="Write chords, set the key and the key the band plays in, and choose what the stage shows"><Music2 size={14} /> Chords{song.key ? ` · ${song.key}` : song.sections.some((s) => s.slides.some((x) => hasAnyChords(x.body))) ? ' ♪' : ''}…</button>
-            <button className={btn} onClick={() => void duplicateSong()}><Copy size={14} /> Duplicate</button>
-            <button className={`${btn} hover:border-live`} onClick={async () => {
-              if (await confirmAsk(`Move “${song.title}” to Deleted songs? You can restore it later. Anything already on the audience screen stays.`)) void deleteSong()
-            }}><Trash2 size={14} /> Delete</button>
-            </>}
-          </>
-        )}
-      </div>
-      </>}>
-      <div className="mb-3 flex flex-col gap-3">
-      {!trash && <ArrangementBar song={song} />}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line pb-2">
-        <h3 className="text-sm font-semibold text-ink">Slides</h3>
-        <span className="min-w-[200px] flex-1 text-xs text-muted">Double-click to go live · the pencil opens the slide in the song editor · drag to reorder</span>
-        {!trash && !service && <LinesPerSlide />}
-      </div>
-      </div>
-      <SlideSections />
-    </WorkPage>
+    <SlideSections head={<>
+      <WorkHeader title={song.title} placeholder="Untitled song" sub={[song.author, song.key ? `Key ${song.key}` : '', song.ccliNumber ? `CCLI ${song.ccliNumber}` : ''].filter(Boolean).join(' · ') || 'No author yet'}
+        hint={trash || service ? 'Double-click a slide to go live.' : 'Double-click a slide to go live. The pencil opens it in the song editor. Drag a slide to move it; Ctrl+Click picks several.'}
+        badge={trash ? <span className="shrink-0 rounded-full border border-warn px-2 py-0.5 text-[10px] font-bold tracking-wider text-warn">DELETED</span> : undefined}
+        actions={trash ? <>
+          <button className={toolBtn} onClick={() => void restoreSong()}><RotateCcw size={14} aria-hidden /> Restore song</button>
+          <button className={`${toolBtn} border-live/60 text-live hover:border-live`} data-purge onClick={async () => {
+            if (await confirmAsk(`Delete “${song.title}” permanently? Its words, sections and settings are erased and cannot be restored. Your CCLI usage history is kept.`, { title: 'Delete permanently', ok: 'Delete permanently', danger: true })) void purgeSongById(song.id)
+          }}><Trash2 size={14} aria-hidden /> Delete permanently</button>
+        </> : <>
+          {playlist && <button className={`${toolBtn} border-preview/60 text-preview hover:border-preview`} aria-label="Add to service" onClick={() => void addSongItem(song.id)} title={`Add this song to “${playlist.name}”`}><ListPlus size={14} aria-hidden /><span className="tool-label">Add to service</span></button>}
+          {!service && <button className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-preview px-3 text-xs font-semibold text-onaccent hover:brightness-110" data-edit-song onClick={() => setDialog('songStudio')} title="The song editor: the words, sections, style, motion, notes, the song’s details and the lyrics text, all in one place"><Maximize2 size={14} aria-hidden /> Edit song</button>}
+          <button className={toolBtn} data-help="song-print" aria-label="Print" onClick={() => setChart(true)} title="Print a chord chart or lyric sheet"><Printer size={14} aria-hidden /><span className="tool-label">Print</span></button>
+          {!service && <button className={toolBtn} data-help="song-chords" aria-label="Chords…" onClick={() => setDialog('chords')} title="Chords: write them, set the key and the key the band plays in, and choose what the stage shows"><Music2 size={14} aria-hidden /><span className="tool-label">Chords{song.key ? ` · ${song.key}` : song.sections.some((s) => s.slides.some((x) => hasAnyChords(x.body))) ? ' ♪' : ''}…</span></button>}
+        </>}
+        more={trash || service ? [] : [
+          { label: 'Duplicate', icon: <Copy size={14} aria-hidden />, run: () => void duplicateSong() },
+          { label: 'Delete song', icon: <Trash2 size={14} aria-hidden />, danger: true, run: async () => {
+            if (await confirmAsk(`Move “${song.title}” to Deleted songs? You can restore it later. Anything already on the audience screen stays.`)) void deleteSong()
+          } }
+        ]} />
+      {chart && <ChordChartDialog kind="song" onClose={() => setChart(false)} />}
+    </>} />
+  )
+}
+
+/** Opens and closes the arrangements (named orders of the sections). */
+function ArrangementsButton({ n, open, onClick }: { n: number; open: boolean; onClick: () => void }) {
+  const fit = useContext(AddRowFit)
+  return (
+    <button data-help="arrangements" aria-label="Arrangements" aria-expanded={open} onClick={onClick} title="Arrangements: save orders of the sections, like “Short” or “Christmas”, then pick one per service"
+      className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs ${open ? 'border-preview bg-preview/15 text-ink' : 'border-line bg-raised text-ink hover:border-muted'}`}>
+      <ListMusic size={14} aria-hidden />{fit < 2 && <span>Arrangements</span>}{n > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-base px-1 text-[10px] font-bold tabular-nums text-muted">{n}</span>}<ChevronDown size={13} aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+    </button>
   )
 }
 
@@ -92,14 +85,23 @@ export function SongBody() {
 function LinesPerSlide() {
   const song = useOperator((s) => s.song)
   const relineSong = useOperator((s) => s.relineSong)
+  const fit = useContext(AddRowFit)
   if (!song) return null
   const now = currentLinesPerSlide(song.sections)
   const allOne = song.sections.every((sec) => sec.slides.length <= 1)
   // The choice that matches the slides now: a number when every slide fits it, All when each stanza is one longer slide.
   const active = now !== null ? now : allOne ? 0 : -1
+  if (fit >= 3) return (
+    <label className="flex shrink-0 items-center gap-1 text-xs text-muted" title="Lines per slide: how many lines of each stanza go on one slide" data-lines-per-slide><AlignLeft size={14} aria-hidden />
+      <select aria-label="Lines per slide" value={active} onChange={(e) => relineSong(Number(e.target.value))} className="h-8 rounded-lg border border-line bg-raised px-1.5 text-xs text-ink">
+        {active === -1 && <option value={-1}>–</option>}
+        {LINES_PER_SLIDE.map((n) => <option key={n} value={n}>{n || 'All'}</option>)}
+      </select>
+    </label>
+  )
   return (
-    <div role="radiogroup" aria-label="Lines per slide" className="mb-1 ml-auto flex items-center gap-2 self-center text-xs text-muted" data-lines-per-slide>
-      <span title="How many lines of each stanza go on one slide">Lines per slide</span>
+    <div role="radiogroup" aria-label="Lines per slide" className="flex shrink-0 items-center gap-2 text-xs text-muted" title="Lines per slide: how many lines of each stanza go on one slide" data-lines-per-slide>
+      {fit < 1 ? <span>Lines per slide</span> : <AlignLeft size={14} aria-hidden />}
       {/* One segmented control (round 42): a single rounded track, no border around each number; the chosen one is a raised pill. */}
       <div className="inline-flex items-center gap-0.5 rounded-lg bg-base p-0.5 ring-1 ring-inset ring-line" data-lines-group>
         {LINES_PER_SLIDE.map((n) => {
@@ -114,7 +116,10 @@ function LinesPerSlide() {
   )
 }
 
-function SlideSections() {
+/** Open or closed for every song, until LeurCast closes. */
+let arrangementsOpen = false
+
+function SlideSections({ head }: { head: ReactNode }) {
   const { song, selectedId, select, goLive, live, settings, delSlide, delSongSlides, dupSongSlides, setDialog, trash: inTrash, patchSongSlides, placeSongSlides, showInfo } = useOperator()
   const service = useServiceMode()
   const trash = inTrash || service // Service mode: no edit or delete buttons on the slides
@@ -124,6 +129,8 @@ function SlideSections() {
   const [anchor, setAnchor] = useState<string | null>(null)
   const [drag, setDrag] = useState<string[] | null>(null)
   const [over, setOver] = useState<{ sec: string; before: string | null } | null>(null)
+  const [arrange, setArrange] = useState(arrangementsOpen)
+  const showArrange = (on: boolean) => { arrangementsOpen = on; setArrange(on) }
   const songId = song?.id
   useEffect(() => { setPicked(new Set()); setAnchor(null); setMany(false) }, [songId])
   const order = useMemo(() => (song ? song.sections.flatMap((sec) => sec.slides.map((x) => x.id)) : []), [song])
@@ -151,20 +158,26 @@ function SlideSections() {
   const drop = (sec: string, before: string | null) => { if (drag) placeSongSlides(drag, sec, before); endDrag() }
   const marker = 'shadow-[inset_3px_0_0_0_rgb(var(--accent-rgb))]'
   return (
-    <div onKeyDown={(e) => { if (e.key === 'Escape' && (picked.size || many)) { e.stopPropagation(); setPicked(new Set()); setMany(false) } }}>
-      {!trash && (
-        <div className="sticky -top-1 z-10 mb-1 flex flex-wrap items-center gap-2 bg-base pb-2 pt-1 text-xs text-muted" data-song-picks>
-          <span>{picked.size > 1 ? <><b className="text-ink">{picked.size} slides</b> picked</> : many ? 'Press every slide that you want' : 'Ctrl+Click to pick several slides · drag a slide to move it'}</span>
-          <button className={`${btn} ${many ? 'border-preview text-preview' : ''}`} aria-pressed={many} data-pick-several onClick={() => { setMany(!many); if (many) setPicked(new Set()) }} title="Every press picks a slide, so no keyboard is needed (or hold Ctrl and click)"><CopyCheck size={14} aria-hidden /> Pick several</button>
-          <button className={btn} disabled={targets.length === 0} data-song-bulk-bg onClick={() => void background()} title="One background for the picked slides (Ctrl+Click or Shift+Click to pick), or the selected one"><ImageIcon size={14} /> Background…</button>
-          <button className={btn} disabled={order.length === 0} data-song-all-bg onClick={() => void background(true)} title="One background for every slide of this song"><ImageIcon size={14} /> All slides…</button>
-          {picked.size > 1 && <>
-            <button className={btn} data-song-bulk-dup onClick={() => { const added = dupSongSlides(targets); setPicked(new Set(added)); if (added[0]) select(added[0]); showInfo(`${added.length} slides duplicated. Undo (Ctrl+Z) takes them away.`) }} title="The picked slides once more, after the last one picked in each section"><Copy size={14} /> Duplicate</button>
-            <button className={btn} data-song-bulk-del onClick={async () => { if (await confirmAsk(`Delete the ${targets.length} picked slides? Undo (Ctrl+Z) brings them back.`)) { delSongSlides(targets); setPicked(new Set()) } }} title="Delete the picked slides"><Trash2 size={14} className="text-live" /> Delete</button>
-          </>}
-          {picked.size > 0 && <button className={btn} onClick={() => setPicked(new Set())}>Clear</button>}
-        </div>
+    <WorkPage label="Song editor" top={song.id} follow={selectedId} onKeyDown={(e) => { if (e.key === 'Escape' && (picked.size || many)) { e.stopPropagation(); setPicked(new Set()); setMany(false) } }} head={<>
+      {head}
+      {!inTrash && (
+        <ToolsRow>
+          <ArrangementsButton n={song.arrangements?.length ?? 0} open={arrange} onClick={() => showArrange(!arrange)} />
+          {!service && <span className="ml-auto flex shrink-0 items-center gap-2">
+            <LinesPerSlide />
+            <span className="h-6 w-px shrink-0 bg-line" aria-hidden />
+            <SlideTools many={many} onMany={() => { setMany(!many); if (many) setPicked(new Set()) }} picked={picked.size} targets={targets.length} background={() => void background()} items={[
+              { label: 'Background for all slides…', mark: 'song-all-bg', icon: <ImageIcon size={14} aria-hidden />, disabled: order.length === 0, hint: 'One background for every slide of this song', run: () => void background(true) },
+              { label: 'Duplicate', mark: 'song-bulk-dup', icon: <Copy size={14} aria-hidden />, disabled: picked.size < 2, hint: picked.size < 2 ? 'Pick two or more slides first' : 'The picked slides once more, after the last one picked in each section', run: () => { const added = dupSongSlides(targets); setPicked(new Set(added)); if (added[0]) select(added[0]); showInfo(`${added.length} slides duplicated. Undo (Ctrl+Z) takes them away.`) } },
+              { label: 'Clear the picks', icon: <X size={14} aria-hidden />, disabled: picked.size === 0, run: () => setPicked(new Set()) },
+              { label: 'Delete', mark: 'song-bulk-del', danger: true, icon: <Trash2 size={14} aria-hidden />, disabled: picked.size < 2, hint: picked.size < 2 ? 'Pick two or more slides first' : 'Delete the picked slides', run: async () => { if (await confirmAsk(`Delete the ${targets.length} picked slides? Undo (Ctrl+Z) brings them back.`)) { delSongSlides(targets); setPicked(new Set()) } } }
+            ]} />
+          </span>}
+        </ToolsRow>
       )}
+      {!inTrash && arrange && <ArrangementBar key={song.id} song={song} onClose={() => showArrange(false)} />}
+    </>}>
+    <div>
       {song.sections.map((sec) => (
         <div key={sec.id} className="mb-4">
           <h3 className="mb-2 text-sm font-semibold">{sec.label} <span className="text-xs font-normal text-muted">{sec.slides.length} slide{sec.slides.length === 1 ? '' : 's'}</span></h3>
@@ -177,7 +190,7 @@ function SlideSections() {
               const nextId = sec.slides[i + 1]?.id ?? null
               const mark = drag && over?.sec === sec.id && over.before === sl.id ? marker : ''
               return (
-                <li key={sl.id} className={`group relative rounded-sm ${mark} ${drag?.includes(sl.id) ? 'opacity-40' : ''}`} data-song-slide={sl.id}
+                <li key={sl.id} className={`group relative rounded-sm ${mark} ${drag?.includes(sl.id) ? 'opacity-40' : ''}`} data-song-slide={sl.id} data-card={sl.id}
                   draggable={!trash}
                   onDragStart={(e) => { const ids = on && picked.size > 1 ? order.filter((id) => picked.has(id)) : [sl.id]; setDrag(ids); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ids.join(',')) }}
                   onDragOver={(e) => {
@@ -221,6 +234,7 @@ function SlideSections() {
         </div>
       ))}
     </div>
+    </WorkPage>
   )
 }
 

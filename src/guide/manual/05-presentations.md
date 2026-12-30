@@ -1,7 +1,7 @@
 # Presentations
 id: presentations
 about: Sermon slides, announcements, and slides from PowerPoint or PDF
-covers: PresentationViews, ImportSlides, SlideEditor, SlideMusicControl
+covers: PresentationViews, SlideTools, ImportSlides, SlideEditor, SlideMusicControl
 
 A presentation is a set of slides you make once and use as often as you like: sermon points, announcements, a welcome. The page {ui:nav.presentations} keeps them all.
 
@@ -73,13 +73,16 @@ Changes are saved by themselves. A template that comes with LeurCast cannot be c
 - Double-click a slide to show it to the audience.
 - Ctrl+Click picks several slides. On a touch screen, press **Pick several** first; then every press picks a slide.
 - Point at a slide and press the pencil to open it in the slide designer.
+- When you scroll, only the slides move; the two rows above them stay.
 
 = Pick several | Every press picks a slide. Press it again, or Esc, to stop. | Off
-= Duplicate | Copies all picked slides. The copies come after the last one. | Only when several slides are picked
-= Delete | Deletes all picked slides. LeurCast asks first, and {key:undo} brings them back. | Only when several slides are picked
+= Background… | One background for the picked slides, or for the open one. The number on the button is how many you picked.
+= Slides | The menu with the next five.
 = Group… | Puts the picked slides under a name, for example “First point”.
 = Ungroup | Takes them out of the group.
-= Background… | One background for all picked slides.
+= Duplicate | Copies all picked slides. The copies come after the last one. | Only when several slides are picked
+= Clear the picks | Picks nothing. The Esc key does the same.
+= Delete | Deletes all picked slides. LeurCast asks first, and {key:undo} brings them back. | Only when several slides are picked
 = Kind of slide to add | What the new slide starts with: title, text, Scripture, image, video, announcement, closing or blank. | Text slide
 = Add slide | Adds that slide after the open one.
 = Add & design… | Adds a blank slide and opens the slide designer.

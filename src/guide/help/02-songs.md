@@ -8,9 +8,9 @@ Songs are under Songs at the top, listed on the left. Search finds a song by its
 
 In the song editor you can label each section (verse, chorus, bridge), reorder slides, and edit the lyrics as plain text on the Lyrics tab. Undo (Ctrl+Z) and Redo (Ctrl+Shift+Z) work on song edits.
 
-On the song’s page, Ctrl+Click picks several slides (Shift+Click a range); Background… then gives all the picked slides one picture, video or motion loop, and Duplicate and Delete work on all of them. On a touch screen press Pick several: every press then picks. Drag a slide to move it: the right half of a card drops after it, and dragging a picked slide moves all the picked ones. The new order is saved to the song, so every service that uses it shows it.
+On the song’s page, Ctrl+Click picks several slides (Shift+Click a range); Background… then gives all the picked slides one picture, video or motion loop, and Duplicate and Delete in the Slides menu work on all of them. On a touch screen press Pick several: every press then picks. Drag a slide to move it: the right half of a card drops after it, and dragging a picked slide moves all the picked ones. The new order is saved to the song, so every service that uses it shows it.
 
-All slides… gives every slide of the song one background. In the Song tab, the song’s own background shows only on slides without their own; when some have their own, Use the song’s background on every slide clears them.
+Slides › Background for all slides… gives every slide of the song one background. In the Song tab, the song’s own background shows only on slides without their own; when some have their own, Use the song’s background on every slide clears them.
 
 In a service, Background… on picked items puts one background on every slide of that song for this service only. While it is set, a slide’s own background does not show there: Change background… on a slide says so and offers to remove it.
 
@@ -92,7 +92,7 @@ In Songs, the tag list above New song shows only the songs with that tag, with h
 id: arrangements
 find: arrangement order sections verse chorus bridge short christmas repeat song
 
-In Songs, Arrangements above the slides saves orders of the song’s sections: press New, then click sections to add them, the arrows to move them and × to remove them. A section can come more than once (Chorus, Verse 1, Chorus, Chorus). The song itself is not changed.
+In Songs, the Arrangements button above the slides opens saved orders of the song’s sections: press New, then click sections to add them, the arrows to move them and × to remove them. A section can come more than once (Chorus, Verse 1, Chorus, Chorus). The song itself is not changed.
 
 In a service, choose the arrangement in the song item’s details. Its slides follow that order, and the service order shows the arrangement’s name. Arrangements use the sections’ names, so editing the song keeps them working; a section that no longer exists is skipped.
 
